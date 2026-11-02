@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 760" width="1200" height="760">
+<style>
+text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; fill: #111827; }
+.title { font-size: 18px; font-weight: 700; }
+.sub { font-size: 13px; fill: #4b5563; }
+.q { font-size: 14px; font-weight: 700; }
+.qs { font-size: 12px; fill: #4b5563; }
+.lf { font-size: 14px; font-weight: 700; }
+.ls { font-size: 11.5px; fill: #374151; }
+.ex { font-size: 11px; fill: #6b7280; }
+.yes { font-size: 12px; font-weight: 700; fill: #047857; }
+.no { font-size: 12px; font-weight: 700; fill: #b45309; }
+.foot { font-size: 13px; fill: #374151; }
+</style>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="#4b5563"/></marker></defs>
+<rect width="1200" height="760" fill="#ffffff"/>
+<text x="600.0" y="34" text-anchor="middle" class="title">Decision tree from access pattern to storage family</text>
+<text x="600.0" y="56" text-anchor="middle" class="sub">Every branch is a question about the access pattern. Products appear only at the leaves.</text>
+<rect x="330" y="76" width="280" height="40" rx="20" fill="#1f2937"/>
+<text x="470" y="101" text-anchor="middle" class="q" style="fill:#ffffff">Write down the access patterns</text>
+<rect x="260.0" y="143" width="420" height="54" rx="8" fill="#f3f4f6" stroke="#6b7280" stroke-width="1.5"/>
+<text x="470" y="166" text-anchor="middle" class="q">Analytical: scan and aggregate millions of rows?</text>
+<text x="470" y="185" text-anchor="middle" class="qs">minutes-old data is acceptable</text>
+<rect x="260.0" y="243" width="420" height="54" rx="8" fill="#f3f4f6" stroke="#6b7280" stroke-width="1.5"/>
+<text x="470" y="266" text-anchor="middle" class="q">Multi-row transactions, joins, or changing queries?</text>
+<text x="470" y="285" text-anchor="middle" class="qs">relationships matter; query shapes not fixed</text>
+<rect x="260.0" y="343" width="420" height="54" rx="8" fill="#f3f4f6" stroke="#6b7280" stroke-width="1.5"/>
+<text x="470" y="366" text-anchor="middle" class="q">Every read uses one known key?</text>
+<text x="470" y="385" text-anchor="middle" class="qs">no other query shape worth an index</text>
+<path d="M470,116 L470,141" fill="none" stroke="#4b5563" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M470,197 L470,241" fill="none" stroke="#4b5563" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="480" y="224" class="no">no: OLTP</text>
+<path d="M470,297 L470,341" fill="none" stroke="#4b5563" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="480" y="324" class="no">no</text>
+<rect x="880" y="130" width="280" height="80" rx="8" fill="#ede9fe" stroke="#6d28d9" stroke-width="1.8"/>
+<text x="1020.0" y="154" text-anchor="middle" class="lf">Columnar warehouse</text>
+<text x="1020.0" y="174" text-anchor="middle" class="ls">few columns over all rows</text>
+<text x="1020.0" y="198" text-anchor="middle" class="ex">Snowflake, BigQuery, ClickHouse</text>
+<path d="M680,170 L876,170" fill="none" stroke="#4b5563" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="778.0" y="162" text-anchor="middle" class="yes">yes</text>
+<rect x="880" y="230" width="280" height="80" rx="8" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.8"/>
+<text x="1020.0" y="254" text-anchor="middle" class="lf">Relational</text>
+<text x="1020.0" y="274" text-anchor="middle" class="ls">the default; leave it for a named reason</text>
+<text x="1020.0" y="298" text-anchor="middle" class="ex">PostgreSQL, MySQL, Spanner</text>
+<path d="M680,270 L876,270" fill="none" stroke="#4b5563" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="778.0" y="262" text-anchor="middle" class="yes">yes</text>
+<rect x="40.0" y="463" width="300" height="54" rx="8" fill="#f3f4f6" stroke="#6b7280" stroke-width="1.5"/>
+<text x="190.0" y="486" text-anchor="middle" class="q">Value is a large blob?</text>
+<text x="190.0" y="505" text-anchor="middle" class="qs">media, files, backups</text>
+<rect x="534.0" y="463" width="460" height="54" rx="8" fill="#f3f4f6" stroke="#6b7280" stroke-width="1.5"/>
+<text x="764.0" y="486" text-anchor="middle" class="q">Dominant query shape other than the key?</text>
+<text x="764.0" y="505" text-anchor="middle" class="qs">match the shape to a family</text>
+<path d="M260,370 L190.0,370 L190.0,461" fill="none" stroke="#4b5563" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="200.0" y="420" class="yes">yes</text>
+<path d="M680,370 L764.0,370 L764.0,461" fill="none" stroke="#4b5563" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="774.0" y="420" class="no">no</text>
+<path d="M108.0,517 L108.0,597" fill="none" stroke="#4b5563" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="116.0" y="560" class="yes">yes</text>
+<path d="M272.0,517 L272.0,597" fill="none" stroke="#4b5563" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="280.0" y="560" class="no">no</text>
+<rect x="32.0" y="600" width="152" height="96" rx="8" fill="#fce7f3" stroke="#be185d" stroke-width="1.8"/>
+<text x="108.0" y="624" text-anchor="middle" class="lf">Object storage</text>
+<text x="108.0" y="644" text-anchor="middle" class="ls">large blobs by key</text>
+<text x="108.0" y="660" text-anchor="middle" class="ls">bytes behind a CDN</text>
+<text x="108.0" y="684" text-anchor="middle" class="ex">S3, GCS, Azure Blob</text>
+<rect x="196.0" y="600" width="152" height="96" rx="8" fill="#dcfce7" stroke="#047857" stroke-width="1.8"/>
+<text x="272.0" y="624" text-anchor="middle" class="lf">Key-value</text>
+<text x="272.0" y="644" text-anchor="middle" class="ls">get and put by key</text>
+<text x="272.0" y="660" text-anchor="middle" class="ls">predictable latency</text>
+<text x="272.0" y="684" text-anchor="middle" class="ex">DynamoDB, Aerospike</text>
+<path d="M764.0,517 V545 H436.0 V597" fill="none" stroke="#4b5563" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="360.0" y="600" width="152" height="96" rx="8" fill="#fef3c7" stroke="#b45309" stroke-width="1.8"/>
+<text x="436.0" y="624" text-anchor="middle" class="lf">Search</text>
+<text x="436.0" y="644" text-anchor="middle" class="ls">full-text match,</text>
+<text x="436.0" y="660" text-anchor="middle" class="ls">relevance ranking</text>
+<text x="436.0" y="684" text-anchor="middle" class="ex">Elasticsearch</text>
+<path d="M764.0,517 V545 H600.0 V597" fill="none" stroke="#4b5563" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="524.0" y="600" width="152" height="96" rx="8" fill="#fef3c7" stroke="#b45309" stroke-width="1.8"/>
+<text x="600.0" y="624" text-anchor="middle" class="lf">Graph</text>
+<text x="600.0" y="644" text-anchor="middle" class="ls">multi-hop traversal</text>
+<text x="600.0" y="660" text-anchor="middle" class="ls">of variable depth</text>
+<text x="600.0" y="684" text-anchor="middle" class="ex">Neo4j, Neptune</text>
+<path d="M764.0,517 V545 H764.0 V597" fill="none" stroke="#4b5563" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="688.0" y="600" width="152" height="96" rx="8" fill="#fef3c7" stroke="#b45309" stroke-width="1.8"/>
+<text x="764.0" y="624" text-anchor="middle" class="lf">Time-series</text>
+<text x="764.0" y="644" text-anchor="middle" class="ls">points read by</text>
+<text x="764.0" y="660" text-anchor="middle" class="ls">time window</text>
+<text x="764.0" y="684" text-anchor="middle" class="ex">Prometheus</text>
+<path d="M764.0,517 V545 H928.0 V597" fill="none" stroke="#4b5563" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="852.0" y="600" width="152" height="96" rx="8" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.8"/>
+<text x="928.0" y="624" text-anchor="middle" class="lf">Document</text>
+<text x="928.0" y="644" text-anchor="middle" class="ls">nested record,</text>
+<text x="928.0" y="660" text-anchor="middle" class="ls">read whole by id</text>
+<text x="928.0" y="684" text-anchor="middle" class="ex">MongoDB</text>
+<path d="M764.0,517 V545 H1092.0 V597" fill="none" stroke="#4b5563" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="1016.0" y="600" width="152" height="96" rx="8" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.8"/>
+<text x="1092.0" y="624" text-anchor="middle" class="lf">Wide-column</text>
+<text x="1092.0" y="644" text-anchor="middle" class="ls">partition key + sorted</text>
+<text x="1092.0" y="660" text-anchor="middle" class="ls">range, many writes</text>
+<text x="1092.0" y="684" text-anchor="middle" class="ex">Cassandra, Bigtable</text>
+<text x="600.0" y="728" text-anchor="middle" class="foot">Reads too hot for the chosen family: add a cache in front and keep the family.</text>
+<text x="600.0" y="750" text-anchor="middle" class="foot">Several leaves apply: one source of truth, the other stores derived from its change log.</text>
+</svg>

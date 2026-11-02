@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 600" width="1200" height="600" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; fill: #1f2328; white-space: pre; }
+  .t { font-size: 21px; font-weight: 650; }
+  .s { font-size: 14.5px; fill: #59636e; }
+  .h { font-size: 15.5px; font-weight: 650; }
+  .l { font-size: 14px; fill: #59636e; }
+  .lb { font-size: 14px; font-weight: 600; }
+  .k { font-size: 12px; font-weight: 650; fill: #59636e; letter-spacing: 0.6px; }
+  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13.5px; fill: #59636e; }
+  .mb { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; font-weight: 650; }
+  .ml { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+  .ms { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+  .halo { paint-order: stroke; stroke: #ffffff; stroke-width: 5px; stroke-linejoin: round; }
+</style>
+<defs><marker id="ai" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1f2328"/></marker><marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#0a58b8"/></marker><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#b42318"/></marker><marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1a7f37"/></marker><marker id="af" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#8c959f"/></marker><marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#9a6700"/></marker><marker id="ap" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#8250df"/></marker></defs>
+<rect width="1200" height="600" fill="#ffffff"/>
+<text class="t" x="32" y="42" text-anchor="start">Expiry and eviction</text>
+<text class="s" x="32" y="66" text-anchor="start">Expiry deletes a key because its deadline passed. Eviction deletes a key because memory is full.</text>
+<line x1="32" y1="84" x2="1168" y2="84" stroke="#d1d9e0" stroke-width="1"/>
+<text class="k" x="32" y="116" text-anchor="start">EXPIRY: TRIGGERED BY TIME</text>
+<rect x="32" y="132" width="220" height="120" rx="8" fill="#ffffff" stroke="#8c959f" stroke-width="1.4"/>
+<text class="h" x="48" y="158" text-anchor="start">expires dict</text>
+<text class="ms" x="48" y="186" text-anchor="start">user:42 → 1767225600000</text>
+<text class="ms" x="48" y="208" text-anchor="start">sess:9f → 1767225000000</text>
+<text class="l" x="48" y="236" text-anchor="start">deadline in Unix ms</text>
+<path d="M252,160 L300,160" fill="none" stroke="#1a7f37" stroke-width="1.6" marker-end="url(#ag)"/>
+<path d="M252,224 L300,224" fill="none" stroke="#1a7f37" stroke-width="1.6" marker-end="url(#ag)"/>
+<rect x="304" y="128" width="300" height="64" rx="8" fill="#dafbe1" stroke="#1a7f37" stroke-width="1.4"/>
+<text class="lb" x="320" y="152" text-anchor="start">lazy: on every access</text>
+<text class="l" x="320" y="176" text-anchor="start" style="fill:#1f2328">deadline passed? delete, reply nil</text>
+<rect x="304" y="204" width="300" height="108" rx="8" fill="#dafbe1" stroke="#1a7f37" stroke-width="1.4"/>
+<text class="lb" x="320" y="228" text-anchor="start">active: 10 times a second (hz 10)</text>
+<text class="l" x="320" y="250" text-anchor="start" style="fill:#1f2328">1. test 20 keys that have a TTL</text>
+<text class="l" x="320" y="268" text-anchor="start" style="fill:#1f2328">2. delete the expired ones</text>
+<text class="l" x="320" y="286" text-anchor="start" style="fill:#1f2328">3. &gt; 10% expired? test 20 more</text>
+<text class="l" x="320" y="304" text-anchor="start" style="fill:#1f2328">4. stop at 25% of CPU for this cycle</text>
+<rect x="644" y="156" width="524" height="120" rx="8" fill="#fff8c5" stroke="#9a6700" stroke-width="1.4"/>
+<text class="h" x="660" y="182" text-anchor="start">what this means</text>
+<text class="l" x="660" y="208" text-anchor="start" style="fill:#1f2328">A key nobody reads can stay in memory after its deadline.</text>
+<text class="l" x="660" y="228" text-anchor="start" style="fill:#1f2328">Expired keys still in memory: about 10% of TTL keys at most.</text>
+<text class="l" x="660" y="248" text-anchor="start" style="fill:#1f2328">A replica never deletes on its own; it hides the key</text>
+<text class="l" x="660" y="268" text-anchor="start" style="fill:#1f2328">and waits for the DEL the primary sends.</text>
+<line x1="32" y1="330" x2="1168" y2="330" stroke="#d1d9e0" stroke-width="1"/>
+<text class="k" x="32" y="362" text-anchor="start">EVICTION: TRIGGERED BY A WRITE WHEN used_memory &gt; maxmemory</text>
+<rect x="32" y="378" width="150" height="92" rx="8" fill="#ffffff" stroke="#8c959f" stroke-width="1.4"/>
+<text class="lb" x="46" y="404" text-anchor="start">write arrives</text>
+<text class="l" x="46" y="428" text-anchor="start" style="fill:#1f2328">SET, HSET, ...</text>
+<rect x="214" y="378" width="170" height="92" rx="8" fill="#ffffff" stroke="#8c959f" stroke-width="1.4"/>
+<text class="lb" x="228" y="404" text-anchor="start">maxmemory-policy</text>
+<text class="l" x="228" y="428" text-anchor="start" style="fill:#1f2328">noeviction?</text>
+<rect x="440" y="378" width="200" height="92" rx="8" fill="#ffffff" stroke="#8c959f" stroke-width="1.4"/>
+<text class="lb" x="454" y="404" text-anchor="start">sample keys</text>
+<text class="ms" x="454" y="428" text-anchor="start" style="fill:#1f2328">maxmemory-samples 5</text>
+<text class="l" x="454" y="448" text-anchor="start" style="fill:#1f2328">per database</text>
+<rect x="672" y="378" width="220" height="92" rx="8" fill="#ffffff" stroke="#8c959f" stroke-width="1.4"/>
+<text class="lb" x="686" y="404" text-anchor="start">eviction pool</text>
+<text class="l" x="686" y="428" text-anchor="start" style="fill:#1f2328">16 best candidates by</text>
+<text class="l" x="686" y="448" text-anchor="start" style="fill:#1f2328">idle time, LFU, or TTL</text>
+<rect x="924" y="378" width="244" height="92" rx="8" fill="#ffffff" stroke="#8c959f" stroke-width="1.4"/>
+<text class="lb" x="938" y="404" text-anchor="start">delete the best</text>
+<text class="l" x="938" y="428" text-anchor="start" style="fill:#1f2328">repeat until under limit,</text>
+<text class="l" x="938" y="448" text-anchor="start" style="fill:#1f2328">then run the write</text>
+<path d="M182,424 L210,424" fill="none" stroke="#1f2328" stroke-width="1.6" marker-end="url(#ai)"/>
+<path d="M384,424 L436,424" fill="none" stroke="#1f2328" stroke-width="1.6" marker-end="url(#ai)"/>
+<path d="M640,424 L668,424" fill="none" stroke="#1f2328" stroke-width="1.6" marker-end="url(#ai)"/>
+<path d="M892,424 L920,424" fill="none" stroke="#1f2328" stroke-width="1.6" marker-end="url(#ai)"/>
+<text class="l" x="410" y="414" text-anchor="middle">no</text>
+<path d="M299,470 L299,506" fill="none" stroke="#b42318" stroke-width="1.6" marker-end="url(#ar)"/>
+<text class="l" x="310" y="494" text-anchor="start">yes</text>
+<rect x="214" y="510" width="380" height="64" rx="8" fill="#ffebe9" stroke="#b42318" stroke-width="1.4"/>
+<text class="lb" x="230" y="534" text-anchor="start">reply -OOM to the write; reads still work</text>
+<text class="l" x="230" y="556" text-anchor="start" style="fill:#1f2328">volatile-* with no TTL keys left: same result</text>
+<text class="l" x="640" y="534" text-anchor="start">Approximate LRU/LFU: more samples are closer to exact and cost CPU.</text>
+<text class="l" x="640" y="556" text-anchor="start">lazyfree-lazy-eviction frees big values in a background thread.</text>
+</svg>

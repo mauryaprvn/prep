@@ -11,7 +11,7 @@
     </style>
   </defs>
   <rect width="1080" height="540" rx="16" fill="#f8fafc"/>
-  <text x="540" y="34" text-anchor="middle" class="title">Anatomy Of A Pre-Signed URL</text>
+  <text x="540" y="34" text-anchor="middle" class="title">The parameters in a pre-signed URL</text>
   <text x="540" y="56" text-anchor="middle" class="subtitle">Everything the store needs to verify the request lives in the URL. There is no lookup.</text>
 
   <rect x="40" y="74" width="1000" height="64" rx="8" fill="#0f172a"/>
@@ -55,5 +55,5 @@
     <text x="500" y="38" class="mean">the HMAC the store recomputes and compares against</text>
   </g>
 
-  <text x="40" y="498" class="foot">Change any signed part — key, method, region, or expiry — and the recomputed signature no longer matches.</text>
+  <text x="40" y="498" class="foot">Change any signed part, such as the key, method, region or expiry, and the recomputed signature no longer matches.</text>
 </svg>

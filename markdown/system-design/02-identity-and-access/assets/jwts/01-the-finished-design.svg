@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" width="1200" height="800" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; fill: #1f2328; white-space: pre; }
+  .t { font-size: 21px; font-weight: 650; }
+  .s { font-size: 14.5px; fill: #59636e; }
+  .h { font-size: 15.5px; font-weight: 650; }
+  .l { font-size: 14px; fill: #59636e; }
+  .lb { font-size: 14px; font-weight: 600; }
+  .k { font-size: 12px; font-weight: 650; fill: #59636e; letter-spacing: 0.6px; }
+  .n { font-size: 13px; font-weight: 700; fill: #ffffff; }
+  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13.5px; fill: #59636e; }
+  .mb { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; font-weight: 650; }
+  .ml { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13.5px; }
+  .halo { paint-order: stroke; stroke: #ffffff; stroke-width: 5px; stroke-linejoin: round; }
+</style>
+<defs><marker id="ai" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1f2328"/></marker><marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#0a58b8"/></marker><marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#b42318"/></marker><marker id="af" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#8c959f"/></marker><marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1a7f37"/></marker><marker id="an" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#9a6700"/></marker></defs>
+<rect width="1200" height="800" fill="#ffffff"/>
+<text class="t" x="32.0" y="42.0" text-anchor="start">A token every service can check without asking anyone</text>
+<text class="s" x="32.0" y="66.0" text-anchor="start">The issuer is on the left and is called once per login. The verifiers on the right never call it per request.</text>
+<line x1="32.0" y1="84.0" x2="1168.0" y2="84.0" stroke="#d1d9e0" stroke-width="1"/>
+<rect x="60.0" y="116.0" width="240.0" height="108.0" rx="6" fill="#ffffff" stroke="#0a58b8" stroke-width="1.4"/>
+<text class="h" x="180.0" y="146.0" text-anchor="middle">idp.example.com</text>
+<text class="l" x="180.0" y="170.0" text-anchor="middle">holds the private key</text>
+<text class="l" x="180.0" y="192.0" text-anchor="middle">mints tokens at login</text>
+<text class="l" x="180.0" y="214.0" text-anchor="middle">and at refresh</text>
+<rect x="60.0" y="248.0" width="240.0" height="82.0" rx="6" fill="#f6f8fa" stroke="#d1d9e0" stroke-width="1.2"/>
+<text class="mb" x="180.0" y="276.0" text-anchor="middle">/.well-known/jwks.json</text>
+<text class="l" x="180.0" y="300.0" text-anchor="middle">the public keys, by kid</text>
+<text class="l" x="180.0" y="322.0" text-anchor="middle">fetched and cached</text>
+<rect x="420.0" y="116.0" width="300.0" height="92.0" rx="6" fill="#e7f0fb" stroke="#0a58b8" stroke-width="1.4"/>
+<text class="h" x="570.0" y="146.0" text-anchor="middle">the gateway</text>
+<text class="ml" x="570.0" y="172.0" text-anchor="middle">Authorization: Bearer eyJhbG...</text>
+<text class="l" x="570.0" y="196.0" text-anchor="middle">verifies, then routes on the claims</text>
+<line x1="300.0" y1="162.0" x2="416.0" y2="162.0" stroke="#0a58b8" stroke-width="2.0" marker-end="url(#aa)"/>
+<rect x="800.0" y="116.0" width="160.0" height="52.0" rx="6" fill="#ffffff" stroke="#0a58b8" stroke-width="1.3"/>
+<text class="h" x="880.0" y="148.0" text-anchor="middle">billing</text>
+<rect x="980.0" y="116.0" width="160.0" height="52.0" rx="6" fill="#ffffff" stroke="#0a58b8" stroke-width="1.3"/>
+<text class="h" x="1060.0" y="148.0" text-anchor="middle">invoices</text>
+<rect x="800.0" y="182.0" width="160.0" height="52.0" rx="6" fill="#ffffff" stroke="#0a58b8" stroke-width="1.3"/>
+<text class="h" x="880.0" y="214.0" text-anchor="middle">ledger</text>
+<rect x="980.0" y="182.0" width="160.0" height="52.0" rx="6" fill="#ffffff" stroke="#0a58b8" stroke-width="1.3"/>
+<text class="h" x="1060.0" y="214.0" text-anchor="middle">reporting</text>
+<text class="l" x="980.0" y="266.0" text-anchor="middle">and eight more, each verifying for itself</text>
+<line x1="720.0" y1="162.0" x2="796.0" y2="162.0" stroke="#0a58b8" stroke-width="2.0" marker-end="url(#aa)"/>
+<line x1="300.0" y1="290.0" x2="980.0" y2="290.0" stroke="#8c959f" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#af)"/>
+<text class="l" x="640.0" y="312.0" text-anchor="middle" style="fill:#8c959f">the gateway and every service fetch the key set on a timer, not per request</text>
+<rect x="60.0" y="364.0" width="560.0" height="222.0" rx="6" fill="#ffffff" stroke="#1f2328" stroke-width="1.4"/>
+<text class="h" x="76.0" y="390.0" text-anchor="start">What each verifier checks, section 6</text>
+<text class="l" x="76.0" y="414.0" text-anchor="start" style="fill:#0a58b8">+ the algorithm is one this verifier allows, not one the token named</text>
+<text class="l" x="76.0" y="436.0" text-anchor="start" style="fill:#0a58b8">+ the key came from the configured issuer's key set, selected by kid</text>
+<text class="l" x="76.0" y="458.0" text-anchor="start" style="fill:#0a58b8">+ the signature verifies over header.payload</text>
+<text class="l" x="76.0" y="480.0" text-anchor="start" style="fill:#0a58b8">+ iss is exactly https://idp.example.com</text>
+<text class="l" x="76.0" y="502.0" text-anchor="start" style="fill:#0a58b8">+ aud names https://api.example.com</text>
+<text class="l" x="76.0" y="524.0" text-anchor="start" style="fill:#0a58b8">+ now is inside exp, allowing bounded skew</text>
+<text class="l" x="76.0" y="546.0" text-anchor="start" style="fill:#0a58b8">+ typ is at+jwt, so this is not an ID token</text>
+<text class="l" x="76.0" y="568.0" text-anchor="start" style="fill:#0a58b8">+ scope covers the operation, before local policy runs</text>
+<rect x="660.0" y="364.0" width="480.0" height="246.0" rx="6" fill="#ffffff" stroke="#0a58b8" stroke-width="1.4"/>
+<text class="h" x="676.0" y="392.0" text-anchor="start" style="fill:#0a58b8">the token itself, section 3</text>
+<text class="ml" x="676.0" y="420.0" text-anchor="start">iss        https://idp.example.com</text>
+<text class="ml" x="676.0" y="442.0" text-anchor="start">sub        user_8f3a</text>
+<text class="ml" x="676.0" y="464.0" text-anchor="start">aud        https://api.example.com</text>
+<text class="ml" x="676.0" y="486.0" text-anchor="start">client_id  billing-web</text>
+<text class="ml" x="676.0" y="508.0" text-anchor="start">iat / exp  2026-10-29T08:00Z, +15 min</text>
+<text class="ml" x="676.0" y="530.0" text-anchor="start">jti        3f0c9a21</text>
+<text class="ml" x="676.0" y="552.0" text-anchor="start">scope      invoices:read invoices:write</text>
+<text class="l" x="676.0" y="586.0" text-anchor="start">Signed, not encrypted: anyone holding it reads all of that.</text>
+<rect x="60.0" y="636.0" width="1080.0" height="142.0" rx="6" fill="#fdeceb" stroke="#b42318" stroke-width="1.3"/>
+<text class="h" x="76.0" y="664.0" text-anchor="start" style="fill:#b42318">The price, sections 8 and 10</text>
+<text class="l" x="76.0" y="690.0" text-anchor="start">Nothing above calls the issuer, so nothing above learns that the user logged out at 08:03, that an admin disabled</text>
+<text class="l" x="76.0" y="712.0" text-anchor="start">them at 08:05, or that their role changed at 08:07. The token stays valid until exp.</text>
+<text class="mb" x="76.0" y="740.0" text-anchor="start" style="fill:#b42318">exp - iat = 15 min</text>
+<text class="l" x="240.0" y="740.0" text-anchor="start">is the whole of the revocation story unless state is added back deliberately.</text>
+<text class="l" x="76.0" y="766.0" text-anchor="start">A compromised signing key is worse: every verifier honours it until the JWKS cache turns over.</text>
+</svg>

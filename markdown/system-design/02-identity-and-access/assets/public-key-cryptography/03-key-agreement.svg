@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 394" width="1200" height="394" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; fill: #1f2328; white-space: pre; }
+  .t { font-size: 21px; font-weight: 650; }
+  .s { font-size: 14.5px; fill: #59636e; }
+  .h { font-size: 15.5px; font-weight: 650; }
+  .l { font-size: 14px; fill: #59636e; }
+  .lb { font-size: 14px; font-weight: 600; }
+  .k { font-size: 12px; font-weight: 650; fill: #59636e; letter-spacing: 0.6px; }
+  .n { font-size: 13px; font-weight: 700; fill: #ffffff; }
+  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13.5px; fill: #59636e; }
+  .mb { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; font-weight: 650; }
+  .ml { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13.5px; }
+  .halo { paint-order: stroke; stroke: #ffffff; stroke-width: 5px; stroke-linejoin: round; }
+</style>
+<defs><marker id="ai" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1f2328"/></marker><marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#0a58b8"/></marker><marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#b42318"/></marker><marker id="af" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#8c959f"/></marker><marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1a7f37"/></marker><marker id="an" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#9a6700"/></marker></defs>
+<rect width="1200" height="394" fill="#ffffff"/>
+<text class="t" x="32.0" y="42.0" text-anchor="start">Deriving a shared secret from two public values</text>
+<text class="s" x="32.0" y="66.0" text-anchor="start">Time runs down. Nothing on the wire carries the secret, so a recorder learns nothing from these two messages.</text>
+<line x1="32.0" y1="84.0" x2="1168.0" y2="84.0" stroke="#d1d9e0" stroke-width="1"/>
+<text class="h" x="300.0" y="138.0" text-anchor="middle">client</text>
+<line x1="300.0" y1="150.0" x2="300.0" y2="354.0" stroke="#d1d9e0" stroke-width="2"/>
+<text class="h" x="900.0" y="138.0" text-anchor="middle">api.example.com</text>
+<line x1="900.0" y1="150.0" x2="900.0" y2="354.0" stroke="#d1d9e0" stroke-width="2"/>
+<line x1="300.0" y1="204.0" x2="900.0" y2="204.0" stroke="#0a58b8" stroke-width="2.0" marker-end="url(#aa)"/>
+<text class="mb halo" x="600.0" y="194.0" text-anchor="middle">ClientHello   key_share: client public value</text>
+<text class="l" x="600.0" y="224.0" text-anchor="middle" style="fill:#59636e">the client's half of the agreement, generated microseconds ago</text>
+<line x1="900.0" y1="266.0" x2="300.0" y2="266.0" stroke="#0a58b8" stroke-width="2.0" marker-end="url(#aa)"/>
+<text class="mb halo" x="600.0" y="256.0" text-anchor="middle">ServerHello   key_share: server public value</text>
+<text class="l" x="600.0" y="286.0" text-anchor="middle" style="fill:#59636e">the server's half, also fresh for this connection</text>
+<rect x="290.0" y="310.0" width="620.0" height="60.0" rx="8" fill="#e7f0fb" stroke="#0a58b8" stroke-width="1.2" stroke-dasharray="4 4"/>
+<text class="lb" x="600.0" y="334.0" text-anchor="middle" style="fill:#0a58b8">each side combines its own private value with the other's public value</text>
+<text class="l" x="600.0" y="356.0" text-anchor="middle" style="fill:#0a58b8">both now hold the same secret; everything below is encrypted</text>
+</svg>

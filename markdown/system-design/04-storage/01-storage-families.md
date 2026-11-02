@@ -1,449 +1,565 @@
 # Storage Families
 
-> Foundation node **F3** in the staff system design curriculum (`adr.md`).
-> Depends on **F1 — Data contracts**. Feeds **F5 — Storage internals**, **F6 — Replication and partitioning**, **F8 — Caching**.
->
-> Sister notes — this one is about *choosing*, those are about *mechanics*:
-> [Database Storage Engines](02-database-storage-engines.md) · [LSM Trees](03-lsm-trees.md) · [Index Design](../03-data-modeling/03-index-design.md) · [Transaction Isolation and MVCC](../06-consistency/01-transaction-isolation-and-mvcc.md)
+## 1. Interview Positioning
 
----
+- Which three separate decisions does a product name such as "Cassandra" make at once?
+- Is the workload operational (OLTP) or analytical (OLAP), and why does that decide row vs column layout?
+- Which data model fits the dominant access pattern, and what does each family fail at?
+- Why is "NoSQL" not a family, and why is wide-column the opposite of columnar?
+- When should you leave PostgreSQL, and what named reason justifies it?
+- B-tree or LSM: what does the read/write ratio decide that the data model does not?
+- How do several stores stay in sync without dual writes?
+- Which store is the source of truth, and which ones can be dropped and rebuilt?
 
-## The interview moment
+## 2. The Problem
 
-Twenty minutes into a system design round, the interviewer leans in and asks:
+Each storage family is fast for one access pattern and slow for others. A wrong pick shows up as a number:
 
-> "What database would you use here?"
+| Workload | Store picked | Result |
+|---|---|---|
+| `SUM(amount)` over 1 B payments, 200 B per row | Row store (PostgreSQL) | Reads 200 GB to use the 8 GB of `amount`. About 200 s at 1 GB/s. |
+| 1 M devices, one reading every 10 s, kept 90 days | One PostgreSQL primary | 100 K inserts/s and 8.6 B new rows per day. Each insert also updates every index on the table. |
+| "red running shoes" over 50 M products | `WHERE title LIKE '%red%shoes%'` | A B-tree cannot use a leading wildcard, so every query scans 50 M rows. No typo tolerance, no ranking. |
+| Profile page, 500 K point reads/s | Columnar warehouse | Each point read opens every column file. Hundreds of ms to seconds per read, and the warehouse runs few queries at once. |
 
-The weak answer is a noun. *"I'd use Cassandra."* In one word you have silently made three separate decisions — a data model, a storage engine, a distribution strategy — and justified none of them. The interviewer cannot tell whether you reasoned your way there or pattern-matched a blog post.
+"What database would you use?" is the interview form of this problem. Answering with a product name fixes three decisions with no stated reason: how records are shaped, how bytes are laid out on disk, and how data spreads across machines. The interviewer then asks about the one you did not consider.
 
-The strong answer is a derivation. You name the access patterns, show which property dominates, and let the family fall out of that. The product name comes *last*, as a label on a conclusion — not first, as a guess.
+## 3. Alternatives
 
-This note is the derivation. It is not a database catalog; it is the decision procedure that turns access patterns into a defensible storage choice, and the vocabulary to defend it under follow-up fire.
+| Approach | Why it falls short |
+|---|---|
+| Name a product ("Cassandra") | Picks data model, engine, and distribution together and justifies none of them |
+| Choose between "SQL and NoSQL" | NoSQL groups key-value, document, wide-column, and graph stores, which share almost nothing. The label does not predict any property. |
+| One database for every access pattern | Works until one pattern dominates. Analytical scans then compete with OLTP for I/O and buffer pool, and `LIKE` searches scan whole tables. |
+| Choose by data size ("it is big, so NoSQL") | Size is one input. A PostgreSQL node holds several TB; a key-value store at small scale gives up joins and gets nothing back. |
+| Switch families to fix a slow read | A hot read is a cache or index problem. A new family also moves the write path, the data, and the failure modes. |
 
-### Journey map
+Starting from relational and leaving it only for a named reason is the right default.
 
-| Beat | What it gives you |
-|------|-------------------|
-| 1 · Three axes | Why "pick a database" is really three independent decisions |
-| 2 · The first fork | OLTP vs OLAP — and why it decides row vs column |
-| 3 · The landscape | A map of every family on one picture |
-| 4 · The families | Ten families, each as a *sweet spot / anti-pattern* card |
-| 5 · The engine axis | RUM — why the same data model rides different engines |
-| 6 · The distribution axis | Single-leader, multi-leader, leaderless, sharded |
-| 7 · The decision tree | The procedure, top to bottom |
-| 8 · Polyglot persistence | Using many families safely — CDC, not dual writes |
-| 9 · Worked examples | The procedure applied to four canonical prompts |
-| 10 · Drills | Interview questions and the shape of a good answer |
+## 4. The Mechanism
 
----
+The choice is made in five steps. Each step narrows what the step before left open.
 
-## Beat 1 — "Pick a database" is three questions wearing one coat
+### Three decisions inside one product
 
-A storage family is not one decision. It is a bundle of **three orthogonal axes**, and a product name picks all three at once — which is exactly why naming a product hides your reasoning.
+![Three decisions inside one database product](assets/storage-families/01-three-decisions.svg)
 
-![Three-axis decomposition](assets/storage-families/01-three-axis-decomposition.svg)
+A storage family is a combination of three decisions:
 
-**Axis 1 — Data model.** How records are *shaped* and what query surface you get: relational rows, opaque key-value blobs, nested documents, wide partitioned rows, columnar tables, graph nodes-and-edges, search documents, time-series points. This is the axis interviewers think they are asking about.
+- Data model: the shape of a record and the queries you can ask. Relational rows, key-value pairs, documents, wide-column partitions, column tables, graphs, search documents, time-series points, blobs.
+- Storage engine: how bytes are laid out on disk. A B-tree updates fixed-size pages in place. An LSM tree (log-structured merge tree) appends sorted files and merges them later. A column store keeps each column in its own file. An in-memory engine keeps the data in RAM.
+- Distribution: how data spreads across machines and survives a machine failure. One node, one leader with followers, several leaders, leaderless quorums, and sharding by key.
 
-**Axis 2 — Storage engine.** How bytes actually hit disk: a **B-Tree** (update pages in place, read-optimized) or an **LSM tree** (append to a log, compact later, write-optimized), or an in-memory structure, or a column-store. This axis is *cross-cutting* — the same data model can ride any engine.
+The three are independent. In the figure, PostgreSQL and CockroachDB share the relational model and SQL; CockroachDB stores rows in Pebble, an LSM engine, and splits them into ranges replicated by Raft. PostgreSQL and Snowflake both answer SQL, but Snowflake stores columns in files on object storage. A product name hides which of these differences made it fit.
 
-**Axis 3 — Distribution.** How the system scales and survives failure: single-node, single-leader replication, multi-leader, leaderless quorum, or sharded across all of the above.
+> [!TIP]
+> Answer "which database" in three sentences: "The model is X because the access pattern is Y. The engine leans B-tree or LSM because the read/write ratio is Z. Distribution is single-leader or sharded because the scale is N."
 
-The reason this decomposition matters: **the axes are independent.** The proof is two systems that share a data model and disagree on everything else:
+### Step 1: operational or analytical
 
-- **PostgreSQL** = relational · B-Tree · single-leader. Joins and ACID, scale-up first.
-- **Snowflake** = relational (same SQL!) · column-store · disaggregated/sharded. Analytical scans over object storage.
+OLTP (online transaction processing) runs many small queries, each on one row or a few, reading or writing all of that row's columns. OLAP (online analytical processing) runs few large queries, each over millions of rows but only a few columns.
 
-Same data model. Opposite engines. Opposite workloads. If you only think in data models, you cannot tell these apart — and the interviewer will find the gap.
+| | OLTP | OLAP |
+|---|---|---|
+| Example | "Show order 8412." "Decrement stock for SKU 42." | "Revenue by region, last quarter." |
+| Rows per query | One to a few | Millions, by full scan or a large slice |
+| Columns per query | All columns of the row | 2 to 5 of many |
+| Latency target | 1 to 10 ms, p99 matters | Seconds to minutes; throughput matters |
+| Concurrency | Thousands of small transactions per second | A few heavy queries |
+| Writes | Many small inserts and updates | Bulk appends, periodic loads |
+| Layout that wins | Row store | Column store |
 
-Likewise, one data model spans engines: **MySQL** ships InnoDB (a B-Tree engine) *and* MyRocks (an LSM engine) under byte-identical SQL. The data model did not change; the write/read tradeoff did.
+A query pays for the bytes it reads off disk, and the layout decides which bytes those are.
 
-> **Staff move.** When asked "what database," answer in three parts: *"The model is X because the access pattern is Y; the engine leans B-Tree/LSM because the read/write ratio is Z; distribution is single-leader/sharded because the scale is N."* Three sentences, three axes, zero hand-waving.
+![Row layout and column layout of one table on disk](assets/storage-families/02-row-vs-column.svg)
 
----
+A row store writes each row's values next to each other. Reading row 3 is one contiguous read. `SUM(amount)` reads every row and uses one value in four.
 
-## Beat 2 — The first fork: OLTP vs OLAP
+A column store writes each column next to each other. `SUM(amount)` reads one contiguous run and uses every byte. A column holds one type of value, so run-length and dictionary encoding compress it, commonly 5 to 10 times and more on low-cardinality columns. Reading row 3 now takes one read per column, then joins the values back into a row.
 
-Before any family is chosen, one question splits the entire landscape in half: **is this an operational workload or an analytical one?** Get this fork wrong and every later decision is wrong.
+> [!IMPORTANT]
+> OLTP reads few rows and all columns: row store. OLAP reads few columns and all rows: column store.
 
-![OLTP vs OLAP](assets/storage-families/07-oltp-vs-olap.svg)
+HTAP (hybrid transactional/analytical processing) keeps a row store for OLTP and a column copy for OLAP inside one product: TiDB with TiFlash replicas, SingleStore, Oracle Database In-Memory, SQL Server columnstore indexes, AlloyDB's columnar engine. It works at small to mid scale. At large scale most teams run the two separately and connect them with change data capture, because the hardware, tuning, and failure handling differ.
 
-- **OLTP — online transaction processing.** Many small, concurrent operations, each touching *one row or a few* but *all of that row's columns*. "Show me order 8412." "Decrement this inventory." Latency is measured in milliseconds and p99 is the number that matters.
-- **OLAP — online analytical processing.** Few large queries, each touching *millions of rows* but only *a handful of columns*. "Total revenue by region, last quarter." Throughput matters; a query taking ten seconds is fine.
+### Step 2: match the dominant access pattern to a data model
 
-This fork decides **physical layout**, and layout decides cost, because a query pays for the bytes it must drag off disk.
+The access pattern is the query the system runs most often or most critically, written down concretely.
 
-![Row store vs column store](assets/storage-families/03-row-vs-column.svg)
+![Example queries and the family each one points to](assets/storage-families/03-access-patterns.svg)
 
-A **row-store** keeps each row's columns physically together. Reading one whole row is one block read — perfect for OLTP. But `SUM(amount)` must still touch every block, dragging four columns off disk to use one. Three-quarters of the I/O is wasted.
+Two naming traps:
 
-A **column-store** keeps each column physically together. `SUM(amount)` reads exactly one block and uses every byte of it — and because a column holds a single data type, run-length and dictionary encoding crush it 5–20×. The price is symmetric: fetching one whole row now means touching every column file and stitching the row back together.
+- "NoSQL" is not a family. It groups key-value, document, wide-column, and graph stores, which share almost no properties.
+- Wide-column and columnar are opposites. Wide-column (Cassandra) is a row-oriented OLTP family that scales out by partition key. Columnar (Snowflake, ClickHouse) is a column-oriented OLAP family.
 
-> **The rule.** OLTP touches *few rows, all columns* → **row-store**. OLAP touches *few columns, all rows* → **column-store**. "Can't I have one database that does both?" — that is HTAP, and it works at small-to-mid scale; at large scale most shops still split the two and connect them with a change-data pipeline, because the hardware, tuning, and failure profiles genuinely diverge.
+Cache is missing from the figure on purpose. A cache is a layer in front of a family, never the only copy of data that matters.
 
-The deep mechanics of pages, heap files, and the B-Tree vs LSM write path live in [Database Storage Engines](02-database-storage-engines.md). This note stays at the selection layer.
+Each family below lists what it is built for and what it fails at.
 
----
+#### Relational
 
-## Beat 3 — The landscape
+Rows in typed tables, normalized so each fact is stored once and joined back at query time with SQL. The database enforces constraints and ACID transactions across rows and tables, so a debit and its matching credit commit together or not at all. What isolation those transactions give is in [Transaction Isolation and MVCC](../06-consistency/01-transaction-isolation-and-mvcc.md).
 
-With the OLTP/OLAP fork understood, here is the whole field on one map.
+| Use when | Avoid when |
+|---|---|
+| Relationships matter; queries are ad hoc or will change; correctness outranks raw scale; hot data fits one node (up to several TB) | Write rate exceeds one primary and every access is by a single key, so joins and transactions go unused |
 
-![The storage family landscape](assets/storage-families/02-family-landscape.svg)
+Engine and distribution: B-tree. PostgreSQL stores rows in a heap with B-tree indexes beside it; InnoDB stores rows inside a clustered B-tree. One primary takes writes. Scale up first, add read replicas, then shard (Vitess for MySQL, Citus for PostgreSQL). NewSQL systems (Spanner, CockroachDB, TiDB, YugabyteDB) keep SQL and ACID, split data into key ranges, and replicate each range with Paxos or Raft, so writes scale out.
 
-Five **general-purpose** families sit on a read/write map — positioned by query shape (point lookup → range → full-scan aggregate) and by write rate / horizontal scale. Four **shape-specialized** families do not belong on that map at all: you pick Search, Graph, Time-Series, or Object storage because your *data has that shape*, not because of where you land in a read/write quadrant.
+Systems: PostgreSQL, MySQL, SQL Server, Oracle; NewSQL as above.
 
-Note what is deliberately missing: **cache.** A cache is a *layer* you put in front of a family, never a source of truth and never a destination on this map. We come back to that in Beat 4.
+> [!IMPORTANT]
+> Relational is the default. A well-tuned PostgreSQL with read replicas serves most companies. Leave it only for a named scale limit or data shape.
 
-Two naming traps to disarm before going further:
+#### Key-value
 
-- **"NoSQL" is not a family.** It is a marketing negation that lumps key-value, document, wide-column, and graph together. They share almost nothing. Never say "I'd use a NoSQL database" — it is as vague as "I'd use a non-Italian restaurant."
-- **"Wide-column" ≠ "columnar."** Wide-column (Cassandra) is a *row-oriented OLTP* family that scales horizontally. Columnar (Snowflake, ClickHouse) is a *column-oriented OLAP* family. The words look alike and mean opposite things. Interviewers probe this exact confusion.
+An opaque value stored under one key. The API is `get`, `put`, `delete`, sometimes with conditional writes. There are no cross-key operations, so the key space partitions cleanly and the store scales out almost linearly.
 
----
+| Use when | Avoid when |
+|---|---|
+| Every read uses a known key: sessions, carts, feature flags, idempotency keys, URL mappings | Any query not by exact key: filters, joins, range scans (unless the store keeps keys ordered) |
 
-## Beat 4 — The families
+Engine and distribution: varies by product. DynamoDB stores each partition as a B-tree plus a replication log on three replicas, one of them the leader, elected with Multi-Paxos. DynamoDB places items by a hash of the partition key. Stores built on RocksDB use an LSM.
 
-Each family below is a card: the **data model**, the **invariant it optimizes**, its **sweet spot**, its **anti-pattern** (the workload it quietly fails at), its **engine and distribution defaults**, and **representative systems**. Read the anti-pattern lines as carefully as the sweet-spot lines — knowing when *not* to pick a family is the staff signal.
+Systems: DynamoDB, Aerospike, FoundationDB (ordered, with transactions), etcd (small, strongly consistent, for configuration and coordination).
 
-### 4.1 Relational
+In-memory key-value (Redis, Valkey) and durable key-value (DynamoDB) look alike and have opposite durability contracts. The in-memory family is below.
 
-- **Model.** Rows in typed, named tables. Data is *normalized* — facts live once — and *joined* back together at query time. The query surface is SQL: declarative, ad-hoc, optimizer-planned.
-- **Optimizes.** Referential integrity plus **ACID transactions spanning multiple rows and tables**. The database, not your application, guarantees that money debited from one row is credited to another.
-- **Sweet spot.** Relationships matter; query shapes are unknown or evolving (an analyst will ask something tomorrow you cannot predict today); correctness outranks raw scale; the hot dataset is up to tens of TB.
-- **Anti-pattern.** Write throughput far beyond a single leader, when access is purely single-key. You *can* shard a relational DB, but you are then paying join and transaction complexity you no longer use — a key-value store would have been simpler.
-- **Engine / distribution.** B-Tree by default (InnoDB, PostgreSQL heap + B-Tree indexes). Single-leader replication; scale *up* first, then read replicas, then manual sharding (Vitess, Citus). The **NewSQL** generation (Spanner, CockroachDB, TiDB, YugabyteDB) keeps SQL and ACID but replaces single-leader with consensus-replicated shards to scale writes out.
-- **Systems.** PostgreSQL, MySQL, SQL Server, Oracle; NewSQL: Spanner, CockroachDB, TiDB.
+#### Document
 
-> **Staff note.** "Relational" does not mean "unscalable." A well-tuned PostgreSQL with read replicas serves the overwhelming majority of companies forever. Relational is the **default**, and in an interview the *burden of proof is on leaving it* — name the specific scale or shape that breaks it before you reach for something else.
+Self-describing nested records (JSON or BSON) addressed by an id. Two documents in one collection can have different fields. The whole object is stored and read as one unit, so "a user with their addresses and settings" is one read with no join.
 
-### 4.2 Key-Value
+| Use when | Avoid when |
+|---|---|
+| Data is a tree read whole: profiles, catalog entries, CMS pages; fields vary per record or change often | Many-to-many relationships and cross-document queries. You either duplicate data and fight update anomalies, or join in application code and fight N+1 queries. |
 
-- **Model.** An opaque value addressed by exactly one key. The full API is essentially `get`, `put`, `delete`.
-- **Optimizes.** O(1) access by key with **predictable latency at any scale**. Because there are no cross-key operations, the data partitions trivially.
-- **Sweet spot.** Access is *always* by a known key: session stores, user preference blobs, feature flags, shopping carts, idempotency keys, simple high-throughput lookups.
-- **Anti-pattern.** Any query that is not "by this exact key." No joins, no ad-hoc filters, no range scans (unless it is an *ordered* KV store). Bolt secondary indexes onto a KV store and you have reinvented a worse database.
-- **Engine / distribution.** Hash, LSM, or B-Tree underneath; in-memory (Redis) or durable on disk (DynamoDB, RocksDB). Distribution by consistent hashing — leaderless or sharded — and it scales out almost linearly *because* it refuses to do joins.
-- **Systems.** DynamoDB, Redis (as a durable store), Riak, Aerospike, FoundationDB, etcd (small, consistent).
+Engine and distribution: MongoDB uses WiredTiger, a B-tree engine with secondary indexes. A MongoDB replica set has one primary; a sharded cluster splits collections by a chosen shard key (hashed or ranged). Firestore runs on Spanner.
 
-> **Staff note.** A KV store's scalability *is* its limitation: it scales precisely because it will not do the expensive things. Separate **in-memory KV** (a cache — Beat 4.6) from **durable KV** (a system of record — DynamoDB). They feel similar and have opposite durability contracts.
+Systems: MongoDB, Couchbase, Amazon DocumentDB, Firestore. PostgreSQL `jsonb` covers many document needs inside a relational database.
 
-### 4.3 Document
+Document vs relational is the question "embed or normalize?". If children are always read with the parent, embed them. If they are queried on their own or shared across parents, normalize them. See [Normalization and Denormalization](../03-data-modeling/05-normalization.md).
 
-- **Model.** Self-describing, nested records — JSON / BSON trees — keyed by an id. Schema is flexible: two documents in one collection can differ in shape.
-- **Optimizes.** **Aggregate locality.** The whole object is stored, read, and written as one unit, so loading "a user with their addresses and settings" is a single read with no joins.
-- **Sweet spot.** Data that is naturally a tree and is accessed *whole*: user profiles, product catalog entries, CMS pages, event payloads. Schema that varies per record or evolves fast.
-- **Anti-pattern.** Heavily relational data with many cross-document queries. You will either embed-and-duplicate (and fight update anomalies) or join in application code (and fight N+1). Many-to-many relationships and cross-document analytics are not its strength.
-- **Engine / distribution.** B-Tree or LSM with secondary indexes; sharded by document key.
-- **Systems.** MongoDB, Couchbase, Amazon DocumentDB, Firestore.
+#### Wide-column
 
-> **Staff note.** "Document vs relational" is really the question **embed or normalize?** — and the access pattern answers it. If entity A is *always* read together with its children, embed them in one document. If A's children are queried independently or shared across parents, normalize them into their own collection/table. Document databases simply *nudge* you toward embedding; they do not make the tradeoff disappear. See [Normalization and Denormalization](../03-data-modeling/02-normalization-and-denormalization.md).
+Rows grouped under a partition key, which picks the node. Inside a partition, rows are sorted on disk by clustering columns. Columns are sparse. You design one table per query, not one table per entity.
 
-### 4.4 Wide-Column
+| Use when | Avoid when |
+|---|---|
+| Sustained high write rate; data grouped by a key and read as a sorted range (a user's feed, a device's readings); queries known up front; linear growth to petabytes | Ad hoc queries and joins. A query that does not supply the partition key must ask every node. Changing the query pattern later means rewriting the data. |
 
-- **Model.** Rows grouped under a **partition key**; within a partition, rows are sorted by **clustering columns**; columns are sparse. A table is designed *per query*, not per entity.
-- **Optimizes.** Queries that match the partition key (and optionally a clustering-column range) are fast **at any scale**; the system grows linearly by adding nodes.
-- **Sweet spot.** Very high, sustained write throughput; time-ordered or naturally-grouped data within a partition (a user's activity feed, a device's readings); query patterns that are *known up front*; petabyte-scale linear growth.
-- **Anti-pattern.** Ad-hoc queries, joins, and any access the partition key did not anticipate — those become full-cluster scans. Changing the query pattern later means *rewriting the data*.
-- **Engine / distribution.** **LSM** (write-optimized — see [LSM Trees](03-lsm-trees.md)). Partition key → consistent hashing → leaderless (Cassandra, ScyllaDB) or range-sharded (Bigtable, HBase).
-- **Systems.** Cassandra, ScyllaDB, Bigtable, HBase. DynamoDB single-table design is wide-column thinking in disguise.
+```sql
+-- Query: latest 20 messages in a chat room, newest first
+CREATE TABLE messages_by_room (
+  room_id  uuid,        -- partition key: picks the node
+  sent_at  timestamp,   -- clustering column: sorts rows inside the partition
+  msg_id   uuid,
+  body     text,
+  PRIMARY KEY ((room_id), sent_at, msg_id)
+) WITH CLUSTERING ORDER BY (sent_at DESC, msg_id ASC);
 
-```text
-Query-first modeling — you write the table FOR the query:
-
-  Query: "latest 20 messages in a chat room, newest first"
-
-  CREATE TABLE messages_by_room (
-    room_id    uuid,        -- partition key  → which node
-    sent_at    timestamp,   -- clustering key → sorted on disk, DESC
-    msg_id     uuid,
-    body       text,
-    PRIMARY KEY (room_id, sent_at)
-  ) WITH CLUSTERING ORDER BY (sent_at DESC);
-
-  Need messages BY USER too?  There is no join. You create a
-  second table, messages_by_user, and write every message twice.
+-- Messages by user as well? No join exists. Create messages_by_user
+-- and write every message to both tables.
 ```
 
-> **Staff note.** The **partition key choice is the entire design.** It decides hot partitions, what is queryable, and what is a full scan. Picking it is exactly the key-design problem from [Index Design](../03-data-modeling/03-index-design.md) — and getting it wrong is the most common wide-column failure.
+`msg_id` is in the key so that two messages with the same timestamp do not overwrite each other.
 
-### 4.5 Columnar / Analytical (OLAP)
+Engine and distribution: LSM (see [LSM Trees](03-lsm-trees.md)). Cassandra and ScyllaDB hash the partition key onto a token ring and replicate leaderlessly. Bigtable and HBase split rows into sorted key ranges, each served by one server at a time. Cassandra 5.0 added storage-attached indexes (SAI), which make some non-key filters practical, but a query that touches every node is still slow.
 
-- **Model.** Relational tables, SQL surface — but stored **column by column** (Beat 2).
-- **Optimizes.** Scanning a few columns across billions of rows cheaply, via aggressive compression and vectorized, batch-at-a-time execution.
-- **Sweet spot.** Aggregations, BI dashboards, ad-hoc analytics, data warehousing, large-scale reporting.
-- **Anti-pattern.** Point reads or updates of single rows (every column file must be touched), and high-frequency small writes. It is not an OLTP database and must never be your system of record.
-- **Engine / distribution.** Column-store, append-mostly; modern warehouses *disaggregate* compute from storage, keeping data as columnar files on object storage and spinning compute up on demand.
-- **Systems.** Snowflake, BigQuery, Redshift, ClickHouse (also serves low-latency analytics), Apache Druid, DuckDB (embedded).
+Systems: Cassandra, ScyllaDB, Bigtable, HBase. DynamoDB's partition key plus sort key gives the same modeling style.
 
-> **Staff note.** The warehouse is **always a derived store.** It is loaded from the OLTP source of truth by ETL or CDC; it is never the primary. If your design writes user-facing transactions directly into a columnar warehouse, you have made a category error.
+> [!WARNING]
+> The partition key decides what is queryable, what is a full scan, and which partitions get hot. Choosing it is the key-design problem in [Index Fundamentals](../03-data-modeling/07-index-fundamentals.md), and getting it wrong is the most common wide-column failure.
 
-### 4.6 In-Memory / Cache
+#### Columnar (OLAP)
 
-- **Model.** Mostly key-value, but RAM-resident — and often with rich structures (Redis: lists, sets, sorted sets, hashes, streams, HyperLogLog).
-- **Optimizes.** Microsecond access. The working set fits in RAM; durability is optional and best-effort.
-- **Sweet spot.** Caching hot reads, rate-limiter counters, leaderboards (sorted sets), session storage, pub/sub, ephemeral coordination state.
-- **Anti-pattern.** Being the source of truth for data you cannot afford to lose and cannot rebuild. Datasets larger than RAM (the cost-per-GB cliff is steep).
-- **Engine / distribution.** In-memory structures, optional snapshot / append-only-file persistence; sharded by consistent hashing (Redis Cluster).
-- **Systems.** Redis, Memcached, Hazelcast.
+Relational tables and SQL, stored column by column (step 1). Queries run vectorized: each operator processes a batch of column values at a time.
 
-> **Staff note.** A cache is a **layer, not a system of record.** It holds data that is either reconstructable from a source of truth or genuinely ephemeral. The hard parts of caching are *invalidation* and *stampede protection*, not the store itself — those live in [Caching and Read Scaling](../07-read-path/01-caching-and-read-scaling.md). In an interview, never let a cache be the only copy of something that matters.
+| Use when | Avoid when |
+|---|---|
+| Aggregations, BI dashboards, ad hoc analytics, reporting over billions of rows | Point reads and single-row updates; frequent small writes; serving as the system of record |
 
-### 4.7 Search
+Engine and distribution: column files, append-mostly. Cloud warehouses separate compute from storage: data sits as columnar files on object storage, and compute clusters start on demand. ClickHouse writes immutable sorted parts and merges them in the background, an LSM-like design.
 
-- **Model.** Documents indexed into an **inverted index** (term → list of documents containing it); queried by terms, with relevance scoring.
-- **Optimizes.** "Find documents that match X, ranked by relevance" — fast even over full text, with typo tolerance and faceting.
-- **Sweet spot.** Full-text search, fuzzy matching, faceted product search, autocomplete, and log/observability search.
-- **Anti-pattern.** Being a source of truth. It is near-real-time (not immediately consistent), has no real multi-document transactions, and is update-costly. Treat it as a primary DB and you will lose data.
-- **Engine / distribution.** Immutable inverted-index segments (Lucene under Elasticsearch/Solr); sharded and replicated, with scatter-gather across shards at query time.
-- **Systems.** Elasticsearch, OpenSearch, Solr, Algolia, Vespa.
+Systems: Snowflake, BigQuery, Redshift, ClickHouse (also low-latency analytics), Apache Druid, Apache Pinot, DuckDB (embedded).
 
-> **Staff note.** A search cluster is a **derived index**, fed from a source of truth by CDC. Reindexing — after a mapping change or a relevance-tuning pass — is a routine operation you should plan for, not an emergency. Mechanics live in [Inverted Index — Staff Interview Prep](../09-specialized-structures/03-inverted-index.md).
+> [!CAUTION]
+> A warehouse is a derived store, loaded from the OLTP source of truth by batch ETL or CDC. Writing user-facing transactions directly into it is a category error.
 
-### 4.8 Time-Series
+#### In-memory and cache
 
-- **Model.** Measurements keyed by **(series identity, timestamp)**, append-mostly and effectively immutable once written.
-- **Optimizes.** Writes that are append-only at "now"; reads that are time-range scans within a series; and a built-in lifecycle — downsampling old data and expiring it on a retention policy.
-- **Sweet spot.** Metrics, application/infra monitoring, IoT sensor data, financial ticks — anything that is a firehose of timestamped points queried mostly by recent time window.
-- **Anti-pattern.** Mutating historical points, joining across series, or querying by non-time dimensions ad hoc.
-- **Engine / distribution.** LSM-like and time-partitioned, with heavy time-aware compression (delta-of-delta on timestamps, columnar blocks on values). Sharded by series and time window.
-- **Systems.** Prometheus, InfluxDB, TimescaleDB (a PostgreSQL extension), VictoriaMetrics; ClickHouse and Druid are frequently used here too.
+Key-value in RAM, often with data structures: Redis has lists, sets, sorted sets, hashes, streams, and HyperLogLog. Reads take microseconds on the server; the network round trip dominates.
 
-> **Staff note.** A time-series database is essentially **an LSM with the key shape and the data lifecycle baked in.** Retention and downsampling are first-class features, not bolt-ons — that is the whole reason to choose one over a generic LSM store.
+| Use when | Avoid when |
+|---|---|
+| Caching hot reads, rate-limit counters, leaderboards (sorted sets), sessions, pub/sub, short-lived coordination state | Being the only copy of data you cannot rebuild; datasets much larger than RAM |
 
-### 4.9 Graph
+Engine and distribution: hash tables and structures in RAM, with optional snapshots (RDB) and an append-only file (AOF). Redis Cluster splits keys into 16,384 hash slots by CRC16 and assigns slots to primaries. Memcached has no server-side clustering; clients pick a server by consistent hashing.
 
-- **Model.** Nodes and edges, each with properties; queried by **traversal** rather than by lookup.
-- **Optimizes.** Following a relationship is roughly O(1) per hop — "index-free adjacency" — *regardless of how large the whole graph is*. Depth, not size, is the cost.
-- **Sweet spot.** Variable-depth, multi-hop relationship questions: friends-of-friends, fraud-ring detection, recommendation paths, data lineage, permission/access graphs.
-- **Anti-pattern.** Bulk analytic scans, very high write throughput, and — bluntly — *shallow, fixed-depth relationships*. Partitioning a giant graph across machines is a genuinely hard, often unsolved problem.
-- **Engine / distribution.** Adjacency storage; native engines (Neo4j) versus graph layers over another store (JanusGraph on Cassandra). Graph partitioning is the hard limit.
-- **Systems.** Neo4j, Amazon Neptune, JanusGraph, TigerGraph, Dgraph.
+Systems: Redis, Valkey (the Linux Foundation fork of Redis 7.2), Memcached, Hazelcast.
 
-> **Staff note.** The bar for a *dedicated* graph database is high. "Users have many posts" is not a graph problem — it is a foreign key. Reach for a graph database only when the traversal depth is **variable and deep** (a SQL recursive join would explode into an unknown number of self-joins). Many "graph-ish" needs are served fine by an adjacency table inside PostgreSQL.
+The hard parts of caching are invalidation and stampede protection, covered in [Caching and Read Scaling](../07-read-path/01-caching-and-read-scaling.md). Redis internals are in [Redis Internals](04-redis-internals.md).
 
-### 4.10 Object / Blob Storage
+#### Search
 
-- **Model.** Key → large, opaque blob, over an HTTP API. Metadata is stored separately.
-- **Optimizes.** Effectively unbounded capacity, extreme durability (eleven nines), very low cost per GB. Objects are immutable — you replace, you do not patch.
-- **Sweet spot.** Media (images, video), backups and archives, data-lake files (Parquet), static web assets, large build artifacts, and the bytes behind a CDN.
-- **Anti-pattern.** Low-latency reads of many tiny objects (per-object overhead dominates), in-place partial updates, and querying *inside* objects (you need a separate index for that).
-- **Engine / distribution.** Distributed and erasure-coded across machines and racks — this is not a "B-Tree vs LSM" question at all.
-- **Systems.** Amazon S3, Google Cloud Storage, Azure Blob Storage, MinIO; Ceph on-prem.
+Documents indexed into an inverted index: a map from each term to the list of documents that contain it. Queries match terms and rank results by relevance (BM25 by default in Lucene).
 
-> **Staff note.** The canonical pattern: **store the blob in object storage, store its metadata and object key in a relational or KV database.** Never put large blobs in your OLTP database — they bloat the buffer pool and wreck the cache hit rate for everything else.
+| Use when | Avoid when |
+|---|---|
+| Full-text search, typo tolerance, faceted product search, autocomplete, log search | Being the source of truth; frequent updates to the same documents |
 
-### 4.11 Specialized families (know they exist)
+Engine and distribution: Lucene writes immutable segments and merges them in the background. A new document becomes searchable after the next refresh (1 s by default in Elasticsearch), so search is near-real-time. An update writes a new copy and marks the old one deleted. An index is split into shards with replicas, and a query goes to every shard and merges the results.
 
-- **Ledger / immutable.** An append-only, cryptographically verifiable history. Use for audit and compliance where "who changed what, when, provably" is the requirement. *Amazon QLDB.*
-- **Vector.** Approximate-nearest-neighbor search over embedding vectors, for semantic similarity and retrieval-augmented generation. Increasingly a derived index sitting *alongside* a source of truth. *pgvector, Pinecone, Milvus, Weaviate.* (Embeddings background: [word2vec](../../ai/word2vec.md).)
-- **The log as a store.** A durable, ordered message log (Kafka) can *be* the system of record — event sourcing, where the log is truth and every other store is a materialized view derived from it. See [Messaging and Streams](../08-async/01-messaging-and-streams.md).
+Systems: Elasticsearch, OpenSearch, Solr, Vespa, Algolia.
 
----
+A search cluster is a derived index fed from the source of truth. Reindexing after a mapping change is routine work to plan for. Internals are in [Inverted Index](../09-specialized-structures/03-inverted-index.md).
 
-## Beat 5 — The engine axis: RUM, and why one model rides many engines
+#### Time-series
 
-The data model is what the interviewer asks about. The **storage engine** is what separates two products that share a model — and there is a clean law governing it.
+Measurements keyed by series (a metric name plus labels) and timestamp. Writes append at the current time; old points do not change. Reads scan a time range of one or more series.
 
-![The RUM conjecture](assets/storage-families/04-rum-triangle.svg)
+| Use when | Avoid when |
+|---|---|
+| Metrics, monitoring, IoT sensor data, market ticks: a high rate of timestamped points read by recent window, with retention and downsampling | Changing historical points; joins across unrelated series; ad hoc queries by non-time fields; unbounded label values |
 
-The **RUM conjecture**: a storage structure carries three overheads — **R**ead, **U**pdate, and **M**emory (space) — and you can minimize at most *two*. Optimize the third away and one of the first two gets worse.
+Engine and distribution: time-partitioned and LSM-like. Prometheus keeps recent samples in memory with a write-ahead log and cuts 2-hour blocks to disk that are later compacted. Gorilla compression stores timestamps as delta-of-delta and float values as XOR with the previous value, about 1.4 bytes per sample. Data is sharded by series and time window.
 
-- A **B-Tree** minimizes read overhead and space overhead — few I/Os per lookup, tight on-disk footprint — and *pays in random-write cost*. It is the read-optimized default; relational OLTP lives here.
-- An **LSM tree** minimizes update overhead and keeps space reasonable — writes are cheap sequential appends — and *pays in read amplification* (a read may probe several levels; bloom filters soften this). Write-heavy families — wide-column, time-series — live here.
-- A **hash / in-memory index** minimizes read and update overhead — fast both ways — and *pays in memory* and in weak range-scan support. Caches live here.
+Systems: Prometheus, VictoriaMetrics, InfluxDB, TimescaleDB (a PostgreSQL extension). ClickHouse and Druid are also used here.
 
-This is why **the engine axis is orthogonal to the data model.** MySQL ships InnoDB (a B-Tree) and MyRocks (an LSM) under identical SQL: same relational model, opposite point on the RUM triangle, chosen by whether the workload is read-heavy or write-heavy.
+The reason to pick a time-series database is its built-in retention, downsampling, and compression. A wide-column table can hold the same model.
 
-> **Interview compression.** "Read-heavy → B-Tree. Write-heavy → LSM. Latency-critical and reconstructable → in-memory. The data model does not pick this for you; the read/write ratio does." The full write-path and read-path mechanics are in [Database Storage Engines](02-database-storage-engines.md) and [LSM Trees](03-lsm-trees.md).
+#### Graph
 
----
+Nodes and edges, each with properties, queried by traversal.
 
-## Beat 6 — The distribution axis: scaling and surviving failure
+| Use when | Avoid when |
+|---|---|
+| Multi-hop queries of variable depth: fraud rings, recommendation paths, data lineage, permission graphs | Fixed one- or two-hop relationships (a foreign key or adjacency table is enough); bulk scans; very high write rates |
 
-The third axis: once the data outgrows one machine, or one machine's failure becomes unacceptable, *how* is the data spread?
+The cost of a traversal is the number of edges it follows, not the size of the graph. Neo4j stores direct pointers from each node to its edges ("index-free adjacency"), so each hop is a pointer lookup. In SQL each hop is a join through an index, and a query of unknown depth needs a recursive CTE. Both visit the same edges: friends of friends of friends with 300 friends each is up to 27 M edges in either system.
 
-![Distribution models](assets/storage-families/08-distribution-models.svg)
+Engine and distribution: native adjacency storage (Neo4j) or a graph layer on another store (JanusGraph on Cassandra, HBase, or ScyllaDB). Splitting a large graph across machines without cutting many edges is hard, so most graph databases scale reads with replicas and keep the graph on one machine or a few.
 
-1. **Single-leader replication.** All writes go to one leader; followers replicate asynchronously and serve (possibly stale) reads. One writer means clean ordering and easy reasoning. The cost: write throughput is capped by one machine, and failover — promoting a follower — risks losing the leader's unreplicated tail. *PostgreSQL, MySQL, MongoDB.*
-2. **Multi-leader replication.** Several leaders, typically one per region, each accepting writes and replicating to the others asynchronously. Local writes are fast everywhere. The cost: two regions can write the same key concurrently, so you *must* resolve conflicts (last-write-wins, or CRDTs). *Multi-region active-active.*
-3. **Leaderless / quorum.** No leader. A client or coordinator writes to, and reads from, a quorum of replicas; when `W + R > N` the read set is guaranteed to overlap the write set, so reads see the latest acknowledged write. No failover step, tunable consistency — but it needs read-repair and anti-entropy. *DynamoDB, Cassandra, Riak.*
-4. **Sharding / partitioning.** Orthogonal to the other three: split the data by key (hash or range) across shards so total capacity and write throughput grow with machine count. Each shard *still* runs model 1, 2, or 3 internally. The cost is paid at the seams — cross-shard joins and cross-shard transactions are expensive or unavailable.
+Systems: Neo4j, Amazon Neptune, JanusGraph, TigerGraph, Dgraph.
 
-Each family has a **default** here — relational leans single-leader, wide-column leans leaderless-and-sharded — but the axis is genuinely independent, which is the whole point of NewSQL: relational model, sharded-with-consensus distribution. The CAP tradeoffs and replication mechanics are developed in **F6** ([Multi-Region Design and Disaster Recovery](../05-scaling-data/03-multi-region-and-disaster-recovery.md), [Redis as a Distributed System](05-redis-as-a-distributed-system.md)).
+"Users have many posts" needs a foreign key, not a graph database.
 
-> **The one-liner per family.** Relational → single-leader, scale up then shard. KV / wide-column → consistent-hash sharding, leaderless. Document → sharded by document key. Columnar → disaggregated compute/storage. Search / time-series → sharded + replicated. The family's *typical* distribution is part of choosing it — but say "typical," because every default has an exception.
+#### Object (blob) storage
 
----
+A key mapped to a large, opaque object over an HTTP API. Objects are written and replaced whole; there is no in-place partial update (S3 Express One Zone allows appends).
 
-## Beat 7 — The decision tree
+| Use when | Avoid when |
+|---|---|
+| Images, video, backups, data-lake files (Parquet), build artifacts, the origin behind a CDN | Many tiny objects read with low latency; partial updates; queries inside objects without a separate index |
 
-Now assemble the three axes into one procedure. Walk it top-down; every branch is an access-pattern question, and no product is named until a leaf.
+Engine and distribution: objects are split and erasure-coded across disks, racks, and zones. S3 is designed for 11 nines of durability and has had strong read-after-write consistency since December 2020.
 
-![The storage family decision tree](assets/storage-families/05-decision-tree.svg)
+Systems: Amazon S3, Google Cloud Storage, Azure Blob Storage, Ceph, MinIO.
 
-1. **Analytical workload?** Scans and aggregates over millions of rows, batch freshness acceptable → **columnar / OLAP warehouse**. Done.
-2. **Otherwise it is OLTP. Multi-row transactions, joins, ad-hoc SQL?** Relationships matter and query shapes are not fixed → **relational**. This is the default; you should land here unless a later question pulls you off.
-3. **Accessed only by one known key?**
-   - **Yes, and the value is a large opaque blob** (files, media) → **object / blob storage**.
-   - **Yes, value is normal-sized** → **key-value**.
-   - **No — there is a dominant secondary query shape.** Match the *shape*:
-     - Full-text match and relevance → **search**
-     - Multi-hop, variable-depth traversal → **graph**
-     - Append-only points queried by time window → **time-series**
-     - Nested, flexible-schema records read whole by id → **document**
-     - Massive scale with a known key + clustered range → **wide-column**
+> [!TIP]
+> Store the bytes in object storage and the metadata and object key in a relational or key-value table. Large blobs inside an OLTP database inflate its WAL, backups, replication traffic, and buffer pool.
 
-Two rules that override the tree:
+#### Other families
 
-- **Reads too hot for the chosen family?** Add a **cache layer** in front. Do *not* switch families — a hot-read problem is a caching problem.
-- **The tree lands you on several leaves at once?** That is expected. That is **polyglot persistence**, not indecision — Beat 8.
+- Ledger: an append-only history where each entry includes a hash of the previous one, so tampering is detectable. Use it when "who changed what, when, provably" is a requirement. Amazon QLDB reached end of support in July 2025; the usual replacement is an append-only table with a hash chain in PostgreSQL, or immudb.
+- Vector: approximate nearest-neighbor search over embeddings, for semantic search and retrieval-augmented generation. Usually a derived index next to the source of truth. pgvector, Pinecone, Milvus, Weaviate, Qdrant. Background: [word2vec](../../ai/word2vec.md).
+- The log as the store: in event sourcing, a durable ordered log (Kafka) is the system of record, and every other store is a view built from it. See [Messaging and Streams](../08-async/01-messaging-and-streams.md).
 
-The clarifying questions that actually change the answer, ask them early:
+### Step 3: engine from the read/write ratio
 
-| Ask | Because it flips |
-|-----|------------------|
-| Read/write ratio and absolute QPS? | B-Tree vs LSM; single-node vs sharded |
-| Total data size, and *hot* working-set size? | In-memory vs disk; cache sizing |
-| Query shapes — fixed and known, or ad-hoc? | Wide-column/KV vs relational |
-| Consistency need — strong, or is stale OK? | Single-leader vs leaderless; cache safety |
-| Latency target (p50 *and* p99)? | In-memory vs disk; replica reads |
-| Durability — can this data be rebuilt? | Cache vs system of record |
-| Growth — 10× in a year, or flat? | Scale-up-able vs must-be-sharded now |
+The data model does not pick the engine. The read/write ratio does.
 
----
+![The RUM trade-off between read, update, and memory overhead](assets/storage-families/04-rum-triangle.svg)
 
-## Beat 8 — Polyglot persistence: many families, one truth
+The RUM conjecture (Athanassoulis et al., 2016): an access method has three overheads, read (R), update (U), and memory or space (M), and can minimize at most two of them.
 
-The decision tree usually lands a real system on **several** families: a feed system wants relational for the social graph, a cache for hot timelines, search for "find a post," and a warehouse for analytics. Using multiple families deliberately is **polyglot persistence**. The danger is not having many stores — it is keeping them in sync.
+- B-tree: low read and space overhead. Pays on writes: each update rewrites a page in place, which is random I/O. Read-heavy OLTP uses it.
+- LSM tree: low write cost, because writes are sequential appends. Pays on reads: a lookup may check several sorted files (Bloom filters skip most of them), and compaction adds background I/O. Write-heavy wide-column and time-series stores use it.
+- Hash or in-memory index: fast reads and writes. Pays in RAM, and cannot serve range scans. Caches use it.
 
-![Polyglot persistence and CDC](assets/storage-families/06-polyglot-cdc.svg)
+The same relational model runs on both engines: PostgreSQL on a B-tree, CockroachDB and TiDB on LSM engines (Pebble, RocksDB). MyRocks puts an LSM engine under MySQL in Percona Server and MariaDB.
 
-**The dual-write trap.** The naive approach: the application writes to the primary database *and* to the search index itself, with two separate calls. This is broken, and not occasionally:
+How each engine writes and reads, and the amplification numbers, are in [Database Storage Engines](02-database-storage-engines.md) and [LSM Trees](03-lsm-trees.md).
 
-- The two writes are not in one transaction — a crash between them leaves the stores disagreeing.
-- There is no ordering — two concurrent updates can land in opposite orders in the two stores.
-- A partial failure (write #1 commits, write #2 times out) means the stores **drift silently, and stay drifted forever**.
-- Retrying is not safe without extra idempotency machinery.
+### Step 4: distribution from scale and failure needs
 
-**The fix: one write, one ordered log.** Designate exactly one **source of truth** — the family the decision tree gave you for the core entity. The application writes *only* there. That store already has an ordered, durable record of every change: its write-ahead log. **Change Data Capture** (Debezium → Kafka) turns that log into a stream, and every other store — search, cache, warehouse, graph — is a *consumer* that derives its own view from it.
+Once data outgrows one machine, or one machine's failure is not acceptable, the family needs a way to spread data.
 
-Why this is the staff-grade answer:
+![Four ways to spread data across machines](assets/storage-families/05-distribution-models.svg)
 
-- **One write path.** The WAL is already the system's ordered, durable truth; you are reusing it, not inventing a second one.
-- **Derived stores are disposable.** Drop the search index and rebuild it by replaying the log. Every non-primary store is a cache of the log.
-- **Failure stays local.** A consumer that falls over simply *lags*, then catches up. It can never corrupt the source of truth.
+1. Single leader: one node takes all writes and streams its log to followers, which serve reads that may be stale. One writer gives one order of writes. Write throughput is capped by one machine, and an asynchronous follower promoted after a crash can lose the leader's last writes. PostgreSQL, MySQL, a MongoDB replica set.
+2. Multi-leader: one leader per region, each accepting writes and replicating to the others asynchronously. Local writes are fast in every region. Two regions can write the same key at once, so conflicts need a rule: last-write-wins or CRDTs. DynamoDB global tables, CouchDB, multi-region active-active setups.
+3. Leaderless quorum: the client or a coordinator writes to W of N replicas and reads from R. When W + R > N, every read set overlaps every write set, so at least one replica read holds the latest acknowledged write. No failover step. Needs read repair and background anti-entropy. Cassandra, ScyllaDB.
+4. Sharding: split data by key (hash or range) so capacity and write throughput grow with machine count. Each shard still uses model 1, 2, or 3 inside. Cross-shard joins and transactions are expensive or missing.
 
-> **Staff framing.** Say it explicitly in the interview: *"This store is the source of truth. These three are derived projections, kept current by CDC off the primary's log. I am not doing dual writes."* That one sentence signals you have run this in production.
+Each family has a usual choice: relational is single-leader, wide-column is leaderless and sharded, NewSQL is sharded with a Raft or Paxos group per shard. Each one has exceptions, so say "usually". Replication mechanics and quorum edge cases are in [Replication](../05-scaling-data/01-replication.md); shard keys and rebalancing are in [Partitioning and Sharding](../05-scaling-data/02-partitioning-and-sharding.md).
 
----
+### Step 5: the decision procedure
 
-## Beat 9 — Worked examples
+![Decision tree from access pattern to storage family](assets/storage-families/06-decision-tree.svg)
 
-The procedure, applied. Each example states the access patterns, then derives the families.
+1. Analytical scans and aggregates over millions of rows, with minutes-old data acceptable: columnar warehouse.
+2. Otherwise it is OLTP. Multi-row transactions, joins, or queries that will change: relational. Most designs stop here.
+3. Every read uses one known key:
+   - The value is a large blob (media, files): object storage.
+   - Otherwise: key-value.
+4. A dominant query shape other than the key:
+   - Full-text match and relevance: search.
+   - Multi-hop traversal of variable depth: graph.
+   - Points appended and read by time window: time-series.
+   - Nested records with varying fields, read whole by id: document.
+   - Known partition key plus a sorted range, at very high write rates: wide-column.
 
-### URL shortener
+Two rules sit outside the tree:
 
-*Patterns:* write a `(short code → long URL)` mapping; read it billions of times, always by the short code; reads vastly outnumber writes; an analytics count per code is nice-to-have.
+- Reads too hot for the chosen family: add a cache in front. Do not switch families.
+- Several leaves apply: use several families, one per access pattern, with one source of truth (next step).
 
-*Derivation.* Not analytical → OLTP. No joins, no transactions, accessed only by one known key → **key-value** for the mapping. Reads are extreme and the value is tiny and immutable → put a **cache** (or CDN) in front; cache hit rate approaches 100% because entries never change. Click analytics is a different shape — high-volume counter aggregation — so it is a *separate* path: emit an event per redirect into a stream, aggregate into a **time-series or columnar** store. Two families, cleanly split by access pattern, not one database stretched over both.
+Ask these early; each answer can change the result:
 
-### News feed
+| Question | What it changes |
+|---|---|
+| Read/write ratio and peak QPS? | B-tree vs LSM; one node vs sharded |
+| Total data size and hot working-set size? | In memory vs disk; cache size |
+| Query shapes fixed and known, or ad hoc? | Wide-column or key-value vs relational |
+| Strong consistency, or is stale data acceptable? | Single-leader vs leaderless; where a cache is safe |
+| Latency target at p50 and p99? | In memory vs disk; whether replicas can serve reads |
+| Can this data be rebuilt from elsewhere? | Cache vs system of record |
+| Growth: 10 times in a year, or flat? | Scale up vs shard now |
 
-*Patterns:* users, posts, and a follow graph; render a per-user timeline fast; full-text "search posts"; product analytics on engagement.
+### Several families in one system
 
-*Derivation.* The social graph and posts are relational, transactional, ad-hoc-queried → **relational** is the source of truth. Timelines are read on every app open and are expensive to compute by join → precompute them and store per-user in a **cache or wide-column** store (the push/fan-out model from [Caching and Read Scaling](../07-read-path/01-caching-and-read-scaling.md)). "Search posts" is a text-relevance shape → **search**, a derived index fed by CDC. Engagement analytics → **columnar warehouse**, also derived. One source of truth, three derived stores, all kept current off the primary's log.
+A news feed needs relational tables for users and follows, a cache for timelines, search for posts, and a warehouse for analytics. Using several families on purpose is polyglot persistence. The hard part is keeping the copies consistent.
 
-### Metrics & observability platform
+![Dual writes compared with change data capture](assets/storage-families/07-dual-write-vs-cdc.svg)
 
-*Patterns:* a firehose of timestamped metrics; high-cardinality log lines; large trace payloads; dashboards over recent windows; strict retention.
+The top half of the figure is a dual write: the application writes to the database and then to the search index, in two separate calls.
 
-*Derivation.* Metrics are append-only points queried by time window with downsampling and retention → **time-series**. Logs need full-text and faceted search → **search**. Traces are large, mostly written-then-rarely-read blobs → **object storage**, with their metadata indexed in search. Three shape-specialized families, each chosen because the *data has that shape* — none of them is a "default database" decision.
+- No transaction spans the two writes. A crash between them leaves the stores different.
+- No order holds across them. Two concurrent updates can land in opposite orders in the two stores.
+- When write 1 commits and write 2 times out, the stores stay different until someone notices.
 
-### "People you may know" (social graph)
+The bottom half is the fix. One store is the source of truth: the only store the application writes for that entity. The database already records every change in order in its log (the PostgreSQL WAL, the MySQL binlog). Change data capture (CDC), for example Debezium publishing to Kafka, turns that log into a stream. Search, cache, warehouse, and graph each consume the stream and build their own view.
 
-*Patterns:* user profiles read by id; suggestions that need friends-of-friends — variable-depth traversal.
+- One write path. The database log is already ordered and durable.
+- Derived stores can be dropped and rebuilt by replaying the stream from a snapshot.
+- A failed consumer falls behind and catches up. It cannot corrupt the source of truth.
 
-*Derivation.* Profiles by id → **key-value** or **document**. The suggestion query is multi-hop traversal of unknown depth → if depth is genuinely variable and deep, a **graph** database; if it is reliably two hops, an **adjacency table in the relational store** plus a batch job is simpler and cheaper. State the depth assumption out loud — it is the hinge of the decision, and naming it is the staff signal.
+When the event needs a different shape from the row, the transactional outbox does the same job: write an event row in the same transaction and publish it from there. Both are covered in [Messaging and Streams](../08-async/01-messaging-and-streams.md); their failure modes are in [Derived Data Failure Modes](../08-async/03-derived-data-failure-modes.md).
 
----
+### Applying the procedure
 
-## Beat 10 — Interview drills
+URL shortener. Writes are `short_code → long_url`; reads are billions per day, always by `short_code`, and entries never change. OLTP, no joins, one known key: key-value. Entries are immutable, so a cache or CDN in front reaches a hit rate near 100%. Click analytics is a different pattern (counting by code and time), so each redirect emits an event into a stream that feeds a time-series or columnar store. At 100 M links of 500 B each (50 GB), one PostgreSQL table would also work; key-value is chosen for predictable latency as reads grow, not because relational fails at this size.
 
-Practice prompts. For each: the question, the trap, and the shape of a strong answer.
+News feed. Users, posts, and follows are relational and queried in many ways: relational is the source of truth. Building a timeline with joins on every app open is too slow, so timelines are precomputed per user into a cache or wide-column table (fan-out on write, in [Caching and Read Scaling](../07-read-path/01-caching-and-read-scaling.md)). "Search posts" is a relevance query: search, fed by CDC. Engagement analytics: columnar warehouse, fed by CDC. One source of truth and three derived stores.
 
-**D1 — "SQL or NoSQL for this?"**
-*Trap:* treating "NoSQL" as one thing. *Strong answer:* reject the framing. "NoSQL is four unrelated families. Tell me the access pattern and I will pick relational, key-value, document, wide-column, or graph — and justify the engine and distribution separately."
+Metrics and observability. Metrics are points appended and read by time window, with retention: time-series. Logs need full-text and faceted search: search. Traces are large, written once, rarely read: object storage, with trace ids and attributes indexed in search.
 
-**D2 — "Why not just use Postgres for everything?"**
-*Strong answer:* "Often you should — it is the default and it stretches further than people think (JSONB, full-text, `pgvector`, time-partitioning, read replicas). I leave it for a *named, specific* reason: write throughput beyond a single leader with single-key access, or a genuinely different data shape like deep graph traversal or petabyte log search. Absent that reason, Postgres."
+People you may know. Profiles read by id: key-value or document. Suggestions need friends of friends. If the depth is variable and deep, use a graph database. If it is always two hops, an adjacency table in the relational store plus a batch job is simpler and cheaper. State the depth assumption out loud, because the choice turns on it.
 
-**D3 — "This read path is too slow. Different database?"**
-*Trap:* switching families to fix a hot read. *Strong answer:* "A hot-read problem is a caching problem, not a family problem. I add a cache layer, fix invalidation and stampede, and keep the source of truth where it is. I would only change families if the *write* path or the *data shape* were wrong."
+## 5. Logical vs Physical
 
-**D4 — "How do you keep your search index in sync with your database?"**
-*Strong answer:* "Not with dual writes — those drift on partial failure. The database is the source of truth; I capture its change log with CDC and the search index consumes that stream. The index becomes a derived projection I can drop and rebuild by replaying the log."
+The logical unit a developer works with is stored as a different physical unit on disk:
 
-**D5 — "Wide-column and columnar — same thing?"**
-*Strong answer:* "Opposite things. Wide-column (Cassandra) is row-oriented OLTP that scales horizontally — partition key plus clustering columns, query-first modeling. Columnar (Snowflake) is column-oriented OLAP — few columns over billions of rows, heavy compression. The names collide; the workloads are mirror images."
+| Family | Logical unit | Physical storage |
+|---|---|---|
+| Relational (PostgreSQL) | Row in a table | Tuple in an 8 KB heap page; indexes are separate B-trees that point to the tuple |
+| Relational (MySQL InnoDB) | Row in a table | Entry in a 16 KB leaf page of the clustered B-tree on the primary key |
+| Key-value (DynamoDB) | Item, up to 400 KB | Entry in the B-tree of one partition, copied to three replicas in three zones |
+| Document (MongoDB) | Document, up to 16 MB | BSON value in a WiredTiger B-tree, compressed per block |
+| Wide-column (Cassandra) | Partition of sorted rows | Pieces in several SSTables (immutable sorted files) until compaction merges them |
+| Columnar (ClickHouse) | Table column | One compressed file per column in each data part; a sparse index entry per 8,192 rows |
+| Columnar (Snowflake) | Table | Micro-partitions of 50 to 500 MB uncompressed, stored column by column on object storage |
+| Search (Lucene) | Document | Postings lists in immutable segments; deletes are bits in a per-segment bitmap |
+| Time-series (Prometheus) | Series | Compressed chunks in 2-hour blocks on disk; recent samples in memory with a WAL |
+| Object (S3) | Object under a key | Erasure-coded fragments across devices and zones; key metadata in a separate index |
+| Cache (Redis) | Key | Entry in an in-memory hash table; optional RDB snapshot and AOF file |
 
-**D6 — "B-Tree or LSM?"**
-*Strong answer:* "Read/write ratio decides it. Read-heavy OLTP with range scans → B-Tree: low read amplification, in-place updates. Write-heavy ingestion — events, logs, metrics → LSM: writes become cheap sequential appends, at the cost of read amplification that bloom filters soften. RUM conjecture — you optimize two of read, update, memory; never all three."
+The same split applies across stores. One logical entity, such as a product, exists physically in the PostgreSQL row (source of truth), a Redis key (cache), an Elasticsearch document (search), and Parquet files in the warehouse. Only the first is authoritative. The others are copies with lag.
 
-**D7 — "Where do you store user-uploaded videos?"**
-*Strong answer:* "The video bytes go in object storage — cheap, durable, immutable, HTTP range reads, CDN-frontable. The metadata and the object key go in the relational or KV store. Large blobs never go in the OLTP database; they would wreck the buffer pool."
+## 6. Variants and Settings
 
----
+### Settings that change the consistency guarantee
 
-## Cheat sheet
+| System | Setting | Default | Effect |
+|---|---|---|---|
+| PostgreSQL | `synchronous_standby_names`, `synchronous_commit` | Async replication; local commit is durable | With a synchronous standby, a commit waits for the standby, so failover loses no acknowledged write |
+| MongoDB | `writeConcern`, `readConcern` | `w: "majority"` (since 5.0), read concern `local` | `local` reads can return data a failover later rolls back; `majority` reads cannot |
+| DynamoDB | `ConsistentRead` | `false` (eventually consistent) | `true` reads from the leader replica and costs twice the read capacity |
+| DynamoDB global tables | Consistency mode | Multi-region eventual, last-write-wins | Multi-region strong consistency mode (2025) trades write latency for no conflicts |
+| Cassandra | Consistency level per query | Drivers default to `LOCAL_ONE` | `LOCAL_QUORUM` for both reads and writes gives W + R > N inside one data center |
+| Elasticsearch | `refresh_interval` | 1 s | Lower makes writes visible sooner and costs indexing throughput |
+| Redis | `appendonly`, `appendfsync` | AOF off; `everysec` when on | With `everysec`, a crash loses up to about 1 s of writes |
+| S3 | None | Strong read-after-write | A read after a successful PUT returns the new object |
 
-| Family | One-line model | Sweet spot | Anti-pattern | Examples |
-|--------|----------------|------------|--------------|----------|
-| **Relational** | Normalized typed tables, joined in SQL | Relationships, transactions, ad-hoc queries | Single-key writes beyond one leader | PostgreSQL, MySQL, Spanner |
-| **Key-Value** | Opaque value by one key | Single-key lookups at massive scale | Any non-key query | DynamoDB, Redis, Riak |
-| **Document** | Nested flexible-schema records by id | Tree-shaped data read as a whole | Cross-document joins, analytics | MongoDB, Couchbase, Firestore |
-| **Wide-Column** | Partition key + clustering range | Write-heavy, known queries, linear scale | Ad-hoc queries, joins | Cassandra, Bigtable, ScyllaDB |
-| **Columnar** | Relational tables stored by column | OLAP aggregations over billions of rows | Point reads/updates, OLTP | Snowflake, BigQuery, ClickHouse |
-| **In-Memory** | RAM-resident KV + structures | Caching, counters, leaderboards, sessions | Sole copy of unrebuildable data | Redis, Memcached |
-| **Search** | Inverted index, ranked by relevance | Full-text, fuzzy, faceted search | Source of truth, heavy updates | Elasticsearch, Solr |
-| **Time-Series** | Points by (series, time), append-only | Metrics, IoT, monitoring; retention | Mutating history, non-time queries | Prometheus, InfluxDB, Timescale |
-| **Graph** | Nodes + edges, queried by traversal | Variable-depth multi-hop traversal | Shallow fixed relationships, scans | Neo4j, Neptune, JanusGraph |
-| **Object / Blob** | Key → large opaque blob over HTTP | Media, backups, data-lake files | Many tiny low-latency objects | S3, GCS, Azure Blob |
+### Variants that blur the families
 
-**The procedure in five lines.** (1) OLTP or OLAP? — the first fork. (2) For OLTP, start at relational; leave it only for a named reason. (3) Match the data model to the *dominant* access pattern. (4) Pick the engine from the read/write ratio (B-Tree vs LSM), not the model. (5) Pick distribution from scale and failure needs — and expect to use several families, wired with CDC, not dual writes.
+| Variant | What it adds | Cost |
+|---|---|---|
+| PostgreSQL extensions (`jsonb`, full-text `tsvector`, pgvector, TimescaleDB, PostGIS) | Document, search, vector, time-series, and geo queries in one database | Shares one primary's CPU, I/O, and buffer pool; weaker than a dedicated system at scale |
+| NewSQL (Spanner, CockroachDB, TiDB, YugabyteDB) | SQL and ACID with writes that scale out | Each write waits for a consensus round; cross-range transactions need two-phase commit |
+| HTAP (TiDB with TiFlash, SingleStore) | OLTP and OLAP in one product | Analytical load and transactional load still compete for the cluster |
+| Serverless and managed (DynamoDB on-demand, Aurora, Neon) | No capacity planning; storage separated from compute | Cost per request at steady high load; vendor lock-in |
+| Lakehouse table formats (Iceberg, Delta Lake) | Warehouse tables as open files on object storage | Small-file compaction and table maintenance are your job |
 
----
+## 7. Failure Modes
 
-## Glossary
+| Failure | Cause | Metric or alert |
+|---|---|---|
+| OLTP latency spikes during reports | Analytical queries run on the primary and evict hot pages from the buffer pool | Buffer cache hit ratio; p99 latency during report windows; long-running query count |
+| Hot partition | Partition key with skew (a celebrity user, a `null` key) | Per-partition throughput vs median; DynamoDB throttled requests |
+| Oversized partition | Partition key without a time bucket, so one partition grows forever | Cassandra partition size above ~100 MB; `nodetool tablestats` max partition |
+| Reads slow down after deletes | Cassandra tombstones scanned before compaction removes them | Tombstones per read; warnings at 1,000 and query failure at 100,000 by default |
+| Derived stores drift | Dual writes with partial failure | Reconciliation job: row counts and checksums between source and copy |
+| Primary disk fills | A stalled CDC consumer holds a PostgreSQL replication slot, so the WAL cannot be removed | Retained WAL bytes per slot; set `max_slot_wal_keep_size` |
+| Data lost on cache restart | Cache used as the only copy | Any write path that does not reach a durable store; cache eviction count |
+| Search results stale or missing | CDC lag, failed bulk requests, mapping conflicts | Consumer lag in seconds; bulk indexing error rate; source vs index document count |
+| Time-series memory blowup | A label with unbounded values (user id, request id) creates millions of series | Active series count; series created per minute |
+| Slow object reads | Many small objects, or many requests on one key prefix | S3 503 SlowDown errors; request rate per prefix vs 3,500 PUT and 5,500 GET per second |
 
-- **Storage family** — a bundle of {data model, storage engine, distribution model}. Naming a product fixes all three at once.
-- **Data model** — how records are shaped and what query surface you get (relational, KV, document, …).
-- **Storage engine** — how bytes hit disk: B-Tree, LSM, in-memory, column-store. Orthogonal to the data model.
-- **OLTP / OLAP** — operational workload (few rows, all columns) vs analytical workload (few columns, all rows).
-- **Row-store / column-store** — physical layout co-locating a whole row, vs co-locating a whole column.
-- **RUM conjecture** — a structure can minimize at most two of Read, Update, Memory overhead.
-- **Write / read / space amplification** — bytes (or I/Os) actually paid per logical byte written, read, or stored.
-- **Partition key / clustering key** — the key that selects a node/shard, and the key that sorts rows within it.
-- **Single-leader / multi-leader / leaderless** — replication topologies; who may accept writes.
-- **Quorum (W + R > N)** — read and write sets overlap, so a read sees the latest acknowledged write.
-- **Sharding / partitioning** — splitting data by key across machines; orthogonal to replication topology.
-- **Source of truth** — the one authoritative store for an entity; all other copies are derived from it.
-- **Polyglot persistence** — deliberately using multiple storage families in one system.
-- **Change Data Capture (CDC)** — streaming a database's change log so other stores can derive views from it.
-- **Dual-write trap** — an application writing to two stores itself; drifts silently on partial failure.
-- **HTAP** — hybrid transactional/analytical processing; one system serving both OLTP and OLAP.
-- **NewSQL** — relational model and ACID, with consensus-replicated sharding for horizontal write scale.
-- **Index-free adjacency** — graph property: traversing one edge is O(1) regardless of total graph size.
+> [!WARNING]
+> A replication slot with no consumer keeps every WAL segment from the slot's position onward. A CDC connector that stops on a Friday can fill the primary's disk by Monday and stop all writes. Alert on retained WAL and cap it with `max_slot_wal_keep_size`.
+
+## 8. What This Does Not Solve
 
----
+- The procedure picks a family. It does not design the schema, the partition key, or the indexes. See [Access Patterns and Keys](../03-data-modeling/01-access-patterns-and-keys.md) and [Index Fundamentals](../03-data-modeling/07-index-fundamentals.md).
+- It does not make derived stores consistent with the source. They lag, and the design must state how much lag each read path accepts.
+- It does not give transactions across families. A write to PostgreSQL and a read from Elasticsearch are never one atomic view.
+- It does not remove the need to size and test. "Cassandra scales linearly" holds only with a partition key that spreads load.
 
-## Where to read more
-
-- [Database Storage Engines](02-database-storage-engines.md) — pages, heap files, B-Tree, LSM, WAL, buffer pool, MVCC.
-- [LSM Trees](03-lsm-trees.md) — the write-optimized engine, end to end.
-- [Index Design](../03-data-modeling/03-index-design.md) — key design, selectivity, composite and covering indexes.
-- [Transaction Isolation and MVCC](../06-consistency/01-transaction-isolation-and-mvcc.md) — what "ACID" actually buys.
-- [Caching and Read Scaling](../07-read-path/01-caching-and-read-scaling.md) — the cache layer, invalidation, stampede.
-- [Inverted Index — Staff Interview Prep](../09-specialized-structures/03-inverted-index.md) — the search family's internals.
-- [Messaging and Streams](../08-async/01-messaging-and-streams.md) — the log as a store; CDC plumbing.
-- [Multi-Region Design and Disaster Recovery](../05-scaling-data/03-multi-region-and-disaster-recovery.md) — distribution and CAP in depth.
+Fail open or closed:
+
+| Situation | Choice |
+|---|---|
+| Source of truth unavailable | Fail closed for writes. Serving reads from replicas or cache is allowed only where stale data is acceptable. |
+| Search cluster down | Fail open: hide search or fall back to a limited database query with a strict timeout |
+| Cache down | Fail open to the database, with load shedding so the miss traffic does not take the database down too |
+| Warehouse or analytics pipeline down | Fail open: the user path does not depend on it; backfill from the log later |
+| CDC consumer stopped | Derived stores serve stale data; alert on lag before retention or disk limits are reached |
+
+## 9. Numbers
+
+Row vs column for one aggregate:
+
+```text
+Table:        1 B payments, 5 columns, ~200 B per row
+Row store:    SUM(amount) reads every row       = 1 B × 200 B = 200 GB
+Column store: reads only amount (8 B)           = 1 B × 8 B   =   8 GB
+              after ~5x compression             ≈ 1.6 GB
+At 1 GB/s:    ~200 s  vs  ~1.6 s
+```
+
+Metrics platform sizing:
+
+```text
+1 M series × 1 sample / 10 s     = 100 K samples/s
+Gorilla compression ≈ 1.37 B/sample
+100 K × 1.37 B × 86,400 s        ≈ 11.8 GB/day  ≈ 1.1 TB per 90 days
+Same samples as PostgreSQL rows (~50 B each, before indexes) ≈ 430 GB/day
+```
+
+Latency and limits worth remembering (order of magnitude, same region):
+
+| Operation | Typical value |
+|---|---|
+| Redis or Memcached GET | ~0.1 to 0.5 ms, mostly network |
+| PostgreSQL indexed point read, page in memory | ~1 ms including network |
+| DynamoDB point read | Single-digit ms |
+| Cassandra read at `LOCAL_QUORUM` | A few ms at p99 when well modeled |
+| Elasticsearch query | 10 to 100 ms |
+| S3 Standard first byte | Tens to low hundreds of ms; S3 Express One Zone single-digit ms |
+| Warehouse query | Seconds to minutes |
+| PostgreSQL / InnoDB page | 8 KB / 16 KB |
+| DynamoDB item / MongoDB document max | 400 KB / 16 MB |
+| DynamoDB per-partition throughput | 3,000 read units and 1,000 write units per second |
+| Redis Cluster hash slots | 16,384 |
+| Cassandra partition guideline | Under ~100 MB |
+| Elasticsearch shard size guideline | 10 to 50 GB |
+| S3 request rate per prefix | 3,500 writes/s and 5,500 reads/s |
+| S3 durability design | 11 nines |
+| Prometheus block / default retention | 2 h / 15 days |
+
+## 10. Interview Use
+
+Introduce storage choice once the access patterns and scale are on the board, before drawing boxes labeled "DB". Write each access pattern as a concrete query, then derive the family from it.
+
+A spoken frame:
+
+1. "The dominant pattern is reading a room's latest messages by `room_id`, at 200 K writes/s."
+2. "That is a known partition key plus a sorted range at a high write rate, so wide-column."
+3. "The engine is LSM because writes dominate. Distribution is leaderless and sharded by `room_id`, with `LOCAL_QUORUM` for reads and writes."
+4. "Users and memberships stay in PostgreSQL as the source of truth; message search is Elasticsearch fed by CDC."
+
+| Prompt | Families |
+|---|---|
+| URL shortener | Key-value plus cache or CDN; events to time-series or columnar for click counts |
+| News feed | Relational source of truth; timelines in cache or wide-column; search and warehouse via CDC |
+| Chat | Wide-column for messages by conversation; relational for users and memberships |
+| Metrics and logging | Time-series for metrics; search for logs; object storage for traces |
+| Video platform | Object storage for bytes behind a CDN; relational or key-value for metadata |
+| Payments or ledger | Relational with serializable or carefully locked transactions; append-only history table |
+| Product catalog with search | Document or relational source; search index via CDC |
+
+Questions and answers:
+
+| Question | Weak answer | Strong answer |
+|---|---|---|
+| "SQL or NoSQL?" | Picks one | NoSQL is four unrelated families. Give the access pattern, then pick the model, engine, and distribution separately. |
+| "Why not PostgreSQL for everything?" | "It does not scale" | Often you should. Leave it for a named reason: single-key writes beyond one primary, full-text relevance at scale, deep traversal, petabyte scans. |
+| "This read path is slow. Different database?" | Switches to a faster family | A hot read is a cache or index problem. Change families only when the write path or the data shape is wrong. |
+| "How does the search index stay in sync?" | The application writes to both | CDC from the database log; the index is a derived view that can be dropped and rebuilt. |
+| "Wide-column and columnar, same thing?" | Yes | Opposite. Wide-column is row-oriented OLTP by partition key; columnar is column-oriented OLAP. |
+| "B-tree or LSM?" | Names one | Read-heavy with range scans: B-tree. Write-heavy ingestion: LSM, paying read amplification that Bloom filters reduce. |
+| "Where do uploaded videos go?" | In the database | Object storage for the bytes, metadata and object key in the database, CDN in front. |
+
+Mistakes that cost points:
+
+- Naming a product before the access pattern that requires it.
+- Using a cache or search index as the only copy of data.
+- Keeping two stores in sync with dual writes.
+- Picking a graph database for a one-hop relationship.
+- Choosing a partition key without checking for skew.
+
+## 11. Quick Reference
+
+| Family | Model | Use when | Avoid when | Engine, distribution | Examples |
+|---|---|---|---|---|---|
+| Relational | Typed tables, joins, ACID | Relationships, transactions, ad hoc queries | Single-key writes beyond one primary | B-tree; single leader, then shard | PostgreSQL, MySQL, Spanner |
+| Key-value | Value by one key | Lookups by known key at large scale | Any query not by key | Varies; usually hash partitioned | DynamoDB, Aerospike, FoundationDB |
+| Document | Nested records by id | Trees read whole; varying fields | Many-to-many, cross-document queries | B-tree; sharded by shard key | MongoDB, Couchbase, Firestore |
+| Wide-column | Partition key plus sorted clustering columns | High write rate, known queries | Ad hoc queries, joins | LSM; leaderless or range-sharded | Cassandra, ScyllaDB, Bigtable |
+| Columnar | Tables stored by column | Aggregates over billions of rows | Point reads, OLTP | Column files; compute separate from storage | Snowflake, BigQuery, ClickHouse |
+| In-memory | Keys and structures in RAM | Cache, counters, leaderboards, sessions | Only copy of data | RAM; hash slots | Redis, Valkey, Memcached |
+| Search | Inverted index | Full-text, fuzzy, faceted search | Source of truth | Immutable segments; shards plus replicas | Elasticsearch, OpenSearch |
+| Time-series | Points by series and time | Metrics, IoT, retention | Changing history, high-cardinality labels | Time-partitioned, LSM-like | Prometheus, VictoriaMetrics, TimescaleDB |
+| Graph | Nodes and edges | Variable-depth traversal | Fixed shallow relations, scans | Adjacency; hard to shard | Neo4j, Neptune |
+| Object | Key to large blob over HTTP | Media, backups, data lake | Tiny objects at low latency | Erasure-coded | S3, GCS, Azure Blob |
+
+```text
+1. OLTP or OLAP?                 OLAP -> columnar warehouse
+2. OLTP: start at relational;    leave only for a named scale limit or data shape
+3. Model from the dominant access pattern (key, range, text, traversal, time)
+4. Engine from read/write ratio: read-heavy B-tree, write-heavy LSM, hot+rebuildable RAM
+5. Distribution from scale and failure: single leader, multi-leader, quorum, shards
+6. Several families -> one source of truth, others derived by CDC; never dual writes
+```
+
+```text
+W + R > N          read set overlaps write set (leaderless quorum)
+RUM                minimize at most two of read, update, memory overhead
+row store          few rows, all columns     (OLTP)
+column store       few columns, all rows     (OLAP)
+```
+
+## 12. Related Notes
+
+- [Database Storage Engines](02-database-storage-engines.md): pages, heap files, B-tree and LSM write and read paths, WAL, buffer pool.
+- [LSM Trees](03-lsm-trees.md): the write-optimized engine end to end.
+- [Redis Internals](04-redis-internals.md) and [Redis as a Distributed System](05-redis-as-a-distributed-system.md): the in-memory family in depth.
+- [Access Patterns and Keys](../03-data-modeling/01-access-patterns-and-keys.md) and [Index Fundamentals](../03-data-modeling/07-index-fundamentals.md): keys, partition keys, and indexes.
+- [Normalization and Denormalization](../03-data-modeling/05-normalization.md): embed or normalize.
+- [Replication](../05-scaling-data/01-replication.md) and [Partitioning and Sharding](../05-scaling-data/02-partitioning-and-sharding.md): the distribution step in depth.
+- [Transaction Isolation and MVCC](../06-consistency/01-transaction-isolation-and-mvcc.md): what ACID buys.
+- [Caching and Read Scaling](../07-read-path/01-caching-and-read-scaling.md): the cache layer, invalidation, stampedes.
+- [Messaging and Streams](../08-async/01-messaging-and-streams.md) and [Derived Data Failure Modes](../08-async/03-derived-data-failure-modes.md): CDC, outbox, and keeping derived stores correct.
+- [Inverted Index](../09-specialized-structures/03-inverted-index.md): the search family's internals.

@@ -14,12 +14,12 @@
     </style>
   </defs>
   <rect width="1100" height="470" rx="16" fill="#f8fafc"/>
-  <text x="550" y="34" text-anchor="middle" class="title">Two Ways To Give A Client One Object</text>
+  <text x="550" y="34" text-anchor="middle" class="title">Proxying the bytes, and handing out a signed URL</text>
   <text x="550" y="56" text-anchor="middle" class="subtitle">Proxy every byte through your service, or hand out a pre-authorized URL and step out of the data path.</text>
 
   <rect x="30" y="80" width="510" height="360" rx="12" fill="#fff7ed" stroke="#fdba74" stroke-width="2"/>
   <text x="285" y="112" text-anchor="middle" class="panel">Proxy everything</text>
-  <text x="285" y="132" text-anchor="middle" class="panelSub">Every byte crosses your service — upload and download.</text>
+  <text x="285" y="132" text-anchor="middle" class="panelSub">Every byte crosses your service, inbound and outbound.</text>
 
   <rect x="55" y="210" width="120" height="60" rx="8" fill="#dbeafe" stroke="#60a5fa"/>
   <text x="115" y="246" text-anchor="middle" class="box">Client</text>
@@ -56,5 +56,5 @@
   <line x1="705" y1="350" x2="923" y2="350" stroke="#15803d" stroke-width="3" marker-end="url(#ag)"/>
   <text x="815" y="342" text-anchor="middle" class="ok">3. bytes go direct</text>
 
-  <text x="815" y="412" text-anchor="middle" class="ok">Your API is out of the data path — it is just the signer.</text>
+  <text x="815" y="412" text-anchor="middle" class="ok">Your API is out of the data path. It only signs.</text>
 </svg>

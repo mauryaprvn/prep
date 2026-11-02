@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 700" width="1200" height="700" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; fill: #1f2328; white-space: pre; }
+  .t { font-size: 21px; font-weight: 650; }
+  .s { font-size: 14.5px; fill: #59636e; }
+  .h { font-size: 15.5px; font-weight: 650; }
+  .l { font-size: 14px; fill: #59636e; }
+  .lb { font-size: 14px; font-weight: 600; }
+  .k { font-size: 12px; font-weight: 650; fill: #59636e; letter-spacing: 0.6px; }
+  .n { font-size: 13px; font-weight: 700; fill: #ffffff; }
+  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13.5px; fill: #59636e; }
+  .mb { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; font-weight: 650; }
+  .ml { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13.5px; }
+  .halo { paint-order: stroke; stroke: #ffffff; stroke-width: 5px; stroke-linejoin: round; }
+</style>
+<defs><marker id="ai" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1f2328"/></marker><marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#0a58b8"/></marker><marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#b42318"/></marker><marker id="af" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#8c959f"/></marker><marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1a7f37"/></marker><marker id="an" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#9a6700"/></marker></defs>
+<rect width="1200" height="700" fill="#ffffff"/>
+<text class="t" x="32.0" y="42.0" text-anchor="start">The gates a presented key passes, in order</text>
+<text class="s" x="32.0" y="66.0" text-anchor="start">Cheap rejections come first. The comparison from section 3 is gate 5, and it is the only cryptographic work.</text>
+<line x1="32.0" y1="84.0" x2="1168.0" y2="84.0" stroke="#d1d9e0" stroke-width="1"/>
+<circle cx="86.0" cy="132.0" r="11" fill="#0a58b8"/>
+<text class="n" x="86.0" y="136.5" text-anchor="middle">1</text>
+<rect x="110.0" y="118.0" width="450.0" height="32.0" rx="5" fill="#e7f0fb" stroke="#0a58b8" stroke-width="1.2"/>
+<text class="lb" x="124.0" y="139.0" text-anchor="start" style="fill:#0a58b8">the credential came from an allowed location</text>
+<text class="l" x="590.0" y="139.0" text-anchor="start">a key in the query string is rejected even if it is correct</text>
+<circle cx="86.0" cy="174.0" r="11" fill="#0a58b8"/>
+<text class="n" x="86.0" y="178.5" text-anchor="middle">2</text>
+<rect x="110.0" y="160.0" width="450.0" height="32.0" rx="5" fill="#e7f0fb" stroke="#0a58b8" stroke-width="1.2"/>
+<text class="lb" x="124.0" y="181.0" text-anchor="start" style="fill:#0a58b8">the string splits into handle and secret</text>
+<text class="l" x="590.0" y="181.0" text-anchor="start">malformed input never reaches a lookup</text>
+<circle cx="86.0" cy="216.0" r="11" fill="#0a58b8"/>
+<text class="n" x="86.0" y="220.5" text-anchor="middle">3</text>
+<rect x="110.0" y="202.0" width="450.0" height="32.0" rx="5" fill="#e7f0fb" stroke="#0a58b8" stroke-width="1.2"/>
+<text class="lb" x="124.0" y="223.0" text-anchor="start" style="fill:#0a58b8">a record exists for ak_live_7M4P2Q9K</text>
+<text class="l" x="590.0" y="223.0" text-anchor="start">one indexed read, which the handle from section 3 makes possible</text>
+<circle cx="86.0" cy="258.0" r="11" fill="#0a58b8"/>
+<text class="n" x="86.0" y="262.5" text-anchor="middle">4</text>
+<rect x="110.0" y="244.0" width="450.0" height="32.0" rx="5" fill="#e7f0fb" stroke="#0a58b8" stroke-width="1.2"/>
+<text class="lb" x="124.0" y="265.0" text-anchor="start" style="fill:#0a58b8">the record is active, in date, environment live,</text>
+<text class="l" x="590.0" y="265.0" text-anchor="start">five cheap checks: disabled, expired, deleted, tenant suspended,</text>
+<rect x="110.0" y="286.0" width="450.0" height="32.0" rx="5" fill="#e7f0fb" stroke="#0a58b8" stroke-width="1.2"/>
+<text class="lb" x="124.0" y="307.0" text-anchor="start" style="fill:#0a58b8">   and its tenant is not suspended</text>
+<text class="l" x="590.0" y="307.0" text-anchor="start">   wrong environment</text>
+<circle cx="86.0" cy="342.0" r="11" fill="#8c959f"/>
+<text class="n" x="86.0" y="346.5" text-anchor="middle">5</text>
+<rect x="110.0" y="328.0" width="450.0" height="32.0" rx="5" fill="#f0f2f4" stroke="#8c959f" stroke-width="1.2"/>
+<text class="lb" x="124.0" y="349.0" text-anchor="start" style="fill:#8c959f">HMAC(pepper, secret) equals the stored verifier</text>
+<text class="l" x="590.0" y="349.0" text-anchor="start">the comparison section 3 set up</text>
+<circle cx="86.0" cy="384.0" r="11" fill="#0a58b8"/>
+<text class="n" x="86.0" y="388.5" text-anchor="middle">6</text>
+<rect x="110.0" y="370.0" width="450.0" height="32.0" rx="5" fill="#e7f0fb" stroke="#0a58b8" stroke-width="1.2"/>
+<text class="lb" x="124.0" y="391.0" text-anchor="start" style="fill:#0a58b8">the comparison ran in constant time</text>
+<text class="l" x="590.0" y="391.0" text-anchor="start">every byte is touched whether or not the first one matched</text>
+<circle cx="86.0" cy="426.0" r="11" fill="#0a58b8"/>
+<text class="n" x="86.0" y="430.5" text-anchor="middle">7</text>
+<rect x="110.0" y="412.0" width="450.0" height="32.0" rx="5" fill="#e7f0fb" stroke="#0a58b8" stroke-width="1.2"/>
+<text class="lb" x="124.0" y="433.0" text-anchor="start" style="fill:#0a58b8">the key is under its per-minute limit</text>
+<text class="l" x="590.0" y="433.0" text-anchor="start">bounds what a leaked key does before anyone notices</text>
+<rect x="60.0" y="470.0" width="1100.0" height="94.0" rx="6" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1.3"/>
+<text class="h" x="76.0" y="498.0" text-anchor="start" style="fill:#1a7f37">What the gates produce, and nothing more</text>
+<text class="ml" x="76.0" y="524.0" text-anchor="start">principal = service_account:invoice-sync   tenant = acme   key_id = ak_live_7M4P2Q9K</text>
+<text class="ml" x="76.0" y="546.0" text-anchor="start">scopes = invoices:read invoices:write</text>
+<rect x="60.0" y="580.0" width="1100.0" height="72.0" rx="6" fill="#fdeceb" stroke="#b42318" stroke-width="1.3"/>
+<text class="h" x="76.0" y="608.0" text-anchor="start" style="fill:#b42318">What they do not produce</text>
+<text class="l" x="76.0" y="634.0" text-anchor="start">Permission. Seven passed gates say a currently accepted key arrived. Whether that principal may read this invoice is section 5.</text>
+<line x1="76.0" y1="676.0" x2="110.0" y2="676.0" stroke="#8c959f" stroke-width="2.5"/>
+<text class="l" x="120.0" y="681.0" text-anchor="start">from section 3</text>
+<line x1="230.8" y1="676.0" x2="264.8" y2="676.0" stroke="#0a58b8" stroke-width="2.5"/>
+<text class="l" x="274.8" y="681.0" text-anchor="start">new here</text>
+</svg>

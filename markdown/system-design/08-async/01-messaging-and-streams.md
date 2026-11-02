@@ -705,7 +705,7 @@ Terms:
 ## 12. Related Notes
 
 - [Stream Processing](02-stream-processing.md): windows, watermarks, and state built on these logs.
-- [Data Modeling and Key Design](../03-data-modeling/01-data-modeling-and-key-design.md): choosing keys, which carries over to partition keys.
+- [Access Patterns and Keys](../03-data-modeling/01-access-patterns-and-keys.md): choosing keys, which carries over to partition keys.
 - [LSM Trees](../04-storage/03-lsm-trees.md): the same append-only storage idea inside a database.
 - [Partitioning and Sharding](../05-scaling-data/02-partitioning-and-sharding.md): hash partitioning and hot keys in general.
 - [Distributed Transactions](../06-consistency/03-distributed-transactions.md): sagas and why 2PC is avoided.

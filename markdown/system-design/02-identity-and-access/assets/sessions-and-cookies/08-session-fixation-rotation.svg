@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 640" width="1200" height="640" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; fill: #1f2328; white-space: pre; }
+  .t { font-size: 21px; font-weight: 650; }
+  .s { font-size: 14.5px; fill: #59636e; }
+  .h { font-size: 15.5px; font-weight: 650; }
+  .l { font-size: 14px; fill: #59636e; }
+  .lb { font-size: 14px; font-weight: 600; }
+  .k { font-size: 12px; font-weight: 650; fill: #59636e; letter-spacing: 0.6px; }
+  .n { font-size: 13px; font-weight: 700; fill: #ffffff; }
+  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13.5px; fill: #59636e; }
+  .mb { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; font-weight: 650; }
+  .ml { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13.5px; }
+  .halo { paint-order: stroke; stroke: #ffffff; stroke-width: 5px; stroke-linejoin: round; }
+</style>
+<defs><marker id="ai" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1f2328"/></marker><marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#0a58b8"/></marker><marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#b42318"/></marker><marker id="af" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#8c959f"/></marker><marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1a7f37"/></marker><marker id="an" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#9a6700"/></marker></defs>
+<rect width="1200" height="640" fill="#ffffff"/>
+<text class="t" x="32.0" y="42.0" text-anchor="start">Rotating the id at the moment trust changes</text>
+<text class="s" x="32.0" y="66.0" text-anchor="start">The same five steps, with and without rotation. Only step 4 differs.</text>
+<line x1="32.0" y1="84.0" x2="1168.0" y2="84.0" stroke="#d1d9e0" stroke-width="1"/>
+<rect x="60.0" y="112.0" width="520.0" height="44.0" rx="6" fill="#fdeceb" stroke="#b42318" stroke-width="1.3"/>
+<text class="h" x="320.0" y="140.0" text-anchor="middle" style="fill:#b42318">Without rotation</text>
+<circle cx="86.0" cy="192.0" r="11" fill="#8c959f"/>
+<text class="n" x="86.0" y="196.5" text-anchor="middle">1</text>
+<rect x="112.0" y="170.0" width="468.0" height="46.0" rx="5" fill="#f0f2f4" stroke="#8c959f" stroke-width="1.2"/>
+<text class="lb" x="128.0" y="191.0" text-anchor="start" style="fill:#8c959f">the attacker obtains a session id</text>
+<text class="l" x="128.0" y="209.0" text-anchor="start">often just by visiting the site as an anonymous user</text>
+<circle cx="86.0" cy="248.0" r="11" fill="#8c959f"/>
+<text class="n" x="86.0" y="252.5" text-anchor="middle">2</text>
+<rect x="112.0" y="226.0" width="468.0" height="46.0" rx="5" fill="#f0f2f4" stroke="#8c959f" stroke-width="1.2"/>
+<text class="lb" x="128.0" y="247.0" text-anchor="start" style="fill:#8c959f">the victim is made to adopt it</text>
+<text class="l" x="128.0" y="265.0" text-anchor="start">a planted cookie, a weak subdomain, a URL parameter</text>
+<circle cx="86.0" cy="304.0" r="11" fill="#8c959f"/>
+<text class="n" x="86.0" y="308.5" text-anchor="middle">3</text>
+<rect x="112.0" y="282.0" width="468.0" height="46.0" rx="5" fill="#f0f2f4" stroke="#8c959f" stroke-width="1.2"/>
+<text class="lb" x="128.0" y="303.0" text-anchor="start" style="fill:#8c959f">the victim logs in</text>
+<text class="l" x="128.0" y="321.0" text-anchor="start">password and MFA, all correct</text>
+<circle cx="86.0" cy="360.0" r="11" fill="#b42318"/>
+<text class="n" x="86.0" y="364.5" text-anchor="middle">4</text>
+<rect x="112.0" y="338.0" width="468.0" height="46.0" rx="5" fill="#fdeceb" stroke="#b42318" stroke-width="1.2"/>
+<text class="lb" x="128.0" y="359.0" text-anchor="start" style="fill:#b42318">the id is kept across the login</text>
+<text class="l" x="128.0" y="377.0" text-anchor="start">the anonymous session simply becomes authenticated</text>
+<circle cx="86.0" cy="416.0" r="11" fill="#8c959f"/>
+<text class="n" x="86.0" y="420.5" text-anchor="middle">5</text>
+<rect x="112.0" y="394.0" width="468.0" height="46.0" rx="5" fill="#f0f2f4" stroke="#8c959f" stroke-width="1.2"/>
+<text class="lb" x="128.0" y="415.0" text-anchor="start" style="fill:#8c959f">the attacker uses the id they already knew</text>
+<text class="l" x="128.0" y="433.0" text-anchor="start">they are inside the victim's authenticated session</text>
+<rect x="620.0" y="112.0" width="520.0" height="44.0" rx="6" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1.3"/>
+<text class="h" x="880.0" y="140.0" text-anchor="middle" style="fill:#1a7f37">With rotation</text>
+<circle cx="646.0" cy="192.0" r="11" fill="#8c959f"/>
+<text class="n" x="646.0" y="196.5" text-anchor="middle">1</text>
+<rect x="672.0" y="170.0" width="468.0" height="46.0" rx="5" fill="#f0f2f4" stroke="#8c959f" stroke-width="1.2"/>
+<text class="lb" x="688.0" y="191.0" text-anchor="start" style="fill:#8c959f">the attacker obtains a session id</text>
+<text class="l" x="688.0" y="209.0" text-anchor="start">nothing about this step changes</text>
+<circle cx="646.0" cy="248.0" r="11" fill="#8c959f"/>
+<text class="n" x="646.0" y="252.5" text-anchor="middle">2</text>
+<rect x="672.0" y="226.0" width="468.0" height="46.0" rx="5" fill="#f0f2f4" stroke="#8c959f" stroke-width="1.2"/>
+<text class="lb" x="688.0" y="247.0" text-anchor="start" style="fill:#8c959f">the victim is made to adopt it</text>
+<text class="l" x="688.0" y="265.0" text-anchor="start">nothing about this step changes</text>
+<circle cx="646.0" cy="304.0" r="11" fill="#8c959f"/>
+<text class="n" x="646.0" y="308.5" text-anchor="middle">3</text>
+<rect x="672.0" y="282.0" width="468.0" height="46.0" rx="5" fill="#f0f2f4" stroke="#8c959f" stroke-width="1.2"/>
+<text class="lb" x="688.0" y="303.0" text-anchor="start" style="fill:#8c959f">the victim logs in</text>
+<text class="l" x="688.0" y="321.0" text-anchor="start">nothing about this step changes</text>
+<circle cx="646.0" cy="360.0" r="11" fill="#1a7f37"/>
+<text class="n" x="646.0" y="364.5" text-anchor="middle">4</text>
+<rect x="672.0" y="338.0" width="468.0" height="46.0" rx="5" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1.2"/>
+<text class="lb" x="688.0" y="359.0" text-anchor="start" style="fill:#1a7f37">a fresh id is issued and the old one dropped</text>
+<text class="l" x="688.0" y="377.0" text-anchor="start">the state the user accumulated is moved to the new record</text>
+<circle cx="646.0" cy="416.0" r="11" fill="#8c959f"/>
+<text class="n" x="646.0" y="420.5" text-anchor="middle">5</text>
+<rect x="672.0" y="394.0" width="468.0" height="46.0" rx="5" fill="#f0f2f4" stroke="#8c959f" stroke-width="1.2"/>
+<text class="lb" x="688.0" y="415.0" text-anchor="start" style="fill:#8c959f">the attacker's id names nothing</text>
+<text class="l" x="688.0" y="433.0" text-anchor="start">the handle they planted points at a discarded record</text>
+<rect x="60.0" y="466.0" width="1080.0" height="96.0" rx="6" fill="#ffffff" stroke="#0a58b8" stroke-width="1.4"/>
+<text class="h" x="76.0" y="494.0" text-anchor="start" style="fill:#0a58b8">Every point where the session's authority increases deserves a fresh handle</text>
+<text class="ml" x="76.0" y="520.0" text-anchor="start">login (anonymous to authenticated)   MFA completion   privilege elevation   account recovery   password reset</text>
+<text class="ml" x="76.0" y="544.0" text-anchor="start">tenant switch   admin role activation   device trust upgrade</text>
+<rect x="60.0" y="578.0" width="1080.0" height="50.0" rx="6" fill="#f6f8fa" stroke="#d1d9e0" stroke-width="1.2"/>
+<text class="l" x="76.0" y="608.0" text-anchor="start">Cart items, drafts and preferences from before the login are migrated into the new record. The state survives; the handle does not.</text>
+</svg>

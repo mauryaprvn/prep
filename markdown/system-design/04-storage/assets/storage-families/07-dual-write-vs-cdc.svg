@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 640" width="1100" height="640">
+<style>
+text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; fill: #111827; }
+.title { font-size: 18px; font-weight: 700; }
+.sub { font-size: 13px; fill: #4b5563; }
+.sec { font-size: 15px; font-weight: 700; }
+.n { font-size: 14px; font-weight: 700; }
+.s { font-size: 12px; fill: #4b5563; }
+.lbl { font-size: 12px; fill: #374151; }
+.bad { font-size: 13px; font-weight: 600; fill: #b91c1c; }
+.good { font-size: 13px; font-weight: 600; fill: #047857; }
+</style>
+<defs>
+<marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="#374151"/></marker>
+<marker id="r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="#b91c1c"/></marker>
+<marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="#047857"/></marker>
+</defs>
+<rect width="1100" height="640" fill="#ffffff"/>
+<text x="550.0" y="34" text-anchor="middle" class="title">Dual writes compared with change data capture</text>
+<text x="550.0" y="56" text-anchor="middle" class="sub">The same update must reach PostgreSQL and the search index.</text>
+<rect x="30" y="74" width="1040" height="210" rx="10" fill="#fef2f2" stroke="#fecaca"/>
+<text x="50" y="102" class="sec" style="fill:#b91c1c">Dual write: the application writes to both stores</text>
+<rect x="70" y="150" width="160" height="58" rx="8" fill="#f3f4f6" stroke="#6b7280" stroke-width="1.6"/>
+<text x="150.0" y="177.0" text-anchor="middle" class="n">Application</text>
+<text x="150.0" y="195.0" text-anchor="middle" class="s">two calls</text>
+<rect x="420" y="118" width="200" height="54" rx="8" fill="#ffffff" stroke="#6b7280" stroke-width="1.6"/>
+<text x="520.0" y="143.0" text-anchor="middle" class="n">PostgreSQL</text>
+<text x="520.0" y="161.0" text-anchor="middle" class="s">write 1: committed</text>
+<rect x="420" y="198" width="200" height="54" rx="8" fill="#ffffff" stroke="#6b7280" stroke-width="1.6"/>
+<text x="520.0" y="223.0" text-anchor="middle" class="n">Search index</text>
+<text x="520.0" y="241.0" text-anchor="middle" class="s">write 2: timed out</text>
+<line x1="230" y1="168" x2="416" y2="145" stroke="#047857" stroke-width="2" marker-end="url(#g)"/>
+<line x1="230" y1="190" x2="416" y2="225" stroke="#b91c1c" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#r)"/>
+<text x="680" y="150" class="bad">No transaction spans the two writes.</text>
+<text x="680" y="174" class="bad">No order holds across them.</text>
+<text x="680" y="198" class="bad">The stores now differ, and nothing</text>
+<text x="680" y="216" class="bad">will notice or repair it.</text>
+<rect x="30" y="304" width="1040" height="310" rx="10" fill="#f0fdf4" stroke="#bbf7d0"/>
+<text x="50" y="332" class="sec" style="fill:#047857">Change data capture: one write, derived copies</text>
+<rect x="50" y="430" width="130" height="58" rx="8" fill="#f3f4f6" stroke="#6b7280" stroke-width="1.6"/>
+<text x="115.0" y="457.0" text-anchor="middle" class="n">Application</text>
+<text x="115.0" y="475.0" text-anchor="middle" class="s">one write</text>
+<rect x="215" y="415" width="200" height="88" rx="8" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.6"/>
+<text x="315" y="442" text-anchor="middle" class="n">PostgreSQL</text>
+<text x="315" y="462" text-anchor="middle" class="s">source of truth</text>
+<text x="315" y="488" text-anchor="middle" class="s">WAL: every change, in order</text>
+<rect x="455" y="430" width="140" height="58" rx="8" fill="#ffffff" stroke="#6b7280" stroke-width="1.6"/>
+<text x="525.0" y="457.0" text-anchor="middle" class="n">Debezium</text>
+<text x="525.0" y="475.0" text-anchor="middle" class="s">reads the WAL</text>
+<rect x="640" y="430" width="140" height="58" rx="8" fill="#fef3c7" stroke="#b45309" stroke-width="1.6"/>
+<text x="710.0" y="457.0" text-anchor="middle" class="n">Kafka topic</text>
+<text x="710.0" y="475.0" text-anchor="middle" class="s">ordered stream</text>
+<line x1="180" y1="459" x2="211" y2="459" stroke="#047857" stroke-width="2" marker-end="url(#g)"/>
+<line x1="415" y1="459" x2="451" y2="459" stroke="#374151" stroke-width="1.6" marker-end="url(#a)"/>
+<line x1="595" y1="459" x2="636" y2="459" stroke="#374151" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="850" y="352" width="190" height="52" rx="8" fill="#dcfce7" stroke="#047857" stroke-width="1.6"/>
+<text x="945.0" y="376.0" text-anchor="middle" class="n">Search index</text>
+<text x="945.0" y="394.0" text-anchor="middle" class="s">Elasticsearch</text>
+<path d="M780,459 C815,459 815,378 846,378" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="850" y="416" width="190" height="52" rx="8" fill="#dcfce7" stroke="#047857" stroke-width="1.6"/>
+<text x="945.0" y="440.0" text-anchor="middle" class="n">Cache</text>
+<text x="945.0" y="458.0" text-anchor="middle" class="s">Redis</text>
+<path d="M780,459 C815,459 815,442 846,442" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="850" y="480" width="190" height="52" rx="8" fill="#dcfce7" stroke="#047857" stroke-width="1.6"/>
+<text x="945.0" y="504.0" text-anchor="middle" class="n">Warehouse</text>
+<text x="945.0" y="522.0" text-anchor="middle" class="s">columnar</text>
+<path d="M780,459 C815,459 815,506 846,506" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="850" y="544" width="190" height="52" rx="8" fill="#dcfce7" stroke="#047857" stroke-width="1.6"/>
+<text x="945.0" y="568.0" text-anchor="middle" class="n">Graph</text>
+<text x="945.0" y="586.0" text-anchor="middle" class="s">Neo4j</text>
+<path d="M780,459 C815,459 815,570 846,570" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="50" y="560" class="good">A consumer that fails falls behind, then catches up. It cannot change the source of truth.</text>
+<text x="50" y="584" class="good">Any derived store can be dropped and rebuilt from a snapshot plus the stream.</text>
+</svg>

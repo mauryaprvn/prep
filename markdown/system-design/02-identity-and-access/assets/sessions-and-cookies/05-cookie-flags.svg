@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 700" width="1200" height="700" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; fill: #1f2328; white-space: pre; }
+  .t { font-size: 21px; font-weight: 650; }
+  .s { font-size: 14.5px; fill: #59636e; }
+  .h { font-size: 15.5px; font-weight: 650; }
+  .l { font-size: 14px; fill: #59636e; }
+  .lb { font-size: 14px; font-weight: 600; }
+  .k { font-size: 12px; font-weight: 650; fill: #59636e; letter-spacing: 0.6px; }
+  .n { font-size: 13px; font-weight: 700; fill: #ffffff; }
+  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13.5px; fill: #59636e; }
+  .mb { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; font-weight: 650; }
+  .ml { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13.5px; }
+  .halo { paint-order: stroke; stroke: #ffffff; stroke-width: 5px; stroke-linejoin: round; }
+</style>
+<defs><marker id="ai" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1f2328"/></marker><marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#0a58b8"/></marker><marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#b42318"/></marker><marker id="af" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#8c959f"/></marker><marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1a7f37"/></marker><marker id="an" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#9a6700"/></marker></defs>
+<rect width="1200" height="700" fill="#ffffff"/>
+<text class="t" x="32.0" y="42.0" text-anchor="start">Each attribute narrows where the browser will send the handle</text>
+<text class="s" x="32.0" y="66.0" text-anchor="start">The cookie from section 4 is unchanged. Everything here restricts the set of requests that carry it.</text>
+<line x1="32.0" y1="84.0" x2="1168.0" y2="84.0" stroke="#d1d9e0" stroke-width="1"/>
+<text class="mb" x="70.0" y="126.0" text-anchor="start" style="fill:#0a58b8">Set-Cookie: __Host-sid=9f3c2a7e...; Path=/; HttpOnly; Secure; SameSite=Lax</text>
+<rect x="70.0" y="156.0" width="190.0" height="34.0" rx="5" fill="#e7f0fb" stroke="#0a58b8" stroke-width="1.2"/>
+<text class="mb" x="84.0" y="179.0" text-anchor="start" style="fill:#0a58b8">HttpOnly</text>
+<text class="lb" x="284.0" y="179.0" text-anchor="start">document.cookie cannot read it</text>
+<text class="l" x="620.0" y="179.0" text-anchor="start">cuts one XSS exfiltration path; section 7 is what it does not cut</text>
+<rect x="70.0" y="198.0" width="190.0" height="34.0" rx="5" fill="#e7f0fb" stroke="#0a58b8" stroke-width="1.2"/>
+<text class="mb" x="84.0" y="221.0" text-anchor="start" style="fill:#0a58b8">Secure</text>
+<text class="lb" x="284.0" y="221.0" text-anchor="start">sent over HTTPS only</text>
+<text class="l" x="620.0" y="221.0" text-anchor="start">a downgrade to plain HTTP cannot collect it</text>
+<rect x="70.0" y="240.0" width="190.0" height="34.0" rx="5" fill="#e7f0fb" stroke="#0a58b8" stroke-width="1.2"/>
+<text class="mb" x="84.0" y="263.0" text-anchor="start" style="fill:#0a58b8">SameSite=Lax</text>
+<text class="lb" x="284.0" y="263.0" text-anchor="start">withheld on most cross-site subrequests</text>
+<text class="l" x="620.0" y="263.0" text-anchor="start">removes a large class of section 6 without breaking normal navigation</text>
+<rect x="70.0" y="282.0" width="190.0" height="34.0" rx="5" fill="#e7f0fb" stroke="#0a58b8" stroke-width="1.2"/>
+<text class="mb" x="84.0" y="305.0" text-anchor="start" style="fill:#0a58b8">SameSite=Strict</text>
+<text class="lb" x="284.0" y="305.0" text-anchor="start">withheld on cross-site top-level navigation too</text>
+<text class="l" x="620.0" y="305.0" text-anchor="start">breaks login-after-link, deep links and federation callbacks</text>
+<rect x="70.0" y="324.0" width="190.0" height="34.0" rx="5" fill="#e7f0fb" stroke="#0a58b8" stroke-width="1.2"/>
+<text class="mb" x="84.0" y="347.0" text-anchor="start" style="fill:#0a58b8">SameSite=None</text>
+<text class="lb" x="284.0" y="347.0" text-anchor="start">sent cross-site; must be paired with Secure</text>
+<text class="l" x="620.0" y="347.0" text-anchor="start">needed for deliberate cross-site auth, dangerous when picked by accident</text>
+<rect x="70.0" y="366.0" width="190.0" height="34.0" rx="5" fill="#e7f0fb" stroke="#0a58b8" stroke-width="1.2"/>
+<text class="mb" x="84.0" y="389.0" text-anchor="start" style="fill:#0a58b8">Path=/</text>
+<text class="lb" x="284.0" y="389.0" text-anchor="start">attached only under this path prefix</text>
+<text class="l" x="620.0" y="389.0" text-anchor="start">a cookie scoped to /admin is reachable from less of the app</text>
+<rect x="70.0" y="408.0" width="190.0" height="34.0" rx="5" fill="#e7f0fb" stroke="#0a58b8" stroke-width="1.2"/>
+<text class="mb" x="84.0" y="431.0" text-anchor="start" style="fill:#0a58b8">Domain unset</text>
+<text class="lb" x="284.0" y="431.0" text-anchor="start">sticks to the exact issuing host</text>
+<text class="l" x="620.0" y="431.0" text-anchor="start">setting it to example.com reaches every subdomain, including a low-trust one</text>
+<rect x="70.0" y="470.0" width="1060.0" height="118.0" rx="6" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1.3"/>
+<text class="h" x="86.0" y="498.0" text-anchor="start" style="fill:#1a7f37">The __Host- prefix makes three of those non-negotiable</text>
+<text class="l" x="86.0" y="524.0" text-anchor="start">A browser rejects a __Host- cookie unless it is Secure, has no Domain attribute, and has Path=/. The name is the</text>
+<text class="l" x="86.0" y="546.0" text-anchor="start">enforcement, so a misconfiguration fails at Set-Cookie time rather than becoming a quiet widening of scope. It also</text>
+<text class="l" x="86.0" y="568.0" text-anchor="start">means no other host or path could have planted this cookie.</text>
+<rect x="70.0" y="606.0" width="1060.0" height="76.0" rx="6" fill="#fff8e6" stroke="#9a6700" stroke-width="1.3"/>
+<text class="h" x="86.0" y="634.0" text-anchor="start" style="fill:#9a6700">Limits worth knowing</text>
+<text class="l" x="86.0" y="660.0" text-anchor="start">Name plus value is capped at 4,096 octets, an attribute value at 1,024, and a cookie's lifetime should not exceed 400 days.</text>
+</svg>

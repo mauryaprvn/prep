@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 520" width="1200" height="520" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; fill: #1f2328; white-space: pre; }
+  .t { font-size: 21px; font-weight: 650; }
+  .s { font-size: 14.5px; fill: #59636e; }
+  .h { font-size: 15.5px; font-weight: 650; }
+  .l { font-size: 14px; fill: #59636e; }
+  .lb { font-size: 14px; font-weight: 600; }
+  .k { font-size: 12px; font-weight: 650; fill: #59636e; letter-spacing: 0.6px; }
+  .n { font-size: 13px; font-weight: 700; fill: #ffffff; }
+  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13.5px; fill: #59636e; }
+  .mb { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; font-weight: 650; }
+  .ml { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+  .halo { paint-order: stroke; stroke: #ffffff; stroke-width: 5px; stroke-linejoin: round; }
+</style>
+<defs><marker id="ai" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1f2328"/></marker><marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#0a58b8"/></marker><marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#b42318"/></marker><marker id="af" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#8c959f"/></marker><marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1a7f37"/></marker><marker id="aw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#8250df"/></marker><marker id="an" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#9a6700"/></marker></defs>
+<rect x="0" y="0" width="1200" height="520" rx="0" fill="#ffffff" stroke="none" stroke-width="1.2"/>
+<text class="t" x="32" y="42" text-anchor="start">Where old row versions live: PostgreSQL vs InnoDB</text>
+<text class="s" x="32" y="66" text-anchor="start">Row id=42 was updated by transaction 120, then by 150. Reader R took its snapshot after 120 committed and before 150 did.</text>
+<line x1="32" y1="84" x2="1168" y2="84" stroke="#d1d9e0" stroke-width="1"/>
+<text class="k" x="32" y="116" text-anchor="start">POSTGRESQL: EVERY VERSION IS A TUPLE IN THE HEAP</text>
+<text class="k" x="632" y="116" text-anchor="start">INNODB: NEWEST VERSION IN PLACE, OLDER ONES IN UNDO</text>
+<line x1="600" y1="104" x2="600" y2="500" stroke="#8c959f" stroke-width="1"/>
+<rect x="32" y="130" width="260" height="36" rx="5" fill="#f6f8fa" stroke="#8c959f" stroke-width="1.4"/>
+<text class="ml" x="46" y="153" text-anchor="start">index: id=42 → (12, 1)</text>
+<line x1="162" y1="166" x2="162" y2="196" stroke="#1f2328" stroke-width="1.5" marker-end="url(#ai)"/>
+<text class="lb" x="32" y="214" text-anchor="start">heap page 12</text>
+<rect x="32" y="226" width="340" height="58" rx="5" fill="#f6f8fa" stroke="#8c959f" stroke-width="1.4"/>
+<text class="ml" x="46" y="250" text-anchor="start">slot 1  xmin 100  xmax 120</text>
+<text class="ml" x="46" y="272" text-anchor="start">email a@x</text>
+<text class="lb" x="384" y="260" text-anchor="start" style="fill:#8c959f">dead: no snapshot needs it</text>
+<path d="M60,284 L60,302" fill="none" stroke="#1f2328" stroke-width="1.4" marker-end="url(#ai)"/>
+<text class="m" x="70" y="298" text-anchor="start">t_ctid</text>
+<rect x="32" y="302" width="340" height="58" rx="5" fill="#dafbe1" stroke="#1a7f37" stroke-width="2.2"/>
+<text class="ml" x="46" y="326" text-anchor="start">slot 2  xmin 120  xmax 150</text>
+<text class="ml" x="46" y="348" text-anchor="start">email b@x</text>
+<text class="lb" x="384" y="336" text-anchor="start" style="fill:#1a7f37">R sees this one</text>
+<path d="M60,360 L60,378" fill="none" stroke="#1f2328" stroke-width="1.4" marker-end="url(#ai)"/>
+<text class="m" x="70" y="374" text-anchor="start">t_ctid</text>
+<rect x="32" y="378" width="340" height="58" rx="5" fill="#ddf4ff" stroke="#0a58b8" stroke-width="1.4"/>
+<text class="ml" x="46" y="402" text-anchor="start">slot 3  xmin 150  xmax 0</text>
+<text class="ml" x="46" y="424" text-anchor="start">email c@x</text>
+<text class="lb" x="384" y="412" text-anchor="start" style="fill:#0a58b8">newest</text>
+<text class="l" x="32" y="470" text-anchor="start">Same page and no indexed column changed: a HOT chain,</text>
+<text class="l" x="32" y="492" text-anchor="start">so the index keeps one entry. VACUUM removes dead slots.</text>
+<text class="lb" x="632" y="154" text-anchor="start">clustered index leaf (primary key)</text>
+<rect x="632" y="166" width="500" height="58" rx="5" fill="#ddf4ff" stroke="#0a58b8" stroke-width="1.4"/>
+<text class="ml" x="646" y="190" text-anchor="start">id=42  email c@x</text>
+<text class="ml" x="646" y="212" text-anchor="start">DB_TRX_ID 150   DB_ROLL_PTR ↓</text>
+<text class="lb" x="1118" y="200" text-anchor="end" style="fill:#0a58b8">newest</text>
+<text class="lb" x="632" y="266" text-anchor="start">undo log</text>
+<line x1="700" y1="224" x2="700" y2="276" stroke="#1f2328" stroke-width="1.5" marker-end="url(#ai)"/>
+<rect x="632" y="278" width="330" height="46" rx="5" fill="#dafbe1" stroke="#1a7f37" stroke-width="2.2"/>
+<text class="ml" x="646" y="306" text-anchor="start">undo by trx 150: email was b@x</text>
+<text class="lb" x="974" y="306" text-anchor="start" style="fill:#1a7f37">R rebuilds this one</text>
+<line x1="700" y1="324" x2="700" y2="354" stroke="#1f2328" stroke-width="1.5" marker-end="url(#ai)"/>
+<rect x="632" y="354" width="330" height="46" rx="5" fill="#f6f8fa" stroke="#8c959f" stroke-width="1.4"/>
+<text class="ml" x="646" y="382" text-anchor="start">undo by trx 120: email was a@x</text>
+<text class="l" x="632" y="470" text-anchor="start">R starts at the newest row and applies undo records</text>
+<text class="l" x="632" y="492" text-anchor="start">backwards. Purge drops undo no read view still needs.</text>
+</svg>

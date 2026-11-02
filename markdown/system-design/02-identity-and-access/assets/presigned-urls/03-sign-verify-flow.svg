@@ -14,8 +14,8 @@
     </style>
   </defs>
   <rect width="1100" height="560" rx="16" fill="#f8fafc"/>
-  <text x="550" y="34" text-anchor="middle" class="title">Sign Offline, Verify By Recompute</text>
-  <text x="550" y="56" text-anchor="middle" class="subtitle">The signer never calls AWS. The store keeps no record of the URL — it recomputes the same HMAC and compares.</text>
+  <text x="550" y="34" text-anchor="middle" class="title">Signing offline and verifying by recomputation</text>
+  <text x="550" y="56" text-anchor="middle" class="subtitle">The signer never calls AWS. The store keeps no record of the URL; it recomputes the same HMAC and compares.</text>
 
   <rect x="100" y="86" width="160" height="50" rx="8" fill="#dbeafe" stroke="#60a5fa"/>
   <text x="180" y="108" text-anchor="middle" class="lane">App / Signer</text>
@@ -53,5 +53,5 @@
   <text x="736" y="450" text-anchor="middle" class="ok">200 + object bytes (or 403)</text>
 
   <rect x="70" y="498" width="960" height="44" rx="8" fill="#eff6ff" stroke="#3b82f6"/>
-  <text x="550" y="525" text-anchor="middle" class="msg">Same secret on both ends, so S3 can recompute. The match IS the authorization — and nothing about the URL is ever stored.</text>
+  <text x="550" y="525" text-anchor="middle" class="msg">Both ends hold the same secret, so S3 can recompute the HMAC. Nothing about the URL is ever stored.</text>
 </svg>

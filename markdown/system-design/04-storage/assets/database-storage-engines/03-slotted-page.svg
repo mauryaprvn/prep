@@ -1,135 +1,68 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" font-family="system-ui, sans-serif" font-size="13">
-  <style>
-    .title { font-size: 16px; font-weight: 700; fill: #111827; }
-    .label { fill: #111827; font-weight: 600; }
-    .muted { fill: #6b7280; font-size: 12px; }
-    .header { fill: #fde68a; stroke: #92400e; }
-    .slot   { fill: #c7d2fe; stroke: #3730a3; }
-    .free   { fill: #f3f4f6; stroke: #9ca3af; stroke-dasharray: 4 3; }
-    .tuple  { fill: #d1fae5; stroke: #047857; }
-    .ptr-red    { stroke: #b91c1c; stroke-width: 1.8; fill: none; marker-end: url(#m-red); }
-    .ptr-blue   { stroke: #1d4ed8; stroke-width: 1.8; fill: none; marker-end: url(#m-blue); }
-    .ptr-orange { stroke: #c2410c; stroke-width: 1.8; fill: none; marker-end: url(#m-orange); }
-  </style>
-  <defs>
-    <marker id="m-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
-      <path d="M0,0 L10,5 L0,10 z" fill="#b91c1c"/>
-    </marker>
-    <marker id="m-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
-      <path d="M0,0 L10,5 L0,10 z" fill="#1d4ed8"/>
-    </marker>
-    <marker id="m-orange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
-      <path d="M0,0 L10,5 L0,10 z" fill="#c2410c"/>
-    </marker>
-  </defs>
-
-  <text x="480" y="28" text-anchor="middle" class="title">Slotted page layout — slot[i] is a stable pointer to a movable tuple</text>
-  <text x="480" y="48" text-anchor="middle" class="muted">slot array grows ↓ from the header · tuples grow ↑ from the end · matching colored stripes pair each slot with its tuple</text>
-
-  <!-- The page itself -->
-  <g transform="translate(80, 80)">
-    <rect x="0" y="0" width="280" height="400" rx="6" fill="#ffffff" stroke="#111827" stroke-width="2"/>
-
-    <!-- Page Header -->
-    <rect x="0" y="0" width="280" height="60" class="header"/>
-    <text x="140" y="22" text-anchor="middle" class="label">Page Header (24 B)</text>
-    <text x="140" y="40" text-anchor="middle" class="muted">LSN · checksum · free-space ptr</text>
-    <text x="140" y="55" text-anchor="middle" class="muted">flags · special-space offset</text>
-
-    <!-- Slot array region -->
-    <rect x="0" y="60" width="280" height="90" class="slot"/>
-    <text x="140" y="78" text-anchor="middle" class="label">Slot Array (grows ↓)</text>
-    <line x1="20" y1="88" x2="260" y2="88" stroke="#3730a3" stroke-dasharray="2 2"/>
-
-    <!-- slot[0] - red stripe -->
-    <rect x="14" y="98" width="8" height="14" fill="#b91c1c"/>
-    <text x="30" y="110" class="muted">slot[0] = (offset=370, len=42)</text>
-
-    <!-- slot[1] - blue stripe -->
-    <rect x="14" y="116" width="8" height="14" fill="#1d4ed8"/>
-    <text x="30" y="128" class="muted">slot[1] = (offset=320, len=50)</text>
-
-    <!-- slot[2] - orange stripe -->
-    <rect x="14" y="134" width="8" height="14" fill="#c2410c"/>
-    <text x="30" y="146" class="muted">slot[2] = (offset=270, len=50)</text>
-
-    <!-- Free space -->
-    <rect x="0" y="150" width="280" height="100" class="free"/>
-    <text x="140" y="195" text-anchor="middle" class="muted">free space</text>
-    <text x="140" y="213" text-anchor="middle" class="muted">(120 bytes available)</text>
-
-    <!-- Tuple "Bob" (slot[2], orange) - top of the tuple area, lowest offset -->
-    <rect x="0" y="250" width="280" height="50" class="tuple"/>
-    <rect x="0" y="250" width="8" height="50" fill="#c2410c"/>
-    <text x="144" y="272" text-anchor="middle" class="label">"Bob" — 50 B @ offset 270</text>
-    <text x="144" y="290" text-anchor="middle" class="muted">addressed by slot[2]</text>
-
-    <!-- Tuple "Carol" (slot[1], blue) - middle -->
-    <rect x="0" y="300" width="280" height="50" class="tuple"/>
-    <rect x="0" y="300" width="8" height="50" fill="#1d4ed8"/>
-    <text x="144" y="322" text-anchor="middle" class="label">"Carol" — 50 B @ offset 320</text>
-    <text x="144" y="340" text-anchor="middle" class="muted">addressed by slot[1]</text>
-
-    <!-- Tuple "Alice" (slot[0], red) - bottom of page, highest offset -->
-    <rect x="0" y="350" width="280" height="42" class="tuple"/>
-    <rect x="0" y="350" width="8" height="42" fill="#b91c1c"/>
-    <text x="144" y="370" text-anchor="middle" class="label">"Alice" — 42 B @ offset 370</text>
-    <text x="144" y="386" text-anchor="middle" class="muted">addressed by slot[0]</text>
-
-    <!-- Special footer -->
-    <rect x="0" y="392" width="280" height="8" fill="#e5e7eb"/>
-
-    <!-- Address labels on the LEFT of the page (out of arrow space) -->
-    <text x="-8" y="13" text-anchor="end" class="muted">offset 0</text>
-    <text x="-8" y="395" text-anchor="end" class="muted">offset 8191</text>
-  </g>
-
-  <!-- Nested C-curve connectors OUTSIDE the page on the right.
-       Coordinates are ABSOLUTE (outside the translated group).
-       Page right edge: x=360.  Page is at translate(80, 80), so abs_y = 80 + inner_y.
-       slot[0] inner_y=105 → abs 185        "Alice"  inner_y=371 → abs 451  (span 266)
-       slot[1] inner_y=123 → abs 203        "Carol"  inner_y=325 → abs 405  (span 202)
-       slot[2] inner_y=141 → abs 221        "Bob"    inner_y=275 → abs 355  (span 134)
-       Largest span gets largest apex x → curves nest without crossing. -->
-
-  <!-- slot[0] (red) → "Alice" — outermost curve, apex x=490 -->
-  <path d="M 360 185 C 490 185, 490 451, 360 451" class="ptr-red"/>
-
-  <!-- slot[1] (blue) → "Carol" — middle curve, apex x=455 -->
-  <path d="M 360 203 C 455 203, 455 405, 360 405" class="ptr-blue"/>
-
-  <!-- slot[2] (orange) → "Bob" — innermost curve, apex x=420 -->
-  <path d="M 360 221 C 420 221, 420 355, 360 355" class="ptr-orange"/>
-
-  <!-- Color key inline next to slot rows (no separate legend needed —
-       same-color stripe in slot and tuple + curved connector = paired). -->
-
-  <!-- Side notes panel -->
-  <g transform="translate(580, 80)">
-    <rect x="0" y="0" width="340" height="400" rx="8" fill="#f9fafb" stroke="#d1d5db"/>
-    <text x="20" y="26" class="label">Why slotted, not flat?</text>
-    <text x="20" y="50" class="muted">• Rows are variable length → flat layout would</text>
-    <text x="20" y="68" class="muted">  fragment immediately on update/delete.</text>
-
-    <text x="20" y="96" class="label">TID = (page_no, slot_no)</text>
-    <text x="20" y="120" class="muted">• Indexes store TIDs, not byte offsets.</text>
-    <text x="20" y="138" class="muted">• A tuple can be relocated within the page;</text>
-    <text x="20" y="156" class="muted">  only the slot entry's offset updates.</text>
-    <text x="20" y="174" class="muted">• Indexes don't need to change.</text>
-
-    <text x="20" y="206" class="label">DELETE = mark slot dead</text>
-    <text x="20" y="230" class="muted">• Slot keeps its index, set flag = unused.</text>
-    <text x="20" y="248" class="muted">• Tuple bytes reclaimed at next compaction.</text>
-
-    <text x="20" y="280" class="label">INSERT</text>
-    <text x="20" y="304" class="muted">• Find first dead slot, or append new slot.</text>
-    <text x="20" y="322" class="muted">• Write tuple bytes into free area, downward</text>
-    <text x="20" y="340" class="muted">  from current free-space top.</text>
-    <text x="20" y="358" class="muted">• Update page header free-space pointer.</text>
-
-    <text x="20" y="386" class="muted" font-style="italic">PostgreSQL, Oracle, SQL Server — same shape.</text>
-  </g>
-
-  <!-- Footer caption -->
-  <text x="480" y="514" text-anchor="middle" class="muted">8 KB (PostgreSQL) · 16 KB (InnoDB) · 8 KB (SQL Server) — fixed per cluster, multiplication maps page_no → byte offset</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 610" width="1200" height="610" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; fill: #1f2328; white-space: pre; }
+  .t { font-size: 21px; font-weight: 650; }
+  .s { font-size: 14.5px; fill: #59636e; }
+  .h { font-size: 15.5px; font-weight: 650; }
+  .l { font-size: 14px; fill: #59636e; }
+  .lb { font-size: 14px; font-weight: 600; }
+  .k { font-size: 12px; font-weight: 650; fill: #59636e; letter-spacing: 0.6px; }
+  .n { font-size: 13px; font-weight: 700; fill: #ffffff; }
+  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13.5px; fill: #59636e; }
+  .mb { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; font-weight: 650; }
+  .ml { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+  .halo { paint-order: stroke; stroke: #ffffff; stroke-width: 5px; stroke-linejoin: round; }
+</style>
+<defs><marker id="ai" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1f2328"/></marker><marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#0a58b8"/></marker><marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#b42318"/></marker><marker id="af" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#8c959f"/></marker><marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1a7f37"/></marker><marker id="aw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#8250df"/></marker><marker id="an" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#9a6700"/></marker></defs>
+<rect x="0" y="0" width="1200" height="610" rx="0" fill="#ffffff" stroke="none" stroke-width="1.2"/>
+<text class="t" x="32" y="42" text-anchor="start">PostgreSQL heap page: 8,192 bytes</text>
+<text class="s" x="32" y="66" text-anchor="start">Line pointers grow down from the header. Tuples grow up from the end. Not to scale.</text>
+<line x1="32" y1="84" x2="1168" y2="84" stroke="#d1d9e0" stroke-width="1"/>
+<rect x="190" y="104" width="380" height="52" rx="2" fill="#fff8c5" stroke="#9a6700" stroke-width="1.4"/>
+<text class="lb" x="206" y="126" text-anchor="start">page header  24 B</text>
+<text class="m" x="206" y="146" text-anchor="start">LSN · checksum · pd_lower · pd_upper</text>
+<rect x="190" y="156" width="380" height="96" rx="2" fill="#ddf4ff" stroke="#0a58b8" stroke-width="1.4"/>
+<text class="ml" x="206" y="180" text-anchor="start">slot 1 → offset 8112, len 80</text>
+<text class="ml" x="206" y="208" text-anchor="start">slot 2 → offset 8040, len 72</text>
+<text class="ml" x="206" y="236" text-anchor="start">slot 3 → offset 7952, len 88</text>
+<rect x="190" y="252" width="380" height="150" rx="2" fill="#f6f8fa" stroke="#8c959f" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text class="lb" x="380.0" y="322" text-anchor="middle">free space</text>
+<text class="m" x="380.0" y="344" text-anchor="middle">7,952 − 36 = 7,916 B</text>
+<rect x="190" y="402" width="380" height="60" rx="2" fill="#dafbe1" stroke="#1a7f37" stroke-width="1.4"/>
+<text class="ml" x="206" y="427" text-anchor="start">tuple 3  Carol  88 B</text>
+<text class="m" x="206" y="447" text-anchor="start">23 B header + column data</text>
+<rect x="190" y="462" width="380" height="56" rx="2" fill="#dafbe1" stroke="#1a7f37" stroke-width="1.4"/>
+<text class="ml" x="206" y="487" text-anchor="start">tuple 2  Bob    72 B</text>
+<text class="m" x="206" y="507" text-anchor="start">23 B header + column data</text>
+<rect x="190" y="518" width="380" height="60" rx="2" fill="#dafbe1" stroke="#1a7f37" stroke-width="1.4"/>
+<text class="ml" x="206" y="543" text-anchor="start">tuple 1  Alice  80 B</text>
+<text class="m" x="206" y="563" text-anchor="start">23 B header + column data</text>
+<text class="m" x="180" y="112" text-anchor="end">0</text>
+<text class="m" x="180" y="164" text-anchor="end">24</text>
+<text class="m" x="180" y="260" text-anchor="end">36 = pd_lower</text>
+<text class="m" x="180" y="410" text-anchor="end">7,952 = pd_upper</text>
+<text class="m" x="180" y="470" text-anchor="end">8,040</text>
+<text class="m" x="180" y="526" text-anchor="end">8,112</text>
+<text class="m" x="180" y="586" text-anchor="end">8,192</text>
+<path d="M570,176 C700,176 700,548 574,548" fill="none" stroke="#8250df" stroke-width="1.6" marker-end="url(#aw)"/>
+<path d="M570,204 C655,204 655,490 574,490" fill="none" stroke="#0a58b8" stroke-width="1.6" marker-end="url(#aa)"/>
+<path d="M570,232 C610,232 610,432 574,432" fill="none" stroke="#9a6700" stroke-width="1.6" marker-end="url(#an)"/>
+<rect x="760" y="104" width="408" height="112" rx="8" fill="#f6f8fa" stroke="#8c959f" stroke-width="1.4"/>
+<text class="h" x="780" y="132" text-anchor="start">Index entry</text>
+<text class="mb" x="780" y="160" text-anchor="start">id=42 → TID (1842, 1)</text>
+<text class="l" x="780" y="188" text-anchor="start">TID = 4-byte page number + 2-byte slot</text>
+<text class="l" x="780" y="206" text-anchor="start">number = 6 bytes</text>
+<rect x="760" y="232" width="408" height="186" rx="8" fill="#f6f8fa" stroke="#8c959f" stroke-width="1.4"/>
+<text class="h" x="780" y="260" text-anchor="start">Overhead per row</text>
+<text class="m" x="780" y="288" text-anchor="start">line pointer   4 B  (offset, length,</text>
+<text class="m" x="780" y="308" text-anchor="start">                     flag bits)</text>
+<text class="m" x="780" y="332" text-anchor="start">tuple header  23 B  (xmin, xmax, ctid, ...)</text>
+<text class="m" x="780" y="362" text-anchor="start">100 B row + 24 + 4 ≈ 128 B</text>
+<text class="mb" x="780" y="386" text-anchor="start">(8,192 − 24) / 128 ≈ 63 rows per page</text>
+<rect x="760" y="434" width="408" height="144" rx="8" fill="#f6f8fa" stroke="#8c959f" stroke-width="1.4"/>
+<text class="h" x="780" y="462" text-anchor="start">Compacting the page</text>
+<text class="l" x="780" y="490" text-anchor="start">moves tuple bytes and rewrites the</text>
+<text class="l" x="780" y="510" text-anchor="start">offsets in the line pointers.</text>
+<text class="l" x="780" y="538" text-anchor="start">Slot numbers do not change, so index</text>
+<text class="l" x="780" y="558" text-anchor="start">entries stay valid.</text>
 </svg>

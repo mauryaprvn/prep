@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 660" width="1200" height="660" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; fill: #1f2328; white-space: pre; }
+  .t { font-size: 21px; font-weight: 650; }
+  .s { font-size: 14.5px; fill: #59636e; }
+  .h { font-size: 15.5px; font-weight: 650; }
+  .l { font-size: 14px; fill: #59636e; }
+  .lb { font-size: 14px; font-weight: 600; }
+  .k { font-size: 12px; font-weight: 650; fill: #59636e; letter-spacing: 0.6px; }
+  .n { font-size: 13px; font-weight: 700; fill: #ffffff; }
+  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13.5px; fill: #59636e; }
+  .mb { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; font-weight: 650; }
+  .ml { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13.5px; }
+  .halo { paint-order: stroke; stroke: #ffffff; stroke-width: 5px; stroke-linejoin: round; }
+</style>
+<defs><marker id="ai" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1f2328"/></marker><marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#0a58b8"/></marker><marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#b42318"/></marker><marker id="af" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#8c959f"/></marker><marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1a7f37"/></marker><marker id="an" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#9a6700"/></marker></defs>
+<rect width="1200" height="660" fill="#ffffff"/>
+<text class="t" x="32.0" y="42.0" text-anchor="start">The cookie carries the handle without the application doing anything</text>
+<text class="s" x="32.0" y="66.0" text-anchor="start">The browser attaches it to matching requests by itself. That is the feature, and section 6 is the bill.</text>
+<line x1="32.0" y1="84.0" x2="1168.0" y2="84.0" stroke="#d1d9e0" stroke-width="1"/>
+<text class="h" x="260.0" y="138.0" text-anchor="middle">the browser</text>
+<line x1="260.0" y1="150.0" x2="260.0" y2="440.0" stroke="#d1d9e0" stroke-width="2"/>
+<text class="h" x="900.0" y="138.0" text-anchor="middle">app.example.com</text>
+<line x1="900.0" y1="150.0" x2="900.0" y2="440.0" stroke="#d1d9e0" stroke-width="2"/>
+<line x1="260.0" y1="186.0" x2="900.0" y2="186.0" stroke="#8c959f" stroke-width="1.6" marker-end="url(#af)"/>
+<text class="m halo" x="580.0" y="176.0" text-anchor="middle" style="fill:#8c959f">POST /login   user_8f3a, password, MFA</text>
+<line x1="900.0" y1="236.0" x2="260.0" y2="236.0" stroke="#0a58b8" stroke-width="2.0" marker-end="url(#aa)"/>
+<text class="mb halo" x="580.0" y="226.0" text-anchor="middle">Set-Cookie: __Host-sid=9f3c2a7e...; Path=/; HttpOnly; Secure; SameSite=Lax</text>
+<text class="l" x="580.0" y="258.0" text-anchor="middle" style="fill:#0a58b8">the record from section 3 now exists; this names it</text>
+<line x1="260.0" y1="318.0" x2="900.0" y2="318.0" stroke="#0a58b8" stroke-width="2.0" marker-end="url(#aa)"/>
+<text class="mb halo" x="580.0" y="308.0" text-anchor="middle">GET /invoices   Cookie: __Host-sid=9f3c2a7e...</text>
+<text class="l" x="580.0" y="340.0" text-anchor="middle" style="fill:#0a58b8">no application code attached this; the browser did</text>
+<line x1="260.0" y1="398.0" x2="900.0" y2="398.0" stroke="#0a58b8" stroke-width="2.0" marker-end="url(#aa)"/>
+<text class="mb halo" x="580.0" y="388.0" text-anchor="middle">GET /settings   Cookie: __Host-sid=9f3c2a7e...</text>
+<text class="l" x="580.0" y="420.0" text-anchor="middle" style="fill:#0a58b8">and on every request after it, for as long as the cookie lives</text>
+<rect x="60.0" y="466.0" width="540.0" height="174.0" rx="6" fill="#ffffff" stroke="#0a58b8" stroke-width="1.4"/>
+<text class="h" x="76.0" y="494.0" text-anchor="start" style="fill:#0a58b8">What the server does with each one</text>
+<text class="l" x="76.0" y="522.0" text-anchor="start">read the __Host-sid cookie</text>
+<text class="l" x="76.0" y="543.0" text-anchor="start">hash it, look the record up by the digest</text>
+<text class="l" x="76.0" y="564.0" text-anchor="start">reject if missing, revoked, or past either expiry</text>
+<text class="l" x="76.0" y="585.0" text-anchor="start">load user and tenant into the request context</text>
+<text class="l" x="76.0" y="606.0" text-anchor="start">check auth strength against what is being asked</text>
+<text class="l" x="76.0" y="627.0" text-anchor="start">push idle expiry forward if policy says to</text>
+<rect x="620.0" y="466.0" width="520.0" height="174.0" rx="6" fill="#fdeceb" stroke="#b42318" stroke-width="1.4"/>
+<text class="h" x="636.0" y="494.0" text-anchor="start" style="fill:#b42318">What a present cookie proves</text>
+<text class="l" x="636.0" y="520.0" text-anchor="start">That this request carried a currently accepted session id.</text>
+<text class="l" x="636.0" y="546.0" text-anchor="start">Not that the person is still there: they may have walked away.</text>
+<text class="l" x="636.0" y="568.0" text-anchor="start">Not that they meant it: another site may have caused it.</text>
+<text class="l" x="636.0" y="590.0" text-anchor="start">Not that their account is still enabled: it changed at 09:04.</text>
+<text class="l" x="636.0" y="612.0" text-anchor="start">Not that their login MFA is strong enough for this action.</text>
+</svg>

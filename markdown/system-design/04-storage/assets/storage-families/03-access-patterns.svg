@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 602" width="1200" height="602">
+<style>
+text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; fill: #111827; }
+.q { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; fill: #1f2937; }
+.title { font-size: 18px; font-weight: 700; }
+.sub { font-size: 13px; fill: #4b5563; }
+.hdr { font-size: 13px; font-weight: 700; fill: #374151; }
+.fam { font-size: 14px; font-weight: 700; }
+.why { font-size: 13px; fill: #374151; }
+.leg { font-size: 13px; fill: #374151; }
+</style>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="#6b7280"/></marker></defs>
+<rect width="1200" height="602" fill="#ffffff"/>
+<text x="600.0" y="34" text-anchor="middle" class="title">Example queries and the family each one points to</text>
+<text x="600.0" y="56" text-anchor="middle" class="sub">Write the most frequent or most critical query concretely. Its shape names the data model.</text>
+<text x="40" y="92" class="hdr">Dominant query</text>
+<text x="700" y="92" class="hdr">Family</text>
+<text x="880" y="92" class="hdr">Why</text>
+<rect x="30" y="104" width="1140" height="46" fill="#f9fafb"/>
+<text x="40" y="132" class="q">GET session:9f2c</text>
+<line x1="610" y1="127" x2="688" y2="127" stroke="#6b7280" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="700" y="111" width="160" height="32" rx="7" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
+<text x="780" y="132" text-anchor="middle" class="fam">Key-value</text>
+<text x="880" y="132" class="why">every read uses one known key</text>
+<text x="40" y="178" class="q">SELECT ... FROM orders JOIN users ON ... WHERE ...</text>
+<line x1="610" y1="173" x2="688" y2="173" stroke="#6b7280" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="700" y="157" width="160" height="32" rx="7" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
+<text x="780" y="178" text-anchor="middle" class="fam">Relational</text>
+<text x="880" y="178" class="why">joins, transactions, queries that change</text>
+<rect x="30" y="196" width="1140" height="46" fill="#f9fafb"/>
+<text x="40" y="224" class="q">WHERE room_id = ? ORDER BY sent_at DESC LIMIT 20</text>
+<line x1="610" y1="219" x2="688" y2="219" stroke="#6b7280" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="700" y="203" width="160" height="32" rx="7" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
+<text x="780" y="224" text-anchor="middle" class="fam">Wide-column</text>
+<text x="880" y="224" class="why">partition key plus sorted range, many writes</text>
+<text x="40" y="270" class="q">db.users.findOne({_id: 42})  // with addresses</text>
+<line x1="610" y1="265" x2="688" y2="265" stroke="#6b7280" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="700" y="249" width="160" height="32" rx="7" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
+<text x="780" y="270" text-anchor="middle" class="fam">Document</text>
+<text x="880" y="270" class="why">nested record read whole by id</text>
+<rect x="30" y="288" width="1140" height="46" fill="#f9fafb"/>
+<text x="40" y="316" class="q">SELECT region, SUM(amount) ... GROUP BY region</text>
+<line x1="610" y1="311" x2="688" y2="311" stroke="#6b7280" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="700" y="295" width="160" height="32" rx="7" fill="#ede9fe" stroke="#6d28d9" stroke-width="1.5"/>
+<text x="780" y="316" text-anchor="middle" class="fam">Columnar</text>
+<text x="880" y="316" class="why">few columns over all rows</text>
+<text x="40" y="362" class="q">search &quot;red runnin shoes&quot;, rank by relevance</text>
+<line x1="610" y1="357" x2="688" y2="357" stroke="#6b7280" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="700" y="341" width="160" height="32" rx="7" fill="#fef3c7" stroke="#b45309" stroke-width="1.5"/>
+<text x="780" y="362" text-anchor="middle" class="fam">Search</text>
+<text x="880" y="362" class="why">text match, typos, ranking</text>
+<rect x="30" y="380" width="1140" height="46" fill="#f9fafb"/>
+<text x="40" y="408" class="q">rate(cpu_seconds{host=&quot;web-7&quot;}[1h])</text>
+<line x1="610" y1="403" x2="688" y2="403" stroke="#6b7280" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="700" y="387" width="160" height="32" rx="7" fill="#fef3c7" stroke="#b45309" stroke-width="1.5"/>
+<text x="780" y="408" text-anchor="middle" class="fam">Time-series</text>
+<text x="880" y="408" class="why">points of one series over a time window</text>
+<text x="40" y="454" class="q">friends of friends, 2 to 4 hops</text>
+<line x1="610" y1="449" x2="688" y2="449" stroke="#6b7280" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="700" y="433" width="160" height="32" rx="7" fill="#fef3c7" stroke="#b45309" stroke-width="1.5"/>
+<text x="780" y="454" text-anchor="middle" class="fam">Graph</text>
+<text x="880" y="454" class="why">traversal of variable depth</text>
+<rect x="30" y="472" width="1140" height="46" fill="#f9fafb"/>
+<text x="40" y="500" class="q">GET /videos/8812.mp4   (2 GB)</text>
+<line x1="610" y1="495" x2="688" y2="495" stroke="#6b7280" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="700" y="479" width="160" height="32" rx="7" fill="#fef3c7" stroke="#b45309" stroke-width="1.5"/>
+<text x="780" y="500" text-anchor="middle" class="fam">Object storage</text>
+<text x="880" y="500" class="why">large blob by key</text>
+<rect x="260" y="543" width="18" height="18" rx="4" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
+<text x="286" y="557" class="leg">General-purpose OLTP</text>
+<rect x="500" y="543" width="18" height="18" rx="4" fill="#ede9fe" stroke="#6d28d9" stroke-width="1.5"/>
+<text x="526" y="557" class="leg">Analytical (OLAP)</text>
+<rect x="740" y="543" width="18" height="18" rx="4" fill="#fef3c7" stroke="#b45309" stroke-width="1.5"/>
+<text x="766" y="557" class="leg">Chosen by the shape of the data</text>
+</svg>

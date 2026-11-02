@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 640" width="1200" height="640" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; fill: #1f2328; white-space: pre; }
+  .t { font-size: 21px; font-weight: 650; }
+  .s { font-size: 14.5px; fill: #59636e; }
+  .h { font-size: 15.5px; font-weight: 650; }
+  .l { font-size: 14px; fill: #59636e; }
+  .lb { font-size: 14px; font-weight: 600; }
+  .k { font-size: 12px; font-weight: 650; fill: #59636e; letter-spacing: 0.6px; }
+  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13.5px; fill: #59636e; }
+  .mb { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; font-weight: 650; }
+  .ml { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+  .ms { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+  .halo { paint-order: stroke; stroke: #ffffff; stroke-width: 5px; stroke-linejoin: round; }
+</style>
+<defs><marker id="ai" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1f2328"/></marker><marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#0a58b8"/></marker><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#b42318"/></marker><marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1a7f37"/></marker><marker id="af" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#8c959f"/></marker><marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#9a6700"/></marker><marker id="ap" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#8250df"/></marker></defs>
+<rect width="1200" height="640" fill="#ffffff"/>
+<text class="t" x="32" y="42" text-anchor="start">Stream storage and consumer group state</text>
+<text class="s" x="32" y="66" text-anchor="start">Stream jobs with group workers. Entry IDs are &lt;milliseconds&gt;-&lt;sequence&gt;, shortened here.</text>
+<line x1="32" y1="84" x2="1168" y2="84" stroke="#d1d9e0" stroke-width="1"/>
+<text class="k" x="32" y="116" text-anchor="start">ENTRIES: RADIX TREE KEYED BY ID, EACH LEAF A LISTPACK NODE</text>
+<rect x="32" y="160" width="140" height="44" rx="8" fill="#ffffff" stroke="#8c959f" stroke-width="1.4"/>
+<text class="lb" x="102" y="187" text-anchor="middle">radix tree</text>
+<rect x="230" y="140" width="300" height="150" rx="8" fill="#dafbe1" stroke="#1a7f37" stroke-width="1.4"/>
+<text class="lb" x="244" y="162" text-anchor="start">listpack node 1</text>
+<rect x="244" y="174" width="272" height="28" rx="4" fill="#ffffff" stroke="#8c959f" stroke-width="1"/>
+<text class="ms" x="254" y="193" text-anchor="start">master entry: fields type, user</text>
+<rect x="244" y="208" width="272" height="22" rx="4" fill="#ffffff" stroke="#8c959f" stroke-width="1"/>
+<text class="ms" x="254" y="224" text-anchor="start">1700-0  (field values as deltas)</text>
+<rect x="244" y="234" width="272" height="22" rx="4" fill="#ffffff" stroke="#8c959f" stroke-width="1"/>
+<text class="ms" x="254" y="250" text-anchor="start">1701-0  (field values as deltas)</text>
+<rect x="244" y="260" width="272" height="22" rx="4" fill="#ffffff" stroke="#8c959f" stroke-width="1"/>
+<text class="ms" x="254" y="276" text-anchor="start">1702-0  (field values as deltas)</text>
+<rect x="560" y="140" width="300" height="150" rx="8" fill="#dafbe1" stroke="#1a7f37" stroke-width="1.4"/>
+<text class="lb" x="574" y="162" text-anchor="start">listpack node 2</text>
+<rect x="574" y="174" width="272" height="28" rx="4" fill="#ffffff" stroke="#8c959f" stroke-width="1"/>
+<text class="ms" x="584" y="193" text-anchor="start">master entry: fields type, user</text>
+<rect x="574" y="208" width="272" height="22" rx="4" fill="#ffffff" stroke="#8c959f" stroke-width="1"/>
+<text class="ms" x="584" y="224" text-anchor="start">1703-0  (field values as deltas)</text>
+<rect x="574" y="234" width="272" height="22" rx="4" fill="#ffffff" stroke="#8c959f" stroke-width="1"/>
+<text class="ms" x="584" y="250" text-anchor="start">1704-0  (field values as deltas)</text>
+<rect x="574" y="260" width="272" height="22" rx="4" fill="#ffffff" stroke="#8c959f" stroke-width="1"/>
+<text class="ms" x="584" y="276" text-anchor="start">1705-0  (field values as deltas)</text>
+<path d="M172,182 L226,182" fill="none" stroke="#0a58b8" stroke-width="1.3" marker-end="url(#ab)"/>
+<path d="M102,160 L102,126 L710,126 L710,136" fill="none" stroke="#0a58b8" stroke-width="1.3" marker-end="url(#ab)"/>
+<text class="ml" x="880" y="160" text-anchor="start">XADD jobs * type email user 42</text>
+<text class="l" x="880" y="182" text-anchor="start" style="fill:#1f2328">appends to the last node.</text>
+<path d="M876,190 L864,268" fill="none" stroke="#1f2328" stroke-width="1.4" marker-end="url(#ai)"/>
+<text class="l" x="880" y="226" text-anchor="start">A node closes at 4 KB or 100 entries.</text>
+<text class="l" x="880" y="248" text-anchor="start">XTRIM MAXLEN ~ drops whole nodes.</text>
+<line x1="32" y1="306" x2="1168" y2="306" stroke="#d1d9e0" stroke-width="1"/>
+<text class="k" x="32" y="336" text-anchor="start">CONSUMER GROUP workers</text>
+<rect x="32" y="350" width="300" height="90" rx="8" fill="#fff8c5" stroke="#9a6700" stroke-width="1.4"/>
+<text class="ml" x="48" y="376" text-anchor="start">last_delivered_id</text>
+<text class="mb" x="316" y="376" text-anchor="end">1704-0</text>
+<text class="ml" x="48" y="402" text-anchor="start">entries_read</text>
+<text class="mb" x="316" y="402" text-anchor="end">5</text>
+<text class="ml" x="48" y="428" text-anchor="start">consumers</text>
+<text class="mb" x="316" y="428" text-anchor="end">c1, c2</text>
+<text class="ml" x="32" y="470" text-anchor="start">XREADGROUP GROUP workers c2</text>
+<text class="ml" x="32" y="488" text-anchor="start">  STREAMS jobs &gt;</text>
+<text class="l" x="32" y="512" text-anchor="start" style="fill:#1f2328">returns entries after 1704-0 (here 1705-0),</text>
+<text class="l" x="32" y="534" text-anchor="start" style="fill:#1f2328">advances the cursor, and adds a PEL row.</text>
+<text class="k" x="372" y="336" text-anchor="start">PENDING ENTRIES LIST (PEL): DELIVERED, NOT YET ACKED</text>
+<rect x="372" y="350" width="410" height="34" rx="4" fill="#f6f8fa" stroke="#d1d9e0" stroke-width="1.4"/>
+<text class="lb" x="384" y="372" text-anchor="start">ID</text>
+<text class="lb" x="484" y="372" text-anchor="start">owner</text>
+<text class="lb" x="584" y="372" text-anchor="start">idle</text>
+<text class="lb" x="684" y="372" text-anchor="start">deliveries</text>
+<rect x="372" y="388" width="410" height="34" rx="4" fill="#ffffff" stroke="#8c959f" stroke-width="1"/>
+<text class="ml" x="384" y="410" text-anchor="start">1701-0</text>
+<text class="ml" x="484" y="410" text-anchor="start">c1</text>
+<text class="ml" x="584" y="410" text-anchor="start">2 s</text>
+<text class="ml" x="684" y="410" text-anchor="start">1</text>
+<rect x="372" y="426" width="410" height="34" rx="4" fill="#ffebe9" stroke="#b42318" stroke-width="1"/>
+<text class="ml" x="384" y="448" text-anchor="start">1702-0</text>
+<text class="ml" x="484" y="448" text-anchor="start">c1</text>
+<text class="ml" x="584" y="448" text-anchor="start">95 s</text>
+<text class="ml" x="684" y="448" text-anchor="start">3</text>
+<rect x="372" y="464" width="410" height="34" rx="4" fill="#ffffff" stroke="#8c959f" stroke-width="1"/>
+<text class="ml" x="384" y="486" text-anchor="start">1704-0</text>
+<text class="ml" x="484" y="486" text-anchor="start">c2</text>
+<text class="ml" x="584" y="486" text-anchor="start">0.3 s</text>
+<text class="ml" x="684" y="486" text-anchor="start">1</text>
+<path d="M786,405 L860,405" fill="none" stroke="#1f2328" stroke-width="1.4" marker-end="url(#ai)"/>
+<text class="ml" x="868" y="400" text-anchor="start">XACK jobs workers 1701-0</text>
+<text class="l" x="868" y="420" text-anchor="start" style="fill:#1f2328">deletes the row.</text>
+<path d="M786,443 C830,443 830,470 860,470" fill="none" stroke="#b42318" stroke-width="1.6" marker-end="url(#ar)"/>
+<text class="ml" x="868" y="466" text-anchor="start">XAUTOCLAIM jobs workers c2 60000 0</text>
+<text class="l" x="868" y="486" text-anchor="start" style="fill:#1f2328">rows idle over 60 s move to c2;</text>
+<text class="l" x="868" y="506" text-anchor="start" style="fill:#1f2328">deliveries becomes 4.</text>
+<text class="l" x="372" y="540" text-anchor="start" style="fill:#1f2328">Deliveries above a limit: copy the entry to a dead-letter stream, then XACK it.</text>
+<text class="l" x="32" y="590" text-anchor="start">Unacked entries stay in the PEL forever. A crashed consumer's work waits until someone claims it.</text>
+<text class="l" x="32" y="612" text-anchor="start">XINFO GROUPS reports pending count and lag (7.0+). Alert on the age of the oldest PEL row.</text>
+</svg>

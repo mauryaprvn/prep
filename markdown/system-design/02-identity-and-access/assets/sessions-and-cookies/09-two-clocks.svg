@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 742" width="1200" height="742" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; fill: #1f2328; white-space: pre; }
+  .t { font-size: 21px; font-weight: 650; }
+  .s { font-size: 14.5px; fill: #59636e; }
+  .h { font-size: 15.5px; font-weight: 650; }
+  .l { font-size: 14px; fill: #59636e; }
+  .lb { font-size: 14px; font-weight: 600; }
+  .k { font-size: 12px; font-weight: 650; fill: #59636e; letter-spacing: 0.6px; }
+  .n { font-size: 13px; font-weight: 700; fill: #ffffff; }
+  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13.5px; fill: #59636e; }
+  .mb { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; font-weight: 650; }
+  .ml { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13.5px; }
+  .halo { paint-order: stroke; stroke: #ffffff; stroke-width: 5px; stroke-linejoin: round; }
+</style>
+<defs><marker id="ai" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1f2328"/></marker><marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#0a58b8"/></marker><marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#b42318"/></marker><marker id="af" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#8c959f"/></marker><marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1a7f37"/></marker><marker id="an" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#9a6700"/></marker></defs>
+<rect width="1200" height="742" fill="#ffffff"/>
+<text class="t" x="32.0" y="42.0" text-anchor="start">Idle expiry moves, absolute expiry does not</text>
+<text class="s" x="32.0" y="66.0" text-anchor="start">Both clocks run on the same record. A session ends at whichever fires first.</text>
+<line x1="32.0" y1="84.0" x2="1168.0" y2="84.0" stroke="#d1d9e0" stroke-width="1"/>
+<text class="h" x="110.0" y="130.0" text-anchor="start">session A, last request at +2h24m</text>
+<rect x="110.0" y="144.0" width="188.3" height="30.0" rx="6" fill="#e7f0fb" stroke="#0a58b8" stroke-width="1.2"/>
+<circle cx="110.0" cy="159.0" r="4.5" fill="#ffffff" stroke="#0a58b8" stroke-width="1.4"/>
+<circle cx="141.4" cy="159.0" r="4.5" fill="#ffffff" stroke="#0a58b8" stroke-width="1.4"/>
+<circle cx="180.6" cy="159.0" r="4.5" fill="#ffffff" stroke="#0a58b8" stroke-width="1.4"/>
+<circle cx="212.0" cy="159.0" r="4.5" fill="#ffffff" stroke="#0a58b8" stroke-width="1.4"/>
+<circle cx="266.9" cy="159.0" r="4.5" fill="#ffffff" stroke="#0a58b8" stroke-width="1.4"/>
+<circle cx="298.3" cy="159.0" r="4.5" fill="#ffffff" stroke="#0a58b8" stroke-width="1.4"/>
+<rect x="298.3" y="144.0" width="39.2" height="30.0" rx="6" fill="#fff8e6" stroke="#9a6700" stroke-width="1.2"/>
+<text class="lb" x="349.5" y="164.0" text-anchor="start" style="fill:#9a6700">idle_expires_at fires</text>
+<text class="l" x="110.0" y="198.0" text-anchor="start">Every request pushed idle_expires_at to now + 30 min. After the last one at +2h24m nothing arrived, so the</text>
+<text class="l" x="110.0" y="220.0" text-anchor="start">clock ran out at +2h54m and the session ended without anyone doing anything.</text>
+<text class="h" x="110.0" y="268.0" text-anchor="start">session B, used steadily all day</text>
+<rect x="110.0" y="282.0" width="941.5" height="30.0" rx="6" fill="#f0f2f4" stroke="#8c959f" stroke-width="1.2"/>
+<circle cx="110.0" cy="297.0" r="4.5" fill="#ffffff" stroke="#8c959f" stroke-width="1.4"/>
+<circle cx="196.3" cy="297.0" r="4.5" fill="#ffffff" stroke="#8c959f" stroke-width="1.4"/>
+<circle cx="314.0" cy="297.0" r="4.5" fill="#ffffff" stroke="#8c959f" stroke-width="1.4"/>
+<circle cx="439.5" cy="297.0" r="4.5" fill="#ffffff" stroke="#8c959f" stroke-width="1.4"/>
+<circle cx="541.5" cy="297.0" r="4.5" fill="#ffffff" stroke="#8c959f" stroke-width="1.4"/>
+<circle cx="643.5" cy="297.0" r="4.5" fill="#ffffff" stroke="#8c959f" stroke-width="1.4"/>
+<circle cx="706.3" cy="297.0" r="4.5" fill="#ffffff" stroke="#8c959f" stroke-width="1.4"/>
+<circle cx="816.2" cy="297.0" r="4.5" fill="#ffffff" stroke="#8c959f" stroke-width="1.4"/>
+<circle cx="926.0" cy="297.0" r="4.5" fill="#ffffff" stroke="#8c959f" stroke-width="1.4"/>
+<circle cx="1012.3" cy="297.0" r="4.5" fill="#ffffff" stroke="#8c959f" stroke-width="1.4"/>
+<text class="lb" x="1063.5" y="302.0" text-anchor="start" style="fill:#b42318">absolute</text>
+<text class="l" x="110.0" y="336.0" text-anchor="start">The idle clock is pushed forward every time, so it never fires. absolute_expires_at was set to created_at + 12h</text>
+<text class="l" x="110.0" y="358.0" text-anchor="start">and never moved, so the session ends at +12h and the user signs in again.</text>
+<text class="l" x="110.0" y="384.0" text-anchor="start">each circle is one request</text>
+<line x1="110.0" y1="400.0" x2="1130.0" y2="400.0" stroke="#d1d9e0" stroke-width="2"/>
+<line x1="110.0" y1="394.0" x2="110.0" y2="406.0" stroke="#8c959f" stroke-width="1.2"/>
+<text class="l" x="110.0" y="426.0" text-anchor="middle">+0h</text>
+<line x1="188.5" y1="394.0" x2="188.5" y2="406.0" stroke="#8c959f" stroke-width="1.2"/>
+<line x1="266.9" y1="394.0" x2="266.9" y2="406.0" stroke="#8c959f" stroke-width="1.2"/>
+<text class="l" x="266.9" y="426.0" text-anchor="middle">+2h</text>
+<line x1="345.4" y1="394.0" x2="345.4" y2="406.0" stroke="#8c959f" stroke-width="1.2"/>
+<line x1="423.8" y1="394.0" x2="423.8" y2="406.0" stroke="#8c959f" stroke-width="1.2"/>
+<text class="l" x="423.8" y="426.0" text-anchor="middle">+4h</text>
+<line x1="502.3" y1="394.0" x2="502.3" y2="406.0" stroke="#8c959f" stroke-width="1.2"/>
+<line x1="580.8" y1="394.0" x2="580.8" y2="406.0" stroke="#8c959f" stroke-width="1.2"/>
+<text class="l" x="580.8" y="426.0" text-anchor="middle">+6h</text>
+<line x1="659.2" y1="394.0" x2="659.2" y2="406.0" stroke="#8c959f" stroke-width="1.2"/>
+<line x1="737.7" y1="394.0" x2="737.7" y2="406.0" stroke="#8c959f" stroke-width="1.2"/>
+<text class="l" x="737.7" y="426.0" text-anchor="middle">+8h</text>
+<line x1="816.2" y1="394.0" x2="816.2" y2="406.0" stroke="#8c959f" stroke-width="1.2"/>
+<line x1="894.6" y1="394.0" x2="894.6" y2="406.0" stroke="#8c959f" stroke-width="1.2"/>
+<text class="l" x="894.6" y="426.0" text-anchor="middle">+10h</text>
+<line x1="973.1" y1="394.0" x2="973.1" y2="406.0" stroke="#8c959f" stroke-width="1.2"/>
+<line x1="1051.5" y1="394.0" x2="1051.5" y2="406.0" stroke="#8c959f" stroke-width="1.2"/>
+<text class="l" x="1051.5" y="426.0" text-anchor="middle">+12h</text>
+<line x1="1130.0" y1="394.0" x2="1130.0" y2="406.0" stroke="#8c959f" stroke-width="1.2"/>
+<line x1="337.5" y1="392.0" x2="337.5" y2="414.0" stroke="#9a6700" stroke-width="2.5"/>
+<text class="lb" x="337.5" y="450.0" text-anchor="middle" style="fill:#9a6700">session A ends</text>
+<line x1="1051.5" y1="392.0" x2="1051.5" y2="414.0" stroke="#b42318" stroke-width="2.5"/>
+<text class="lb" x="1051.5" y="450.0" text-anchor="middle" style="fill:#b42318">session B ends</text>
+<rect x="60.0" y="486.0" width="1080.0" height="110.0" rx="6" fill="#ffffff" stroke="#0a58b8" stroke-width="1.4"/>
+<text class="h" x="76.0" y="514.0" text-anchor="start" style="fill:#0a58b8">The other clocks the record carries, and what each one ends</text>
+<text class="ml" x="76.0" y="542.0" text-anchor="start">auth_time            how long since any factor was proved; step-up compares against it</text>
+<text class="ml" x="76.0" y="564.0" text-anchor="start">mfa_time             how long since MFA completed</text>
+<text class="ml" x="76.0" y="586.0" text-anchor="start">password_changed_at  any session created before this timestamp is dead</text>
+<rect x="60.0" y="630.0" width="1080.0" height="92.0" rx="6" fill="#fff8e6" stroke="#9a6700" stroke-width="1.3"/>
+<text class="h" x="76.0" y="658.0" text-anchor="start" style="fill:#9a6700">Not a clock: the source address</text>
+<text class="l" x="76.0" y="684.0" text-anchor="start">Mobile networks renumber constantly, corporate egress changes with infrastructure, and privacy relays shift addresses on purpose.</text>
+<text class="l" x="76.0" y="706.0" text-anchor="start">Pinning a session to an address produces steady false rejections. Use the change as a risk input that triggers step-up, not as identity.</text>
+</svg>

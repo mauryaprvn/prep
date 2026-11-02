@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 560" width="1200" height="560" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; fill: #1f2328; white-space: pre; }
+  .t { font-size: 21px; font-weight: 650; }
+  .s { font-size: 14.5px; fill: #59636e; }
+  .h { font-size: 15.5px; font-weight: 650; }
+  .l { font-size: 14px; fill: #59636e; }
+  .lb { font-size: 14px; font-weight: 600; }
+  .k { font-size: 12px; font-weight: 650; fill: #59636e; letter-spacing: 0.6px; }
+  .n { font-size: 13px; font-weight: 700; fill: #ffffff; }
+  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13.5px; fill: #59636e; }
+  .mb { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; font-weight: 650; }
+  .ml { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13.5px; }
+  .halo { paint-order: stroke; stroke: #ffffff; stroke-width: 5px; stroke-linejoin: round; }
+</style>
+<defs><marker id="ai" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1f2328"/></marker><marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#0a58b8"/></marker><marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#b42318"/></marker><marker id="af" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#8c959f"/></marker><marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1a7f37"/></marker><marker id="an" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#9a6700"/></marker></defs>
+<rect width="1200" height="560" fill="#ffffff"/>
+<text class="t" x="32.0" y="42.0" text-anchor="start">Three names for three different things</text>
+<text class="s" x="32.0" y="66.0" text-anchor="start">The everyday token is a JWT carried inside a JWS. The claims are the JWT; the envelope is the JWS.</text>
+<line x1="32.0" y1="84.0" x2="1168.0" y2="84.0" stroke="#d1d9e0" stroke-width="1"/>
+<rect x="50.0" y="116.0" width="360.0" height="150.0" rx="6" fill="#ffffff" stroke="#0a58b8" stroke-width="1.5"/>
+<text class="t" x="230.0" y="152.0" text-anchor="middle" style="fill:#0a58b8">JWT</text>
+<text class="h" x="230.0" y="182.0" text-anchor="middle">a claims format</text>
+<text class="l" x="230.0" y="214.0" text-anchor="middle">a JSON object of standard and custom</text>
+<text class="l" x="230.0" y="236.0" text-anchor="middle">claims; a data shape and nothing more</text>
+<rect x="430.0" y="116.0" width="360.0" height="150.0" rx="6" fill="#ffffff" stroke="#1a7f37" stroke-width="1.5"/>
+<text class="t" x="610.0" y="152.0" text-anchor="middle" style="fill:#1a7f37">JWS</text>
+<text class="h" x="610.0" y="182.0" text-anchor="middle">a signed envelope</text>
+<text class="l" x="610.0" y="214.0" text-anchor="middle">wraps a payload in a signature; anyone</text>
+<text class="l" x="610.0" y="236.0" text-anchor="middle">holding the public key can verify it</text>
+<rect x="810.0" y="116.0" width="360.0" height="150.0" rx="6" fill="#ffffff" stroke="#9a6700" stroke-width="1.5"/>
+<text class="t" x="990.0" y="152.0" text-anchor="middle" style="fill:#9a6700">JWE</text>
+<text class="h" x="990.0" y="182.0" text-anchor="middle">an encrypted envelope</text>
+<text class="l" x="990.0" y="214.0" text-anchor="middle">wraps a payload in encryption; only an</text>
+<text class="l" x="990.0" y="236.0" text-anchor="middle">intended recipient can read it</text>
+<rect x="50.0" y="298.0" width="540.0" height="150.0" rx="6" fill="#ffffff" stroke="#1a7f37" stroke-width="1.4"/>
+<text class="h" x="66.0" y="326.0" text-anchor="start" style="fill:#1a7f37">Signed, not encrypted</text>
+<text class="l" x="66.0" y="356.0" text-anchor="start">every verifier can read every claim</text>
+<text class="l" x="66.0" y="380.0" text-anchor="start">tampering is detectable</text>
+<text class="l" x="66.0" y="404.0" text-anchor="start">anyone with the public key can verify</text>
+<text class="l" x="66.0" y="430.0" text-anchor="start">The set of verifiers is large on purpose.</text>
+<rect x="620.0" y="298.0" width="530.0" height="150.0" rx="6" fill="#ffffff" stroke="#9a6700" stroke-width="1.4"/>
+<text class="h" x="636.0" y="326.0" text-anchor="start" style="fill:#9a6700">Encrypted</text>
+<text class="l" x="636.0" y="356.0" text-anchor="start">only an intended recipient reads the claims</text>
+<text class="l" x="636.0" y="380.0" text-anchor="start">tampering is detectable</text>
+<text class="l" x="636.0" y="404.0" text-anchor="start">the set of decryptors is narrower than of verifiers</text>
+<text class="l" x="636.0" y="430.0" text-anchor="start">Which is also the operational cost.</text>
+<rect x="50.0" y="474.0" width="1100.0" height="72.0" rx="6" fill="#f6f8fa" stroke="#d1d9e0" stroke-width="1.2"/>
+<text class="h" x="66.0" y="502.0" text-anchor="start">When the claims are genuinely sensitive</text>
+<text class="l" x="66.0" y="528.0" text-anchor="start">The usual answer is not JWE. It is keeping the data out of the token and putting an identifier in its place, which the verifier resolves.</text>
+</svg>

@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 650" width="1200" height="650" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; fill: #1f2328; white-space: pre; }
+  .t { font-size: 21px; font-weight: 650; }
+  .s { font-size: 14.5px; fill: #59636e; }
+  .h { font-size: 15.5px; font-weight: 650; }
+  .l { font-size: 14px; fill: #59636e; }
+  .lb { font-size: 14px; font-weight: 600; }
+  .k { font-size: 12px; font-weight: 650; fill: #59636e; letter-spacing: 0.6px; }
+  .n { font-size: 13px; font-weight: 700; fill: #ffffff; }
+  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13.5px; fill: #59636e; }
+  .mb { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; font-weight: 650; }
+  .ml { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+  .halo { paint-order: stroke; stroke: #ffffff; stroke-width: 5px; stroke-linejoin: round; }
+</style>
+<defs><marker id="ai" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1f2328"/></marker><marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#0a58b8"/></marker><marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#b42318"/></marker><marker id="af" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#8c959f"/></marker><marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1a7f37"/></marker><marker id="aw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#8250df"/></marker><marker id="an" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#9a6700"/></marker></defs>
+<rect x="0" y="0" width="1200" height="650" rx="0" fill="#ffffff" stroke="none" stroke-width="1.2"/>
+<text class="t" x="32" y="42" text-anchor="start">A storage engine under one SQL query</text>
+<text class="s" x="32" y="66" text-anchor="start">Each part is tagged with the version of this note that adds it.</text>
+<line x1="32" y1="84" x2="1168" y2="84" stroke="#d1d9e0" stroke-width="1"/>
+<rect x="32" y="100" width="1136" height="54" rx="8" fill="#f6f8fa" stroke="#8c959f" stroke-width="1.4"/>
+<text class="h" x="52" y="133" text-anchor="start">Query engine</text>
+<text class="l" x="420" y="133" text-anchor="start">parse  →  plan  →  execute</text>
+<text class="ml" x="1148" y="133" text-anchor="end">SELECT * FROM users WHERE id = 42</text>
+<line x1="32" y1="186" x2="1168" y2="186" stroke="#8c959f" stroke-width="1.5" stroke-dasharray="6 5"/>
+<rect x="150" y="174" width="900" height="24" rx="0" fill="#ffffff" stroke="none" stroke-width="1.2"/>
+<text class="ml" x="600" y="191" text-anchor="middle">access-method calls:  open_scan(index, range)   fetch(table, tid)   insert(table, tuple)   update(table, tid, tuple)</text>
+<text class="k" x="32" y="226" text-anchor="start">MEMORY</text>
+<rect x="32" y="236" width="700" height="206" rx="8" fill="#ddf4ff" stroke="#0a58b8" stroke-width="1.4"/>
+<text class="h" x="52" y="262" text-anchor="start">Buffer pool: cached 8 KB pages (v2)</text>
+<text class="lb" x="70" y="296" text-anchor="start">B+tree index (v1)</text>
+<rect x="70" y="306" width="120" height="30" rx="5" fill="#ffffff" stroke="#0a58b8" stroke-width="1.2"/>
+<text class="ml" x="82" y="326" text-anchor="start">root</text>
+<rect x="70" y="350" width="120" height="30" rx="5" fill="#ffffff" stroke="#0a58b8" stroke-width="1.2"/>
+<text class="ml" x="82" y="370" text-anchor="start">inner</text>
+<rect x="70" y="394" width="250" height="30" rx="5" fill="#ffffff" stroke="#0a58b8" stroke-width="1.2"/>
+<text class="ml" x="82" y="414" text-anchor="start">leaf  id=42 → (1842, 3)</text>
+<line x1="130" y1="336" x2="130" y2="349" stroke="#0a58b8" stroke-width="1.3" marker-end="url(#aa)"/>
+<line x1="130" y1="380" x2="130" y2="393" stroke="#0a58b8" stroke-width="1.3" marker-end="url(#aa)"/>
+<text class="lb" x="400" y="296" text-anchor="start">Heap page 1842 (v0)</text>
+<rect x="400" y="306" width="312" height="118" rx="5" fill="#ffffff" stroke="#0a58b8" stroke-width="1.2"/>
+<text class="ml" x="416" y="330" text-anchor="start" style="fill:#8c959f">slot 1  id=42  version 1  dead</text>
+<text class="ml" x="416" y="356" text-anchor="start">slot 3  id=42  version 2  live (v5)</text>
+<text class="ml" x="416" y="382" text-anchor="start">slot 4  id=97</text>
+<rect x="630" y="394" width="70" height="22" rx="4" fill="#fff8c5" stroke="#9a6700" stroke-width="1.2"/>
+<text class="lb" x="665" y="410" text-anchor="middle" style="fill:#9a6700">dirty</text>
+<path d="M320,409 C360,409 360,352 398,352" fill="none" stroke="#0a58b8" stroke-width="1.4" marker-end="url(#aa)"/>
+<rect x="772" y="236" width="396" height="206" rx="8" fill="#fff8c5" stroke="#9a6700" stroke-width="1.4"/>
+<text class="h" x="792" y="262" text-anchor="start">WAL buffer (v3)</text>
+<text class="ml" x="792" y="300" text-anchor="start">LSN 1490  T7 heap update 1842/3</text>
+<text class="ml" x="792" y="326" text-anchor="start">LSN 1544  T7 index insert 5210</text>
+<text class="ml" x="792" y="352" text-anchor="start">LSN 1560  T7 commit</text>
+<text class="l" x="792" y="396" text-anchor="start">every page change is logged here first</text>
+<text class="k" x="32" y="490" text-anchor="start">DISK</text>
+<rect x="32" y="500" width="700" height="92" rx="8" fill="#f6f8fa" stroke="#8c959f" stroke-width="1.4"/>
+<text class="h" x="52" y="528" text-anchor="start">Data files: heap and index pages (v0, v1)</text>
+<text class="ml" x="52" y="556" text-anchor="start">base/16384/16407  (users heap)</text>
+<text class="ml" x="52" y="578" text-anchor="start">base/16384/16412  (users_pkey)</text>
+<rect x="772" y="500" width="396" height="92" rx="8" fill="#f6f8fa" stroke="#8c959f" stroke-width="1.4"/>
+<text class="h" x="792" y="528" text-anchor="start">WAL files (v3)</text>
+<text class="ml" x="792" y="556" text-anchor="start">pg_wal/000000010000000000000042</text>
+<text class="l" x="792" y="578" text-anchor="start">append-only, 16 MB segments</text>
+<line x1="240" y1="443" x2="240" y2="498" stroke="#1f2328" stroke-width="1.5" marker-end="url(#ai)"/>
+<text class="l halo" x="252" y="476" text-anchor="start">write dirty pages later</text>
+<line x1="520" y1="498" x2="520" y2="443" stroke="#1f2328" stroke-width="1.5" marker-end="url(#ai)"/>
+<text class="l halo" x="532" y="476" text-anchor="start">read on a miss</text>
+<line x1="970" y1="443" x2="970" y2="498" stroke="#b42318" stroke-width="2" marker-end="url(#ab)"/>
+<text class="lb halo" x="982" y="476" text-anchor="start" style="fill:#b42318">fsync at commit</text>
+<text class="s" x="32" y="624" text-anchor="start">After a crash, v4 replays the WAL files into the data files. v6 replaces the B+tree and heap with a memtable and sorted files.</text>
+</svg>

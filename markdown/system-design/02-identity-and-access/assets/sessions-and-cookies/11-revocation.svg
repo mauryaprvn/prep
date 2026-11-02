@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 756" width="1200" height="756" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; fill: #1f2328; white-space: pre; }
+  .t { font-size: 21px; font-weight: 650; }
+  .s { font-size: 14.5px; fill: #59636e; }
+  .h { font-size: 15.5px; font-weight: 650; }
+  .l { font-size: 14px; fill: #59636e; }
+  .lb { font-size: 14px; font-weight: 600; }
+  .k { font-size: 12px; font-weight: 650; fill: #59636e; letter-spacing: 0.6px; }
+  .n { font-size: 13px; font-weight: 700; fill: #ffffff; }
+  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13.5px; fill: #59636e; }
+  .mb { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; font-weight: 650; }
+  .ml { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13.5px; }
+  .halo { paint-order: stroke; stroke: #ffffff; stroke-width: 5px; stroke-linejoin: round; }
+</style>
+<defs><marker id="ai" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1f2328"/></marker><marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#0a58b8"/></marker><marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#b42318"/></marker><marker id="af" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#8c959f"/></marker><marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1a7f37"/></marker><marker id="an" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#9a6700"/></marker></defs>
+<rect width="1200" height="756" fill="#ffffff"/>
+<text class="t" x="32.0" y="42.0" text-anchor="start">Ending one session, and ending all of them</text>
+<text class="s" x="32.0" y="66.0" text-anchor="start">Direct revocation touches the record. Versioned revocation changes what the record is compared against.</text>
+<line x1="32.0" y1="84.0" x2="1168.0" y2="84.0" stroke="#d1d9e0" stroke-width="1"/>
+<rect x="60.0" y="118.0" width="520.0" height="204.0" rx="6" fill="#ffffff" stroke="#0a58b8" stroke-width="1.4"/>
+<text class="h" x="76.0" y="146.0" text-anchor="start" style="fill:#0a58b8">Direct: change the record</text>
+<text class="ml" x="76.0" y="176.0" text-anchor="start">DELETE the row</text>
+<text class="ml" x="76.0" y="198.0" text-anchor="start">  absolute; nothing left to explain in a log</text>
+<text class="ml" x="76.0" y="220.0" text-anchor="start">SET revoked_at = now()</text>
+<text class="ml" x="76.0" y="242.0" text-anchor="start">  keeps the audit trail; the next lookup rejects</text>
+<text class="l" x="76.0" y="274.0" text-anchor="start">Cost: one write per session, so revoking every</text>
+<text class="l" x="76.0" y="296.0" text-anchor="start">session for a user means enumerating them first.</text>
+<rect x="620.0" y="118.0" width="520.0" height="204.0" rx="6" fill="#ffffff" stroke="#0a58b8" stroke-width="1.4"/>
+<text class="h" x="636.0" y="146.0" text-anchor="start" style="fill:#0a58b8">Versioned: change the comparison</text>
+<text class="ml" x="636.0" y="176.0" text-anchor="start">each record stores the version it was created at</text>
+<text class="ml" x="636.0" y="198.0" text-anchor="start">UPDATE users SET session_version = 5</text>
+<text class="ml" x="636.0" y="220.0" text-anchor="start">every record still holding 4 now fails its check</text>
+<text class="l" x="636.0" y="252.0" text-anchor="start">Cost: one write, whatever the session count, and a</text>
+<text class="l" x="636.0" y="274.0" text-anchor="start">read of the user's current version on every request,</text>
+<text class="l" x="636.0" y="296.0" text-anchor="start">so that row has to be hot.</text>
+<rect x="60.0" y="354.0" width="1080.0" height="150.0" rx="6" fill="#ffffff" stroke="#b42318" stroke-width="1.4"/>
+<text class="h" x="76.0" y="382.0" text-anchor="start" style="fill:#b42318">What the stale window actually is</text>
+<text class="l" x="76.0" y="410.0" text-anchor="start">If the session lookup or the version read goes through a cache, a revoked session keeps being accepted for up to</text>
+<text class="l" x="76.0" y="432.0" text-anchor="start">the cache TTL. That number is the design's answer to "how fast can we cut someone off", and it is rarely zero.</text>
+<text class="ml" x="76.0" y="462.0" text-anchor="start">cache TTL 60 s   a disabled admin keeps acting for up to a minute</text>
+<text class="ml" x="76.0" y="484.0" text-anchor="start">invalidate on the revocation event   near zero, at the cost of a fan-out to every cache</text>
+<rect x="60.0" y="534.0" width="1080.0" height="182.0" rx="6" fill="#ffffff" stroke="#1a7f37" stroke-width="1.4"/>
+<text class="h" x="76.0" y="562.0" text-anchor="start" style="fill:#1a7f37">The device list is the trigger, and without it the mechanism is unreachable</text>
+<text class="lb" x="92.0" y="594.0" text-anchor="start">what the user sees</text>
+<text class="l" x="360.0" y="594.0" text-anchor="start">device and browser, approximate city, created and last-active times, which one is current</text>
+<text class="lb" x="92.0" y="622.0" text-anchor="start">what the user can do</text>
+<text class="l" x="360.0" y="622.0" text-anchor="start">sign out one session, or sign out everywhere except this one</text>
+<text class="lb" x="92.0" y="650.0" text-anchor="start">what the security team sees</text>
+<text class="l" x="360.0" y="650.0" text-anchor="start">creation and revocation audit events, the risk score at creation, the MFA level, which flow created it</text>
+<text class="lb" x="92.0" y="678.0" text-anchor="start">why it is a control</text>
+<text class="l" x="360.0" y="678.0" text-anchor="start">without it, a user who suspects a compromise can only change their password, which ends every device</text>
+</svg>

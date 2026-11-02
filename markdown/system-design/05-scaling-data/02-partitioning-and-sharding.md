@@ -451,7 +451,7 @@ resharding       dual-write → backfill → verify → cut over
 
 - [Replication](01-replication.md): the copies inside each shard, and the failover you inherit.
 - [Multi-Region and Disaster Recovery](03-multi-region-and-disaster-recovery.md): the same data when the machines are 70 ms apart.
-- [Data Modeling and Key Design](../03-data-modeling/01-data-modeling-and-key-design.md): choosing keys before any of this comes up.
+- [Access Patterns and Keys](../03-data-modeling/01-access-patterns-and-keys.md): choosing keys before any of this comes up.
 - [Distributed Transactions](../06-consistency/03-distributed-transactions.md): two-phase commit and sagas in full.
 - [Caching and Read Scaling](../07-read-path/01-caching-and-read-scaling.md): the layer that absorbs hot reads before you split anything.
 - [Messaging and Streams](../08-async/01-messaging-and-streams.md): Kafka partitions, and ordering within one.

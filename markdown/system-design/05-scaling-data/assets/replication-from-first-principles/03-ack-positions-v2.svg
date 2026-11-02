@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 640" width="1240" height="640" font-family="ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#1f2937"/>
+    </marker>
+    <marker id="ah-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#1d4ed8"/>
+    </marker>
+    <style>
+      .title { font-size: 22px; font-weight: 600; fill: #111827; }
+      .sub { font-size: 14px; fill: #6b7280; }
+      .lane-h { font-size: 15px; font-weight: 600; fill: #111827; }
+      .lane { stroke: #cbd5e1; stroke-width: 2; }
+      .msg { stroke: #1f2937; stroke-width: 1.6; fill: none; }
+      .msg-dash { stroke: #1f2937; stroke-width: 1.6; fill: none; stroke-dasharray: 6 4; }
+      .lbl { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; fill: #1f2937; }
+      .guide { stroke: #e5e7eb; stroke-width: 1.2; stroke-dasharray: 2 4; }
+      .num { font-size: 13px; font-weight: 700; fill: #ffffff; }
+      .col-h { font-size: 12px; font-weight: 600; fill: #6b7280; letter-spacing: 0.06em; }
+      .cell { font-size: 14px; fill: #1f2937; }
+      .cell-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; fill: #1f2937; }
+      .accent { fill: #1d4ed8; }
+      .foot { font-size: 14px; fill: #4b5563; }
+    </style>
+  </defs>
+
+  <rect width="1240" height="640" fill="#ffffff"/>
+
+  <!-- Title -->
+  <text x="40" y="44" class="title">Where the leader sends the ACK</text>
+  <text x="40" y="70" class="sub">The leader can return 200 OK at any of four points. A later point survives a larger failure and costs more latency.</text>
+  <line x1="40" y1="92" x2="1200" y2="92" stroke="#e5e7eb" stroke-width="1.5"/>
+
+  <!-- Lane headers -->
+  <text x="110" y="132" class="lane-h" text-anchor="middle">Client</text>
+  <text x="340" y="132" class="lane-h" text-anchor="middle">Leader</text>
+  <text x="570" y="132" class="lane-h" text-anchor="middle">Follower, same AZ</text>
+  <text x="800" y="132" class="lane-h" text-anchor="middle">Follower, other AZ</text>
+
+  <!-- Lanes -->
+  <line x1="110" y1="148" x2="110" y2="570" class="lane"/>
+  <line x1="340" y1="148" x2="340" y2="570" class="lane"/>
+  <line x1="570" y1="148" x2="570" y2="570" class="lane"/>
+  <line x1="800" y1="148" x2="800" y2="570" class="lane"/>
+
+  <!-- Table header -->
+  <text x="900" y="132" class="col-h">ACK AFTER</text>
+  <text x="1040" y="132" class="col-h">P50</text>
+  <text x="1110" y="132" class="col-h">SURVIVES</text>
+
+  <!-- write -->
+  <line x1="110" y1="172" x2="336" y2="172" class="msg" marker-end="url(#ah)"/>
+  <text x="225" y="164" class="lbl" text-anchor="middle">write</text>
+
+  <!-- Guides from markers to table rows -->
+  <line x1="354" y1="210" x2="890" y2="210" class="guide"/>
+  <line x1="354" y1="256" x2="890" y2="256" class="guide"/>
+  <line x1="354" y1="370" x2="890" y2="370" class="guide"/>
+  <line x1="354" y1="484" x2="890" y2="484" class="guide"/>
+
+  <!-- Marker 1 -->
+  <circle cx="340" cy="210" r="12" class="accent"/>
+  <text x="340" y="215" class="num" text-anchor="middle">1</text>
+  <text x="900" y="215" class="cell">leader memory</text>
+  <text x="1040" y="215" class="cell-mono">&lt;1 ms</text>
+  <text x="1110" y="215" class="cell">nothing</text>
+
+  <!-- Marker 2 -->
+  <circle cx="340" cy="256" r="12" class="accent"/>
+  <text x="340" y="261" class="num" text-anchor="middle">2</text>
+  <text x="900" y="261" class="cell">leader fsync</text>
+  <text x="1040" y="261" class="cell-mono">1–10 ms</text>
+  <text x="1110" y="261" class="cell">process crash</text>
+
+  <!-- ship to same-AZ follower -->
+  <line x1="340" y1="296" x2="566" y2="296" class="msg" marker-end="url(#ah)"/>
+  <text x="455" y="288" class="lbl" text-anchor="middle">log entry</text>
+  <line x1="570" y1="332" x2="344" y2="332" class="msg-dash" marker-end="url(#ah)"/>
+  <text x="455" y="324" class="lbl" text-anchor="middle">ack</text>
+
+  <!-- Marker 3 -->
+  <circle cx="340" cy="370" r="12" class="accent"/>
+  <text x="340" y="375" class="num" text-anchor="middle">3</text>
+  <text x="900" y="375" class="cell">same-AZ follower</text>
+  <text x="1040" y="375" class="cell-mono">2–12 ms</text>
+  <text x="1110" y="375" class="cell">host loss</text>
+
+  <!-- ship to other-AZ follower -->
+  <line x1="340" y1="410" x2="796" y2="410" class="msg" marker-end="url(#ah)"/>
+  <text x="685" y="402" class="lbl" text-anchor="middle">log entry</text>
+  <line x1="800" y1="446" x2="344" y2="446" class="msg-dash" marker-end="url(#ah)"/>
+  <text x="685" y="438" class="lbl" text-anchor="middle">ack</text>
+
+  <!-- Marker 4 -->
+  <circle cx="340" cy="484" r="12" class="accent"/>
+  <text x="340" y="489" class="num" text-anchor="middle">4</text>
+  <text x="900" y="489" class="cell">other-AZ follower</text>
+  <text x="1040" y="489" class="cell-mono">3–15 ms</text>
+  <text x="1110" y="489" class="cell">AZ loss</text>
+
+  <!-- 200 OK -->
+  <line x1="340" y1="540" x2="114" y2="540" stroke="#1d4ed8" stroke-width="1.8" stroke-dasharray="6 4" fill="none" marker-end="url(#ah-accent)"/>
+  <text x="225" y="532" class="lbl" text-anchor="middle" fill="#1d4ed8" style="fill:#1d4ed8">200 OK</text>
+  <text x="225" y="560" class="sub" text-anchor="middle" font-size="12">sent at one chosen point</text>
+
+  <!-- Footer -->
+  <line x1="40" y1="592" x2="1200" y2="592" stroke="#e5e7eb" stroke-width="1.5"/>
+  <text x="40" y="620" class="foot">Async = point 1 or 2: a leader crash loses the writes the followers have not applied. Sync = point 3 or 4: losing the leader loses no acknowledged write.</text>
+</svg>

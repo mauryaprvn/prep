@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 560" width="1200" height="560" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; fill: #1f2328; white-space: pre; }
+  .t { font-size: 21px; font-weight: 650; }
+  .s { font-size: 14.5px; fill: #59636e; }
+  .h { font-size: 15.5px; font-weight: 650; }
+  .l { font-size: 14px; fill: #59636e; }
+  .lb { font-size: 14px; font-weight: 600; }
+  .k { font-size: 12px; font-weight: 650; fill: #59636e; letter-spacing: 0.6px; }
+  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13.5px; fill: #59636e; }
+  .mb { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; font-weight: 650; }
+  .ml { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+  .ms { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+  .halo { paint-order: stroke; stroke: #ffffff; stroke-width: 5px; stroke-linejoin: round; }
+</style>
+<defs><marker id="ai" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1f2328"/></marker><marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#0a58b8"/></marker><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#b42318"/></marker><marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1a7f37"/></marker><marker id="af" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#8c959f"/></marker><marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#9a6700"/></marker><marker id="ap" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#8250df"/></marker></defs>
+<rect width="1200" height="560" fill="#ffffff"/>
+<text class="t" x="32" y="42" text-anchor="start">Command path in one Redis process</text>
+<text class="s" x="32" y="66" text-anchor="start">I/O threads can read and write sockets in parallel. Commands run on the main thread, one at a time.</text>
+<line x1="32" y1="84" x2="1168" y2="84" stroke="#d1d9e0" stroke-width="1"/>
+<text class="k" x="32" y="116" text-anchor="start">SOCKETS</text>
+<rect x="32" y="130" width="150" height="46" rx="8" fill="#ffffff" stroke="#8c959f" stroke-width="1.4"/>
+<text class="lb" x="107" y="158" text-anchor="middle">client A</text>
+<path d="M182,153 L226,153" fill="none" stroke="#1f2328" stroke-width="1.6" marker-end="url(#ai)"/>
+<rect x="32" y="196" width="150" height="46" rx="8" fill="#ffffff" stroke="#8c959f" stroke-width="1.4"/>
+<text class="lb" x="107" y="224" text-anchor="middle">client B</text>
+<path d="M182,219 L226,219" fill="none" stroke="#1f2328" stroke-width="1.6" marker-end="url(#ai)"/>
+<rect x="32" y="262" width="150" height="46" rx="8" fill="#ffffff" stroke="#8c959f" stroke-width="1.4"/>
+<text class="lb" x="107" y="290" text-anchor="middle">client C</text>
+<path d="M182,285 L226,285" fill="none" stroke="#1f2328" stroke-width="1.6" marker-end="url(#ai)"/>
+<rect x="232" y="112" width="230" height="214" rx="8" fill="#ddf4ff" stroke="#0a58b8" stroke-width="1.4" stroke-dasharray="6 4"/>
+<text class="h" x="347" y="140" text-anchor="middle">I/O threads</text>
+<text class="l" x="347" y="160" text-anchor="middle">optional: io-threads N</text>
+<rect x="252" y="180" width="190" height="34" rx="6" fill="#ffffff" stroke="#8c959f" stroke-width="1.4"/>
+<text class="l" x="347" y="202" text-anchor="middle" style="fill:#1f2328">read socket</text>
+<rect x="252" y="226" width="190" height="34" rx="6" fill="#ffffff" stroke="#8c959f" stroke-width="1.4"/>
+<text class="l" x="347" y="248" text-anchor="middle" style="fill:#1f2328">parse RESP to argv</text>
+<rect x="252" y="272" width="190" height="34" rx="6" fill="#ffffff" stroke="#8c959f" stroke-width="1.4"/>
+<text class="l" x="347" y="294" text-anchor="middle" style="fill:#1f2328">write reply bytes</text>
+<rect x="510" y="112" width="658" height="214" rx="8" fill="#dafbe1" stroke="#1a7f37" stroke-width="1.4"/>
+<text class="h" x="532" y="140" text-anchor="start">main thread</text>
+<text class="l" x="640" y="140" text-anchor="start">executes commands one at a time against the keyspace</text>
+<rect x="532" y="168" width="90" height="40" rx="6" fill="#ffffff" stroke="#8c959f" stroke-width="1.4"/>
+<text class="mb" x="577.0" y="193" text-anchor="middle">INCR a</text>
+<rect x="630" y="168" width="80" height="40" rx="6" fill="#ffffff" stroke="#8c959f" stroke-width="1.4"/>
+<text class="mb" x="670.0" y="193" text-anchor="middle">GET b</text>
+<rect x="718" y="168" width="250" height="40" rx="6" fill="#ffebe9" stroke="#b42318" stroke-width="1.4"/>
+<text class="mb" x="843.0" y="193" text-anchor="middle">KEYS *</text>
+<rect x="976" y="168" width="80" height="40" rx="6" fill="#fff8c5" stroke="#9a6700" stroke-width="1.4"/>
+<text class="mb" x="1016.0" y="193" text-anchor="middle">GET c</text>
+<rect x="1064" y="168" width="80" height="40" rx="6" fill="#fff8c5" stroke="#9a6700" stroke-width="1.4"/>
+<text class="mb" x="1104.0" y="193" text-anchor="middle">SET d</text>
+<path d="M532,232 L1150,232" fill="none" stroke="#8c959f" stroke-width="1.2" marker-end="url(#af)"/>
+<text class="l" x="1150" y="250" text-anchor="end">time</text>
+<line x1="742" y1="216" x2="742" y2="226" stroke="#b42318" stroke-width="1.4"/>
+<line x1="992" y1="216" x2="992" y2="226" stroke="#b42318" stroke-width="1.4"/>
+<line x1="742" y1="221" x2="992" y2="221" stroke="#b42318" stroke-width="1.4"/>
+<text class="lb" x="867" y="270" text-anchor="middle" style="fill:#b42318">scans 10 M keys: about 0.4 s</text>
+<text class="lb" x="1086" y="270" text-anchor="middle" style="fill:#9a6700">wait behind it</text>
+<text class="l" x="532" y="306" text-anchor="start">No locks on data: each command sees the state the previous command left.</text>
+<path d="M462,188 L506,188" fill="none" stroke="#1f2328" stroke-width="1.6" marker-end="url(#ai)"/>
+<text class="l" x="484" y="178" text-anchor="middle">argv</text>
+<path d="M510,286 L466,286" fill="none" stroke="#0a58b8" stroke-width="1.6" stroke-dasharray="5 3" marker-end="url(#ab)"/>
+<text class="l" x="486" y="278" text-anchor="middle">reply</text>
+<text class="k" x="32" y="380" text-anchor="start">OFF THE COMMAND PATH</text>
+<rect x="232" y="394" width="300" height="128" rx="8" fill="#f6f8fa" stroke="#d1d9e0" stroke-width="1.4"/>
+<text class="h" x="252" y="422" text-anchor="start">bio threads</text>
+<text class="l" x="252" y="450" text-anchor="start">AOF fsync (appendfsync everysec)</text>
+<text class="l" x="252" y="474" text-anchor="start">close() of replaced files</text>
+<text class="l" x="252" y="498" text-anchor="start">lazy free: UNLINK, FLUSHALL ASYNC</text>
+<rect x="560" y="394" width="300" height="128" rx="8" fill="#f6f8fa" stroke="#d1d9e0" stroke-width="1.4"/>
+<text class="h" x="580" y="422" text-anchor="start">fork child</text>
+<text class="l" x="580" y="450" text-anchor="start">RDB snapshot (BGSAVE)</text>
+<text class="l" x="580" y="474" text-anchor="start">AOF rewrite (BGREWRITEAOF)</text>
+<text class="l" x="580" y="498" text-anchor="start">RDB for a replica full sync</text>
+<path d="M640,326 C640,360 400,360 400,390" fill="none" stroke="#8c959f" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#af)"/>
+<path d="M760,326 L740,390" fill="none" stroke="#8c959f" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#af)"/>
+<rect x="888" y="394" width="280" height="128" rx="8" fill="#fff8c5" stroke="#9a6700" stroke-width="1.4"/>
+<text class="h" x="908" y="422" text-anchor="start">what stays serial</text>
+<text class="l" x="908" y="450" text-anchor="start" style="fill:#1f2328">command execution</text>
+<text class="l" x="908" y="474" text-anchor="start" style="fill:#1f2328">Lua scripts and functions</text>
+<text class="l" x="908" y="498" text-anchor="start" style="fill:#1f2328">MULTI ... EXEC blocks</text>
+</svg>

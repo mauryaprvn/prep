@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 660" width="1200" height="660" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; fill: #1f2328; white-space: pre; }
+  .t { font-size: 21px; font-weight: 650; }
+  .s { font-size: 14.5px; fill: #59636e; }
+  .h { font-size: 15.5px; font-weight: 650; }
+  .l { font-size: 14px; fill: #59636e; }
+  .lb { font-size: 14px; font-weight: 600; }
+  .k { font-size: 12px; font-weight: 650; fill: #59636e; letter-spacing: 0.6px; }
+  .n { font-size: 13px; font-weight: 700; fill: #ffffff; }
+  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13.5px; fill: #59636e; }
+  .mb { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; font-weight: 650; }
+  .ml { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13.5px; }
+  .halo { paint-order: stroke; stroke: #ffffff; stroke-width: 5px; stroke-linejoin: round; }
+</style>
+<defs><marker id="ai" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1f2328"/></marker><marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#0a58b8"/></marker><marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#b42318"/></marker><marker id="af" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#8c959f"/></marker><marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1a7f37"/></marker><marker id="an" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#9a6700"/></marker></defs>
+<rect width="1200" height="660" fill="#ffffff"/>
+<text class="t" x="32.0" y="42.0" text-anchor="start">What HttpOnly stops, and what it leaves untouched</text>
+<text class="s" x="32.0" y="66.0" text-anchor="start">A script running on the page has the cookie's authority without ever reading the cookie.</text>
+<line x1="32.0" y1="84.0" x2="1168.0" y2="84.0" stroke="#d1d9e0" stroke-width="1"/>
+<rect x="60.0" y="118.0" width="520.0" height="150.0" rx="6" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1.4"/>
+<text class="h" x="76.0" y="146.0" text-anchor="start" style="fill:#1a7f37">What HttpOnly does stop</text>
+<text class="l" x="76.0" y="176.0" text-anchor="start">document.cookie returns nothing for __Host-sid, so the</text>
+<text class="l" x="76.0" y="198.0" text-anchor="start">handle cannot be read out of the page and sent elsewhere.</text>
+<text class="l" x="76.0" y="226.0" text-anchor="start">The attacker cannot use the session from their own</text>
+<text class="l" x="76.0" y="248.0" text-anchor="start">machine, later, after the tab is closed.</text>
+<rect x="620.0" y="118.0" width="520.0" height="150.0" rx="6" fill="#fdeceb" stroke="#b42318" stroke-width="1.4"/>
+<text class="h" x="636.0" y="146.0" text-anchor="start" style="fill:#b42318">What it does not</text>
+<text class="l" x="636.0" y="176.0" text-anchor="start">issue authenticated requests: the browser still attaches it</text>
+<text class="l" x="636.0" y="198.0" text-anchor="start">read the responses: balances, settings, the whole account</text>
+<text class="l" x="636.0" y="220.0" text-anchor="start">change state: email, password, MFA recovery, linked devices</text>
+<text class="l" x="636.0" y="242.0" text-anchor="start">read the CSRF token out of the page and echo it</text>
+<rect x="60.0" y="296.0" width="1080.0" height="56.0" rx="6" fill="#fdeceb" stroke="#b42318" stroke-width="1.3"/>
+<text class="lb" x="600.0" y="324.0" text-anchor="middle" style="fill:#b42318">XSS makes the page hostile. The defence has to assume a script with the user's authority will run.</text>
+<rect x="60.0" y="380.0" width="1080.0" height="180.0" rx="6" fill="#ffffff" stroke="#0a58b8" stroke-width="1.4"/>
+<text class="h" x="76.0" y="408.0" text-anchor="start" style="fill:#0a58b8">The controls that act on that assumption</text>
+<text class="lb" x="92.0" y="438.0" text-anchor="start">a strict Content Security Policy</text>
+<text class="l" x="450.0" y="438.0" text-anchor="start">no inline script, no eval, an allowlist of sources: makes XSS hard to land at all</text>
+<text class="lb" x="92.0" y="466.0" text-anchor="start">treat user strings as data</text>
+<text class="l" x="450.0" y="466.0" text-anchor="start">framework escaping everywhere; audit every innerHTML and its equivalents</text>
+<text class="lb" x="92.0" y="494.0" text-anchor="start">an allowlist sanitizer for authored HTML</text>
+<text class="l" x="450.0" y="494.0" text-anchor="start">when users genuinely write markup, allow known-safe tags, never deny known-bad ones</text>
+<text class="lb" x="92.0" y="522.0" text-anchor="start">step-up on high-risk actions</text>
+<text class="l" x="450.0" y="522.0" text-anchor="start">a transfer or an MFA change requires fresh proof at the moment of the action</text>
+<text class="lb" x="92.0" y="550.0" text-anchor="start">bind sensitive actions to auth_time</text>
+<text class="l" x="450.0" y="550.0" text-anchor="start">a 30-day-old session does not authorize a wire transfer; require MFA in the last few minutes</text>
+<rect x="60.0" y="584.0" width="1080.0" height="60.0" rx="6" fill="#fff8e6" stroke="#9a6700" stroke-width="1.3"/>
+<text class="h" x="76.0" y="612.0" text-anchor="start" style="fill:#9a6700">The flipped trade</text>
+<text class="l" x="76.0" y="636.0" text-anchor="start">Moving the handle to localStorage and attaching it by hand removes CSRF and makes XSS worse: the credential becomes portable.</text>
+</svg>

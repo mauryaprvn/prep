@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 700" width="1100" height="700">
+<style>
+text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; fill: #111827; }
+.m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; fill: #1f2937; }
+.title { font-size: 18px; font-weight: 700; }
+.sub { font-size: 13px; fill: #4b5563; }
+.pt { font-size: 15px; font-weight: 700; }
+.n { font-size: 13px; font-weight: 700; }
+.s { font-size: 11px; fill: #4b5563; }
+.lbl { font-size: 11px; fill: #374151; }
+.ex { font-size: 12px; fill: #374151; }
+.bad { font-size: 12px; fill: #b91c1c; font-weight: 600; }
+</style>
+<defs>
+<marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="#374151"/></marker>
+<marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="#047857"/></marker>
+</defs>
+<rect width="1100" height="700" fill="#ffffff"/>
+<text x="550.0" y="34" text-anchor="middle" class="title">Four ways to spread data across machines</text>
+<text x="550.0" y="56" text-anchor="middle" class="sub">Panels 1 to 3 decide who accepts a write. Panel 4 splits the data; each shard still runs one of 1 to 3.</text>
+<rect x="30" y="76" width="510" height="300" rx="10" fill="#f9fafb" stroke="#d1d5db"/>
+<text x="48" y="104" class="pt">1. Single leader</text>
+<rect x="115.0" y="143.0" width="130" height="46" rx="7" fill="#ffffff" stroke="#6b7280" stroke-width="1.6"/>
+<text x="180" y="171" text-anchor="middle" class="n">Client</text>
+<rect x="320.0" y="143.0" width="140" height="46" rx="7" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.6"/>
+<text x="390" y="163" text-anchor="middle" class="n">Leader</text>
+<text x="390" y="179" text-anchor="middle" class="s">all writes</text>
+<line x1="245" y1="166" x2="318" y2="166" stroke="#374151" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="282" y="158" text-anchor="middle" class="lbl">write</text>
+<rect x="235.0" y="253.0" width="130" height="46" rx="7" fill="#ffffff" stroke="#6b7280" stroke-width="1.6"/>
+<text x="300" y="273" text-anchor="middle" class="n">Follower</text>
+<text x="300" y="289" text-anchor="middle" class="s">reads, may lag</text>
+<rect x="430.0" y="253.0" width="100" height="46" rx="7" fill="#ffffff" stroke="#6b7280" stroke-width="1.6"/>
+<text x="480" y="281" text-anchor="middle" class="n">Follower</text>
+<line x1="370" y1="189" x2="320" y2="252" stroke="#047857" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#g)"/>
+<line x1="410" y1="189" x2="470" y2="252" stroke="#047857" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#g)"/>
+<text x="470" y="226" class="lbl">log, async</text>
+<text x="48" y="336" class="ex">One write order. Writes capped by one machine.</text>
+<text x="48" y="356" class="ex">PostgreSQL, MySQL, MongoDB replica set</text>
+<rect x="560" y="76" width="510" height="300" rx="10" fill="#f9fafb" stroke="#d1d5db"/>
+<text x="578" y="104" class="pt">2. Multi-leader</text>
+<rect x="595.0" y="151.0" width="170" height="50" rx="7" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.6"/>
+<text x="680" y="173" text-anchor="middle" class="n">Leader, region A</text>
+<text x="680" y="189" text-anchor="middle" class="s">accepts writes</text>
+<rect x="865.0" y="151.0" width="170" height="50" rx="7" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.6"/>
+<text x="950" y="173" text-anchor="middle" class="n">Leader, region B</text>
+<text x="950" y="189" text-anchor="middle" class="s">accepts writes</text>
+<line x1="770" y1="176" x2="860" y2="176" stroke="#047857" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#g)" marker-start="url(#g)"/>
+<text x="815" y="166" text-anchor="middle" class="lbl">async</text>
+<text x="680" y="236" text-anchor="middle" class="m">SET k = 1</text>
+<text x="950" y="236" text-anchor="middle" class="m">SET k = 2</text>
+<text x="815" y="268" text-anchor="middle" class="bad">same key, same moment: conflict</text>
+<text x="815" y="286" text-anchor="middle" class="bad">resolve by last-write-wins or a CRDT</text>
+<text x="578" y="336" class="ex">Fast local writes in every region.</text>
+<text x="578" y="356" class="ex">DynamoDB global tables, CouchDB</text>
+<rect x="30" y="386" width="510" height="300" rx="10" fill="#f9fafb" stroke="#d1d5db"/>
+<text x="48" y="414" class="pt">3. Leaderless quorum</text>
+<rect x="80.0" y="503.0" width="120" height="46" rx="7" fill="#ffffff" stroke="#6b7280" stroke-width="1.6"/>
+<text x="140" y="523" text-anchor="middle" class="n">Client</text>
+<text x="140" y="539" text-anchor="middle" class="s">or coordinator</text>
+<rect x="300.0" y="441.0" width="120" height="40" rx="7" fill="#dcfce7" stroke="#047857" stroke-width="1.6"/>
+<text x="360" y="466" text-anchor="middle" class="n">Replica 1</text>
+<rect x="300.0" y="506.0" width="120" height="40" rx="7" fill="#dcfce7" stroke="#047857" stroke-width="1.6"/>
+<text x="360" y="531" text-anchor="middle" class="n">Replica 2</text>
+<rect x="300.0" y="571.0" width="120" height="40" rx="7" fill="#dcfce7" stroke="#047857" stroke-width="1.6"/>
+<text x="360" y="596" text-anchor="middle" class="n">Replica 3</text>
+<line x1="202" y1="516" x2="298" y2="466" stroke="#374151" stroke-width="1.6" marker-end="url(#a)"/>
+<line x1="202" y1="526" x2="298" y2="526" stroke="#374151" stroke-width="1.6" marker-end="url(#a)"/>
+<line x1="202" y1="536" x2="298" y2="586" stroke="#9ca3af" stroke-width="1.6" stroke-dasharray="3 4"/>
+<text x="435" y="496" class="m">N = 3</text>
+<text x="435" y="516" class="m">W = 2</text>
+<text x="435" y="536" class="m">R = 2</text>
+<text x="435" y="556" class="m">W+R &gt; N</text>
+<text x="48" y="646" class="ex">Any 2 written and any 2 read share a replica. No failover step.</text>
+<text x="48" y="666" class="ex">Cassandra, ScyllaDB</text>
+<rect x="560" y="386" width="510" height="300" rx="10" fill="#f9fafb" stroke="#d1d5db"/>
+<text x="578" y="414" class="pt">4. Sharding</text>
+<rect x="730.0" y="439.0" width="170" height="44" rx="7" fill="#ffffff" stroke="#6b7280" stroke-width="1.6"/>
+<text x="815" y="458" text-anchor="middle" class="n">Router</text>
+<text x="815" y="474" text-anchor="middle" class="s">key → shard</text>
+<rect x="585.0" y="536.0" width="140" height="50" rx="7" fill="#fef3c7" stroke="#b45309" stroke-width="1.6"/>
+<text x="655" y="558" text-anchor="middle" class="n">Shard A</text>
+<text x="655" y="574" text-anchor="middle" class="s">keys a to h</text>
+<line x1="815" y1="483" x2="655" y2="534" stroke="#374151" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="745.0" y="536.0" width="140" height="50" rx="7" fill="#fef3c7" stroke="#b45309" stroke-width="1.6"/>
+<text x="815" y="558" text-anchor="middle" class="n">Shard B</text>
+<text x="815" y="574" text-anchor="middle" class="s">keys i to p</text>
+<line x1="815" y1="483" x2="815" y2="534" stroke="#374151" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="905.0" y="536.0" width="140" height="50" rx="7" fill="#fef3c7" stroke="#b45309" stroke-width="1.6"/>
+<text x="975" y="558" text-anchor="middle" class="n">Shard C</text>
+<text x="975" y="574" text-anchor="middle" class="s">keys q to z</text>
+<line x1="815" y1="483" x2="975" y2="534" stroke="#374151" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="578" y="646" class="ex">Capacity grows with machines. Each shard has its own replicas.</text>
+<text x="578" y="666" class="bad">Cross-shard joins and transactions are expensive.</text>
+</svg>

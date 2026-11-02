@@ -12,7 +12,7 @@
     </style>
   </defs>
   <rect width="1120" height="460" rx="16" fill="#f8fafc"/>
-  <text x="560" y="34" text-anchor="middle" class="title">Where The Signature Comes From</text>
+  <text x="560" y="34" text-anchor="middle" class="title">Deriving the signing key, and signing the canonical request</text>
   <text x="560" y="56" text-anchor="middle" class="subtitle">A chain of HMACs scopes the signing key to date, region, and service. Then it signs a canonical form of the request.</text>
 
   <rect x="20" y="92" width="170" height="54" rx="8" fill="#e0e7ff" stroke="#6366f1"/>
@@ -33,7 +33,7 @@
   <line x1="634" y1="119" x2="704" y2="119" stroke="#334155" stroke-width="1.8" marker-end="url(#a)"/>
   <text x="669" y="110" text-anchor="middle" class="op">"s3"</text>
   <line x1="856" y1="119" x2="926" y2="119" stroke="#334155" stroke-width="1.8" marker-end="url(#a)"/>
-  <text x="891" y="110" text-anchor="middle" class="op">aws4_request</text>
+  <text x="891" y="84" text-anchor="middle" class="op">aws4_request</text>
   <text x="560" y="164" text-anchor="middle" class="op">each arrow is HMAC-SHA256(previous key, label)</text>
 
   <rect x="40" y="208" width="640" height="120" rx="10" fill="#fff" stroke="#e5e7eb"/>
@@ -54,5 +54,5 @@
   <text x="955" y="282" text-anchor="middle" class="op" fill="#2e7d32">goes into the URL</text>
   <line x1="782" y1="268" x2="818" y2="268" stroke="#334155" stroke-width="1.8" marker-end="url(#a)"/>
 
-  <text x="560" y="400" text-anchor="middle" class="foot">No call to AWS happens here. The secret never leaves the signer — this is why minting URLs is free and offline.</text>
+  <text x="560" y="400" text-anchor="middle" class="foot">No call to AWS happens here, and the secret never leaves the signer, so signing is local arithmetic.</text>
 </svg>

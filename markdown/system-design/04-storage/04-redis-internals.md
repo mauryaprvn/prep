@@ -1,955 +1,658 @@
 # Redis Internals
 
-Redis is easy to under-explain. "It is an in-memory cache" is true in the same way "Postgres stores rows" is true. It names the surface, not the system.
+## 1. Interview Positioning
 
-A stronger staff-level answer is:
+- How does one Redis process run 100,000 or more commands per second, and what does one slow command do to every other client?
+- What do I/O threads run in parallel, and what stays on one thread?
+- How is one key stored in memory, and how many bytes does it cost before the value?
+- When does a hash, set, sorted set, or list switch from a listpack to a hashtable, skiplist, or quicklist?
+- Why does a sorted set keep both a dict and a skiplist?
+- How does a stream track entries that a consumer group delivered but nobody acknowledged?
+- How is a key deleted when its TTL passes, and how is that different from eviction at `maxmemory`?
+- What do RDB and AOF cost in latency and memory, and how much does a restart lose under each?
+- How much memory do 50 million sessions need?
+- Which commands are unsafe in a request path?
 
-> Redis is a single-threaded, in-memory data structure server whose production behavior is determined by command shape, object encodings, memory policy, persistence mode, replication lag, shard ownership, and client fallback behavior.
+This note covers one Redis process. Cluster slots, hash tags, replication, failover, multi-region, and fleet-level patterns are in [Redis as a Distributed System](05-redis-as-a-distributed-system.md).
 
-Use this note as a companion to [Redis As A Distributed System HLD](05-redis-as-a-distributed-system.md). That note is the HLD view. This one is the inside-out tutorial: what happens inside a shard, why each data type has the performance profile it has, and how production teams use Redis without accidentally turning it into a fragile database.
+## 2. The Problem
 
-## Scope And Version Caveat
-
-Redis evolves. Encoding names, thresholds, and newer data types differ by version and by Redis OSS versus Redis Stack or managed offerings. The interview-safe core is still strings, hashes, lists, sets, sorted sets, streams, bitmaps, HyperLogLog, geospatial indexes, expiration, eviction, persistence, replication, Sentinel, and Cluster.
-
-The right habit is to speak in contracts:
-
-| Contract | Stable idea | Version-sensitive detail |
-| --- | --- | --- |
-| String | Binary-safe value, counter, bitmap backing | `int`, `embstr`, `raw` encoding thresholds |
-| Hash | Field-value map under one key | Compact listpack versus hashtable promotion |
-| List | Ordered sequence with fast edge ops | Quicklist and listpack layout |
-| Set | Unique membership | Integer compact set versus hashtable |
-| Sorted set | Member uniqueness plus score order | Compact listpack versus dict plus skiplist |
-| Stream | Append-only-ish log with consumer group state | Radix-tree and listpack internals |
-| Persistence | Restart and recovery contract | RDB/AOF rewrite mechanics and fsync policy |
-| Cluster | 16,384 slot ownership | Client, proxy, and managed-service behavior |
-
-The unspoken truth: when a system design answer says "put it in Redis" but never names the contract, the answer is unfinished. Redis can be a cache, derived view, ephemeral state store, rate-limit ledger, stream, or coordination helper. Each role has a different failure mode.
-
-## Journey Map
-
-This tutorial walks the system the way a command walks Redis.
+A web tier needs shared per-key state on every request: a session, a rate-limit counter, a leaderboard rank. A relational database serves it like this:
 
 ```text
-client command
-  -> event loop
-  -> command dispatch
-  -> keyspace dictionary
-  -> Redis object
-  -> internal encoding
-  -> memory policy
-  -> optional persistence
-  -> optional replication
-  -> optional cluster routing
-  -> production pattern
+request budget                      50 ms p99, 5 state reads per request
+indexed read, same zone             ~1 ms (network, parse, plan, buffer pool)
+committed write                     1 to 5 ms (WAL fsync, row lock held until commit)
+one counter row, every request      row lock serializes updates: at 1 ms per commit, ~1,000 updates/s
+rank of one player in 10 M scores   SELECT COUNT(*) WHERE score > 9130 reads up to 10 M index entries
 ```
 
-Keep three questions in your head:
+The counter row caps throughput, and the rank query grows with the table. An in-memory structure answers the same questions in microseconds: an `INCR` is well under a microsecond of CPU, and a skiplist finds a rank among 10 M members in a few dozen comparisons.
 
-| Question | Why it matters |
-| --- | --- |
-| What is the access pattern? | Redis is fast when the command shape matches the data structure. |
-| What is the correctness contract? | Cache, lock, session, queue, and counter do not fail the same way. |
-| What happens under memory pressure, failover, or hot keys? | Production Redis failures are often design failures, not Redis failures. |
+Keeping data in RAM as data structures creates three new limits, and section 4 handles each:
 
----
+- One thread runs every command, so one slow command delays all clients.
+- RAM is finite, so per-key overhead, encodings, expiry, and eviction decide what fits.
+- RAM is lost on restart, so persistence decides how much a restart loses.
 
-## Beat 1. The Product Surface Is Not The Engine
+## 3. Alternatives
 
-The usual Redis diagram is a box between an app and a database. That drawing hides the most important thing: Redis is not a dumb key-value blob store. It is a server that exposes data structure operations over the network.
+| Approach | What it gives | Why it falls short |
+|---|---|---|
+| A map inside each app process | ~100 ns reads, no network hop | Not shared: 50 instances hold 50 different counters. Lost on deploy. Memory is paid once per instance. |
+| Relational database | Durable, indexed, transactional | Millisecond writes, hot-row lock contention, rank and top-K queries that scan |
+| Memcached | Multithreaded, simple, same latency class | Strings only (plus `INCR` and CAS). No lists, sorted sets, or streams. No persistence or built-in replication. |
+| Multithreaded Redis-protocol servers (Dragonfly, KeyDB) | Uses every core in one process | Separate codebases with their own compatibility gaps and operational history |
 
-The distinction matters. `GET user:42` and `ZRANGE leaderboard 0 10 WITHSCORES` are both Redis commands, but the first is a string lookup and the second is an ordered traversal over a sorted set. They stress different internal structures, allocate different memory, and produce different latency tails.
+Redis keeps data in shared memory as typed structures and runs commands on one thread, so a command needs no locks and is atomic by construction.
 
-The staff-level framing starts here:
+## 4. The Mechanism
 
-> Redis gives you low latency by keeping the working set in memory and by serializing each shard's command execution. It gives you useful semantics by making common data-structure mutations atomic inside that shard. It does not make bad access patterns cheap.
+### One thread runs every command
 
-![Redis command execution path](./assets/redis-internals-production/01-command-path.svg)
+![Command path in one Redis process](assets/redis-internals/01-command-path.svg)
 
-The main event loop receives socket readiness, parses RESP frames, checks command metadata, executes the command against the in-memory keyspace, and queues replies. Background work helps with disk I/O, lazy freeing, close operations, and persistence, but logical command execution for one shard is still ordered through the main path.
+The main thread runs an event loop over `epoll` or `kqueue` (see [Single-Threaded Servers](../01-request-path/02-single-threaded-servers.md)). For each ready socket it reads bytes, parses RESP into an argument array, finds the command in the command table, checks ACL and arity, runs the command against the keyspace, and appends the reply to the client's output buffer.
 
-That model explains both Redis's strength and its sharp edge.
+Because nothing else runs between the first and last step of a command:
 
-| Design consequence | What it means in production |
-| --- | --- |
-| Single-shard command execution is serialized | A single command observes a clean before and after state. |
-| Commands should be short | One huge command can delay unrelated clients on the same shard. |
-| Network round trips matter | Pipelining can be as important as raw server speed. |
-| Background work is not infinite | Forks, rewrites, lazy free, and replicas still consume CPU, memory, and I/O. |
+- `INCR`, `HINCRBY`, `ZADD`, `LMOVE` are atomic without locks.
+- `MULTI`/`EXEC`, Lua scripts (`EVAL`), and functions (`FCALL`, 7.0+) run as one unit.
+- `KEYS *` over 10 M keys runs for about 0.4 s (about 40 ms per million keys), and every other client waits that long.
 
-This is why a good Redis design is not "Redis is O(1)." It is "the common command path is short, bounded, and avoids moving too many bytes."
+> [!IMPORTANT]
+> A Redis command is fast only when the number of elements it touches is small. A command that touches N elements blocks every client on that process for as long as N elements take.
 
----
+I/O threads (`io-threads N`, Redis 6.0+) read sockets, parse requests, and write replies in parallel. The main thread still executes the commands one at a time. Redis 8.0 and Valkey 8.0 both reworked I/O threading and report large throughput gains on many-core hosts; atomicity does not change.
 
-## Beat 2. The Core Invariant: One Shard, One Ordered Mutation Stream
+Other threads and processes never reorder commands. The main thread hands them work:
 
-Inside one Redis primary, commands run in a deterministic order. If client A sends `INCR counter` and client B sends `EXPIRE counter 60`, Redis executes one before the other. That gives a powerful local invariant:
+- bio threads: AOF `fsync`, `close()` of replaced files, and lazy free (`UNLINK`, `FLUSHALL ASYNC`, and the `lazyfree-lazy-*` options).
+- A forked child: RDB snapshots, AOF rewrites, and the RDB for a replica full sync.
 
-> For one key on one primary, Redis can make small state transitions atomic without a distributed transaction.
+### Round trips and pipelining
 
-That invariant is why Redis is popular for counters, rate limiters, leaderboards, locks, queues, idempotency markers, and sessions. These use cases often need tiny atomic changes, not complex queries.
-
-But the invariant has boundaries:
-
-| Boundary | Practical effect |
-| --- | --- |
-| Same shard | Cross-slot operations in Cluster are restricted unless keys share a hash tag. |
-| Main thread | Long commands, large values, or slow scripts block other work on that shard. |
-| Primary-local acknowledgment | Replicas are normally asynchronous, so failover can lose recently acknowledged writes. |
-| Memory resident data | Memory overhead and eviction policy are part of correctness. |
-
-A Redis design should state the invariant out loud:
+With commands this cheap, the network dominates:
 
 ```text
-For key rate:{user_id}:{minute}, Redis is allowed to be the short-window
-counter because the rate-limit decision is per user, per window, and can
-fail closed during Redis outage.
+10,000 GETs, one per round trip, RTT 0.2 ms     = 10,000 × 0.2 ms = 2,000 ms
+10,000 GETs pipelined, 100 per batch            = 100 round trips  ≈ 20 ms
+MGET with 100 keys, 100 calls                   ≈ the same 20 ms
 ```
 
-That sentence is better than "use Redis for rate limiting" because it names key shape, scope, time boundary, and failure behavior.
+Pipelining also saves server CPU: one `read()` returns many commands and one `write()` sends many replies, and syscalls are most of the server's cost for small commands. `MGET` is one atomic command; a pipeline is many commands that other clients' commands can interleave with.
 
----
+### What a command costs
 
-## Beat 3. The Keyspace Is A Dictionary Of Object Headers
-
-At the top of Redis's data model is a dictionary. The key is a binary-safe string. The value is a Redis object header pointing to the actual payload.
-
-The public command API says "hash" or "sorted set." The internal encoding may be compact for small values and expanded for large values. That is why two hashes with the same command surface can behave differently once one crosses a size threshold.
-
-![Redis keyspace and object encodings](./assets/redis-internals-production/02-keyspace-object-encoding.svg)
-
-The object header is small but important. Conceptually it carries:
-
-| Field | Why it exists |
-| --- | --- |
-| Type | String, list, hash, set, sorted set, stream, and so on. |
-| Encoding | The chosen internal representation. |
-| Pointer | Where the actual payload lives. |
-| LRU/LFU metadata | Used by approximate eviction policies. |
-| Reference/flags metadata | Used for object lifecycle and optimization. |
-
-The key point is promotion. Redis stores small objects compactly to save memory and improve locality. When the object grows, Redis promotes to a representation with better asymptotic behavior.
-
-Examples:
-
-| Public type | Compact path | Expanded path | Design implication |
-| --- | --- | --- | --- |
-| String | Integer or embedded string | Raw SDS allocation | Tiny counters are extremely cheap. Huge values still hurt. |
-| Hash | Listpack | Hashtable | Small object maps are memory efficient. Large maps need per-field overhead. |
-| Set | Integer set | Hashtable | Numeric membership can be compact. Mixed strings promote. |
-| Sorted set | Listpack | Dict plus skiplist | Small leaderboards are compact. Big ranked sets pay for two indexes. |
-| List | Quicklist nodes with listpacks | More quicklist nodes | Edge ops stay good; wide scans are still wide scans. |
-| Stream | Radix tree plus listpack entries | More tree/listpack nodes plus group state | Consumer groups add delivery metadata. |
-
-Production takeaway:
-
-> The Redis memory bill is not just payload bytes. It is key bytes, object headers, allocator overhead, data structure nodes, replication buffers, client buffers, and copy-on-write during fork.
-
-If your estimate says "10 million sessions times 1 KB equals 10 GB," it is incomplete. You still need overhead, fragmentation, replica memory, headroom, and fork headroom.
-
----
-
-## Beat 4. Strings Are The Universal Primitive
-
-Redis strings are binary-safe byte arrays. They back normal values, counters, bitmaps, and many serialized application objects.
-
-Common production shapes:
-
-| Shape | Example key | Command pattern | Risk |
-| --- | --- | --- | --- |
-| Object cache | `user:v3:42` | `GET`, `SETEX`, `MGET` | Stale data, oversized serialized blobs |
-| Counter | `views:{video_id}` | `INCRBY` | Hot key on celebrity content |
-| Idempotency marker | `idem:{request_id}` | `SET NX PX` | TTL too short or retry after expiry |
-| Bitmap | `active:2026-05-26` | `SETBIT`, `BITCOUNT` | Large sparse offset can allocate surprising memory |
-| Lock token | `lock:{resource}` | `SET token NX PX` | No fencing token, unsafe under pauses/failover |
-
-Internally, Redis strings use SDS, a simple dynamic string representation that stores length metadata with the byte buffer. The important system-design property is binary safety: Redis does not care whether the value is UTF-8, JSON, MessagePack, a protobuf blob, or a bitmap.
-
-The production choice is not "can Redis store this value?" It can. The choice is "will this value stay small, bounded, and cheap to move?"
-
-Bad string smells:
-
-| Smell | Why it hurts |
-| --- | --- |
-| Multi-MB values | They block command execution, replication, persistence rewrite, and network output. |
-| Whole-object rewrite for tiny field change | `SET user_blob` rewrites the full blob instead of changing one field. |
-| No schema version in key or value | Migrations become read-time guesswork. |
-| Cache key misses tenant or auth scope | Cross-tenant or permission leaks become possible. |
-
-Use strings for simple, bounded values. Use hashes when partial field access matters. Use streams when you need ordered event consumption. Use a real database when you need durable queries over many attributes.
-
----
-
-## Beat 5. Hashes Are Object Caches With A Trap Door
-
-A Redis hash is a field-value map under one top-level key:
-
-```text
-HSET user:42 name "Asha" plan "pro" region "iad"
-HGET user:42 plan
-```
-
-Hashes are excellent for small objects when you need partial reads and writes. A profile cache, feature-flag map, per-tenant config, or per-resource metadata object is often a good fit.
-
-The trap door is `HGETALL`. It feels harmless during development and turns dangerous when the hash grows.
-
-| Good pattern | Why it works |
-| --- | --- |
-| `HGET user:42 plan` | Bounded field read. |
-| `HMGET user:42 plan region status` | Bounded multi-field read. |
-| `HINCRBY quota:{tenant} used 1` | Atomic field counter under one key. |
-| Small hash with TTL | Efficient object-shaped cache. |
-
-| Risky pattern | Why it fails |
-| --- | --- |
-| Giant hash per tenant | One key becomes a hot, unshardable object. |
-| `HGETALL` in request path | Latency grows with field count and byte size. |
-| User-controlled field cardinality | Memory grows without a natural cap. |
-| Hash as a table replacement | No secondary indexes, no query planner, no relational constraints. |
-
-Hash key design should answer:
-
-```text
-How many fields can this key contain at p99?
-Who deletes fields?
-Does the whole hash expire, or do fields need separate lifetimes?
-Can this key become hot for one tenant or one celebrity object?
-```
-
-Redis does not support per-field TTL in the core hash abstraction. If fields need independent lifetimes, use separate keys, accept cleanup logic, or choose another store.
-
----
-
-## Beat 6. Lists Are Edge-Optimized, Not A General Queue Platform
-
-Redis lists are ordered sequences. Operationally, they are great at pushing and popping near the ends:
-
-```text
-LPUSH work:queue job1
-BRPOP work:queue 5
-```
-
-Internally, modern Redis lists are represented as quicklists: a linked sequence of nodes, each containing a compact listpack. This gives locality inside each pack while avoiding one allocation per element.
-
-![Redis list encoding with quicklist and listpack](./assets/redis-internals-production/03-quicklist-listpack.svg)
-
-The design implication is simple:
-
-| Operation shape | Fit |
-| --- | --- |
-| Push/pop at head or tail | Good |
-| Blocking pop for simple workers | Useful |
-| Keep a short recent-items list | Good |
-| Scan large ranges repeatedly | Poor |
-| Track ack/retry/dead-letter state | Streams or a broker fit better |
-
-Lists are fine for simple work queues when the loss and retry semantics are acceptable. They are not Kafka. They are not a durable event log with partition assignment, replay policy, retention semantics, and consumer offsets.
-
-A production list queue needs a recovery story. The older `BRPOPLPUSH` pattern moves a job from a ready list to a processing list so a watchdog can requeue abandoned work. That can work for small systems. For most modern Redis designs, Streams are the better native primitive because consumer groups make pending delivery state explicit.
-
----
-
-## Beat 7. Sorted Sets Are Two Indexes Wearing One API
-
-A sorted set gives you unique members ordered by score:
-
-```text
-ZADD leaderboard:daily 9130 alice
-ZRANGE leaderboard:daily 0 9 REV WITHSCORES
-ZRANK leaderboard:daily alice
-```
-
-For large sorted sets, Redis keeps two structures:
-
-| Structure | Purpose |
-| --- | --- |
-| Dictionary | Find a member and its score quickly. |
-| Skiplist | Traverse by score order and rank. |
-
-![Redis sorted set internal model](./assets/redis-internals-production/04-zset-skiplist.svg)
-
-That dual structure is why sorted sets are so useful. A leaderboard needs both "what is Alice's score?" and "who are the top 10?" A delay queue needs both "insert this item at due timestamp" and "give me the earliest due items."
-
-Practical patterns:
-
-| Pattern | Key shape | Core commands | Risk |
-| --- | --- | --- | --- |
-| Leaderboard | `z:rank:{game}:{day}` | `ZADD`, `ZREVRANGE`, `ZRANK` | Huge hot global board |
-| Delay queue | `z:due:{shard}` | `ZADD`, `ZRANGEBYSCORE`, `ZREM` | Claim race without atomic script |
-| Recency feed | `z:seen:{user}` | `ZADD`, `ZREMRANGEBYRANK` | Per-user memory growth |
-| Top-K candidates | `z:candidates:{tenant}` | `ZINCRBY`, trim by rank | Write hot tenant |
-
-Common production move: shard the leaderboard by natural partition first, then materialize global top-K periodically.
-
-```text
-z:rank:{game}:{region}:{day}
-z:rank:global:{game}:{day}     # derived, not updated on every write
-```
-
-The mistake is to treat one sorted set as infinitely scalable. A single sorted set lives on one shard. If a write-heavy global ranking key gets all traffic, Cluster cannot split that one key for you.
-
----
-
-## Beat 8. Streams Are Logs Plus Delivery Metadata
-
-Redis Streams are the native answer when a list queue stops being enough. A stream stores ordered entries with IDs. Consumer groups add delivery state: which entries have been delivered, which are pending acknowledgment, and which consumer owns them.
-
-![Redis Streams and consumer groups](./assets/redis-internals-production/05-stream-consumer-groups.svg)
-
-The mental model:
-
-| Concept | What it means |
-| --- | --- |
-| Stream entry | An ID plus field-value pairs. |
-| Consumer group | A named consumption view over the stream. |
-| Last delivered ID | The group's progress cursor for new messages. |
-| PEL | Pending Entries List, meaning delivered but not acknowledged. |
-| Claiming | Moving old pending messages to another consumer for retry. |
-| Trimming | Bounding stream length or approximate length. |
-
-Streams are useful for:
-
-| Use case | Fit |
-| --- | --- |
-| Small event pipelines | Good when Redis is already in the stack and retention is bounded. |
-| Async task dispatch | Good when retry and pending state are needed. |
-| Audit-grade event log | Usually wrong if Redis is the only durable store. |
-| High-volume multi-day replay | Kafka, Pulsar, Kinesis, or durable log systems usually fit better. |
-
-The production trap is retention. `XADD` is easy. Forgetting to trim is also easy. Every stream design needs:
-
-```text
-retention policy
-max stream length or age
-dead-letter behavior
-consumer idle timeout
-idempotent handler
-backpressure policy
-observability for pending count and lag
-```
-
-Streams make retry state visible. They do not remove the need for idempotent consumers.
-
----
-
-## Beat 9. Sets, Bitmaps, HyperLogLog, And Geo Are Specialized Compression Tricks
-
-Redis has several types that are best understood as "small answers to specific questions."
-
-| Type | Question it answers | Example | Watch out |
-| --- | --- | --- | --- |
-| Set | "Is this member present?" | `SISMEMBER banned:{tenant} user42` | Big sets are memory-heavy. |
-| Bitmap | "Did ID N do X?" | daily active users by numeric ID | Sparse high offsets allocate memory. |
-| HyperLogLog | "Approximately how many unique items?" | unique visitors per day | Approximate only, not membership. |
-| Geo | "Which points are near this point?" | nearby drivers or stores | Not a full routing or geospatial engine. |
-| Bloom/Cuckoo filters in Redis Stack | "Probably present?" | cache penetration defense | False positives and module dependency. |
-
-The system-design move is to pair each with the question:
-
-```text
-Need exact membership? Set.
-Need dense numeric flags? Bitmap.
-Need approximate cardinality? HyperLogLog.
-Need radius lookup? Geo.
-Need ordered score? Sorted set.
-```
-
-Do not use a sorted set when a set is enough. Do not use a set when a HyperLogLog estimate is enough. Redis cost is mostly memory, and the cheapest correct structure usually wins.
-
----
-
-## Beat 10. Command Complexity Is A Latency Budget
-
-Redis command docs list time complexity, but production latency depends on byte volume, allocation, reply size, networking, persistence, replication, and contention with other commands.
-
-Think in four cost buckets:
+Time complexity is not the whole cost. Count four things:
 
 | Cost | Example | Why it matters |
-| --- | --- | --- |
-| Lookup cost | `GET k`, `HGET h f` | Usually small if key and field are bounded. |
-| Traversal cost | `LRANGE`, `SMEMBERS`, `ZRANGE` | Moves many elements through one event loop. |
-| Mutation cost | `ZADD`, `HSET`, `XADD` | Allocates memory and may update multiple structures. |
-| Output cost | Returning MBs of data | Blocks reply generation and client output buffers. |
+|---|---|---|
+| Lookup | `GET k`, `HGET h f`, `ZSCORE z m` | Small when the key and field are bounded |
+| Traversal | `LRANGE`, `SMEMBERS`, `ZRANGE`, `HGETALL` | Walks N elements on the main thread |
+| Mutation | `ZADD`, `HSET`, `XADD` | Allocates and may update two structures (sorted set) |
+| Output | A 5 MB reply | Builds and buffers the reply; the client output buffer grows |
 
-Interview phrasing:
+Commands to keep out of request paths, and what to use instead:
 
-> Redis is low latency when each command has a bounded CPU path and bounded reply size. The danger commands are the ones that hide an unbounded loop behind a friendly name.
+| Command | Problem | Use instead |
+|---|---|---|
+| `KEYS pattern` | Scans the whole keyspace | `SCAN` with `MATCH` and `COUNT`, from a maintenance job |
+| `HGETALL`, `SMEMBERS`, `LRANGE 0 -1` on a big key | O(N) work and an O(N) reply | `HMGET`, `HSCAN`, `SSCAN`, bounded `LRANGE` |
+| `DEL` of a key with millions of elements | Freeing every element is O(N) | `UNLINK`, which frees in a bio thread |
+| `FLUSHALL` | Synchronous free of everything | `FLUSHALL ASYNC` |
+| `SAVE` | Writes the RDB on the main thread | `BGSAVE` |
+| A script that loops over many keys | Blocks like one long command | Bounded batches; `busy-reply-threshold` (5 s) only lets you kill it |
+| `SORT`, `ZUNIONSTORE`, `SINTER` on large inputs | Work scales with all inputs | Precompute, or run on a replica |
 
-Production rules:
+`SCAN` returns every key that exists for the whole iteration at least once, may return a key twice, and treats `COUNT` as a hint.
 
-| Rule | Why |
-| --- | --- |
-| Avoid `KEYS` in production request paths. | It scans the full keyspace. |
-| Use `SCAN` carefully. | It spreads work over calls but still consumes server work. |
-| Bound `LRANGE`, `ZRANGE`, `HSCAN`, and `SSCAN`. | Pagination is a correctness feature for latency. |
-| Keep Lua/scripts/functions short. | They are atomic because they block other commands. |
-| Prefer `MGET` or pipelining over chatty loops. | One RTT per key kills p99. |
-| Separate hot, mutable, and large values. | One key can dominate the shard. |
+### The keyspace
 
-The brutal truth: if your code fetches 10,000 IDs from Redis and then fetches 10,000 objects one at a time, Redis is not your bottleneck. Your command shape is.
+The next limit is finding a key fast and knowing what each key costs.
 
----
+![How one key is stored](assets/redis-internals/02-keyspace.svg)
 
-## Beat 11. Expiration Is Not Eviction
+Each logical database is a dict: an array of buckets, each a chain of `dictEntry` nodes. A `dictEntry` points to the key, an SDS string (length-prefixed, binary safe), and to the value, a `robj` (Redis object). The `robj` records the public type, the internal encoding, 24 bits of LRU or LFU data for eviction, a reference count, and a pointer to the payload. A key with a TTL gets a second `dictEntry` in the expires dict, which points to the same key string and holds the deadline in Unix milliseconds.
 
-Redis can delete a key because its TTL expired, or because memory pressure forced eviction. Those are different contracts.
+Before the payload, each key costs about 50 to 90 bytes plus the key bytes, and a TTL adds about 30 bytes. One million keys holding 10-byte values spend more memory on overhead than on data.
 
-![Redis expiration and eviction paths](./assets/redis-internals-production/06-expiration-eviction.svg)
+Two details change the number:
 
-Expiration is time-based. Redis stores expire times separately from the keyspace. It removes expired keys passively when they are touched and actively by sampling keys with TTLs. This avoids scanning every key every millisecond.
+- Integer values 0 to 9999 share preallocated objects, except when `maxmemory` is set with an LRU or LFU policy, because those policies need a per-object access field.
+- Valkey 8.0 embeds the key in the main dictionary entry and Valkey 8.1 replaces the dict with a more compact hash table, which cuts this overhead.
 
-Eviction is memory-based. When `maxmemory` is reached, Redis applies the configured policy.
+The dict doubles its bucket array when entries reach the bucket count. Rehashing is incremental: each dict operation moves one bucket, and a timer moves more for up to 1 ms per tick (`activerehashing yes`), so no single command pays O(N). During the rehash both arrays exist. A dict with 100 M keys has 2^27 buckets (1 GB of pointers) and allocates 2^28 (2 GB) to grow. Since 6.2, Redis delays the expand when it would push memory past `maxmemory`, and it avoids resizing while a fork child runs.
 
-| Policy family | Meaning | Typical use |
-| --- | --- | --- |
-| `noeviction` | Return errors on writes after memory limit | Redis as critical state where loss is worse than failure |
-| `allkeys-lru` / `allkeys-lfu` | Evict from all keys by approximate recency/frequency | General cache |
-| `volatile-lru` / `volatile-lfu` | Evict only keys with TTL | Mixed keyspace where persistent keys must survive |
-| `allkeys-random` / `volatile-random` | Random candidates | Simple workloads with uniform value |
-| `volatile-ttl` | Prefer keys near expiry | TTL-driven caches |
+### Compact encodings for small values
 
-Staff-level rule:
+Grouping many small values inside one key removes per-key overhead. Redis stores small collections as one listpack.
 
-> Eviction policy is part of the data contract. If Redis stores sessions and cache entries in the same instance, the eviction policy can become a security and availability decision.
+![Listpack bytes and a quicklist of listpacks](assets/redis-internals/03-listpack-quicklist.svg)
 
-Examples:
+A listpack is one allocation: a 4-byte total size, a 2-byte element count, the entries, and an end byte `0xFF`. Each entry holds an encoding byte with its type and length, the data (small integers are stored in 1 to 9 bytes), and `backlen`, the entry's own size, so a reader can walk backwards from the tail. There are no pointers.
 
-| Use case | Safer policy |
-| --- | --- |
-| Pure cache | `allkeys-lfu` or `allkeys-lru` with TTLs and jitter |
-| Session store where losing session logs user out | `noeviction`, capacity alarms, explicit TTL cleanup |
-| Rate limiter counters | TTL on every key, separate instance or strict namespace |
-| Feature flags/config cache | Local fallback plus short TTL; avoid eviction sharing with noisy keys |
+Listpack replaced ziplist in Redis 7.0. Ziplist entries stored the previous entry's size, so growing one entry could change the size of the next and force a rewrite of every entry after it.
 
-Separate Redis instances or logical deployments by correctness class when possible. A cache tier and a lock/session tier should not casually share memory pressure.
-
----
-
-## Beat 12. Persistence Is A Recovery Contract
-
-Redis persistence answers: "If this process restarts, how much data can I recover, and how long will it take?"
-
-It does not answer: "Can I never lose an acknowledged write under failover?" That is a replication and consensus question, not just a disk question.
-
-![Redis persistence paths](./assets/redis-internals-production/07-persistence-paths.svg)
-
-Redis has two main persistence families:
-
-| Mode | What happens | Strength | Cost |
-| --- | --- | --- | --- |
-| RDB snapshot | A child process writes a point-in-time snapshot | Compact, fast restart, good backups | Can lose changes since last snapshot |
-| AOF | Append write commands to append-only files | Better recovery point objective | More disk I/O, fsync tradeoffs, rewrite complexity |
-| RDB + AOF | Use both | Common durable Redis mode | More operational moving parts |
-| No persistence | Memory only | Best for disposable cache | Full data loss on restart |
-
-AOF fsync policy controls the tradeoff:
-
-| Fsync policy | Meaning | Production read |
-| --- | --- | --- |
-| `always` | fsync every write | Stronger local durability, higher latency |
-| `everysec` | fsync roughly every second | Common compromise |
-| `no` | let OS flush | Fast, weaker recovery bound |
-
-Fork matters. RDB snapshots and AOF rewrites commonly involve forked children. The child sees a consistent memory view, while the parent keeps serving writes. Copy-on-write means changed pages must be copied, so write-heavy workloads during fork can temporarily increase memory usage.
-
-Capacity planning should include:
+Lookup in a listpack is a linear scan. With at most 128 short entries in a few KB of contiguous memory, the scan stays around a microsecond, and the memory saving is large:
 
 ```text
-dataset memory
-+ allocator fragmentation
-+ replication backlog
-+ client output buffers
-+ fork copy-on-write headroom
-+ failover/rewrite overhead
-+ reserved OS memory
+hash with 100 fields, 8-byte names, 10-byte values
+listpack:   100 × (8 + 10 + ~4 bytes of encoding and backlen)      ≈ 2.2 KB
+hashtable:  100 × (dictEntry 24 + two SDS of 16 + bucket 8 to 16)  ≈ 7 KB
 ```
 
-If Redis is just a cache, no persistence may be correct. If Redis is a session store, persistence may reduce restart pain but still needs replication and product-level behavior for lost sessions. If Redis is the only store for money, orders, or inventory, you are probably carrying a risk that Redis was not chosen to carry.
+A large list is a quicklist: a doubly linked list of nodes, each holding one listpack of at most 8 KB (`list-max-listpack-size -2`). `LPUSH` and `RPOP` change only the end nodes. `LINDEX` and `LRANGE` in the middle walk nodes.
 
----
+### Encoding thresholds
 
-## Beat 13. Replication Is Asynchronous Unless You Prove Otherwise
+![Encoding conversions and their thresholds](assets/redis-internals/04-encoding-thresholds.svg)
 
-Redis replication is leader-follower. A primary receives writes, executes them, and streams the write stream to replicas. Replicas acknowledge offsets, can serve reads if configured, and can be promoted during failover.
+`OBJECT ENCODING key` shows the current form and `MEMORY USAGE key` shows the bytes. The thresholds keep each linear scan short. When a collection crosses one, Redis converts it to the large encoding in a single O(N) step.
 
-![Redis asynchronous replication and failover risk](./assets/redis-internals-production/08-replication-backlog-failover.svg)
+- A hash, set, or sorted set does not convert back when it shrinks. A restart that loads an RDB file rebuilds the compact form if the value fits again.
+- A list converts back to a single listpack when it shrinks to half the limit (7.2+).
+- Before 7.2, small lists were always quicklists and sets had no listpack form; `OBJECT ENCODING` on 7.0 shows `quicklist` for every list.
 
-The default client acknowledgment is primary-local. That means:
+> [!CAUTION]
+> Raising `hash-max-listpack-entries` to thousands saves memory but turns every `HGET` and `HSET` on those keys into a scan of thousands of entries. Measure `usec_per_call` in `INFO commandstats` before and after.
+
+Instagram used this trade in 2011 to map 300 M photo IDs to user IDs: it grouped IDs into hashes of about 1,000 fields (`photo_id / 1000` as the key) with the compact threshold raised to match, and reported about a quarter of the memory of one key per ID ([write-up](https://instagram-engineering.com/storing-hundreds-of-millions-of-simple-key-value-pairs-in-redis-1091ae80f74c)).
+
+### Large encodings by type
+
+Past the thresholds, each type uses a structure that matches its commands.
+
+#### Strings
+
+| Encoding | When | Note |
+|---|---|---|
+| `int` | The value parses as a 64-bit signed integer | `INCR` updates it in place |
+| `embstr` | 44 bytes or less | Object and string in one 64-byte allocation; any write converts it to `raw` |
+| `raw` | Longer, or modified by `APPEND` or `SETRANGE` | Separate SDS allocation |
+
+A string is binary safe and holds up to 512 MB. It backs object caches (`user:v3:42`), counters (`INCRBY`), idempotency markers (`SET idem:{id} 1 NX PX 86400000`), bitmaps, and lock tokens.
+
+- A multi-MB value blocks the main thread while it is copied into the reply, written to the AOF, and sent to replicas.
+- A serialized object in one string is rewritten in full to change one field. If fields change separately, use a hash.
+
+#### Hashes
+
+`HSET`, `HGET`, `HINCRBY`, and `HDEL` are O(1) on a hashtable and a scan of at most 128 entries on a listpack. `HGETALL`, `HKEYS`, and `HVALS` are O(N).
+
+Since Redis 7.4 each field can have its own TTL: `HEXPIRE`, `HPEXPIRE`, `HTTL`, `HPERSIST`. Redis 8.0 adds `HGETEX`, `HSETEX`, and `HGETDEL`. A small hash with field TTLs uses the `listpackex` encoding. Expired fields are removed on access and by the active expiry cycle. Valkey added hash field expiration in 9.0. On older versions, fields that need separate lifetimes must be separate keys.
+
+Questions for every hash key:
 
 ```text
-client sees OK
-primary has the write
-replica may not have it yet
-primary dies
-replica promoted
-write may disappear
+How many fields can it hold at p99, and who deletes them?
+Does the whole hash expire, or do fields need their own TTL?
+Can one tenant or one popular object make this key hot?
 ```
 
-That is acceptable for many Redis use cases. It is not acceptable for all of them.
+#### Lists
 
-| Workload | Replication loss impact |
-| --- | --- |
-| Cache entry | Usually fine; source of truth can refill. |
-| Rate limiter counter | Usually tolerable if design can fail closed or absorb tiny drift. |
-| Session | User may be logged out or lose recent session changes. |
-| Lock | Dangerous if clients assume strong ownership. |
-| Payment ledger | Not acceptable as sole source of truth. |
+`LPUSH`, `RPUSH`, `LPOP`, `RPOP` are O(1). `LINDEX`, `LSET`, and `LINSERT` are O(N). `LRANGE start stop` is O(start + count).
 
-`WAIT` can ask Redis to wait until a number of replicas acknowledge writes, reducing the window. It is still not the same as a consensus commit with a majority log and fencing. Speak precisely.
+`BLPOP` and `BLMOVE` park the client until an element arrives, so idle workers do not poll. A list queue loses a job if the worker crashes after the pop. `LMOVE ready processing` (6.2+, replacing `RPOPLPUSH`) keeps the job in a processing list until the worker removes it with `LREM`; a watchdog moves stale items back. That is the retry state a stream consumer group keeps for you.
 
-Production read scaling with replicas also has a consistency cost:
+#### Sets
 
-| Pattern | Risk |
-| --- | --- |
-| Read from primary | Lower staleness, less read scale. |
-| Read from replica | More read scale, possible stale reads. |
-| Read-your-writes required | Need primary reads, session stickiness, version checks, or another design. |
+A set of integers is an `intset`: a sorted array of 2-, 4-, or 8-byte integers searched by binary search. A small set of strings is a listpack (7.2+). A large set is a hashtable with no values. `SADD`, `SREM`, and `SISMEMBER` are O(1) on a hashtable. `SMEMBERS` is O(N). `SINTER` is O(N × M) in the worst case, where N is the smallest set and M the number of sets.
 
-Replication lag is not a metric to glance at. It is part of the correctness envelope.
+#### Sorted sets
 
----
+![A sorted set in skiplist encoding: dict plus skiplist](assets/redis-internals/05-zset-skiplist.svg)
 
-## Beat 14. Cluster Shards The Keyspace, Not Your Mental Model
+A large sorted set keeps two structures over the same member strings. The dict maps member to score, so `ZSCORE` is O(1) and `ZADD` finds an existing member at once. The skiplist orders members by (score, member), with ties broken by member bytes. Each link stores a span, the number of level-0 nodes it skips, so the sum of spans on a search path is the rank.
 
-Redis Cluster partitions keys into 16,384 hash slots. A key maps to a slot. A primary owns slots. Replicas follow primaries. Clients learn the slot map and route commands directly.
+| Command | Cost | Structure used |
+|---|---|---|
+| `ZSCORE`, `ZMSCORE` | O(1) | dict |
+| `ZADD`, `ZINCRBY`, `ZREM` | O(log N) | dict, then skiplist unlink and insert |
+| `ZRANK` | O(log N) | skiplist spans |
+| `ZRANGE ... LIMIT`, `ZRANGEBYSCORE` | O(log N + M) | skiplist, then walk level 0 |
+| `ZREMRANGEBYSCORE` | O(log N + M) | skiplist |
 
-![Redis Cluster hash slots and hash tags](./assets/redis-internals-production/09-cluster-slots-hash-tags.svg)
+Each member costs about 80 to 100 bytes plus the member string: the skiplist node with its level array, the `dictEntry`, and a bucket slot.
 
-The core formula:
+| Pattern | Key shape | Commands | Risk |
+|---|---|---|---|
+| Leaderboard | `z:rank:{game}:{day}` | `ZADD`, `ZRANGE ... REV`, `ZRANK` | One global board is one hot key |
+| Delay queue | `z:due:{shard}` | `ZADD` with due time, `ZRANGE BYSCORE`, `ZREM` | Two workers claim the same item unless claim and remove are one script |
+| Sliding-window rate limit | `z:rl:{user}` | `ZREMRANGEBYSCORE`, `ZADD`, `ZCARD` | One member per request: memory grows with the limit |
+| Recency list | `z:seen:{user}` | `ZADD`, `ZREMRANGEBYRANK` | Unbounded unless trimmed on every write |
+
+A sorted set is one key, so it lives on one shard and one thread. Sharding a leaderboard by region or bucket and merging top-K is in [Redis as a Distributed System](05-redis-as-a-distributed-system.md).
+
+#### Streams
+
+![Stream storage and consumer group state](assets/redis-internals/06-stream-consumer-group.svg)
+
+A stream stores entries in a radix tree keyed by entry ID (`<milliseconds>-<sequence>`). Each leaf is a listpack node that holds up to 100 entries or 4 KB (`stream-node-max-entries`, `stream-node-max-bytes`). The first entry in a node is a master entry with the field names; later entries with the same fields store only their values and ID deltas. `XADD` is O(1) and `XRANGE` is O(log N + M). With `*`, the server assigns an ID from its clock and keeps IDs increasing even if the clock steps back.
+
+A consumer group adds state inside the same key:
+
+- `last_delivered_id`: `XREADGROUP ... >` returns entries after it and advances it.
+- The pending entries list (PEL): one row per delivered, unacknowledged entry, with owner, idle time, and delivery count.
+- `XACK` deletes a row. `XAUTOCLAIM` (6.2+) moves rows idle longer than a limit to another consumer and adds 1 to their delivery count.
+- `XINFO GROUPS` reports pending count and, since 7.0, lag.
+
+Delivery is at least once, so handlers must be idempotent. When the delivery count passes a limit, copy the entry to a dead-letter stream and `XACK` it.
+
+> [!WARNING]
+> `XADD` without `MAXLEN` or `MINID` grows the stream until memory runs out. Trim on every `XADD` with `MAXLEN ~ N`; the `~` lets Redis drop whole nodes only. Trimming ignores the PEL, so an unacknowledged entry can be trimmed; `XAUTOCLAIM` then returns its ID in a list of deleted IDs (7.0+).
+
+A stream fits bounded, Redis-local work queues. For replay over days, many partitions, or retention larger than RAM, see [Messaging and Streams](../08-async/01-messaging-and-streams.md).
+
+#### Bitmaps, HyperLogLog, geo, and modules
+
+| Type | Built on | Answers | Cost and limit |
+|---|---|---|---|
+| Bitmap | String | "Did user N do X today?" | `SETBIT` at offset 2^32 − 1 allocates 512 MB; sparse high IDs waste memory |
+| HyperLogLog | String | "About how many distinct items?" | At most 12 KB per key, 0.81% standard error, no membership test |
+| Geo | Sorted set with a 52-bit geohash score | "Which points are within 5 km?" | `GEOSEARCH` is O(N + log M); no routing |
+| Bloom, cuckoo, count-min, top-k | Module | "Probably seen before?" | False positives. Bundled in Redis 8; Valkey ships `valkey-bloom` |
+| JSON, search, time series | Module | Documents and secondary indexes | Bundled in Redis 8; a separate install elsewhere |
+
+Pick the smallest structure that answers the question:
 
 ```text
-slot = CRC16(key) % 16384
+exact membership           set
+dense integer IDs, flags   bitmap
+approximate distinct count HyperLogLog
+radius lookup              geo
+order by score, rank       sorted set
+ordered work with retries  stream
 ```
 
-Hash tags let you force related keys into the same slot:
+See [Bloom Filters](../09-specialized-structures/01-bloom-filters.md) and [Geospatial Indexing](../09-specialized-structures/02-geospatial-indexing.md).
+
+### Expiry and eviction
+
+Every structure above lives in RAM. Two mechanisms delete keys to keep it bounded.
+
+![Expiry and eviction](assets/redis-internals/07-expiry-eviction.svg)
+
+Expiry is driven by time. `EXPIRE`, `PEXPIRE`, `EXPIREAT`, `SET ... EX`, and `GETEX` write an absolute deadline into the expires dict. A key is deleted in one of two ways:
+
+- Lazy: every access checks the deadline first. An expired key is deleted and the command sees no key.
+- Active: 10 times a second (`hz 10`), Redis tests 20 keys that have a TTL, deletes the expired ones, and repeats while more than 10% of the tested keys were expired, up to 25% of CPU time for that cycle. `active-expire-effort` (1 to 10) raises these limits.
+
+So at most about 10% of TTL keys sit in memory past their deadline under default settings. The primary sends a `DEL` (or `UNLINK`) to replicas and the AOF when it expires a key; a replica hides expired keys from reads but never deletes them on its own.
+
+> [!WARNING]
+> `SET` without `KEEPTTL` removes an existing TTL. A cache refresh written as `SET k v` turns an expiring key into a permanent one. `INCR`, `HSET`, and `LPUSH` keep the TTL.
+
+Eviction is driven by memory. When `used_memory` exceeds `maxmemory`, each write first evicts until memory is under the limit:
+
+1. Sample `maxmemory-samples` keys (default 5) from each database, from all keys or only keys with a TTL depending on the policy.
+2. Insert them into a pool of the 16 best candidates seen so far, ranked by idle time, LFU count, or remaining TTL.
+3. Delete the best candidate and repeat.
+
+| Policy | Evicts | Typical use |
+|---|---|---|
+| `noeviction` (default) | Nothing; writes get `-OOM` | Data that must not disappear silently |
+| `allkeys-lru` | Least recently used, any key | General cache |
+| `allkeys-lfu` | Least frequently used, any key | Cache with a stable hot set |
+| `allkeys-random` | Random key | Uniform access |
+| `volatile-lru`, `volatile-lfu`, `volatile-random` | Same, only keys with a TTL | Mixed instance where keys without TTL must stay |
+| `volatile-ttl` | Key closest to its deadline | TTL already encodes value |
+
+LRU and LFU are approximate. The LRU field is a 24-bit clock with 1-second resolution. The LFU field holds a 16-bit time in minutes and an 8-bit logarithmic counter: with `lfu-log-factor 10`, about a million hits saturate it at 255. The counter drops by one for every `lfu-decay-time` minutes (default 1) the key sits idle, and new keys start at 5 so they are not evicted at once. More samples bring the result closer to exact LRU and cost more CPU per write; 10 is close to exact.
+
+> [!CAUTION]
+> With a `volatile-*` policy and no keys that have a TTL, Redis has nothing to evict and rejects writes like `noeviction`.
+
+Eviction policy is part of the data contract:
+
+| Use | Policy |
+|---|---|
+| Pure cache | `allkeys-lfu` or `allkeys-lru`, TTL with jitter on every key |
+| Sessions where a loss logs the user out | `noeviction`, memory alarms, TTL on every key |
+| Rate-limit counters | TTL on every key; a separate instance from the cache |
+| Locks and leases | Never on an instance that evicts |
+
+Freeing a large evicted or expired value is O(N) on the main thread unless `lazyfree-lazy-eviction` and `lazyfree-lazy-expire` are on. They are off by default in Redis 7.x; Valkey 8.0 turns the `lazyfree-lazy-*` options on by default.
+
+`maxmemory` is compared against used memory minus replication and AOF buffers, and it does not include fork copy-on-write or fragmentation. Set it well below host RAM (section 9).
+
+### Persistence
+
+Expiry and eviction keep memory bounded. A restart still loses everything in it. Persistence decides how much a restart loses and how long it takes. It does not cover failover: writes that never reached the promoted replica are gone, whatever the old primary wrote to disk.
+
+#### RDB snapshots
+
+![RDB snapshot with fork and copy-on-write](assets/redis-internals/08-fork-copy-on-write.svg)
+
+`BGSAVE` forks. The child writes the dataset as it was at the fork into a temp file and renames it to `dump.rdb`. The parent keeps serving. Two costs:
+
+- `fork()` copies the page table on the main thread: about 10 ms per GB of memory on modern Linux, worse on some VMs. `INFO` reports `latest_fork_usec`.
+- Copy-on-write: each page the parent writes during the save is copied, so a write-heavy instance can need up to twice its memory. `INFO` reports `rdb_last_cow_size`. Transparent huge pages make each copy 2 MB instead of 4 KB; disable THP.
+
+The default save points in Redis 7 are `save 3600 1 300 100 60 10000`: snapshot after 1 change in an hour, 100 in 5 minutes, or 10,000 in a minute. A restart loses everything since the last snapshot. With `stop-writes-on-bgsave-error yes` (the default), a failed `BGSAVE` makes Redis reject writes until a save succeeds.
+
+#### AOF
+
+![AOF files, rewrite, and fsync](assets/redis-internals/09-aof-multipart.svg)
+
+With `appendonly yes`, Redis appends each write command to the AOF and replays the file at restart. Commands are logged as deterministic effects: a relative `EXPIRE` becomes `PEXPIREAT`, `SPOP` becomes `SREM`, and scripts propagate as the commands they ran (the only mode since 7.0).
+
+`appendfsync` sets the loss bound. With `everysec` (default), a bio thread calls `fsync` once a second. If an `fsync` takes longer than 2 seconds, the main thread waits before the next write, so the loss bound stays near 2 s (`aof_delayed_fsync` counts these stalls).
+
+The log grows with every write, so Redis rewrites it. Since 7.0 the AOF is a directory (`appenddirname`) with a manifest, one base file, and one or more incremental files. At a rewrite the parent starts a new incr file and the child writes a new base from the fork; when the child finishes, a manifest rename switches to the new set and the old files are deleted. With `aof-use-rdb-preamble yes` (default) the base is in RDB format, so loading it is fast. `auto-aof-rewrite-percentage 100` and `auto-aof-rewrite-min-size 64mb` trigger a rewrite when the AOF doubles past 64 MB.
+
+| Mode | Restart loses | Restart time | Cost |
+|---|---|---|---|
+| None | Everything | Instant, empty | None |
+| RDB | Changes since the last snapshot (minutes) | Fast load | Fork and copy-on-write at each save |
+| AOF `everysec` | About 1 s, at most about 2 s | Base load plus replay of the incr files | Disk writes per command, rewrite forks |
+| AOF `always` | Nothing acknowledged | Same as above | An `fsync` per loop turn adds disk latency to every write |
+| RDB + AOF | AOF bound; Redis loads the AOF | Same as AOF | Both |
+
+> [!WARNING]
+> A primary with persistence off that restarts automatically comes back empty, and its replicas then sync the empty dataset. Either enable persistence or stop the process from restarting by itself.
+
+## 5. Logical vs Physical
+
+| Logical | Physical |
+|---|---|
+| Database 0 to 15 (`SELECT`) | One dict and one expires dict per database; Cluster mode allows only database 0 (Valkey 9.0 lifts this) |
+| A key | A `dictEntry` and an SDS string, plus an expires entry if it has a TTL |
+| A value of type T | A `robj` with an encoding: `int`, `embstr`, `raw`, `listpack`, `listpackex`, `quicklist`, `intset`, `hashtable`, `skiplist`, `stream` |
+| A TTL | An absolute Unix time in milliseconds in the expires dict |
+| A hash field TTL (7.4+) | Per-field expiry metadata inside the hash value |
+| A consumer group | Cursor, PEL radix tree, and consumer list inside the stream value |
+| Durable state | `dump.rdb`; `appendonlydir/` with a manifest, a base file, and incr files |
+| The server | Main thread, optional I/O threads, bio threads, and a fork child during saves |
+
+### Key design
+
+A key name carries ownership, version, shard unit, and lifetime:
 
 ```text
-cart:{user42}:items
-cart:{user42}:total
-cart:{user42}:coupon
-```
+<domain>:<version>:<scope>:<id>:<purpose>
 
-Only the text inside `{...}` is hashed, so these keys can participate in same-slot multi-key operations.
-
-Use hash tags for small transactional groups. Do not use them as a comfort blanket.
-
-| Good hash tag | Bad hash tag |
-| --- | --- |
-| `{user42}` for one user's cart keys | `{global}` for all carts |
-| `{tenant123}` for bounded tenant state | `{all}` to make cross-key ops easy |
-| `{order987}` for one order workflow | `{leaderboard}` for every score |
-
-Cluster failure modes to remember:
-
-| Failure | What happens |
-| --- | --- |
-| Client slot cache stale | Server replies `MOVED` or `ASK`; client updates routing. |
-| Slot resharding | Keys move; latency can spike if done carelessly. |
-| Hot key | One slot and one primary get hammered. Cluster cannot split one key. |
-| Cross-slot multi-key command | Rejected unless keys share a hash tag. |
-| Primary failure | Replica promotion can lose writes not replicated. |
-
-Cluster is a scaling tool for many independent keys. It is not a cure for bad cardinality, global counters, giant hashes, or one celebrity key.
-
----
-
-## Beat 15. Production Redis Is Usually One Of Five Contracts
-
-When a team says "we use Redis," ask which contract it owns.
-
-![Production Redis usage patterns](./assets/redis-internals-production/10-production-patterns.svg)
-
-| Contract | Redis role | Source of truth | Failure posture |
-| --- | --- | --- | --- |
-| Cache | Lossy derived copy | Database, object store, service API | Miss, refill, degrade, or serve stale |
-| Derived view | Fast precomputed state | Event log or database | Rebuild from source if corrupt |
-| Small ephemeral state | Session, presence, idempotency marker | Sometimes Redis itself | Product decision for loss |
-| Atomic counter/rate limit | Short-window ledger | Redis or event log | Fail open or fail closed explicitly |
-| Coordination helper | Lock, lease, dedupe gate | Usually another durable system | Requires fencing and expiry discipline |
-
-The same Redis cluster should not casually mix contracts with different correctness. A pure cache can evict. A lock key cannot be evicted without changing coordination safety. A stream with pending work has different monitoring than a product metadata cache.
-
-### Cache-Aside
-
-Read path:
-
-```text
-v = redis.get(key)
-if v exists:
-    return v
-
-v = db.get(id)
-redis.set(key, serialize(v), ttl + jitter)
-return v
-```
-
-Write path:
-
-```text
-db.update(id, patch)
-redis.delete(key)
-```
-
-Production additions:
-
-| Addition | Why |
-| --- | --- |
-| TTL jitter | Avoid synchronized expiry waves. |
-| Singleflight/coalescing | Avoid stampede on hot miss. |
-| Negative caching | Avoid repeated misses for absent IDs. |
-| Versioned keys | Avoid delete races and schema migration pain. |
-| Stale fallback | Keep serving if origin is briefly down, when business allows. |
-
-### Sessions
-
-Session keys need explicit lifetime and loss behavior:
-
-```text
-session:{token_hash} -> user_id, scopes, expiry, auth_version
-```
-
-Decide:
-
-| Question | Why it changes the design |
-| --- | --- |
-| Is Redis the source of truth for sessions? | If yes, persistence and eviction policy matter. |
-| Is logout/revocation strict? | Permission caches must fail closed or version-check. |
-| Can users be logged out on failover? | Product may accept this, but say it. |
-| Are tokens hashed in keys? | Raw tokens in Redis keys and logs are a security smell. |
-
-### Rate Limiters
-
-Simple fixed-window counter:
-
-```text
-key = rate:{user_id}:{epoch_minute}
-count = INCR key
-if count == 1:
-    EXPIRE key 120
-allow if count <= limit
-```
-
-Better versions use Lua/functions to make increment, TTL, and decision atomic. Sliding-window counters or token buckets reduce boundary spikes. The staff signal is not the algorithm name. It is handling hot keys, failover drift, and fail-open versus fail-closed.
-
-| Design choice | Consequence |
-| --- | --- |
-| Per-user key | Scales by user cardinality. |
-| Global key | Hot key risk. |
-| Fail open | Protects availability, weakens abuse control. |
-| Fail closed | Protects backend, can block good users. |
-| Local pre-limit plus Redis global limit | Reduces Redis QPS, adds approximation. |
-
-### Leaderboards
-
-Sorted sets are natural for leaderboards, but one global sorted set can become a hot object.
-
-Production design:
-
-```text
-z:rank:{game}:{region}:{day}
-z:rank:{game}:global:{day}       # derived periodically
-```
-
-Use regional or bucketed boards for write scale. Materialize global top-K asynchronously. Store authoritative scoring events elsewhere if scores are important.
-
-### Streams And Background Work
-
-Streams are good for bounded, Redis-local async work:
-
-```text
-XADD jobs:{shard} * type email user_id 42
-XREADGROUP GROUP workers c1 COUNT 10 BLOCK 5000 STREAMS jobs:{shard} >
-XACK jobs:{shard} workers 1710-0
-```
-
-Production checklist:
-
-| Item | Reason |
-| --- | --- |
-| Trim policy | Prevent unbounded memory. |
-| Pending count alert | Detect stuck consumers. |
-| Idle claim policy | Retry abandoned work. |
-| Idempotent handler | At-least-once delivery can duplicate. |
-| Dead-letter stream | Avoid infinite poison-message loops. |
-
-### Locks
-
-The common single-instance lock:
-
-```text
-SET lock:{resource} random_token NX PX 30000
-```
-
-Release only if token matches. Use a Lua script for compare-and-delete.
-
-But a lock without a fencing token does not protect an external resource from a paused or partitioned client. For real coordination, the downstream system should reject stale owners using a monotonically increasing fencing token.
-
-Interview sentence:
-
-> Redis can coordinate short-lived best-effort work. For correctness-critical ownership, I need expiry, unique tokens, fencing, and a clear story for failover and process pauses.
-
----
-
-## Beat 16. Client Behavior Is Part Of The System
-
-Redis is often fast enough that client mistakes dominate.
-
-| Client choice | Production consequence |
-| --- | --- |
-| One command per network round trip | Latency explodes under loops. |
-| No timeout | Threads pile up during Redis stalls. |
-| Infinite retry | Turns a blip into a storm. |
-| No circuit breaker | App keeps hammering a sick cache. |
-| Shared connection for blocking command | Blocks unrelated traffic. |
-| Giant pipeline | Improves throughput but can inflate tail latency and buffers. |
-
-Use separate clients or pools for:
-
-| Traffic class | Why |
-| --- | --- |
-| Normal request path | Needs tight timeout and low latency. |
-| Blocking stream/list consumers | Can wait without starving request traffic. |
-| Admin scans and maintenance | Should not share p99-critical pool. |
-| Pub/Sub | Dedicated long-lived behavior. |
-
-Timeouts should be shorter than the user-facing request budget. Retries should be bounded, jittered, and aware of whether the command is idempotent.
-
-Pipelining is a throughput tool, not a correctness tool:
-
-```text
-bad:
-  for id in ids:
-      redis.get("user:" + id)     # one RTT each
-
-better:
-  pipeline GET user:1, GET user:2, ...
-
-often better:
-  MGET user:1 user:2 ...
-```
-
-The best Redis client code is boring: explicit timeouts, bounded retries, bounded payloads, separate pools, and metrics per command family.
-
----
-
-## Beat 17. Observability Starts With The Command, Not The Node
-
-Redis dashboards often show CPU and memory first. That is necessary but not sufficient. You need to know which command shapes create the load.
-
-| Signal | What it tells you |
-| --- | --- |
-| p50/p95/p99 command latency | Whether user-facing budget is at risk. |
-| Slow log | Which commands exceeded threshold. |
-| Commandstats | Which commands dominate CPU/time. |
-| Keyspace hits/misses | Cache usefulness and stampede risk. |
-| Evicted keys | Memory policy is actively changing data. |
-| Expired keys | TTL cleanup volume. |
-| Used memory and fragmentation | Capacity and allocator behavior. |
-| Client output buffers | Slow clients or huge replies. |
-| Replication lag | Staleness and failover risk. |
-| Rejected connections / blocked clients | Saturation or bad client behavior. |
-| Big keys and hot keys | Bad key design or skew. |
-| Fork time and copy-on-write memory | Persistence and rewrite risk. |
-
-Operational commands and tools to know:
-
-| Tool | Use |
-| --- | --- |
-| `INFO` | Broad server, memory, replication, commandstats, keyspace metrics. |
-| `SLOWLOG` | Find commands crossing latency threshold. |
-| `LATENCY DOCTOR` / latency monitoring | Diagnose latency events. |
-| `MEMORY USAGE` | Inspect per-key memory cost. |
-| `MEMORY DOCTOR` | Coarse memory-health hints. |
-| `redis-cli --bigkeys` | Sample large keys. |
-| `redis-cli --hotkeys` | Find hot keys when LFU policy supports sampling. |
-| `SCAN` family | Incremental keyspace inspection, not a free operation. |
-
-Runbooks should be written by symptom:
-
-| Symptom | First questions |
-| --- | --- |
-| Latency spike | Which command spiked? Big reply? Fork? AOF fsync? CPU saturation? |
-| Memory spike | New key cardinality? Big values? Fragmentation? Replica/client buffers? |
-| Evictions | Which namespace? Expected cache churn or correctness bug? |
-| Replica lag | Network, disk, huge commands, slow replica, or backlog too small? |
-| Hot key | Read hot or write hot? Can it be local-cached, sharded, or precomputed? |
-
-If your dashboard cannot answer "which key pattern and command caused this?", it is a node dashboard, not a Redis production dashboard.
-
----
-
-## Beat 18. Key Design Is The System Design
-
-Redis key names are not cosmetic. They encode ownership, sharding, TTL policy, migration, and observability.
-
-A production key usually needs:
-
-```text
-<domain>:<schema_version>:<scope>:<id>:<purpose>
-```
-
-Examples:
-
-```text
 user:v3:profile:42
 rate:v1:{user42}:2026-05-26T10:05
 cart:v2:{user42}:items
-feed:v5:{user42}:home:page:0
-session:v1:sha256:<token_digest>
+session:v1:<sha256 of token>
 ```
 
-Good key design answers:
+The part in `{...}` is the hash tag: in Cluster mode only it decides the slot, so keys with the same tag can be used together in one multi-key command or script. Its rules and risks are in the distributed note.
 
 | Question | Example answer |
-| --- | --- |
-| Who owns this namespace? | Identity service owns `session:*`. |
-| What is the schema version? | `user:v3:*` can coexist with `user:v2:*`. |
-| What is the TTL contract? | Profile cache 10 minutes plus jitter. |
-| What is the shard unit? | `{user42}` co-locates one user's cart. |
-| What is max cardinality? | At most one active session per device token. |
-| How do we delete or migrate it? | Versioned keys plus async cleanup. |
+|---|---|
+| Who owns the namespace? | The identity service owns `session:*` |
+| Which schema version? | `user:v3:*` can coexist with `user:v2:*` during a migration |
+| What is the TTL? | Profile cache 10 minutes plus jitter |
+| What is the shard unit? | `{user42}` keeps one user's cart keys together |
+| What is the maximum cardinality? | One session per device token |
+| How is it deleted or migrated? | New version prefix, old keys expire |
 
-Bad key design smells:
+| Smell | Problem |
+|---|---|
+| No version | Readers cannot tell old and new value shapes apart |
+| Raw user input or raw tokens in the key | Unbounded cardinality; secrets in logs and `MONITOR` output |
+| One global key for global state | One hot key on one thread |
+| Tenant missing from the key | Isolation and per-tenant deletion become scans |
+| No TTL on ephemeral keys | Memory grows until eviction or `-OOM` |
 
-| Smell | Why it hurts |
-| --- | --- |
-| No version | Schema migrations become dangerous. |
-| Raw user input in key | Cardinality, privacy, and injection-like naming problems. |
-| Global key for global state | Hot key and single-shard limit. |
-| Tenant omitted | Isolation and deletion become hard. |
-| TTL missing on ephemeral keys | Memory leak. |
-| Hash tag too broad | Hot slot in Cluster. |
+One object can be stored three ways:
 
-In interviews, key design is where you prove you understand sharding and failure. In production, it is where future you either thanks you or pays interest.
+| Layout | Read | Write | Memory |
+|---|---|---|---|
+| One string with serialized JSON | One `GET` | Rewrite the whole value | One key overhead |
+| One hash | `HGET` of single fields | `HSET` of single fields; field TTL on 7.4+ | One key overhead; listpack while small |
+| One key per field | `MGET` | `SET` per field; TTL per field on any version | Key overhead per field |
 
----
+## 6. Variants and Settings
 
-## Beat 19. Memory Modeling Beats Hope
+### Distributions
 
-A Redis sizing estimate should not stop at payload.
+| Distribution | License | What differs |
+|---|---|---|
+| Redis 7.2 and earlier | BSD-3 | Base that Valkey forked from |
+| Redis 7.4 | RSALv2 or SSPLv1 | Hash field TTL |
+| Redis 8.x | RSALv2, SSPLv1, or AGPLv3 | New I/O threading; JSON, search, time series, and probabilistic types bundled; `HGETEX`, `HSETEX` |
+| Valkey 8.x, 9.x | BSD-3, Linux Foundation fork of 7.2.4 (2024) | 8.0 I/O threads rework, embedded keys, lazyfree on by default; 8.1 new hash table; 9.0 hash field TTL |
+| Amazon MemoryDB | Managed | Writes go to a multi-AZ transaction log before the reply, so acknowledged writes survive a node loss |
+| Dragonfly, KeyDB | Own licenses | Multithreaded servers speaking the Redis protocol |
 
-Start with:
+### Settings that matter
+
+| Setting | Default | Trade-off |
+|---|---|---|
+| `maxmemory` | 0 (no limit) | Without it the kernel OOM killer decides. Leave room for fork, buffers, fragmentation. |
+| `maxmemory-policy` | `noeviction` | Data contract; see the eviction table |
+| `maxmemory-samples` | 5 | Higher is closer to exact LRU/LFU, more CPU per write |
+| `lfu-log-factor`, `lfu-decay-time` | 10, 1 | How fast LFU counters grow and decay |
+| `hz`, `active-expire-effort` | 10, 1 | Faster expiry and timers for more CPU |
+| `io-threads` | 1 | Socket I/O on more cores; commands stay on one thread |
+| `hash-max-listpack-entries` / `-value` | 128 / 64 | Memory vs O(N) scan cost; same for `zset-` and `set-max-listpack-*` |
+| `set-max-intset-entries` | 512 | Integer set size before hashtable |
+| `list-max-listpack-size`, `list-compress-depth` | -2 (8 KB), 0 | Node size; LZF compression of middle nodes |
+| `stream-node-max-bytes`, `-entries` | 4096, 100 | Stream node size |
+| `save` | `3600 1 300 100 60 10000` | Snapshot frequency vs fork frequency |
+| `appendonly`, `appendfsync` | `no`, `everysec` | Loss bound vs disk latency |
+| `auto-aof-rewrite-percentage`, `-min-size` | 100, 64mb | Rewrite frequency |
+| `lazyfree-lazy-eviction`, `-expire`, `-server-del`, `-user-del` | `no` (Redis 7.x) | Free large values in a bio thread |
+| `activedefrag` | `no` | Reclaims fragmented memory with background CPU |
+| `slowlog-log-slower-than`, `slowlog-max-len` | 10000 µs, 128 | What counts as slow |
+| `latency-monitor-threshold` | 0 (off) | Records latency events above N ms |
+| `busy-reply-threshold` | 5000 ms | After this, other clients get `-BUSY` from a running script |
+| `client-output-buffer-limit` | normal unlimited; replica 256mb 64mb 60; pubsub 32mb 8mb 60 | Disconnects slow readers before they use all memory |
+
+## 7. Failure Modes
+
+| Failure | Cause | Metric or alert |
+|---|---|---|
+| Every client's latency spikes together | One slow command: `KEYS`, `HGETALL` on a big key, `DEL` of a big key, a long script | `SLOWLOG GET`, `LATENCY LATEST`, `usec_per_call` in `INFO commandstats`, `blocked_clients` |
+| Writes fail with `-OOM` | `noeviction`, or `volatile-*` with no TTL keys, at `maxmemory` | `used_memory` / `maxmemory`, `errorstat_OOM` |
+| Sessions or locks disappear | They share an evicting instance with cache keys | `evicted_keys`; misses on keys that should exist |
+| Memory well above live data | Expired keys not yet collected; allocator fragmentation | `expired_stale_perc`, `mem_fragmentation_ratio`, `allocator_frag_ratio` |
+| Latency spike at each snapshot | `fork()` on a large RSS; THP on | `latest_fork_usec`, `rdb_last_bgsave_time_sec` |
+| Process killed during a save | Copy-on-write doubles memory; `maxmemory` too close to RAM | `rdb_last_cow_size`, `aof_last_cow_size`, RSS vs host RAM |
+| Writes stall for seconds | AOF `fsync` waits on a slow or shared disk | `aof_delayed_fsync`, log line "Asynchronous AOF fsync is taking too long" |
+| All writes rejected after a disk error | `stop-writes-on-bgsave-error` after a failed `BGSAVE` | `rdb_last_bgsave_status:err` |
+| Memory jumps as the keyspace grows | Dict rehash allocates the doubled bucket array | `used_memory_overhead` step changes |
+| CPU climbs after a config change | Listpack thresholds raised; each access scans more | `usec_per_call` per command |
+| Stream memory grows without limit | No `MAXLEN` or `MINID`; consumers stuck | `XLEN`, pending count and lag in `XINFO GROUPS` |
+| A client is disconnected or memory spikes | Large replies or a slow Pub/Sub reader | `client_recent_max_output_buffer`, `omem` in `CLIENT LIST` |
+| Restart takes minutes | Loading tens of GB from RDB or AOF | `loading_eta_seconds`; time a restart before you rely on it |
+| App threads pile up when Redis is slow | Client with no timeout and unbounded retries | Client p99 and pool wait time |
+
+Client settings that prevent the last row:
+
+| Setting | Rule |
+|---|---|
+| Timeout | Shorter than the request budget, for example 50 ms for a cache read |
+| Retries | Bounded, with jitter, and only for idempotent commands |
+| Pools | Separate pools for request traffic, blocking commands (`BLPOP`, `XREADGROUP BLOCK`), Pub/Sub, and admin scans |
+| Batching | `MGET` or pipelines of 10 to 100 commands; very large pipelines inflate buffers and tail latency |
+| Fallback | A circuit breaker and a defined degraded mode: read through to the source, serve stale, fail open, or fail closed |
+
+Diagnosis by symptom:
+
+| Symptom | First checks |
+|---|---|
+| Latency spike | `SLOWLOG`, big replies, `latest_fork_usec`, `aof_delayed_fsync`, CPU saturation |
+| Memory spike | New key pattern, big values (`redis-cli --bigkeys`, `--memkeys`), fragmentation, client buffers |
+| Evictions | Which key prefix; expected cache churn or a misplaced session store |
+| Hot key | `redis-cli --hotkeys` (needs an LFU policy); read-hot or write-hot |
+
+## 8. What This Does Not Solve
+
+- Durability of acknowledged writes. `everysec` loses about a second at a crash, and replication is asynchronous, so failover can drop acknowledged writes. `WAIT` and `WAITAOF` (7.2+) shrink the window but do not make a majority commit.
+- Queries. Core Redis has no secondary indexes, joins, or range scans over values. Build index keys by hand or use the search module.
+- A hot or big key. One key lives on one thread of one process. Neither I/O threads nor Cluster split it.
+- Data larger than RAM.
+- Rollback. `MULTI`/`EXEC` runs the queued commands together; a command that fails at runtime does not undo the others.
+- Safe locks. A lock key with a TTL can expire while a paused client still acts on it. Downstream systems must check a fencing token ([Consensus, Leases, and Fencing](../06-consistency/05-consensus-leases-and-fencing.md)).
+
+Name the role Redis plays, because each role fails differently:
+
+| Role | Source of truth | When Redis is down or loses data |
+|---|---|---|
+| Cache | Database, object store, service | Fail open: read through to the source, with load shedding |
+| Derived view (leaderboard, counters) | Event log or database | Rebuild from the source; serve stale or empty meanwhile |
+| Ephemeral state (session, presence) | Often Redis itself | Product decision: users sign in again, presence resets |
+| Rate-limit ledger | Redis | Choose: fail open protects availability, fail closed protects the backend |
+| Coordination (lock, lease, dedupe) | Usually another system | Fail closed, and fence the resource |
+
+Patterns for each role (cache-aside, sessions, rate limiters, leaderboards, locks) are in [Redis as a Distributed System](05-redis-as-a-distributed-system.md) and [Caching and Read Scaling](../07-read-path/01-caching-and-read-scaling.md).
+
+## 9. Numbers
+
+Memory for 50 M sessions, each a 6-field hash of about 200 bytes with a 24-hour TTL, on Redis 7.x:
 
 ```text
-number_of_keys
-average key length
-average value size
-data structure overhead
-ttl metadata for expiring keys
-replication backlog
-client buffers
-allocator fragmentation
-copy-on-write headroom
-replica factor
-growth headroom
+per key
+  bucket slot                         ~12 B   (8 B per slot, load factor 0.5 to 1)
+  dictEntry                            24 B
+  key SDS: 3 + 40 (prefix + token digest) + 1 = 44   → 48 B (allocator size class)
+  robj                                 16 B
+  listpack value ~220 B                → 224 B
+  expires dictEntry + bucket slot     ~36 B
+  total                              ≈ 360 B
+
+50 M × 360 B                         = 18 GB  used_memory; set maxmemory ~20 GB for growth
+× 1.2 fragmentation                  ≈ 22 GB  RSS
++ copy-on-write if 30% of pages change during a save   ≈ 6.5 GB
++ client and replication buffers     ≈ 1 GB
+peak RSS during a save               ≈ 30 GB → a 32 GB host leaves 2 GB for the OS;
+                                       use a 48 GB host, or two shards of ~10 GB data
 ```
 
-Example: 50 million session keys.
-
-| Component | Rough reasoning |
-| --- | --- |
-| Key bytes | Long prefixes and token digests add up. |
-| Value bytes | Serialized session payload, not just user ID. |
-| Object/key overhead | Dict entries, object headers, SDS headers. |
-| TTL metadata | Session keys almost always expire. |
-| Fragmentation | Allocator behavior under churn. |
-| Replica factor | One replica roughly doubles dataset memory. |
-| Fork headroom | Persistence rewrite can require extra memory. |
-
-The design move is to reduce multiplicative waste:
-
-| Move | Effect |
-| --- | --- |
-| Short but readable prefixes | Saves memory without destroying operability. |
-| Store compact values | Reduces memory and network output. |
-| Split hot mutable fields | Avoid whole-object rewrites. |
-| Cap per-user lists | Prevents unbounded growth. |
-| Use approximate structures where valid | HyperLogLog can replace huge exact sets for counts. |
-| Separate workloads | Prevent cache churn from evicting sessions or locks. |
-
-Memory is not just cost. In Redis, memory pressure becomes latency, evictions, failed writes, fork pain, and failover risk.
-
----
-
-## Beat 20. A Staff-Level Design Checklist
-
-Use this checklist whenever Redis appears in an HLD.
-
-| Check | Staff-level answer |
-| --- | --- |
-| Role | Is Redis cache, derived view, small state store, stream, or coordination helper? |
-| Source of truth | Can Redis lose this data? If yes, how is it rebuilt? |
-| Key shape | What is the namespace, version, tenant, shard unit, and TTL? |
-| Data type | Why string/hash/zset/stream/etc. instead of another type? |
-| Command path | Are all request-path commands bounded in CPU and reply size? |
-| Hot keys | What happens if one user, tenant, product, or celebrity object gets 100x traffic? |
-| Memory | What is max cardinality, value size, overhead, and eviction policy? |
-| Expiration | Who sets TTL, how is jitter applied, and what if cleanup lags? |
-| Persistence | Is restart recovery needed? What RPO/RTO is acceptable? |
-| Replication | Can acknowledged writes be lost on failover? Does that matter? |
-| Cluster | Are multi-key operations same-slot? Are hash tags too broad? |
-| Client behavior | Timeouts, retries, pooling, pipelining, and circuit breakers? |
-| Degraded mode | If Redis is slow or down, fail open, fail closed, serve stale, or bypass? |
-| Observability | Which metrics prove correctness, not just node health? |
-
-The best Redis answer is calm about what Redis does not solve. It does not replace durable transactional storage. It does not split one hot key. It does not make unbounded reads safe. It does not remove the need for idempotency. It does not turn async replication into consensus.
-
-That honesty is the difference between a senior answer and a staff answer.
-
----
-
-## Beat 21. Interview Whiteboard Narrative
-
-If you have 90 seconds, draw this:
+Throughput of one process (rough, hardware-dependent):
 
 ```text
-app
-  -> cluster-aware Redis client
-  -> slot owner primary
-  -> event loop
-  -> keyspace dict
-  -> object encoding
-  -> reply
-        |
-        +-> async replica
-        +-> AOF/RDB depending on persistence
+main-thread time per small command        ~5 to 10 µs including read/write syscalls
+one process, no pipelining                ~100 K to 200 K ops/s
+pipelined batches of 16 or more           ~1 M ops/s
+with I/O threads on 8 cores               several times the single-thread number (vendor benchmarks)
+client-observed latency in one zone       ~0.2 to 0.5 ms, mostly network
 ```
 
-Then say:
+| Constant | Value |
+|---|---|
+| Per-key overhead | 50 to 90 B plus key bytes; about 30 B more with a TTL |
+| `embstr` limit | 44 B |
+| Maximum string | 512 MB |
+| Compact thresholds | 128 entries and 64 B (hash, sorted set, set); 512 (intset) |
+| List node | 8 KB |
+| Stream node | 4 KB or 100 entries |
+| Skiplist | Level probability 1/4, at most 32 levels |
+| HyperLogLog | 12 KB per key, 0.81% standard error |
+| Bitmap | Highest offset 2^32 − 1 (512 MB) |
+| Active expiry | 10 cycles/s, 20 keys per test, repeat above 10% expired, 25% CPU cap |
+| Eviction | 5 samples, pool of 16 candidates |
+| `fork()` | ~10 ms per GB |
+| AOF `everysec` loss | ~1 s, at most ~2 s |
+| `KEYS` | ~40 ms per million keys |
+| Slow log threshold | 10 ms |
+| Script busy threshold | 5 s |
+| Keys per instance | Up to 2^32 |
 
-> I use Redis when my access pattern is key-based, the working set fits in memory, commands are bounded, and the correctness contract tolerates Redis's replication and persistence model. Within one shard, Redis gives atomic data-structure operations. Across shards and failover, I need explicit design for hash tags, replication lag, lost writes, and degraded mode.
+## 10. Interview Use
 
-Then tie it to the prompt:
+Introduce Redis when the access pattern is by key, the working set fits in RAM, each command touches a bounded number of elements, and the role tolerates the persistence and replication model. Do not use it as the only store for money, orders, or inventory.
 
-| Prompt | Redis answer |
-| --- | --- |
-| URL shortener | Cache `short_code -> long_url` with TTL or write-through invalidation. Source of truth remains DB. |
-| Rate limiter | Per-identity counters or token buckets with TTL, Lua for atomic decision, fail-open/closed policy. |
-| News feed | Cache feed pages or per-user sorted sets, but source events live elsewhere. Handle fanout and hot users. |
-| Leaderboard | Sorted sets by partition, derived global top-K, authoritative score events elsewhere. |
-| Presence | Short TTL heartbeats, tolerate false offline/online windows. |
-| Job queue | Streams with consumer groups only if retention and throughput fit. Otherwise use a durable broker. |
-| Distributed lock | `SET NX PX` only for short best-effort locks; use fencing for correctness-critical resources. |
+A spoken frame:
 
-Close with the production caveat:
+1. Role: "Redis holds a cache of product pages; Postgres is the source of truth."
+2. Structure: "A hash per product with under 128 fields of at most 64 bytes, so it stays a listpack."
+3. Commands: "`HMGET` of five fields per request; no `HGETALL`, no `KEYS`."
+4. Memory: "2 M products × ~600 B ≈ 1.2 GB, `allkeys-lfu`, TTL 10 minutes with jitter."
+5. Failure: "If Redis is slow, a 20 ms timeout and read-through to Postgres with load shedding."
 
-> My biggest Redis risks are hot keys, big keys, unbounded commands, memory pressure, stale replica reads, and ambiguous source-of-truth ownership.
+| Prompt | Redis part |
+|---|---|
+| URL shortener | Cache `code → url` with TTL; database is the source of truth |
+| Rate limiter | Per-identity counter or sorted-set window with TTL, one Lua script per decision, explicit fail-open or fail-closed |
+| Leaderboard | Sorted set per partition, `ZRANK` in O(log N), global top-K merged from partitions |
+| Presence | Keys with a short TTL refreshed by heartbeat; accept a TTL-length delay |
+| Job queue | Stream with a consumer group, `MAXLEN ~`, `XAUTOCLAIM`, a dead-letter stream |
+| Session store | Hash per session, `noeviction` on its own instance, AOF `everysec` |
+| Seat or stock reservation | Lua decrement plus TTL holds ([Scarce Resource Reservation](../10-problems/07-scarce-resource-reservation.md)) |
 
----
+Mistakes that cost points:
 
-## Practice Prompts
+- "Redis is single-threaded" with no mention of I/O threads, bio threads, or the fork child.
+- An O(N) command on a key whose N grows with users.
+- Sizing memory as keys × value size, without per-key overhead, fragmentation, and fork headroom.
+- Calling AOF durable without naming the `fsync` policy and the replication gap.
+- Putting locks or sessions on an instance that evicts.
 
-1. Design a rate limiter for 50 million users and 2 million requests per second. Which keys are hot? What happens if Redis fails?
-2. A product page cache has 98 percent hit rate but p99 spikes every 10 minutes. Diagnose likely causes and fixes.
-3. A leaderboard has 500 million score updates per day. How do you partition writes and still serve global top 100?
-4. A session store on Redis starts evicting keys. What product behavior do users see, and what architecture change prevents it?
-5. A stream consumer group has growing pending entries. What metrics and commands do you inspect?
-6. A Redis Cluster migration caused cross-slot errors. Explain hash tags, slot maps, and how to fix key design.
-7. A lock built on Redis caused duplicate workers after failover. Explain the failure and redesign with fencing.
+Prompts to practice:
 
-## Source Notes
+1. A product page cache has a 98% hit rate, but p99 spikes every 10 minutes. List the internal causes and the metric for each.
+2. A session store starts evicting. What do users see, and which settings change?
+3. Memory is 40% higher than the sum of `MEMORY USAGE` over all keys. Where is the rest?
+4. A stream's pending count keeps growing. Which commands and metrics do you check?
+5. Size an instance for 200 M keys with 30-byte keys and integer values.
 
-- Redis docs: [Data types](https://redis.io/docs/latest/develop/data-types/), [OBJECT ENCODING](https://redis.io/docs/latest/commands/object-encoding/), [Pipelining](https://redis.io/docs/latest/develop/using-commands/pipelining/), [Transactions](https://redis.io/docs/latest/develop/using-commands/transactions/), [Lua scripting](https://redis.io/docs/latest/develop/programmability/eval-intro/), [Streams](https://redis.io/docs/latest/develop/data-types/streams/).
-- Redis operations docs: [Persistence](https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/), [Replication](https://redis.io/docs/latest/operate/oss_and_stack/management/replication/), [Sentinel](https://redis.io/docs/latest/operate/oss_and_stack/management/sentinel/), [Cluster specification](https://redis.io/docs/latest/operate/oss_and_stack/reference/cluster-spec/), [Eviction](https://redis.io/docs/latest/develop/reference/eviction/), [Latency diagnosis](https://redis.io/docs/latest/operate/oss_and_stack/management/optimization/latency/).
-- Redis source map for internals: [`src/server.h`](https://github.com/redis/redis/blob/unstable/src/server.h), [`src/ae.c`](https://github.com/redis/redis/blob/unstable/src/ae.c), [`src/networking.c`](https://github.com/redis/redis/blob/unstable/src/networking.c), [`src/dict.c`](https://github.com/redis/redis/blob/unstable/src/dict.c), [`src/sds.c`](https://github.com/redis/redis/blob/unstable/src/sds.c), [`src/listpack.c`](https://github.com/redis/redis/blob/unstable/src/listpack.c), [`src/quicklist.c`](https://github.com/redis/redis/blob/unstable/src/quicklist.c), [`src/t_hash.c`](https://github.com/redis/redis/blob/unstable/src/t_hash.c), [`src/t_zset.c`](https://github.com/redis/redis/blob/unstable/src/t_zset.c), [`src/t_stream.c`](https://github.com/redis/redis/blob/unstable/src/t_stream.c).
+## 11. Quick Reference
+
+```text
+execution   one main thread runs commands; I/O threads move bytes; bio threads fsync/close/free; fork child saves
+atomic      one command, MULTI/EXEC, a Lua script or function
+slow        anything O(N) on a big key; KEYS; DEL of a big key (use UNLINK); SAVE
+pipeline    10,000 GETs at 0.2 ms RTT: 2 s one by one, ~20 ms in batches of 100
+```
+
+```text
+type        small (compact)        large                 converts when
+string      int / embstr           raw                   > 44 B or modified
+hash        listpack               hashtable             > 128 fields or > 64 B
+set         intset / listpack      hashtable             > 512 ints; > 128 or > 64 B
+zset        listpack               skiplist + dict       > 128 members or > 64 B
+list        listpack               quicklist             > 8 KB (back at half)
+stream      radix tree of listpack nodes (4 KB or 100 entries each)
+```
+
+| Command | Cost |
+|---|---|
+| `GET`, `SET`, `INCR`, `HGET`, `HSET`, `SADD`, `SISMEMBER`, `ZSCORE` | O(1) |
+| `ZADD`, `ZREM`, `ZRANK` | O(log N) |
+| `ZRANGE`, `ZRANGEBYSCORE`, `XRANGE` | O(log N + M) |
+| `LPUSH`, `RPOP`, `XADD` | O(1) |
+| `LINDEX`, `LRANGE` deep in a list | O(N) |
+| `HGETALL`, `SMEMBERS`, `KEYS`, `DEL` of a collection | O(N) |
+
+```text
+expiry      lazy on access + active 10/s (20 keys, repeat > 10%, 25% CPU)
+eviction    on write above maxmemory: sample 5 per db, pool of 16, delete best
+policies    noeviction | allkeys-{lru,lfu,random} | volatile-{lru,lfu,random,ttl}
+trap        SET without KEEPTTL clears the TTL
+```
+
+```text
+RDB         fork + copy-on-write; ~10 ms/GB fork; up to 2x memory; loses since last save
+AOF         everysec: ~1 s (≤ 2 s); always: none; 7.0+ manifest + base + incr files
+both        restart loads the AOF
+no persist  auto-restart comes back empty and empties its replicas
+```
+
+```text
+diagnose    SLOWLOG GET | LATENCY DOCTOR | INFO commandstats | INFO memory | INFO persistence
+keys        OBJECT ENCODING k | MEMORY USAGE k | redis-cli --bigkeys | --memkeys | --hotkeys
+memory      MEMORY DOCTOR | MEMORY STATS
+```
+
+## 12. Related Notes
+
+- [Redis as a Distributed System](05-redis-as-a-distributed-system.md): Cluster slots and hash tags, replication and `WAIT`, failover, hot keys across shards, cache-aside, sessions, rate limiters, leaderboards, locks.
+- [Single-Threaded Servers](../01-request-path/02-single-threaded-servers.md): the event loop Redis runs.
+- [Caching and Read Scaling](../07-read-path/01-caching-and-read-scaling.md): cache patterns, stampedes, invalidation.
+- [Access Patterns and Keys](../03-data-modeling/01-access-patterns-and-keys.md): key choice in general.
+- [Database Storage Engines](02-database-storage-engines.md): WAL and `fsync` in a disk-first database, for comparison with AOF.
+- [Messaging and Streams](../08-async/01-messaging-and-streams.md): when a log broker replaces a Redis stream.
+- [Consensus, Leases, and Fencing](../06-consistency/05-consensus-leases-and-fencing.md): why a Redis lock needs a fencing token.
+- [Bloom Filters](../09-specialized-structures/01-bloom-filters.md) and [Geospatial Indexing](../09-specialized-structures/02-geospatial-indexing.md).
+
+Sources:
+
+- Redis docs: [Data types](https://redis.io/docs/latest/develop/data-types/), [OBJECT ENCODING](https://redis.io/docs/latest/commands/object-encoding/), [Memory optimization](https://redis.io/docs/latest/operate/oss_and_stack/management/optimization/memory-optimization/), [Key eviction](https://redis.io/docs/latest/develop/reference/eviction/), [EXPIRE](https://redis.io/docs/latest/commands/expire/), [Persistence](https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/), [Latency diagnosis](https://redis.io/docs/latest/operate/oss_and_stack/management/optimization/latency/), [Pipelining](https://redis.io/docs/latest/develop/using-commands/pipelining/), [Streams](https://redis.io/docs/latest/develop/data-types/streams/).
+- Source: [`server.h`](https://github.com/redis/redis/blob/unstable/src/server.h), [`dict.c`](https://github.com/redis/redis/blob/unstable/src/dict.c), [`listpack.c`](https://github.com/redis/redis/blob/unstable/src/listpack.c), [`quicklist.c`](https://github.com/redis/redis/blob/unstable/src/quicklist.c), [`t_zset.c`](https://github.com/redis/redis/blob/unstable/src/t_zset.c), [`t_stream.c`](https://github.com/redis/redis/blob/unstable/src/t_stream.c), [`expire.c`](https://github.com/redis/redis/blob/unstable/src/expire.c), [`evict.c`](https://github.com/redis/redis/blob/unstable/src/evict.c), [`aof.c`](https://github.com/redis/redis/blob/unstable/src/aof.c).
+- [Valkey](https://valkey.io/) release notes for 8.0, 8.1, and 9.0.

@@ -1,135 +1,73 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" font-family="system-ui, sans-serif" font-size="13">
-  <style>
-    .title { font-size: 16px; font-weight: 700; fill: #111827; }
-    .label { fill: #111827; font-weight: 600; }
-    .muted { fill: #6b7280; font-size: 12px; }
-    .page  { fill: #ffffff; stroke: #1f2937; }
-    .heap  { fill: #d1fae5; stroke: #047857; }
-    .vm    { fill: #fde68a; stroke: #92400e; }
-    .fsm   { fill: #c7d2fe; stroke: #3730a3; }
-    .arrow { stroke: #6b7280; stroke-width: 1.5; fill: none; marker-end: url(#a); }
-    .red   { fill: #b91c1c; font-weight: 700; }
-  </style>
-  <defs>
-    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-      <path d="M0,0 L10,5 L0,10 z" fill="#6b7280"/>
-    </marker>
-  </defs>
-
-  <text x="480" y="28" text-anchor="middle" class="title">Heap file: a table is an array of pages on disk, plus two helper files</text>
-
-  <!-- Path label -->
-  <text x="40" y="68" class="muted">file path: /var/lib/postgresql/16/main/base/16384/16407</text>
-
-  <!-- Main heap column of pages -->
-  <g transform="translate(40, 85)">
-    <text x="0" y="0" class="label">Heap (16407) — table data</text>
-
-    <!-- 7 pages stacked -->
-    <g transform="translate(0, 16)">
-      <rect x="0"   y="0"   width="280" height="50" class="heap"/>
-      <text x="10"  y="20" class="muted">page 0</text>
-      <text x="10"  y="38" class="muted">tuples: Alice, Bob, Carol</text>
-
-      <rect x="0"   y="54"  width="280" height="50" class="heap"/>
-      <text x="10"  y="74" class="muted">page 1</text>
-      <text x="10"  y="92" class="muted">tuples: Dan, Eve, ⚰dead, Fay</text>
-
-      <rect x="0"   y="108" width="280" height="50" class="heap"/>
-      <text x="10"  y="128" class="muted">page 2</text>
-      <text x="10"  y="146" class="muted">tuples: Greg, Hank</text>
-
-      <rect x="0"   y="162" width="280" height="50" class="heap"/>
-      <text x="10"  y="182" class="muted">page 3 — empty / new</text>
-
-      <rect x="0"   y="216" width="280" height="50" class="heap"/>
-      <text x="10"  y="236" class="muted">page 4</text>
-
-      <rect x="0"   y="270" width="280" height="50" class="heap"/>
-      <text x="10"  y="290" class="muted">page 5</text>
-
-      <rect x="0"   y="324" width="280" height="50" class="heap"/>
-      <text x="10"  y="344" class="muted">page 6</text>
-
-      <text x="140" y="395" text-anchor="middle" class="muted">… up to page N (8 KB each)</text>
-    </g>
-  </g>
-
-  <!-- Address arithmetic box -->
-  <g transform="translate(360, 85)">
-    <text x="0" y="0" class="label">Page address arithmetic</text>
-    <rect x="0" y="14" width="220" height="86" rx="6" fill="#f9fafb" stroke="#d1d5db"/>
-    <text x="14" y="36" class="muted">byte_offset = page_no × 8192</text>
-    <text x="14" y="58" class="muted">page 1842 → offset 15,089,664</text>
-    <text x="14" y="80" class="muted">pread(fd, buf, 8192, offset)</text>
-    <text x="14" y="98" class="muted">one syscall per page</text>
-  </g>
-
-  <!-- TID box -->
-  <g transform="translate(360, 200)">
-    <text x="0" y="0" class="label">Tuple ID (ctid)</text>
-    <rect x="0" y="14" width="220" height="86" rx="6" fill="#f9fafb" stroke="#d1d5db"/>
-    <text x="14" y="36" class="muted">ctid = (page_no, slot_no)</text>
-    <text x="14" y="58" class="muted">ex: ('(1842,17)')</text>
-    <text x="14" y="80" class="muted">indexes store ctids</text>
-    <text x="14" y="98" class="muted">→ index hit + heap fetch</text>
-  </g>
-
-  <!-- Why heap not sorted -->
-  <g transform="translate(360, 315)">
-    <text x="0" y="0" class="label">Why "heap" (unsorted)</text>
-    <rect x="0" y="14" width="220" height="120" rx="6" fill="#f9fafb" stroke="#d1d5db"/>
-    <text x="14" y="36" class="muted">• inserts go wherever space</text>
-    <text x="14" y="54" class="muted">  is available (FSM tells you)</text>
-    <text x="14" y="76" class="muted">• sorting would cost O(n) per</text>
-    <text x="14" y="94" class="muted">  insert — too expensive</text>
-    <text x="14" y="116" class="muted">• sorted access = indexes</text>
-    <text x="14" y="134" class="muted" font-style="italic">(InnoDB clusters on PK instead)</text>
-  </g>
-
-  <!-- Side files -->
-  <g transform="translate(620, 85)">
-    <text x="0" y="0" class="label">Visibility Map (16407_vm)</text>
-    <rect x="0" y="14" width="300" height="190" rx="6" class="vm"/>
-    <text x="14" y="36" class="muted">1 bit per heap page:</text>
-    <text x="14" y="54" class="muted">  "all tuples on this page</text>
-    <text x="14" y="72" class="muted">   are visible to all transactions"</text>
-
-    <!-- Bit grid -->
-    <g transform="translate(14, 90)">
-      <rect x="0"   y="0" width="20" height="20" fill="#fff" stroke="#92400e"/>
-      <text x="10"  y="14" text-anchor="middle" class="muted">1</text>
-      <rect x="24"  y="0" width="20" height="20" fill="#fff" stroke="#92400e"/>
-      <text x="34"  y="14" text-anchor="middle" class="muted">0</text>
-      <rect x="48"  y="0" width="20" height="20" fill="#fff" stroke="#92400e"/>
-      <text x="58"  y="14" text-anchor="middle" class="muted">1</text>
-      <rect x="72"  y="0" width="20" height="20" fill="#fff" stroke="#92400e"/>
-      <text x="82"  y="14" text-anchor="middle" class="muted">1</text>
-      <rect x="96"  y="0" width="20" height="20" fill="#fff" stroke="#92400e"/>
-      <text x="106" y="14" text-anchor="middle" class="muted">1</text>
-      <rect x="120" y="0" width="20" height="20" fill="#fff" stroke="#92400e"/>
-      <text x="130" y="14" text-anchor="middle" class="muted">0</text>
-      <rect x="144" y="0" width="20" height="20" fill="#fff" stroke="#92400e"/>
-      <text x="154" y="14" text-anchor="middle" class="muted">1</text>
-    </g>
-    <text x="14" y="138" class="muted">page 1 has a dead tuple → bit = 0</text>
-    <text x="14" y="160" class="muted">enables index-only scans</text>
-    <text x="14" y="178" class="muted">(skip heap fetch when bit = 1)</text>
-  </g>
-
-  <g transform="translate(620, 305)">
-    <text x="0" y="0" class="label">Free Space Map (16407_fsm)</text>
-    <rect x="0" y="14" width="300" height="140" rx="6" class="fsm"/>
-    <text x="14" y="36" class="muted">tree of per-page free-byte counts</text>
-    <text x="14" y="64" class="muted">INSERT needs 50 B → ask FSM</text>
-    <text x="14" y="82" class="muted">FSM: "page 3 has 8000 B free"</text>
-    <text x="14" y="106" class="muted">without FSM, every insert would</text>
-    <text x="14" y="124" class="muted">have to scan the file for space</text>
-  </g>
-
-  <!-- Index arrow into a specific tuple -->
-  <g transform="translate(40, 470)">
-    <text x="0" y="0" class="label">From the outside, the index does:</text>
-    <text x="0" y="22" class="muted">index_fetch(id=42) → ctid (1842, 17) → buffer_pool.get(1842) → slot[17] → tuple bytes</text>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 470" width="1200" height="470" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; fill: #1f2328; white-space: pre; }
+  .t { font-size: 21px; font-weight: 650; }
+  .s { font-size: 14.5px; fill: #59636e; }
+  .h { font-size: 15.5px; font-weight: 650; }
+  .l { font-size: 14px; fill: #59636e; }
+  .lb { font-size: 14px; font-weight: 600; }
+  .k { font-size: 12px; font-weight: 650; fill: #59636e; letter-spacing: 0.6px; }
+  .n { font-size: 13px; font-weight: 700; fill: #ffffff; }
+  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13.5px; fill: #59636e; }
+  .mb { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; font-weight: 650; }
+  .ml { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+  .halo { paint-order: stroke; stroke: #ffffff; stroke-width: 5px; stroke-linejoin: round; }
+</style>
+<defs><marker id="ai" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1f2328"/></marker><marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#0a58b8"/></marker><marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#b42318"/></marker><marker id="af" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#8c959f"/></marker><marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1a7f37"/></marker><marker id="aw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#8250df"/></marker><marker id="an" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#9a6700"/></marker></defs>
+<rect x="0" y="0" width="1200" height="470" rx="0" fill="#ffffff" stroke="none" stroke-width="1.2"/>
+<text class="t" x="32" y="42" text-anchor="start">A table on disk: heap file plus two maps</text>
+<text class="s" x="32" y="66" text-anchor="start">Pages are in insert order, not key order. Byte offset = page number × 8,192.</text>
+<line x1="32" y1="84" x2="1168" y2="84" stroke="#d1d9e0" stroke-width="1"/>
+<rect x="260" y="110" width="140" height="70" rx="6" fill="#dafbe1" stroke="#1a7f37" stroke-width="1.4"/>
+<text class="lb" x="272" y="138" text-anchor="start">page 0</text>
+<text class="ml" x="272" y="162" text-anchor="start">id 42, 7, 913</text>
+<text class="m" x="330.0" y="206" text-anchor="middle">0</text>
+<rect x="260" y="222" width="140" height="36" rx="4" fill="#fff8c5" stroke="#9a6700" stroke-width="1.4"/>
+<text class="mb" x="330.0" y="245" text-anchor="middle">120 B</text>
+<rect x="260" y="274" width="140" height="36" rx="4" fill="#ddf4ff" stroke="#0a58b8" stroke-width="1.4"/>
+<text class="mb" x="330.0" y="297" text-anchor="middle">1  1</text>
+<rect x="412" y="110" width="140" height="70" rx="6" fill="#dafbe1" stroke="#1a7f37" stroke-width="1.4"/>
+<text class="lb" x="424" y="138" text-anchor="start">page 1</text>
+<text class="ml" x="424" y="162" text-anchor="start">id 3, 77, 5</text>
+<text class="m" x="482.0" y="206" text-anchor="middle">8,192</text>
+<rect x="412" y="222" width="140" height="36" rx="4" fill="#fff8c5" stroke="#9a6700" stroke-width="1.4"/>
+<text class="mb" x="482.0" y="245" text-anchor="middle">40 B</text>
+<rect x="412" y="274" width="140" height="36" rx="4" fill="#ddf4ff" stroke="#0a58b8" stroke-width="1.4"/>
+<text class="mb" x="482.0" y="297" text-anchor="middle">1  0</text>
+<rect x="564" y="110" width="140" height="70" rx="6" fill="#dafbe1" stroke="#1a7f37" stroke-width="1.4"/>
+<text class="lb" x="576" y="138" text-anchor="start">page 2</text>
+<text class="ml" x="576" y="162" text-anchor="start">id 12, dead, 64</text>
+<text class="m" x="634.0" y="206" text-anchor="middle">16,384</text>
+<rect x="564" y="222" width="140" height="36" rx="4" fill="#fff8c5" stroke="#9a6700" stroke-width="1.4"/>
+<text class="mb" x="634.0" y="245" text-anchor="middle">3.1 KB</text>
+<rect x="564" y="274" width="140" height="36" rx="4" fill="#ddf4ff" stroke="#0a58b8" stroke-width="1.4"/>
+<text class="mb" x="634.0" y="297" text-anchor="middle">0  0</text>
+<rect x="716" y="110" width="140" height="70" rx="6" fill="#dafbe1" stroke="#1a7f37" stroke-width="1.4"/>
+<text class="lb" x="728" y="138" text-anchor="start">page 3</text>
+<text class="ml" x="728" y="162" text-anchor="start">empty</text>
+<text class="m" x="786.0" y="206" text-anchor="middle">24,576</text>
+<rect x="716" y="222" width="140" height="36" rx="4" fill="#fff8c5" stroke="#9a6700" stroke-width="1.4"/>
+<text class="mb" x="786.0" y="245" text-anchor="middle">8.0 KB</text>
+<rect x="716" y="274" width="140" height="36" rx="4" fill="#ddf4ff" stroke="#0a58b8" stroke-width="1.4"/>
+<text class="mb" x="786.0" y="297" text-anchor="middle">1  1</text>
+<text class="h" x="890" y="152" text-anchor="middle">…</text>
+<rect x="912" y="110" width="140" height="70" rx="6" fill="#dafbe1" stroke="#1a7f37" stroke-width="1.4"/>
+<text class="lb" x="924" y="138" text-anchor="start">page 1842</text>
+<text class="ml" x="924" y="162" text-anchor="start">id 15, 802</text>
+<text class="m" x="982.0" y="206" text-anchor="middle">15,089,664</text>
+<rect x="912" y="222" width="140" height="36" rx="4" fill="#fff8c5" stroke="#9a6700" stroke-width="1.4"/>
+<text class="mb" x="982.0" y="245" text-anchor="middle">200 B</text>
+<rect x="912" y="274" width="140" height="36" rx="4" fill="#ddf4ff" stroke="#0a58b8" stroke-width="1.4"/>
+<text class="mb" x="982.0" y="297" text-anchor="middle">0  0</text>
+<text class="lb" x="32" y="140" text-anchor="start">heap file</text>
+<text class="m" x="32" y="160" text-anchor="start">base/16384/16407</text>
+<text class="lb" x="32" y="206" text-anchor="start">byte offset</text>
+<text class="lb" x="32" y="245" text-anchor="start">free space map</text>
+<text class="lb" x="32" y="290" text-anchor="start">visibility map</text>
+<text class="m" x="32" y="308" text-anchor="start">all-visible, all-frozen</text>
+<line x1="32" y1="336" x2="1168" y2="336" stroke="#8c959f" stroke-width="1"/>
+<text class="l" x="32" y="366" text-anchor="start">INSERT of a 128 B row asks the free space map for a page with room and gets page 2. No file scan.</text>
+<text class="l" x="32" y="394" text-anchor="start">An index-only scan that lands on page 0 skips the heap read: its all-visible bit is 1.</text>
+<text class="l" x="32" y="422" text-anchor="start">Page 2 holds a dead tuple, so its all-visible bit stays 0 until VACUUM removes it.</text>
+<text class="l" x="32" y="450" text-anchor="start">Files over 1 GB are split into segments: 16407, 16407.1, 16407.2, … (131,072 pages each).</text>
 </svg>

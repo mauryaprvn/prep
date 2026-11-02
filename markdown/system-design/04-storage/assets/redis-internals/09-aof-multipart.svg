@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 650" width="1200" height="650" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; fill: #1f2328; white-space: pre; }
+  .t { font-size: 21px; font-weight: 650; }
+  .s { font-size: 14.5px; fill: #59636e; }
+  .h { font-size: 15.5px; font-weight: 650; }
+  .l { font-size: 14px; fill: #59636e; }
+  .lb { font-size: 14px; font-weight: 600; }
+  .k { font-size: 12px; font-weight: 650; fill: #59636e; letter-spacing: 0.6px; }
+  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13.5px; fill: #59636e; }
+  .mb { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; font-weight: 650; }
+  .ml { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+  .ms { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+  .halo { paint-order: stroke; stroke: #ffffff; stroke-width: 5px; stroke-linejoin: round; }
+</style>
+<defs><marker id="ai" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1f2328"/></marker><marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#0a58b8"/></marker><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#b42318"/></marker><marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1a7f37"/></marker><marker id="af" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#8c959f"/></marker><marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#9a6700"/></marker><marker id="ap" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#8250df"/></marker></defs>
+<rect width="1200" height="650" fill="#ffffff"/>
+<text class="t" x="32" y="42" text-anchor="start">AOF files, rewrite, and fsync (Redis 7.0+ multi-part AOF)</text>
+<text class="s" x="32" y="66" text-anchor="start">appendonly yes, appenddirname appendonlydir. The manifest names the files a restart must load, in order.</text>
+<line x1="32" y1="84" x2="1168" y2="84" stroke="#d1d9e0" stroke-width="1"/>
+<text class="k" x="32" y="116" text-anchor="start">BEFORE</text>
+<rect x="32" y="128" width="352" height="302" rx="8" fill="#f6f8fa" stroke="#d1d9e0" stroke-width="1.4"/>
+<text class="mb" x="48" y="152" text-anchor="start">appendonlydir/</text>
+<rect x="48" y="166" width="320" height="44" rx="6" fill="#ffffff" stroke="#8c959f" stroke-width="1.4"/>
+<text class="ms" x="60" y="185" text-anchor="start">manifest</text>
+<text class="l" x="60" y="203" text-anchor="start">base 1, incr 1</text>
+<rect x="48" y="218" width="320" height="44" rx="6" fill="#ffffff" stroke="#8c959f" stroke-width="1.4"/>
+<text class="ms" x="60" y="237" text-anchor="start">appendonly.aof.1.base.rdb</text>
+<text class="l" x="60" y="255" text-anchor="start">snapshot</text>
+<rect x="48" y="270" width="320" height="44" rx="6" fill="#dafbe1" stroke="#1a7f37" stroke-width="1.4"/>
+<text class="ms" x="60" y="289" text-anchor="start">appendonly.aof.1.incr.aof</text>
+<text class="l" x="60" y="307" text-anchor="start">new writes appended</text>
+<text class="k" x="424" y="116" text-anchor="start">DURING BGREWRITEAOF</text>
+<rect x="424" y="128" width="352" height="302" rx="8" fill="#f6f8fa" stroke="#d1d9e0" stroke-width="1.4"/>
+<text class="mb" x="440" y="152" text-anchor="start">appendonlydir/</text>
+<rect x="440" y="166" width="320" height="44" rx="6" fill="#ffffff" stroke="#8c959f" stroke-width="1.4"/>
+<text class="ms" x="452" y="185" text-anchor="start">manifest</text>
+<text class="l" x="452" y="203" text-anchor="start">base 1, incr 1, incr 2</text>
+<rect x="440" y="218" width="320" height="44" rx="6" fill="#ffffff" stroke="#8c959f" stroke-width="1.4"/>
+<text class="ms" x="452" y="237" text-anchor="start">appendonly.aof.1.base.rdb</text>
+<text class="l" x="452" y="255" text-anchor="start">unchanged</text>
+<rect x="440" y="270" width="320" height="44" rx="6" fill="#ffffff" stroke="#8c959f" stroke-width="1.4"/>
+<text class="ms" x="452" y="289" text-anchor="start">appendonly.aof.1.incr.aof</text>
+<text class="l" x="452" y="307" text-anchor="start">closed at fork</text>
+<rect x="440" y="322" width="320" height="44" rx="6" fill="#dafbe1" stroke="#1a7f37" stroke-width="1.4"/>
+<text class="ms" x="452" y="341" text-anchor="start">appendonly.aof.2.incr.aof</text>
+<text class="l" x="452" y="359" text-anchor="start">parent appends here</text>
+<rect x="440" y="374" width="320" height="44" rx="6" fill="#fbefff" stroke="#8250df" stroke-width="1.4"/>
+<text class="ms" x="452" y="393" text-anchor="start">appendonly.aof.2.base.rdb</text>
+<text class="l" x="452" y="411" text-anchor="start">child writes from fork</text>
+<text class="k" x="816" y="116" text-anchor="start">AFTER</text>
+<rect x="816" y="128" width="352" height="302" rx="8" fill="#f6f8fa" stroke="#d1d9e0" stroke-width="1.4"/>
+<text class="mb" x="832" y="152" text-anchor="start">appendonlydir/</text>
+<rect x="832" y="166" width="320" height="44" rx="6" fill="#ffffff" stroke="#8c959f" stroke-width="1.4"/>
+<text class="ms" x="844" y="185" text-anchor="start">manifest</text>
+<text class="l" x="844" y="203" text-anchor="start">base 2, incr 2</text>
+<rect x="832" y="218" width="320" height="44" rx="6" fill="#ffffff" stroke="#8c959f" stroke-width="1.4"/>
+<text class="ms" x="844" y="237" text-anchor="start">appendonly.aof.2.base.rdb</text>
+<text class="l" x="844" y="255" text-anchor="start">snapshot</text>
+<rect x="832" y="270" width="320" height="44" rx="6" fill="#dafbe1" stroke="#1a7f37" stroke-width="1.4"/>
+<text class="ms" x="844" y="289" text-anchor="start">appendonly.aof.2.incr.aof</text>
+<text class="l" x="844" y="307" text-anchor="start">new writes appended</text>
+<rect x="832" y="322" width="320" height="44" rx="6" fill="#f6f8fa" stroke="#d1d9e0" stroke-width="1.4"/>
+<text class="ms" x="844" y="341" text-anchor="start">1.base, 1.incr</text>
+<text class="l" x="844" y="359" text-anchor="start">deleted</text>
+<path d="M384,279 L420,279" fill="none" stroke="#1f2328" stroke-width="1.6" marker-end="url(#ai)"/>
+<path d="M776,279 L812,279" fill="none" stroke="#1f2328" stroke-width="1.6" marker-end="url(#ai)"/>
+<text class="l" x="32" y="458" text-anchor="start">The parent no longer copies new writes into a rewrite buffer. It starts a new incr file at fork, and the manifest switch is one rename.</text>
+<line x1="32" y1="478" x2="1168" y2="478" stroke="#d1d9e0" stroke-width="1"/>
+<text class="k" x="32" y="508" text-anchor="start">FSYNC: WHEN AN APPENDED WRITE REACHES THE DISK</text>
+<rect x="32" y="522" width="1136" height="34" rx="4" fill="#dafbe1" stroke="#1a7f37" stroke-width="1"/>
+<text class="mb" x="46" y="544" text-anchor="start">appendfsync always</text>
+<text class="l" x="300" y="544" text-anchor="start" style="fill:#1f2328">fsync before replies go out, once per loop turn</text>
+<text class="lb" x="780" y="544" text-anchor="start">an acknowledged write is on disk</text>
+<rect x="32" y="562" width="1136" height="34" rx="4" fill="#fff8c5" stroke="#9a6700" stroke-width="1"/>
+<text class="mb" x="46" y="584" text-anchor="start">appendfsync everysec</text>
+<text class="l" x="300" y="584" text-anchor="start" style="fill:#1f2328">background thread fsyncs once a second (default)</text>
+<text class="lb" x="780" y="584" text-anchor="start">lose about 1 s; 2 s if the disk stalls</text>
+<rect x="32" y="602" width="1136" height="34" rx="4" fill="#ffebe9" stroke="#b42318" stroke-width="1"/>
+<text class="mb" x="46" y="624" text-anchor="start">appendfsync no</text>
+<text class="l" x="300" y="624" text-anchor="start" style="fill:#1f2328">the kernel flushes when it decides</text>
+<text class="lb" x="780" y="624" text-anchor="start">lose up to about 30 s on Linux</text>
+</svg>

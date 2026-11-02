@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 740" width="1200" height="740" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; fill: #1f2328; white-space: pre; }
+  .t { font-size: 21px; font-weight: 650; }
+  .s { font-size: 14.5px; fill: #59636e; }
+  .h { font-size: 15.5px; font-weight: 650; }
+  .l { font-size: 14px; fill: #59636e; }
+  .lb { font-size: 14px; font-weight: 600; }
+  .k { font-size: 12px; font-weight: 650; fill: #59636e; letter-spacing: 0.6px; }
+  .n { font-size: 13px; font-weight: 700; fill: #ffffff; }
+  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13.5px; fill: #59636e; }
+  .mb { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; font-weight: 650; }
+  .ml { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13.5px; }
+  .halo { paint-order: stroke; stroke: #ffffff; stroke-width: 5px; stroke-linejoin: round; }
+</style>
+<defs><marker id="ai" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1f2328"/></marker><marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#0a58b8"/></marker><marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#b42318"/></marker><marker id="af" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#8c959f"/></marker><marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1a7f37"/></marker><marker id="an" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#9a6700"/></marker></defs>
+<rect width="1200" height="740" fill="#ffffff"/>
+<text class="t" x="32.0" y="42.0" text-anchor="start">Three base64url segments, and the bytes the signature covers</text>
+<text class="s" x="32.0" y="66.0" text-anchor="start">The segments below are the real encoding of the header and payload on the right.</text>
+<line x1="32.0" y1="84.0" x2="1168.0" y2="84.0" stroke="#d1d9e0" stroke-width="1"/>
+<text class="lb" x="70.0" y="124.0" text-anchor="start" style="fill:#0a58b8">base64url(header)</text>
+<text class="ml" x="70.0" y="148.0" text-anchor="start" style="fill:#0a58b8">eyJhbGciOiJSUzI1NiIsInR5cCI6ImF0K2p3dCIsImtpZCI6IjIwMjYtMD</text>
+<text class="ml" x="70.0" y="168.0" text-anchor="start" style="fill:#0a58b8">Yta2V5LWEifQ</text>
+<text class="lb" x="70.0" y="200.0" text-anchor="start" style="fill:#1a7f37">.  base64url(payload)</text>
+<text class="ml" x="70.0" y="224.0" text-anchor="start" style="fill:#1a7f37">eyJpc3MiOiJodHRwczovL2lkcC5leGFtcGxlLmNvbSIsInN1YiI6InVzZX</text>
+<text class="ml" x="70.0" y="244.0" text-anchor="start" style="fill:#1a7f37">JfOGYzYSIsImF1ZCI6Imh0dHBzOi8vYXBpLmV4YW1wbGUuY29tIiwiY2xp</text>
+<text class="ml" x="70.0" y="264.0" text-anchor="start" style="fill:#1a7f37">ZW50X2lkIjoiYmlsbGluZy13ZWIiLCJpYXQiOjE3OTMyNjA4MDAsImV4cC</text>
+<text class="ml" x="70.0" y="284.0" text-anchor="start" style="fill:#1a7f37">I6MTc5MzI2MTcwMCwianRpIjoiM2YwYzlhMjEiLCJzY29wZSI6Imludm9p</text>
+<text class="ml" x="70.0" y="304.0" text-anchor="start" style="fill:#1a7f37">Y2VzOnJlYWQgaW52b2ljZXM6d3JpdGUifQ</text>
+<text class="lb" x="70.0" y="336.0" text-anchor="start" style="fill:#b42318">.  base64url(signature)</text>
+<text class="ml" x="70.0" y="360.0" text-anchor="start" style="fill:#b42318">QsvKqHd1mYmQ1NIBk5yWz0r9uGJ6xT2sA4...</text>
+<rect x="56.0" y="110.0" width="530.0" height="272.0" rx="6" fill="none" stroke="#d1d9e0" stroke-width="1.2"/>
+<line x1="56.0" y1="320.0" x2="586.0" y2="320.0" stroke="#0a58b8" stroke-width="2"/>
+<text class="h" x="70.0" y="412.0" text-anchor="start" style="fill:#0a58b8">Everything above that line is the signing input</text>
+<text class="ml" x="70.0" y="438.0" text-anchor="start">sign(private key, header_b64 + "." + payload_b64)</text>
+<text class="l" x="70.0" y="464.0" text-anchor="start">Change one byte of either segment and the signature stops verifying.</text>
+<text class="l" x="70.0" y="486.0" text-anchor="start">The signature itself is outside it, which is why it is the third segment.</text>
+<rect x="636.0" y="110.0" width="504.0" height="148.0" rx="6" fill="#ffffff" stroke="#0a58b8" stroke-width="1.4"/>
+<text class="h" x="652.0" y="138.0" text-anchor="start" style="fill:#0a58b8">header</text>
+<text class="ml" x="652.0" y="166.0" text-anchor="start">alg  RS256           how it was signed</text>
+<text class="ml" x="652.0" y="188.0" text-anchor="start">typ  at+jwt          what kind of token this is</text>
+<text class="ml" x="652.0" y="210.0" text-anchor="start">kid  2026-06-key-a   which key, within a trusted set</text>
+<text class="l" x="652.0" y="240.0" text-anchor="start">Every one of those is a hint, not a fact.</text>
+<rect x="636.0" y="278.0" width="504.0" height="230.0" rx="6" fill="#ffffff" stroke="#1a7f37" stroke-width="1.4"/>
+<text class="h" x="652.0" y="306.0" text-anchor="start" style="fill:#1a7f37">payload: the claims</text>
+<text class="ml" x="652.0" y="334.0" text-anchor="start">iss        who signed it</text>
+<text class="ml" x="652.0" y="356.0" text-anchor="start">sub        who it is about</text>
+<text class="ml" x="652.0" y="378.0" text-anchor="start">aud        who may accept it</text>
+<text class="ml" x="652.0" y="400.0" text-anchor="start">client_id  which application asked for it</text>
+<text class="ml" x="652.0" y="422.0" text-anchor="start">iat / exp  issued at, expires at, in UNIX seconds</text>
+<text class="ml" x="652.0" y="444.0" text-anchor="start">jti        a unique id, for replay detection</text>
+<text class="ml" x="652.0" y="466.0" text-anchor="start">scope      what was granted</text>
+<rect x="636.0" y="528.0" width="504.0" height="110.0" rx="6" fill="#fdeceb" stroke="#b42318" stroke-width="1.3"/>
+<text class="h" x="652.0" y="556.0" text-anchor="start" style="fill:#b42318">base64url is encoding, not encryption</text>
+<text class="l" x="652.0" y="582.0" text-anchor="start">Anyone holding the token decodes the middle segment</text>
+<text class="l" x="652.0" y="604.0" text-anchor="start">with one shell command. Nothing in it is secret, and</text>
+<text class="l" x="652.0" y="626.0" text-anchor="start">the signature protects integrity, not confidentiality.</text>
+<rect x="636.0" y="658.0" width="504.0" height="60.0" rx="6" fill="#f6f8fa" stroke="#d1d9e0" stroke-width="1.2"/>
+<text class="ml" x="652.0" y="686.0" text-anchor="start">echo '&lt;payload&gt;' | base64 -d</text>
+<text class="l" x="652.0" y="708.0" text-anchor="start">prints the JSON above, exactly.</text>
+</svg>

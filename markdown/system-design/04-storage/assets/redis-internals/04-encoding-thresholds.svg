@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 650" width="1200" height="650" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; fill: #1f2328; white-space: pre; }
+  .t { font-size: 21px; font-weight: 650; }
+  .s { font-size: 14.5px; fill: #59636e; }
+  .h { font-size: 15.5px; font-weight: 650; }
+  .l { font-size: 14px; fill: #59636e; }
+  .lb { font-size: 14px; font-weight: 600; }
+  .k { font-size: 12px; font-weight: 650; fill: #59636e; letter-spacing: 0.6px; }
+  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13.5px; fill: #59636e; }
+  .mb { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; font-weight: 650; }
+  .ml { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+  .ms { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+  .halo { paint-order: stroke; stroke: #ffffff; stroke-width: 5px; stroke-linejoin: round; }
+</style>
+<defs><marker id="ai" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1f2328"/></marker><marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#0a58b8"/></marker><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#b42318"/></marker><marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1a7f37"/></marker><marker id="af" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#8c959f"/></marker><marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#9a6700"/></marker><marker id="ap" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#8250df"/></marker></defs>
+<rect width="1200" height="650" fill="#ffffff"/>
+<text class="t" x="32" y="42" text-anchor="start">Encoding conversions and their thresholds (Redis 7.2+ defaults)</text>
+<text class="s" x="32" y="66" text-anchor="start">OBJECT ENCODING key shows the current form. The public commands do not change.</text>
+<line x1="32" y1="84" x2="1168" y2="84" stroke="#d1d9e0" stroke-width="1"/>
+<text class="k" x="32" y="116" text-anchor="start">TYPE</text>
+<text class="k" x="170" y="116" text-anchor="start">SMALL: COMPACT</text>
+<text class="k" x="420" y="116" text-anchor="start">CONVERTS WHEN</text>
+<text class="k" x="812" y="116" text-anchor="start">LARGE</text>
+<text class="k" x="1040" y="116" text-anchor="start">BACK ON SHRINK</text>
+<text class="lb" x="32" y="166" text-anchor="start">string</text>
+<rect x="170" y="138" width="220" height="46" rx="8" fill="#dafbe1" stroke="#1a7f37" stroke-width="1.4"/>
+<text class="mb" x="280" y="167" text-anchor="middle">int  /  embstr</text>
+<path d="M394,161 L806,161" fill="none" stroke="#1f2328" stroke-width="1.4" marker-end="url(#ai)"/>
+<text class="l" x="420" y="152" text-anchor="start" style="fill:#1f2328">value is not an integer and &gt; 44 B,</text>
+<text class="ms" x="420" y="182" text-anchor="start" style="fill:#59636e">or APPEND / SETRANGE</text>
+<rect x="812" y="138" width="200" height="46" rx="8" fill="#fff8c5" stroke="#9a6700" stroke-width="1.4"/>
+<text class="mb" x="912" y="167" text-anchor="middle">raw</text>
+<text class="lb" x="1040" y="167" text-anchor="start" style="fill:#59636e">no</text>
+<line x1="32" y1="198" x2="1168" y2="198" stroke="#d1d9e0" stroke-width="1"/>
+<text class="lb" x="32" y="238" text-anchor="start">hash</text>
+<rect x="170" y="210" width="220" height="46" rx="8" fill="#dafbe1" stroke="#1a7f37" stroke-width="1.4"/>
+<text class="mb" x="280" y="239" text-anchor="middle">listpack</text>
+<path d="M394,233 L806,233" fill="none" stroke="#1f2328" stroke-width="1.4" marker-end="url(#ai)"/>
+<text class="l" x="420" y="224" text-anchor="start" style="fill:#1f2328">&gt; 128 fields, or a field or value &gt; 64 B</text>
+<text class="ms" x="420" y="254" text-anchor="start" style="fill:#59636e">hash-max-listpack-entries / -value</text>
+<rect x="812" y="210" width="200" height="46" rx="8" fill="#fff8c5" stroke="#9a6700" stroke-width="1.4"/>
+<text class="mb" x="912" y="239" text-anchor="middle">hashtable</text>
+<text class="lb" x="1040" y="239" text-anchor="start" style="fill:#59636e">no *</text>
+<line x1="32" y1="270" x2="1168" y2="270" stroke="#d1d9e0" stroke-width="1"/>
+<text class="lb" x="32" y="310" text-anchor="start">set (integers)</text>
+<rect x="170" y="282" width="220" height="46" rx="8" fill="#dafbe1" stroke="#1a7f37" stroke-width="1.4"/>
+<text class="mb" x="280" y="311" text-anchor="middle">intset</text>
+<path d="M394,305 L806,305" fill="none" stroke="#1f2328" stroke-width="1.4" marker-end="url(#ai)"/>
+<text class="l" x="420" y="296" text-anchor="start" style="fill:#1f2328">&gt; 512 members</text>
+<text class="ms" x="420" y="326" text-anchor="start" style="fill:#59636e">set-max-intset-entries (a string member: next row)</text>
+<rect x="812" y="282" width="200" height="46" rx="8" fill="#fff8c5" stroke="#9a6700" stroke-width="1.4"/>
+<text class="mb" x="912" y="311" text-anchor="middle">hashtable</text>
+<text class="lb" x="1040" y="311" text-anchor="start" style="fill:#59636e">no *</text>
+<line x1="32" y1="342" x2="1168" y2="342" stroke="#d1d9e0" stroke-width="1"/>
+<text class="lb" x="32" y="382" text-anchor="start">set (strings)</text>
+<rect x="170" y="354" width="220" height="46" rx="8" fill="#dafbe1" stroke="#1a7f37" stroke-width="1.4"/>
+<text class="mb" x="280" y="383" text-anchor="middle">listpack</text>
+<path d="M394,377 L806,377" fill="none" stroke="#1f2328" stroke-width="1.4" marker-end="url(#ai)"/>
+<text class="l" x="420" y="368" text-anchor="start" style="fill:#1f2328">&gt; 128 members, or a member &gt; 64 B</text>
+<text class="ms" x="420" y="398" text-anchor="start" style="fill:#59636e">set-max-listpack-entries / -value</text>
+<rect x="812" y="354" width="200" height="46" rx="8" fill="#fff8c5" stroke="#9a6700" stroke-width="1.4"/>
+<text class="mb" x="912" y="383" text-anchor="middle">hashtable</text>
+<text class="lb" x="1040" y="383" text-anchor="start" style="fill:#59636e">no *</text>
+<line x1="32" y1="414" x2="1168" y2="414" stroke="#d1d9e0" stroke-width="1"/>
+<text class="lb" x="32" y="454" text-anchor="start">sorted set</text>
+<rect x="170" y="426" width="220" height="46" rx="8" fill="#dafbe1" stroke="#1a7f37" stroke-width="1.4"/>
+<text class="mb" x="280" y="455" text-anchor="middle">listpack</text>
+<path d="M394,449 L806,449" fill="none" stroke="#1f2328" stroke-width="1.4" marker-end="url(#ai)"/>
+<text class="l" x="420" y="440" text-anchor="start" style="fill:#1f2328">&gt; 128 members, or a member &gt; 64 B</text>
+<text class="ms" x="420" y="470" text-anchor="start" style="fill:#59636e">zset-max-listpack-entries / -value</text>
+<rect x="812" y="426" width="200" height="46" rx="8" fill="#fff8c5" stroke="#9a6700" stroke-width="1.4"/>
+<text class="mb" x="912" y="455" text-anchor="middle">skiplist + dict</text>
+<text class="lb" x="1040" y="455" text-anchor="start" style="fill:#59636e">no *</text>
+<line x1="32" y1="486" x2="1168" y2="486" stroke="#d1d9e0" stroke-width="1"/>
+<text class="lb" x="32" y="526" text-anchor="start">list</text>
+<rect x="170" y="498" width="220" height="46" rx="8" fill="#dafbe1" stroke="#1a7f37" stroke-width="1.4"/>
+<text class="mb" x="280" y="527" text-anchor="middle">listpack</text>
+<path d="M394,521 L806,521" fill="none" stroke="#1f2328" stroke-width="1.4" marker-end="url(#ai)"/>
+<text class="l" x="420" y="512" text-anchor="start" style="fill:#1f2328">listpack grows past 8 KB</text>
+<text class="ms" x="420" y="542" text-anchor="start" style="fill:#59636e">list-max-listpack-size -2</text>
+<rect x="812" y="498" width="200" height="46" rx="8" fill="#fff8c5" stroke="#9a6700" stroke-width="1.4"/>
+<text class="mb" x="912" y="527" text-anchor="middle">quicklist</text>
+<text class="lb" x="1040" y="527" text-anchor="start" style="fill:#1a7f37">yes, at half</text>
+<line x1="32" y1="558" x2="1168" y2="558" stroke="#d1d9e0" stroke-width="1"/>
+<text class="l" x="32" y="584" text-anchor="start" style="fill:#1f2328">Compact: one contiguous allocation, O(N) scan per lookup, N kept small by the thresholds.</text>
+<text class="l" x="32" y="608" text-anchor="start" style="fill:#1f2328">Large: O(1) or O(log N) lookups, about 3 times more memory per element.</text>
+<text class="l" x="32" y="632" text-anchor="start">* a restart that loads an RDB file rebuilds the compact form if the value fits the thresholds again.</text>
+</svg>

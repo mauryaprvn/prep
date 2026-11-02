@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 740" width="1200" height="740" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; fill: #1f2328; white-space: pre; }
+  .t { font-size: 21px; font-weight: 650; }
+  .s { font-size: 14.5px; fill: #59636e; }
+  .h { font-size: 15.5px; font-weight: 650; }
+  .l { font-size: 14px; fill: #59636e; }
+  .lb { font-size: 14px; font-weight: 600; }
+  .k { font-size: 12px; font-weight: 650; fill: #59636e; letter-spacing: 0.6px; }
+  .n { font-size: 13px; font-weight: 700; fill: #ffffff; }
+  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13.5px; fill: #59636e; }
+  .mb { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; font-weight: 650; }
+  .ml { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13.5px; }
+  .halo { paint-order: stroke; stroke: #ffffff; stroke-width: 5px; stroke-linejoin: round; }
+</style>
+<defs><marker id="ai" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1f2328"/></marker><marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#0a58b8"/></marker><marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#b42318"/></marker><marker id="af" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#8c959f"/></marker><marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1a7f37"/></marker><marker id="an" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#9a6700"/></marker></defs>
+<rect width="1200" height="740" fill="#ffffff"/>
+<text class="t" x="32.0" y="42.0" text-anchor="start">Signing a canonical request, so the secret never travels</text>
+<text class="s" x="32.0" y="66.0" text-anchor="start">The handle from section 3 still travels. The secret becomes the HMAC key, and the signature fits one request.</text>
+<line x1="32.0" y1="84.0" x2="1168.0" y2="84.0" stroke="#d1d9e0" stroke-width="1"/>
+<text class="h" x="300.0" y="128.0" text-anchor="middle">acme backend</text>
+<line x1="300.0" y1="140.0" x2="300.0" y2="420.0" stroke="#d1d9e0" stroke-width="2"/>
+<text class="h" x="900.0" y="128.0" text-anchor="middle">api.example.com</text>
+<line x1="900.0" y1="140.0" x2="900.0" y2="420.0" stroke="#d1d9e0" stroke-width="2"/>
+<rect x="56.0" y="150.0" width="480.0" height="194.0" rx="6" fill="#ffffff" stroke="#0a58b8" stroke-width="1.4"/>
+<text class="h" x="72.0" y="178.0" text-anchor="start" style="fill:#0a58b8">canonical_request, built by the client</text>
+<text class="ml" x="72.0" y="206.0" text-anchor="start">POST</text>
+<text class="ml" x="72.0" y="225.0" text-anchor="start">/v1/invoices</text>
+<text class="ml" x="72.0" y="244.0" text-anchor="start">limit=50&amp;status=open</text>
+<text class="ml" x="72.0" y="263.0" text-anchor="start">host:api.example.com</text>
+<text class="ml" x="72.0" y="282.0" text-anchor="start">x-timestamp:2026-10-29T08:00:00Z</text>
+<text class="ml" x="72.0" y="301.0" text-anchor="start">sha256(body)</text>
+<text class="ml" x="72.0" y="320.0" text-anchor="start">x-nonce:5f2a9c41</text>
+<text class="ml" x="72.0" y="334.0" text-anchor="start" style="fill:#0a58b8">signature = HMAC-SHA256(secret, the seven lines above)</text>
+<line x1="300.0" y1="378.0" x2="900.0" y2="378.0" stroke="#0a58b8" stroke-width="2.0" marker-end="url(#aa)"/>
+<text class="mb halo" x="600.0" y="368.0" text-anchor="middle">Authorization: SIGv1 key_id=ak_live_7M4P2Q9K signature=&lt;hex&gt;</text>
+<text class="l" x="600.0" y="398.0" text-anchor="middle" style="fill:#0a58b8">the secret is not in this request, or in any request</text>
+<rect x="664.0" y="150.0" width="480.0" height="194.0" rx="6" fill="#ffffff" stroke="#0a58b8" stroke-width="1.4"/>
+<text class="h" x="680.0" y="178.0" text-anchor="start" style="fill:#0a58b8">What the server does with it</text>
+<text class="l" x="680.0" y="206.0" text-anchor="start">load the secret for key_id</text>
+<text class="l" x="680.0" y="225.0" text-anchor="start">rebuild the seven lines from the request that arrived</text>
+<text class="l" x="680.0" y="244.0" text-anchor="start">expected = HMAC-SHA256(secret, those lines)</text>
+<text class="l" x="680.0" y="263.0" text-anchor="start">constant-time compare with the presented signature</text>
+<text class="l" x="680.0" y="282.0" text-anchor="start">reject if x-timestamp is outside the skew window</text>
+<text class="l" x="680.0" y="301.0" text-anchor="start">reject if x-nonce is in the recent-nonce store</text>
+<text class="l" x="680.0" y="320.0" text-anchor="start">then the gates and the policy from sections 4 and 5</text>
+<rect x="56.0" y="440.0" width="530.0" height="230.0" rx="6" fill="#ffffff" stroke="#1a7f37" stroke-width="1.4"/>
+<text class="h" x="72.0" y="468.0" text-anchor="start" style="fill:#1a7f37">Inside the signing input, so bound</text>
+<text class="l" x="72.0" y="496.0" text-anchor="start">method, so a GET signature is not a POST</text>
+<text class="l" x="72.0" y="518.0" text-anchor="start">path, so a /balance signature does not reach /transfer</text>
+<text class="l" x="72.0" y="540.0" text-anchor="start">query string, canonicalized the same way on both sides</text>
+<text class="l" x="72.0" y="562.0" text-anchor="start">sha256 of the body, so the body cannot be swapped</text>
+<text class="l" x="72.0" y="584.0" text-anchor="start">host, so a us-region signature does not replay in eu</text>
+<text class="l" x="72.0" y="606.0" text-anchor="start">the chosen header list, named in the signature</text>
+<text class="l" x="72.0" y="628.0" text-anchor="start">timestamp, with a bounded window enforced</text>
+<text class="l" x="72.0" y="650.0" text-anchor="start">nonce, with recent values remembered server-side</text>
+<rect x="620.0" y="440.0" width="540.0" height="230.0" rx="6" fill="#ffffff" stroke="#b42318" stroke-width="1.4"/>
+<text class="h" x="636.0" y="468.0" text-anchor="start" style="fill:#b42318">Outside it, so mutable</text>
+<text class="l" x="636.0" y="496.0" text-anchor="start">any header the list does not cover</text>
+<text class="l" x="636.0" y="518.0" text-anchor="start">key_id, unless it is inside the input too</text>
+<text class="l" x="636.0" y="540.0" text-anchor="start">the timestamp, if the server never checks the window</text>
+<text class="l" x="636.0" y="562.0" text-anchor="start">the nonce, if the server never remembers one</text>
+<text class="l" x="636.0" y="596.0" text-anchor="start">A field outside the input can be changed in transit</text>
+<text class="l" x="636.0" y="618.0" text-anchor="start">while the signature still verifies. Reject requests that</text>
+<text class="l" x="636.0" y="640.0" text-anchor="start">carry security-relevant headers the list omits.</text>
+<rect x="56.0" y="688.0" width="1104.0" height="40.0" rx="6" fill="#fff8e6" stroke="#9a6700" stroke-width="1.2"/>
+<text class="lb" x="608.0" y="714.0" text-anchor="middle" style="fill:#9a6700">The server still holds the same secret, so a database leak still yields the power to forge. Section 9 removes that.</text>
+</svg>

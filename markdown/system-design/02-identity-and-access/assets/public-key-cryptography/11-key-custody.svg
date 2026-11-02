@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 580" width="1200" height="580" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; fill: #1f2328; white-space: pre; }
+  .t { font-size: 21px; font-weight: 650; }
+  .s { font-size: 14.5px; fill: #59636e; }
+  .h { font-size: 15.5px; font-weight: 650; }
+  .l { font-size: 14px; fill: #59636e; }
+  .lb { font-size: 14px; font-weight: 600; }
+  .k { font-size: 12px; font-weight: 650; fill: #59636e; letter-spacing: 0.6px; }
+  .n { font-size: 13px; font-weight: 700; fill: #ffffff; }
+  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13.5px; fill: #59636e; }
+  .mb { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; font-weight: 650; }
+  .ml { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13.5px; }
+  .halo { paint-order: stroke; stroke: #ffffff; stroke-width: 5px; stroke-linejoin: round; }
+</style>
+<defs><marker id="ai" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1f2328"/></marker><marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#0a58b8"/></marker><marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#b42318"/></marker><marker id="af" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#8c959f"/></marker><marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1a7f37"/></marker><marker id="an" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#9a6700"/></marker></defs>
+<rect width="1200" height="580" fill="#ffffff"/>
+<text class="t" x="32.0" y="42.0" text-anchor="start">Where the private key sits, and what a leak costs in each case</text>
+<text class="s" x="32.0" y="66.0" text-anchor="start">Left: the key is a file, and every deploy makes another copy. Right: the key never leaves a boundary; only signatures come out.</text>
+<line x1="32.0" y1="84.0" x2="1168.0" y2="84.0" stroke="#d1d9e0" stroke-width="1"/>
+<rect x="40.0" y="112.0" width="540.0" height="350.0" rx="8" fill="#f6f8fa" stroke="#d1d9e0" stroke-width="1"/>
+<text class="k" x="54.0" y="135.0" text-anchor="start">THE KEY AS A FILE</text>
+<rect x="70.0" y="158.0" width="150.0" height="56.0" rx="6" fill="#fdeceb" stroke="#b42318" stroke-width="1.3"/>
+<text class="mb" x="145.0" y="192.0" text-anchor="middle" style="fill:#b42318">leaf.key</text>
+<rect x="260.0" y="250.0" width="94.0" height="58.0" rx="6" fill="#ffffff" stroke="#b42318" stroke-width="1.2"/>
+<text class="l" x="307.0" y="276.0" text-anchor="middle" style="fill:#b42318">app-1</text>
+<text class="k" x="307.0" y="296.0" text-anchor="middle">holds a copy</text>
+<line x1="222.0" y1="190.0" x2="260.0" y2="270.0" stroke="#b42318" stroke-width="0.9" stroke-dasharray="4 3"/>
+<rect x="362.0" y="250.0" width="94.0" height="58.0" rx="6" fill="#ffffff" stroke="#b42318" stroke-width="1.2"/>
+<text class="l" x="409.0" y="276.0" text-anchor="middle" style="fill:#b42318">app-2</text>
+<text class="k" x="409.0" y="296.0" text-anchor="middle">holds a copy</text>
+<line x1="222.0" y1="190.0" x2="362.0" y2="270.0" stroke="#b42318" stroke-width="0.9" stroke-dasharray="4 3"/>
+<rect x="464.0" y="250.0" width="94.0" height="58.0" rx="6" fill="#ffffff" stroke="#b42318" stroke-width="1.2"/>
+<text class="l" x="511.0" y="276.0" text-anchor="middle" style="fill:#b42318">app-3</text>
+<text class="k" x="511.0" y="296.0" text-anchor="middle">holds a copy</text>
+<line x1="222.0" y1="190.0" x2="464.0" y2="270.0" stroke="#b42318" stroke-width="0.9" stroke-dasharray="4 3"/>
+<rect x="260.0" y="332.0" width="94.0" height="58.0" rx="6" fill="#ffffff" stroke="#b42318" stroke-width="1.2"/>
+<text class="l" x="307.0" y="358.0" text-anchor="middle" style="fill:#b42318">CI runner</text>
+<text class="k" x="307.0" y="378.0" text-anchor="middle">holds a copy</text>
+<line x1="222.0" y1="190.0" x2="260.0" y2="352.0" stroke="#b42318" stroke-width="0.9" stroke-dasharray="4 3"/>
+<rect x="362.0" y="332.0" width="94.0" height="58.0" rx="6" fill="#ffffff" stroke="#b42318" stroke-width="1.2"/>
+<text class="l" x="409.0" y="358.0" text-anchor="middle" style="fill:#b42318">an image</text>
+<text class="k" x="409.0" y="378.0" text-anchor="middle">holds a copy</text>
+<line x1="222.0" y1="190.0" x2="362.0" y2="352.0" stroke="#b42318" stroke-width="0.9" stroke-dasharray="4 3"/>
+<rect x="464.0" y="332.0" width="94.0" height="58.0" rx="6" fill="#ffffff" stroke="#b42318" stroke-width="1.2"/>
+<text class="l" x="511.0" y="358.0" text-anchor="middle" style="fill:#b42318">a ticket</text>
+<text class="k" x="511.0" y="378.0" text-anchor="middle">holds a copy</text>
+<line x1="222.0" y1="190.0" x2="464.0" y2="352.0" stroke="#b42318" stroke-width="0.9" stroke-dasharray="4 3"/>
+<text class="l" x="90.0" y="240.0" text-anchor="start" style="fill:#b42318">copied to make</text>
+<text class="l" x="90.0" y="260.0" text-anchor="start" style="fill:#b42318">deploys easier</text>
+<text class="lb" x="70.0" y="412.0" text-anchor="start" style="fill:#b42318">Blast radius: every holder.</text>
+<text class="lb" x="70.0" y="434.0" text-anchor="start" style="fill:#b42318">Rotation: as slow as the slowest holder.</text>
+<rect x="620.0" y="112.0" width="540.0" height="350.0" rx="8" fill="#f6f8fa" stroke="#d1d9e0" stroke-width="1"/>
+<text class="k" x="634.0" y="135.0" text-anchor="start">THE KEY INSIDE A BOUNDARY</text>
+<rect x="650.0" y="158.0" width="220.0" height="150.0" rx="6" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1.5"/>
+<text class="h" x="760.0" y="188.0" text-anchor="middle">HSM or cloud KMS</text>
+<text class="mb" x="760.0" y="214.0" text-anchor="middle">leaf.key</text>
+<text class="l" x="666.0" y="242.0" text-anchor="start">generated inside,</text>
+<text class="l" x="666.0" y="262.0" text-anchor="start">never exported,</text>
+<text class="l" x="666.0" y="282.0" text-anchor="start">every use logged</text>
+<rect x="910.0" y="158.0" width="220.0" height="70.0" rx="6" fill="#ffffff" stroke="#1a7f37" stroke-width="1.3"/>
+<text class="h" x="1020.0" y="186.0" text-anchor="middle">the server process</text>
+<text class="l" x="1020.0" y="208.0" text-anchor="middle">holds no key material</text>
+<line x1="910.0" y1="180.0" x2="876.0" y2="180.0" stroke="#1a7f37" stroke-width="1.6" marker-end="url(#ao)"/>
+<text class="m halo" x="893.0" y="164.0" text-anchor="middle">sign(digest)</text>
+<line x1="876.0" y1="212.0" x2="910.0" y2="212.0" stroke="#1a7f37" stroke-width="1.6" marker-end="url(#ao)"/>
+<text class="m halo" x="893.0" y="240.0" text-anchor="middle">signature</text>
+<rect x="910.0" y="248.0" width="220.0" height="60.0" rx="6" fill="#ffffff" stroke="#1a7f37" stroke-width="1.3"/>
+<text class="h" x="1020.0" y="274.0" text-anchor="middle">audit log</text>
+<text class="l" x="1020.0" y="294.0" text-anchor="middle">caller, time, digest</text>
+<text class="l" x="650.0" y="350.0" text-anchor="start">Disable the key and every holder of that access stops</text>
+<text class="l" x="650.0" y="370.0" text-anchor="start">signing at once, with one change in one place.</text>
+<text class="lb" x="650.0" y="412.0" text-anchor="start" style="fill:#1a7f37">Blast radius: whoever can call sign, while that access lasts.</text>
+<text class="lb" x="650.0" y="434.0" text-anchor="start" style="fill:#1a7f37">Rotation: change the key, then the verifier inventory.</text>
+<rect x="40.0" y="486.0" width="1120.0" height="72.0" rx="6" fill="#f6f8fa" stroke="#d1d9e0" stroke-width="1"/>
+<text class="lb" x="60.0" y="514.0" text-anchor="start">Every guarantee in this note is conditional on the private key staying private, and that condition is operational, not mathematical.</text>
+<text class="l" x="60.0" y="540.0" text-anchor="start">The question a design has to answer: if this key were stolen today, how would we know, and how fast could every verifier forget it?</text>
+</svg>

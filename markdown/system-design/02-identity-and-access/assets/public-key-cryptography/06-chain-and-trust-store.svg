@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 620" width="1200" height="620" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; fill: #1f2328; white-space: pre; }
+  .t { font-size: 21px; font-weight: 650; }
+  .s { font-size: 14.5px; fill: #59636e; }
+  .h { font-size: 15.5px; font-weight: 650; }
+  .l { font-size: 14px; fill: #59636e; }
+  .lb { font-size: 14px; font-weight: 600; }
+  .k { font-size: 12px; font-weight: 650; fill: #59636e; letter-spacing: 0.6px; }
+  .n { font-size: 13px; font-weight: 700; fill: #ffffff; }
+  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13.5px; fill: #59636e; }
+  .mb { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; font-weight: 650; }
+  .ml { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13.5px; }
+  .halo { paint-order: stroke; stroke: #ffffff; stroke-width: 5px; stroke-linejoin: round; }
+</style>
+<defs><marker id="ai" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1f2328"/></marker><marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#0a58b8"/></marker><marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#b42318"/></marker><marker id="af" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#8c959f"/></marker><marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1a7f37"/></marker><marker id="an" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#9a6700"/></marker></defs>
+<rect width="1200" height="620" fill="#ffffff"/>
+<text class="t" x="32.0" y="42.0" text-anchor="start">The chain the server sends, and the anchor the client already had</text>
+<text class="s" x="32.0" y="66.0" text-anchor="start">Each certificate's issuer field names the next certificate's subject. The walk stops at the trust store.</text>
+<line x1="32.0" y1="84.0" x2="1168.0" y2="84.0" stroke="#d1d9e0" stroke-width="1"/>
+<rect x="40.0" y="118.0" width="520.0" height="118.0" rx="6" fill="#ffffff" stroke="#8c959f" stroke-width="1.5"/>
+<text class="mb" x="60.0" y="148.0" text-anchor="start" style="fill:#8c959f">leaf.crt</text>
+<text class="k" x="540.0" y="148.0" text-anchor="end">FROM SECTION 5</text>
+<text class="m" x="60.0" y="176.0" text-anchor="start">subject  CN = api.example.com</text>
+<text class="m" x="60.0" y="196.0" text-anchor="start">issuer   Example Intermediate CA E1</text>
+<text class="m" x="60.0" y="216.0" text-anchor="start">CA:FALSE</text>
+<rect x="40.0" y="268.0" width="520.0" height="118.0" rx="6" fill="#ffffff" stroke="#0a58b8" stroke-width="1.5"/>
+<text class="mb" x="60.0" y="298.0" text-anchor="start">intermediate.crt</text>
+<text class="k" x="540.0" y="298.0" text-anchor="end">NEW HERE</text>
+<text class="m" x="60.0" y="326.0" text-anchor="start">subject  Example Intermediate CA E1</text>
+<text class="m" x="60.0" y="346.0" text-anchor="start">issuer   Example Root CA R1</text>
+<text class="m" x="60.0" y="366.0" text-anchor="start">CA:TRUE, pathlen:0, keyCertSign</text>
+<rect x="40.0" y="418.0" width="520.0" height="118.0" rx="6" fill="#ffffff" stroke="#0a58b8" stroke-width="1.5"/>
+<text class="mb" x="60.0" y="448.0" text-anchor="start">root.crt</text>
+<text class="k" x="540.0" y="448.0" text-anchor="end">NEW HERE</text>
+<text class="m" x="60.0" y="476.0" text-anchor="start">subject  Example Root CA R1</text>
+<text class="m" x="60.0" y="496.0" text-anchor="start">issuer   Example Root CA R1</text>
+<text class="m" x="60.0" y="516.0" text-anchor="start">CA:TRUE, self-signed</text>
+<line x1="300.0" y1="238.0" x2="300.0" y2="264.0" stroke="#0a58b8" stroke-width="1.8" marker-end="url(#aa)"/>
+<text class="l" x="320.0" y="258.0" text-anchor="start">its issuer field names the subject below</text>
+<line x1="300.0" y1="388.0" x2="300.0" y2="414.0" stroke="#0a58b8" stroke-width="1.8" marker-end="url(#aa)"/>
+<text class="l" x="320.0" y="408.0" text-anchor="start">its issuer field names the subject below</text>
+<rect x="40.0" y="552.0" width="520.0" height="52.0" rx="6" fill="#fff8e6" stroke="#9a6700" stroke-width="1.3"/>
+<text class="lb" x="60.0" y="584.0" text-anchor="start" style="fill:#9a6700">the server sends leaf + intermediate, never the root</text>
+<rect x="730.0" y="112.0" width="430.0" height="196.0" rx="8" fill="#f6f8fa" stroke="#d1d9e0" stroke-width="1"/>
+<text class="k" x="744.0" y="135.0" text-anchor="start">THE TRUST STORE, ON DISK BEFORE THIS CONNECTION</text>
+<rect x="752.0" y="158.0" width="386.0" height="60.0" rx="6" fill="#e7f0fb" stroke="#0a58b8" stroke-width="1.3"/>
+<text class="mb" x="945.0" y="184.0" text-anchor="middle">Example Root CA R1</text>
+<text class="l" x="945.0" y="206.0" text-anchor="middle">public key only; no private key anywhere on the client</text>
+<text class="l" x="752.0" y="250.0" text-anchor="start">Put there by the OS, the browser vendor, or an</text>
+<text class="l" x="752.0" y="270.0" text-anchor="start">administrator. This is the only place trust enters.</text>
+<rect x="730.0" y="330.0" width="430.0" height="274.0" rx="8" fill="#f6f8fa" stroke="#d1d9e0" stroke-width="1"/>
+<text class="k" x="744.0" y="353.0" text-anchor="start">THE WALK, LEAF FIRST</text>
+<circle cx="762.0" cy="388.0" r="11" fill="#8c959f"/>
+<text class="n" x="762.0" y="392.5" text-anchor="middle">0</text>
+<text class="h" x="786.0" y="380.0" text-anchor="start">depth 0</text>
+<text class="l" x="786.0" y="402.0" text-anchor="start">leaf: verify under the intermediate's public key</text>
+<text class="k" x="786.0" y="422.0" text-anchor="start">untrusted, off the wire</text>
+<circle cx="762.0" cy="464.0" r="11" fill="#8c959f"/>
+<text class="n" x="762.0" y="468.5" text-anchor="middle">1</text>
+<text class="h" x="786.0" y="456.0" text-anchor="start">depth 1</text>
+<text class="l" x="786.0" y="478.0" text-anchor="start">intermediate: verify under the root's public key</text>
+<text class="k" x="786.0" y="498.0" text-anchor="start">untrusted, off the wire</text>
+<circle cx="762.0" cy="540.0" r="11" fill="#0a58b8"/>
+<text class="n" x="762.0" y="544.5" text-anchor="middle">2</text>
+<text class="h" x="786.0" y="532.0" text-anchor="start">depth 2</text>
+<text class="l" x="786.0" y="554.0" text-anchor="start">root: already an anchor, stop</text>
+<text class="k" x="786.0" y="574.0" text-anchor="start">trusted, from the store</text>
+</svg>

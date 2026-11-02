@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 640" width="1200" height="640" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; fill: #1f2328; white-space: pre; }
+  .t { font-size: 21px; font-weight: 650; }
+  .s { font-size: 14.5px; fill: #59636e; }
+  .h { font-size: 15.5px; font-weight: 650; }
+  .l { font-size: 14px; fill: #59636e; }
+  .lb { font-size: 14px; font-weight: 600; }
+  .k { font-size: 12px; font-weight: 650; fill: #59636e; letter-spacing: 0.6px; }
+  .n { font-size: 13px; font-weight: 700; fill: #ffffff; }
+  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13.5px; fill: #59636e; }
+  .mb { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; font-weight: 650; }
+  .ml { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13.5px; }
+  .halo { paint-order: stroke; stroke: #ffffff; stroke-width: 5px; stroke-linejoin: round; }
+</style>
+<defs><marker id="ai" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1f2328"/></marker><marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#0a58b8"/></marker><marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#b42318"/></marker><marker id="af" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#8c959f"/></marker><marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1a7f37"/></marker><marker id="an" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#9a6700"/></marker></defs>
+<rect width="1200" height="640" fill="#ffffff"/>
+<text class="t" x="32.0" y="42.0" text-anchor="start">A certificate signing request, and the certificate the CA returns</text>
+<text class="s" x="32.0" y="66.0" text-anchor="start">The subject supplies a name and a public key. The issuer supplies the terms, then signs the whole body.</text>
+<line x1="32.0" y1="84.0" x2="1168.0" y2="84.0" stroke="#d1d9e0" stroke-width="1"/>
+<rect x="40.0" y="118.0" width="286.0" height="322.0" rx="6" fill="#ffffff" stroke="#8c959f" stroke-width="1.4"/>
+<text class="mb" x="56.0" y="146.0" text-anchor="start" style="fill:#8c959f">leaf.csr</text>
+<text class="k" x="56.0" y="168.0" text-anchor="start">what the subject asks for</text>
+<text class="m" x="56.0" y="200.0" text-anchor="start">subject</text>
+<text class="m" x="56.0" y="220.0" text-anchor="start">  CN = api.example.com</text>
+<text class="m" x="56.0" y="240.0" text-anchor="start"></text>
+<text class="m" x="56.0" y="260.0" text-anchor="start">subjectPublicKeyInfo</text>
+<text class="m" x="56.0" y="280.0" text-anchor="start">  EC P-256, 04:2a:1d:...</text>
+<text class="m" x="56.0" y="300.0" text-anchor="start"></text>
+<text class="m" x="56.0" y="320.0" text-anchor="start">requested SAN</text>
+<text class="m" x="56.0" y="340.0" text-anchor="start">  api.example.com</text>
+<text class="m" x="56.0" y="360.0" text-anchor="start">  www.example.com</text>
+<rect x="56.0" y="376.0" width="254.0" height="44.0" rx="6" fill="#f0f2f4" stroke="#8c959f" stroke-width="1.1"/>
+<text class="l" x="183.0" y="403.0" text-anchor="middle">self-signed: I hold this key</text>
+<line x1="326.0" y1="252.0" x2="374.0" y2="252.0" stroke="#0a58b8" stroke-width="1.8" marker-end="url(#aa)"/>
+<rect x="378.0" y="174.0" width="148.0" height="156.0" rx="6" fill="#e7f0fb" stroke="#0a58b8" stroke-width="1.4"/>
+<text class="h" x="452.0" y="202.0" text-anchor="middle">the CA</text>
+<text class="l" x="394.0" y="230.0" text-anchor="start">checks domain</text>
+<text class="l" x="394.0" y="250.0" text-anchor="start">control, then</text>
+<text class="l" x="394.0" y="270.0" text-anchor="start">fills in the</text>
+<text class="l" x="394.0" y="290.0" text-anchor="start">terms it will</text>
+<text class="l" x="394.0" y="310.0" text-anchor="start">vouch for</text>
+<line x1="526.0" y1="252.0" x2="572.0" y2="252.0" stroke="#0a58b8" stroke-width="1.8" marker-end="url(#aa)"/>
+<rect x="576.0" y="118.0" width="384.0" height="380.0" rx="6" fill="#ffffff" stroke="#0a58b8" stroke-width="1.6"/>
+<text class="mb" x="592.0" y="146.0" text-anchor="start">leaf.crt</text>
+<text class="k" x="592.0" y="168.0" text-anchor="start">tbsCertificate: the body that gets signed</text>
+<rect x="586.0" y="178.0" width="364.0" height="232.0" rx="4" fill="#e7f0fb" stroke="#0a58b8" stroke-width="1.0"/>
+<text class="m" x="602.0" y="202.0" text-anchor="start">serialNumber  77:34:95:9d:a0:da:7e:c4:...</text>
+<text class="m" x="602.0" y="226.0" text-anchor="start">issuer        Example Intermediate CA E1</text>
+<text class="m" x="602.0" y="250.0" text-anchor="start">validity      2026-06-18 → 2026-09-16</text>
+<text class="m" x="602.0" y="274.0" text-anchor="start">subject       CN = api.example.com</text>
+<text class="m" x="602.0" y="298.0" text-anchor="start">subjectPKI    EC P-256, 04:2a:1d:...</text>
+<text class="m" x="602.0" y="322.0" text-anchor="start">SAN           api.example.com,</text>
+<text class="m" x="602.0" y="346.0" text-anchor="start">              www.example.com</text>
+<text class="m" x="602.0" y="370.0" text-anchor="start">keyUsage      digitalSignature, critical</text>
+<text class="m" x="602.0" y="394.0" text-anchor="start">basicConstr.  CA:FALSE, critical</text>
+<rect x="586.0" y="424.0" width="364.0" height="58.0" rx="6" fill="#f0f2f4" stroke="#0a58b8" stroke-width="1.2"/>
+<text class="m" x="768.0" y="448.0" text-anchor="middle">signatureValue  84:c6:f8:34:d6:9f:...</text>
+<text class="l" x="768.0" y="470.0" text-anchor="middle">made with the issuer's private key</text>
+<rect x="984.0" y="118.0" width="176.0" height="380.0" rx="8" fill="#f6f8fa" stroke="#d1d9e0" stroke-width="1"/>
+<text class="k" x="998.0" y="141.0" text-anchor="start">WHAT IS SECRET</text>
+<rect x="1000.0" y="158.0" width="144.0" height="104.0" rx="6" fill="#fdeceb" stroke="#b42318" stroke-width="1.3"/>
+<text class="mb" x="1072.0" y="186.0" text-anchor="middle" style="fill:#b42318">leaf.key</text>
+<text class="l" x="1072.0" y="210.0" text-anchor="middle" style="fill:#b42318">never sent,</text>
+<text class="l" x="1072.0" y="230.0" text-anchor="middle" style="fill:#b42318">never inside</text>
+<text class="l" x="1072.0" y="250.0" text-anchor="middle" style="fill:#b42318">the certificate</text>
+<text class="l" x="1000.0" y="294.0" text-anchor="start">Copying leaf.crt</text>
+<text class="l" x="1000.0" y="314.0" text-anchor="start">gets the claim and</text>
+<text class="l" x="1000.0" y="334.0" text-anchor="start">nothing else. The</text>
+<text class="l" x="1000.0" y="354.0" text-anchor="start">handshake still</text>
+<text class="l" x="1000.0" y="374.0" text-anchor="start">wants a signature</text>
+<text class="l" x="1000.0" y="394.0" text-anchor="start">made with leaf.key.</text>
+<rect x="40.0" y="518.0" width="1120.0" height="104.0" rx="6" fill="#f6f8fa" stroke="#d1d9e0" stroke-width="1"/>
+<text class="mb" x="60.0" y="548.0" text-anchor="start">digest = SHA-256(tbsCertificate bytes)</text>
+<text class="mb" x="60.0" y="572.0" text-anchor="start">signatureValue = sign(issuer private key, digest)</text>
+<text class="l" x="60.0" y="602.0" text-anchor="start">Subject name, public key, validity window and issuer name all go through that one digest, so changing any of them breaks the signature.</text>
+</svg>

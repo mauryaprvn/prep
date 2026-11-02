@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 648" width="1200" height="648" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; fill: #1f2328; white-space: pre; }
+  .t { font-size: 21px; font-weight: 650; }
+  .s { font-size: 14.5px; fill: #59636e; }
+  .h { font-size: 15.5px; font-weight: 650; }
+  .l { font-size: 14px; fill: #59636e; }
+  .lb { font-size: 14px; font-weight: 600; }
+  .k { font-size: 12px; font-weight: 650; fill: #59636e; letter-spacing: 0.6px; }
+  .n { font-size: 13px; font-weight: 700; fill: #ffffff; }
+  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13.5px; fill: #59636e; }
+  .mb { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; font-weight: 650; }
+  .ml { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13.5px; }
+  .halo { paint-order: stroke; stroke: #ffffff; stroke-width: 5px; stroke-linejoin: round; }
+</style>
+<defs><marker id="ai" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1f2328"/></marker><marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#0a58b8"/></marker><marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#b42318"/></marker><marker id="af" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#8c959f"/></marker><marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1a7f37"/></marker><marker id="an" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#9a6700"/></marker></defs>
+<rect width="1200" height="648" fill="#ffffff"/>
+<text class="t" x="32.0" y="42.0" text-anchor="start">The same canonical request, signed with a private key</text>
+<text class="s" x="32.0" y="66.0" text-anchor="start">Only the key material changes. Canonicalization, freshness and replay from section 8 are unchanged.</text>
+<line x1="32.0" y1="84.0" x2="1168.0" y2="84.0" stroke="#d1d9e0" stroke-width="1"/>
+<rect x="60.0" y="118.0" width="520.0" height="180.0" rx="6" fill="#f0f2f4" stroke="#8c959f" stroke-width="1.4"/>
+<text class="h" x="76.0" y="146.0" text-anchor="start" style="fill:#8c959f">Section 8: one shared secret, held twice</text>
+<text class="ml" x="76.0" y="176.0" text-anchor="start" style="fill:#8c959f">client:  signature = HMAC(shared_secret, canonical)</text>
+<text class="ml" x="76.0" y="200.0" text-anchor="start" style="fill:#8c959f">server:  expected  = HMAC(shared_secret, canonical)</text>
+<text class="ml" x="76.0" y="224.0" text-anchor="start" style="fill:#8c959f">         constant_time_compare(expected, signature)</text>
+<rect x="76.0" y="250.0" width="488.0" height="34.0" rx="6" fill="#fdeceb" stroke="#b42318" stroke-width="1.2"/>
+<text class="lb" x="320.0" y="273.0" text-anchor="middle" style="fill:#b42318">every verifier is also a forger</text>
+<rect x="620.0" y="118.0" width="540.0" height="180.0" rx="6" fill="#ffffff" stroke="#0a58b8" stroke-width="1.4"/>
+<text class="h" x="636.0" y="146.0" text-anchor="start" style="fill:#0a58b8">New here: a key pair, split across the two</text>
+<text class="ml" x="636.0" y="176.0" text-anchor="start">client:  signature = sign(client_private_key, canonical)</text>
+<text class="ml" x="636.0" y="200.0" text-anchor="start">server:  key = registered_public_key[key_id]</text>
+<text class="ml" x="636.0" y="224.0" text-anchor="start">         verify(key, canonical, signature)</text>
+<rect x="636.0" y="250.0" width="508.0" height="34.0" rx="6" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1.2"/>
+<text class="lb" x="890.0" y="273.0" text-anchor="middle" style="fill:#1a7f37">the server can check callers and cannot create them</text>
+<rect x="60.0" y="328.0" width="1100.0" height="164.0" rx="6" fill="#f6f8fa" stroke="#d1d9e0" stroke-width="1.2"/>
+<text class="h" x="76.0" y="356.0" text-anchor="start">What moves, and what it costs</text>
+<text class="lb" x="90.0" y="384.0" text-anchor="start">server holds</text>
+<text class="l" x="310.0" y="384.0" text-anchor="start" style="fill:#8c959f">the same shared secret</text>
+<text class="l" x="640.0" y="384.0" text-anchor="start" style="fill:#0a58b8">only a public key, which needs no protection at rest</text>
+<text class="lb" x="90.0" y="406.0" text-anchor="start">a server breach gives</text>
+<text class="l" x="310.0" y="406.0" text-anchor="start" style="fill:#8c959f">signing power for that key</text>
+<text class="l" x="640.0" y="406.0" text-anchor="start" style="fill:#0a58b8">the list of callers, and no way to act as one</text>
+<text class="lb" x="90.0" y="428.0" text-anchor="start">key custody</text>
+<text class="l" x="310.0" y="428.0" text-anchor="start" style="fill:#8c959f">the server is a key holder too</text>
+<text class="l" x="640.0" y="428.0" text-anchor="start" style="fill:#0a58b8">the customer's private key never leaves their HSM or KMS</text>
+<text class="lb" x="90.0" y="450.0" text-anchor="start">onboarding</text>
+<text class="l" x="310.0" y="450.0" text-anchor="start" style="fill:#8c959f">"save this secret now or never"</text>
+<text class="l" x="640.0" y="450.0" text-anchor="start" style="fill:#0a58b8">"generate a pair locally, send us the public half"</text>
+<text class="lb" x="90.0" y="472.0" text-anchor="start">rotation</text>
+<text class="l" x="310.0" y="472.0" text-anchor="start" style="fill:#8c959f">reissue the secret, redeliver it</text>
+<text class="l" x="640.0" y="472.0" text-anchor="start" style="fill:#0a58b8">register the new public key, then disable the old one</text>
+<rect x="60.0" y="516.0" width="1100.0" height="66.0" rx="6" fill="#fff8e6" stroke="#9a6700" stroke-width="1.3"/>
+<text class="h" x="76.0" y="544.0" text-anchor="start" style="fill:#9a6700">The same shape appears under four other names</text>
+<text class="l" x="76.0" y="568.0" text-anchor="start">An mTLS client certificate, private_key_jwt client authentication, a provider-signed webhook, and a DPoP proof are all this figure's right half.</text>
+<line x1="76.0" y1="614.0" x2="110.0" y2="614.0" stroke="#8c959f" stroke-width="2.5"/>
+<text class="l" x="120.0" y="619.0" text-anchor="start">section 8</text>
+<line x1="194.8" y1="614.0" x2="228.8" y2="614.0" stroke="#0a58b8" stroke-width="2.5"/>
+<text class="l" x="238.8" y="619.0" text-anchor="start">new here</text>
+</svg>

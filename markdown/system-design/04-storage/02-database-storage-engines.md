@@ -1,849 +1,597 @@
 # Database Storage Engines
 
-## 1. The 38 Bytes
+## 1. The prompt
 
-Your application sends 38 bytes down a socket:
+> "Design the storage layer of a single-node relational database. A `users` table holds 1 billion rows of about 100 bytes. Point reads by `id` must take under 1 ms, range scans on `id` must work, the table takes 10,000 writes per second, and a power cut must not lose a committed write."
 
-```sql
-SELECT * FROM users WHERE id = 42;
-```
+This note builds the answer in seven versions. Each version fixes what broke in the one before it. This is where it ends:
 
-Roughly 200 microseconds later, a row comes back. In that 200 µs the database split itself in half and one half answered a question the other half asked.
+![A storage engine under one SQL query](./assets/database-storage-engines/01-engine-overview.svg)
 
-The asking half is the **query engine**: it reads the bytes off the socket, parses them into a tree, resolves `users` to a real table, picks an access path (probably an index scan on the primary key), and finally calls something that looks like this:
+The query engine (parser, planner, executor) decides which rows it wants. It reaches the storage engine through a few access-method calls:
 
-```
-tuple = access_method.fetch_by_tid(users_pkey, key=42)
-```
-
-That single call crosses into the other half — the **storage engine** — and everything after it is a story about disks, pages, caches, and logs. The query engine asks *what rows do I want?* The storage engine answers *here are those bytes, fast and durable.*
-
-The seam between them is small and stable. Four calls do most of the work:
-
-```
+```text
 open_scan(index, range)
-fetch_by_tid(table, tid)
-insert_tuple(table, bytes)
-update_tuple(table, tid, bytes)
+fetch(table, tid)
+insert(table, tuple)
+update(table, tid, tuple)
 ```
 
-Above that seam lives parsing, planning, optimization, type checking — a separate discipline with its own books. Below it lives this article: the data structures that make those four calls fast, the durability tricks that make them survive a power loss, and the tradeoffs that decide whether your database is good at writes or good at reads (it almost never gets to be both).
+Try these before you read. Each one is answered in the version named after it.
 
-The next move is to look at *why* the storage engine's job is hard. The answer is one number.
+1. Why is a table stored as fixed-size pages instead of one row after another? (v0)
+2. How many disk reads does it take to find one row among 1 billion, and why is the answer not 30? (v1, v2)
+3. A commit returns before the changed page is on disk. Why is that safe? (v3)
+4. The power fails halfway through a page write. What does restart do? (v4)
+5. A 2-hour report runs while users update rows. Why does a PostgreSQL table grow, and where does MySQL put the same growth? (v5)
+6. When does an LSM tree beat a B+tree, and what does it pay for that? (v6)
 
----
+## 2. v0: Fixed-size pages and a heap file
 
-## 2. The 1000× Cliff
+![Latency of one random read, by tier](./assets/database-storage-engines/02-latency-tiers.svg)
 
-If you remember one number from this article, remember this: **DRAM is about 100 nanoseconds. An SSD is about 100 microseconds.** A factor of a thousand. Six orders of magnitude separate the CPU register from cloud object storage.
-
-![Storage hierarchy and latency](./assets/database-storage-engines/02-storage-hierarchy.svg)
-
-| Tier | Latency | What it costs you, relative to DRAM |
+| Tier | Latency | Relative to DRAM |
 |---|---|---|
-| L1 cache | 1 ns | a tenth of a DRAM read |
+| L1 cache | 1 ns | 0.01 |
 | DRAM | 100 ns | 1 |
-| NVMe SSD (random) | 100 µs | 1,000 |
-| HDD (random) | 5–10 ms | 50,000–100,000 |
-| Cloud object store | 50–100 ms | 500,000–1,000,000 |
+| NVMe SSD, random 4 KB read | 50–100 µs | ~1,000 |
+| HDD, random read | 5–10 ms | 50,000–100,000 |
+| Object store GET (S3) | 10–100 ms | 100,000–1,000,000 |
 
-Every storage-engine design choice is downstream of that cliff. Three consequences follow, and they shape the rest of this article.
+Three consequences:
 
-**Buffer-pool misses dominate latency.** Once a query falls off the DRAM ledge it spends ~100 µs touching the disk — far more than the few microseconds spent parsing, planning, and walking the index combined. The engine's first job is therefore not "be clever," it is *touch the disk as rarely as possible.*
+- A read that misses memory costs about 1,000 DRAM reads. The engine keeps hot pages in its own cache (v2) so that most reads never reach the disk.
+- Sequential I/O is much cheaper than random I/O. An HDD reads ~200 MB/s sequentially but only ~150 random 4 KB reads per second (0.6 MB/s). An NVMe drive reads 3–7 GB/s sequentially; at queue depth 1 it does about 10,000 random 4 KB reads per second (~40 MB/s), and it needs dozens of reads in flight to get near its sequential rate. The WAL (v3) and the LSM tree (v6) both turn random writes into sequential ones.
+- The unit of I/O is a block, not a byte. The OS and the drive move 4 KB blocks, and the database moves its own fixed-size pages on top of them: 8 KB in PostgreSQL, SQL Server and Oracle (default), 16 KB in InnoDB. Reading one byte costs a whole page, so pages are packed full.
 
-**Sequential I/O crushes random I/O.** A modern NVMe sustains several GB/s sequentially but caps near 1 GB/s on 4 KB random reads. On a spinning disk the gap is 100×. Designs that turn random writes into sequential writes win — that one sentence is the entire intuition behind LSM trees, a few beats from now.
+A fixed page size turns a file into an array: page `n` starts at byte `n × page_size`. Finding a page is one multiplication, and a free page from a delete can hold any later row.
 
-**The unit of I/O is the page, not the byte.** The OS reads in 4 KB blocks. The database stacks its own 8 KB or 16 KB pages on top. Touching one byte costs the same as touching the whole page, so every page had better be packed dense.
+### The slotted page
 
-That third consequence is the bridge. If the page is the unit, the engine had better have a precise idea of what a page *looks like* — what goes in the header, what goes in the body, and how a single row finds a home inside it.
+![PostgreSQL heap page: 8,192 bytes](./assets/database-storage-engines/03-slotted-page.svg)
 
----
-
-## 3. The Page — One 8 KB Slab
-
-Pull up one page of one table. In PostgreSQL it's 8,192 bytes. In InnoDB, 16,384. In SQL Server, 8,192. The number varies; the shape does not.
-
-Why is the size fixed? Because the file becomes an array. Page `n` lives at byte offset `n × PAGE_SIZE`. Mapping a logical page number to a disk offset is one multiplication — and that arithmetic is the bedrock of every storage engine on this list.
-
-Open the page. PostgreSQL, Oracle, and SQL Server all use the same internal layout, called a **slotted page**:
-
-![Slotted page layout](./assets/database-storage-engines/03-slotted-page.svg)
-
-| Region | Direction | What it holds |
+| Region | Size | Holds |
 |---|---|---|
-| Page header | Top, fixed 24 B | LSN (for recovery), checksum, free-space pointers, flags |
-| Slot array | Grows down ↓ | One entry per tuple: `(offset, length, flags)` |
-| Free space | The squeeze | Whatever's left between slot array and tuples |
-| Tuple data | Grows up ↑ | Variable-length rows packed from the bottom |
-| Special area | Bottom | Per-access-method footer (e.g., B-Tree leaf sibling pointers) |
+| Page header | 24 B | LSN of the last WAL record applied (v3), checksum, `pd_lower`, `pd_upper` |
+| Line pointer array | 4 B per row, grows down | Offset, length and flag bits of each tuple |
+| Free space | the rest | Gap between `pd_lower` and `pd_upper` |
+| Tuples | grow up from the end | 23 B tuple header (`xmin`, `xmax`, `t_ctid`, flags, null bitmap) plus column data |
+| Special space | 0 B on heap pages | Per-index data on index pages, for example B+tree sibling links |
 
-The slot array and the tuple data grow toward each other. The free-space pointer in the header tells the inserter how much room is left. When they meet, the page is full and a new one is allocated.
+An insert takes a line pointer from the top of the free space and the tuple bytes from the bottom. The page is full when `pd_lower` meets `pd_upper`.
 
-The clever bit is the indirection: a row's address is not `(file_offset, length)` — it's `(page_no, slot_no)`, a **Tuple ID** (or `ctid` in PostgreSQL). When a row inside the page moves (because some other row shrank, say), the slot array entry updates its offset but the `ctid` stays the same, so no index has to be rewritten.
+The address of a row is a tuple ID (TID, `ctid` in PostgreSQL): `(page number, slot number)`, 6 bytes. An index stores the TID, not the byte offset. When the engine compacts a page, tuple bytes move and their line pointers get new offsets, but slot numbers stay, so no index entry changes.
 
-So far we have one page. A table is millions of them — and they aren't sorted. How do we find anything?
-
----
-
-## 4. The Heap File — A Table Is An Array Of Pages
-
-In PostgreSQL, a table on the file system is one big file (split across 1 GB segments if huge). Inside that file: pages, indexed 0, 1, 2, …, packed end to end. No sorting. Tuples land wherever there's room — hence the name *heap*.
-
-![Heap file layout](./assets/database-storage-engines/04-heap-file.svg)
-
-```
-/var/lib/postgresql/16/main/base/16384/16407
-  ├─ page 0  ┐
-  ├─ page 1  │   each page is 8 KB
-  ├─ page 2  │   the file IS the table
-  ├─ page 3  │   row N lives somewhere — we don't know where yet
-  …          │
-  └─ page N  ┘
+```text
+row size on disk  ≈ 100 B data + 24 B tuple header (23, aligned) + 4 B line pointer = 128 B
+rows per page     ≈ (8,192 − 24) / 128 ≈ 63
+1 B rows          ≈ 16 M pages ≈ 130 GB
 ```
 
-Two side files keep this honest:
+> [!NOTE]
+> SQL Server uses the same idea with the directions swapped: rows grow from the header, the slot array grows back from the end. InnoDB keeps the records of a page in a linked list in key order, with a small page directory of slots that each point to a group of 4 to 8 records.
 
-- **Free-Space Map (`16407_fsm`).** A tree of summaries: "page 1842 has 423 bytes free, page 1843 is full, page 1844 has 1.1 KB." The inserter consults the FSM to find a page with room — without it, every `INSERT` would scan the whole table.
-- **Visibility Map (`16407_vm`).** One bit per page: "every tuple on this page is visible to every transaction alive right now." Lets index-only scans skip the heap entirely.
+### The heap file
 
-The insert algorithm becomes a tight loop:
+![A table on disk: heap file plus two maps](./assets/database-storage-engines/04-heap-file.svg)
 
-```
-1. ask the FSM for a page with enough free space
-2. read that page into the buffer pool
-3. find a dead slot, or grow the slot array
-4. write the tuple bytes into the free area
-5. update the slot array; update the page header
-6. mark the page dirty; emit a WAL record
-7. (later) flush the dirty page to disk
-```
+In PostgreSQL a table is one file of pages under `base/<database oid>/<relfilenode>`, split into 1 GB segment files. Rows go wherever there is room, so the file is in insert order, not key order. That unordered file is called a heap.
 
-Step 6 is a promise we'll cash in two beats. For now: the table can store rows. But to *find* a row by primary key without scanning every page, we need an index.
+Two small side files keep the heap usable:
 
----
+- The free space map (`_fsm`) stores the free bytes of each page in 32-byte steps, in a tree, so an insert finds a page with room without reading the table.
+- The visibility map (`_vm`) stores two bits per page. All-visible means every tuple on the page is visible to every transaction, so an index-only scan can skip the heap read. All-frozen means VACUUM can skip the page during freezing (v5).
 
-## 5. The Journey Ahead
-
-Two concrete things on the table now — a page, and a file of them. Before we descend further, here's the path the rest of the article walks. If a stop is already familiar, skip ahead.
-
-```
-   you are here ─┐
-                 ▼
-  page → heap → INDEX problem → B+Tree → split → write wall
-                                                     │
-                                                     ▼
-                                            WAL + buffer pool
-                                                     │
-              ┌──────────────────────────────────────┘
-              ▼
-         LSM bet → memtable → SSTable → bloom → compaction
-                                                     │
-                                                     ▼
-                                          THREE NUMBERS (amplification)
-                                                     │
-                                                     ▼
-                              INSERT path        SELECT path
-                                                     │
-                                                     ▼
-                                 MVCC: PG / InnoDB / LSM tombstones
-                                                     │
-                                                     ▼
-                                      ARIES recovery + group commit
-                                                     │
-                                                     ▼
-                              Real engines  →  Decision framework
-                                                     │
-                                                     ▼
-                                          Interview drills
+```text
+insert(row):
+  1. ask the free space map for a page with enough room
+  2. load that page into the buffer pool (v2), pin and latch it
+  3. reuse a free line pointer or add one; copy the tuple bytes into the free space
+  4. update pd_lower and pd_upper, mark the page dirty
+  5. append a WAL record (v3); the page reaches the data file later
 ```
 
-The arc fits in one sentence: *the first half teaches the data structures, the middle wires them into the path of a query, the last quarter turns the picture into engineering choices.* Onward to the index problem.
+> [!CAUTION]
+> Breaks when: a query asks for `id = 42`. The heap is in insert order, so finding one row means reading all 130 GB: about 45 s at 3 GB/s.
 
----
+## 3. v1: A B+tree index on the key
 
-## 6. The Index Problem — What "Find Row 42" Really Costs
+![B+tree search for id = 42](./assets/database-storage-engines/05-btree-search.svg)
 
-The job is small to describe and large to implement: given a key, return a TID in `O(log n)` time, on disk. *On disk* is the constraint that breaks every textbook answer.
+A B+tree differs from a plain B-tree in two ways. Inner nodes hold only separator keys and child pointers, and every key with its value (a TID, or the row itself in InnoDB) lives in a leaf. Leaves link to their neighbours, so a range scan finds its first key once and then reads leaves left to right.
 
-Walk the naive options:
+```text
+search(tree, key):
+    node = tree.root
+    while node is inner:
+        i = number of separators in node that are ≤ key
+        node = node.child[i]            # one page read
+    return binary_search(node.keys, key)
+```
 
-| Structure | Lookup | Range scan | Insert | The catch |
+### Fanout and tree height
+
+The index must map a key to a TID in a few page reads and keep keys in order for range scans.
+
+| Structure | Lookup | Range scan | Insert | Limit |
 |---|---|---|---|---|
-| Unsorted array | O(n) | O(n) | O(1) | Lookups linear |
-| Sorted array | O(log n) | O(log n + k) | O(n) | Insert rewrites the array |
-| Hash table | O(1) | **none** | O(1) | No `ORDER BY`, no `>=`, no prefix |
-| In-memory BST | O(log n) | O(log n + k) | O(log n) | `log₂(10⁹) ≈ 30` page reads — every step a cache miss |
-| **B+Tree** | **O(log_B n)** | **O(log_B n + k)** | **O(log_B n)** | Wins, and we'll see why |
+| Unsorted array | O(n) | O(n) | O(1) | Every lookup is a full scan |
+| Sorted array | O(log n) | O(log n + k) | O(n) | An insert shifts half the file |
+| Hash table | O(1) | none | O(1) | No `ORDER BY`, no `>`, no prefix match |
+| Binary search tree | O(log₂ n) | O(log₂ n + k) | O(log₂ n) | One key per node: 30 page reads for 10⁹ keys |
+| B+tree | O(log_F n) | O(log_F n + k) | O(log_F n) | F = keys per page, in the hundreds |
 
-The trap is the BST row. In RAM, `log₂(10⁹) ≈ 30` hops is fine — 30 nanoseconds. On disk, each hop is a different page, so 30 random reads = 30 × 100 µs = **3 milliseconds per lookup.** Times millions of queries per second, and the index has destroyed the database.
+On disk the cost is pages read, not comparisons. A binary search tree with 1 billion keys is 30 levels deep, and if each node is its own page that is 30 random reads × 100 µs = 3 ms per lookup. A B+tree puts hundreds of keys in each page, so each page read narrows the search by a factor of hundreds.
 
-The fix is the central insight of every disk-based index: **on disk, the cost is the number of pages touched, not the number of comparisons.** Pack hundreds of keys into one page, and you descend past hundreds of keys per disk read. That is the B-Tree's whole idea.
+```text
+PostgreSQL index entry for a bigint key ≈ 8 B header (TID + flags) + 8 B key + 4 B line pointer = 20 B
+fanout F ≈ 8,168 / 20 ≈ 400
+height    = ⌈log_F(N)⌉
+```
 
----
-
-## 7. The B-Tree's Bet — Fanout Collapses Tree Height
-
-Suppose every internal node holds 200 entries (a realistic fanout for 8 KB pages and 8-byte keys). The height of a tree with `N` leaves becomes `log₂₀₀(N)`. Run the numbers:
-
-| Rows | BST height (log₂) | B-Tree height (log₂₀₀) |
+| Rows | Binary tree height (log₂) | B+tree height, F = 400 |
 |---|---|---|
 | 1,000 | 10 | 2 |
 | 1,000,000 | 20 | 3 |
 | 1,000,000,000 | 30 | 4 |
 | 1,000,000,000,000 | 40 | 5 |
 
-A billion-row B-Tree is four pages deep. The top two levels are tiny — root is one page, second level ~200 pages, totaling under 2 MB — so they almost always live in the buffer pool. **You do one or two real disk reads to find any row.**
+For 1 billion rows, counted from the bottom:
 
-That single fact is why B-Trees rule transactional databases. Hash tables match the constant-time lookup but lose range scans. Sorted arrays match range scans but lose inserts. The B-Tree is the structure where every operation stays cheap *because the tree is short.*
-
-Now we look at how the tree actually finds, inserts, and survives splits.
-
----
-
-## 8. Search — Three Reads, Done
-
-A B+Tree differs from a plain B-Tree in two ways that matter:
-
-- **All values live in the leaves.** Internal nodes are pure routers — separator keys and child pointers, nothing else.
-- **Leaves are linked horizontally.** A range scan is "find the start leaf, then walk the sibling chain."
-
-Here's the picture for fanout 4 (in practice, 100–500):
-
-![B+Tree structure and search](./assets/database-storage-engines/05-btree-search.svg)
-
-Search code is six lines:
-
-```
-search(tree, key):
-    node = tree.root
-    while node is internal:
-        i = binary_search(node.keys, key)   # find first separator > target
-        node = node.children[i]
-    return binary_search(node.keys, key)    # leaf: exact match
+```text
+leaves     1e9 / 400   = 2.5 M pages   = 20 GB
+level 2    2.5 M / 400 = 6,250 pages   = 50 MB
+level 3    6,250 / 400 = 16 pages
+root                     1 page
 ```
 
-Each step is one page read. With height 4 and the top two levels cached, the cost is **one or two real I/Os.** A hot key — one the buffer pool has touched recently — costs *zero* disk reads; the whole traversal stays in memory.
+All levels above the leaves fit in 50 MB of memory.
 
-Inserts are harder, because a leaf can run out of room.
+### Insert and split
 
----
+![Leaf split on INSERT 37 (four keys per leaf)](./assets/database-storage-engines/06-btree-split.svg)
 
-## 9. The Split — How A B+Tree Grows Without Falling Over
+Most inserts find the leaf and add the entry. When the leaf is full:
 
-Most inserts are easy: find the right leaf, write the entry, done. The interesting case is the full leaf.
-
-![B+Tree split on insert](./assets/database-storage-engines/06-btree-split.svg)
-
-```
-1. allocate a new leaf page R
-2. move the upper half of L's entries into R
-3. wire siblings:  L.next = R,  R.next = L.old_next
-4. promote R's smallest key K up to the parent as a separator
-5. if the parent is now full, split it too — recurse upward
-6. if the root splits, create a new root with two children
-   — and only here does the tree gain a level
+```text
+1. allocate a new leaf R and move the upper half of the entries into it
+2. link the leaves: L.next = R, R.next = L's old next
+3. insert R's first key into the parent as a new separator
+4. if the parent is full, split it the same way; repeat up the tree
+5. if the root splits, make a new root with two children
 ```
 
-Two invariants protect the tree's shape:
+The tree gains a level only at step 5, so every leaf stays at the same depth. Every node except the root stays at least half full, which keeps the height at most `log_(F/2) N`.
 
-- **Every leaf sits at the same depth.** The tree only grows at the root.
-- **Every node except the root is at least half full.** This bounds the height to `log_(B/2) N` and prevents pathological under-fill.
+Fill depends on the key order. Random keys leave pages about 69% full on average (ln 2), so the index takes ~1.45× the space of its entries. Increasing keys always land in the rightmost leaf, and PostgreSQL and InnoDB split that leaf unevenly so the left page stays nearly full (90% in PostgreSQL, set by the index `fillfactor`).
 
-Delete is the mirror operation: if a node falls below half-full, either borrow from a sibling or merge with one (and demote the parent's separator). Real engines often skip the merge — they let leaves get sparse and rely on a background reorg (`VACUUM FULL`, `OPTIMIZE TABLE`) rather than rebalancing on every delete. The cost of rebalancing on the hot path exceeds the cost of a slightly wider tree.
+On delete, engines differ. InnoDB merges a page with a neighbour when it drops below `MERGE_THRESHOLD` (50% by default). PostgreSQL never merges; VACUUM removes a page only once it is empty, and `REINDEX` rebuilds a sparse index.
 
-The tree handles random inserts gracefully. But the *I/O pattern* of random inserts is another story — and it nearly killed B-Trees in the disk era.
+### Heap plus index, or a clustered index
 
----
-
-## 10. The Write Wall — Why Random B-Tree Inserts Hurt
-
-Imagine a `users(email)` index. Emails are essentially random strings. Every insert lands on a different leaf. With 100 million rows the leaf level alone is hundreds of GB — far larger than any reasonable buffer pool:
-
-```
-INSERT (alice@…)  → leaf page 84,239   ← random read, then random write
-INSERT (zoe@…)    → leaf page 1,002    ← random read, then random write
-INSERT (bob@…)    → leaf page 73,651   ← random read, then random write
-…
-```
-
-At 10,000 inserts/sec, that's 10,000 random page reads/sec *plus* 10,000 random page writes/sec — past the IOPS budget of any single SSD. The B-Tree's elegance for reads becomes a liability for writes.
-
-There are three rescues, and together they are the second great trick in disk-based databases — *separate the durable write from the data write.*
-
----
-
-## 11. The WAL — Durability Without The I/O Cost
-
-The fix is to stop writing the modified data page synchronously. Instead, write a tiny **log record** describing the change to an append-only file, fsync *that*, and acknowledge the client. The actual data page gets flushed later, in batches, off the critical path.
-
-```
-  client INSERT
-       │
-       ▼
-  [buffer pool]  modify the leaf page in memory; mark it dirty
-       │
-       ▼
-  [WAL]          append "INSERT leaf p=842 slot=17 bytes=..." to the log
-       │         fsync()                              ← the ONLY sync I/O
-       ▼
-  acknowledge to client
-       │
-       ────  later, in the background  ────
-       │
-       ▼
-  [data files]   flush dirty leaf p=842 back to the heap/index
-```
-
-Why this works:
-
-- **Sequential writes are 100× faster than random writes.** The WAL is one file, written end to end. The dirty data pages can wait.
-- **Durability is preserved.** Once the WAL fsync returns, the change survives a crash — on recovery, the engine replays WAL records into the data files.
-- **Group commit amortizes fsync.** Many concurrent transactions share one fsync, so throughput scales with batch size while latency stays roughly flat.
-
-The WAL is the spine of every relational engine and every LSM. It is the single most important data structure in this article — every other choice bends around it.
-
-But the WAL only solves the *write* side. For reads, the engine needs to keep hot pages out of the disk read path entirely. That's the buffer pool.
-
----
-
-## 12. The Buffer Pool — Caching The Tree's Top
-
-The buffer pool is the database's own in-process cache of pages, sized in gigabytes and tuned with one knob (`shared_buffers` in PG, `innodb_buffer_pool_size` in MySQL). It sits between the access method and the OS:
-
-```
-page = buffer_pool.get(page_no)
-if page is None:
-    evict a clean page (or write back a dirty one)
-    page = pread(fd, 8192, page_no × 8192)
-    buffer_pool.put(page_no, page)
-pin(page)        # prevent eviction while in use
-latch(page)      # short-term mutex for read/write
-```
-
-Two protocols layer on top: **pinning** prevents eviction while a query holds the page; **latching** synchronizes concurrent access (latches are not transactional locks — they're held for nanoseconds, not seconds).
-
-Replacement is some flavor of clock-LRU. The hot top of the B+Tree stays resident forever, which is why traversals do most of their work in memory — root and level-2 are always cached, level-3 usually is, only the leaf might miss.
-
-The mirror of the read cache is the **dirty-page write-back path:** pages modified in the buffer pool but not yet on disk. They're flushed when (a) the buffer pool needs to evict one, (b) the background writer rotates through, or (c) a **checkpoint** forces all dirty pages older than a given LSN so the WAL can be truncated.
-
-Buffer pool amortizes reads. WAL amortizes writes. fsync is the only thing on the client's critical path. That's the entire B-Tree write story — without these three, B-Trees would be unusable on disk.
-
-But what if we never wrote a random page at all?
-
----
-
-## 13. The LSM Bet — What If Writes Were ONLY Sequential?
-
-A B-Tree does random page writes; the WAL hides the latency. An LSM tree asks a different question: *what if we just… didn't?*
-
-A **Log-Structured Merge-tree** splits a logical sorted index across several layers:
-
-![LSM tree levels and flow](./assets/database-storage-engines/07-lsm-levels.svg)
-
-- **Memtable** — an in-memory sorted structure (skip list or red-black tree). All writes land here first.
-- **WAL** — same idea as the B-Tree's. Every memtable write is also appended to a log so a crash doesn't lose it.
-- **SSTables** — when the memtable fills, it's frozen and written *whole* to disk as a single sorted file. Once written, it never changes again.
-- **Levels (L0, L1, L2, …)** — SSTables accumulate at L0, then are merged into larger files at L1, then L2. Each level is typically 10× the size of the previous.
-- **Compaction** — background workers merge overlapping SSTables, dropping duplicates and applying tombstones.
-
-The write path becomes almost embarrassingly simple:
-
-```
-INSERT(k, v)
-    1. append (k, v) to the WAL              ← sequential
-    2. insert (k, v) into the memtable       ← in-memory only
-    3. ack to client
-
-later, when the memtable hits its threshold:
-    4. seal it, allocate a new one
-    5. write the sealed memtable as a sorted SSTable   ← sequential
-    6. retire the old WAL segment
-```
-
-Three properties fall out:
-
-1. **Every disk write is sequential.** WAL appends, memtable flushes, compaction reads and writes — all sequential or near-sequential.
-2. **Writes never overwrite.** SSTables are immutable. Updates are new entries that shadow old ones; deletes are *tombstones*.
-3. **Reads must merge multiple files.** A key may live in the memtable, in any L0 SSTable, and in one SSTable per level below.
-
-The first two properties are what make LSMs sustain millions of writes per second. The third is what makes reads work — and the question now is how a read avoids touching every SSTable in the path.
-
----
-
-## 14. SSTables — Sorted, Indexed, And (Crucially) Immutable
-
-An **SSTable** is the on-disk image of a flushed memtable. It's a single file with a precise structure:
-
-![SSTable file layout](./assets/database-storage-engines/08-sstable-layout.svg)
-
-| Section | What's in it |
-|---|---|
-| Data blocks | Sorted, compressed runs of `(key, value)` entries. Typically 4–32 KB each. |
-| Index block | One entry per data block: `last_key_in_block → block_offset`. Loaded into memory when the SSTable is opened. |
-| Bloom filter | A bit-array-with-k-hashes: "is key K possibly in this file?" |
-| Metadata | Min/max key, entry count, codec, sequence numbers. |
-| Footer | Fixed-size pointer to the index and metadata. Read first to locate everything else. |
-
-Reading a key from one SSTable is a tight algorithm:
-
-```
-1. open the file; read the footer
-2. footer points to index + metadata
-3. consult the bloom filter → "definitely not here" → stop
-4. binary search the in-memory index → find the one block that could contain K
-5. read that single data block from disk
-6. binary search inside the block → return K's value (or "not found")
-```
-
-**One disk read per SSTable, gated by an in-memory bloom check.** That's the trick. With a bloom filter false-positive rate of 1%, a key truly absent from an SSTable costs zero disk reads 99% of the time.
-
-Immutability buys more than just a clean compaction story. It buys:
-
-- **Lock-free reads.** Compaction writes new files; readers either see the old set or the new set, never a half-written one.
-- **Trivial compression.** Sorted, deduplicated runs compress to 20–40% of memtable size.
-- **Replication as "ship the file."** Cassandra streams SSTables verbatim to new replicas.
-
-The bloom filter is the piece doing the real magic. It deserves its own beat.
-
----
-
-## 15. The Bloom Filter — Probably Not, Definitely Yes
-
-A bloom filter is a bit array `B` of `m` bits plus `k` hash functions. To add a key, set `B[h₁(k)] = B[h₂(k)] = … = B[h_k(k)] = 1`. To check membership, AND the same `k` bits — if any is `0`, the key is *definitely not* in the set. If all are `1`, the key is *probably* in the set.
-
-```
-add(k):       for i in 1..k:  B[h_i(k)] = 1
-contains(k):  for i in 1..k:  if B[h_i(k)] == 0: return NO
-              return MAYBE
-```
-
-The asymmetry is the whole feature: **no false negatives.** `NO` is final, `MAYBE` is checked against disk. The false-positive rate is tunable — 10 bits per key gives ~1%, 16 bits per key gives ~0.05%. For a 1 GB SSTable holding ~10 M keys, a 10-bit-per-key bloom is ~12 MB; trivial to keep in memory.
-
-The arithmetic that explains why LSMs are practical:
-
-```
-point read for a missing key across 10 SSTables
-  with bloom filters at 1% false-positive rate
-  = 10 × 0.01 = 0.1 expected disk reads
-```
-
-LSM read amplification with bloom filters is close to constant in practice. Without them, every point lookup would touch every SSTable in the path — and the LSM would be a non-starter.
-
-The next operational reality: those SSTables can't accumulate forever. Something has to merge them.
-
----
-
-## 16. Compaction — The Operational Reality Of LSMs
-
-Compaction is what keeps an LSM from drowning in its own files. It's the LSM equivalent of a B-Tree's vacuum: merge overlapping SSTables, drop obsolete versions, apply tombstones, keep read amplification bounded.
-
-The strategy you pick is the single biggest performance lever an LSM has.
-
-![Leveled compaction](./assets/database-storage-engines/09-leveled-compaction.svg)
-
-**Leveled compaction** (RocksDB / LevelDB default).
-- L0 is special: SSTables overlap in key range (one per memtable flush). Capped at ~4 files; beyond that, writes stall.
-- L1...Ln: SSTables within a level have *disjoint* key ranges. Total size of L(i+1) is 10× L(i).
-- Compaction picks one SSTable at L(i), merges it with all overlapping SSTables at L(i+1), and writes new files into L(i+1).
-
-**Tiered compaction** (Cassandra default, RocksDB "universal").
-- Each tier accumulates several SSTables of similar size.
-- When enough small SSTables exist at a tier, they're merged into one big SSTable at the next tier.
-
-The two strategies trade the same three amplification metrics differently:
-
-| Metric | Leveled | Tiered |
+| | PostgreSQL | InnoDB |
 |---|---|---|
-| Read amplification | Low (~1 per level, bloom-shielded) | High (many files per tier, more bloom checks) |
-| Write amplification | High (~10× per key as it descends levels) | Low (~log_T(N) rewrites per key) |
-| Space amplification | ~1.1× | Up to ~2× (temporary duplicates) |
+| Table storage | Heap file; every index is separate | The table is a B+tree on the primary key (clustered index); leaves hold whole rows |
+| Index leaf stores | TID | Secondary index: the primary key value |
+| Lookup by primary key | Index walk, then one heap page | One tree walk |
+| Lookup by secondary key | Index walk, then one heap page | Secondary walk, then a primary key walk |
+| Range scan by primary key | Heap pages in insert order, so possibly one per row | Rows already in key order in the leaves |
+| Index-only scan | Allowed when the visibility map says the page is all-visible | Allowed when the index covers every column |
 
-**Use leveled when reads are hot and you can afford to spend write CPU.** **Use tiered when writes are the bottleneck and read latency can wait.**
+> [!WARNING]
+> In InnoDB a random primary key (UUIDv4) inserts into a random leaf of the clustered index, splits pages all over the tree, and leaves them about 69% full. Use an increasing key (`BIGINT AUTO_INCREMENT`, UUIDv7) for the clustered index, and keep the primary key short because every secondary index stores a copy of it.
 
-The operational hazard is the same in both: compaction competes with foreground I/O for disk bandwidth. A misconfigured compaction falls behind, L0 file count grows, reads stall, writes stall — and "L0 → L1 compaction lagging" becomes the canonical Cassandra/RocksDB on-call symptom.
+> [!CAUTION]
+> Breaks when: every lookup still reads 4 index pages and 1 heap page from disk, 5 × 100 µs = 0.5 ms, even though the top three index levels are the same 50 MB for every query.
 
-With both engine families on the table, we can compare them numerically.
+## 4. v2: A buffer pool
 
----
+![Buffer pool: a fixed array of page frames](./assets/database-storage-engines/07-buffer-pool.svg)
 
-## 17. Three Numbers — The B-Tree vs LSM Tradeoff, Quantified
+The buffer pool is the engine's own cache of pages: a fixed array of page-sized frames plus a hash table from page ID to frame. It is set by one knob, `shared_buffers` in PostgreSQL and `innodb_buffer_pool_size` in InnoDB.
 
-Every storage-engine choice boils down to three ratios:
+```text
+get_page(page_id):
+    frame = page_table.get(page_id)
+    if frame is none:                                  # miss
+        frame = pick_victim()                          # clock sweep or LRU
+        if frame.dirty:
+            flush WAL up to frame.page_lsn             # v3 rule
+            write frame to its data file
+        pread(file, frame.bytes, 8192, page_no × 8192)
+        page_table.put(page_id, frame)
+    frame.pin_count += 1                               # cannot be evicted while > 0
+    return frame                                       # caller latches before reading bytes
+```
 
-| Metric | Asks | B+Tree | LSM (leveled) | LSM (tiered) |
+| Term | Meaning | Held for |
+|---|---|---|
+| Pin | A query is using this frame; do not evict it | The duration of the access |
+| Latch | Short read/write mutex on the page bytes | Microseconds |
+| Lock | Transaction-level lock on a row or table | Until commit |
+| Dirty | Changed in memory, not yet written to the data file | Until write-back |
+
+Replacement policies resist one large scan wiping out the hot pages:
+
+- PostgreSQL uses clock sweep. Each frame has a usage count (at most 5) that every access raises. The hand skips pinned frames, decrements the count of each frame it passes, and reuses the first frame it finds at 0. Large sequential scans use a small ring of frames instead of the whole pool.
+- InnoDB uses an LRU list split into a young part and an old part (the old part is 3/8 of the list). New pages enter at the head of the old part and move to the young part only if they are read again more than 1 s later, so one table scan does not evict the hot set.
+
+Sizing differs because PostgreSQL reads through the OS page cache and InnoDB usually bypasses it with `O_DIRECT`:
+
+| Engine | Typical size | Rest of RAM |
+|---|---|---|
+| PostgreSQL `shared_buffers` | ~25% of RAM | OS page cache acts as a second cache level |
+| InnoDB buffer pool | 50–80% of RAM on a dedicated server | Connections, sort buffers, OS |
+
+For the prompt (130 GB heap, 20 GB index, 64 GB RAM), the 50 MB of inner index pages and the hot rows stay in memory:
+
+```text
+hot key      all pages cached                     ~10–30 µs
+cold key     inner levels cached; leaf + heap miss  2 × 100 µs ≈ 200 µs
+```
+
+Dirty pages leave the pool in three ways: the pool evicts one, the background writer writes some ahead of time, or a checkpoint (v3) writes all of them.
+
+> [!CAUTION]
+> Breaks when: a changed page exists only in memory and the power fails. Writing every changed page at commit time instead costs a random 8 KB write per page per commit, and a crash in the middle of an 8 KB write leaves a torn page: part new bytes, part old.
+
+## 5. v3: A write-ahead log and group commit
+
+![Commit path: one WAL fsync for three transactions](./assets/database-storage-engines/08-wal-group-commit.svg)
+
+The write-ahead log (WAL) is an append-only file of change records. Each record has a log sequence number (LSN), its byte position in the log. A change updates the page in the buffer pool, appends a WAL record, and stamps the record's LSN in the page header. Two rules make this durable:
+
+> [!IMPORTANT]
+> 1. Write-ahead: a data page may be written to disk only after the WAL is durable up to that page's LSN.
+> 2. Commit: a commit returns only after its commit record is durable (`fsync`).
+
+The commit pays one sequential `fsync` instead of random writes of every page it touched. The data pages reach their files later, and one page write can carry many changes.
+
+```text
+commit latency floor = one WAL fsync
+  enterprise NVMe with power-loss protection     ~20–100 µs
+  cloud block volume (EBS, Persistent Disk)      ~0.5–2 ms
+  drive that must flush a volatile write cache   ~1–10 ms
+```
+
+Group commit makes one `fsync` cover every commit record already in the WAL buffer. With 1 ms per `fsync`, commits that wait for their own flush top out at 1,000 per second. The prompt asks for 10,000 writes per second, so at least 10 commits must share each flush. PostgreSQL does this on its own, because one flush covers all records up to the flushed LSN; `commit_delay` makes it wait a few microseconds for more commits to join. MySQL also groups binlog and redo log flushes.
+
+### Settings that trade durability for latency
+
+| Setting | Behaviour | Loses on crash |
+|---|---|---|
+| PostgreSQL `synchronous_commit = on` (default) | Commit waits for the WAL flush | Nothing committed |
+| PostgreSQL `synchronous_commit = off` | Commit returns before the flush | Up to 3 × `wal_writer_delay` (600 ms by default); no corruption |
+| PostgreSQL `fsync = off` | No flushes at all | Anything, including a corrupt cluster |
+| InnoDB `innodb_flush_log_at_trx_commit = 1` (default) | Write and flush the redo log at each commit | Nothing committed |
+| InnoDB `innodb_flush_log_at_trx_commit = 2` | Write to the OS at commit, flush about once per second | ~1 s on an OS crash or power loss; nothing if only `mysqld` crashes |
+| InnoDB `innodb_flush_log_at_trx_commit = 0` | Write and flush about once per second | ~1 s even if only `mysqld` crashes |
+| MySQL `sync_binlog = 1` | Flush the binlog at each commit | Needed with the redo setting `1` so replicas agree with the primary |
+
+### Torn pages
+
+A page is 8 or 16 KB, but the drive guarantees atomic writes of only 512 B or 4 KB. Redo cannot repair a page that is half old and half new, so each engine keeps a whole copy:
+
+- PostgreSQL `full_page_writes = on` (default): the first change to a page after each checkpoint logs the entire page image in the WAL. Recovery restores that image and then applies later records.
+- InnoDB doublewrite buffer: pages are written to a doublewrite area and flushed there first, then written in place. After a crash, a torn page is restored from its doublewrite copy.
+
+### Checkpoints
+
+A checkpoint writes every dirty page to its data file, then records a redo point in the WAL. Recovery starts from the latest redo point, and WAL before it can be recycled or archived.
+
+| PostgreSQL setting | Default | Effect |
+|---|---|---|
+| `checkpoint_timeout` | 5 min | Longer: fewer full-page images and less write I/O, slower recovery |
+| `max_wal_size` | 1 GB | A checkpoint also starts when this much WAL accumulates |
+| `checkpoint_completion_target` | 0.9 | Spreads the page writes over 90% of the interval to avoid I/O spikes |
+
+The same WAL stream feeds replicas and point-in-time recovery; see [Replication](../05-scaling-data/01-replication.md).
+
+> [!WARNING]
+> On Linux, a failed `fsync` could mark the dirty pages clean and let the next `fsync` report success, so the lost write went unnoticed. Since the 2019 minor releases, PostgreSQL treats a failed data-file `fsync` as fatal (PANIC) and recovers from the WAL instead of retrying.
+
+> [!CAUTION]
+> Breaks when: the power fails. The data files now hold some pages written after the last checkpoint and miss others, and some written pages contain changes from transactions that never committed.
+
+## 6. v4: Crash recovery
+
+![Restart after a crash: three passes over the WAL](./assets/database-storage-engines/09-crash-recovery.svg)
+
+Two choices from v2 and v3 decide what recovery must do:
+
+| Policy | Meaning | Recovery needs |
+|---|---|---|
+| Steal | A dirty page holding uncommitted changes may be written to disk (to free a frame) | Undo |
+| No-force | A commit does not write its pages to disk | Redo |
+
+Almost every engine uses steal and no-force, because the alternatives tie buffer pool size to transaction size or make each commit write every page it touched. ARIES (Mohan et al., [ACM TODS 1992](https://dl.acm.org/doi/10.1145/128765.128770)) is the recovery algorithm built for that pair:
+
+```text
+1. Analysis   read the WAL forward from the last checkpoint's redo point;
+              rebuild the list of in-flight transactions and dirty pages
+2. Redo       re-apply every record whose LSN is newer than the page's LSN,
+              including records of transactions that will be rolled back
+3. Undo       roll back each in-flight transaction, newest record first,
+              writing a compensation log record (CLR) for each step
+```
+
+- Redo is idempotent: the LSN in each page header says which records the page already has.
+- A CLR records that a step was undone. A crash during undo does not repeat that step on the next restart.
+- Restart time grows with the WAL written since the redo point. `checkpoint_timeout` and `max_wal_size` set that bound.
+
+InnoDB, SQL Server and DB2 follow ARIES. InnoDB applies the redo log, opens for connections, and rolls back unfinished transactions from the undo log in the background.
+
+> [!IMPORTANT]
+> PostgreSQL recovery is redo only. An update writes a new tuple instead of changing the old one (v5), so an uncommitted transaction leaves tuples whose `xmin` is never marked committed in the commit log (`pg_xact`). Readers treat them as invisible, and VACUUM removes them later.
+
+> [!CAUTION]
+> Breaks when: a 2-hour report reads rows that users keep updating. With only locks, the report's read locks block every update to the rows it has read, and an update's write lock blocks every reader of that row.
+
+## 7. v5: Multiple row versions (MVCC)
+
+![Where old row versions live: PostgreSQL vs InnoDB](./assets/database-storage-engines/10-mvcc-postgres-vs-innodb.svg)
+
+Multi-version concurrency control keeps old versions of a row until no running transaction needs them. A reader uses a snapshot, the set of transactions that had committed when the snapshot was taken, and sees the newest version written by one of them. A writer adds a new version instead of waiting for readers. Readers do not block writers and writers do not block readers; two writers on the same row still wait for each other's row lock.
+
+Below is where each engine stores versions and what cleanup costs. The visibility rule and isolation anomalies are in [Transaction Isolation and MVCC](../06-consistency/01-transaction-isolation-and-mvcc.md).
+
+### PostgreSQL: versions in the heap
+
+Every tuple header carries:
+
+| Field | Meaning |
+|---|---|
+| `xmin` | ID of the transaction that created this version |
+| `xmax` | ID of the transaction that deleted or replaced it; 0 if none |
+| `t_ctid` | TID of the next newer version, or its own TID if it is the newest |
+
+`UPDATE users SET email = 'c@x' WHERE id = 42` by transaction 150:
+
+```text
+1. take the row lock on the current version (slot 2)
+2. write a new tuple: xmin = 150, xmax = 0             → slot 3
+3. set slot 2: xmax = 150, t_ctid = (12, 3)
+4. add an entry pointing at slot 3 to every index, unless the update is HOT
+```
+
+A heap-only tuple (HOT) update skips step 4. It applies when no indexed column changed and the new version fits on the same page. The index keeps pointing at the first slot of the chain, and a reader follows `t_ctid` within the page. A table `fillfactor` below 100 leaves room on each page for HOT updates.
+
+Dead versions stay until cleanup:
+
+- Page pruning removes dead HOT versions whenever a later access finds the page short of space. It needs no VACUUM.
+- VACUUM removes dead tuples that no snapshot can see, removes their index entries, frees their line pointers, and updates the free space map and the visibility map.
+- Freezing: transaction IDs are 32 bits and compared modulo 2³², so only about 2 billion transactions can be ordered at once. VACUUM marks old tuples frozen (visible to all). Autovacuum starts an anti-wraparound VACUUM when a table's oldest unfrozen ID is 200 million transactions old (`autovacuum_freeze_max_age`). If freezing still falls behind, PostgreSQL refuses new transaction IDs until a VACUUM finishes.
+
+The oldest running snapshot sets the cleanup horizon. One transaction left open for hours keeps every version written since it began, so tables and indexes grow, and scans read pages full of dead tuples.
+
+### InnoDB: newest version in place, older ones in undo
+
+Each clustered index record carries `DB_TRX_ID` (6 B, the last transaction to change it) and `DB_ROLL_PTR` (7 B, a pointer to the undo record holding the previous version). An update writes the old values into an undo log record, then changes the row in place (or deletes and reinserts it within the page if it no longer fits). A reader whose read view is older than `DB_TRX_ID` follows `DB_ROLL_PTR` and applies undo records until it reaches a version it may see.
+
+Secondary indexes hold no version information. An update to an indexed column delete-marks the old entry and inserts a new one; a reader that finds an entry checks the clustered record to decide whether it is visible. The purge thread removes undo records and delete-marked entries once no read view needs them.
+
+| | PostgreSQL | InnoDB |
+|---|---|---|
+| Update writes | A new tuple; new index entries unless HOT | Row in place plus an undo record |
+| Old versions live in | The heap, next to live rows | Undo logs in undo tablespaces |
+| Reader reaches an old version by | Following index entries and `t_ctid` | Applying undo records backwards from the current row |
+| Cleanup | Page pruning, VACUUM, freezing | Purge threads |
+| Long-running transaction causes | Heap and index bloat; dead tuples scanned | Undo growth (history list length); old-snapshot reads apply long undo chains |
+| Rollback | Nothing to undo: the tuples become invisible | Apply undo records to the rows |
+| Watch | `n_dead_tup`, oldest `backend_xmin`, `age(datfrozenxid)` | `History list length` in `SHOW ENGINE INNODB STATUS` |
+
+> [!CAUTION]
+> Breaks when: the workload is mostly inserts and updates on random keys into an index far larger than memory. Each insert reads one random leaf and later writes the whole 8 KB page back for a ~100 B change, and a non-HOT PostgreSQL update also adds an entry to every index.
+
+## 8. v6: A log-structured merge tree (LSM)
+
+![LSM tree: writes go to memory, then to immutable sorted files](./assets/database-storage-engines/11-lsm-write-and-read.svg)
+
+An LSM tree never updates a page in place. Writes go to a sorted structure in memory, full memory buffers are written out as sorted immutable files, and background compaction merges files into larger ones level by level. The first design is from O'Neil et al., 1996; LevelDB, RocksDB, Cassandra, ScyllaDB, HBase and Pebble (CockroachDB) use it. [LSM Trees](03-lsm-trees.md) covers the parts in depth: memtable, SSTable layout, compaction strategies, tombstones and the MANIFEST.
+
+```text
+put(k, v):
+    append (seq, k, v) to the WAL        # sequential; fsync with group commit
+    insert into the memtable             # in-memory skip list
+    ack
+
+when the memtable reaches write_buffer_size (64 MB in RocksDB):
+    freeze it, start a new one
+    write the frozen one as one sorted file in L0     # sequential
+    delete the WAL segment it covered
+
+compaction (background):
+    merge overlapping files into the next level, keep the newest version
+    of each key, drop deleted and overwritten entries when it is safe
+```
+
+| Level | Key ranges of its files | Size (RocksDB defaults) |
+|---|---|---|
+| L0 | Overlap; one file per flush | Compaction starts at 4 files |
+| L1 | Disjoint | 256 MB (`max_bytes_for_level_base`) |
+| L2, L3, … | Disjoint | 10× the level above |
+
+A point read checks the memtable, the frozen memtable, every L0 file newest first, and then the one file per level whose key range covers the key. The first entry found for the key wins. Each file has a bloom filter in memory that answers "definitely absent" or "maybe present", so most files are ruled out without a disk read:
+
+```text
+false-positive rate   p ≈ (1 − e^(−k·n/m))^k,  best k = (m/n) · ln 2
+10 bits per key       p ≈ 0.8%   (k = 7)
+16 bits per key       p ≈ 0.05%  (k = 11)
+missing key, 10 files at 1%  → 0.1 disk reads expected
+```
+
+Range scans get no help from bloom filters: they merge one iterator per level plus one per L0 file. More on the filter itself is in [Bloom Filters](../09-specialized-structures/01-bloom-filters.md).
+
+### Updates, deletes and snapshots
+
+An update is a newer write of the same key. A delete writes a tombstone, a marker that hides older values of the key. Every write gets a sequence number (56 bits in RocksDB). A snapshot is a sequence number, and a read with a snapshot ignores entries newer than it. That is the LSM form of MVCC: there is no VACUUM, and compaction drops an old version or tombstone once no snapshot needs it and no older copy of the key remains in a lower level. RocksDB's `DeleteRange` writes one range tombstone instead of one tombstone per key.
+
+### Where the cost goes
+
+![Bytes written for one 100-byte insert with a random key](./assets/database-storage-engines/12-random-insert-cost.svg)
+
+| Measure | B+tree, in-place pages | LSM, leveled | LSM, tiered |
+|---|---|---|---|
+| Write amplification (bytes written per byte changed) | Page size / bytes changed per page between write-backs: a few × for increasing keys, up to ~80× (8 KB / 100 B) for random keys; plus WAL and full-page images | ~10–30× | Lower than leveled |
+| Kind of write I/O | Random page writes | Sequential | Sequential |
+| Disk reads per point read | 1–2 (inner levels cached) | ~1 with bloom filters | Several: more files per level |
+| Range scan | Follow the leaf chain | Merge one iterator per level | Merge many files |
+| Space amplification | ~1.3–1.5× (pages ~70% full after random inserts) | ~1.1× | ~2× or more; a full compaction needs free space equal to the data |
+
+The LSM tree takes random-key writes as sequential I/O and keeps compressed files dense. It pays with compaction I/O in the background, more work per read, and stalls when compaction falls behind. RocksDB slows writes at 20 L0 files and stops them at 36.
+
+> [!NOTE]
+> Facebook moved its main MySQL user database from InnoDB to MyRocks (MySQL on RocksDB) to cut storage space and bytes written to flash ([VLDB 2020](https://www.vldb.org/pvldb/vol13/p3217-matsunobu.pdf)).
+
+### Choosing an engine
+
+| Workload | Engine shape | Examples |
+|---|---|---|
+| OLTP: point reads, small updates, joins | B+tree with WAL and MVCC | PostgreSQL, MySQL/InnoDB, SQL Server, Oracle |
+| Write-heavy events, logs, metrics, time series | LSM | Cassandra, ScyllaDB, RocksDB, HBase |
+| Distributed SQL with strong consistency | Raft or Paxos per key range, LSM per replica | CockroachDB (Pebble), TiDB (TiKV on RocksDB), YugabyteDB (DocDB on RocksDB), Spanner |
+| Analytical scans and aggregates | Columnar files, merged in the background | ClickHouse (MergeTree), DuckDB, BigQuery, Snowflake |
+| Embedded in the application process | B+tree or LSM | SQLite (B+tree), RocksDB (LSM) |
+| Cache where loss is acceptable | In-memory structures, not pages | Redis; see [Redis Internals](04-redis-internals.md) |
+
+| Engine | Table storage | Indexes | Old versions | Cleanup |
 |---|---|---|---|---|
-| **Read amplification** | I/Os per logical read | 1–4 | 1–2 (with bloom) | 2–10 |
-| **Write amplification** | Disk bytes per logical byte written | 2–10 (WAL + page) | 10–30 | 3–10 |
-| **Space amplification** | Disk bytes per logical byte stored | 1.1–1.5 | 1.1 | 1.5–2 |
+| PostgreSQL | Heap of slotted pages | B+tree, GIN, GiST, BRIN; leaves hold TIDs | Tuples in the heap (`xmin`/`xmax`) | Pruning, autovacuum |
+| InnoDB | Clustered B+tree on the primary key | Secondary B+trees; leaves hold primary keys | Undo log | Purge threads |
+| RocksDB | LSM of sorted files | None built in; the application writes index keys | Sequence numbers | Compaction |
+| Cassandra | LSM per table; rows placed by `hash(partition key)`, sorted by clustering key inside a partition | Local secondary indexes on each node | Timestamps per cell | Compaction; tombstones kept for `gc_grace_seconds` (10 days) |
 
-Read them together. **B-Trees give you cheap reads (a couple of cached page hits) in exchange for moderate write amp (WAL + dirty page) and tight space.** **Leveled LSM gives you the cheapest reads of all (bloom-shielded) at the cost of brutal write amp — every key is rewritten on its way down the levels — but excellent space.** **Tiered LSM gives you the cheapest writes (each key is rewritten only a few times) at the cost of higher read amp and bloated disk usage.**
+Newer hardware changes the constants, not these designs. Fast NVMe makes random reads cheap, so B+trees can keep larger working sets on disk; LSM trees still write fewer bytes, which matters for flash wear. Object storage as primary storage (Iceberg, Delta Lake, Hudi) uses immutable files plus a metadata log. Shared-storage databases (Aurora, Neon) send only the WAL from compute to a storage service that rebuilds pages from it.
 
-Pick by workload:
+## 9. Incidents
 
-![B-Tree vs LSM decision](./assets/database-storage-engines/10-btree-vs-lsm.svg)
+Read the symptom, guess the cause, then open the answer.
 
-| Pick B+Tree when... | Pick LSM when... |
-|---|---|
-| Reads dominate, or reads chase recent writes | Writes dominate (logs, metrics, events, IoT) |
-| You need strong, low-latency in-place updates (banking, OLTP) | You can tolerate higher read latency or use bloom filters effectively |
-| You need MVCC with predictable space | You're on slow disk, or care about flash endurance |
-| You need transactional joins, foreign keys, complex plans | You need horizontal scale — Cassandra, Scylla, BigTable, Dynamo |
-| You want cheap point-in-time snapshots | Range scans on time-prefixed keys compress well |
+### Table size doubles while the row count stays flat
 
-The hybrids are revealing. **WiredTiger** (MongoDB) lets you pick per collection. **MyRocks** is MySQL with RocksDB underneath, used at Facebook for write-heavy MySQL. **FoundationDB** uses a B-Tree for storage and an LSM-like log for the transaction system. The two structures aren't enemies — they solve different shapes of the same problem.
+`pg_total_relation_size` grows every day; `n_dead_tup` is in the millions; one session shows `idle in transaction` for 9 hours.
 
-Now we walk one write and one read all the way through, with these structures in place.
+<details><summary>Cause and fix</summary>The open transaction holds back the cleanup horizon, so VACUUM cannot remove any version written since it began. Set `idle_in_transaction_session_timeout`, alert on the oldest `backend_xmin` and on the age of replication slots, and use `pg_repack` or `VACUUM FULL` to shrink the bloated table afterwards (v5).</details>
 
----
+### PostgreSQL refuses writes with "database is not accepting commands to avoid wraparound data loss"
 
-## 18. The Write Path — An `INSERT`, Every Microsecond Accounted For
+`age(datfrozenxid)` had climbed past a billion for weeks.
 
-```sql
-INSERT INTO users (id, email, name) VALUES (42, 'alice@example.com', 'Alice');
-```
+<details><summary>Cause and fix</summary>Freezing fell behind: autovacuum was blocked by a long transaction or a stale replication slot, or throttled too hard on a huge table. Remove the blocker and run VACUUM. Alert on `age(datfrozenxid)` well before 1 billion (v5).</details>
 
-In PostgreSQL with a heap on `users` and a B-Tree index on `id`:
+### MySQL undo grows to 100 GB and queries on hot rows slow down
 
-![Write path INSERT pipeline](./assets/database-storage-engines/11-write-path.svg)
+`History list length` in `SHOW ENGINE INNODB STATUS` rises from thousands to tens of millions.
 
-```
-1. SOCKET             ~5 µs    backend reads the wire-protocol message
-2. PARSE + PLAN       ~30 µs   AST → "Insert on users with index updates"
-3. EXECUTOR           ~10 µs   form tuple in memory, take row lock, take snapshot
-4. HEAP INSERT        ~10 µs   FSM → page 1842 → pin, latch, write tuple → TID (1842, 17)
-5. WAL APPEND         ~10 µs   XLOG_HEAP_INSERT record → WAL buffer in shared memory
-6. INDEX INSERT       ~10 µs   B-Tree leaf for id=42; maybe split → more WAL records
-7. COMMIT — fsync     ~50 µs   XLOG_COMMIT → fsync(WAL) up to commit LSN   ← SYNC POINT
-8. ACK                ~5 µs    release locks, send CommandComplete
+<details><summary>Cause and fix</summary>A long transaction keeps an old read view open, so purge cannot drop undo records, and readers apply long undo chains. End or time out the transaction; alert on history list length (v5).</details>
 
-   ── async, much later ──
-9. BACKGROUND WRITER           eventually flush dirty page 1842 to disk
-10. CHECKPOINT                 force all dirty pages prior to a given LSN, truncate WAL
-```
+### Commit latency jumps every 5 minutes
 
-End-to-end: about **100 µs on warm cache, NVMe**. The fsync in step 7 is the single biggest contributor — and group commit divides its cost across however many transactions are in the batch.
+p99 commit time spikes at the times of the "checkpoint starting" lines in the log (`log_checkpoints`); disk write throughput spikes with it.
 
-The LSM version of the same INSERT is even shorter:
+<details><summary>Cause and fix</summary>Each checkpoint writes all dirty pages at once, and right after it every first change to a page logs a full-page image. Raise `checkpoint_completion_target` and `max_wal_size`, and lengthen `checkpoint_timeout` if the longer recovery is acceptable (v3).</details>
 
-```
-1. WriteBatch built in client thread
-2. Append to WAL → fsync (group commit)        ← SYNC POINT
-3. Insert into active memtable (skip list)
-4. Ack
+### Rows committed just before a power cut are missing
 
-   ── async ──
-5. Memtable full → freeze, allocate a new one
-6. Flush thread writes the immutable memtable as an L0 SSTable
-7. WAL segment retired
-8. Compaction threads merge L0 → L1, L1 → L2, …
-```
+The application logged a successful commit; after restart the rows are gone; no error was reported.
 
-Almost nothing synchronous after the WAL fsync. That's how a single RocksDB node sustains a million writes per second.
+<details><summary>Cause and fix</summary>Something acknowledged a write that was not durable: `synchronous_commit = off`, `innodb_flush_log_at_trx_commit = 0` or `2`, `fsync = off`, or a drive with a volatile write cache that ignores flush requests. Restore the durable settings and use drives with power-loss protection (v3).</details>
 
-The read path is shorter, with subtler caching dynamics.
+### Restart after a crash takes 20 minutes
 
----
+The server log shows "redo starts at" followed by a long replay; the WAL directory held tens of GB.
 
-## 19. The Read Path — A `SELECT`, Hot And Cold
+<details><summary>Cause and fix</summary>Checkpoints were far apart (`max_wal_size` set very high, or checkpoints stalled), so recovery replays all WAL since an old redo point. Bound the WAL between checkpoints to the restart time you can accept (v4).</details>
 
-```sql
-SELECT id, email, name FROM users WHERE id = 42;
-```
+### Reads are 10× slower for 30 minutes after every restart
 
-![Read path SELECT pipeline](./assets/database-storage-engines/12-read-path.svg)
+Buffer cache hit ratio starts near 0 and recovers slowly; disk read IOPS are at the drive's limit.
 
-**PostgreSQL (B-Tree) read path:**
+<details><summary>Cause and fix</summary>The buffer pool starts empty, so every hot page is a disk read. Save and reload the list of cached pages: `pg_prewarm` with autoprewarm, or `innodb_buffer_pool_dump_at_shutdown` and `innodb_buffer_pool_load_at_startup` (v2).</details>
 
-```
-1. Parse + plan: picks 'Index Scan using users_pkey'.
-2. Open the index; call index_first(42).
-3. B-Tree traversal:
-     root page  → almost always cached
-     branch     → almost always cached
-     leaf       → often cached for hot keys
-   → returns TID (1842, 17)
-4. Heap fetch:
-     buffer_pool.get(1842)
-       cached → return immediately (~5 µs)
-       miss   → pread() from disk (~100 µs on NVMe)
-   → locate slot 17 → tuple bytes
-5. MVCC visibility check (next beat).
-6. Project (id, email, name) → form result → send on wire.
-```
+### Inserts slow down as an InnoDB table grows
 
-Hot path (everything cached): **~30 µs.** Cold path (heap page miss): **~200 µs**, dominated by that one disk read.
+Insert latency rises with table size; page splits per second are high; the table takes ~1.5× the space of its rows.
 
-One optimization worth naming: the **index-only scan.** If all requested columns are already in the index, the heap fetch is skipped entirely — PostgreSQL just checks the visibility map and returns the index entry. The cost drops to "B-Tree traversal," nothing else.
+<details><summary>Cause and fix</summary>The primary key is a random UUID, so each insert reads a random leaf of the clustered index that no longer fits in memory and splits pages all over the tree. Use an increasing key such as `BIGINT AUTO_INCREMENT` or UUIDv7 (v1).</details>
 
-**RocksDB (LSM) read path:**
+### Writes stall on a RocksDB node
 
-```
-1. Build the lookup key (binary serialized id=42).
-2. Check the memtable (and any immutable memtables).
-     skip-list lookup, fully in memory
-     if found → check for tombstone, return
-3. For each L0 SSTable, newest first:
-     bloom check → likely skip
-     else read index + data block → check tombstone
-4. For each level L1..Ln:
-     binary-search the level's manifest → find the one SSTable whose
-       key range contains 42
-     bloom check
-     read one data block
-5. Return the newest non-tombstoned value.
-```
+Write latency jumps to seconds; the log shows "Stalling writes because of too many level-0 files".
 
-Read amplification = how many places we checked. Bloom filters keep the *disk* I/O close to one when the key exists, and close to zero when it doesn't.
+<details><summary>Cause and fix</summary>Flushes add L0 files faster than compaction merges them into L1. Add compaction threads or disk bandwidth, raise the rate limiter, or reduce the write rate. Alert on L0 file count and pending compaction bytes before the slowdown trigger (v6).</details>
 
-Neither path is complete without answering: what happens when another transaction is writing this same row?
+### Reads slow down after a bulk delete in Cassandra
 
----
+Read latency rises on one table; logs warn about reading thousands of tombstones per query.
 
-## 20. The Real Hard Problem — Reads That Don't Block Writers
+<details><summary>Cause and fix</summary>Each deleted row left a tombstone, and reads must scan past them until compaction removes them after `gc_grace_seconds`. Delete whole partitions or use range deletes, model data so deletes expire by time window, and watch tombstones per read (v6).</details>
 
-`INSERT` is easy. `SELECT` is easy. The hardest moment in storage-engine design is `UPDATE` while another transaction is reading the same row.
+## 10. Interview Use
 
-The naive approach: take a write lock, block all readers, write the new value, release. Correct but unusable — a single hot row becomes a queue, and any long-running read blocks every writer. Production OLTP systems chose the opposite tradeoff fifty years ago: **readers never block writers, writers never block readers.** The technique is **Multi-Version Concurrency Control** — MVCC.
+Bring this in when the interviewer asks what is under the database you chose: why reads are fast, why writes are durable, why a table bloats, or why to pick Cassandra over PostgreSQL.
 
-The premise is simple: keep the old version of the row around until no transaction needs it. A reader sees whichever version was current when its transaction started. A writer creates a new version next to the old.
-
-The premise is simple. The accounting is not. Three engines solve it three different ways, and the choice shapes everything from how `VACUUM` works to how big the undo log gets.
-
----
-
-## 21. PostgreSQL's MVCC — A Version Chain In The Heap Itself
-
-PostgreSQL never overwrites a tuple. Every row carries hidden columns:
-
-| Hidden column | Meaning |
-|---|---|
-| `xmin` | Transaction ID that created this version |
-| `xmax` | Transaction ID that *deleted* (or updated → deleted-old) this version; 0 = still live |
-| `ctid` | This tuple's TID `(page, slot)` |
-| `t_ctid` | Pointer to the *next* version of this row (a HOT or update chain) |
-
-`UPDATE users SET email='b@x' WHERE id=42` actually does this:
-
-1. Insert a new tuple with the new email; `xmin` = my txid.
-2. Set the old tuple's `xmax` = my txid (in place — the tuple header is allowed to mutate; writers of the same row are mutually excluded by a row lock).
-3. Set the old tuple's `t_ctid` to point at the new one.
-4. Update every index whose column changed to point at the new tuple. *(HOT optimization: if no indexed column changed and the new tuple fits on the same page, skip index updates.)*
-
-![MVCC version chain](./assets/database-storage-engines/13-mvcc-versions.svg)
-
-A reader with snapshot `S` walks the chain and returns the version visible to `S`:
-
-```
-version is visible to S iff
-    xmin committed before S started
-    AND (xmax = 0  OR  xmax committed after S started  OR  xmax aborted)
-```
-
-The dead versions stay until **VACUUM** reclaims them. This is PostgreSQL's famous "vacuum is everything" property: a long-running transaction holds back the visibility horizon, dead tuples accumulate, the table bloats, the indexes bloat, and autovacuum spends ever more I/O catching up.
-
-InnoDB makes the opposite tradeoff.
-
----
-
-## 22. InnoDB's MVCC — Old Versions Live In The Undo Log
-
-InnoDB *does* update in place. But before overwriting, it writes the old version to an **undo log**. Readers reconstruct old versions by walking the undo chain backward from the current row.
-
-| Aspect | PostgreSQL | InnoDB |
+| The interviewer asks | Good answer | Staff answer adds |
 |---|---|---|
-| Updates | New tuple per version | In-place; old version → undo log |
-| Where old versions live | In the heap alongside live data | In undo segments (separate file) |
-| Cleanup mechanism | `VACUUM` | Purge thread truncates undo |
-| Read path for old versions | Walk forward via `t_ctid` | Walk backward via undo pointer |
-| Write amplification | High (new tuple + new index entries) | Lower (in-place write + small undo record) |
-| Long-running readers cost | Table bloat | Undo log growth |
+| "Walk me through `SELECT … WHERE id = 42`." | Index lookup, then fetch the row | Inner levels are 50 MB for 1 B rows and stay cached; cold read = 1 leaf + 1 heap page ≈ 200 µs, hot ≈ 30 µs; index-only scan skips the heap when the visibility map allows |
+| "Why a B+tree and not a hash or a binary tree?" | Ranges and O(log n) | Cost is pages, not comparisons: fanout ~400 gives height 4 for 1 B rows vs 30 for a binary tree; a hash index has no range scan |
+| "How is a commit durable if pages are written later?" | WAL | Write-ahead and commit rules; one fsync per group of commits; full-page writes or doublewrite for torn pages; fsync failure means PANIC and recover |
+| "What happens after a crash?" | Replay the log | Steal plus no-force needs redo and undo; ARIES analysis, redo, undo with CLRs; PostgreSQL is redo only; restart time is bounded by the checkpoint interval |
+| "Why does PostgreSQL need VACUUM?" | Updates leave dead tuples | Long transactions hold back the horizon; 32-bit transaction IDs need freezing; InnoDB moves the same cost to undo and purge |
+| "B+tree or LSM for 1 M events per second?" | LSM, because writes are sequential | Random-key insert: ~80× bytes as random writes vs 10–30× sequential; LSM pays in compaction backlog, L0 stalls, read and range-scan work, tombstones |
+| "Clustered or heap table?" | InnoDB clusters on the primary key | Secondary lookups walk two trees; keep the key short and increasing; random UUIDs split pages everywhere |
 
-Neither design is strictly better. PostgreSQL keeps writers simple but creates vacuum work. InnoDB keeps the live heap tight but ties writers to the undo system and turns long readers into undo-log bloat. The same long-running `SELECT` is a problem in both — just a differently shaped problem.
-
-LSMs solve the same problem in a third way, and the third way falls out of immutability for free.
-
----
-
-## 23. LSM Updates — There Is No `UPDATE`, Only Newer Writes
-
-An LSM has no concept of "update." An update is just an insert with the same key; the merge logic picks the newest sequence number at read time. A delete is an insert of a special **tombstone** entry.
-
-```
-seq 1003: PUT  key=42 value="Alice"
-seq 1042: PUT  key=42 value="Alicia"   ← newer write
-seq 1078: DEL  key=42                  ← tombstone
-```
-
-Reads walk through SSTables newest-first and return the first entry they find for the key. A tombstone means "not found." Two consequences:
-
-- **Tombstones are physical entries.** They take space. They're only removed when a compaction can prove no older SSTable in the path contains the same key.
-- **Massive deletes pollute upper levels.** `DELETE FROM t WHERE k BETWEEN a AND z` writes one tombstone per row — and those tombstones sit in L0 until compactions push them down. RocksDB's **range tombstone** is a single entry that says "delete everything in [a, z)" — one entry, instead of millions.
-
-LSM MVCC is essentially "the sequence number is the version." Snapshots capture a sequence number; reads filter to entries at or below it. Cheap, immutable, no vacuum.
-
-With versions handled, the last unanswered question is: what happens when the machine loses power mid-transaction?
-
----
-
-## 24. Crash Recovery — ARIES, Or "The WAL Was Right All Along"
-
-After power loss, the engine reconstructs a consistent state from two sources of truth: the data files (possibly torn, only partially flushed) and the WAL (durable up to the last fsync). The WAL is authoritative between the last checkpoint and the crash.
-
-![WAL and recovery timeline](./assets/database-storage-engines/14-wal-recovery.svg)
-
-```
-Time →     checkpoint @LSN=900 ────────────── crash @LSN=1500 ────────
-                  │                                  │
-                  │  all dirty pages with LSN ≤ 900  │
-                  │  are durable on disk             │
-                  │                                  │
-                  └── WAL records 901..1500 may not yet be applied to data files
-
-On restart:
-  1. find the latest checkpoint record in the WAL  → LSN = 900
-  2. REDO: scan WAL from 900 → 1500
-        for each record: if page.LSN < record.LSN, re-apply it
-        the data files reach LSN = 1500
-  3. UNDO: for every transaction still in flight at crash (no COMMIT record),
-        walk its records in reverse, apply compensation actions
-  4. open for connections
-```
-
-This is **ARIES** — Algorithms for Recovery and Isolation Exploiting Semantics, IBM 1992. Every relational engine you've heard of uses some variation. Three properties make it work:
-
-- **LSN-stamped pages.** Each page header carries the LSN of the last log record applied to it, so REDO is idempotent — re-applying a record already in the page is a no-op.
-- **Write-ahead invariant.** A page is only flushed *after* the WAL records describing its changes are durable.
-- **CLR (compensation log records).** UNDO writes its own log records, so UNDO is itself crash-safe — a second crash mid-recovery doesn't lose progress.
-
-Two operational dials follow:
-
-- **Checkpoint frequency.** Frequent → shorter recovery, more steady-state I/O. Infrequent → faster steady-state, minutes-long recovery. PG's `checkpoint_timeout` defaults to 5 minutes.
-- **Group commit.** A single fsync per commit caps throughput at ~1000 commits/sec on a typical SSD. Group commit batches concurrent transactions into one fsync, trading ~100 µs of latency for 10–100× throughput.
-
-The picture is now complete. Four real engines wire these pieces together — each in a slightly different way.
-
----
-
-## 25. Four Engines, One Anatomy
-
-Every production engine is some combination of the pieces in this article: a heap-or-tree, a WAL, a buffer or block cache, an MVCC scheme, a cleanup mechanism. Here's how four of them assemble:
-
-| Engine | Tables | Indexes | MVCC | Cleanup | Best fit |
-|---|---|---|---|---|---|
-| **PostgreSQL** | Heap (slotted pages) | B+Tree, GIN, GiST, BRIN | xmin/xmax in heap | autovacuum | OLTP, complex SQL, rich types |
-| **InnoDB** (MySQL) | Clustered B+Tree on PK | Secondary indexes store PK, not TID | Undo logs | Purge thread | OLTP, MySQL ecosystem |
-| **RocksDB** | LSM (memtable + L0..Ln) | App maintains separate LSMs per index | Sequence numbers | Compaction threads | Embedded write-heavy KV |
-| **Cassandra** | LSM, partitioned by `hash(partition_key)` | Within partition, ordered by clustering key | Sequence numbers | Compaction | Distributed write-heavy |
-
-Each row hides a personality. PostgreSQL's strength is depth — rich types, deep SQL, MVCC for free — but the heap + separate index design means every update without HOT touches all indexes, and vacuum is everyone's least favorite operator. InnoDB's clustered PK means range scans on the primary key are essentially sequential, but a secondary-index lookup needs *two* B-Tree walks (secondary → PK → heap row). RocksDB has knobs for everything, including knobs that hurt you when turned wrong; compaction tuning is a job. Cassandra scales horizontally to thousands of nodes but pays for it in read amplification and tombstone pitfalls.
-
-The honest summary: the engine is not the choice. The *workload* is the choice.
-
----
-
-## 26. Picking An Engine — The Workload Picks, You Just Listen
-
-The anti-pattern is choosing the engine first and forcing the workload onto it. The pattern is reversing the question: describe the read shape, the write shape, the durability requirement, and the scale, and the engine almost picks itself.
-
-| If your workload is... | Consider |
+| Problem | What this note supplies |
 |---|---|
-| **Append-heavy** (events, metrics, logs, time-series) | LSM (Cassandra, Scylla, ClickHouse) or columnar OLAP |
-| **Mixed OLTP** with point reads and small updates | B-Tree relational (PG, MySQL, SQL Server, Oracle) |
-| Rich **SQL with joins and aggregates** | B-Tree relational |
-| **Horizontally scaled, eventual consistency OK** | Distributed LSM (Cassandra, Scylla, Dynamo) |
-| **Horizontally scaled, strong consistency required** | Spanner, CockroachDB, Yugabyte, FoundationDB (B-Tree + Paxos/Raft) |
-| **Analytical scans and aggregates** | Columnar OLAP (ClickHouse, DuckDB, BigQuery, Snowflake) |
-| **Embedded in your app process** | SQLite (B-Tree) or RocksDB (LSM) |
-| **Caching, durability optional** | Redis (radix / hash / skip-list, not paged) |
-| **Documents, flexible schema** | MongoDB / WiredTiger |
-| **Search (text, faceted)** | Inverted indexes (Elasticsearch, OpenSearch) |
-| **Graph traversals** | Neo4j, or relational with recursive CTEs |
+| [Object Storage (S3)](../10-problems/08-object-storage.md) | A sorted metadata index on an LSM per shard, so `LIST prefix` is a range scan |
+| [News Feed](../10-problems/02-read-heavy-feeds.md) | Post store on Cassandra: LSM writes, partition plus clustering key layout, tombstones |
+| [Ticket and Inventory Reservation](../10-problems/07-scarce-resource-reservation.md) | Row locks and versions under `SELECT … FOR UPDATE` and conditional updates |
 
-A few hardware shifts have moved the constants without moving the shape:
+For an open "design the storage layer of a key-value store" prompt, walk the versions in order: access pattern (point only, or ranges), structure (B+tree or LSM by write shape), page format, WAL and group commit, buffer pool, MVCC and its cleanup, compaction or vacuum, recovery, replication from the WAL, and the failure modes in section 9.
 
-- **NVMe / PCIe Gen4.** Random reads got cheap; B-Trees stay viable for larger working sets. LSMs lose some of their write-side edge but still win on flash endurance.
-- **Object storage as primary (S3).** Forces immutable, large-segment designs. Everyone converges on LSM-shaped formats: Iceberg, Delta, Hudi.
-- **Shared-disk architectures (Aurora, Neon).** Split the storage engine from the compute. The "database" becomes a distributed WAL with a thin compute layer over it.
-- **Persistent memory (Optane, RIP).** Changed the constants but not the shape — engines that bet on it still kept B-Trees for ordered structures.
+Mistakes that cost points:
 
-With the design space mapped, what remains is using the picture to answer the questions an interviewer will ask.
+- Saying B+trees have low write amplification. They write a whole page for a small change; their problem with random keys is random I/O and bytes per change.
+- Leaving out the WAL fsync as the floor of commit latency.
+- Treating MVCC as free, with no mention of VACUUM, purge, or long transactions.
+- Choosing an LSM store without mentioning compaction backlog, read amplification, or tombstones.
 
----
+## 11. Cheat card
 
-## 27. Interview Drills — The Questions, And The Shape Of A Good Answer
+```text
+v0 pages + heap   8 KB PG / 16 KB InnoDB; 24 B header, 4 B line ptr,   → find id=42 = scan 130 GB
+                  23 B tuple hdr; TID = (page, slot), 6 B; FSM, VM
+v1 B+tree         fanout ~400 → height 4 for 1e9; inner levels 50 MB;   → 5 disk reads per lookup
+                  split upward, ~69% fill on random keys; InnoDB clusters on PK
+v2 buffer pool    frames + page table; pin, latch, dirty; clock sweep /  → dirty pages lost on crash,
+                  LRU with old sublist; PG ~25% RAM, InnoDB 50–80%          torn pages
+v3 WAL            write-ahead + commit rules; commit = 1 fsync, grouped; → crash leaves mixed pages
+                  full-page writes / doublewrite; checkpoint 5 min, 1 GB
+v4 recovery       steal + no-force → ARIES analysis, redo, undo + CLRs;  → readers vs writers block
+                  PG redo only; restart time ∝ WAL since redo point
+v5 MVCC           PG: tuples with xmin/xmax, HOT, VACUUM, freeze at 200M; → random-key writes: 8 KB
+                  InnoDB: in place + undo, purge, history list length       per 100 B, random I/O
+v6 LSM            WAL + memtable → L0 → L1 256 MB → ×10; bloom 10 bits ≈ 1%;
+                  write amp 10–30× sequential; stalls at 20/36 L0 files; tombstones
+```
 
-A staff-level interviewer is looking for three things: that you know where time is spent, that you reason about workload shape and amplification, and that you can name a tradeoff without flinching.
+## 12. Related Notes
 
-| Question | What's being tested | Shape of a strong answer |
-|---|---|---|
-| Walk me through `SELECT * FROM t WHERE id = 1`. | Every layer, where time is spent. | Network → parse → plan (index scan) → executor → B-Tree (root cached, leaf maybe not) → buffer pool → if miss, `pread` 8 KB → MVCC check → project → send. ~30 µs hot, ~200 µs cold. |
-| Why is a B-Tree better than a BST for disk indexes? | Page-sized I/O. | BST = one key per page = one I/O per comparison. B-Tree packs hundreds of keys per page, so height for 1 B rows is 4, not 30. Bottleneck is page reads, not comparisons. |
-| When would you pick Cassandra over PostgreSQL? | Workload shape, amplification. | Append-heavy, time-series, multi-region, eventual consistency tolerable → LSM + horizontal partitioning. PG wins on OLTP, joins, small-to-medium working sets. |
-| What is write amplification, and why do you care? | LSM internals. | Bytes written to disk per logical user byte. Leveled LSM with 10× growth = ~10–30×. Matters because SSD endurance is byte-write limited and compaction competes with foreground I/O. |
-| Why does PostgreSQL need `VACUUM`? | MVCC understanding. | PG never overwrites tuples; updates and deletes leave dead versions behind. Vacuum reclaims them and updates the visibility map. Long-running transactions hold back the horizon → bloat. |
-| How does the WAL make a B-Tree fast? | Durability separation. | Turns synchronous random writes into one synchronous sequential append. Dirty pages flush asynchronously. The only sync cost is WAL fsync, which group commit amortizes. |
-| What is a bloom filter and where does an LSM use it? | Read-amplification mitigation. | Bit-array-with-k-hashes; no false negatives. Each SSTable carries one. Point read checks the bloom in memory before touching disk, so I/O scales with "matching" SSTables, not "total." |
-| Why is `fsync` important — and why do databases worry about it lying? | Durability contract. | `fsync` is the OS's only API for "really durable." Disks and filesystems historically lied for benchmarks, causing silent corruption after power loss. Engines now use `fdatasync`, `O_DSYNC`, or FUA flags. |
-| Handle a 50 GB hot partition in Cassandra. | LSM physical layout. | Split the partition key — compound key, time-bucket suffix, salt. A partition lives on one set of replicas; its SSTables and compactions all run there. Write storms become CPU- and disk-bound on three machines while the rest of the cluster idles. |
-| Random reads to find a row in a 1 B-row indexed table? | Fanout. | 8 KB pages, ~500 entries per internal page, height ≈ 4. Top two levels always cached. 1–2 real I/Os. |
-| What changes if the working set fits in RAM? | Buffer pool dominance. | All hot reads are memory-speed (~30 µs). Writes still bottlenecked by WAL fsync. B-Tree vs LSM gap narrows dramatically. |
-| Clustered vs non-clustered index? | On-disk layout. | Clustered: the table IS the index (InnoDB PK); range scans on PK are sequential; secondary indexes store the PK, so non-covering scans are two B-Trees. Non-clustered: heap + separate index → every lookup costs a heap fetch. |
+- [Storage Families](01-storage-families.md): choosing a database family from the access pattern.
+- [LSM Trees](03-lsm-trees.md): memtable, SSTables, compaction strategies, tombstones, and the MANIFEST in depth.
+- [Index Fundamentals](../03-data-modeling/07-index-fundamentals.md): composite, covering, and partial indexes on top of the B+tree here.
+- [Transaction Isolation and MVCC](../06-consistency/01-transaction-isolation-and-mvcc.md): snapshots, the visibility rule, and isolation anomalies.
+- [Replication](../05-scaling-data/01-replication.md): shipping the WAL to followers.
+- [Bloom Filters](../09-specialized-structures/01-bloom-filters.md): the filter in front of each SSTable.
+- [Caching and Read Scaling](../07-read-path/01-caching-and-read-scaling.md): caches outside the database's buffer pool.
+- [B+ Tree](../../dsa/b-plus-tree.md): the data structure with code, splits, and merges.
 
-And when the question goes open-ended — "design the storage layer of a key-value store" — the answer fits in five minutes:
+### Further reading
 
-1. **Pick the access pattern.** Point reads + writes, no range → hash + log. With range scans → ordered structure.
-2. **Pick the structure.** Write-heavy → LSM. Read-heavy → B-Tree. Mixed → benchmark.
-3. **Define the page.** 4 / 8 KB; slotted; checksummed; LSN-stamped.
-4. **Define the WAL.** Sequential append, group commit, segmented, truncated at checkpoint.
-5. **Define the buffer pool.** Clock-LRU; pin/latch protocol; dirty-page write-back.
-6. **Define MVCC.** In-heap (PG) vs undo (InnoDB) — name the tradeoff.
-7. **Define compaction or vacuum.** Background, bandwidth-throttled, observable.
-8. **Define recovery.** ARIES: REDO from last checkpoint, UNDO uncommitted.
-9. **Define backup and replication.** WAL shipping (B-Tree) or SSTable streaming (LSM).
-10. **Identify failure modes.** fsync lying, half-written pages, torn writes, runaway compaction, long-running readers, hot partitions.
-
-Each of those ten boxes is one expansion deeper into one of the beats above. Everything in this article is the unpacking of that list.
-
----
-
-## Appendix A — Glossary
-
-| Term | Definition |
-|---|---|
-| **Access method** | The storage-engine API: open scan, fetch tuple, insert, update, delete. |
-| **ARIES** | The classic recovery protocol: REDO + UNDO with LSN-stamped pages. |
-| **B+Tree** | A B-Tree with all data in leaves and linked leaf pages for range scans. |
-| **Block (LSM)** | A unit of compression and read inside an SSTable; typically 4–32 KB. |
-| **Bloom filter** | Bit-array-with-k-hashes; no false negatives, controlled false positives. |
-| **Buffer pool** | The DB's own in-memory cache of pages, separate from OS page cache. |
-| **Checkpoint** | A WAL marker after which all prior dirty pages are durable. |
-| **Compaction** | LSM background merge of SSTables to reclaim space and bound read amp. |
-| **Dirty page** | A page modified in the buffer pool but not yet on disk. |
-| **fsync** | The kernel call that flushes buffered writes to durable media. |
-| **Group commit** | Batching multiple transactions into one fsync. |
-| **Heap file** | The unsorted-pages-of-tuples layout PG uses for tables. |
-| **HOT update** | PG's heap-only-tuple optimization; avoids index updates when columns unchanged. |
-| **Latch** | A short-lived mutex on a page/buffer; distinct from a transactional lock. |
-| **LSN** | Log Sequence Number; monotonic byte offset within the WAL. |
-| **Memtable** | The in-memory sorted structure in an LSM; the buffer for incoming writes. |
-| **MVCC** | Multi-Version Concurrency Control; readers don't block writers. |
-| **Page** | Fixed-size unit of storage I/O (4 / 8 / 16 KB). |
-| **Slotted page** | Page layout with a slot array and tuples packed from the end. |
-| **SSTable** | Sorted String Table; immutable, sorted, indexed, bloom-filtered LSM file. |
-| **Tombstone** | LSM marker that a key is deleted. |
-| **TID / ctid** | Tuple ID; `(page_no, slot_no)`. |
-| **Vacuum** | PG's reclamation of dead tuples. |
-| **WAL** | Write-Ahead Log; durability spine of every modern DB. |
-| **Write amplification** | Disk bytes written per logical user byte written. |
-
-## Appendix B — Where To Read More
-
-- Hellerstein, Stonebraker, Hamilton — *Architecture of a Database System* (2007). The canonical layered overview.
-- Goetz Graefe — *Modern B-Tree Techniques* (2011). Everything you didn't know about B-Trees.
-- O'Neil et al — *The Log-Structured Merge-Tree* (1996). The original LSM paper.
-- Mohan et al — *ARIES* (1992). The recovery foundation.
-- Pat Helland — *Immutability Changes Everything* (2015). Mental model for SSTables and event sourcing.
-- Andy Pavlo's CMU 15-445 / 15-721 lectures. Free, exceptional.
-- Martin Kleppmann — *Designing Data-Intensive Applications*, chapter 3. Best one-chapter coverage in print.
-- Facebook RocksDB wiki. Practical compaction tuning.
-- PostgreSQL source: `src/backend/access/heap`, `src/backend/access/nbtree`, `src/backend/access/transam/xlog.c`. The real thing.
+- Hellerstein, Stonebraker, Hamilton, [Architecture of a Database System](https://dsf.berkeley.edu/papers/fntdb07-architecture.pdf) (2007): the layers of a relational engine.
+- Goetz Graefe, *Modern B-Tree Techniques* (2011).
+- O'Neil, Cheng, Gawlick, O'Neil, *The Log-Structured Merge-Tree* (1996).
+- Mohan et al., *ARIES* (1992).
+- Martin Kleppmann, *Designing Data-Intensive Applications*, chapter 3.
+- CMU 15-445 lecture notes and videos (Andy Pavlo).
+- PostgreSQL source: `src/backend/access/heap`, `src/backend/access/nbtree`, `src/backend/access/transam/xlog.c`.
