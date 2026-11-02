@@ -283,6 +283,6 @@ post-quantum
 ## 11. Related Notes
 
 - [Certificates and TLS](02-certificates-and-tls.md): binding a public key to a name, which is the gap this note leaves open.
-- [API Keys and Request Signing](03-api-keys-and-request-signing.md): the HMAC and asymmetric signing choice from section 2, applied to machine callers.
+- [API Keys and Request Signing](04-api-keys-and-request-signing.md): the HMAC and asymmetric signing choice from section 2, applied to machine callers.
 - [Sessions and JWTs](04-sessions-and-jwts.md): where `HS256` versus `RS256` becomes an architectural decision.
 - [Pre-Signed URLs](07-presigned-urls.md): a MAC used as a capability, with an expiry.

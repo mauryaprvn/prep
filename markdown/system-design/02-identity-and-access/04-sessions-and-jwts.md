@@ -1190,6 +1190,6 @@ in the browser
 ## 26. Related Notes
 
 - [Public-Key Cryptography](01-public-key-cryptography.md): why `HS256` lets every verifier mint tokens and `RS256` does not.
-- [API Keys and Request Signing](03-api-keys-and-request-signing.md): the same credential question for machines.
+- [API Keys and Request Signing](04-api-keys-and-request-signing.md): the same credential question for machines.
 - [OAuth, OIDC, and SAML](05-oauth-oidc-and-saml.md): where these tokens come from when somebody else performs the login.
 - [SSO in Production](06-sso-in-production.md): what logout means once a session and an identity provider disagree.

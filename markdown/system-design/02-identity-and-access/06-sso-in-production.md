@@ -669,5 +669,5 @@ the invariants
 
 - [OAuth, OIDC, and SAML](05-oauth-oidc-and-saml.md): the protocols this note operates.
 - [Sessions and JWTs](04-sessions-and-jwts.md): the local session, and why a stateless token resists logout.
-- [API Keys and Request Signing](03-api-keys-and-request-signing.md): the machine half of the same problem.
+- [API Keys and Request Signing](04-api-keys-and-request-signing.md): the machine half of the same problem.
 - [Public-Key Cryptography](01-public-key-cryptography.md): the primitives everything above rests on.
