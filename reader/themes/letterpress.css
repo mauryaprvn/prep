@@ -1,0 +1,193 @@
+/* Letterpress: a set book. Warm paper and warm near-black ink, never pure
+   black. No chroma carries meaning anywhere: every topic, accent and alert
+   resolves to the ink, so the page reads by rule, spacing and small caps.
+   Syntax highlighting drops to weight and italic, which keeps code on the
+   same page as the prose instead of on a coloured panel. */
+
+[data-skin="letterpress"] {
+  --bg: #fbfaf7; --panel: #fbfaf7; --panel-2: #f3f2ed;
+  --ink: #16140f; --ink-2: #322f28; --muted: #55514a;
+  --line: #e4e2dc; --line-2: #d2cfc8; --accent: #16140f; --accent-bg: #edebe4;
+  --caution: #16140f;
+  --alert-note: #16140f; --alert-tip: #16140f; --alert-important: #16140f;
+  --alert-warning: #16140f; --alert-caution: #16140f;
+  --t-system-design: #16140f; --t-dsa: #16140f; --t-lld: #16140f;
+  --t-golang: #16140f; --t-ai: #16140f; --t-interview-prep: #16140f;
+  --slab: transparent; --slab-ink: #16140f; --slab-line: #d2cfc8; --slab-chip: #55514a;
+  --copy-ink: #55514a; --copy-bg: #fbfaf7; --copy-line: #d2cfc8;
+  --hl-comment: #6b675e; --hl-keyword: #16140f; --hl-type: #16140f;
+  --hl-string: #322f28; --hl-number: #322f28; --hl-function: #16140f;
+  --hl-variable: #16140f; --hl-params: #322f28; --hl-meta: #55514a; --hl-property: #16140f;
+  --hl-deletion: #16140f; --hl-diff-add: #16140f; --hl-diff-add-bg: transparent;
+  --hl-diff-del: #16140f; --hl-diff-del-bg: transparent;
+  --serif: Charter, "Bitstream Charter", "Iowan Old Style", Georgia, serif;
+  --sans: Charter, "Bitstream Charter", "Iowan Old Style", Georgia, serif;
+  --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --topic: var(--ink);
+  --shadow: 0 18px 50px -24px rgba(22, 20, 15, .3), 0 2px 6px rgba(22, 20, 15, .07);
+  color-scheme: light;
+}
+[data-skin="letterpress"][data-theme="dark"] {
+  --bg: #121110; --panel: #121110; --panel-2: #1a1917;
+  --ink: #e8e3d8; --ink-2: #c7c2b6; --muted: #a49f94;
+  --line: #2b2a27; --line-2: #3a3833; --accent: #e8e3d8; --accent-bg: #24231f;
+  --caution: #e8e3d8;
+  --alert-note: #e8e3d8; --alert-tip: #e8e3d8; --alert-important: #e8e3d8;
+  --alert-warning: #e8e3d8; --alert-caution: #e8e3d8;
+  --t-system-design: #e8e3d8; --t-dsa: #e8e3d8; --t-lld: #e8e3d8;
+  --t-golang: #e8e3d8; --t-ai: #e8e3d8; --t-interview-prep: #e8e3d8;
+  --slab: transparent; --slab-ink: #e8e3d8; --slab-line: #3a3833; --slab-chip: #a49f94;
+  --copy-ink: #a49f94; --copy-bg: #1a1917; --copy-line: #3a3833;
+  --hl-comment: #918c81; --hl-keyword: #e8e3d8; --hl-type: #e8e3d8;
+  --hl-string: #c7c2b6; --hl-number: #c7c2b6; --hl-function: #e8e3d8;
+  --hl-variable: #e8e3d8; --hl-params: #c7c2b6; --hl-meta: #a49f94; --hl-property: #e8e3d8;
+  --hl-deletion: #e8e3d8; --hl-diff-add: #e8e3d8; --hl-diff-add-bg: transparent;
+  --hl-diff-del: #e8e3d8; --hl-diff-del-bg: transparent;
+  --topic: var(--ink);
+  --shadow: 0 24px 60px -24px rgba(0, 0, 0, .85), 0 2px 6px rgba(0, 0, 0, .35);
+  color-scheme: dark;
+}
+
+[data-skin="letterpress"] {
+  --study-prose: Charter, "Bitstream Charter", "Iowan Old Style", Georgia, serif;
+  --study-sans: Charter, "Bitstream Charter", "Iowan Old Style", Georgia, serif;
+  --study-h-font: Charter, "Bitstream Charter", "Iowan Old Style", Georgia, serif;
+  --study-ui-font: Charter, "Bitstream Charter", "Iowan Old Style", Georgia, serif;
+  --study-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --study-leading: 1.82;
+  --study-tracking: .004em;
+  --study-h-weight: 400;
+  --study-h-case: uppercase;
+  --study-h-scale: .74;
+  --study-h-tracking: .16em;
+  --study-h1-tracking: .04em;
+  --study-rule: 0 none;
+  --study-radius: 0px;
+  --study-callout-radius: 0px;
+  --study-slab-fill: transparent;
+  --study-slab-border: 0 none;
+  --study-slab-rule: 1px dotted var(--line);
+  --study-code-leading: 1.72;
+  --study-casual: 0;
+}
+
+/* Prose is justified and uses old-style figures, as a book does. */
+[data-skin="letterpress"] body.study-reader .doc[data-topic] {
+  font-variant-numeric: oldstyle-nums proportional-nums;
+}
+[data-skin="letterpress"] body.study-reader .doc > p { text-align: justify; hyphens: auto; }
+
+/* A section opens centred: the mark, the title, then an ornament rule. */
+[data-skin="letterpress"] body.study-reader .doc h2 {
+  text-align: center; margin-top: 3.2em; padding-top: 0; width: 100%;
+}
+[data-skin="letterpress"] body.study-reader .doc h2::after {
+  content: "\276E \2767 \276F";
+  display: block;
+  margin: .85em auto 0;
+  font-size: 11px;
+  letter-spacing: .5em;
+  text-indent: .5em;
+  color: var(--muted);
+}
+[data-skin="letterpress"] body.study-reader .doc h2[data-n]::before,
+[data-skin="letterpress"] body.study-reader .doc h2 .h2-n {
+  position: static; display: block; width: auto; margin: 0 0 .8em;
+  font-family: var(--serif); font-size: 11px; letter-spacing: .34em; text-indent: .34em;
+  color: var(--muted); text-align: center; background: none;
+}
+[data-skin="letterpress"] body.study-reader .doc h2[data-n]::before { content: "\00A7 " attr(data-n); }
+/* The first paragraph of each section opens with a raised initial. */
+[data-skin="letterpress"] body.study-reader .doc h2 + p::first-letter {
+  float: left; font-size: 3.1em; line-height: .82; padding: .06em .09em 0 0; font-weight: 400;
+}
+[data-skin="letterpress"] body.study-reader .doc h3 {
+  text-align: center; font-variant: small-caps; text-transform: none;
+  letter-spacing: .1em; margin-top: 2.2em;
+}
+[data-skin="letterpress"] body.study-reader .doc h4 { font-style: italic; font-weight: 400; letter-spacing: 0; }
+
+/* Lists hang on an em dash; figures are old style throughout. */
+[data-skin="letterpress"] body.study-reader .doc :is(ul, ol) { padding-left: 1.5em; }
+[data-skin="letterpress"] body.study-reader .doc li::marker { color: var(--ink-2); }
+[data-skin="letterpress"] body.study-reader .doc ul > li::marker { content: "\2014  "; }
+[data-skin="letterpress"] body.study-reader .doc ol > li::marker { font-family: inherit; font-size: 1em; }
+
+/* An alert is a run-in paragraph, indented, opened by a reference mark and a
+   small-caps lead. No box, no fill, no colour. */
+[data-skin="letterpress"] body.study-reader .doc .callout {
+  margin-top: 1.4em; margin-bottom: 1.4em; padding: 0 2.6em; border: 0; border-radius: 0; background: none;
+  font-size: .96em;
+}
+[data-skin="letterpress"] body.study-reader .doc .callout > :not(.callout-label) { display: inline; }
+[data-skin="letterpress"] body.study-reader .doc .callout-label {
+  display: inline; margin: 0 .5em 0 0;
+  font-family: var(--serif); font-size: 1em; font-weight: 400;
+  font-variant: small-caps; text-transform: lowercase; letter-spacing: .08em;
+  color: var(--ink);
+}
+[data-skin="letterpress"] body.study-reader .doc .callout-label::after { content: "."; }
+[data-skin="letterpress"] body.study-reader .doc .callout[data-alert] .callout-label::before {
+  width: auto; margin-right: .5em; border-radius: 0; background: none; color: var(--ink);
+  font-size: 1em; line-height: inherit;
+}
+[data-skin="letterpress"] body.study-reader .doc .callout[data-alert="note"] .callout-label::before { content: ""; margin: 0; }
+[data-skin="letterpress"] body.study-reader .doc .callout[data-alert="tip"] .callout-label::before { content: "\2020"; }
+[data-skin="letterpress"] body.study-reader .doc .callout[data-alert="important"] .callout-label::before { content: "\2021"; }
+[data-skin="letterpress"] body.study-reader .doc .callout[data-alert="warning"] .callout-label::before { content: "\203B"; }
+[data-skin="letterpress"] body.study-reader .doc .callout[data-alert="caution"] .callout-label::before { content: "\203B\203B"; }
+[data-skin="letterpress"] body.study-reader .doc .callout-answer,
+[data-skin="letterpress"] body.study-reader .doc .callout-problem { font-style: italic; }
+
+/* Code is ruled off the page rather than boxed into it. */
+[data-skin="letterpress"] body.study-reader .doc .slab {
+  border-top: 1px solid var(--line-2); border-bottom: 1px solid var(--line-2);
+}
+[data-skin="letterpress"] body.study-reader .doc .code-gutter { font-variant-numeric: oldstyle-nums; opacity: .38; }
+[data-skin="letterpress"] body.study-reader .doc :not(pre) > code { background: none; padding: 0; font-size: .9em; }
+[data-skin="letterpress"] body.study-reader .doc .hljs-keyword,
+[data-skin="letterpress"] body.study-reader .doc .hljs-built_in,
+[data-skin="letterpress"] body.study-reader .doc .hljs-title { font-weight: 700; }
+[data-skin="letterpress"] body.study-reader .doc .hljs-string,
+[data-skin="letterpress"] body.study-reader .doc .hljs-comment { font-style: italic; }
+
+/* Booktabs: a rule above the head, under the head, and at the foot. */
+[data-skin="letterpress"] body.study-reader .doc .table-scroll { border: 0; }
+[data-skin="letterpress"] body.study-reader .doc table {
+  border-top: 2px solid var(--ink); border-bottom: 2px solid var(--ink);
+  font-variant-numeric: oldstyle-nums tabular-nums;
+}
+[data-skin="letterpress"] body.study-reader .doc thead th {
+  background: none; color: var(--ink); font-weight: 400; font-size: 13px;
+  font-variant: small-caps; text-transform: lowercase; letter-spacing: .08em;
+  border-bottom: 1px solid var(--ink);
+}
+[data-skin="letterpress"] body.study-reader .doc :is(th, td) { border-bottom: 0; padding: 9px 22px 9px 0; }
+[data-skin="letterpress"] body.study-reader .doc tbody tr:hover { background: none; }
+[data-skin="letterpress"] body.study-reader .doc .table-wide tr > :first-child { background: var(--bg); box-shadow: none; }
+[data-skin="letterpress"] body.study-reader .doc .table-hint { border-top: 1px solid var(--line); font-style: italic; }
+
+/* A plate: the image, a rule, then an italic caption, centred. */
+[data-skin="letterpress"] body.study-reader .doc .figure,
+[data-skin="letterpress"] body.study-reader .doc .mermaid-figure { border: 0; background: none; }
+[data-skin="letterpress"] body.study-reader .doc .figure figcaption {
+  border-top: 1px solid var(--line-2); font-family: var(--serif); font-style: italic;
+  font-size: 13.5px; text-align: center; padding: 11px 0 0;
+}
+[data-skin="letterpress"] body.study-reader .doc .fig-enlarge { border-color: var(--line-2); font-family: var(--serif); }
+[data-skin="letterpress"] body.study-reader .doc .q-review {
+  border: 0; border-top: 1px solid var(--line-2); border-bottom: 1px solid var(--line-2);
+  padding: 10px 2.6em; font-family: var(--serif); font-style: italic;
+}
+
+/* The gallery card centres the title and sets its ornament rule. */
+.skin-prev[data-skin="letterpress"] .sp-page { text-align: center; }
+.skin-prev[data-skin="letterpress"] .sp-h::after {
+  content: "\276E \2767 \276F"; display: block; margin-top: 3px;
+  font-size: 7px; letter-spacing: .4em; text-indent: .4em; color: var(--muted);
+}
+.skin-prev[data-skin="letterpress"] .sp-code {
+  text-align: left; border-left: 0; border-right: 0;
+  border-top: 1px solid var(--line-2); border-bottom: 1px solid var(--line-2);
+}
+.skin-prev[data-skin="letterpress"] .sp-chips { justify-content: center; }

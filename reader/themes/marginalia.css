@@ -1,0 +1,226 @@
+/* Marginalia: an annotated notebook. Warm stock with faint ruled lines, body
+   set in Recursive at a casual half-step, and every label, marker and margin
+   note written in Caveat. Accents are pen inks rather than UI colours, so a
+   reader learns the colour of a warning the way they learn a red pen. */
+
+[data-skin="marginalia"] {
+  --bg: #faf8f3; --panel: #fefdfa; --panel-2: #f1eee7;
+  --ink: #2b2825; --ink-2: #474440; --muted: #6c6862;
+  --line: #e3dfd7; --line-2: #cbc6bb; --accent: #2f5da8; --accent-bg: #e4ebf7;
+  --caution: #c0392f;
+  --ruling: rgba(47, 93, 168, .07);
+  --alert-note: #2f5da8; --alert-tip: #5a8f3d; --alert-important: #7a4ea8;
+  --alert-warning: #b07518; --alert-caution: #c0392f;
+  --t-system-design: #2f5da8; --t-dsa: #7a4ea8; --t-lld: #b07518;
+  --t-golang: #2f7f8c; --t-ai: #a0448c; --t-interview-prep: #c0392f;
+  --slab: #f2efe9; --slab-ink: #2b2822; --slab-line: #e3dfd7; --slab-chip: #6f6a5e;
+  --copy-ink: #4a463d; --copy-bg: #fefdfa; --copy-line: #cbc6bb;
+  --hl-comment: #7b7a63; --hl-keyword: #2f5da8; --hl-type: #2f7f8c;
+  --hl-string: #4d7f3b; --hl-number: #a0448c; --hl-function: #a06a14;
+  --hl-variable: #2b2822; --hl-params: #4a463d; --hl-meta: #6f6a5e; --hl-property: #2f5da8;
+  --hl-deletion: #c0392f; --hl-diff-add: #4d7f3b; --hl-diff-add-bg: rgba(90, 143, 61, .12);
+  --hl-diff-del: #c0392f; --hl-diff-del-bg: rgba(192, 57, 47, .1);
+  --highlighter: rgba(250, 226, 150, .58);
+  --serif: 'Recursive', system-ui, sans-serif;
+  --sans: 'Recursive', system-ui, sans-serif;
+  --mono: 'IBM Plex Mono', ui-monospace, monospace;
+  --hand: 'Caveat', 'Recursive', cursive;
+  --shadow: 0 22px 54px -22px rgba(60, 52, 32, .3), 0 2px 6px rgba(60, 52, 32, .08);
+  color-scheme: light;
+}
+[data-skin="marginalia"][data-theme="dark"] {
+  --bg: #1e1c19; --panel: #25231f; --panel-2: #2c2924;
+  --ink: #e9e5dd; --ink-2: #c6c2ba; --muted: #9e9a92;
+  --line: #3d3932; --line-2: #585245; --accent: #8fb4ec; --accent-bg: #2a3449;
+  --caution: #e8897e;
+  --ruling: rgba(233, 229, 221, .055);
+  --alert-note: #8fb4ec; --alert-tip: #9cc77f; --alert-important: #bda1e0;
+  --alert-warning: #ddb374; --alert-caution: #e8897e;
+  --t-system-design: #8fb4ec; --t-dsa: #bda1e0; --t-lld: #ddb374;
+  --t-golang: #8ac5cf; --t-ai: #dba0cb; --t-interview-prep: #e8897e;
+  --slab: #191714; --slab-ink: #e9e5dd; --slab-line: #3d3932; --slab-chip: #a39b89;
+  --copy-ink: #ccc4b2; --copy-bg: #2c2924; --copy-line: #585245;
+  --hl-comment: #9a9480; --hl-keyword: #8fb4ec; --hl-type: #8ac5cf;
+  --hl-string: #9cc77f; --hl-number: #dba0cb; --hl-function: #e0c48b;
+  --hl-variable: #e9e5dd; --hl-params: #c6c2ba; --hl-meta: #9e9a92; --hl-property: #8fb4ec;
+  --hl-deletion: #e8897e; --hl-diff-add: #9cc77f; --hl-diff-add-bg: rgba(156, 199, 127, .13);
+  --hl-diff-del: #e8897e; --hl-diff-del-bg: rgba(232, 137, 126, .12);
+  --highlighter: rgba(107, 90, 42, .62);
+  --shadow: 0 22px 54px -22px rgba(0, 0, 0, .8), 0 2px 6px rgba(0, 0, 0, .4);
+  color-scheme: dark;
+}
+
+/* The type system: Recursive at casual .5 for prose, Caveat for anything
+   written in the margin, and a highlighter stroke in place of a heading rule. */
+[data-skin="marginalia"] {
+  --study-prose: 'Recursive', system-ui, sans-serif;
+  --study-sans: 'Recursive', system-ui, sans-serif;
+  --study-h-font: 'Recursive', system-ui, sans-serif;
+  --study-mono: 'IBM Plex Mono', ui-monospace, monospace;
+  --study-leading: 1.72;
+  --study-h-weight: 700;
+  --study-h-scale: .92;
+  --study-h-tracking: -.01em;
+  --study-rule: 0 none;
+  --study-radius: 4px;
+  --study-callout-radius: 0px;
+  --study-code-leading: 1.85;
+  --study-casual: .85;
+  --study-marker-size: 15px;
+  --study-marker-width: 34px;
+  --study-marker-align: center;
+  --study-marker-mobile-size: 14px;
+}
+[data-skin="marginalia"] body.study-reader .doc[data-topic] {
+  font-variation-settings: 'MONO' 0, 'CASL' .5;
+}
+
+/* The ground: ruled paper at the body leading, with a pen rule down the left
+   of the column. The ruling is painted on the pane, not on the text block, so
+   it runs the full height of the page. */
+[data-skin="marginalia"] body.study-reader .pane {
+  background-image: repeating-linear-gradient(var(--bg) 0 calc(1.72em - 1px), var(--ruling) calc(1.72em - 1px) 1.72em);
+  background-size: 100% 1.72em;
+}
+[data-skin="marginalia"] body.study-reader .doc[data-topic] {
+  border-left: 2px solid color-mix(in srgb, var(--caution) 42%, transparent);
+  padding-left: 0;
+}
+
+/* Headings wear a highlighter stroke, and the section number is circled. */
+[data-skin="marginalia"] body.study-reader .doc h2 {
+  margin-top: 46px; padding-top: 0;
+  background-image: linear-gradient(transparent 58%, var(--highlighter) 58%, var(--highlighter) 94%, transparent 94%);
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  width: fit-content;
+  padding-right: .25em;
+}
+[data-skin="marginalia"] body.study-reader .doc h2[data-n]::before,
+[data-skin="marginalia"] body.study-reader .doc h2 .h2-n {
+  top: 2px;
+  font-family: var(--hand);
+  font-size: 19px;
+  font-weight: 700;
+  border: 2px solid var(--topic);
+  border-radius: 62% 38% 55% 45% / 45% 58% 42% 55%;
+  background: none;
+  padding: 1px 0 3px;
+  transform: rotate(-2.5deg);
+}
+[data-skin="marginalia"] body.study-reader .doc h3 {
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--topic) 45%, transparent);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+}
+[data-skin="marginalia"] body.study-reader .doc h4 {
+  font-family: var(--hand); font-size: 1.22em; font-weight: 700; color: var(--topic);
+}
+
+/* Markers are pen strokes: a tick for a list, a chevron for a sequence. */
+[data-skin="marginalia"] body.study-reader .doc :is(ul, ol) { padding-left: 1.6em; }
+[data-skin="marginalia"] body.study-reader .doc li { margin-bottom: .4em; }
+[data-skin="marginalia"] body.study-reader .doc ul > li::marker {
+  content: "\2713  "; font-family: var(--hand); font-size: 1.15em; color: var(--alert-tip);
+}
+[data-skin="marginalia"] body.study-reader .doc ol > li::marker {
+  font-family: var(--hand); font-weight: 700; font-size: 1.15em; color: var(--topic);
+}
+
+/* An alert is a box drawn by hand, labelled in pen, tilted a fraction. */
+[data-skin="marginalia"] body.study-reader .doc .callout {
+  position: relative;
+  margin-top: 1.5em; margin-bottom: 1.3em;
+  padding: .85em 1.2em .95em;
+  border: 2px solid var(--tone);
+  border-radius: 255px 14px 225px 16px / 16px 225px 14px 255px;
+  background: var(--tone-bg);
+  transform: rotate(-.35deg);
+  font-variation-settings: 'MONO' 0, 'CASL' .5;
+  font-size: .95em;
+}
+[data-skin="marginalia"] body.study-reader .doc .callout:nth-of-type(even) {
+  border-radius: 16px 230px 14px 240px / 235px 15px 245px 14px;
+  transform: rotate(.4deg);
+}
+[data-skin="marginalia"] body.study-reader .doc .callout-label {
+  margin: 0 0 .2em;
+  font-family: var(--hand);
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--tone-ink);
+}
+[data-skin="marginalia"] body.study-reader .doc .callout[data-alert] .callout-label::before {
+  width: auto; margin: 0; border-radius: 0; background: none; color: var(--tone-ink);
+  content: ""; 
+}
+[data-skin="marginalia"] body.study-reader .doc .callout[data-alert] .callout-label::after {
+  content: " \2014"; opacity: .55;
+}
+[data-skin="marginalia"] body.study-reader .doc .callout[data-alert="caution"] .callout-label::after,
+[data-skin="marginalia"] body.study-reader .doc .callout[data-alert="warning"] .callout-label::after { content: "!"; }
+
+/* Code is taped to the page: a torn label tab and a ruled surface. */
+[data-skin="marginalia"] body.study-reader .doc .slab {
+  border: 1px solid var(--line-2);
+  border-left: 3px solid var(--topic);
+  box-shadow: 2px 2px 0 color-mix(in srgb, var(--line-2) 40%, transparent);
+}
+[data-skin="marginalia"] body.study-reader .doc .slab-tools {
+  background: color-mix(in srgb, var(--topic) 8%, transparent);
+  font-family: var(--hand); font-size: 17px; letter-spacing: 0;
+}
+[data-skin="marginalia"] body.study-reader .doc .slab .slab-tools .lang { letter-spacing: 0; }
+[data-skin="marginalia"] body.study-reader .doc .code-gutter { font-family: var(--hand); font-size: 1.15em; opacity: .75; }
+[data-skin="marginalia"] body.study-reader .doc :not(pre) > code {
+  background: var(--highlighter); color: var(--ink); border-radius: 2px; padding: .05em .25em;
+}
+
+/* The head of a table is marked, not filled. */
+[data-skin="marginalia"] body.study-reader .doc .table-scroll { border: 0; }
+[data-skin="marginalia"] body.study-reader .doc thead th {
+  background: none; color: var(--ink); font-family: var(--hand); font-size: 17px;
+  font-weight: 700; letter-spacing: 0; text-transform: none;
+  border-bottom: 3px solid color-mix(in srgb, var(--topic) 55%, transparent);
+}
+[data-skin="marginalia"] body.study-reader .doc :is(th, td) { padding: 10px 16px 10px 0; }
+[data-skin="marginalia"] body.study-reader .doc tbody tr:hover { background: var(--highlighter); }
+[data-skin="marginalia"] body.study-reader .doc .table-wide tr > :first-child { box-shadow: none; }
+[data-skin="marginalia"] body.study-reader .doc .table-hint { font-family: var(--hand); font-size: 16px; border-top: 0; }
+
+/* Figures are pinned, and captioned in pen. */
+[data-skin="marginalia"] body.study-reader .doc .figure,
+[data-skin="marginalia"] body.study-reader .doc .mermaid-figure {
+  border: 1px solid var(--line-2); border-radius: 4px; background: var(--panel);
+  box-shadow: 2px 2px 0 color-mix(in srgb, var(--line-2) 40%, transparent);
+}
+[data-skin="marginalia"] body.study-reader .doc .figure figcaption {
+  font-family: var(--hand); font-size: 17px; color: var(--ink-2); border-top: 1px dashed var(--line-2);
+}
+[data-skin="marginalia"] body.study-reader .doc .figure figcaption::before { content: "\2192  "; color: var(--topic); }
+[data-skin="marginalia"] body.study-reader .doc .fig-enlarge { font-family: var(--hand); font-size: 16px; border-radius: 3px; }
+[data-skin="marginalia"] body.study-reader .doc .q-review {
+  border: 2px solid var(--caution); border-radius: 240px 15px 230px 16px / 15px 235px 14px 250px;
+  font-family: var(--hand); font-size: 18px; transform: rotate(.3deg);
+}
+[data-skin="marginalia"] body.study-reader .notebook-notes label { font-family: var(--hand); font-size: 22px; font-weight: 700; }
+
+@media print {
+  [data-skin="marginalia"] body.study-reader .pane { background-image: none; }
+  [data-skin="marginalia"] body.study-reader .doc .callout,
+  [data-skin="marginalia"] body.study-reader .doc .q-review { transform: none; }
+}
+
+/* The gallery card shows the ruling, the pen kicker and the highlighter. */
+.skin-prev[data-skin="marginalia"] .sp-page {
+  background-image: repeating-linear-gradient(var(--bg) 0 13px, var(--ruling) 13px 14px);
+}
+.skin-prev[data-skin="marginalia"] .sp-kick { font-family: var(--hand); font-size: 12px; letter-spacing: 0; text-transform: none; }
+.skin-prev[data-skin="marginalia"] .sp-h {
+  align-self: start;
+  background-image: linear-gradient(transparent 58%, var(--highlighter) 58%, var(--highlighter) 94%, transparent 94%);
+  padding-right: .2em;
+}

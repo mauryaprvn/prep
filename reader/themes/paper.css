@@ -1,0 +1,36 @@
+/* Paper: clean white stock, slate-blue accents, sans-serif study text.
+   The neutral default; it sets no --study-* type knobs, so the study layout
+   renders in its own defaults. Light and dark palettes. */
+
+[data-skin="paper"] {
+  --bg:#fafbfd; --panel:#ffffff; --panel-2:#edf2f6;
+  --ink:#29343d; --ink-2:#44525d; --muted:#62717c;
+  --line:#d9e1e7; --line-2:#bbc9d3; --accent:#496983; --accent-bg:#e5eef5;
+  --caution:#9a4c30;
+  --t-system-design:#496983; --t-dsa:#5c60a0; --t-lld:#876c34;
+  --t-golang:#326e7c; --t-ai:#755591; --t-interview-prep:#935b70;
+  --slab:#eef2f6; --slab-ink:#29343d; --slab-line:#d9e1e7; --slab-chip:#62717c;
+  --copy-ink:#556876; --copy-bg:#fafbfd; --copy-line:#cbd6df;
+  --hl-comment:#5c7066; --hl-keyword:#49658e; --hl-type:#346b78;
+  --hl-string:#446a4a; --hl-number:#885580; --hl-function:#746234;
+  --hl-variable:#29343d; --hl-params:#44525d; --hl-meta:#62717c; --hl-property:#416a8d;
+  --serif:'IBM Plex Sans',system-ui,sans-serif; --sans:'IBM Plex Sans',system-ui,sans-serif;
+  --mono:'IBM Plex Mono',ui-monospace,monospace; --casual:'Recursive',var(--sans);
+  --shadow:0 22px 54px -22px rgba(36,53,68,.28),0 2px 6px rgba(36,53,68,.06);
+  color-scheme:light;
+}
+[data-skin="paper"][data-theme="dark"] {
+  --bg:#1d242b; --panel:#242d35; --panel-2:#2a3540;
+  --ink:#e4ecf2; --ink-2:#c5d1db; --muted:#a8b8c5;
+  --line:#3c4a56; --line-2:#566b7c; --accent:#a5c3da; --accent-bg:#2b4153;
+  --caution:#dfa17e;
+  --t-system-design:#a5c3da; --t-dsa:#b1b5e3; --t-lld:#d7bd89;
+  --t-golang:#91c8d2; --t-ai:#c9addf; --t-interview-prep:#d6adc0;
+  --slab:#182027; --slab-ink:#e4ecf2; --slab-line:#3c4a56; --slab-chip:#a8b8c5;
+  --copy-ink:#afc3d1; --copy-bg:#2a3540; --copy-line:#566b7c;
+  --hl-comment:#a2b8ae; --hl-keyword:#a8c7ef; --hl-type:#91c8d2;
+  --hl-string:#b5d0a3; --hl-number:#d5b3da; --hl-function:#dfcb9d;
+  --hl-variable:#e4ecf2; --hl-params:#c5d1db; --hl-meta:#a8b8c5; --hl-property:#a5c3da;
+  --shadow:0 22px 54px -22px rgba(0,0,0,.75),0 2px 6px rgba(0,0,0,.35);
+  color-scheme:dark;
+}

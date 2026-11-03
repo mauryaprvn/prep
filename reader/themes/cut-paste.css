@@ -1,0 +1,144 @@
+/* Cut & Paste: cut-paper labels, Bricolage headings and handwritten captions.
+   Theme-only decoration: notes, diagrams and study interactions are unchanged. */
+[data-skin="cut-paste"] {
+  --bg:#fffdf5; --panel:#fffdf5; --panel-2:#eae4d2;
+  --ink:#292c2a; --ink-2:#484d45; --muted:#686b5f;
+  --line:#d6d0bd; --line-2:#b5b09d; --accent:#414d37; --accent-bg:#ecefc7;
+  --caution:#a54632; --paper-marker:#ffc09e; --paper-note:#f2e8b0;
+  --paper-edge:#292c2a; --paper-shadow:#ded8c5; --paper-tape:#d4cbb7a6;
+  --alert-note:#4c6656; --alert-tip:#596c2b; --alert-important:#755184;
+  --alert-warning:#8d601b; --alert-caution:#a54632;
+  --t-system-design:#414d37; --t-dsa:#665c8c; --t-lld:#8a5b2d;
+  --t-golang:#356b72; --t-ai:#885376; --t-interview-prep:#a54632;
+  --slab:#f2f0e6; --slab-ink:#292c2a; --slab-line:#b5b09d; --slab-chip:#686b5f;
+  --copy-ink:#484d45; --copy-bg:#fffdf5; --copy-line:#b5b09d;
+  --hl-comment:#6b725e; --hl-keyword:#80513c; --hl-type:#356b72;
+  --hl-string:#496b39; --hl-number:#885376; --hl-function:#796020;
+  --hl-variable:#292c2a; --hl-params:#484d45; --hl-meta:#686b5f; --hl-property:#356b72;
+  --hl-deletion:#a54632; --hl-diff-add:#496b39; --hl-diff-add-bg:#496b391a;
+  --hl-diff-del:#a54632; --hl-diff-del-bg:#a546321a;
+  --sans:'DM Sans','IBM Plex Sans',system-ui,sans-serif;
+  --serif:var(--sans); --mono:'IBM Plex Mono',ui-monospace,monospace;
+  --hand:'Gochi Hand','Caveat',cursive;
+  --study-prose:var(--sans); --study-sans:var(--sans);
+  --study-h-font:'Bricolage Grotesque','IBM Plex Sans',system-ui,sans-serif;
+  --study-ui-font:var(--sans); --study-mono:var(--mono);
+  --study-leading:1.8; --study-h-weight:700; --study-h-scale:1.05;
+  --study-h-tracking:-.04em; --study-h1-tracking:-.055em;
+  --study-rule:0 none; --study-radius:0px; --study-callout-radius:0px;
+  --study-slab-fill:var(--slab); --study-slab-border:1.5px solid var(--paper-edge);
+  --study-slab-rule:1px solid var(--line); --study-code-leading:1.85; --study-casual:0;
+  --study-marker-size:20px; --study-marker-width:34px; --study-marker-align:center;
+  --study-marker-mobile-size:18px;
+  --shadow:4px 4px 0 var(--paper-shadow);
+  color-scheme:light;
+}
+[data-skin="cut-paste"][data-theme="dark"] {
+  --bg:#262620; --panel:#2d2d25; --panel-2:#35352b;
+  --ink:#eeeadd; --ink-2:#d0cebc; --muted:#b0af9d;
+  --line:#4e4d3f; --line-2:#77735c; --accent:#d3d8a6; --accent-bg:#3c432a;
+  --caution:#f0a18b; --paper-marker:#76503b; --paper-note:#47432a;
+  --paper-edge:#aaa68f; --paper-shadow:#151712; --paper-tape:#aaa38945;
+  --alert-note:#acd1b6; --alert-tip:#c3d899; --alert-important:#d6b4e4;
+  --alert-warning:#e7c483; --alert-caution:#f0a18b;
+  --t-system-design:#d3d8a6; --t-dsa:#cbc1eb; --t-lld:#e5bd91;
+  --t-golang:#9ecdd0; --t-ai:#deb3d0; --t-interview-prep:#f0a18b;
+  --slab:#20231c; --slab-ink:#eeeadd; --slab-line:#77735c; --slab-chip:#b0af9d;
+  --copy-ink:#d0cebc; --copy-bg:#35352b; --copy-line:#77735c;
+  --hl-comment:#b0b99a; --hl-keyword:#e6b198; --hl-type:#9ecdd0;
+  --hl-string:#c3d899; --hl-number:#deb3d0; --hl-function:#e7c483;
+  --hl-variable:#eeeadd; --hl-params:#d0cebc; --hl-meta:#b0af9d; --hl-property:#9ecdd0;
+  --hl-deletion:#f0a18b; --hl-diff-add:#c3d899; --hl-diff-add-bg:#c3d8991a;
+  --hl-diff-del:#f0a18b; --hl-diff-del-bg:#f0a18b1a;
+  color-scheme:dark;
+}
+[data-skin="cut-paste"] body.study-reader .topbar {
+  background:var(--panel-2); border-bottom:1.5px solid var(--paper-edge);
+}
+[data-skin="cut-paste"] body.study-reader .wordmark {
+  font-family:var(--study-h-font); font-size:19px; font-weight:800; letter-spacing:-.04em;
+}
+[data-skin="cut-paste"] body.study-reader .rail { background:color-mix(in srgb,var(--panel-2) 55%,var(--bg)); }
+[data-skin="cut-paste"] body.study-reader #study-contents .rail-sec.on {
+  background:var(--paper-marker); color:var(--ink); border:1px solid var(--paper-edge);
+  box-shadow:2px 2px 0 var(--paper-shadow); border-radius:0;
+}
+[data-skin="cut-paste"] body.study-reader .doc-head .kicker {
+  display:inline-block; padding:5px 11px; color:var(--bg); background:var(--ink);
+  letter-spacing:.08em; transform:rotate(-1deg);
+}
+[data-skin="cut-paste"] body.study-reader .doc-head h1 {
+  font-weight:800; text-decoration:underline; text-decoration-color:var(--paper-marker);
+  text-decoration-thickness:7px; text-underline-offset:7px; text-decoration-skip-ink:none;
+}
+[data-skin="cut-paste"] body.study-reader .doc h2 { padding-top:0; margin-top:48px; }
+[data-skin="cut-paste"] body.study-reader .doc h2[data-n]::before,
+[data-skin="cut-paste"] body.study-reader .doc h2 .h2-n {
+  top:0; padding:2px 3px; font-family:var(--hand); font-size:20px; color:var(--ink);
+  background:var(--accent-bg); border:1px solid var(--paper-edge);
+  box-shadow:2px 2px 0 var(--paper-shadow); transform:rotate(-4deg);
+}
+[data-skin="cut-paste"] body.study-reader .doc h4 { font-family:var(--hand); font-size:1.25em; }
+[data-skin="cut-paste"] body.study-reader .doc .callout {
+  position:relative; padding:20px 22px; margin-top:28px; margin-bottom:28px;
+  border:1.5px solid var(--paper-edge); border-radius:0;
+  background:color-mix(in srgb,var(--tone) 7%,var(--panel));
+  box-shadow:3px 3px 0 var(--paper-shadow); font-family:var(--sans);
+}
+/* Tape and handwritten labels carry the craft detail without changing prose. */
+[data-skin="cut-paste"] body.study-reader .doc .callout:not(.side)::before {
+  content:''; position:absolute; width:58px; height:17px; top:-9px; left:22px;
+  background:var(--paper-tape); transform:rotate(-5deg); pointer-events:none;
+}
+[data-skin="cut-paste"] body.study-reader .doc .callout-label {
+  font:400 23px/1.25 var(--hand); text-transform:none; letter-spacing:0; color:var(--tone-ink);
+}
+[data-skin="cut-paste"] body.study-reader .doc .callout[data-alert] .callout-label::before {
+  background:none; color:var(--tone-ink); font-size:16px;
+}
+[data-skin="cut-paste"] body.study-reader .doc .slab { box-shadow:3px 3px 0 var(--paper-shadow); }
+[data-skin="cut-paste"] body.study-reader .doc :not(pre) > code {
+  background:var(--accent-bg); color:var(--ink); border-radius:0;
+}
+[data-skin="cut-paste"] body.study-reader .doc .table-scroll {
+  border:1.5px solid var(--paper-edge); border-radius:0;
+}
+[data-skin="cut-paste"] body.study-reader .doc thead th {
+  background:var(--accent-bg); color:var(--ink); border-bottom:1px solid var(--paper-edge);
+}
+[data-skin="cut-paste"] body.study-reader .doc .figure,
+[data-skin="cut-paste"] body.study-reader .doc .mermaid-figure {
+  border:1.5px solid var(--paper-edge); border-radius:0;
+  box-shadow:4px 4px 0 var(--paper-shadow); background:var(--panel);
+}
+[data-skin="cut-paste"] body.study-reader .doc .figure figcaption {
+  font:400 21px/1.4 var(--hand); color:var(--ink-2); border-top:1px dashed var(--line-2);
+}
+[data-skin="cut-paste"] body.study-reader .doc .figure figcaption::before { content:'\21B3  '; color:var(--topic); }
+[data-skin="cut-paste"] body.study-reader .doc .q-review {
+  background:var(--accent-bg); border:1.5px solid var(--paper-edge); border-radius:0;
+  box-shadow:3px 3px 0 var(--paper-shadow); font-family:var(--hand); font-size:22px;
+}
+[data-skin="cut-paste"] body.study-reader .notebook-notes label { font:400 27px/1.3 var(--hand); }
+[data-skin="cut-paste"] body.study-reader .notebook-notes textarea {
+  background:var(--paper-note); border:1px solid var(--line-2); border-radius:0;
+  box-shadow:3px 3px 0 var(--paper-shadow); font-family:var(--hand); font-size:22px;
+}
+.skin-prev[data-skin="cut-paste"] .sp-kick {
+  align-self:start; background:var(--ink); color:var(--bg); padding:2px 5px; letter-spacing:.04em;
+}
+.skin-prev[data-skin="cut-paste"] .sp-h {
+  font-family:var(--study-h-font); font-weight:800;
+  text-decoration:underline; text-decoration-color:var(--paper-marker); text-decoration-thickness:3px;
+}
+.skin-prev[data-skin="cut-paste"] .sp-code { box-shadow:2px 2px 0 var(--paper-shadow); }
+@media(max-width:860px) {
+  [data-skin="cut-paste"] body.study-reader .doc h2[data-n]::before,
+  [data-skin="cut-paste"] body.study-reader .doc h2 .h2-n { padding:1px 8px; }
+  [data-skin="cut-paste"] body.study-reader .doc-head h1 { text-decoration-thickness:4px; }
+}
+@media print {
+  [data-skin="cut-paste"] body.study-reader .doc-head .kicker { transform:none; }
+  [data-skin="cut-paste"] body.study-reader .doc .callout::before { display:none; }
+  [data-skin="cut-paste"] body.study-reader .doc :is(.callout,.slab,.figure,.q-review) { box-shadow:none; }
+}

@@ -1,0 +1,204 @@
+/* Blueprint: a drafting sheet. Light stock over a faint construction grid,
+   drawn in one drafting blue. A section opens with a title block, a code
+   plate is ticked at its corners, lists are numbered the way callouts on a
+   drawing are, and every label is set in the mono at drawing-label size.
+   Light only — a drafting sheet is paper, so the appearance is locked. */
+
+[data-skin="blueprint"] {
+  --bg: #fbfcfd; --panel: #ffffff; --panel-2: #eef3f8;
+  --ink: #1f2933; --ink-2: #3e4a56; --muted: #6b7885;
+  --line: #dde5ed; --line-2: #b8c7d6; --accent: #185fa5; --accent-bg: #e6f0fa;
+  --caution: #a8442a;
+  --grid: rgba(24, 95, 165, .055);
+  --alert-note: #185fa5; --alert-tip: #0f6e56; --alert-important: #534ab7;
+  --alert-warning: #8a5c0b; --alert-caution: #a8442a;
+  --t-system-design: #185fa5; --t-dsa: #534ab7; --t-lld: #8a5c0b;
+  --t-golang: #0f6e56; --t-ai: #8c3f7a; --t-interview-prep: #a8442a;
+  --slab: #f4f8fb; --slab-ink: #1f2933; --slab-line: #b8c7d6; --slab-chip: #6b7885;
+  --copy-ink: #3e4a56; --copy-bg: #ffffff; --copy-line: #b8c7d6;
+  --hl-comment: #6e7f72; --hl-keyword: #185fa5; --hl-type: #0f6e56;
+  --hl-string: #3b6d11; --hl-number: #8c3f7a; --hl-function: #8a5c0b;
+  --hl-variable: #1f2933; --hl-params: #3e4a56; --hl-meta: #6b7885; --hl-property: #185fa5;
+  --hl-deletion: #a8442a; --hl-diff-add: #3b6d11; --hl-diff-add-bg: rgba(59, 109, 17, .09);
+  --hl-diff-del: #a8442a; --hl-diff-del-bg: rgba(168, 68, 42, .08);
+  --serif: 'IBM Plex Sans', system-ui, sans-serif;
+  --sans: 'IBM Plex Sans', system-ui, sans-serif;
+  --mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --shadow: 0 18px 50px -24px rgba(31, 41, 51, .3), 0 2px 6px rgba(31, 41, 51, .07);
+  color-scheme: light;
+}
+/* Unreachable while the theme is light-locked, but kept so the page is not
+   left unstyled if the lock is ever lifted: the traditional cyanotype. */
+[data-skin="blueprint"][data-theme="dark"] {
+  --bg: #0e1b2a; --panel: #132233; --panel-2: #192c40;
+  --ink: #d6e6f5; --ink-2: #b4c9de; --muted: #7e95ad;
+  --line: #22394f; --line-2: #35506b; --accent: #7fb6e8; --accent-bg: #1a3350;
+  --grid: rgba(127, 182, 232, .07);
+  color-scheme: dark;
+}
+
+[data-skin="blueprint"] {
+  --study-prose: 'IBM Plex Sans', system-ui, sans-serif;
+  --study-sans: 'IBM Plex Sans', system-ui, sans-serif;
+  --study-h-font: 'IBM Plex Sans', system-ui, sans-serif;
+  --study-ui-font: 'IBM Plex Mono', ui-monospace, Menlo, monospace;
+  --study-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --study-leading: 1.64;
+  --study-h-weight: 500;
+  --study-h-scale: .86;
+  --study-h-tracking: -.005em;
+  --study-h1-tracking: -.02em;
+  --study-rule: 1.5px solid var(--accent);
+  --study-radius: 0px;
+  --study-callout-radius: 0px;
+  --study-slab-fill: var(--slab);
+  --study-slab-border: 1px solid var(--line-2);
+  --study-slab-rule: 1px solid var(--line-2);
+  --study-code-leading: 1.75;
+  --study-casual: 0;
+  --study-marker-size: 12px;
+  --study-marker-width: 40px;
+  --study-marker-align: center;
+  --study-marker-mobile-size: 11px;
+}
+
+/* The construction grid is painted on the pane, so it runs the full height
+   of the sheet rather than stopping where the text does. */
+[data-skin="blueprint"] body.study-reader .pane {
+  background-image: linear-gradient(var(--grid) 1px, transparent 1px),
+                    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+/* A section opens with a title block: a heavy rule, the heading, a hairline
+   under it, and the sheet number boxed out in the margin. */
+[data-skin="blueprint"] body.study-reader .doc h2 {
+  margin-top: 52px;
+  padding: 11px 0 9px;
+  border-bottom: 1px solid var(--line-2);
+}
+[data-skin="blueprint"] body.study-reader .doc h2[data-n]::before,
+[data-skin="blueprint"] body.study-reader .doc h2 .h2-n {
+  top: 11px;
+  padding: 2px 0 3px;
+  border: 1px solid var(--accent);
+  border-radius: 0;
+  background: none;
+  font-family: var(--mono);
+  letter-spacing: .06em;
+  color: var(--accent);
+}
+[data-skin="blueprint"] body.study-reader .doc h3 {
+  margin-top: 30px;
+  padding-left: 11px;
+  border-left: 3px solid var(--accent);
+}
+[data-skin="blueprint"] body.study-reader .doc h4 {
+  font-family: var(--mono); font-size: .86em; font-weight: 500;
+  letter-spacing: .06em; text-transform: uppercase; color: var(--muted);
+}
+[data-skin="blueprint"] body.study-reader .doc-head .kicker { font-family: var(--mono); letter-spacing: .14em; }
+
+/* List items are numbered the way callouts on a drawing are. */
+[data-skin="blueprint"] body.study-reader .doc > ul { counter-reset: bp-item; list-style: none; padding-left: 2.3em; }
+[data-skin="blueprint"] body.study-reader .doc > ul > li { counter-increment: bp-item; position: relative; margin-bottom: .4em; }
+[data-skin="blueprint"] body.study-reader .doc > ul > li::before {
+  content: counter(bp-item, decimal-leading-zero);
+  position: absolute; left: -2.3em; top: .18em;
+  font-family: var(--mono); font-size: .74em; letter-spacing: .06em; color: var(--accent);
+}
+[data-skin="blueprint"] body.study-reader .doc > ol { padding-left: 2.3em; }
+[data-skin="blueprint"] body.study-reader .doc > ol > li::marker {
+  font-family: var(--mono); font-size: .74em; letter-spacing: .06em; color: var(--accent);
+}
+
+/* A drawing note: a square outline with its kind lettered on the top edge. */
+[data-skin="blueprint"] body.study-reader .doc .callout {
+  position: relative;
+  margin-top: 1.9em; margin-bottom: 1.5em;
+  padding: 1.05em 1.15em .95em;
+  border: 1px solid var(--tone);
+  border-radius: 0;
+  background: none;
+  font-size: .96em;
+}
+[data-skin="blueprint"] body.study-reader .doc .callout-label {
+  position: absolute; top: -.72em; left: .85em;
+  margin: 0; padding: 1px 8px;
+  background: var(--bg);
+  font-family: var(--mono); font-size: 10.5px; font-weight: 500;
+  letter-spacing: .14em; text-transform: uppercase;
+  color: var(--tone-ink);
+}
+[data-skin="blueprint"] body.study-reader .doc .callout[data-alert] .callout-label::before {
+  width: auto; margin-right: .5em; border-radius: 0; background: none;
+  color: var(--tone-ink); font-size: 1em; line-height: inherit;
+}
+
+/* A code plate is ticked at each corner, the way a drawing frame is. */
+[data-skin="blueprint"] body.study-reader .doc .slab {
+  background-image:
+    linear-gradient(var(--accent), var(--accent)), linear-gradient(var(--accent), var(--accent)),
+    linear-gradient(var(--accent), var(--accent)), linear-gradient(var(--accent), var(--accent)),
+    linear-gradient(var(--accent), var(--accent)), linear-gradient(var(--accent), var(--accent)),
+    linear-gradient(var(--accent), var(--accent)), linear-gradient(var(--accent), var(--accent));
+  background-repeat: no-repeat;
+  background-size: 10px 1.5px, 1.5px 10px, 10px 1.5px, 1.5px 10px,
+                   10px 1.5px, 1.5px 10px, 10px 1.5px, 1.5px 10px;
+  background-position: left top, left top, right top, right top,
+                       left bottom, left bottom, right bottom, right bottom;
+}
+[data-skin="blueprint"] body.study-reader .doc .slab-tools {
+  background: var(--panel-2);
+  font-family: var(--mono); font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase;
+}
+[data-skin="blueprint"] body.study-reader .doc .code-gutter { opacity: .55; }
+[data-skin="blueprint"] body.study-reader .doc .slab-wrap { border-radius: 0; font-family: var(--mono); font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; }
+[data-skin="blueprint"] body.study-reader .doc :not(pre) > code {
+  background: none; border-bottom: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  border-radius: 0; padding: 0 .08em;
+}
+
+/* A spec sheet: mono throughout, the head ruled off in the drafting blue. */
+[data-skin="blueprint"] body.study-reader .doc .table-scroll { border: 0; }
+[data-skin="blueprint"] body.study-reader .doc table { font-size: 12.5px; }
+[data-skin="blueprint"] body.study-reader .doc thead th {
+  background: none; color: var(--accent); font-family: var(--mono); font-size: 10.5px; font-weight: 500;
+  letter-spacing: .12em; text-transform: uppercase;
+  border-top: 1.5px solid var(--accent); border-bottom: 1px solid var(--accent);
+}
+[data-skin="blueprint"] body.study-reader .doc :is(th, td) { padding: 8px 18px 8px 0; }
+[data-skin="blueprint"] body.study-reader .doc tbody tr:last-child > td { border-bottom: 1.5px solid var(--accent); }
+[data-skin="blueprint"] body.study-reader .doc tbody tr:hover { background: var(--accent-bg); }
+[data-skin="blueprint"] body.study-reader .doc .table-wide tr > :first-child { box-shadow: none; }
+[data-skin="blueprint"] body.study-reader .doc .table-hint { font-family: var(--mono); font-size: 10.5px; letter-spacing: .06em; border-top: 0; }
+
+/* Figures are numbered drawings, captioned in the drawing-label style. */
+[data-skin="blueprint"] body.study-reader .doc[data-topic] { counter-reset: bp-dwg; }
+[data-skin="blueprint"] body.study-reader .doc .figure {
+  counter-increment: bp-dwg;
+  border: 1px solid var(--line-2); background: var(--panel);
+}
+[data-skin="blueprint"] body.study-reader .doc .mermaid-figure { border: 1px solid var(--line-2); background: var(--panel); }
+[data-skin="blueprint"] body.study-reader .doc .figure figcaption {
+  border-top: 1px solid var(--line-2); background: var(--panel-2);
+  font-family: var(--mono); font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted);
+}
+[data-skin="blueprint"] body.study-reader .doc .figure figcaption::before {
+  content: "DWG " counter(bp-dwg, decimal-leading-zero) " \00B7 "; color: var(--accent);
+}
+[data-skin="blueprint"] body.study-reader .doc .fig-enlarge {
+  border-radius: 0; font-family: var(--mono); font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase;
+}
+[data-skin="blueprint"] body.study-reader .doc .q-review {
+  border: 1px solid var(--caution); border-radius: 0;
+  font-family: var(--mono); font-size: 12px;
+}
+
+/* The gallery card shows the grid and the drawing-label kicker. */
+.skin-prev[data-skin="blueprint"] .sp-page {
+  background-image: linear-gradient(var(--grid) 1px, transparent 1px),
+                    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 11px 11px;
+}
+.skin-prev[data-skin="blueprint"] .sp-code { border-radius: 0; }

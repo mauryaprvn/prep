@@ -54,12 +54,16 @@
   --rail:    248px;
   --outline: 232px;
   --measure: 88ch;
+  --alert-note: #4a6f9a; --alert-tip: #3f7a52; --alert-important: #6b57a3;
+  --alert-warning: #8a6220; --alert-caution: #a3402c;
   --fs:      18px;
 
   color-scheme: light;
 }
 
 :root[data-theme="dark"], [data-skin="classic"][data-theme="dark"] {
+  --alert-note: #8fb0d6; --alert-tip: #8cc59c; --alert-important: #b3a3e0;
+  --alert-warning: #ddb374; --alert-caution: #e59782;
   --bg:        #171a19;
   --panel:     #1b1f1d;
   --panel-2:   #232825;
@@ -644,6 +648,27 @@ body.rail-closed .rail, body.outline-closed .outline { opacity: 0; pointer-event
 .doc .callout-staff   { --tone: var(--accent); --tone-ink: var(--accent); }
 .doc .callout-tip     { --tone: var(--accent); --tone-ink: var(--accent); --tone-bg: color-mix(in srgb, var(--accent-bg) 50%, transparent); }
 .doc .callout-caution { --tone: var(--caution); --tone-ink: var(--caution); --tone-bg: color-mix(in srgb, var(--caution) 7%, transparent); }
+
+/* GitHub alerts carry their kind on data-alert. Each kind gets its own tone
+   and its own mark, so a warning does not read like a note with a label. */
+.doc .callout[data-alert="note"]      { --tone: var(--alert-note); --tone-ink: var(--alert-note); --tone-bg: color-mix(in srgb, var(--alert-note) 7%, transparent); --mark: "i"; }
+.doc .callout[data-alert="tip"]       { --tone: var(--alert-tip); --tone-ink: var(--alert-tip); --tone-bg: color-mix(in srgb, var(--alert-tip) 7%, transparent); --mark: "+"; }
+.doc .callout[data-alert="important"] { --tone: var(--alert-important); --tone-ink: var(--alert-important); --tone-bg: color-mix(in srgb, var(--alert-important) 8%, transparent); --mark: "!"; }
+.doc .callout[data-alert="warning"]   { --tone: var(--alert-warning); --tone-ink: var(--alert-warning); --tone-bg: color-mix(in srgb, var(--alert-warning) 9%, transparent); --mark: "\25B2"; }
+.doc .callout[data-alert="caution"]   { --tone: var(--alert-caution); --tone-ink: var(--alert-caution); --tone-bg: color-mix(in srgb, var(--alert-caution) 9%, transparent); --mark: "\2716"; border-left-width: 3px; }
+.doc .callout[data-alert] .callout-label::before {
+  content: var(--mark, "");
+  display: inline-block;
+  width: 1.35em;
+  margin-right: .45em;
+  border-radius: 50%;
+  background: var(--tone);
+  color: var(--bg);
+  font-size: .92em;
+  line-height: 1.35em;
+  text-align: center;
+  letter-spacing: 0;
+}
 
 /* inline code */
 .doc :not(pre) > code {
@@ -1812,10 +1837,24 @@ body.code-mode .doc-head { margin-bottom: 24px; }
 .palette.skins { width: min(860px, calc(100% - 32px)); max-height: 84vh; }
 .skins-head { display: flex; align-items: center; gap: 12px; padding: 14px 18px 10px; border-bottom: 1px solid var(--line); }
 .skins-head h2 { margin: 0 auto 0 0; font: 600 15px var(--sans); color: var(--ink); }
-.skins-mode { display: flex; border: 1px solid var(--line-2); border-radius: 8px; overflow: hidden; }
-.skins-mode button { padding: 5px 12px; border: 0; background: none; color: var(--ink-2); font: 12.5px var(--sans); cursor: pointer; }
-.skins-mode button + button { border-left: 1px solid var(--line-2); }
-.skins-mode button[aria-pressed="true"] { background: var(--accent-bg); color: var(--accent); }
+.skins-auto {
+  padding: 5px 13px; border: 1px solid var(--line-2); border-radius: 8px;
+  background: none; color: var(--ink-2); font: 12.5px var(--sans); cursor: pointer;
+}
+.skins-auto[aria-pressed="true"] { background: var(--accent-bg); border-color: var(--accent); color: var(--accent); }
+/* Light and dark are separate sets, so the grid is sectioned rather than
+   filtered: a reader sees every theme and which appearance it belongs to. */
+.skins-sec {
+  grid-column: 1 / -1;
+  display: flex; align-items: baseline; gap: 8px;
+  margin: 4px 0 0; padding: 0 2px 6px;
+  border-bottom: 1px solid var(--line);
+  font: 600 12px var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--muted);
+}
+.skins-sec + .skins-sec { margin-top: 0; }
+.skins-sec:not(:first-child) { margin-top: 18px; }
+.skins-sec span { font-weight: 400; letter-spacing: 0; opacity: .7; }
+.skins-sec[data-on] { color: var(--accent); border-bottom-color: var(--accent); }
 .skins-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; grid-auto-rows: max-content; padding: 16px 18px 18px; overflow-y: auto; min-height: 0; }
 .skin-card { display: flex; flex-direction: column; gap: 4px; padding: 0 0 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); text-align: left; cursor: pointer; color: var(--ink); font: 13px var(--sans); }
 .skin-card > * { flex-shrink: 0; }
@@ -1833,9 +1872,23 @@ body.code-mode .doc-head { margin-bottom: 24px; }
 .skin-prev .sp-rail i.on { background: var(--accent); width: 70%; }
 .skin-prev .sp-page { padding: 8px 12px; display: flex; flex-direction: column; gap: 4px; overflow: hidden; }
 .skin-prev .sp-kick { font: 8px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--t-lld); }
-.skin-prev .sp-h { font: 600 15px/1.1 var(--serif); color: var(--ink); }
-.skin-prev .sp-p { font: 9.5px/1.35 var(--serif); color: var(--ink-2); }
-.skin-prev .sp-code { margin-top: 2px; padding: 5px 7px; border-radius: 5px; background: var(--slab); border: 1px solid var(--slab-line); font: 9px/1.3 var(--mono); color: var(--slab-ink); white-space: nowrap; overflow: hidden; }
+.skin-prev .sp-h {
+  font-family: var(--study-h-font, var(--study-sans, var(--serif)));
+  font-weight: var(--study-h-weight, 600);
+  font-size: calc(15px * var(--study-h-scale, 1));
+  line-height: 1.1;
+  letter-spacing: var(--study-h-tracking, normal);
+  text-transform: var(--study-h-case, none);
+  color: var(--ink);
+}
+.skin-prev .sp-p {
+  font-family: var(--study-prose, var(--serif));
+  font-size: 9.5px;
+  line-height: calc(var(--study-leading, 1.7) * .8);
+  letter-spacing: var(--study-tracking, normal);
+  color: var(--ink-2);
+}
+.skin-prev .sp-code { margin-top: 2px; padding: 5px 7px; border-radius: var(--study-radius, 5px); background: var(--study-slab-fill, var(--slab)); border: var(--study-slab-border, 1px solid var(--slab-line)); font: 9px/1.3 var(--mono); color: var(--slab-ink); white-space: nowrap; overflow: hidden; }
 .skin-prev .sp-code .k { color: var(--hl-keyword); } .skin-prev .sp-code .f { color: var(--hl-function); }
 .skin-prev .sp-code .s { color: var(--hl-string); } .skin-prev .sp-code .c { color: var(--hl-comment); font-style: italic; }
 .skin-prev .sp-chips { display: flex; gap: 4px; margin-top: 2px; }
@@ -2103,3 +2156,6 @@ body:not(.code-mode) #t-outline { display: none; }
   color: var(--topic);
   cursor: pointer;
 }
+
+/* The enlarge button is positioned against its figure. */
+.doc .figure, .doc .mermaid-figure { position: relative; }

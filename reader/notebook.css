@@ -1,0 +1,91 @@
+/* HLD reading surface. Loaded after palettes so structure stays consistent. */
+body.study-reader { background: var(--bg); }
+body.study-reader #shell { padding: 0; column-gap: 0; }
+body.study-reader .pane { border: 0; border-radius: 0; box-shadow: none; background: var(--bg); }
+body.study-reader .topbar { background: var(--bg); border-bottom: 1px solid var(--line); }
+body.study-reader .progress { height: 1px; opacity: .4; }
+body.study-reader .crumb { font-family: var(--sans); letter-spacing: 0; }
+body.study-reader .rail { padding: 20px 16px 32px; background: color-mix(in srgb, var(--panel-2) 45%, var(--bg)); border-right: 1px solid var(--line); }
+body.study-reader .searchbtn { margin-bottom: 16px; background: transparent; }
+body.study-reader .rail-label { display: none; }
+#study-nav-switch { display: flex; gap: 20px; border-bottom: 1px solid var(--line); margin-bottom: 22px; }
+#study-nav-switch button { border: 0; border-bottom: 2px solid transparent; background: none; color: var(--muted); padding: 8px 0; font: 500 13px var(--sans); cursor: pointer; }
+#study-nav-switch button[aria-pressed="true"] { color: var(--ink); border-bottom-color: var(--topic); }
+body.study-reader:not(.study-library) #topics,
+body.study-reader.study-library #study-contents,
+body:not(.study-reader) :is(#study-contents, #study-nav-switch) { display: none; }
+.study-contents-title { font: 600 14px/1.5 var(--sans); color: var(--ink); margin: 0 6px 16px; }
+#study-contents .rail-sections { margin: 0; padding: 0; border: 0; }
+#study-contents .rail-sec { font-size: 12.5px; line-height: 1.45; padding: 8px 7px; margin-bottom: 2px; border-left: 2px solid transparent; border-radius: 0; }
+#study-contents .rail-sec.on { background: var(--accent-bg); border-left-color: var(--topic); }
+#study-contents .rail-sub { display: none; }
+#study-contents .rail-sec-group.far { opacity: 1; }
+
+/* One column: prose, figures and code all take the same width. */
+body.study-reader .doc[data-topic="system-design"] {
+  --prose: var(--col);
+  --col: min(var(--study-measure, calc(var(--fs) * 52.8)), 1320px, calc(100% - 96px));
+  padding: 40px 0 25vh;
+  color: var(--ink);
+  line-height: 1.65;
+  letter-spacing: 0;
+  font-variant-numeric: lining-nums proportional-nums;
+}
+body.study-reader .doc-head { padding-bottom: 22px; margin-bottom: 24px; border-bottom: 1px solid var(--line); }
+body.study-reader .doc-head::after,
+body.study-reader .doc-head .kicker::before { display: none; }
+body.study-reader .doc-head .kicker { font: 500 11px var(--sans); letter-spacing: .07em; margin-bottom: 10px; }
+body.study-reader .doc-head h1 { font-size: clamp(28px, 3vw, 38px); font-weight: 700; letter-spacing: -.035em; margin-bottom: 12px; line-height: 1.2; }
+body.study-reader .doc-head .meta { gap: 16px; align-items: center; }
+body.study-reader .doc-head .chip { padding: 0; border: 0; border-radius: 0; background: transparent; font: 12px/1.6 var(--sans); color: var(--muted); }
+body.study-reader .doc-head button.chip { cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+body.study-reader .doc h2 { font-size: 1.4em; font-weight: 700; margin-top: 1.9em; margin-bottom: .65em; padding-top: .75em; border-top: 1px solid var(--line); }
+body.study-reader .doc h2::before { display: none; }
+body.study-reader .doc h3 { font-size: 1.12em; font-weight: 650; margin-top: 1.55em; margin-bottom: .5em; }
+body.study-reader .doc h4 { color: var(--ink); font-weight: 650; }
+body.study-reader .doc p { margin-bottom: .85em; }
+body.study-reader .doc li { margin-bottom: .32em; }
+body.study-reader .doc .study-review-heading { font-size: .88em; font-weight: 500; color: var(--muted); border-top: 0; padding: 0; margin: 0 0 1.2em; }
+body.study-reader .doc .study-review-heading.folded::after { content: 'Review questions'; font: 11px var(--sans); letter-spacing: 0; }
+body.study-reader .doc .study-review-heading + ul { font-size: .9em; }
+body.study-reader .doc .slab { max-width: var(--col); border-radius: 4px; margin-bottom: 1.1em; }
+body.study-reader .doc .slab pre { padding: 18px; font-size: .77em; line-height: 1.6; }
+body.study-reader .doc .slab-text { border: 1px solid var(--line); background: color-mix(in srgb, var(--panel-2) 55%, var(--bg)); }
+body.study-reader .doc .slab-text pre { padding: 14px 18px; }
+body.study-reader .doc :not(pre) > code { font-size: .85em; padding: .06em .22em; border: 0; border-radius: 3px; }
+body.study-reader .doc .callout { margin-top: 1em; margin-bottom: 1.15em; padding: 12px 16px; border-radius: 0; border-left-width: 3px; background: color-mix(in srgb, var(--tone) 6%, var(--bg)); color: var(--ink); }
+body.study-reader .doc .callout-staff { --tone: var(--topic); --tone-ink: var(--topic); }
+body.study-reader .doc .callout-label { font-family: var(--sans); font-size: 11px; letter-spacing: .04em; }
+body.study-reader .doc .table-scroll { margin-bottom: 1.1em; border-radius: 0; }
+body.study-reader .doc table { font-size: .8em; line-height: 1.55; width: 100%; }
+body.study-reader .doc th { font-family: var(--sans); text-transform: none; letter-spacing: 0; font-weight: 650; background: var(--panel-2); color: var(--ink); }
+body.study-reader .doc :is(th, td) { padding: 10px 12px; }
+body.study-reader .doc .figure { margin-top: 1.2em; margin-bottom: 1.2em; }
+body.study-reader .doc figcaption { font: 12px/1.5 var(--sans); color: var(--muted); text-align: left; }
+body.study-reader .doc .study-example { position: relative; margin-bottom: 1.2em; border-left: 2px solid var(--line-2); padding: 10px 0 0 16px; }
+body.study-reader .doc .study-example pre { margin: 0 0 10px; overflow: auto; font: .76em/1.6 var(--mono); color: var(--ink); }
+body.study-reader .doc .study-example .table-scroll { margin-bottom: 12px; }
+body.study-reader .doc .study-example .copy { display: none; }
+@media (max-width: 860px) {
+  body.study-reader .doc[data-topic="system-design"] { --col: calc(100% - 40px); padding-top: 26px; }
+  body.study-reader .rail { background: var(--bg); }
+  body.study-reader .doc-head h1 { font-size: 30px; }
+}
+@media print {
+  body.study-reader #study-nav-switch { display: none; }
+  body.study-reader .doc[data-topic="system-design"] { --col: 100%; padding: 0; }
+}
+/* Keep heading margins on the same baseline, including folded headings. */
+body.study-reader .doc[data-topic="system-design"] > :is(h2, h3, h4) {
+  margin-left: calc((100% - var(--col)) / 2);
+  margin-right: auto;
+}
+body.study-reader .doc .study-example > .copy {
+  display: block; position: absolute; top: 4px; right: 4px;
+  width: 26px; height: 26px; padding: 4px;
+  border: 1px solid var(--line); border-radius: 3px;
+  color: var(--muted); background: var(--bg); cursor: pointer; opacity: 0;
+}
+body.study-reader .doc .study-example:hover > .copy,
+body.study-reader .doc .study-example:focus-within > .copy { opacity: 1; }
+@media (hover: none) { body.study-reader .doc .study-example > .copy { opacity: 1; } }

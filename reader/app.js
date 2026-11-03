@@ -24,7 +24,8 @@
     outlineClosed: 'prep.outlineclosed',
     members: 'prep.classmembers',
     folds: 'prep.folds.',
-    skin: 'prep.skin'
+    skin: 'prep.skin',
+    skinFor: 'prep.skin.'
   };
 
   // Keep links saved before the AI engineering lessons gained reading-order prefixes.
@@ -232,20 +233,54 @@
   function applyWidth(id) {
     var w = WIDTHS.filter(function (x) { return x.id === id; })[0] || WIDTHS[1];
     document.documentElement.style.setProperty('--measure', w.measure);
+    document.documentElement.style.setProperty('--study-measure', 'calc(var(--fs) * ' + (parseFloat(w.measure) * 0.6) + ')');
     store(LS.width, w.id);
     $('t-width').setAttribute('aria-label', 'Reading width: ' + w.id);
     $('t-width').title = 'Reading width: ' + w.id + ' (w)';
   }
 
+  /* Light and dark are two separate sets: a theme appears in the appearance
+     it was drawn for, and the sets need not hold the same themes or the same
+     number of them. The reader's choice is remembered per appearance, so
+     flipping light to dark returns to the theme they last picked there. */
+  function skinsFor(shade) {
+    return SKINS.filter(function (k) { return k.shades.indexOf(shade) >= 0; });
+  }
+
+  function skinWorksIn(id, shade) {
+    return skinsFor(shade).some(function (k) { return k.id === id; });
+  }
+
+  function skinFor(shade) {
+    var want = recall(LS.skinFor + shade, '');
+    if (RETIRED_SKINS[want]) want = RETIRED_SKINS[want];
+    if (want && skinWorksIn(want, shade)) return want;
+    return skinsFor(shade)[0].id;
+  }
+
+  function resolveShade(mode) {
+    if (mode === 'light' || mode === 'dark') return mode;
+    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+
+  /* Switch appearance, and bring that appearance's own theme with it. */
   function applyTheme(mode) {
-    var dark = mode === 'dark' ||
-      (mode === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches);
-    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    var shade = resolveShade(mode);
+    document.documentElement.dataset.theme = shade;
     document.documentElement.dataset.themeMode = mode;
     store(LS.theme, mode);
-    $('t-theme').textContent = { auto: '◐', light: '☀', dark: '☾' }[mode] || '◐';
-    $('t-theme').setAttribute('aria-label', 'Appearance: ' + mode);
-    $('t-theme').title = 'Appearance: ' + mode + ' (t)';
+    var b = $('t-theme');
+    b.textContent = { auto: '\u25D0', light: '\u2600', dark: '\u263E' }[mode] || '\u25D0';
+    b.setAttribute('aria-label', 'Appearance: ' + mode);
+    b.title = 'Appearance: ' + mode + ' (t)';
+    setSkin(skinFor(shade));
+    if (!$('skins-veil').hidden) paintSkins();
+  }
+
+  /* Put a theme on the page without touching the appearance or the memory. */
+  function setSkin(id) {
+    document.documentElement.dataset.skin = id;
+    store(LS.skin, id);
   }
 
   /* The library (left) and the contents (right) each collapse on their own.
@@ -275,41 +310,67 @@
      Each theme is one file in reader/themes/ with a light and a dark palette,
      linked from index.html. To add one, add a file, a <link>, and a row here. */
   var SKINS = [
-    { id: 'classic', name: 'Paper', blurb: 'Clean neutrals, soft green, clear everyday reading' },
-    { id: 'nordic', name: 'Slate', blurb: 'Airy cool neutrals with a restrained blue accent' },
-    { id: 'tokyo', name: 'Dusk', blurb: 'Quiet indigo surfaces with crisp syntax colours' },
-    { id: 'sepia', name: 'Sand', blurb: 'Soft warm paper with a relaxed serif body' },
-    { id: 'swiss', name: 'Studio', blurb: 'Neutral surfaces, clean type, a muted red accent' },
-    { id: 'pastel', name: 'Lilac', blurb: 'Subtle violet neutrals with readable colour accents' },
-    { id: 'ink', name: 'Ink and paper', blurb: 'Black and white only, high contrast, like an e-reader' },
-    { id: 'minimal', name: 'Minimal', blurb: 'Soft paper, one muted accent, and almost no framing' }
+    { id: 'paper', name: 'Paper', shades: ['light', 'dark'], blurb: 'IBM Plex Sans, rounded cards and tinted fills' },
+    { id: 'marginalia', name: 'Marginalia', shades: ['light', 'dark'], blurb: 'Ruled notebook stock, handwritten labels, drawn boxes and pen-ink accents' },
+    { id: 'letterpress', name: 'Letterpress', shades: ['light', 'dark'], blurb: 'Charter on warm paper, centred section marks, drop caps, no colour at all' },
+    { id: 'blueprint', name: 'Blueprint', shades: ['light'], blurb: 'A drafting sheet: title blocks, a construction grid, ticked code plates, numbered drawings' },
+    { id: 'cut-paste', name: 'Cut & Paste', shades: ['light'], blurb: 'Bricolage headings, cut-paper labels, ink borders and Gochi Hand annotations' },
+    { id: 'night-journal', name: 'Night Journal', shades: ['dark'], blurb: 'Newsreader prose, amber handwriting and charcoal stock' }
   ];
 
-  function applySkin(id) {
-    if (!SKINS.some(function (k) { return k.id === id; })) id = 'classic';
-    document.documentElement.dataset.skin = id;
-    store(LS.skin, id);
+  /* Themes retired along the way; a stored id maps to the nearest survivor so
+     an existing reader does not snap back to the default. The pre-paint script
+     in index.html keeps its own copy of this map and must agree with it. */
+  var RETIRED_SKINS = {
+    classic: 'paper', notebook: 'paper', nordic: 'paper', pastel: 'paper', minimal: 'paper',
+    workbook: 'marginalia', sepia: 'marginalia',
+    ink: 'letterpress', swiss: 'letterpress',
+    console: 'blueprint', tokyo: 'blueprint', terminal: 'blueprint', chalk: 'blueprint'
+  };
+
+
+  function applySkin(id, shade) {
+    if (RETIRED_SKINS[id]) id = RETIRED_SKINS[id];
+    shade = shade || document.documentElement.dataset.theme || 'light';
+    if (!skinWorksIn(id, shade)) {
+      var k = SKINS.filter(function (x) { return x.id === id; })[0];
+      if (!k) { id = skinsFor(shade)[0].id; } else { shade = k.shades[0]; }
+    }
+    // Picking a card pins the appearance; auto would fight the choice.
+    document.documentElement.dataset.theme = shade;
+    document.documentElement.dataset.themeMode = shade;
+    store(LS.theme, shade);
+    store(LS.skinFor + shade, id);
+    setSkin(id);
+    var b = $('t-theme');
+    b.textContent = shade === 'dark' ? '\u263E' : '\u2600';
+    b.setAttribute('aria-label', 'Appearance: ' + shade);
+    b.title = 'Appearance: ' + shade + ' (t)';
     if (!$('skins-veil').hidden) paintSkins();
   }
 
   function paintSkins() {
-    var mode = document.documentElement.dataset.themeMode;
     var shade = document.documentElement.dataset.theme;
     var current = document.documentElement.dataset.skin;
-    $('skins-mode').querySelectorAll('button').forEach(function (b) {
-      b.setAttribute('aria-pressed', b.dataset.mode === mode ? 'true' : 'false');
-    });
-    $('skins-grid').innerHTML = SKINS.map(function (k) {
-      return '<button type="button" class="skin-card" data-id="' + k.id + '" aria-pressed="' + (k.id === current) + '">' +
-        '<span class="skin-prev" data-skin="' + k.id + '" data-theme="' + shade + '" aria-hidden="true">' +
-          '<span class="sp-top"><i></i><i></i><i class="on"></i></span>' +
-          '<span class="sp-rail"><i></i><i></i><i class="on"></i><i></i><i></i></span>' +
-          '<span class="sp-page"><span class="sp-kick">LLD · Design</span><span class="sp-h">LRU Cache</span>' +
-            '<span class="sp-p">A map finds the node, and a doubly linked list keeps the recency order.</span>' +
-            '<span class="sp-code"><span class="k">func</span> (c *Cache) <span class="f">Get</span>(k <span class="s">string</span>) <span class="c">// O(1)</span></span>' +
-            '<span class="sp-chips"><span class="on">◉</span><span>⌗</span></span></span>' +
-        '</span>' +
-        '<span class="skin-name">' + k.name + '</span><span class="skin-blurb">' + k.blurb + '</span></button>';
+    var mode = document.documentElement.dataset.themeMode;
+    var auto = $('skins-auto');
+    auto.setAttribute('aria-pressed', mode === 'auto' ? 'true' : 'false');
+    $('skins-grid').innerHTML = ['light', 'dark'].map(function (s2) {
+      var head = '<p class="skins-sec"' + (s2 === shade ? ' data-on="1"' : '') + '>' +
+        (s2 === 'light' ? 'Light' : 'Dark') + '<span>' + skinsFor(s2).length + '</span></p>';
+      return head + skinsFor(s2).map(function (k) {
+        var on = k.id === current && s2 === shade;
+        return '<button type="button" class="skin-card" data-id="' + k.id + '" data-shade="' + s2 + '" aria-pressed="' + on + '">' +
+          '<span class="skin-prev" data-skin="' + k.id + '" data-theme="' + s2 + '" aria-hidden="true">' +
+            '<span class="sp-top"><i></i><i></i><i class="on"></i></span>' +
+            '<span class="sp-rail"><i></i><i></i><i class="on"></i><i></i><i></i></span>' +
+            '<span class="sp-page"><span class="sp-kick">LLD · Design</span><span class="sp-h">LRU Cache</span>' +
+              '<span class="sp-p">A map finds the node, and a doubly linked list keeps the recency order.</span>' +
+              '<span class="sp-code"><span class="k">func</span> (c *Cache) <span class="f">Get</span>(k <span class="s">string</span>) <span class="c">// O(1)</span></span>' +
+              '<span class="sp-chips"><span class="on">◉</span><span>⌗</span></span></span>' +
+          '</span>' +
+          '<span class="skin-name">' + k.name + '</span><span class="skin-blurb">' + k.blurb + '</span></button>';
+      }).join('');
     }).join('');
   }
 
@@ -586,6 +647,34 @@
       slab.appendChild(copy);
 
       var lines = code.textContent.replace(/\n$/, '').split('\n').length;
+      pre.tabIndex = 0;
+      pre.setAttribute('aria-label', (lang || 'Plain text') + ' code example');
+      var tools = document.createElement('div');
+      tools.className = 'slab-tools';
+      var label = document.createElement('span');
+      label.className = 'slab-label';
+      label.textContent = lang || 'Plain text';
+      var oldLang = slab.querySelector('.lang');
+      if (oldLang) oldLang.remove();
+      var wrapCode = document.createElement('button');
+      wrapCode.type = 'button';
+      wrapCode.className = 'slab-wrap';
+      wrapCode.textContent = 'Wrap lines';
+      wrapCode.setAttribute('aria-pressed', 'false');
+      wrapCode.addEventListener('click', function () {
+        var on = slab.classList.toggle('is-wrapped');
+        wrapCode.textContent = on ? 'Unwrap lines' : 'Wrap lines';
+        wrapCode.setAttribute('aria-pressed', String(on));
+      });
+      tools.append(label, wrapCode, copy);
+      slab.prepend(tools);
+      if (lang && lang !== 'text') {
+        var gutter = document.createElement('span');
+        gutter.className = 'code-gutter';
+        gutter.setAttribute('aria-hidden', 'true');
+        gutter.textContent = Array.from({ length: lines }, function (_, i) { return i + 1; }).join('\n');
+        pre.prepend(gutter);
+      }
       if (lines > 30) {
         slab.classList.add('long');
         var more = document.createElement('button');
@@ -688,6 +777,28 @@
     });
     if (!numbered) h2s.forEach(function (h, i) { h.dataset.n = (i < 9 ? '0' : '') + (i + 1); });
 
+    /* A note that numbers its own headings keeps that number in the text. Wrap
+       it so a skin can mark it the way it marks the generated ones. The span
+       holds exactly the characters it replaced, so textContent, and with it
+       every slug, outline label and fold key, is unchanged. */
+    if (numbered) h2s.forEach(function (h) {
+      var first = null;
+      for (var k = 0; k < h.childNodes.length; k++) {
+        var node = h.childNodes[k];
+        if (node.nodeType === 3 && node.nodeValue.trim()) { first = node; break; }
+        if (node.nodeType === 1 && !node.classList.contains('h-anchor') &&
+            !node.classList.contains('fold-btn')) break;
+      }
+      if (!first) return;
+      var hit = first.nodeValue.match(/^\s*\d+[.):]/);
+      if (!hit) return;
+      var tag = document.createElement('span');
+      tag.className = 'h2-n';
+      tag.textContent = hit[0];
+      first.nodeValue = first.nodeValue.slice(hit[0].length);
+      h.insertBefore(tag, first);
+    });
+
     // Section links go in after the rewrite above, which would mangle their hrefs.
     host.querySelectorAll('h1[id], h2[id], h3[id]').forEach(function (h) {
       var mark = document.createElement('a');
@@ -701,15 +812,82 @@
     makeCallouts(host);
     if (note && note.topic === 'system-design') studyLayout(host, note);
     renderContract(host, note);
+    notebookTables(host);
     return host;
+  }
+
+  // Native table semantics and keyboard scrolling apply to every note.
+  function notebookTables(host) {
+    host.querySelectorAll('.table-scroll').forEach(function (wrap) {
+      var table = wrap.querySelector('table');
+      if (!table) return;
+      var headers = table.querySelectorAll('thead th');
+      var columns = headers.length || (table.rows[0] ? table.rows[0].cells.length : 0);
+      headers.forEach(function (th) { th.setAttribute('scope', 'col'); });
+      wrap.tabIndex = 0;
+      wrap.setAttribute('role', 'region');
+      wrap.setAttribute('aria-label', 'Scrollable study table');
+      if (columns >= 5) {
+        wrap.classList.add('table-wide');
+        wrap.style.setProperty('--table-min', Math.min(1400, columns * 145) + 'px');
+      }
+      for (var col = 0; col < columns; col++) {
+        var cells = Array.from(table.querySelectorAll('tbody tr')).map(function (row) { return row.cells[col]; }).filter(Boolean);
+        if (cells.length && cells.every(function (cell) {
+          return /^[-+~≈]?[\d,.]+(?:\s?(?:%|ms|s|KB|MB|GB|TB|B))?$/.test(cell.textContent.trim());
+        })) {
+          cells.forEach(function (cell) { cell.classList.add('number-cell'); });
+          if (headers[col]) headers[col].classList.add('number-cell');
+        }
+      }
+      var hint = document.createElement('p');
+      hint.className = 'table-hint';
+      hint.textContent = 'Scroll sideways to see all columns';
+      hint.hidden = true;
+      wrap.appendChild(hint);
+    });
+  }
+
+  function notebookNotes(note) {
+    var section = document.createElement('section');
+    section.className = 'notebook-notes';
+    var label = document.createElement('label');
+    label.htmlFor = 'notebook-note';
+    label.textContent = 'My notes';
+    var input = document.createElement('textarea');
+    input.id = 'notebook-note';
+    input.rows = 5;
+    input.placeholder = 'Explain a mechanism in your own words, or record a question to revisit…';
+    var status = document.createElement('p');
+    status.className = 'notebook-save';
+    status.setAttribute('aria-live', 'polite');
+    var key = 'prep.notebook.' + note.id;
+    input.value = recall(key, '');
+    status.textContent = input.value ? 'Saved in this browser' : 'Notes are saved in this browser';
+    input.addEventListener('input', function () {
+      try {
+        localStorage.setItem(key, input.value);
+        status.textContent = 'Saved in this browser';
+      } catch (e) {
+        status.textContent = 'Could not save here. Copy these notes before leaving.';
+      }
+    });
+    section.append(label, input, status);
+    return section;
+  }
+
+  function sizeNotebookTables() {
+    el.doc.querySelectorAll('.table-scroll').forEach(function (wrap) {
+      var table = wrap.querySelector('table'), hint = wrap.querySelector('.table-hint');
+      if (table && hint) hint.hidden = table.scrollWidth <= wrap.clientWidth + 1;
+    });
   }
 
   /* System-design notes follow markdown/system-design/AGENTS.md, so their
      plain Markdown carries enough shape for a study layout:
      - "[!CAUTION] Breaks when:" closes a design section; it gets its own box.
-     - NOTE, TIP and WARNING alerts are side topics. On a wide column each
-       floats beside the paragraph above it; otherwise it shows one line under
-       that paragraph and opens in place on a click.
+     - Alerts remain fully visible in the prose column so rules and warnings
+       can be read alongside the worked example.
      - The <details> under "### Check yourself" become question cards with
        got-it / missed-it marks kept in this browser.
      - The first column of a "Step" table becomes a numbered marker. */
@@ -720,6 +898,7 @@
   }
 
   function studyLayout(host, note) {
+    renderStudyTables(host);
     host.querySelectorAll(':scope > .callout').forEach(function (q) {
       var kind = q.dataset.alert;
       if (kind === 'caution') {
@@ -733,14 +912,7 @@
         }
         return;
       }
-      if (kind !== 'note' && kind !== 'tip' && kind !== 'warning') return;
-      q.classList.add('side');
-      // A side note belongs to the paragraph above it: placeSides() floats it
-      // beside that paragraph on a wide column and leaves it under it otherwise.
-      var anchor = q.previousElementSibling;
-      if (anchor && !isWide(anchor) && !anchor.classList.contains('callout')) q._anchor = anchor;
-      else q.classList.add('side-solo');
-      compactSide(q);
+      // Keep explanatory notes and warnings fully visible in the reading flow.
     });
 
     host.querySelectorAll(':scope > .table-scroll table').forEach(function (table) {
@@ -790,6 +962,66 @@
       });
       host.insertBefore(review, host.firstChild);
     }
+  }
+
+  function renderStudyTables(host) {
+    host.querySelectorAll('.slab-text').forEach(function (slab) {
+      var code = slab.querySelector('code');
+      if (!code) return;
+      var lines = code.textContent.trimEnd().split('\n');
+      var parts = [], plain = [], found = false;
+      function flush() {
+        if (!plain.length) return;
+        var text = plain.join('\n').trim();
+        if (text) {
+          var pre = document.createElement('pre');
+          pre.textContent = text;
+          parts.push(pre);
+        }
+        plain = [];
+      }
+      function row(line) {
+        var match = line.match(/^\s*\|(.+)\|\s*(.*?)\s*$/);
+        if (!match) return null;
+        return { cells: match[1].split('|').map(function (v) { return v.trim(); }), note: match[2] };
+      }
+      for (var i = 0; i < lines.length; i++) {
+        var header = row(lines[i]), divider = row(lines[i + 1] || '');
+        if (!header || !divider || header.cells.length !== divider.cells.length ||
+            divider.note || !divider.cells.every(function (v) { return /^:?-{3,}:?$/.test(v); })) {
+          plain.push(lines[i]); continue;
+        }
+        var end = i + 2, rows = [];
+        while (end < lines.length && /^\s*\|/.test(lines[end])) { rows.push(row(lines[end])); end++; }
+        if (!rows.length || rows.some(function (r) { return !r || r.cells.length !== header.cells.length; })) {
+          plain.push(lines[i]); continue;
+        }
+        flush();
+        var wrap = document.createElement('div');
+        wrap.className = 'table-scroll';
+        var table = document.createElement('table');
+        var notes = rows.some(function (r) { return !!r.note; });
+        var thead = table.createTHead(), tr = thead.insertRow();
+        header.cells.concat(notes ? ['Observation'] : []).forEach(function (v) {
+          var th = document.createElement('th'); th.scope = 'col'; th.textContent = v; tr.appendChild(th);
+        });
+        var tbody = table.createTBody();
+        rows.forEach(function (r) {
+          var tr = tbody.insertRow();
+          r.cells.concat(notes ? [r.note] : []).forEach(function (v) { tr.insertCell().textContent = v; });
+        });
+        wrap.appendChild(table); parts.push(wrap); found = true; i = end - 1;
+      }
+      if (!found) return;
+      flush();
+      var example = document.createElement('div');
+      example.className = 'study-example';
+      parts.forEach(function (part) { example.appendChild(part); });
+      // Preserve copying the exact original source, including annotations.
+      var copy = slab.querySelector('.copy');
+      if (copy) example.appendChild(copy);
+      slab.replaceWith(example);
+    });
   }
 
   /* A side note shows one line in the text column: its label and the start
@@ -846,6 +1078,29 @@
       if (q.classList.contains('open')) return;
       var body = q.querySelector('.side-body');
       q.classList.toggle('clipped', body.scrollWidth > body.clientWidth + 1);
+    });
+  }
+
+  function figures() {
+    return el.doc.querySelectorAll(':scope > .figure, :scope > .mermaid-figure');
+  }
+
+  function wireFigures() {
+    figures().forEach(function (fig, i) {
+      fig.dataset.fig = i;
+      if (fig.querySelector(':scope > .fig-enlarge')) return;
+      if (fig.classList.contains('figure')) {
+        var enlarge = document.createElement('button');
+        enlarge.type = 'button';
+        enlarge.className = 'fig-enlarge';
+        enlarge.textContent = 'Enlarge diagram';
+        enlarge.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var image = fig.querySelector('img');
+          if (image) openLightbox(image);
+        });
+        fig.appendChild(enlarge);
+      }
     });
   }
 
@@ -939,15 +1194,15 @@
     var head = document.createElement('header');
     head.className = 'doc-head';
     var trail = note.topicLabel + (note.groupLabel ? ' · ' + note.groupLabel : '');
-    var chips = [note.minutes + ' min read', note.sections + ' sections'];
-    if (note.images) chips.push(note.images + ' diagram' + (note.images > 1 ? 's' : ''));
-    chips.push('Updated ' + note.modified);
+    var chips = note.topic === 'system-design' ? ['Updated ' + note.modified] : [note.minutes + ' min read', note.sections + ' sections'];
+    if (note.topic !== 'system-design' && note.images) chips.push(note.images + ' diagram' + (note.images > 1 ? 's' : ''));
+    if (note.topic !== 'system-design') chips.push('Updated ' + note.modified);
     head.innerHTML =
       '<p class="kicker">' + escapeHtml(trail) + '</p>' +
       '<h1>' + escapeHtml(note.title) + '</h1>' +
       '<div class="meta">' +
         chips.map(function (c) { return '<span class="chip">' + escapeHtml(c) + '</span>'; }).join('') +
-        progressChip(note) +
+        (note.topic === 'system-design' ? '' : progressChip(note)) +
         '<button class="chip mark-chip" data-mark="top"></button>' +
         (note.lab ? '<a class="chip link" href="#/' + note.lab + '">View the code →</a>' : '') +
       '</div>';
@@ -1836,7 +2091,7 @@
     var slab = sec.nodes.filter(function (n) { return n.classList && n.classList.contains('slab'); })[0];
     if (slab) {
       var duties = [];
-      (slab.querySelector('pre') || slab).textContent.split('\n').forEach(function (line) {
+      (slab.querySelector('pre code') || slab.querySelector('pre') || slab).textContent.split('\n').forEach(function (line) {
         var m = line.match(/^\s*(\w+)\s{2,}(\S.*)$/);
         if (!m) return;
         state.responsibilities[m[1]] = m[2].trim();
@@ -2208,7 +2463,7 @@
       if (!slab || !fails) return false;
       items.push({
         title: escapeHtml(headingText(s.h).replace(/^\s*naive\s+\d+\s*[:.]\s*/i, '')),
-        trace: escapeHtml((slab.querySelector('pre') || slab).textContent.replace(/\s+$/, '')),
+        trace: escapeHtml((slab.querySelector('pre code') || slab.querySelector('pre') || slab).textContent.replace(/\s+$/, '')),
         why: rcCap(fails.html),
         nodes: [s.h].concat(s.nodes)
       });
@@ -2464,6 +2719,10 @@
      window follows the scroll; "All sections" shows every h2. A click on a
      section scrolls to it; a click on the open note folds or unfolds the list. */
   function buildRailSections(note) {
+    var oldContents = $('study-contents');
+    if (oldContents) oldContents.remove();
+    var oldSwitch = $('study-nav-switch');
+    if (oldSwitch) oldSwitch.remove();
     var item = el.topics.querySelector('.note-item[data-id="' + CSS.escape(note.id) + '"]');
     if (!item) return;
     var box = document.createElement('div');
@@ -2497,18 +2756,43 @@
       updateRailSections(markSpy.last);
     });
     box.appendChild(all);
-    item.after(box);
+    {
+      var switcher = document.createElement('div');
+      switcher.id = 'study-nav-switch';
+      switcher.setAttribute('role', 'group');
+      switcher.setAttribute('aria-label', 'Navigation view');
+      switcher.innerHTML = '<button type="button" aria-pressed="true">This note</button><button type="button" aria-pressed="false">Library</button>';
+      var contents = document.createElement('nav');
+      contents.id = 'study-contents';
+      contents.setAttribute('aria-label', 'On this page');
+      var title = document.createElement('p');
+      title.className = 'study-contents-title';
+      title.textContent = note.title;
+      contents.appendChild(title);
+      contents.appendChild(box);
+      all.remove();
+      box.classList.add('all');
+      switcher.querySelectorAll('button').forEach(function (button, index) {
+        button.addEventListener('click', function () {
+          document.body.classList.toggle('study-library', index === 1);
+          switcher.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', String(b === button)); });
+          el.rail.scrollTop = 0;
+        });
+      });
+      el.topics.before(switcher, contents);
+      el.rail.scrollTop = 0;
+    }
   }
 
   function toggleRailSections() {
-    var box = el.topics.querySelector('.rail-sections');
+    var box = el.rail.querySelector('.rail-sections');
     if (!box) return false;
     box.hidden = !box.hidden;
     return true;
   }
 
   function updateRailSections(active) {
-    var box = el.topics.querySelector('.rail-sections');
+    var box = el.rail.querySelector('.rail-sections');
     if (!box || !active) return;
     var parent = outlineParent(active);
     var current = null;
@@ -2528,7 +2812,7 @@
     });
     // Keep the current section in view inside the rail without moving the page.
     var on = box.querySelector('.rail-sec.on:last-of-type') || box.querySelector('.rail-sec.on');
-    if (on && !box.hidden) {
+    if (on && !box.hidden && !document.body.classList.contains('study-reader')) {
       var r = on.getBoundingClientRect(), v = el.rail.getBoundingClientRect();
       if (r.top < v.top + 60 || r.bottom > v.bottom - 20) el.rail.scrollTop += r.top - v.top - v.height / 3;
     }
@@ -2612,7 +2896,8 @@
      or h1. Folds are remembered per note. */
   function setupFolds(note) {
     var saved = {};
-    recall(LS.folds + note.id, '').split(',').forEach(function (id) { if (id) saved[id] = true; });
+    var storedFolds = recall(LS.folds + note.id, null);
+    (storedFolds || '').split(',').forEach(function (id) { if (id) saved[id] = true; });
     var cur = null;
     Array.prototype.forEach.call(el.doc.children, function (node) {
       if (node.tagName === 'H1') { cur = null; return; }
@@ -2632,7 +2917,9 @@
     foldHeads().forEach(function (h) {
       var words = h._fold.reduce(function (sum, n) { return sum + (n.textContent.match(/\S+/g) || []).length; }, 0);
       h.dataset.foldInfo = Math.max(1, Math.round(words / 230)) + ' min';
-      setFold(h, !!saved[h.id]);
+      var review = note.topic === 'system-design' && /^\d*\.?\s*Interview Positioning$/i.test(headingText(h).trim());
+      if (review) h.classList.add('study-review-heading');
+      setFold(h, storedFolds === null && review ? true : !!saved[h.id]);
     });
   }
 
@@ -2695,6 +2982,10 @@
 
   // Unfold the section that holds a node, then scroll to the node.
   function reveal(node, block, instant) {
+    if (node._fold && node.classList.contains('folded')) {
+      setFold(node, false);
+      saveFolds();
+    }
     var top = node;
     while (top.parentNode && top.parentNode !== el.doc) top = top.parentNode;
     if (top._foldOwner && top._foldOwner.classList.contains('folded')) {
@@ -2821,8 +3112,11 @@
 
     saveScroll();
     var token = ++state.token;
+    state.settling = true;
     state.current = note;
     document.body.classList.remove('code-mode');
+    document.body.classList.add('study-reader');
+    document.body.classList.remove('study-library');
     closeSymPop();
     store(LS.last, id);
     document.title = note.title + ' · Prep Reader';
@@ -2849,6 +3143,9 @@
           if (token !== state.token) return resolve();
           setupFolds(note);
           placeSides();
+          wireFigures();
+          sizeNotebookTables();
+          el.doc.appendChild(notebookNotes(note));
           el.doc.appendChild(finishBar());
           el.doc.appendChild(pager(note));
           paintMarkButtons();
@@ -2862,6 +3159,7 @@
           var target = anchor && !reloaded && document.getElementById(anchor);
           if (target) reveal(target, 'start', true);
           else restoreSpot(id);
+          setTimeout(function () { if (token === state.token) state.settling = false; }, 500);
           markSpy.last = null;
           sweep();
           collapseTitle();
@@ -2987,6 +3285,7 @@
     document.title = lab.title + ' · Prep Reader';
     el.crumb.innerHTML = '<b>' + escapeHtml(lab.title) + '</b><span class="crumb-sec"></span>';
     document.body.classList.add('code-mode');
+    document.body.classList.remove('study-reader', 'study-library');
     el.outline.classList.remove('note-outline');
     el.doc.textContent = '';
     el.doc.dataset.topic = lab.topic;
@@ -3428,6 +3727,21 @@
     }
     lastSweep = now;
     sweep();
+    parkSpot();
+  }
+
+  /* Keep the reading position current while you read, rather than only when
+     you leave the note. A view transition clears the pane before openNote
+     runs, so a save made at that point records the top of the page, and a tab
+     closed from outside the browser never fires beforeunload at all.
+
+     Nothing is parked while a note is settling. Opening one resets the pane to
+     the top, which fires a scroll event of its own: parking on that would
+     overwrite the very position that is about to be restored. */
+  var spotTimer = null;
+  function parkSpot() {
+    if (spotTimer || !state.current || state.settling) return;
+    spotTimer = setTimeout(function () { spotTimer = null; saveScroll(); }, 450);
   }
 
   el.pane.addEventListener('scroll', onScroll, { passive: true });
@@ -3802,7 +4116,7 @@
   var COMMANDS = [
     { title: 'Toggle recall mode', key: 'r', words: 'hide quiz practice', run: function () { $('t-recall').click(); } },
     { title: 'Toggle focus mode', key: 'f', words: 'rails distraction', run: function () { $('t-focus').click(); } },
-    { title: 'Choose a theme', key: 'y', words: 'skin colours palette look style nordic tokyo sepia swiss pastel ink minimal', run: openSkins },
+    { title: 'Choose a theme', key: 'y', words: 'skin colours palette look style type typography paper marginalia letterpress blueprint cut paste night journal', run: openSkins },
     { title: 'Switch theme', key: 't', words: 'dark light auto', run: function () { $('t-theme').click(); } },
     { title: 'Change reading width', key: 'w', words: 'narrow wide measure', run: function () { $('t-width').click(); } },
     { title: 'Mark this note complete, or undo', key: 'm', words: 'done finished progress read tick', run: toggleRead },
@@ -3881,11 +4195,10 @@
   $('t-skins').addEventListener('click', openSkins);
   $('skins-grid').addEventListener('click', function (event) {
     var card = event.target.closest('.skin-card');
-    if (card) applySkin(card.dataset.id);
+    if (card) applySkin(card.dataset.id, card.dataset.shade);
   });
-  $('skins-mode').addEventListener('click', function (event) {
-    var b = event.target.closest('button[data-mode]');
-    if (b) setMode(b.dataset.mode);
+  $('skins-auto').addEventListener('click', function () {
+    setMode(document.documentElement.dataset.themeMode === 'auto' ? resolveShade('auto') : 'auto');
   });
   $('skins-veil').addEventListener('mousedown', function (event) {
     if (event.target === $('skins-veil')) closeSkins();
@@ -3978,12 +4291,19 @@
     if (document.documentElement.dataset.themeMode === 'auto') applyTheme('auto');
   });
 
+  window.addEventListener('resize', sizeNotebookTables);
+  if (window.ResizeObserver) new ResizeObserver(sizeNotebookTables).observe(el.pane);
   window.addEventListener('hashchange', route);
 
   /* ───────────────────────── boot ───────────────────────── */
 
   applyTheme(recall(LS.theme, 'auto'));
-  applySkin(recall(LS.skin, 'classic'));
+  // Adopt the chosen design once; later palette choices remain user preferences.
+  if (recall('prep.design', '') !== 'lab-notebook-1') {
+    store(LS.skin, 'paper');
+    store('prep.design', 'lab-notebook-1');
+  }
+  // applyTheme already pulls in the theme remembered for that appearance.
   applyFontSize(parseInt(recall(LS.fs, '19'), 10));
   applyWidth(recall(LS.width, 'normal'));
   setFocus(recall(LS.focus, '0') === '1');

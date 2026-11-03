@@ -1,0 +1,132 @@
+/* Night Journal: literary reading type, amber handwriting and charcoal stock.
+   The light palette keeps the same journal identity when explicitly selected. */
+[data-skin="night-journal"] {
+  --bg:#f6f4e9; --panel:#fdfbf2; --panel-2:#e9eadc;
+  --ink:#30392d; --ink-2:#4d5847; --muted:#68745e;
+  --line:#d7dcc9; --line-2:#b7c0a4; --accent:#76602a; --accent-bg:#eee4c5;
+  --caution:#9f5941; --journal-marker:#e4d8a4; --journal-note:#eee5c9;
+  --journal-tape:#c9c3a56b; --journal-shadow:#dedfce;
+  --alert-note:#4f6d58; --alert-tip:#596d36; --alert-important:#795f83;
+  --alert-warning:#8b6429; --alert-caution:#9f5941;
+  --t-system-design:#76602a; --t-dsa:#716180; --t-lld:#8b6429;
+  --t-golang:#42736b; --t-ai:#826077; --t-interview-prep:#9f5941;
+  --slab:#ebeee1; --slab-ink:#30392d; --slab-line:#c1cab0; --slab-chip:#68745e;
+  --copy-ink:#4d5847; --copy-bg:#fdfbf2; --copy-line:#b7c0a4;
+  --hl-comment:#657254; --hl-keyword:#886333; --hl-type:#42736b;
+  --hl-string:#526d3f; --hl-number:#826077; --hl-function:#796022;
+  --hl-variable:#30392d; --hl-params:#4d5847; --hl-meta:#68745e; --hl-property:#42736b;
+  --hl-deletion:#9f5941; --hl-diff-add:#526d3f; --hl-diff-add-bg:#526d3f1a;
+  --hl-diff-del:#9f5941; --hl-diff-del-bg:#9f59411a;
+  --sans:'DM Sans','IBM Plex Sans',system-ui,sans-serif;
+  --serif:'Newsreader',Charter,Georgia,serif;
+  --mono:'IBM Plex Mono',ui-monospace,monospace; --hand:'Caveat',cursive;
+  --study-prose:var(--serif); --study-sans:var(--sans);
+  --study-h-font:var(--serif); --study-ui-font:var(--sans); --study-mono:var(--mono);
+  --study-leading:1.8; --study-h-weight:400; --study-h-scale:1.12;
+  --study-h-tracking:-.025em; --study-h1-tracking:-.035em;
+  --study-rule:0 none; --study-radius:7px; --study-callout-radius:7px;
+  --study-slab-fill:var(--slab); --study-slab-border:1px solid var(--slab-line);
+  --study-slab-rule:1px solid var(--line); --study-code-leading:1.85; --study-casual:0;
+  --study-marker-size:25px; --study-marker-width:38px; --study-marker-align:center;
+  --study-marker-mobile-size:22px;
+  --shadow:0 16px 40px -24px #30392d55;
+  color-scheme:light;
+}
+[data-skin="night-journal"][data-theme="dark"] {
+  --bg:#222420; --panel:#292c26; --panel-2:#1c1f1b;
+  --ink:#eee8d8; --ink-2:#d2d7c6; --muted:#aeb3a1;
+  --line:#414739; --line-2:#68734f; --accent:#d6bd7f; --accent-bg:#3c3828;
+  --caution:#dfab91; --journal-marker:#565d38; --journal-note:#4b452e;
+  --journal-tape:#aca88d40; --journal-shadow:#151912;
+  --alert-note:#a8c5ad; --alert-tip:#c4d69e; --alert-important:#ceb5d7;
+  --alert-warning:#e0c38a; --alert-caution:#dfab91;
+  --t-system-design:#d6bd7f; --t-dsa:#c5b7d3; --t-lld:#e0c38a;
+  --t-golang:#a3cbb9; --t-ai:#d2b4c6; --t-interview-prep:#dfab91;
+  --slab:#1b1f19; --slab-ink:#e0e5d5; --slab-line:#414739; --slab-chip:#aeb3a1;
+  --copy-ink:#d2d7c6; --copy-bg:#30352b; --copy-line:#68734f;
+  --hl-comment:#aebc98; --hl-keyword:#e0c38a; --hl-type:#a3cbb9;
+  --hl-string:#c4d69e; --hl-number:#d2b4c6; --hl-function:#e8d5a0;
+  --hl-variable:#e0e5d5; --hl-params:#d2d7c6; --hl-meta:#aeb3a1; --hl-property:#a3cbb9;
+  --hl-deletion:#dfab91; --hl-diff-add:#c4d69e; --hl-diff-add-bg:#c4d69e1a;
+  --hl-diff-del:#dfab91; --hl-diff-del-bg:#dfab911a;
+  --shadow:0 24px 60px -24px #0009;
+  color-scheme:dark;
+}
+[data-skin="night-journal"] body.study-reader .topbar,
+[data-skin="night-journal"] body.study-reader .rail { background:var(--panel-2); }
+[data-skin="night-journal"] body.study-reader .wordmark {
+  font-family:var(--serif); font-size:21px; font-weight:500; letter-spacing:-.02em;
+}
+[data-skin="night-journal"] body.study-reader #study-contents .rail-sec.on {
+  background:color-mix(in srgb,var(--accent) 12%,var(--bg)); border-left-color:var(--accent); color:var(--accent);
+}
+[data-skin="night-journal"] body.study-reader .doc[data-topic] { letter-spacing:.005em; }
+[data-skin="night-journal"] body.study-reader .doc-head {
+  padding-bottom:28px; border-bottom:1px solid var(--line);
+}
+[data-skin="night-journal"] body.study-reader .doc-head h1 {
+  text-decoration:underline; text-decoration-color:var(--accent);
+  text-decoration-thickness:1.5px; text-underline-offset:8px;
+}
+[data-skin="night-journal"] body.study-reader .doc h2 { padding-top:0; margin-top:48px; }
+[data-skin="night-journal"] body.study-reader .doc h2[data-n]::before,
+[data-skin="night-journal"] body.study-reader .doc h2 .h2-n {
+  top:0; font-family:var(--hand); font-size:27px; color:var(--accent); transform:rotate(-4deg);
+}
+[data-skin="night-journal"] body.study-reader .doc h4 {
+  font-family:var(--hand); font-size:1.25em; font-weight:500; color:var(--topic);
+}
+[data-skin="night-journal"] body.study-reader .doc :not(pre) > code {
+  color:var(--ink); background:var(--journal-marker); border-radius:3px;
+}
+[data-skin="night-journal"] body.study-reader .doc .callout {
+  font-family:var(--sans); background:color-mix(in srgb,var(--tone) 7%,var(--panel));
+  border:1px solid color-mix(in srgb,var(--tone) 30%,var(--line)); border-left:2px solid var(--tone);
+}
+[data-skin="night-journal"] body.study-reader .doc .callout-label {
+  font:500 24px/1.25 var(--hand); letter-spacing:0; text-transform:none;
+}
+/* A note/tip is a journal slip; warnings retain their alert colors and labels. */
+[data-skin="night-journal"] body.study-reader .doc .callout[data-alert="note"]:not(.side),
+[data-skin="night-journal"] body.study-reader .doc .callout[data-alert="tip"]:not(.side) {
+  position:relative; margin-top:28px; background:var(--journal-note);
+  border-color:var(--line-2); box-shadow:2px 3px 0 var(--journal-shadow);
+}
+[data-skin="night-journal"] body.study-reader .doc .callout[data-alert="note"]:not(.side)::before,
+[data-skin="night-journal"] body.study-reader .doc .callout[data-alert="tip"]:not(.side)::before {
+  content:''; position:absolute; top:-8px; left:26px; width:55px; height:17px;
+  background:var(--journal-tape); transform:rotate(-4deg); pointer-events:none;
+}
+[data-skin="night-journal"] body.study-reader .doc .callout[data-alert] .callout-label::before {
+  background:none; color:var(--tone-ink); font-size:15px;
+}
+[data-skin="night-journal"] body.study-reader .doc .table-scroll { border-color:var(--line); }
+[data-skin="night-journal"] body.study-reader .doc thead th {
+  background:color-mix(in srgb,var(--alert-tip) 10%,var(--panel)); color:var(--ink-2);
+}
+[data-skin="night-journal"] body.study-reader .doc .figure,
+[data-skin="night-journal"] body.study-reader .doc .mermaid-figure {
+  background:var(--panel); border-color:var(--line); border-radius:7px;
+}
+[data-skin="night-journal"] body.study-reader .doc .figure figcaption {
+  font:400 22px/1.4 var(--hand); color:var(--accent);
+}
+[data-skin="night-journal"] body.study-reader .doc .figure figcaption::before { content:'\21B3  '; }
+[data-skin="night-journal"] body.study-reader .doc .q-review {
+  background:color-mix(in srgb,var(--alert-tip) 10%,var(--panel)); border:1px solid var(--line-2);
+  border-radius:8px; font:400 24px/1.5 var(--hand);
+}
+[data-skin="night-journal"] body.study-reader .notebook-notes label {
+  font:500 29px/1.3 var(--hand); color:var(--accent);
+}
+[data-skin="night-journal"] body.study-reader .notebook-notes textarea {
+  background:var(--journal-note); border-color:var(--line-2); color:var(--ink);
+  font:400 24px/1.55 var(--hand); box-shadow:2px 3px 0 var(--journal-shadow);
+}
+.skin-prev[data-skin="night-journal"] .sp-h { font-family:var(--serif); font-weight:400; }
+.skin-prev[data-skin="night-journal"] .sp-p { font-family:var(--serif); }
+.skin-prev[data-skin="night-journal"] .sp-chips { font-family:var(--hand); }
+@media print {
+  [data-skin="night-journal"] body.study-reader .doc .callout::before { display:none; }
+  [data-skin="night-journal"] body.study-reader .doc .callout { box-shadow:none; }
+}
