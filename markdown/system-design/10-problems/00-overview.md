@@ -1,10 +1,11 @@
 # Overview
 
-Buckets are organized by dominant invariant, not by product category or favorite technology.
+Each bucket groups the design problems that share one dominant invariant, which is the property the design must keep true. Product category and the technology a company happens to use do not decide the grouping.
 
 Each bucket note must use the 13 writing beats from [../adr.md](../12-curriculum/01-adr.md) and include the staff signals from [../rubric.md](../12-curriculum/02-rubric.md).
 
-> **Have a product prompt in hand?** See the [Prompt Index](../12-curriculum/03-prompt-index.md) - it routes "design Twitter / Uber / Dropbox" to the bucket that owns that invariant, aggregating every bucket's Canonical Prompts (Beat 12) into one reverse lookup.
+> [!NOTE]
+> To start from a product prompt such as "design Twitter / Uber / Dropbox", use the [Prompt Index](../12-curriculum/03-prompt-index.md). It routes each prompt to the bucket that owns its invariant. It also collects every bucket's Canonical Prompts (Beat 12) into one reverse lookup.
 
 ## Bucket List
 
@@ -21,7 +22,7 @@ Each bucket note must use the 13 writing beats from [../adr.md](../12-curriculum
 - [B11] Distributed coordination - depends: F7, F16 - [Distributed Rate Limiter HLD](01-distributed-rate-limiter.md)
 - [B12] Authorization / multi-tenancy - depends: F1, F2, F7, F8
 - [B13] Web crawler / batch pipeline - depends: F8, F9, F11
-- [B14] Notification / scheduler - depends: F9, F10 - *when:* [Workflow Engine As A Service HLD](11-workflow-engine-as-a-service.md) · [Argo Flavor (Kubernetes-Native)](12-workflow-engine-argo-flavor.md) — *how/where:* [Notification Delivery HLD](10-notification-system.md)
+- [B14] Notification / scheduler - depends: F9, F10 - *when:* [Workflow Engine As A Service HLD](11-workflow-engine-as-a-service.md) · [Argo Flavor (Kubernetes-Native)](12-workflow-engine-argo-flavor.md); *how/where:* [Notification Delivery HLD](10-notification-system.md)
 - [B15] Observability platforms - depends: F9, F11, B8
 - [B16] Recommendations / ML serving - depends: F1, F8, F9, B5, B8
 

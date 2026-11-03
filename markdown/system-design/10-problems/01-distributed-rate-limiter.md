@@ -2,7 +2,7 @@
 
 ## Interview Positioning
 
-The staff-level answer is not "use Redis and token bucket." That is the starting point.
+Redis with a token bucket is the starting point. The staff-level answer adds placement, layered policies, and explicit tradeoffs.
 
 The stronger answer is:
 
@@ -101,13 +101,13 @@ Memory:     ~100 B per descriptor (counter/bucket fields + key)
             ⇒ state is tiny and TTLs keep it bounded
 ```
 
-The conclusion that shapes everything after: the limiter is an **ops-rate and latency problem, never a storage problem** — shard by descriptor, keep values small, make every touch atomic and batched.
+The conclusion that shapes everything after: the limiter is an ops-rate and latency problem, not a storage problem. Shard by descriptor, keep values small, and make every touch atomic and batched.
 
-## Progressive Walkthrough — From 1 Server to 1M RPS
+## Progressive Walkthrough: From 1 Server to 1M RPS
 
-> The rest of this HLD presents the finished design. To build intuition, we first grow that design step by step using one running example. Each phase introduces one new constraint, shows what breaks in the previous solution, then evolves the architecture. Skim this section linearly; the deep dives later will then read as elaborations rather than new ideas.
+> The rest of this HLD presents the finished design. This section grows that design one phase at a time, using one running example. Each phase adds one new constraint, shows what breaks in the previous solution, then evolves the architecture. The deep dives later build on these phases.
 
-**Running example: Pixie**, a photo-sharing API with two endpoints — `POST /photos` (upload) and `GET /search` (text search). Each phase grows Pixie's traffic and constraints; we let the design react.
+**Running example: Pixie**, a photo-sharing API with two endpoints: `POST /photos` (upload) and `GET /search` (text search). Each phase grows Pixie's traffic and constraints; we let the design react.
 
 ```mermaid
 flowchart LR
@@ -125,9 +125,9 @@ The cumulative timeline at a glance:
 | 1 | 1K users, 50 RPS, 1 box | Need any limit at all | In-process token bucket | Cannot scale past one server |
 | 2 | 100K users, 10K RPS, N boxes, 1 region | Per-replica buckets over-admit by N× | Shared Redis state + atomic Lua | Single-region availability; one hot shard kills you |
 | 3 | 10M users, 200K RPS, 3 regions | Cross-region latency + partitions | Regional limits + quota leasing for global rules | Strict global quotas drift; hot keys still possible |
-| 4 | 100M DAU, 1M RPS, paid tiers | Hot keys, noisy tenants, rule changes, partial failure | Local prefilters, dedicated shards, shadow rollouts, fail-open vs fail-closed per rule | Nothing critical — this is the staff answer |
+| 4 | 100M DAU, 1M RPS, paid tiers | Hot keys, noisy tenants, rule changes, partial failure | Local prefilters, dedicated shards, shadow rollouts, fail-open vs fail-closed per rule | Nothing critical; this is the target design |
 
-### Phase 1 — One Server, One Bucket (1K users, 50 RPS)
+### Phase 1: One Server, One Bucket (1K users, 50 RPS)
 
 **What we want.** Pixie launches with one EC2 box. Product says "no user should be able to upload more than 10 photos per minute." That is one rule, one identity dimension (`user_id`), one box.
 
@@ -154,11 +154,11 @@ on request(user_id):
 
 **What this teaches.** The *algorithm* (token bucket) is decoupled from the *identity* (`user_id`). That separation survives every later phase even as everything around it changes.
 
-**Why we move on.** Pixie hits the front page of a tech newsletter. Traffic jumps to 10K RPS. One box cannot serve that. We add replicas — and immediately a new problem appears.
+**Why we move on.** Pixie hits the front page of a tech newsletter. Traffic jumps to 10K RPS. One box cannot serve that. We add replicas, and that brings a new problem.
 
-### Phase 2 — Many Replicas, One Region (100K users, 10K RPS)
+### Phase 2: Many Replicas, One Region (100K users, 10K RPS)
 
-**What breaks.** With 5 API replicas each holding their own in-memory map, a single user can upload `10 photos × 5 replicas = 50 photos/minute` before any single replica's bucket runs dry. The limit advertised to product (`10/min`) is silently 5× more permissive. This is the **per-replica over-admission** problem, and it's the single most common rookie mistake in this design.
+**What breaks.** With 5 API replicas each holding their own in-memory map, a single user can upload `10 photos × 5 replicas = 50 photos/minute` before any single replica's bucket runs dry. The limit advertised to product (`10/min`) is silently 5× more permissive. This is the **per-replica over-admission** problem. Each replica enforces the limit against its own copy of the state, so the total admitted is roughly the limit times the replica count.
 
 ```mermaid
 flowchart LR
@@ -171,7 +171,7 @@ flowchart LR
     S3 -.-> X
 ```
 
-**Solution: shared state in Redis with atomic Lua.** Move the bucket out of each replica's memory into a Redis Cluster. Every replica reads/writes the *same* bucket for `user:42`. The catch: a naïve `GET tokens; if > 0 then DECR` is two round-trips with a race window. Two replicas can both read `tokens=1`, both decrement, both allow — same bug, different layer. The fix is a Redis Lua script that performs *refill + check + decrement* as one server-side operation.
+**Solution: shared state in Redis with atomic Lua.** Move the bucket out of each replica's memory into a Redis Cluster. Every replica reads/writes the *same* bucket for `user:42`. A naïve `GET tokens; if > 0 then DECR` takes two round trips, with a race window between them. Two replicas can both read `tokens=1`, both decrement, and both allow the request. The bug survives the move to shared state. The fix is a Redis Lua script that performs *refill + check + decrement* as one server-side operation.
 
 ```mermaid
 flowchart LR
@@ -204,18 +204,18 @@ return {0, tokens}
 Three properties this gets you for free, all of which matter later:
 
 1. **Atomicity per key.** All Redis commands inside `EVAL` execute without interleaving.
-2. **TTL.** Idle users' buckets are reclaimed automatically — memory does not grow with lifetime cumulative users.
+2. **TTL.** Idle users' buckets are reclaimed automatically, so memory does not grow with the cumulative number of users ever seen.
 3. **Server-side time.** `now_ms` can be the Redis server's clock for the script, avoiding skew across many API replicas. (We revisit this in *Failure Modes*.)
 
-**Why we move on.** Pixie launches in Europe and Asia. Round-tripping every check to a US-east Redis adds 100+ ms to every request — and a single transatlantic partition would now take down upload globally. We have to think regionally.
+**Why we move on.** Pixie launches in Europe and Asia. Round-tripping every check to a US-east Redis adds 100+ ms to every request, and a single transatlantic partition would take down upload globally. Phase 3 therefore places state in each region.
 
-### Phase 3 — Multi-Region (10M users, 200K RPS, 3 regions)
+### Phase 3: Multi-Region (10M users, 200K RPS, 3 regions)
 
-**What breaks.** A single Redis Cluster in `us-east-1` is the limiter's availability ceiling. Cross-region latency violates our 10 ms p99 budget. Worse, during a partition, all of Europe sees `ERROR` from the limiter — and we have to choose between fail-open (accept overload) or fail-closed (cause an outage).
+**What breaks.** A single Redis Cluster in `us-east-1` is the limiter's availability ceiling. Cross-region latency violates our 10 ms p99 budget. Worse, during a partition, all of Europe sees `ERROR` from the limiter, and we have to choose between fail-open (accept overload) or fail-closed (cause an outage).
 
 **Two new ideas enter at this phase:**
 
-- **Regional limits for non-strict rules.** Run one Redis Cluster per region. A `user:42 → 10 uploads/min` rule becomes "10/min *per region the user happens to hit*." For a user pinned to one home region by sticky routing, this is functionally exact. For roaming users, you risk `10 × R` admission worst case — usually fine for abuse protection, not fine for paid quotas.
+- **Regional limits for non-strict rules.** Run one Redis Cluster per region. A `user:42 → 10 uploads/min` rule becomes "10/min *per region the user happens to hit*." For a user pinned to one home region by sticky routing, this is functionally exact. For roaming users, the worst case admits `10 × R` uploads, where R is the number of regions. That is usually acceptable for abuse protection and not for paid quotas.
 - **Quota leasing for strict global rules.** A global allocator pre-grants each region a time-bounded slice of the global budget (e.g., "Europe: 1,500 tokens for the next 5 seconds"). Each region spends its lease locally without crossing oceans. Leases are renewed before they run out.
 
 ```mermaid
@@ -243,13 +243,13 @@ The map of consistency choices reduces to:
 | Paid tier quota (`tenant:acme → 1M req/day`) | Quota leasing | Bounded by outstanding lease, not unbounded; tolerates allocator hiccups |
 | Billing-grade contractual quota | Single authoritative region, home-route the tenant | Strong correctness, accept the latency tax |
 
-This is the first phase where the design stops being one architecture and starts being a *policy per rule*. Notice how the algorithm choice (token bucket) didn't change — only the placement of the shared state.
+This is the first phase where each rule can carry its own consistency policy. The algorithm (token bucket) did not change. Only the placement of the shared state did.
 
-**Why we move on.** Pixie now hosts brands like a national news outlet. Their `tenant:acme:/search` traffic hits a single Redis key thousands of times per second — a **hot key**. Meanwhile, support is asking to ship new rules without a deploy, and a botnet just discovered the signup endpoint.
+**Why we move on.** Pixie now hosts brands like a national news outlet. Their `tenant:acme:/search` traffic hits a single Redis key thousands of times per second. That key is a **hot key**. Meanwhile, support is asking to ship new rules without a deploy, and a botnet just discovered the signup endpoint.
 
-### Phase 4 — Production-Grade (1M RPS, 100M DAU)
+### Phase 4: Production-Grade (1M RPS, 100M DAU)
 
-The earlier phases assumed every rule and every key was equal. Production traffic is power-law distributed — a few keys dominate, a few rules misbehave, and one bad rollout can take down the API. Phase 4 is the set of refinements that turn the Phase-3 design into something operable.
+The earlier phases assumed every rule and every key was equal. Production traffic is power-law distributed: a few keys dominate, a few rules misbehave, and one bad rollout can take down the API. Phase 4 adds the refinements that make the Phase-3 design operable.
 
 ```mermaid
 flowchart LR
@@ -269,12 +269,12 @@ The five refinements layered on top of Phase 3:
 1. **Local prefilter + global enforcement (two-stage).** Gateways run an *approximate* in-process bucket sized to a small fraction of the global limit. It cheaply absorbs obvious spikes; only requests that pass the local check hit Redis. This protects the rate limit service itself from becoming the next hot path.
 2. **Hot-key isolation.** Move predictably-hot descriptors (e.g., `global:/search`, `tenant:acme:*`) onto dedicated Redis shards via hash tags or routing. Optionally split a single hot key into `N` subkeys, accepting bounded approximation in exchange for write scale.
 3. **Shadow mode + staged enforcement.** A new rule first runs in shadow (evaluate, log, never block). Then it enforces for 1% → 10% → 50% → 100% of traffic, ramped per-tenant or per-region. Every step is reversible by config version, no redeploy needed.
-4. **Fail-open vs fail-closed *per rule*.** Public read endpoints fail open behind a conservative local limiter (preserve availability). `POST /login`, `POST /signup`, `POST /payment` fail closed (a brief outage is better than letting an attacker through). This is a per-rule property, not a global one.
-5. **Multi-dimensional descriptors and weighted cost.** A GraphQL query may cost 100 points; a `GET /profile` costs 1. Counting expressions and mitigation expressions can differ — count failed `/login` attempts, block the offending identity on *all* auth routes.
+4. **Fail-open vs fail-closed *per rule*.** Public read endpoints fail open behind a conservative local limiter (preserve availability). `POST /login`, `POST /signup`, `POST /payment` fail closed (a brief outage is better than letting an attacker through). The failure policy is set per rule.
+5. **Multi-dimensional descriptors and weighted cost.** A GraphQL query may cost 100 points; a `GET /profile` costs 1. The counting expression and the mitigation expression can differ: count failed `/login` attempts, then block the offending identity on *all* auth routes.
 
 **Mental check.** If you remove any one of these five, can you describe the specific failure that follows? If yes, you understand why they're in the design. If no, re-read the corresponding deep dive below.
 
-> Phase 4 is also where the architecture diagram from *Recommended Architecture* (next section) becomes the right picture. Read it now with the four-phase journey in mind, and every box on it will map back to a problem we just solved.
+> The architecture diagram in *Recommended Architecture* (next section) is the Phase 4 design. Each box in it answers a problem from one of the phases above.
 
 ## Core Entities
 
@@ -305,7 +305,7 @@ Check(domain, descriptors[], hits_addend, timestamp) -> {
 }
 ```
 
-The important HLD point: the caller sends normalized descriptors, not arbitrary business logic. Rule matching should be deterministic, fast, and cacheable.
+The caller sends normalized descriptors rather than business logic. That keeps rule matching deterministic, fast, and cacheable.
 
 ## Placement Options
 
@@ -342,7 +342,7 @@ The diagram below is a static rendering for PDF export. It annotates each layer 
 
 Two points worth noting in the diagram that are easy to miss in the flowchart above:
 
-- The dashed arrows from API servers to Redis are labelled "Lua script (atomic)" — every state mutation is a single `EVAL` call, not a read followed by a write. This is where correctness is enforced, not in the gateway logic.
+- The dashed arrows from API servers to Redis are labelled "Lua script (atomic)". Every state mutation is a single `EVAL` call, not a read followed by a write. Correctness is enforced inside that script.
 - The fallback box at the bottom shows the fail-open path. When Redis is unreachable, each API server runs an independent in-process token bucket. The effective limit becomes approximately `limit × server_count` during the outage window. This is acceptable for general APIs; auth and payment endpoints should fail closed instead.
 
 ### Request Flow
@@ -375,7 +375,7 @@ In one line:
 
 ## Algorithm Choices
 
-We picked token bucket as the default back in Phase 1 because Pixie wanted "10 uploads/min with small bursts allowed." That was the right call for one rule. Real systems run mixed workloads — login security (sliding log), search bursts (token bucket), upload concurrency (semaphore) — and the table below is the menu you pick from per rule.
+We picked token bucket as the default back in Phase 1 because Pixie wanted "10 uploads/min with small bursts allowed." That was the right call for one rule. Real systems run mixed workloads: login security uses a sliding log, search bursts use a token bucket, and upload concurrency uses a semaphore. The table below lists the options to choose from for each rule.
 
 | Algorithm | Memory | Accuracy | Burst behavior | Best use |
 | --- | ---: | --- | --- | --- |
@@ -395,13 +395,13 @@ Recommended default:
 
 The decision tree below formalizes the selection logic. Use it in interviews when justifying algorithm choice before moving on to architecture.
 
-![Algorithm Selection — Decision Tree](assets/distributed-rate-limiter-hld/07-algorithm-decision-tree.svg)
+![Algorithm Selection: Decision Tree](assets/distributed-rate-limiter-hld/07-algorithm-decision-tree.svg)
 
-The tree surfaces the three questions that actually matter in selection order: whether the output rate must be smooth (leaky bucket), whether controlled bursts are acceptable (token bucket), and whether memory per key is constrained at high user cardinality (sliding counter versus sliding log). Fixed window is deliberately absent from the recommended path — it exists as a fallback only when implementation simplicity is the overriding constraint and boundary bursts are documented as acceptable.
+The tree asks three questions in selection order: whether the output rate must be smooth (leaky bucket), whether controlled bursts are acceptable (token bucket), and whether memory per key is constrained at high user cardinality (sliding counter versus sliding log). Fixed window is absent from the recommended path. It is a fallback for when implementation simplicity is the overriding constraint and boundary bursts are documented as acceptable.
 
 ## Policy Composition
 
-Phase 1's Pixie had one rule. By Phase 4, a single `GET /search` from a logged-in user on a paying tenant traverses five rules in parallel — global capacity, tenant quota, per-key budget, per-user fairness, per-IP abuse. Policy composition is how the design absorbs that without becoming a tangled `if/else`.
+Phase 1's Pixie had one rule. By Phase 4, a single `GET /search` from a logged-in user on a paying tenant traverses five rules in parallel: global capacity, tenant quota, per-key budget, per-user fairness, per-IP abuse. Policy composition keeps that set of checks from turning into a nested `if/else` chain.
 
 Real systems layer limits. A single request may need all of these:
 
@@ -521,7 +521,7 @@ Mitigations:
 
 ## Hot Keys
 
-This is the Phase-3-to-Phase-4 transition made concrete. Pixie's `tenant:acme:/search` collapsed onto one shard the moment a national newsroom joined — same descriptor, every gateway in every region targeting the same Redis key. Consistent-hash sharding spreads *different* keys; it does nothing for *one* key.
+Pixie's `tenant:acme:/search` concentrated on one shard when a national newsroom joined. The descriptor stayed the same, so every gateway in every region targeted the same Redis key. Consistent-hash sharding spreads *different* keys across shards; it does nothing for *one* key.
 
 Hot keys appear for global limits, celebrity tenants, NATed IPs, shared API keys, and popular endpoints.
 
@@ -543,7 +543,7 @@ For the deeper Redis-specific explanation of hot keys, read [redis-distributed-s
 
 ## Consistency Model
 
-The consistency story is the same story we already built across Phase 1 → 3, restated formally. Phase 2's Lua script gives strong *per-key* consistency in one region. Phase 3's regional limits trade global exactness for availability. Phase 3's quota leases bound the overshoot so that "approximate" stays a number the business can sign off on, not a hand-wave.
+Phases 1 to 3 already set the consistency model, and this section states it formally. Phase 2's Lua script gives strong *per-key* consistency in one region. Phase 3's regional limits trade global exactness for availability. Phase 3's quota leases bound the overshoot, so "approximate" becomes a number the business can sign off on.
 
 ### Single Region
 
@@ -664,7 +664,7 @@ It is simple and accurate per key, but every request becomes dependent on centra
 
 ### What If Exactness Is Required?
 
-Use a single authority per quota key, home-region routing, or strongly coordinated leases. State clearly that exact cross-region request-by-request limiting reduces availability and increases latency. That is a business tradeoff, not an implementation detail.
+Use a single authority per quota key, home-region routing, or strongly coordinated leases. State clearly that exact cross-region request-by-request limiting reduces availability and increases latency. The choice is a business tradeoff.
 
 ### What If Rules Change Often?
 
@@ -694,13 +694,13 @@ Use this order in an interview:
 
 ## Mental Models To Carry Away
 
-Three pictures that compress the whole HLD into things you can recall in an interview without notes:
+Three pictures that summarize the HLD well enough to recall in an interview without notes:
 
-1. **Two halves of every key: rule + descriptor.** The rule says *what* the limit is. The descriptor says *who* the request belongs to. The Redis key is just `hash(rule_id, descriptor)`. If you can name both halves for any request, you can answer "what gets counted where?" — which is half the interview.
-2. **Local for speed, central for truth, leases for both.** Local buckets are O(memory) but lie at scale. A central store is honest but slow and fragile. Leases are the bridge: locally fast in the common path, centrally accurate in aggregate, bounded in failure.
-3. **Per-rule policies, not global ones.** Fail-open vs fail-closed, exact vs approximate, regional vs global — none of these are properties of *the limiter*. They are properties of *the rule*. A staff-level design surfaces this knob and defaults it safely per rule type.
+1. **Two halves of every key: rule + descriptor.** The rule says *what* the limit is. The descriptor says *who* the request belongs to. The Redis key is just `hash(rule_id, descriptor)`. If you can name both halves for any request, you can answer "what gets counted where?"
+2. **Local for speed, central for truth, leases for both.** Local buckets are cheap per key but give an inaccurate total across replicas at scale. A central store gives an accurate total, but every request depends on its latency and availability. Leases combine the two: they stay local on the common path, stay accurate in aggregate, and bound the error when the store is unreachable.
+3. **Each rule sets its own policy.** Fail-open or fail-closed, exact or approximate, regional or global: each of these is a property of *the rule*, so the limiter has no single setting for them. A staff-level design exposes these settings and sets a safe default for each rule type.
 
-If you remember nothing else from this HLD, those three sentences reconstruct ~80% of the design under interview pressure.
+If you remember nothing else from this HLD, those three ideas are enough to rebuild the design under interview pressure.
 
 ## Common Pitfalls
 
