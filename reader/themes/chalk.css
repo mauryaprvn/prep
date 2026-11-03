@@ -1,0 +1,182 @@
+/* Chalk: a slate board. Chalk-white on dark green, where handwriting is the
+   default for anything that labels the page and the body stays a clean sans
+   so long passages still read fast. Nothing is filled and nothing is boxed,
+   because chalk cannot fill: a note is a written label and a rule is a drawn
+   stroke. Dark only — a board has one appearance, so it is locked. */
+
+[data-skin="chalk"],
+[data-skin="chalk"][data-theme="dark"] {
+  --bg: #19231f; --panel: #202c27; --panel-2: #152019;
+  --ink: #dde5e1; --ink-2: #c3cec9; --muted: #7f8f89;
+  --line: #39443f; --line-2: #4e5b55; --accent: #a8c8e8; --accent-bg: #27343a;
+  --caution: #e8a8b8;
+  --dust: rgba(221, 229, 225, .05);
+  --alert-note: #a8c8e8; --alert-tip: #9bd4a8; --alert-important: #c4b0e0;
+  --alert-warning: #f0d98a; --alert-caution: #e8a8b8;
+  --t-system-design: #a8c8e8; --t-dsa: #c4b0e0; --t-lld: #f0d98a;
+  --t-golang: #9bd4a8; --t-ai: #e0b4d2; --t-interview-prep: #e8a8b8;
+  --slab: #121b17; --slab-ink: #dde5e1; --slab-line: #39443f; --slab-chip: #7f8f89;
+  --copy-ink: #c3cec9; --copy-bg: #26332d; --copy-line: #4e5b55;
+  --hl-comment: #8b9a93; --hl-keyword: #a8c8e8; --hl-type: #9bd4a8;
+  --hl-string: #c9dfa8; --hl-number: #e0b4d2; --hl-function: #f0d98a;
+  --hl-variable: #dde5e1; --hl-params: #c3cec9; --hl-meta: #7f8f89; --hl-property: #a8c8e8;
+  --hl-deletion: #e8a8b8; --hl-diff-add: #9bd4a8; --hl-diff-add-bg: rgba(155, 212, 168, .1);
+  --hl-diff-del: #e8a8b8; --hl-diff-del-bg: rgba(232, 168, 184, .1);
+  --sans: 'IBM Plex Sans', system-ui, sans-serif;
+  --serif: 'IBM Plex Sans', system-ui, sans-serif;
+  --mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --hand: 'Caveat', cursive;
+  --shadow: 0 20px 50px -24px rgba(0, 0, 0, .6);
+  color-scheme: dark;
+}
+
+[data-skin="chalk"] {
+  --study-prose: 'IBM Plex Sans', system-ui, sans-serif;
+  --study-sans: 'IBM Plex Sans', system-ui, sans-serif;
+  --study-h-font: 'Caveat', cursive;
+  --study-ui-font: 'IBM Plex Sans', system-ui, sans-serif;
+  --study-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --study-leading: 1.74;
+  --study-h-weight: 500;
+  --study-h-scale: 1.3;
+  --study-h-tracking: 0em;
+  --study-h1-tracking: 0em;
+  --study-rule: 0 none;
+  --study-radius: 4px;
+  --study-callout-radius: 0px;
+  --study-slab-fill: var(--slab);
+  --study-slab-border: 0 none;
+  --study-slab-rule: 1px solid var(--line);
+  --study-code-leading: 1.85;
+  --study-casual: 0;
+  --study-marker-size: 26px;
+  --study-marker-width: 38px;
+  --study-marker-align: center;
+  --study-marker-mobile-size: 22px;
+}
+
+/* Chalk dust sits on the board itself, so it runs the full height of the
+   pane rather than stopping where the text does. */
+[data-skin="chalk"] body.study-reader .pane {
+  background-image: radial-gradient(var(--dust) .5px, transparent .5px);
+  background-size: 7px 7px;
+}
+[data-skin="chalk"] body.study-reader .topbar,
+[data-skin="chalk"] body.study-reader .rail { background: var(--panel-2); }
+[data-skin="chalk"] body.study-reader .wordmark {
+  font-family: var(--hand); font-size: 26px; font-weight: 500; letter-spacing: 0;
+}
+
+/* A heading is written, and the stroke under it is drawn rather than ruled:
+   a wobbly chalk line, so it never reads as a border. */
+[data-skin="chalk"] body.study-reader .doc h2 {
+  margin-top: 50px; padding-top: 0; padding-bottom: 13px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='8' viewBox='0 0 300 8' preserveAspectRatio='none'%3E%3Cpath d='M1 5.4c38-2.1 74 1.3 112-.6 42-2.1 82 2.4 123 .2 22-1.2 34 .4 43-.8' fill='none' stroke='%23dde5e1' stroke-width='2.2' stroke-linecap='round' opacity='.62'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: left bottom;
+  background-size: 100% 7px;
+}
+[data-skin="chalk"] body.study-reader .doc h2[data-n]::before,
+[data-skin="chalk"] body.study-reader .doc h2 .h2-n {
+  top: -2px; font-family: var(--hand); color: var(--accent); transform: rotate(-5deg);
+}
+[data-skin="chalk"] body.study-reader .doc h3 { margin-top: 32px; color: var(--ink); }
+[data-skin="chalk"] body.study-reader .doc h4 {
+  font-family: var(--hand); font-size: 1.3em; font-weight: 500; letter-spacing: 0; color: var(--topic);
+}
+[data-skin="chalk"] body.study-reader .doc-head h1 { line-height: 1.1; }
+[data-skin="chalk"] body.study-reader .doc-head .kicker { font-family: var(--hand); font-size: 17px; letter-spacing: .02em; }
+[data-skin="chalk"] body.study-reader #study-contents .rail-sec.on {
+  background: none; border-left-color: var(--accent); color: var(--accent);
+}
+
+/* A tick in the tip chalk, the way a worked item is marked off on a board. */
+[data-skin="chalk"] body.study-reader .doc > ul { list-style: none; padding-left: 1.9em; }
+[data-skin="chalk"] body.study-reader .doc > ul > li { position: relative; margin-bottom: .35em; }
+[data-skin="chalk"] body.study-reader .doc > ul > li::before {
+  content: '\2713'; position: absolute; left: -1.5em; top: -.12em;
+  font: 500 1.35em/1.5 var(--hand); color: var(--alert-tip);
+}
+[data-skin="chalk"] body.study-reader .doc > ol > li::marker {
+  font-family: var(--hand); font-size: 1.2em; color: var(--accent);
+}
+
+/* A board note is written, not boxed: the kind in its own chalk, then the
+   body. The glyph the shared stylesheet draws in a disc is dropped, because
+   the written word already carries the kind. */
+[data-skin="chalk"] body.study-reader .doc .callout {
+  margin-top: 1.9em; margin-bottom: 1.6em;
+  padding: 0 0 0 1.1em;
+  border: 0; border-left: 2px solid color-mix(in srgb, var(--tone) 55%, transparent);
+  border-radius: 0; background: none;
+  font-family: var(--sans); font-size: .97em;
+}
+[data-skin="chalk"] body.study-reader .doc .callout-label {
+  display: block; margin-bottom: .1em;
+  font: 500 25px/1.2 var(--hand); letter-spacing: 0; text-transform: none;
+  color: var(--tone-ink);
+}
+[data-skin="chalk"] body.study-reader .doc .callout[data-alert] .callout-label::before {
+  content: none;
+}
+[data-skin="chalk"] body.study-reader .doc .callout[data-alert="caution"] { border-left-width: 2px; }
+[data-skin="chalk"] body.study-reader .doc :not(pre) > code {
+  background: none; color: var(--hl-string);
+  border-bottom: 1px solid color-mix(in srgb, var(--hl-string) 40%, transparent);
+  border-radius: 0; padding: 0 .08em;
+}
+
+/* Code is a cleaner patch of board with the dust wiped off it. */
+[data-skin="chalk"] body.study-reader .doc .slab { box-shadow: inset 0 0 0 1px var(--line); }
+[data-skin="chalk"] body.study-reader .doc .slab-tools {
+  background: none; font-family: var(--hand); font-size: 18px; letter-spacing: 0;
+}
+[data-skin="chalk"] body.study-reader .doc .slab-wrap { font-family: var(--hand); font-size: 16px; }
+[data-skin="chalk"] body.study-reader .doc .code-gutter { opacity: .5; }
+
+/* The head is written over a chalk stroke; rows are separated by hairlines
+   and never filled. */
+[data-skin="chalk"] body.study-reader .doc .table-scroll { border: 0; }
+[data-skin="chalk"] body.study-reader .doc table { font-size: 15px; }
+[data-skin="chalk"] body.study-reader .doc thead th {
+  background: none; color: var(--accent);
+  font: 500 22px/1.25 var(--hand); letter-spacing: 0; text-transform: none;
+  border-bottom: 2px solid color-mix(in srgb, var(--accent) 50%, transparent);
+}
+[data-skin="chalk"] body.study-reader .doc :is(th, td) { padding: 9px 20px 9px 0; }
+[data-skin="chalk"] body.study-reader .doc tbody tr:hover { background: var(--dust); }
+[data-skin="chalk"] body.study-reader .doc .table-wide tr > :first-child { background: var(--bg); box-shadow: none; }
+[data-skin="chalk"] body.study-reader .doc .table-wide thead tr > :first-child { background: var(--bg); }
+[data-skin="chalk"] body.study-reader .doc .table-hint { font-family: var(--hand); font-size: 16px; border-top: 0; }
+
+/* A drawing is taped to the board, not framed: no border, written caption. */
+[data-skin="chalk"] body.study-reader .doc .figure,
+[data-skin="chalk"] body.study-reader .doc .mermaid-figure { border: 0; background: none; }
+[data-skin="chalk"] body.study-reader .doc .figure figcaption {
+  border-top: 0; padding-left: 0;
+  font: 400 21px/1.4 var(--hand); color: var(--muted);
+}
+[data-skin="chalk"] body.study-reader .doc .fig-enlarge {
+  left: 0; border-color: var(--line-2); background: none;
+  font-family: var(--hand); font-size: 16px;
+}
+[data-skin="chalk"] body.study-reader .doc .q-review {
+  background: none; border: 0; border-left: 2px solid var(--caution); border-radius: 0;
+  font: 400 23px/1.5 var(--hand);
+}
+[data-skin="chalk"] body.study-reader .notebook-notes label {
+  font: 500 29px/1.3 var(--hand); color: var(--accent);
+}
+[data-skin="chalk"] body.study-reader .notebook-notes textarea {
+  background: var(--panel-2); border-color: var(--line); color: var(--ink);
+  font: 400 24px/1.55 var(--hand);
+}
+
+/* The gallery card shows the board, the dust and the written heading. */
+.skin-prev[data-skin="chalk"] .sp-page {
+  background-image: radial-gradient(var(--dust) .5px, transparent .5px);
+  background-size: 5px 5px;
+}
+.skin-prev[data-skin="chalk"] .sp-h { font-family: var(--hand); font-weight: 500; font-size: 1.25em; }
+.skin-prev[data-skin="chalk"] .sp-kick { font-family: var(--hand); }
+.skin-prev[data-skin="chalk"] .sp-chips { font-family: var(--hand); }

@@ -315,7 +315,8 @@
     { id: 'letterpress', name: 'Letterpress', shades: ['light', 'dark'], blurb: 'Charter on warm paper, centred section marks, drop caps, no colour at all' },
     { id: 'blueprint', name: 'Blueprint', shades: ['light'], blurb: 'A drafting sheet: title blocks, a construction grid, ticked code plates, numbered drawings' },
     { id: 'cut-paste', name: 'Cut & Paste', shades: ['light'], blurb: 'Bricolage headings, cut-paper labels, ink borders and Gochi Hand annotations' },
-    { id: 'night-journal', name: 'Night Journal', shades: ['dark'], blurb: 'Newsreader prose, amber handwriting and charcoal stock' }
+    { id: 'night-journal', name: 'Night Journal', shades: ['dark'], blurb: 'Newsreader prose, amber handwriting and charcoal stock' },
+    { id: 'chalk', name: 'Chalk', shades: ['dark'], blurb: 'A slate board: written headings, coloured chalks, ticked lists and nothing boxed' }
   ];
 
   /* Themes retired along the way; a stored id maps to the nearest survivor so
@@ -325,7 +326,7 @@
     classic: 'paper', notebook: 'paper', nordic: 'paper', pastel: 'paper', minimal: 'paper',
     workbook: 'marginalia', sepia: 'marginalia',
     ink: 'letterpress', swiss: 'letterpress',
-    console: 'blueprint', tokyo: 'blueprint', terminal: 'blueprint', chalk: 'blueprint'
+    console: 'blueprint', tokyo: 'blueprint', terminal: 'chalk'
   };
 
 

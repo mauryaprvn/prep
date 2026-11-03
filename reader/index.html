@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600;7..72,700&family=Inter+Tight:wght@500;600;700&family=Recursive:CASL,wght@0..1,400..700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="app.css?v=20261103-shades-1">
+<link rel="stylesheet" href="app.css?v=20261103-chalk-back-1">
 <link rel="stylesheet" href="themes/paper.css?v=20261103-four-themes-3">
 <link rel="stylesheet" href="themes/marginalia.css?v=20261103-four-themes-7">
 <link rel="stylesheet" href="themes/letterpress.css?v=20261103-four-themes-7">
@@ -17,6 +17,7 @@
 <link rel="stylesheet" href="lab-notebook.css?v=20261103-chalk-1">
 <link rel="stylesheet" href="themes/cut-paste.css?v=20261103-journal-1">
 <link rel="stylesheet" href="themes/night-journal.css?v=20261103-journal-1">
+<link rel="stylesheet" href="themes/chalk.css?v=20261103-chalk-back-3">
 <script>
   // Set the theme before first paint so the page never flashes the wrong ground.
   (function () {
@@ -28,11 +29,11 @@
     // Light and dark hold different theme sets; see SKINS in app.js, which
     // keeps its own copy of these lists and must agree with them.
     var sets = { light: ['paper', 'marginalia', 'letterpress', 'blueprint', 'cut-paste'],
-                 dark: ['paper', 'marginalia', 'letterpress', 'night-journal'] };
+                 dark: ['paper', 'marginalia', 'letterpress', 'night-journal', 'chalk'] };
     var retired = { classic: 'paper', notebook: 'paper', nordic: 'paper', pastel: 'paper',
                     minimal: 'paper', workbook: 'marginalia', sepia: 'marginalia',
                     ink: 'letterpress', swiss: 'letterpress', console: 'blueprint',
-                    tokyo: 'blueprint', terminal: 'blueprint', chalk: 'blueprint' };
+                    tokyo: 'blueprint', terminal: 'chalk' };
     var skin = null;
     try { skin = localStorage.getItem('prep.skin.' + shade) || localStorage.getItem('prep.skin'); } catch (e) {}
     try { if (localStorage.getItem('prep.design') !== 'lab-notebook-1') skin = null; } catch (e) { skin = null; }
@@ -166,7 +167,7 @@
 <script src="vendor/hljs-lang/c.min.js"></script>
 <script src="vendor/hljs-lang/javascript.min.js"></script>
 <script src="vendor/hljs-lang/typescript.min.js"></script>
-<script src="app.js?v=20261103-shades-1"></script>
+<script src="app.js?v=20261103-chalk-back-1"></script>
 
 </body>
 </html>
