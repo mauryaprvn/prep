@@ -166,7 +166,7 @@ flowchart LR
 - Marketing wants to send an email digest. You can't squeeze SMTP into the `Like` handler.
 - A 5xx from APNs **loses the notification entirely** — no retry, no queue, gone.
 
-The forcing function: **anything beyond one channel, or any volume above a trickle, requires decoupling.** That's Phase 2.
+One channel and a trickle of volume are the only conditions under which the inline call holds up. Phase 2 puts a durable queue between the producer and the provider.
 
 ---
 
@@ -209,7 +209,7 @@ flowchart LR
 - **No respect for users (or the law).** No opt-outs, no quiet hours, no suppression — sending to a user who replied STOP is a TCPA violation.
 - **Tokens accumulate.** Reinstalled-app tokens stay in the registry forever; push throughput is wasted on dead devices.
 
-The forcing function: **the moment you mix critical with bulk, and start respecting users, you need eligibility + dedup + priority lanes + idempotency.** That's Phase 3.
+Phase 3 is where the pipeline starts making decisions about a send instead of only moving it: eligibility checks against preferences, quiet hours and suppression; dedup and digesting, so 10K likes become one notification; separate lanes, so bulk cannot delay critical; and an idempotency ledger that makes at-least-once delivery safe. Delivery receipts and token cleanup arrive with them.
 
 ---
 
@@ -274,7 +274,7 @@ flowchart LR
 - **Compliance variance.** GDPR in EU, TCPA in US, country-specific SMS routing — one global pipeline can't satisfy them all.
 - **The idempotency store becomes a hot region.** A viral global event funnels through one cluster.
 
-The forcing function: **operating at 1B users + regulatory variance + always-on provider hedging needs regional pipelines and active provider failover.** That's Phase 4.
+Every item in that list is the same limit: one of something where there needs to be several. Phase 4 runs a pipeline per region and keeps a second provider warm inside each channel.
 
 ---
 
@@ -359,13 +359,13 @@ inline sendPush         queue + adapters         eligibility + dedup        regi
                   channels        + idempotent
 ```
 
-Three principles survive every transition:
+Three rules did not change from Phase 1 to Phase 4:
 
 1. **Producers are decoupled by a durable queue.** Phase 1's synchronous call is the only thing that ever changed — every later phase grows the consumer side, not the producer contract.
 2. **Channels are isolated behind adapters.** From Phase 2 onward, every channel's quirk (token churn, reputation, opt-out, feed write) is owned by that channel's adapter and nothing else.
 3. **Fail-closed islands are sacred.** Preferences + suppression + idempotency are strongly consistent (or replicated with explicit semantics); everything else is at-least-once and heals.
 
-Read the rest of this HLD as the deep dives that justify each move you just lived through.
+Each move above gets its own section from §4 onward, together with the failure it answers.
 
 ---
 

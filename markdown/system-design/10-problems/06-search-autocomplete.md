@@ -157,13 +157,13 @@ flowchart LR
 
 **Why it works at this size.** The b-tree makes `LIKE 'prefix%'` a range scan bounded to a small slice; Postgres cache holds hot pages; server-side latency sits around 15–25 ms even for a warm scan. The vocabulary is small enough that popularity updates (nightly batch) cause no contention. One box, one truth, correct prefix semantics.
 
-**The single thing that breaks next.** When Pixie launches the search box on its consumer product, three problems arrive at once but only one is fatal:
+**What breaks next.** When Pixie launches the search box on its consumer product, three problems arrive at once but only one is fatal:
 
 1. **Hot prefix `a` matches 80K rows.** Postgres has to read every matching key (or at least sort them) before `LIMIT 10` can trim. On a 20K-rps read firehose, the CPU melts.
 2. **Ranking is stale and alphabetic.** `popularity` is a column value updated nightly; there is no behavior-based re-ranking, no CTR, no recency.
 3. **Every keystroke round-trips to Postgres.** The 100 ms budget in §7 evaporates the moment RTT + connection cost + query planning add up.
 
-The fatal one is #1 — a hot prefix scan under real QPS. It forces the move to Phase 2: keep the prefix contract, but stop scanning at read time. Precompute the answer.
+The hot prefix scan is the fatal one. The other two degrade the suggestions; this one caps how many requests the design can serve at all. Phase 2 keeps the prefix contract and stops scanning at read time: the top ten for every prefix is computed before the request arrives.
 
 ---
 
@@ -202,13 +202,13 @@ flowchart LR
 
 **Why it works at this size.** Server-side latency drops to 2–4 ms P99 because the answer already exists at the prefix node. The hot prefix `a` costs a single CDN hit for the whole planet. Ranking by behavior is baked in — `reddit` precedes `redis` because the build weighed them by usage. The index is disposable: a corrupt node just re-pulls `v42` from S3. And the flywheel now closes — every logged keystroke feeds the next build.
 
-**The single thing that breaks next.** Actually three sharp things arrive together as the product globalizes:
+**What breaks next.** Three sharp things arrive together as the product globalizes:
 
 1. **The index is hours stale.** An election happens at 21:00; the current FST was built at 03:00. `el` still returns `elephant` first for another six hours.
 2. **Everyone sees the same top-K.** A developer typing `ja` gets `japan` not `javascript`. Personalization is impossible against a globally shared FST.
 3. **Typos are ignored.** `recieve` returns nothing; the FST does exact prefixes only.
 
-Any one of these would be a real bug. Together they force Phase 3 — but critically, we do *not* rebuild the FST for any of them. We add **overlays** that read at query time.
+Each of the three is a real bug, and none of them is a reason to rebuild the FST. Phase 3 leaves the index as it is and adds **overlays** that read at query time, one for freshness, one for personalization, one for typos.
 
 ---
 
@@ -261,14 +261,14 @@ flowchart LR
 
 **Why it works at this size.** The FST payload stays global-shared — one build serves everyone — while the *smart* parts (freshness, taste, forgiveness, safety) live as small overlays each of which respects the ~5 ms budget individually. Fail-open drops overlays one by one: no trending -> serve static ranks; no re-rank -> serve global candidates; no fuzzy -> serve exact prefixes only. The box always helps.
 
-**The single thing that breaks next.** Regional fragility. Four concrete failure modes surface once traffic goes global:
+**What breaks next.** Four failure modes surface once traffic goes global:
 
 1. **A single region owns trending.** A US spike leaks into EU rankings, and vice versa; a US outage takes trending offline everywhere.
 2. **Bots weaponize the trending path.** A coordinated fleet drives an offensive term into the top-K within minutes; the abuse detector wasn't tight enough because there was no rate-limit on climb.
 3. **CJK users get nothing.** "Prefix" is byte-prefix; Chinese/Japanese have no spaces, so the FST alphabet is wrong.
 4. **Re-rank latency for EU/AP** — the model server lives in US-East; every EU request eats 150 ms of RTT just to score candidates.
 
-These all say the same thing: at planet scale, "one shared everything" must fracture regionally. Phase 4 replicates the FST per region, moves overlays regional, and adds evaluation before every regional flip.
+Two of the four come from one global copy: trending is computed in a single region, and the re-rank model is served from a single region. Phase 4 replicates the index and the overlays per region, caps how fast a term may climb into trending, segments languages that do not put spaces between words, and gates every regional flip behind an evaluation.
 
 ---
 
@@ -332,13 +332,13 @@ flowchart TB
 
 **Why it works at this size.** Each region is a self-contained failure domain: an outage in AP does not drop trending in EU. Each ranking change lands via canary + shadow eval, so a bad build is caught before it reaches even 1% of a region's users. The core kernel — "walk a prefix, return a precomputed top-K in single-digit ms" — is unchanged from Phase 2; only the *count* of copies and the *sophistication* of the overlays around it have grown.
 
-**Where the next break would come from (Phase 5 preview).** The cost model: replicating a 100M-term FST × four regions × N nodes × the memory for four overlays starts to fray the "replicate everywhere" rule. The next break is **prefix-range sharding within a region** for the entity autocomplete (Maps places, product catalog) whose vocabulary crosses ~10 GB per shard. That's an escape-hatch, not a routine move — see §16.1's cost model and the discussion under §9 ("replicate, don't shard — usually").
+**Where the next break would come from (Phase 5 preview).** Cost. Replicating a 100M-term FST across four regions, N nodes per region, plus the memory for four overlays, eventually costs more than the "replicate everywhere" rule is worth. The next move would be prefix-range sharding within a region, for an entity vocabulary (Maps places, a product catalog) that crosses ~10 GB per shard. Reach for it only when the vocabulary forces it; §16.1 has the cost model and §9 explains why replication is the default.
 
 ---
 
 ### 3.5.6 Carrying It Forward
 
-Compressed picture of the four phases as one arrow:
+The four phases and the additions between them:
 
 ```text
 Phase 1: LIKE 'prefix%' on Postgres
@@ -357,7 +357,7 @@ Phase 4: multi-region replicated FST + regional overlays + adversarial defense
          (planet-scale, all languages, gated releases, degrades gracefully)
 ```
 
-Three principles that survived every transition — carry them into §7–§13:
+Three properties held through every transition, and §7–§13 build on them:
 
 1. **Precompute the answer; overlay the freshness.** The FST is always yesterday's; the smart parts are always overlays. Rebuilds are batch; freshness is streaming.
 2. **Replicate the small artifact; personalize per-request.** The index is global-shared and cacheable. Personalization is a downstream stage that follows the edge cache, not upstream — otherwise the cache fragments per user and dies.

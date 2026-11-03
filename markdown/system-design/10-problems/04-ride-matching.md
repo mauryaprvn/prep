@@ -161,7 +161,7 @@ flowchart LR
 2. **A friend launches at the same intersection.** Two riders request from `(6.5244, 3.3792)` within the same second. Greedy picks the same nearest driver for both; the second `INSERT offer` collides on a unique index, the request fails ungracefully. *No coordinated offer protocol.*
 3. **The Friday-night spike.** 50 simultaneous requests in Victoria Island. Postgres GiST is still fast for one query, but 50 concurrent k-NN queries plus 200 location UPDATEs/sec on the same rows produces lock waits. P99 latency jumps from 20 ms to 800 ms. *No separation between hot read state and durable write state.*
 
-> **The lesson Phase 1 teaches.** "PostGIS + nearest neighbor + INSERT trip" is the *kernel* of every dispatch system — the API surface stays unchanged forever. What is missing is **regional isolation** (Lagos must not see Accra), **an offer protocol** (one driver, one rider, one match), and **a split between live position and durable trip state** (live position is a stream; the trip is a record).
+The request-offer-accept API from Phase 1 stays unchanged through every later phase, and so does the query underneath it: find the nearest online driver, write an offer, turn an accepted offer into a trip. Phase 2 adds the three pieces Phase 1 lacks: per-city partitioning so a Lagos request never reads an Accra row, an offer protocol that lets one driver be offered to one rider at a time, and a split between live position, which is a stream of overwrites, and the trip, which is a durable record.
 
 ### Phase 2 — Regional (20 cities, 100K drivers, ~1K riders/sec peak)
 
@@ -203,14 +203,14 @@ flowchart TB
 
 **Why this works.** 100K drivers across 20 cities ≈ 25K pings/sec; a single Redis primary per city handles that with room to spare. The 1 s batch window keeps the matcher simple — most cities have ≤2 requests in a batch, so greedy in batch order is fine. CAS on `offer:{driverId}` collapses the racing-matchers problem to one atomic Redis op. Postgres no longer touches the hot path; it only sees trips and accept events.
 
-**What breaks.** Three pressures emerge as we scale beyond 100K drivers:
+**What breaks.** Four pressures emerge as we scale beyond 100K drivers:
 
 1. **One Redis primary per city is the city's single point of failure.** Replication helps but failover takes seconds, during which the city is offline. And one Redis can only hold so many connections — Lagos at 50K drivers is fine; Lagos at 500K drivers is a connection-pool meltdown.
 2. **Hot geohash cells.** Redis GEO uses geohash internally. The airport, the stadium, the central business district — they all become hot keys. A single `GEOADD` becomes a contention point; a single `GEOSEARCH` returns 10,000 candidates and the matcher chokes on the post-filter.
 3. **Greedy matching leaves money on the table.** At 5 requests/sec the assignment ambiguity is small. At 50 requests/sec it is not — published results show greedy is 10–20% worse than optimal ETA in dense windows. Riders feel it as longer pickup times; drivers feel it as wasted dead-head miles.
 4. **Naive ETA = great-circle distance.** A driver across a divided highway is "nearest" by haversine but 4 minutes worse by road. We have no road-graph awareness.
 
-> **The lesson Phase 2 teaches.** Per-city sharding and a CAS offer ledger are the right *shape* — they survive all the way to Phase 4. What we have not yet engineered is **per-city scale-out** (one Redis per city is not enough), **a geospatial primitive that does not blow up on hot cells**, **an assignment policy that respects the bipartite structure**, and **an ETA that respects roads, not crow flight**. Phase 3 attacks all four with the same primitive: own the data *in-process* on the matcher fleet, sharded by a coarse spatial cell that has friendly neighbor geometry.
+Per-city sharding and the CAS offer ledger survive to Phase 4 unchanged. Phase 3 replaces what sits under them: the live supply state moves in-process on the matcher fleet, sharded by a coarse spatial cell whose neighbors are cheap to enumerate, so a hot cell can be split off instead of saturating one Redis key. Holding the candidate set in memory also makes an assignment over the whole batch of requests affordable, and the road-graph ETA arrives in the same phase.
 
 ### Phase 3 — National (200 cities, 1M drivers, ~20K riders/sec peak)
 
@@ -256,7 +256,7 @@ flowchart TB
 
 **Why this works at 1M drivers.** Supply is sharded into ~100 nodes; each holds ~10K drivers' state in memory (~2 MB) — trivial. 1M drivers × 0.25 pings/sec = 250K writes/sec global, ~2.5K per Supply node — comfortable. DISCO is stateless, so a crash mid-batch loses no committed state and a sibling pod re-picks the requests from Demand. The CAS offer ledger gives us the *one* strong-consistency island; everything else heals from the ping stream. Maps preprocessing turns "many shortest paths" into a sub-millisecond table lookup per pair.
 
-**What breaks.** The design now has the right *shape*, but four production realities surface:
+**What breaks.** Throughput, match quality, the one-offer invariant and road-aware ETAs are all in place. Five production realities surface:
 
 1. **Hot cells inside one shard.** A concert at the stadium produces 10K drivers in one `r=5` cell, all hashed to the same Supply node. That node's CPU saturates serving pings + candidate queries from a single hot cell.
 2. **Cascading driver declines.** Real-world accept rate is 60–80%, not 100%. A request that gets 5 consecutive declines today waits 60+ seconds before failing — terrible UX, and treating each retry as i.i.d. is statistically wrong.
@@ -264,7 +264,7 @@ flowchart TB
 4. **A region goes dark.** A misconfigured DNS change takes the entire us-east cluster down. Pixie Rides is offline for 10M users *globally*, even though the data plane in us-west is healthy.
 5. **No way to deploy a new matching policy without risking the fleet.** Every scoring-weight change is a global gamble.
 
-> **The lesson Phase 3 teaches.** Sharding fixes throughput; Hungarian fixes quality; CAS fixes correctness; CH/CRP fixes ETA. What is *not yet* engineered is **adaptive sub-sharding for hot cells**, **modeling the human signals (decline, acceptance prior) instead of treating them as noise**, **damping the control loops** that couple matcher and pricing, and **the operational discipline** (regional isolation, kill switches, shadow matching) that lets Phase 4 ship policy changes weekly without risking the fleet.
+Phase 4 engineers all five. A hot cell sub-shards itself instead of saturating one Supply node, the decline rate becomes an input to scoring rather than noise, and the surge multiplier gets a damped controller so it stops flapping every 30 seconds. Each region runs isolated, with kill switches and shadow matching, which contains a region loss and lets a scoring change ship without risking the fleet.
 
 ### Phase 4 — Global (10K cities, 5M drivers, ~100K riders/sec, ~1.25M pings/sec)
 
@@ -337,11 +337,11 @@ flowchart TB
 
 **The two nuances staff candidates name.** First, **fail-open vs fail-closed is per-subsystem and named explicitly**: Maps degrades to haversine (fail-open on quality), Offer Store halts matching in the region (fail-closed on the invariant). Second, **the control loops (surge ↔ supply ↔ matcher) need damping**: a PID-shaped controller and a bounded `w_surge` keep the matcher from chasing surges that will evaporate by pickup time.
 
-> **The lesson Phase 4 teaches.** What turned Phase 3's "right shape" into *actual* global production is not bigger numbers — it is **adaptive sub-sharding + modeled human signals + damped control loops + a per-region operational discipline that can ship policy changes without risking the fleet.** Everything in §11–§15 is one of those four phrases.
+None of the Phase 4 moves is a capacity increase. Adaptive sub-sharding, modeled decline rates, damped control loops and per-region isolation each answer one specific Phase 3 failure, and §11–§15 give each of them its full treatment.
 
 ### Carrying it forward
 
-If you take only one picture from §3.5 into the rest of the note, take this:
+The four phases, with the break that forced each move:
 
 ```text
 Phase 1: PostGIS + greedy + INSERT trip, one node, one city
@@ -356,7 +356,7 @@ Phase 3: H3 cell-sharded in-memory Supply + Hungarian + CH/CRP + linearizable CA
 Phase 4: sub-sharded hot cells + decline modeling + PID surge + regional isolation + shadow/replay/canary
 ```
 
-Each arrow is one section in §4–§15. The progression also gives you a clean answer to "where do you start?" in an interview: **start at Phase 1, justify each move by what broke at the previous one, and you arrive at the right design without having memorized it.** When the interviewer asks "what if there were 10× more drivers?", you have already lived the question — it is the Phase 3 -> Phase 4 transition.
+Each arrow is one section in §4–§15. The same order works when you present the design: start at one city on one Postgres instance and let each break justify the next move. "What if there were 10× more drivers?" is the Phase 3 to Phase 4 transition.
 
 ---
 

@@ -168,7 +168,7 @@ flowchart LR
 
 **What breaks.** A power supply fails. The disk is the photos, the SQLite file is the index of the photos, and both die together — *every customer's irreplaceable wedding photo is gone*. Even before the disk dies, we have nowhere to grow: one disk caps both bytes and IOPS.
 
-> **The lesson Phase 1 teaches.** "Bytes on disk + a row in a DB" is not wrong — it is the *kernel* of every object store. What's missing is **durability** (more than one copy of the bytes) and **the split between truth and bytes** (the row that says "the photo exists" must not die with the disk that holds it). Phase 2 fixes both.
+Every object store keeps the structure Phase 1 already has: bytes on a disk, and a row that says which bytes are which photo. Phase 2 adds the two things this version lacks: more than one copy of the bytes, and a metadata store that does not die with the disk whose contents it describes.
 
 ### Phase 2 — First Outage (100K users, 10M photos, 500 RPS)
 
@@ -201,7 +201,7 @@ flowchart TB
 2. **One Postgres primary caps writes.** 500 RPS is fine; 20K RPS at Black Friday will saturate the WAL.
 3. **Sequential keys melt one node.** Pixie's mobile client names photos `2026-06-27T18:00:01-<uuid>.jpg` — timestamps first. Postgres routing happens to be range-aware, and *every PUT this minute targets one B-tree leaf, then one rangeshard.* The fleet idles while one node burns.
 
-> **The lesson Phase 2 teaches.** Replication buys you durability cheaply *when bytes are small*, and the split between the metadata row (truth) and the byte copies (bytes) is the right cleavage — but the metadata-DB-as-a-single-node and the storage-cost-as-N-copies stories both end the moment Pixie goes viral. Phase 3 attacks both with the same idea: **split the index horizontally, and stop paying 3× for cold bytes.**
+Three copies are cheap durability while the whole corpus is tens of terabytes, and the split between the metadata row and the byte copies survives to the end. The copies and the single index do not. Phase 3 range-partitions the index, gives the key a high-entropy prefix, and replaces three-copy replication with erasure coding.
 
 ### Phase 3 — Black Friday (10M users, 1B photos, 20K RPS)
 
@@ -258,7 +258,7 @@ flowchart TB
 3. **The control plane.** A bad lifecycle rule, a buggy delete client, or a GC race can erase petabytes the disks would have preserved forever. In practice this is the dominant failure mode — and we have not designed for it.
 4. **Region loss.** A whole AZ goes dark and reads degrade; a whole region goes dark and Pixie is offline globally.
 
-> **The lesson Phase 3 teaches.** Sharding moves the throughput ceiling, EC moves the cost floor, and presigned URLs move the byte transfer off our hot path — but the *durability number itself* is still a slide. Phase 4 is where we engineer it for real.
+Sharding raised the write ceiling, erasure coding lowered the cost floor, and presigned URLs took the bytes off the application tier. The eleven-nines figure still rests on independent failure domains and fast repair, and Phase 3 built neither. Phase 4 builds both, adds continuous scrubbing, puts a fence around the delete path, and spreads shards so an AZ loss degrades reads instead of ending them.
 
 ### Phase 4 — Global Scale (1B users, 100B photos, exabytes, 1M RPS)
 
@@ -317,11 +317,11 @@ flowchart TB
 
 **The two nuances staff candidates name.** First, **durability is not availability**: an AZ loss may force degraded reads (more cross-AZ fan-out, higher P99) without ever losing a byte. Design both, separately. Second, **strong consistency is bounded to one place** — the index commit at step 4 of the PUT — and *every* derived view (Bloom, read cache, cross-region replica, metering) heals from it. Modern S3 (post-2020) made overwrite and LIST strongly consistent precisely by funneling everything through that one commit; the "eventually consistent" caveat is gone.
 
-> **The lesson Phase 4 teaches.** What turned Phase 3's "EC math" into *actual* 11 nines is not bigger numbers — it's **independence + MTTR + scrubbing + a control-plane discipline that can't accidentally erase the bytes the disks would have preserved.** Everything in §9–§14 is one of those four words.
+Eleven nines came from independent failure domains, a repair window measured in minutes, continuous scrubbing, and a control plane that cannot erase what the disks preserved. None of it came from a larger shard count or a wider EC scheme. §9–§14 take them one at a time.
 
 ### Carrying it forward
 
-If you take only one picture from §3.5 into the rest of the note, take this:
+The three transitions:
 
 ```text
 Phase 1: bytes + row, one node                 -> Phase 2: 3 copies + split metadata
@@ -329,7 +329,7 @@ Phase 2: 3-copy replication, monolithic index  -> Phase 3: EC(10,4) + range-shar
 Phase 3: EC math on a slide                    -> Phase 4: independent domains + declustered MTTR + fenced GC + lifecycle + multi-region
 ```
 
-Each arrow is one section in §4–§14. The progression also gives you a clean answer to "where do you start?" in an interview: **start at Phase 1, justify each move by what broke at the previous one, and you arrive at the right design without having memorized it.**
+The arrows map onto §4–§14. Present the design in that order and each choice arrives after the failure that motivates it: bytes on a disk, then copies, then erasure coding, then the engineering that makes the durability number real.
 
 ---
 
