@@ -1,0 +1,5 @@
+# The commit each audited note is compared against by "scripts/prose.py tics".
+# It is the point before the prose loop made any edit, so a rise in an n-gram's
+# use across the audited notes is a habit the loop introduced. Frozen: changing
+# it discards the loop's whole record of what it has done to the corpus.
+92756a83d7ab137651d4238e2bb4ed3fb1e54402
