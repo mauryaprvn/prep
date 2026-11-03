@@ -8,7 +8,7 @@ A **certificate** is the answer the web settled on, and the idea fits in one sen
 
 ## 1. The TLS handshake
 
-You have both halves now: a key agreement that produces a shared secret, and a signature over it that says who produced it with you. A real connection runs them in a fixed order, along with a few things we have not mentioned yet.
+You have both halves now: a key agreement that produces a shared secret, and a signature over it that says who produced it with you. A real connection runs them in a fixed order, with several steps neither note has covered yet.
 
 ![A TLS 1.3 handshake, message by message](assets/certificates-and-tls/tls-handshake.svg)
 
@@ -32,11 +32,11 @@ You have both halves now: a key agreement that produces a shared secret, and a s
    usually AES-GCM or ChaCha20-Poly1305.
 ```
 
-Step 5 does more than it looks. The signature covers both key shares, so it proves two things at once: the server holds the private key for `api.example.com`, and the server is the party the client just derived a secret with. An attacker in the middle can get through step 3 with the client and end up with a perfectly usable secret. Step 5 is where it runs out of room, because the transcript it would have to sign contains its own key share, and it has no leaf private key to sign with.
+The signature in step 5 covers both key shares, so it proves two things at once: the server holds the private key for `api.example.com`, and the server is the party the client just derived a secret with. An attacker in the middle can get through step 3 with the client and end up with a perfectly usable secret. Step 5 is where it runs out of room, because the transcript it would have to sign contains its own key share, and it has no leaf private key to sign with.
 
 Each of those jobs runs on a different primitive:
 
-| Job | What does it |
+| Job | Which primitive does it |
 | --- | --- |
 | Am I talking to the right server? | Chain validation, plus a hostname match against the leaf's SAN. |
 | Does this server hold the key in its certificate? | The `CertificateVerify` signature, over data both sides can reproduce. |
@@ -46,7 +46,7 @@ Each of those jobs runs on a different primitive:
 > [!NOTE]
 > The certificate key never touches your application data. It signs one message and its work for the session is done. Everything from step 7 onward runs on symmetric crypto, which is far faster.
 
-Step 6 went past quickly. Validating the chain, the validity windows, the hostname and the key usage policy is four separate checks, and we have not yet said what a chain is, where a trust store comes from, or what a SAN is. That is the rest of this part: what a certificate holds, how one gets made, and how a client decides to believe it.
+Step 6 packs four separate checks into one line: the chain, the validity windows, the hostname and the key usage policy. None of those terms are defined yet, and the rest of this note defines them: what a certificate holds, how one gets made, and how a client decides to believe it.
 
 ## 2. Inside a certificate
 
@@ -114,13 +114,13 @@ Field by field:
 | `Subject Alternative Name` | `api.example.com, www.example.com` | The DNS names the cert is actually valid for. **This is what hostname matching checks.** |
 | `Subject Key Identifier` | `C6:A3:…` | A fingerprint of *this* cert's public key. |
 | `Authority Key Identifier` | `AF:FF:…` | A pointer to the *issuer's* key, which is how a verifier quickly finds the right parent certificate. |
-| `Signature Value` | `84:c6:…:c9:c8` | The issuer's signature over everything above it. The whole point. |
+| `Signature Value` | `84:c6:…:c9:c8` | The issuer's signature over everything above it. Without it the rest is an unsigned claim. |
 
-`Subject Public Key Info` is the row the whole certificate exists for. The fields around it describe the terms of the binding: who vouched for it, for how long, and for which uses.
+`Subject Public Key Info` holds the key being bound to the name. The fields around it describe the terms of that binding: who vouched for it, for how long, and for which uses.
 
 ### Where the secret actually lives
 
-A fair question at this point. If you can print the entire thing, what stops you copying the file and claiming to be `api.example.com`?
+If you can print the entire thing, what stops you copying the file and claiming to be `api.example.com`?
 
 > [!IMPORTANT]
 > The certificate is public on purpose. The secret is the private key, and the private key is nowhere in the certificate.
@@ -178,9 +178,8 @@ The first line is `-verify` reporting back: the CSR was signed by the private ke
 
 ### What the subject brings, what the CA adds
 
-Set the request beside the finished certificate:
+Set the request beside the finished certificate. From the request:
 
-:: tab What the subject asks for
 ```text
 Subject:              CN = api.example.com
 Subject Public Key:   EC P-256, 04:2a:1d:32:42:...
@@ -189,7 +188,8 @@ Signature:            made by the subject's own private key,
                       proving possession of the key above
 ```
 
-:: tab What the CA adds
+Added by the CA:
+
 ```text
 Issuer:               CN = Example Intermediate CA E1
 Serial Number:        77:34:95:9d:a0:da:7e:c4:...
@@ -200,7 +200,7 @@ Granted extensions:   basicConstraints CA:FALSE
 Signature:            made by the CA's private key
 ```
 
-The split is deliberate. The requester supplies a name and a public key and proves it holds the matching private one. The CA decides how long it is willing to vouch for that, under which serial number, and with which powers granted. A CSR is closer to an application form than to a certificate.
+The requester supplies a name and a public key and proves it holds the matching private one. The CA decides how long it is willing to vouch for that, under which serial number, and with which powers granted. A CSR is a request for those decisions rather than a draft of the certificate.
 
 > [!NOTE]
 > The private key appears in neither document. Only the public key travels.
@@ -270,11 +270,11 @@ issuer  = CN = localhost
 
 `subject == issuer` is the definition of self-signed. The certificate's issuer is itself, signed by its own private key. A root CA certificate has exactly this shape. A root is a self-signed certificate that other parties have *chosen* to trust.
 
-That word *chosen* is why your browser throws a warning at this certificate. The cryptography is fine and the signature verifies perfectly. What is missing is the trust binding, because no trust store anywhere lists `CN=localhost` as an anchor. The certificate vouches for itself, which is the "here is the bank's public key" problem from the opening in a different costume.
+That word *chosen* is why your browser warns on this certificate. The cryptography is fine and the signature verifies. No trust store lists `CN=localhost` as an anchor, so the only party vouching for the key is the key's own holder, which is the problem the opening started from.
 
-Self-signed certificates work well for `localhost` development, for internal tools where you control both ends, and as the root of your own CA. They are no use on the public web, whose job is precisely to refuse claims that vouch for themselves.
+Self-signed certificates work well for `localhost` development, for internal tools where you control both ends, and as the root of your own CA. They are no use on the public web, where the client has no prior relationship with the server and has to refuse a claim that vouches for itself.
 
-So a usable certificate needs an issuer that clients already trust. Time to build one.
+A usable certificate therefore needs an issuer the client already trusts.
 
 ## 6. Running a tiny CA: root, intermediate, leaf
 
@@ -282,7 +282,7 @@ So a usable certificate needs an issuer that clients already trust. Time to buil
 
 The top half of that diagram is the issuance below. The bottom half is the validation walk in the next section.
 
-A real chain has three links: a **root** (self-signed, trusted by clients), an **intermediate** (signed by the root, kept online to do the day-to-day issuing so the root key can stay offline), and the **leaf** (signed by the intermediate, served by the website). Let's build all three with `openssl`.
+A real chain has three links: a **root** (self-signed, trusted by clients), an **intermediate** (signed by the root, kept online to do the day-to-day issuing so the root key can stay offline), and the **leaf** (signed by the intermediate, served by the website). The steps below build all three with `openssl`.
 
 ### Step 1: the root CA
 
@@ -398,9 +398,10 @@ depth 2  root: Example Root CA R1
          An anchor I already hold. Stop.
 ```
 
-`openssl` does the same. Give it the root with `-CAfile` and the intermediate with `-untrusted`:
+`openssl` does the same walk. Give it the root with `-CAfile` and the intermediate with `-untrusted`.
 
-:: tab Chain complete
+With the intermediate supplied:
+
 ```text
 $ openssl verify -show_chain -CAfile root.crt -untrusted intermediate.crt leaf.crt
 leaf.crt: OK
@@ -410,7 +411,8 @@ depth=1: CN = Example Intermediate CA E1 (untrusted)
 depth=2: CN = Example Root CA R1
 ```
 
-:: tab Intermediate missing
+Without it:
+
 ```text
 $ openssl verify -CAfile root.crt leaf.crt
 CN = api.example.com
@@ -467,7 +469,7 @@ Each one closes a different hole:
 | Server signs the transcript | anyone who copies a certificate can present it |
 | Validity window | a leaked key stays usable forever |
 
-Only the server proved anything here. The browser has no certificate, so it proves nothing. Some connections need both sides to.
+Only the server proved anything here. The browser holds no certificate, so it proved nothing about itself. Some deployments need that second proof.
 
 ## 9. Mutual TLS
 
@@ -507,7 +509,7 @@ mTLS suits clients that are services with stable identities:
 | Certificate-bound OAuth clients | The token only works from the key the certificate is bound to. |
 | Managed workload runtimes | Cloud platforms issue and rotate short-lived workload certs for you. |
 
-It proves who holds the other end of the connection, and nothing more. Which certificate identity maps to which application principal, and what that principal may call, is still an application decision. And the connection often ends before the application ever sees it.
+mTLS establishes which key sits at the other end of the connection. Mapping that certificate identity to an application principal, and deciding what the principal may call, stays an application decision. The connection also tends to end before the application sees it.
 
 ## 10. TLS termination
 
@@ -533,25 +535,22 @@ The credential that the *application* will eventually validate, whether that is 
 
 That box's logs, traces, metrics, debug dumps, and support tooling are now part of your credential threat model.
 
-A useful review move is to ask, for every component on the path:
-
-> [!TIP]
-> For every component on the path, ask: where exactly is the credential visible in plaintext, and what touches it there?
+For every component on the path, ask where the credential is visible in plaintext and what touches it there:
 
 - Does the CDN log full request headers, including `Authorization`?
 - Does the LB capture cookies in access logs?
 - Does the API gateway emit credentials into distributed traces?
 - Does the sidecar's debug mode dump request bodies?
 
-If the answer to any of those is "yes" or "depends on a config we never audit," then "we have TLS" is doing less work than people think.
+If the answer to any of those is yes, or depends on a configuration nobody audits, the credential is sitting in a log that outlives the connection it was meant to be protected by.
 
-TLS is **mandatory** for transport. It is **not sufficient** for credential protection. The instant the connection terminates, the discipline shifts from cryptography to operational hygiene, which is the subject of most of what follows.
+TLS is mandatory for transport and insufficient for credential protection.
 
-That shift starts with two questions about certificates that no single connection can answer: what happens when one has to die before its expiry, and who notices when one is issued that should never have existed.
+Two questions about certificates remain, and no single connection can answer either: what happens when a certificate has to die before its expiry, and who notices when one is issued that should never have existed.
 
 ## 11. Revocation
 
-Once you ship a binding, the world keeps moving. A certificate may need to die before its `not_after` for any of these reasons:
+A certificate may need to stop being honoured before its `not_after` for several reasons:
 
 - A private key leaks.
 - A certificate was mis-issued, for instance to someone who didn't actually control the domain.
@@ -559,7 +558,7 @@ Once you ship a binding, the world keeps moving. A certificate may need to die b
 - A CA violates policy and a downstream sub-CA's authority has to be withdrawn.
 - A subordinate CA itself is compromised.
 
-The textbook offers several mechanisms for revocation:
+The available mechanisms:
 
 | Mechanism | Shape | Painful in practice because… |
 | --- | --- | --- |
@@ -570,7 +569,7 @@ The textbook offers several mechanisms for revocation:
 | **Short-lived certificates** | Don't bother revoking. Let expiry handle it. | Requires automated renewal and the operational discipline to actually rotate. |
 | **CT monitoring** | Detect bad issuances after the fact, covered in section 12. | Detection, not prevention. |
 
-In practice, every live revocation mechanism has had to make a hard tradeoff: if the revocation source is unreachable at handshake time, do we **fail closed** (reject the certificate) or **soft-fail** (accept it and move on)? Many clients historically soft-fail, because failing closed turns a CA outage into a global internet outage. But soft-failing means an attacker who can block the revocation check can use a revoked certificate. There is no clean answer.
+Every live mechanism runs into the same question: if the revocation source is unreachable during the handshake, does the client **fail closed** and reject the certificate, or **soft-fail** and accept it? Most clients historically soft-fail, because failing closed turns a CA outage into an internet-wide outage. Soft-failing hands the decision to the attacker, who blocks the check and then presents the revoked certificate. Both answers are bad, which is why the weight moved elsewhere.
 
 Modern operations have largely shifted the weight off live revocation and onto:
 
@@ -580,14 +579,11 @@ Modern operations have largely shifted the weight off live revocation and onto:
 - **Centralized issuance policy and key inventory**, so a compromise can be scoped and contained.
 - **Rapid incident response playbooks**, because in the bad case, revocation is one tool among several.
 
-Revocation is not one mechanism, it is an operational control plane. The question to ask a design is not "do we support revocation?" but:
-
-> [!TIP]
-> If a key leaks at 3 a.m., what is the worst-case time before that certificate stops being honored by clients in the wild, and what does the response runbook look like?
+Treat revocation as an operational control plane. The useful question for a design is not whether it supports revocation but how long a leaked key stays usable: the worst case time before that certificate stops being honoured by clients in the wild, and what the response runbook says.
 
 ## 12. Certificate transparency
 
-The last piece of the PKI puzzle worth naming is **Certificate Transparency** (CT). CT requires publicly trusted CAs to publish every certificate they issue into append-only public logs. Browsers, in turn, only trust certificates that show up in those logs.
+**Certificate Transparency** (CT) requires publicly trusted CAs to publish every certificate they issue into append-only public logs. Browsers, in turn, only trust certificates that show up in those logs.
 
 What CT *gives* you:
 
@@ -602,7 +598,7 @@ What CT does *not* give you:
 - It does not prove key possession. The TLS handshake still has to do that.
 - It does not decide whether a root is trustworthy. That is a local trust-store decision.
 
-CT is surveillance of the CA ecosystem, not a check a single connection performs. It answers:
+CT watches the CA ecosystem rather than any single connection. It answers:
 
 ```text
 Did someone issue a certificate for my name that I did not expect?
@@ -614,15 +610,13 @@ It does not answer:
 Should I trust this random public key in front of me right now?
 ```
 
-That distinction matters because it tells you where CT belongs in the trust binding: it's an *operational* control that makes the whole ecosystem honest, not a *per-connection* check that decides whether to accept a single certificate. With CT plus short-lived certificates plus automated issuance, the modern web has roughly resolved the question this document opened with: a public key, plus a chain, plus a hostname binding, plus an ecosystem watching for mis-issuance, plus an operational story for when something leaks, gets you to "yes, this is the bank."
+CT therefore sits outside the handshake, running across the ecosystem and over days, while the checks in section 7 run on one connection in milliseconds. Taken together, the chain, the hostname binding, the transcript signature, the logs watching for mis-issuance and a plan for a leaked key answer the question this note opened with: this public key belongs to the bank.
 
 ## 13. Key custody
 
-We've spent a lot of space on what cryptography proves, and one important truth has been quietly assumed the whole time: that private keys actually stay private. That assumption is not a cryptographic fact. It is an **operational** one, and it is where most real-world failures live.
+Every guarantee in this note assumes that private keys stay private. That assumption is operational, not cryptographic: the mathematics says that *if* the private key stays private, *then* the guarantees hold, and it has nothing to say about keeping it private. Most real failures land here.
 
-Cryptography says: *if* the private key stays private, *then* these guarantees hold. The interesting question is whether engineering keeps it private.
-
-The hard failures are mundane:
+The common ones:
 
 - A private key committed to source control.
 - A private key baked into a container image.
@@ -637,7 +631,7 @@ None of these are cryptographic problems. All of them break cryptographic guaran
 > [!NOTE]
 > This is also why **non-repudiation**, being able to say "only you could have signed this", is only half a cryptographic property. The other half is custody: who could have touched the key, and can the audit trail survive being questioned.
 
-Good key custody is itself an architecture, not a checkbox. The shape of it typically includes:
+Key custody needs its own design. The practices that make it up:
 
 | Practice | What it gives you |
 | --- | --- |
@@ -649,14 +643,9 @@ Good key custody is itself an architecture, not a checkbox. The shape of it typi
 | Emergency disablement | A single switch can take a compromised key out of service across the fleet. |
 | Inventory of where the public key is trusted | When a key is retired, you know exactly which verifiers need to forget it. |
 
-When reviewing any design that leans on a private key, ask not just "what does this key prove?" but:
+When reviewing a design that leans on a private key, ask what happens if the key is stolen today and nobody notices: how would you find out, and how fast could you rotate everything that trusts it? A design with no answer to either half still has its guarantees on paper and nothing enforcing them.
 
-> [!TIP]
-> When reviewing any design that leans on a private key, ask: if this key were quietly stolen today, how would we know, and how fast could we rotate everything that trusts it?
-
-If the answer is "we wouldn't know" or "we couldn't rotate without a quarter of work," then the cryptographic guarantees on paper are doing less work than the design assumes.
-
-That closes the transport arc. The bytes are protected, the endpoints are authenticated, the trust binding is anchored in a chain, and the keys are (we hope) actually private. Everything we've built so far gets us as far as **"the bytes arrived at the right server, intact and confidential."** It does not yet tell that server **who made the request, and what they're allowed to do.** That is the next arc.
+The transport layer is complete at this point. The bytes are protected, the server is authenticated, the trust binding is anchored in a chain, and the keys stay private as long as custody holds. All of that establishes that the bytes arrived at the right server, intact and confidential. The server still has no idea who made the request or what they may do, and the credentials that answer those questions ride inside the tunnel this note built.
 
 ## 14. Quick Reference
 
@@ -664,7 +653,7 @@ That closes the transport arc. The bytes are protected, the endpoints are authen
 the handshake (TLS 1.3)
   ClientHello + key share  ->  ServerHello + key share  ->  shared secret, encryption on
   Certificate chain  ->  CertificateVerify (signature over the whole transcript)
-  the signature covers both key shares, which is what strands a man in the middle
+  the signature covers both key shares, so a man in the middle cannot swap one
 
 a certificate is
   a public key + a name + a validity window + extensions, signed by an issuer
@@ -678,7 +667,7 @@ the chain
 what a client checks, all of it
   signature up the chain · validity dates · hostname against SAN (CN is ignored)
   key usage and extended key usage · basic constraints (CA:TRUE, path length)
-  revocation, as far as it bothers · an anchor it already trusts
+  revocation, to the extent the client checks it · an anchor it already trusts
 
 hostname matching
   SAN dNSName only; wildcards match one label, never a dot
@@ -690,12 +679,12 @@ mutual TLS
 
 termination
   wherever TLS ends, the bytes and every credential in them are readable
-  that place is in your threat model whether you put it there or not
+  that place belongs in your threat model
 
 revocation
   CRL (big, stale) · OCSP (a privacy leak and an availability dependency)
   OCSP stapling (the server proves its own freshness)
-  short-lived certificates make the question mostly go away
+  short-lived certificates shrink the window instead of answering the question
 
 key custody
   non-repudiation is half cryptography and half custody

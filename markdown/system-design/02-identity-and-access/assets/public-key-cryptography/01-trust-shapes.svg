@@ -47,5 +47,5 @@
   <text x="984" y="340" text-anchor="middle" class="good">verifying confers no power to forge</text>
 
   <rect x="32" y="388" width="1136" height="56" rx="10" fill="#f9fafb" stroke="#e4e7ec"/>
-  <text x="600" y="422" text-anchor="middle" class="note">Pick the middle column for a fleet and every service that checks a token can also mint one. That is the blast radius, decided here.</text>
+  <text x="600" y="422" text-anchor="middle" class="note">Pick the middle column for a fleet and every service that checks a token can also mint one.</text>
 </svg>
