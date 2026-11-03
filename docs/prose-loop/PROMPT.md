@@ -66,6 +66,11 @@ the counts cannot see. Never skip a hard note for an easier one.
 Read whole sections, not matched lines. Record the starting hash and signal
 counts (`prose.py hash`, `prose.py signals`) as evidence for the report.
 
+Read `docs/prose-loop/REJECTED.md` before editing. It holds real pairs from this
+repository: the construction the owner cut, and the sentence written in its
+place. A list of banned shapes leaves a run free to invent the next habit, and
+these pairs are what it should reach for instead.
+
 Structure before sentences. A heading names its subject. A table makes a
 comparison or a lookup easier. A question requires reasoning or exposes a
 likely misunderstanding. A warning names a specific failure and its
@@ -108,8 +113,9 @@ Then run the corpus check, which is the part no single note can do:
 python3 scripts/prose.py tics
 ```
 
-Anything it reports is a shape this loop has been adding. Append it to
-`docs/prose-loop/REJECTED.md` as a candidate, with its counts and the date.
+Anything it reports is a shape this loop has been adding. Append a row to the
+Candidates table at the end of `docs/prose-loop/REJECTED.md`, with its counts
+and the date.
 Promotion from candidate to a rule in `AGENTS.md` is the owner's call, not a
 run's: a loop that edits its own constraints will eventually edit them to make
 itself pass.
@@ -148,10 +154,6 @@ the run finished, and the commit and push status.
 
 ## Not built yet
 
-- `REJECTED.md`, the table of constructions the owner has cut by hand and what
-  they wrote instead, mined from the prose repair commits in this repository.
-  Until it exists the loop has prohibitions but no examples of what is wanted,
-  which is why it keeps inventing replacement habits.
 - The per-note comprehension questions, stored beside each note and answered by
   a cold reader after every pass, so a pass that cleans up sentences and
   removes the one that made a condition make sense fails a test.
