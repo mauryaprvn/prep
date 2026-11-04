@@ -19,7 +19,7 @@ This is bucket **B6** in the curriculum ([prompt index](../12-curriculum/03-prom
 
 ---
 
-## Core Vocabulary — Defined Once, Used Throughout
+## Core Vocabulary
 
 The summary above already used six terms that the rest of the note leans on. Here is what each one means in plain language; the section that owns each idea explains it more deeply where it comes up.
 

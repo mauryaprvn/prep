@@ -252,3 +252,5 @@ to the corpus, not yet a rule. The owner promotes one by writing it into
 | a staff-level answer | 5 | 3 | 2026-11-03 |
 | fails in production | 3 | 1 | 2026-11-03 |
 | is the property | 4 | 2 | 2026-11-03 |
+| section is the | 3 | 1 | 2026-11-04 |
+| from section the | 3 | 1 | 2026-11-04 |

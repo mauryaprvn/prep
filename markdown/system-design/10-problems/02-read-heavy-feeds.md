@@ -808,7 +808,7 @@ Repeating the non-goals as deliberate scope cuts, because naming them is a staff
 
 ---
 
-## 17. Canonical Prompts (Beat 12)
+## 17. Canonical Prompts
 
 - Design the Twitter / X home timeline.
 - Design the Facebook News Feed.
@@ -820,7 +820,7 @@ All four are the same bucket. The differences are knobs: Twitter's graph is asym
 
 ---
 
-## 18. Drill Questions (Beat 13)
+## 18. Drill Questions
 
 - Walk through the write path for a normal user and for a 200M-follower celebrity. Where do they diverge and why?
 - A celebrity posts during peak. Trace exactly what happens in the fanout tier and what each follower sees, and when.

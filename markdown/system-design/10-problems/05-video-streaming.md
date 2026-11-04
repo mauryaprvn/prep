@@ -69,7 +69,7 @@ If you commit to "store the file, return the file", the interviewer will hand yo
 - **Availability:** **playback must stay up even when ingest/transcode is down.** Watching is the product; uploading can degrade.
 - **Global:** viewers everywhere need an edge near them; masters need geo-durable storage.
 
-### Explicit Non-Goals (S4 — What Not To Build)
+### Explicit Non-Goals (S4: What Not To Build)
 
 - **Live streaming / low-latency ingest.** Live has a *different dominant invariant* (sub-second glass-to-glass, no pre-transcode, segment-as-you-go). That is the realtime bucket (B2) with a VOD tail. We design **VOD**.
 - **The recommendation model.** We serve `VideoReady` events into the recs pipeline and serve its output, but ranking/training is B16.
@@ -100,7 +100,7 @@ For the rest of this note I assume **UGC VOD, global, DRM optional** — i.e. "D
 
 ---
 
-## 3. Sizing — Why The Bytes Dominate Everything
+## 3. Sizing: Storage, Egress, and Transcode
 
 The anchors: 2B DAU watching 30–60 min/day, and a UGC firehose of **500 hours uploaded per minute**.
 
@@ -208,9 +208,9 @@ The two patterns that dominate capacity planning are **segment fetch** (egress/t
 
 ---
 
-## 6. Source Of Truth vs Derived Views — The Spine
+## 6. Source Of Truth vs Derived Views
 
-This is the spine of the whole design. Two planes, coupled only by opaque references.
+Two planes, coupled only by opaque references, carry the whole design.
 
 ![Control plane vs data plane](assets/video-streaming-platform-hld/control-vs-data-plane.svg)
 
@@ -247,7 +247,7 @@ The one sentence to internalize: **the control plane hands out a key or a signed
 
 The keys are where the design becomes concrete and cache-friendly.
 
-### 7.1 `video_id` — opaque, non-sequential
+### 7.1 `video_id`: opaque, non-sequential
 
 `video_id` is an **opaque, unguessable** identifier (e.g. base62 of random/Snowflake bits — like YouTube's 11-char id), **not** an auto-increment. Two reasons:
 
@@ -279,11 +279,11 @@ Why this shape:
 
 Partition the `Video` catalog by `video_id` (hash). The watch-page read is a single-key lookup (`get(video_id)`), trivially cacheable. The channel's video list is a secondary index `channel_id → [video_id]` (its own partition). Neither is on the byte path, so a relational store or a wide-column store both work; choose by your transaction needs (e.g. visibility changes).
 
-### 7.4 View count — never a hot row
+### 7.4 View count: never a hot row
 
 `views:{video_id}` is **not** a column you `UPDATE … +1`. A single viral video would be a multi-million-QPS hot row. Instead: emit a `ViewEvent` to a partitioned stream, aggregate asynchronously (sharded counters / probabilistic counting), and store an **approximate** rollup. This is the counters/analytics bucket (B8); the only thing this design owns is *emitting the event off the playback heartbeat*, never blocking playback on a count write.
 
-### 7.5 Metadata Sharding — By `video_id`, Not `channel_id`
+### 7.5 Metadata Sharding: By `video_id`, Not `channel_id`
 
 A classic interview sub-question: shard the metadata DB by `channel_id` or by `video_id`?
 
@@ -296,7 +296,7 @@ Shard by **`video_id`** (hash). The dominant read — *open a watch page* — is
 
 ---
 
-## 8. Write Path — Upload + Transcode (Deep Dive)
+## 8. Write Path: Upload and Transcode (Deep Dive)
 
 Upload is durable in seconds; playable in minutes. The pipeline is the heart of the write path.
 
@@ -339,7 +339,7 @@ Two different problems interviewers often conflate:
 
 Keep them distinct: exact dedup is an optimization on the storage key; Content-ID is a fuzzy-matching pipeline feeding a policy engine.
 
-### 8.2 Thumbnails — The Small-Object Problem
+### 8.2 Thumbnails: The Small-Object Problem
 
 The pipeline also samples thumbnails and storyboard sprites (the preview strip you see scrubbing the timeline). These are **huge in count but tiny in size** — billions of ~10–40 KB images, the opposite profile from video segments. Storing each as its own object wastes metadata/inode overhead and per-request cost.
 
@@ -347,7 +347,7 @@ The standard fix is a **small-object blob store that packs many images into larg
 
 ---
 
-## 9. Read Path — Adaptive Bitrate Playback (Deep Dive)
+## 9. Read Path: Adaptive Bitrate Playback (Deep Dive)
 
 This is the hot path: huge byte volume, latency-critical at startup. It is where the plane split pays off.
 
@@ -375,7 +375,7 @@ Decisions that matter:
 
 ---
 
-## 10. Storage Tiering & CDN — The Cost Story (Scaling Bottleneck, Beat 9)
+## 10. Storage Tiering and CDN: The Cost Story
 
 Popularity is power-law, so storage and cache are tiered to match each population to the cheapest tier that meets its read rate.
 
@@ -399,7 +399,7 @@ The invariant that makes tiering safe: **the master is sacred and lives forever;
 
 ---
 
-## 11. Consistency Model — Per-Subsystem
+## 11. Consistency Model per Subsystem
 
 Staff answers name explicitly what is authoritative vs best-effort, and how each fails.
 
@@ -418,7 +418,7 @@ Why visibility/status must be strong while delivery is eventual: a stale *view c
 
 ---
 
-## 12. Migration Playbook (S1) — Evolving Under Load Without A Rewrite
+## 12. Migration Playbook (S1): Evolving Under Load Without A Rewrite
 
 How the system grows, in order, each step safe because derived data can always be rebuilt:
 
@@ -434,7 +434,7 @@ The property that makes every step safe: **renditions, manifests, caches, and in
 
 ---
 
-## 13. Failure Modes — With Recovery (Beat 10)
+## 13. Failure Modes and Recovery
 
 A staff interview lives or dies here. Each gets a detection and a response.
 
@@ -491,7 +491,7 @@ A staff interview lives or dies here. Each gets a detection and a response.
 
 The economic argument, stated crisply: **egress is the bill, transcode is the load, and the power-law is the lever.** Because a tiny head takes ~95% of views, you spend on edge capacity + full ladders for the head, and aggressively cheapen the tail (lazy transcode, archive storage, fewer renditions). A design that treats all videos uniformly overspends on both transcode and hot storage for content nobody watches. Rough shape: CDN egress and the transcode fleet dominate spend; the metadata DB is negligible.
 
-### 14.2 Eager vs Lazy Transcode — The Defining Choice
+### 14.2 Eager vs Lazy Transcode
 
 | | Eager (transcode full ladder on upload) | Lazy / JIT (transcode on first view, or partial) |
 | --- | --- | --- |
@@ -544,7 +544,7 @@ Repeating the non-goals as deliberate scope cuts, because naming them is a staff
 
 ---
 
-## 16. Canonical Prompts (Beat 12)
+## 16. Canonical Prompts
 
 - Design YouTube.
 - Design Netflix (licensed-catalog variant: small trusted catalog ⇒ eager full-ladder + per-title encoding + heavy QC; no UGC moderation).
@@ -558,7 +558,7 @@ All share the bucket's invariant. The differences are knobs: **UGC vs licensed**
 
 ---
 
-## 17. Drill Questions (Beat 13)
+## 17. Drill Questions
 
 - Walk the full path from "creator clicks upload" to "the video plays on a phone." Where is the ack, and why there?
 - Exactly what makes a video "READY"? Show why a viewer can never fetch a manifest that points at a missing segment.

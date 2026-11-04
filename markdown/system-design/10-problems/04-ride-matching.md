@@ -75,7 +75,7 @@ Ask three or four, then commit.
 
 ---
 
-## 3. Sizing — and Why City-Locality Is the Whole Game
+## 3. Sizing: Location Writes, Ride Requests, and City Locality
 
 **Supply — the write side:**
 
@@ -114,7 +114,7 @@ If the design has a single global anything on the match hot path, push back. Tha
 
 ---
 
-## 3.5 Progressive Walkthrough — From One City to a Global Fleet
+## 3.5 Progressive Walkthrough: From One City to a Global Fleet
 
 The previous three sections name the staff invariants, the clarifying levers, and the headline numbers. Before turning to the geospatial-index choice in §4, walk one product — **Pixie Rides** — from a single-city pilot to a global fleet. The same product, four scales. Each phase states (a) what we want, (b) the simplest correct design at that scale, (c) why it works for the current size, (d) the *single* thing that breaks and forces the next phase, with a Mermaid diagram of the architecture for that phase. Every construct in §4–§15 first appears here as the answer to a concrete pain, so by the time you meet H3, Ringpop, Hungarian, or the offer-store CAS, you have already felt the bug each one cures.
 
@@ -127,7 +127,7 @@ The previous three sections name the staff invariants, the clarifying levers, an
 | **3 — National** | 200 cities | 1M | ~20K | ~250K | Redis hot keys + greedy quality cap + naive ETAs | H3 cell-sharded in-memory Supply + Hungarian + CH/CRP ETAs |
 | **4 — Global** | 10K cities | 5M | ~100K | ~1.25M | hot cells, region loss, decline cascades, surge oscillation | sub-shard hot cells, regional isolation, decline modeling, PID-damped surge, shadow + replay |
 
-### Phase 1 — Lagos Pilot (1 city, 1K drivers, ~5 req/min peak)
+### Phase 1: Lagos Pilot (1 city, 1K drivers, ~5 req/min peak)
 
 **What we want.** A rider in Lagos opens the app, taps "Request ride", and gets a driver within minutes. We have 1,000 drivers active during peak, ~5 requests/minute, one product type (X), no surge, no Pool. If we lose a match overnight, two riders re-request and the founder DMs them.
 
@@ -163,7 +163,7 @@ flowchart LR
 
 The request-offer-accept API from Phase 1 stays unchanged through every later phase, and so does the query underneath it: find the nearest online driver, write an offer, turn an accepted offer into a trip. Phase 2 adds the three pieces Phase 1 lacks: per-city partitioning so a Lagos request never reads an Accra row, an offer protocol that lets one driver be offered to one rider at a time, and a split between live position, which is a stream of overwrites, and the trip, which is a durable record.
 
-### Phase 2 — Regional (20 cities, 100K drivers, ~1K riders/sec peak)
+### Phase 2: Regional (20 cities, 100K drivers, ~1K riders/sec peak)
 
 **What we want.** 20 cities live across West Africa and Southeast Asia. ~5K drivers/city average, ~1K requests/sec global peak. Latency target tightens: rider sees a match within 5 s. Two requests for the same driver must never both succeed. A city outage must not affect other cities.
 
@@ -212,7 +212,7 @@ flowchart TB
 
 Per-city sharding and the CAS offer ledger survive to Phase 4 unchanged. Phase 3 replaces what sits under them: the live supply state moves in-process on the matcher fleet, sharded by a coarse spatial cell whose neighbors are cheap to enumerate, so a hot cell can be split off instead of saturating one Redis key. Holding the candidate set in memory also makes an assignment over the whole batch of requests affordable, and the road-graph ETA arrives in the same phase.
 
-### Phase 3 — National (200 cities, 1M drivers, ~20K riders/sec peak)
+### Phase 3: National (200 cities, 1M drivers, ~20K riders/sec peak)
 
 **What we want.** 200 cities, ~5K drivers/city average, 1M live drivers globally, 20K requests/sec at peak, P99 match latency under 5 s, P99 location ingest under 5 ms. The biggest cities (NYC, São Paulo) now have ~200 req/sec each. Match quality (mean ETA) becomes a measurable business lever.
 
@@ -266,7 +266,7 @@ flowchart TB
 
 Phase 4 engineers all five. A hot cell sub-shards itself instead of saturating one Supply node, the decline rate becomes an input to scoring rather than noise, and the surge multiplier gets a damped controller so it stops flapping every 30 seconds. Each region runs isolated, with kill switches and shadow matching, which contains a region loss and lets a scoring change ship without risking the fleet.
 
-### Phase 4 — Global (10K cities, 5M drivers, ~100K riders/sec, ~1.25M pings/sec)
+### Phase 4: Global (10K cities, 5M drivers, ~100K riders/sec, ~1.25M pings/sec)
 
 **What we want.** 5M drivers globally, 100K requests/sec at peak, 1.25M pings/sec sustained, 10K cities. P50 match latency < 2 s. Match quality measured per cell per hour. Region loss survivable. Policy changes shippable weekly. Every Phase 3 break engineered out.
 
@@ -360,7 +360,7 @@ Each arrow is one section in §4–§15. The same order works when you present t
 
 ---
 
-## 4. Geospatial Index — The First Real Decision
+## 4. Choosing the Geospatial Index
 
 > **From the walkthrough.** Phase 2 used Redis GEO (geohash under the hood) and immediately hit the boundary trap on hot cells. Phase 3 chose H3 cell-sharded in-memory state — this section is the principled "why H3 specifically, and over which four alternatives" for that choice. The five-way comparison below is the same decision, made formally.
 
@@ -385,7 +385,7 @@ Index choice is dominated by the write rate. A naive R-tree on disk gives you th
 | **Google S2** | Spherical, hierarchical | Comparable to geohash | Used by Google, Lyft | Cell neighbors are not equidistant; cell area varies; ring expansion is anisotropic. |
 | **Uber H3** | Hex grid, 16 resolutions, `kRing(c, k)` first-class | In-memory friendly | 6 equidistant neighbors, uniform cell area per resolution | Children don't perfectly tile parent (vertex distortion); not a strict hierarchy. |
 
-### 4.3 Why H3 specifically — the visual proof
+### 4.3 Why H3 specifically: hexagons have one neighbor distance
 
 A square grid has two distinct neighbor distances; a hex grid has one. That single property makes ring expansion isotropic and kills a class of bugs in the candidate-retrieval logic.
 
@@ -471,7 +471,7 @@ Supply RPC is the bottleneck-shaped right: low-latency, in-region, single hop.
 
 ---
 
-## 6. Driver Location Ingest — Deep Dive
+## 6. Driver Location Ingest: Deep Dive
 
 > **From the walkthrough.** Phase 2 put live position in Redis GEO per city; Phase 3 moved it in-process on the Supply fleet sharded by `hash(h3CellAtRes5(driver))`; Phase 4 added sub-sharding for hot cells and sampled snapshots to Cassandra/Schemaless for cold start. This section is the formal version of that progression — *why no DB on the hot path*, *why consistent hashing with virtual nodes*, *how cross-cell handoff stays correct under racing pings*. The "5M open sockets" math is the Phase 4 number; the "no DB on the hot path" rule is what made Phase 2's Postgres melt and Phase 3's Supply work.
 
@@ -504,7 +504,7 @@ The cost is not in the bytes. The cost is in:
 
 We pick gRPC streaming. Bidirectional, multiplexed, native flow control, integrates with the Edge fabric used for offer pushes back to the driver.
 
-### 6.3 Sharding choice — three real options
+### 6.3 Sharding choice: three options
 
 This is a question worth asking yourself out loud in the interview:
 
@@ -527,14 +527,14 @@ We use Ringpop (Uber's gossip-based consistent-hash library on TChannel). Two pr
 
 We use ~100–200 virtual nodes per physical replica so load distributes evenly even at low N. Each Supply node owns a slice of the ring; H3 cells hash onto the ring and route clockwise to the next owner.
 
-### 6.5 Cross-cell handoff — the hidden correctness problem
+### 6.5 Cross-cell handoff: ownership under racing pings
 
 When driver D pings from a new r=5 cell, the previous owner must drop D and the new owner must add D. Two questions:
 
 1. **What if both happen, or neither?** Idempotency. Each ping carries a monotonic timestamp `ping_ts`. Both sides accept the operation if and only if `ping_ts > stored.last_ping_ts`. Out-of-order pings (common with mobile networks) are silently dropped.
 2. **What about a brief window where D appears in both shards?** Tolerated. Candidate retrieval deduplicates by `driverId` before scoring. A few hundred ms of duplication is invisible at 200 req/sec/city.
 
-### 6.6 No DB on the hot path — why
+### 6.6 Why no DB on the hot path
 
 The naive design is: every ping writes to Cassandra. At 1.25M writes/sec, you need a cluster the size of a small bank, and you've added 5–20 ms of P99 latency to ingest for no functional reason. Live position is **never queried from the DB** during matching — it's queried from the in-memory Supply index. The DB is a cold-start oracle and an analytics source, nothing more.
 
@@ -596,7 +596,7 @@ If `kRing(c, k)` crosses an r=5 boundary, the request fans out to 2–3 Supply n
 
 ---
 
-## 8. ETA Computation — Why Distance Is Not Enough
+## 8. ETA Computation from the Road Network
 
 ![ETA vs distance](assets/ride-matching/eta-vs-distance.svg)
 
@@ -612,7 +612,7 @@ A driver 200 m away on the wrong side of a divided highway has a worse pickup ET
 | **Dijkstra per pair** | O(V log V) per pair × 100 candidates × 200 req/sec/city = grinding the road graph to powder. Network depth is ~10⁶ edges in a metro. |
 | **A\*** | Faster than Dijkstra, still O(per-pair query) over a huge graph. Doesn't share work across pairs. |
 
-### 8.3 What we do — Contraction Hierarchies (CH) or CRP
+### 8.3 Contraction Hierarchies (CH) and CRP
 
 The intuition: **preprocess the road graph so a single query is sub-millisecond**, even on a graph the size of California.
 
@@ -637,13 +637,13 @@ Some teams train a model that predicts ETA from features (origin, destination, t
 
 ---
 
-## 9. The Matching Algorithm — Where the Interview Earns Its Title
+## 9. The Matching Algorithm: Batched Optimal Assignment
 
-> **From the walkthrough.** Phase 1 used greedy because the bipartite graph was almost always 1×1. Phase 2 kept greedy and saw the 10–20% quality cap show up in metrics. Phase 3 promoted matching to Hungarian / LAP-JV inside a 1.5 s batch window — that's the change that earns this section its title. The worked example below is the smallest matrix that makes the greedy-vs-optimal gap impossible to argue with.
+> **From the walkthrough.** Phase 1 used greedy because the bipartite graph was almost always 1×1. Phase 2 kept greedy and saw the 10–20% quality cap show up in metrics. Phase 3 promoted matching to Hungarian / LAP-JV inside a 1.5 s batch window, which is the design this section derives. The worked example below is the smallest matrix that makes the greedy-vs-optimal gap impossible to argue with.
 
 This is the longest section, because this is the section that distinguishes a senior answer from a staff answer.
 
-### 9.1 Why greedy is wrong — four reasons
+### 9.1 Why greedy is wrong
 
 1. **Nearest by distance ≠ nearest by ETA.** Already covered.
 2. **Greedy is globally suboptimal.** R1 takes its best driver D1; R2 arrives and finds its best driver gone. Worst case: 20% higher mean ETA.
@@ -685,7 +685,7 @@ Three requests, three drivers, ETA cost matrix:
 
 Published numbers from Uber and Lyft put the real-world gain at 10–20% mean ETA reduction in dense areas. The variance is what's interesting: at low load, greedy and optimal are similar (every driver is a fine match); at high load, the gap widens dramatically.
 
-### 9.4 Hungarian algorithm — intuition
+### 9.4 Hungarian algorithm: intuition
 
 ![Hungarian walkthrough](assets/ride-matching/hungarian-walkthrough.svg)
 
@@ -701,7 +701,7 @@ So the algorithm:
 
 Complexity: O(n³). At per-city batch sizes (n in the low hundreds), this is well under 10 ms. Comfortably inside the 1–2 s batch window.
 
-### 9.5 Alternative solvers — what to mention
+### 9.5 Alternative solvers
 
 | Algorithm | When to use | Why not default |
 | --- | --- | --- |
@@ -712,7 +712,7 @@ Complexity: O(n³). At per-city batch sizes (n in the low hundreds), this is wel
 
 For our typical workload (city batch, ~100 drivers × ~100 requests, dense), **Hungarian or LAP-JV are the right defaults**.
 
-### 9.6 The batch window — how long do we wait?
+### 9.6 Choosing the batch window
 
 ![Batch window tradeoff](assets/ride-matching/batch-window-tradeoff.svg)
 
@@ -731,7 +731,7 @@ window = max(0.5s, min(2s, P95_arrival_gap × β))
 
 where `β` is the number of requests we want in a batch to saturate the assignment graph.
 
-### 9.7 Hedged dispatch — the alternative model
+### 9.7 Hedged dispatch: the alternative model
 
 Worth mentioning because some startups use it.
 
@@ -793,7 +793,7 @@ Subtle but important.
 
 The harder invariant is the driver-side one, so that's the key shape.
 
-### 10.6 TTL — why 15 seconds
+### 10.6 Why the offer TTL is 15 seconds
 
 The driver-facing UX shows a 12-second countdown. We add ~3 s of slack for network and clock skew. Choosing TTL is itself a tradeoff:
 
@@ -830,7 +830,7 @@ Subsequent accepts find the offer gone and return 200 with the existing trip. Cl
 
 ---
 
-## 11. Consistency Model — Per-Subsystem CAP Table
+## 11. Consistency Model per Subsystem
 
 > **From the walkthrough.** Phase 4 named "exactly one strong-consistency island: the Offer Store" as the rule that made regional isolation possible. This table is the per-subsystem audit of that claim — for every component, what consistency it gives, and what failure response that implies. The rule "fail-open on quality, fail-closed on invariants" is what Phase 4's per-city kill switches encode.
 
@@ -859,7 +859,7 @@ Because the CAS semantics depend on a total order of operations on a single key.
 
 ---
 
-## 12. Driver Decline — The Signal Nobody Models Right
+## 12. Driver Decline
 
 Declines are a 20–40% problem in real markets. Treating them as random noise is wrong.
 
@@ -889,7 +889,7 @@ We **fade**. Add a penalty term `w_recent_decline × num_declines(d, r)` to the 
 
 A driver with a 95% historical accept rate is a stronger candidate than one with 50%, even if their geometry is identical. Bake this into the score as `w_acc × (1 - acceptance_rate(d))`. This shows up in the score formula in §9.5.
 
-### 12.4 Decline cascades — when to escalate
+### 12.4 Decline cascades: when to escalate
 
 If a request gets 5+ consecutive declines:
 
@@ -931,7 +931,7 @@ Some teams over-weight surge in the dispatch score, which causes the matcher to 
 
 ---
 
-## 14. Failure Modes — With Recovery Procedures
+## 14. Failure Modes and Recovery
 
 A staff interview lives or dies here. Every important component needs a named failure and a named response.
 

@@ -58,7 +58,7 @@ If the design is "walk the trie and sort on each keystroke," push back immediate
 - **Availability:** suggestions are an *enhancement* — degrade gracefully (fewer/staler suggestions) rather than block the search box. **Fail-open.**
 - **Index size:** the suggestion vocabulary (millions of terms) compresses to **low GBs** as an FST — small enough to replicate per serving node.
 
-### Explicit Non-Goals (S4 — What Not To Build)
+### Explicit Non-Goals (S4: What Not To Build)
 
 - **Full-text search / the results page.** Ranking *documents* for a complete query is the search bucket proper (inverted index, scatter-gather, BM25). Autocomplete suggests the *query*, then hands off.
 - **The crawler / corpus.** Where terms come from (web crawl, product catalog) is B13 / upstream.
@@ -84,7 +84,7 @@ Ask three or four, then commit. These materially change the design:
 
 ---
 
-## 3. Sizing — Reads Dominate, the Index Is Small
+## 3. Sizing: Request Rate and Index Size
 
 The anchor: 5B searches/day, and each search emits ~5 suggestion requests (keystrokes, debounced).
 
@@ -112,7 +112,7 @@ Two headline insights:
 
 ---
 
-## 3.5 Progressive Walkthrough — From One Office To A Billion Keystrokes A Day
+## 3.5 Progressive Walkthrough: From One Office To A Billion Keystrokes A Day
 
 Read §1–§3 as *what* we're building and *why* the numbers force a particular shape. This section shows *how* the shape earns itself, one scale step at a time — so the abstract sections that follow (§7 latency budget, §8 the index, §9 build-and-swap, §10 personalization, §11 typo tolerance, §12 trending, §13 consistency model) read as deep dives on decisions the reader already lived through.
 
@@ -131,7 +131,7 @@ Notation: every phase both **adds** a mechanism and **keeps** the shape of the p
 
 ---
 
-### 3.5.2 Phase 1 — Office (10K users, 100K terms, ~50 rps)
+### 3.5.2 Phase 1: Office (10K users, 100K terms, ~50 rps)
 
 **What we want.** 10K Pixie employees use an internal photo-collection tool. The search box autocompletes hashtags, collection names, and colleague handles. Vocabulary is ~100K rows. Peak concurrent typers ~50, and each debounces at 200 ms on the client so we see ~50 rps on the server.
 
@@ -167,7 +167,7 @@ The hot prefix scan is the fatal one. The other two degrade the suggestions; thi
 
 ---
 
-### 3.5.3 Phase 2 — City (10M users, 1M terms, ~20K rps)
+### 3.5.3 Phase 2: City (10M users, 1M terms, ~20K rps)
 
 **What we want.** 10M Pixie users hit the consumer search box; each search averages ~4 debounced keystrokes; peak ~20K rps on `suggest()`. Vocabulary is ~1M query strings, aggregated from 30 days of query logs. Server budget: <10 ms P99.
 
@@ -212,7 +212,7 @@ Each of the three is a real bug, and none of them is a reason to rebuild the FST
 
 ---
 
-### 3.5.4 Phase 3 — Country (100M users, 10M terms, ~200K rps)
+### 3.5.4 Phase 3: Country (100M users, 10M terms, ~200K rps)
 
 **What we want.** 100M active searchers, 10M-term vocab (query + trending topics), ~200K rps on `suggest()`. Deliver minutes-fresh trending, per-user relevance, typo tolerance, and offensive-term suppression — all inside the same ~5 ms server budget.
 
@@ -272,7 +272,7 @@ Two of the four come from one global copy: trending is computed in a single regi
 
 ---
 
-### 3.5.5 Phase 4 — Planet (1B users, 100M terms, ~2M rps)
+### 3.5.5 Phase 4: Planet (1B users, 100M terms, ~2M rps)
 
 **What we want.** 1B DAUs, ~100M-term vocab (query + entity autocomplete), ~2M rps aggregate `suggest()`. Sub-100 ms globally, all major languages, adversarial abuse defended, every ranking change evaluated before shipping to any user.
 
@@ -423,7 +423,7 @@ The rule, stated as a principle: **the suggestion index is a compiled, cached fu
 
 ---
 
-## 7. The Latency Budget — Why Everything Is Precomputed (Beat 8)
+## 7. The Latency Budget
 
 ![The ~100 ms budget waterfall](assets/search-autocomplete-hld/01-latency-budget-waterfall.svg)
 
@@ -445,7 +445,7 @@ The consequence drives the whole note: **the server gets single-digit millisecon
 
 ---
 
-## 8. The Index — Trie/FST With Precomputed Top-K (Beat 7)
+## 8. The Index: Trie/FST With Precomputed Top-K
 
 ![Trie/FST with precomputed top-K per prefix node](assets/search-autocomplete-hld/02-trie-fst-topk-node.svg)
 
@@ -463,7 +463,7 @@ The data structure (engine details in F12, Beat 16):
 
 ---
 
-## 9. Build Offline, Serve Read-Only, Swap Atomically (Beat 8)
+## 9. Build Offline, Serve Read-Only, Swap Atomically
 
 ![Build-and-swap pipeline](assets/search-autocomplete-hld/03-build-and-swap-pipeline.svg)
 
@@ -490,13 +490,13 @@ Decisions that matter:
 
 ---
 
-## 10. Modern Skin — Personalization via Candidate Generation + Re-Rank (Beats 8–9 delta)
+## 10. Personalization: Candidate Generation and Re-Rank
 
 ![Candidate generation then per-request re-rank](assets/search-autocomplete-hld/04-candidate-gen-rerank.svg)
 
 > **Bridge from §3.5.** Phase 3's "everyone-sees-the-same" break is what forces this section. The move — split into candidate-gen and re-rank, and *cache the global candidates* so personalization sits downstream of the edge cache — is what keeps the box both personal and fast. Phase 4 keeps the same two stages but makes the re-rank regional so EU users don't cross an ocean to score 200 candidates.
 
-**The delta:** you cannot precompute top-K for a billion users × every prefix. So split into two stages (the same shape as recommendations, B16):
+You cannot precompute top-K for a billion users × every prefix, so the work splits into two stages (the same shape as recommendations, B16):
 
 1. **Candidate generation** — the FST returns a **global top-N** for the prefix (cheap, precomputed, shared). N is a few hundred.
 2. **Re-rank per request** — score those candidates with **user/context signals**: search history (a developer typing `ja` → `javascript`), location (in Jakarta → `jakarta`), session context, recency, and a small fast model. Return the personalized top-K.
@@ -514,13 +514,13 @@ Why two stages: ranking the whole vocabulary per request is too slow; generating
 
 ---
 
-## 11. Modern Skin — Typo Tolerance (Beats 8–9 delta)
+## 11. Typo Tolerance
 
 ![Three typo-tolerance strategies](assets/search-autocomplete-hld/05-typo-tolerance.svg)
 
 > **Bridge from §3.5.** Phase 3 introduced deletion-neighborhood (SymSpell) as the first typo overlay. Phase 4 layered all three approaches below into a cascade and swapped the FST alphabet from bytes to a CJK segmenter for AP. This section is the menu you pick from at each of those steps.
 
-**The delta:** a raw FST does exact prefixes only; humans misspell. Three approaches, layered in practice:
+A raw FST does exact prefixes only, and humans misspell. Three approaches, layered in practice:
 
 | Strategy | How | Trade |
 | --- | --- | --- |
@@ -532,13 +532,13 @@ A production stack **layers** them: exact-prefix → distance-1 → distance-2 �
 
 ---
 
-## 12. Modern Skin — Freshness / Trending (Beats 8–9 delta)
+## 12. Freshness and Trending
 
 ![Trending: streaming counter, decay, blend into rank](assets/search-autocomplete-hld/06-trending-decay-merge.svg)
 
 > **Bridge from §3.5.** Phase 3 introduced Count-Min + exponential decay + blend-at-query-time as the fix for a hours-stale FST. Phase 4 added a PID controller on climb rate (so a bot fleet can't push a term into the top-K in five minutes) and made the counters regional so a US spike doesn't taint EU rankings. This section is where each of those pieces is formalized.
 
-**The delta:** the offline build is hours stale, but some terms spike *now* (election night, a breaking name, a viral product). A real-time overlay fixes it:
+The offline build is hours stale, but some terms spike *now* (election night, a breaking name, a viral product). A real-time overlay fixes it:
 
 ```text
 live query stream → streaming counter (Count-Min sketch / top-K, F11 — bounded memory)
@@ -560,7 +560,7 @@ Freshness buys relevance; it also buys an attack surface. Naming that tension is
 
 ---
 
-## 13. Consistency Model — Per-Subsystem
+## 13. Consistency Model per Subsystem
 
 > **Bridge from §3.5.** This table is the formal statement of Phase 4's fail-open protocol — the ordered degradation drilled in Phase 3 (drop trending -> static; drop re-rank -> global; drop fuzzy -> exact) shows up here as the "failure response" column, per subsystem. Read the table as "for each smart layer, what invariant survives when it falls over?"
 
@@ -577,7 +577,7 @@ The rule: **autocomplete is a fail-open enhancement.** Every "smart" layer (tren
 
 ---
 
-## 14. Migration Playbook (S1) — Evolving Under Load Without Downtime
+## 14. Migration Playbook (S1): Evolving Under Load Without Downtime
 
 1. **v0 — DB `LIKE 'prefix%'`.** Launch. A SQL prefix query with an index. Correct, simple, dies under QPS and can't rank by behavior. Fine at tiny scale.
 2. **v1 — In-memory trie/FST + precomputed top-K.** Build the suggestion index from logs; serve from RAM. The core unlock — reads become single-digit ms.
@@ -591,7 +591,7 @@ The property that makes every step safe: **the index is a disposable, immutable 
 
 ---
 
-## 15. Failure Modes — With Recovery (Beat 10)
+## 15. Failure Modes and Recovery
 
 ### 15.1 Bad index build published
 
@@ -671,7 +671,7 @@ Repeating the cuts: no full-text results ranking (that's the search-results syst
 
 ---
 
-## 18. Canonical Prompts (Beat 12)
+## 18. Canonical Prompts
 
 - **Design typeahead / search autocomplete** (the classic) — FST + precomputed top-K, ~100 ms budget, build-and-swap. (§7–9.)
 - **Design typeahead with personalization and typo tolerance** (the modern version) — add candidate-gen + re-rank, fuzzy lookup, trending. (§10–12.)
@@ -683,7 +683,7 @@ All are the same bucket. The differences are knobs: **payload** (query strings v
 
 ---
 
-## 19. Drill Questions (Beat 13)
+## 19. Drill Questions
 
 - Decompose the 100 ms budget. Where does it go, and how much does the server actually get?
 - Why can't you rank the subtree at query time? Which prefixes make that fatal, and what do you do instead?

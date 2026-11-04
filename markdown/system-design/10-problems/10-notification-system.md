@@ -61,7 +61,7 @@ If the design is "a queue and a `sendPush()`," push back immediately — that's 
 - **Availability:** producers fire-and-forget into a durable queue; the pipeline drains asynchronously.
 - **Cost-aware:** SMS costs real money per message; the design must let you control/route spend.
 
-### Explicit Non-Goals (S4 — What Not To Build)
+### Explicit Non-Goals (S4: What Not To Build)
 
 - **The scheduler / "fire at time T".** Timing wheels, cron, "remind me in 3 days" — that's the [workflow-engine/scheduler HLD](11-workflow-engine-as-a-service.md). We consume its triggers.
 - **The realtime transport for in-app.** Live "buzz the open app" delivery is B2 (realtime messaging); we *write the inbox* and hand the live push to B2.
@@ -87,7 +87,7 @@ Ask three or four, then commit. These materially change the design:
 
 ---
 
-## 3. Sizing — Spiky, Channel-Skewed, Cost-Asymmetric
+## 3. Sizing: Traffic, Peak Bursts, and Per-Channel Cost
 
 The anchor: 500M users × ~40 notifications/user/day ≈ **20B notifications/day**.
 
@@ -125,7 +125,7 @@ Two headline insights:
 
 ---
 
-## 3.5 Progressive Walkthrough — From 10K Users to 1B Notifications/Day
+## 3.5 Progressive Walkthrough: From 10K Users to 1B Notifications/Day
 
 > The rest of this HLD presents the finished design. To build intuition, we first grow that design step by step using one running example. Each phase introduces one new constraint, shows what breaks in the previous solution, then evolves the architecture. Skim this section linearly; the deep dives later will then read as elaborations rather than new ideas.
 
@@ -142,7 +142,7 @@ We continue with **Pixie**, the photo-sharing product we used in the [object-sto
 
 ---
 
-### Phase 1 — Small Scale: 10K users, one channel
+### Phase 1: Small Scale (10K users, one channel)
 
 **What we want.** Pixie has 10K beta users on iOS. When a user gets a like, ping their phone. That's it — no email, no SMS, no in-app inbox, no marketing campaigns.
 
@@ -170,7 +170,7 @@ One channel and a trickle of volume are the only conditions under which the inli
 
 ---
 
-### Phase 2 — Medium Scale: 1M users, multi-channel
+### Phase 2: Medium Scale (1M users, multi-channel)
 
 **What we want.** Pixie now runs on iOS + Android + email + SMS. Producers — the Likes service, the Auth service (for OTPs), Marketing — all emit "notify user U about X" events. Volume is ~50M notifications/day, spiky around marketing pushes.
 
@@ -213,7 +213,7 @@ Phase 3 is where the pipeline starts making decisions about a send instead of on
 
 ---
 
-### Phase 3 — High Scale: 100M users, billions of notifications/day
+### Phase 3: High Scale (100M users, billions of notifications/day)
 
 **What we want.** Pixie at 100M users, ~10B notifications/day, mix of marketing blasts, OTPs, social activity, fraud alerts. Quiet hours respected per timezone. No double-send on OTP. A viral event must not delay a login code.
 
@@ -278,7 +278,7 @@ Every item in that list is the same limit: one of something where there needs to
 
 ---
 
-### Phase 4 — Hyperscale: 1B users, multi-region, regulated
+### Phase 4: Hyperscale (1B users, multi-region, regulated)
 
 **What we want.** Pixie at 1B users across regions. No single provider failure can blank a channel. Critical-lane SLO is regional. Suppression and preferences are honored everywhere, not just in the home region.
 
@@ -430,7 +430,7 @@ The rule, stated as a principle: **preferences and suppression are authoritative
 
 ---
 
-## 7. The Two Invariants — Scheduler vs Delivery (Beat 2, the framing)
+## 7. The Two Invariants: Scheduler vs Delivery
 
 ![When (scheduler) vs how/where (delivery) split](assets/notification-system-hld/01-when-vs-howwhere-split.svg)
 
@@ -447,7 +447,7 @@ They connect — a fired schedule *produces* a delivery event — but they solve
 
 ---
 
-## 8. Baseline Architecture — Shared Pipeline, Isolated Adapters (Beat 8)
+## 8. Baseline Architecture: Shared Pipeline, Isolated Adapters
 
 > This is the Phase 2 pipeline from §3.5, drawn in its grown-up form. The "queue + workers + per-channel adapters" shape you saw the moment Pixie added a second channel is the same shape it stays at 1B users — every later phase only changes what each stage owns, not the topology.
 
@@ -473,7 +473,7 @@ Producers **fire-and-forget** into the durable ingest queue, so a slow downstrea
 
 ---
 
-## 9. Eligibility — Preferences, Quiet Hours, Caps, Suppression (Beat 8)
+## 9. Eligibility: Preferences, Quiet Hours, Caps, Suppression
 
 > This is the layer Phase 3 added the moment Pixie tried to respect users (and the law). The two fail-closed islands you saw in §3.5 — UserPrefs and Suppression — both live here, ahead of the render so the cheap drop happens before the expensive template.
 
@@ -497,11 +497,11 @@ Staff details:
 
 ---
 
-## 10. The Channels — Where the Real Work Is (Beats 8–9, the deltas)
+## 10. The Channels: Per-Channel Semantics and Failure Modes
 
 ![Per-channel semantics and failure modes](assets/notification-system-hld/03-channel-semantics-matrix.svg)
 
-Each channel is a "skin" with a defining failure mode. **Naming these unprompted is the staff signal.**
+Each channel has its own delivery semantics and its own defining failure mode.
 
 ### 10.1 Push (APNs / FCM)
 
@@ -524,7 +524,7 @@ The point of the matrix: a notification system is "one pipeline, four channels,"
 
 ---
 
-## 11. Dedup, Digest, and Priority Lanes (Beat 8)
+## 11. Dedup, Digest, and Priority Lanes
 
 > Phase 3's twin pain points were *fatigue* (10K likes on a viral post → uninstall) and *bulk blocking critical* (a marketing blast → delayed OTPs). Dedup + digest fixes the first; priority lanes fix the second. They are independent levers, but you almost always need both at the same scale.
 
@@ -546,7 +546,7 @@ Separate queues/lanes ensure a marketing blast can never delay a login code. Und
 
 ---
 
-## 12. Templating & Localization (Beat 8)
+## 12. Templating & Localization
 
 - **One logical event → many rendered forms.** A 160-char SMS, a tiny push payload, a rich HTML email, an in-app card — all from one event + a per-channel/per-locale template.
 - **Localization** by the user's locale (language, date/number/currency formats). Templates are versioned and testable; rendering is idempotent (same event → same content), which matters for the idempotency key (§13).
@@ -554,7 +554,7 @@ Separate queues/lanes ensure a marketing blast can never delay a login code. Und
 
 ---
 
-## 13. Reliability — At-Least-Once + Idempotency + Retry/DLQ (Beat 8, S-signal)
+## 13. Reliability: At-Least-Once, Idempotency, Retry and DLQ
 
 > The "OTP arrived twice" incident from Phase 3 is the one this section prevents — and Phase 4's provider failover only stays safe because the idempotency key here is provider-independent. If you remember one thing from this whole HLD, it's the idempotency key.
 
@@ -570,7 +570,7 @@ Providers fail and the queue redelivers, so delivery is **at-least-once** — wh
 
 ---
 
-## 14. Consistency Model — Per-Subsystem
+## 14. Consistency Model per Subsystem
 
 | Subsystem | What's stored | Consistency | Failure response |
 | --- | --- | --- | --- |
@@ -587,7 +587,7 @@ The rule: **two fail-closed islands — user preferences and suppression/opt-out
 
 ---
 
-## 15. Migration Playbook (S1) — Evolving Under Load Without Downtime
+## 15. Migration Playbook (S1): Evolving Under Load Without Downtime
 
 1. **v0 — Inline single channel.** The app calls `sendPush()` synchronously. Couples the producer to the provider; one channel; no retry. Fine for an MVP.
 2. **v1 — Durable queue + worker.** Producers fire-and-forget into a queue; a worker sends and retries. Decoupled, spike-absorbing, at-least-once. The first real unlock.
@@ -602,7 +602,7 @@ The property that makes every step safe: **producers are decoupled by a durable 
 
 ---
 
-## 16. Failure Modes — With Recovery (Beat 10)
+## 16. Failure Modes and Recovery
 
 ### 16.1 Provider outage (e.g., email or SMS provider down)
 
@@ -689,7 +689,7 @@ Repeating the cuts: no scheduler/timing-wheel (that's the workflow-engine bucket
 
 ---
 
-## 19. Canonical Prompts (Beat 12)
+## 19. Canonical Prompts
 
 - **Design a notification system** (push/email/SMS/in-app) — the full multi-channel deliverer (this note).
 - **Design a notification/alerting service for a product** — same, scoped to a few channels + categories.
@@ -702,7 +702,7 @@ All are the same delivery bucket. The differences are knobs: **channels in scope
 
 ---
 
-## 20. Drill Questions (Beat 13)
+## 20. Drill Questions
 
 - "Design a notification system." First move: what two invariants do you separate, and which are you building?
 - Walk one event through the pipeline to four channels. Where do preferences, dedup, and idempotency apply?

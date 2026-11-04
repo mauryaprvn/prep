@@ -145,7 +145,7 @@ The price: every meaningful transition is a write to one Kubernetes object, and 
 
 ---
 
-## Where State Lives — and the etcd Ceiling
+## Where State Lives: the etcd Ceiling
 
 State is not in an engine-owned database. It is the `status` of the `Workflow` custom resource, in etcd. Elegant for small/medium workflows. Dangerous for large ones, because **etcd caps a single object at ~1.5 MiB**.
 

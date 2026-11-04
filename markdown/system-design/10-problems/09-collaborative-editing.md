@@ -59,7 +59,7 @@ If the design is "stateless servers + a database with LWW," push back immediatel
 - **Concurrency per doc:** tens–hundreds of simultaneous editors on a hot doc; **millions of docs** total, the vast majority idle.
 - **Availability:** a coordinator crash causes a brief reconnect, not data loss; editing resumes after failover.
 
-### Explicit Non-Goals (S4 — What Not To Build)
+### Explicit Non-Goals (S4: What Not To Build)
 
 - **The transform-function / CRDT internals** — those are F14. Here we *use* them.
 - **A peer-to-peer, serverless editor** (unless explicitly asked). With an always-online server we deliberately take the Jupiter/OT or LWW path and skip CRDT's TP2-free P2P powers and metadata tax (F14, Beat 13).
@@ -86,7 +86,7 @@ Ask three or four, then commit. These materially change the design:
 
 ---
 
-## 3. Sizing — Where the Cost Actually Lives
+## 3. Sizing: Active Documents, Edits, Presence, and the Op Log
 
 The anchor is **active documents, not users**: billions of docs exist, ~99.9% are idle at any moment. Assume ~5M docs have at least one editor right now, mostly 1–3 editors each (hot docs 10s–100s, viral boards 1000s).
 
@@ -192,7 +192,7 @@ The rule, stated as a principle: **the live document is a fold over its op log.*
 
 ---
 
-## 7. Pick the Engine — Topology Decides (Beat fit, leaning on F14)
+## 7. Pick the Engine: Topology Decides
 
 ![Engine decision: server-OT vs LWW-per-property vs CRDT](assets/collaborative-editing-hld/03-engine-decision.svg)
 
@@ -210,7 +210,7 @@ Both Google Docs and Miro pick a **central server**. Their split is the **data m
 
 ---
 
-## 8. Baseline Architecture — A Coordinator Per Document (Beat 8)
+## 8. Baseline Architecture: A Coordinator Per Document
 
 ![Baseline architecture: clients, edge, per-document coordinator, op log + snapshots, object store](assets/collaborative-editing-hld/01-architecture.svg)
 
@@ -226,7 +226,7 @@ The non-obvious, load-bearing decision: **the document is the unit of ownership.
 
 ---
 
-## 9. The Per-Document Coordinator — Placement, Lease, Fencing (Beat 8, S-signal)
+## 9. The Per-Document Coordinator: Placement, Lease, Fencing
 
 ![Per-document coordinator placement with lease and fencing](assets/collaborative-editing-hld/02-per-document-coordinator.svg)
 
@@ -239,7 +239,7 @@ This is the section that turns the F14 algorithm into an HLD, and where F16 (con
 
 ---
 
-## 10. The Edit Loop — Optimistic Local + Pending Tail (Beat 8)
+## 10. The Edit Loop: Optimistic Local Apply and a Pending Tail
 
 ![Edit loop: optimistic local apply, send against a revision, reconcile against pending tail](assets/collaborative-editing-hld/04-edit-loop-pending-tail.svg)
 
@@ -265,7 +265,7 @@ Decisions that matter:
 
 ---
 
-## 11. Persistence — Op Log + Periodic Snapshot (Beat 7)
+## 11. Persistence: Op Log and Periodic Snapshot
 
 ![Persistence: append-only op log plus periodic snapshot; load = snapshot + replay tail](assets/collaborative-editing-hld/05-snapshot-plus-oplog.svg)
 
@@ -279,7 +279,7 @@ Never replay a document from genesis. The pattern (same shape as B2's resume-fro
 
 ---
 
-## 12. Presence & Cursors — A Separate, Lossy, Ephemeral Channel (Beat 8)
+## 12. Presence & Cursors: A Separate, Lossy, Ephemeral Channel
 
 ![Cursors and presence ride a separate ephemeral channel, not the document](assets/collaborative-editing-hld/06-presence-cursors-separate.svg)
 
@@ -297,9 +297,9 @@ Why: a cursor moves constantly. Persisting those into the op log/CRDT writes tho
 
 ---
 
-## 13. Skin — Google Docs: Server-Mediated OT Over Text (Beats 7–8 delta)
+## 13. Google Docs: Server-Mediated OT Over Text
 
-**The delta:** the data model is an **ordered sequence** (text), so the engine is **server-mediated OT (Jupiter)** and the coordinator is a text linearizer.
+The data model is an **ordered sequence** (text), so the engine is **server-mediated OT (Jupiter)** and the coordinator is a text linearizer.
 
 - **Engine.** Clients hold a pending tail; the coordinator linearizes and clients transform incoming ops against the tail (TP1 only) — exactly §10. This is what Google Docs/Wave/Etherpad actually do (F14, Beat 15).
 - **Rich text is the hard part.** Bold/italic over a *range* must survive concurrent inserts inside the range. Anchor formatting as **marks tied to character identities**, not integer offsets (Peritext-style, F14 Beat 14) — otherwise a concurrent insert drifts the bold onto the wrong text (a "convergent but wrong" bug, F14 Beat 16).
@@ -320,11 +320,11 @@ Google Docs is the **central, online, ordered-text, server-OT** corner.
 
 ---
 
-## 14. Skin — Miro / Figma: Spatial Objects, LWW-Per-Property (Beats 7–8 delta)
+## 14. Miro and Figma: Spatial Objects, LWW Per Property
 
 ![Miro spatial model: viewport-scoped subscription and drag coalescing](assets/collaborative-editing-hld/07-miro-spatial-viewport-drag.svg)
 
-**The delta:** the data model is a **set of objects on an infinite canvas**, not a sequence — so the engine changes and new pressures appear.
+The data model is a **set of objects on an infinite canvas** rather than a sequence, so the engine changes and new pressures appear.
 
 - **Object model = map of LWW property registers.** Each object is `{x, y, w, h, color, text, z}` where each property is a **last-write-wins register** and z-order is a **fractional index** (a position string between neighbors — the dense-order idea from sequence CRDTs, *minus* tombstones). This is **Figma's actual design** (F14, Beat 15): central server, LWW per property, fractional indexing — deliberately **not** a full CRDT.
 - **Why LWW is *fine* here but fatal for text.** Two people drag the same shape concurrently → LWW on `(x,y)` → one position wins. That's acceptable product behavior. In *text*, LWW would drop a whole edit; on a *canvas*, it picks one of two positions. The data model is what makes the cheaper engine correct.
@@ -347,7 +347,7 @@ Miro/Figma is the **central, online, spatial-objects, LWW-per-property + fractio
 
 ---
 
-## 15. Consistency Model — Per-Subsystem
+## 15. Consistency Model per Subsystem
 
 | Subsystem | What's stored | Consistency | Failure response |
 | --- | --- | --- | --- |
@@ -363,7 +363,7 @@ The rule: **two strong islands — the op log (order + durability) and ACL (who 
 
 ---
 
-## 16. Migration Playbook (S1) — Evolving Under Load Without Downtime
+## 16. Migration Playbook (S1): Evolving Under Load Without Downtime
 
 1. **v0 — Single server, in-memory, one doc class.** All editors of a doc hit one process that runs server-OT and persists ops to a table. Correct; caps at one box per doc *and* one box total. Fine for launch.
 2. **v1 — Op log + snapshots.** Pull persistence into an append-only op log + periodic snapshots so a restart doesn't lose edits and cold-open is fast. (§11.)
@@ -377,7 +377,7 @@ The property that makes every step safe: **the live document is a fold over the 
 
 ---
 
-## 17. Failure Modes — With Recovery (Beat 10)
+## 17. Failure Modes and Recovery
 
 ### 17.1 Coordinator crash (active doc loses its owner)
 
@@ -465,7 +465,7 @@ Repeating the cuts: no peer-to-peer/serverless editor when a server exists (skip
 
 ---
 
-## 20. Canonical Prompts (Beat 12)
+## 20. Canonical Prompts
 
 - **Design Google Docs / a collaborative text editor** — server-mediated OT, per-doc coordinator, oplog+snapshot, rich-text marks anchored to char ids. (§13.)
 - **Design a collaborative whiteboard (Miro) / a Figma clone** — spatial objects, LWW-per-property + fractional indexing, viewport-scoped sync, drag coalescing. (§14.)
@@ -477,7 +477,7 @@ All are the same bucket. The differences are knobs: **data model** (sequence vs 
 
 ---
 
-## 21. Drill Questions (Beat 13)
+## 21. Drill Questions
 
 - Why does production OT need a central server? What property do you escape, and what would break with two servers accepting ops for one doc?
 - Walk an edit from keystroke to all editors converged. Where is it applied first? Where is order assigned? Where does it become durable?

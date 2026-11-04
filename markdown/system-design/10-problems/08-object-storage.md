@@ -75,7 +75,7 @@ If you commit to "files in directories with three copies," the interviewer hands
 - **Cost:** $/GB-month is the headline; the cheapest durable encoding that meets the SLO wins. Egress and per-request cost matter.
 - **Elasticity:** capacity grows by adding storage nodes; the index grows by splitting ranges. No global rewrite to scale.
 
-### Explicit Non-Goals (S4 — What Not To Build)
+### Explicit Non-Goals (S4: What Not To Build)
 
 - **A filesystem.** No `rename`, no in-place append, no POSIX semantics, no atomic directory ops. (That's a different invariant — a distributed file system, GFS/HDFS-style. We expose a *key→blob* API.)
 - **A CDN.** We are the **origin**; edge caching for read-hot public objects is B4/F8 layered on top.
@@ -104,7 +104,7 @@ For the rest of this note I assume **a single-region, strongly-consistent object
 
 ---
 
-## 3. Sizing — Why Durability And Object Count Dominate
+## 3. Sizing: Object Count, Bytes, and Durability
 
 ```text
 Objects                          ≈ 10^12–10^13 (trillions)      → the INDEX is a big distributed DB
@@ -135,7 +135,7 @@ If a candidate keeps three full copies of an exabyte "for durability," push back
 
 ---
 
-## 3.5 Progressive Walkthrough — From 1K Photos to 100B Photos
+## 3.5 Progressive Walkthrough: From 1K Photos to 100B Photos
 
 The previous two sections name the staff invariants and the headline numbers. Before diving into the formal entity model in §4, walk one product — **Pixie**, a photo-sharing service — from a Friday-night launch to an exabyte fleet. The same product, four scales. Each phase states what we want, the simplest correct design at that scale, and the *single thing that breaks* and forces the next phase. Every staff-level construct in §4–§14 first appears here as the answer to a concrete pain.
 
@@ -148,7 +148,7 @@ The previous two sections name the staff invariants and the headline numbers. Be
 | **3 — Black Friday** | 10M users | 1B | ~20K | timestamp keys melt one server; app tier saturates on byte transfer | range-sharded index, erasure coding, presigned URLs, multipart |
 | **4 — Global Scale** | 1B users | 100B | ~1M | 11-nines SLO, region loss, exabyte cost, accidental deletes | declustered repair, fenced GC, lifecycle/tiering, async cross-region, Object Lock |
 
-### Phase 1 — Garage MVP (1K users, 10K photos)
+### Phase 1: Garage MVP (1K users, 10K photos)
 
 **What we want.** A user uploads a photo; their followers can `GET` it back. That is the entire product surface. P50 latency under a second; if we lose a photo overnight, two users complain on Twitter and we recover from a manual backup.
 
@@ -170,7 +170,7 @@ flowchart LR
 
 Every object store keeps the structure Phase 1 already has: bytes on a disk, and a row that says which bytes are which photo. Phase 2 adds the two things this version lacks: more than one copy of the bytes, and a metadata store that does not die with the disk whose contents it describes.
 
-### Phase 2 — First Outage (100K users, 10M photos, 500 RPS)
+### Phase 2: First Outage (100K users, 10M photos, 500 RPS)
 
 **What we want.** Survive a disk failure without losing a photo. Handle 100K users (~10 TB of photos, 500 RPS). Keep the API unchanged.
 
@@ -203,7 +203,7 @@ flowchart TB
 
 Three copies are cheap durability while the whole corpus is tens of terabytes, and the split between the metadata row and the byte copies survives to the end. The copies and the single index do not. Phase 3 range-partitions the index, gives the key a high-entropy prefix, and replaces three-copy replication with erasure coding.
 
-### Phase 3 — Black Friday (10M users, 1B photos, 20K RPS)
+### Phase 3: Black Friday (10M users, 1B photos, 20K RPS)
 
 **What we want.** Sustain 20K writes/s and 200K reads/s. Cut the storage bill in half without losing durability. Stop melting on monotonic keys. Stop sending every photo's bytes through our app tier.
 
@@ -260,7 +260,7 @@ flowchart TB
 
 Sharding raised the write ceiling, erasure coding lowered the cost floor, and presigned URLs took the bytes off the application tier. The eleven-nines figure still rests on independent failure domains and fast repair, and Phase 3 built neither. Phase 4 builds both, adds continuous scrubbing, puts a fence around the delete path, and spreads shards so an AZ loss degrades reads instead of ending them.
 
-### Phase 4 — Global Scale (1B users, 100B photos, exabytes, 1M RPS)
+### Phase 4: Global Scale (1B users, 100B photos, exabytes, 1M RPS)
 
 **What we want.** 11 nines of durability. Survive an AZ loss with no data loss and minimal availability impact. Survive a region loss with bounded RPO. Cut storage cost on the cold 80% of photos. Survive operator error and bad lifecycle rules. And do it without ever taking the system offline.
 
@@ -407,7 +407,7 @@ The two patterns that dominate capacity planning are **GET small object** (index
 
 ---
 
-## 6. Two Planes — Index (Source Of Truth) vs Data (Immutable Bytes)
+## 6. Two Planes: Index (Source Of Truth) vs Data (Immutable Bytes)
 
 > **From the walkthrough:** Phase 2 already separated the metadata row from the byte copies. This section is what that separation *is*, made rigorous — the index is the only thing that needs to be strongly consistent; the data plane only needs to be durable and immutable. Every Phase 3 and Phase 4 move (sharded index, EC, repair, GC) lives on one side of this line.
 
@@ -439,7 +439,7 @@ The one sentence to internalize: **the front-end coordinates bytes, but only the
 
 ---
 
-## 7. Key & Index Design — The Flat Keyspace Is The Unit Of Scale
+## 7. Key & Index Design: Range Partitioning Over a Flat Keyspace
 
 > **From the walkthrough:** Phase 3 is where Pixie's `2026-06-27T...` keys all sorted into one range shard and melted it. This section explains why range partitioning (not hash) is the right choice for an ordered LIST workload, and why writes scale with *key entropy* — the second of the standing patterns from [partitioning-and-sharding.md](../05-scaling-data/02-partitioning-and-sharding.md).
 
@@ -473,7 +473,7 @@ Most `GET`s on a missing key, and most "does this exist?" probes, should not pay
 
 ---
 
-## 8. The Write Path — Durable On Shards First, Then One Atomic Commit
+## 8. The Write Path: Durable On Shards First, Then One Atomic Commit
 
 > **From the walkthrough:** the ordering rule that first appeared in Phase 2 ("bytes durable on three nodes *then* the metadata row") is the same rule here, scaled up: *bytes durable on `k+m` EC shards across failure domains, then one atomic index commit.* This single ordering is what gives you read-after-write, what makes overwrite safe, and what lets background re-encode / re-tier / repair run without ever touching live bytes.
 
@@ -498,7 +498,7 @@ Key decisions on this path:
 
 ---
 
-## 9. The Durability Engine — Erasure Coding, Failure Domains, Scrub & Repair
+## 9. The Durability Engine: Erasure Coding, Failure Domains, Scrub & Repair
 
 > **From the walkthrough:** Phase 3 introduced EC and got *paper* nines. Phase 4 got *actual* 11 nines by engineering independence, declustered repair, and continuous scrubbing. This section is the math, the levers, and the failure modes that subtract nines if you skip any of them.
 
@@ -547,7 +547,7 @@ Disk AFR is the *easy* part. The real risks are the ones that break the independ
 
 ---
 
-## 10. The Read Path — GET, Range, Degraded Reads
+## 10. The Read Path: GET, Range, Degraded Reads
 
 ```text
 1. Front-end authenticates; checks the Bloom filter (fast "absent?"), then the index
@@ -567,7 +567,7 @@ Decisions that matter:
 
 ---
 
-## 11. Consistency Model — Per Subsystem
+## 11. Consistency Model per Subsystem
 
 Staff answers name what is authoritative vs best-effort, and how each fails.
 
@@ -588,7 +588,7 @@ Why strong only at the index: a stale *cache* or *metering* number is harmless; 
 
 ---
 
-## 12. Storage Tiering & Lifecycle — The Cost Story
+## 12. Storage Tiering & Lifecycle: The Cost Story
 
 ![Storage classes from Standard to Deep Archive trading $/GB against retrieval latency, plus an object lifecycle timeline and the One-Zone failure-domain tradeoff](assets/object-storage/tiering-lifecycle.svg)
 
@@ -611,7 +611,7 @@ The staff framing:
 
 ---
 
-## 13. Migration Playbook (S1) — Evolving Under Load Without A Rewrite
+## 13. Migration Playbook (S1): Evolving Under Load Without A Rewrite
 
 How the system grows, each step safe because the index is the only strong-consistency surface and the bytes are immutable:
 
@@ -627,7 +627,7 @@ The property that makes every step safe: **you only ever add new immutable shard
 
 ---
 
-## 14. Failure Modes — With Recovery (Beat 10)
+## 14. Failure Modes and Recovery
 
 A staff interview lives or dies here. Each gets a detection and a response.
 
@@ -685,7 +685,7 @@ A staff interview lives or dies here. Each gets a detection and a response.
 
 The economic argument, crisply: **the storage bill is bytes × encoding overhead, so erasure coding is the lever; the durability bill is repair IO, so MTTR and declustering are the levers; the metadata bill is object count, so the index sharding is the lever.** Name which one dominates for the given workload (huge-objects → encoding; trillions-of-tiny → index) and optimize that one.
 
-### 15.2 Replication vs Erasure Coding — The Defining Choice
+### 15.2 Replication vs Erasure Coding
 
 | | 3× Replication | Erasure Coding EC(k,m) |
 | --- | --- | --- |
@@ -733,7 +733,7 @@ Repeating the non-goals as deliberate scope cuts: no POSIX filesystem semantics 
 
 ---
 
-## 17. Canonical Prompts (Beat 12)
+## 17. Canonical Prompts
 
 - Design Amazon S3 / a blob store.
 - Design OCI Object Storage / Google Cloud Storage / Azure Blob Storage (same invariant; remap the nouns).
@@ -747,7 +747,7 @@ All share the invariant. The knobs that differ: **durability target** (EC params
 
 ---
 
-## 18. Drill Questions (Beat 13)
+## 18. Drill Questions
 
 - Walk a `PUT` from the client to the 200 OK. Where exactly is the object durable, and where is it *visible*? Why are those different moments?
 - Derive eleven nines. What are your EC params, how many failure domains, what MTTR — and what single assumption, if violated, throws the whole number away?
