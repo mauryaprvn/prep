@@ -140,13 +140,13 @@ If the design has "fan out every post to every follower" with no celebrity carve
 
 ## 3.5 Progressive Walkthrough: From 10K Friends to 1B Followers
 
-Before we meet the abstractions (derived views, hybrid fanout, ranking-as-overlay, visibility-on-read), we derive each one from a running example. The same running example threads through four phases. Each phase adds one order of magnitude (or one new hostile constraint), and **exactly one thing breaks** so the next move is forced rather than guessed.
+Before we meet the abstractions (derived views, hybrid fanout, ranking-as-overlay, visibility-on-read), we derive each one from a running example. The same running example threads through four phases, each adding one order of magnitude or one new hostile constraint, and each failing in a way that forces the next move.
 
 We extend the **Pixie** product universe from prior HLDs (Pixie photo-sharing → Pixie Rides → Pixie Notifications, and now → **Pixie Feeds**). Pixie users post photos; their friends see those photos in a home feed. This is the same feed problem Twitter/Instagram/Facebook/LinkedIn solve. The goal here is to *live* each scale point so the §4–§15 deep dives feel like deja vu rather than novelty.
 
 ### Phase map (where we're going)
 
-| Phase | Scale | Reader graph | Architecture move | What breaks next |
+| Phase | Scale | Reader graph | Architecture move | Limit if you stop here |
 | --- | --- | --- | --- | --- |
 | **1: Toy** | 10 K users, ~50 followers each, 1 K posts/day | Uniform, sparse | Pull on read from a single Postgres | DB CPU at 200:1 read ratio |
 | **2: Normal** | 1 M users, ~200 followers, 1 M posts/day | Uniform, denser | Fanout-on-write + per-user timeline cache | One celeb post = 100 M inserts; inactive timelines wasted |
@@ -159,7 +159,7 @@ The *only* invariant that survives all four phases: **`Post` and `FollowEdge` ar
 
 ### Phase 1: Toy scale (10 K users, sparse graph, pull on read)
 
-**What we want.** A user opens Pixie. The home feed shows the latest photos from accounts they follow, newest first, ~50 per page.
+**The requirement.** A user opens Pixie. The home feed shows the latest photos from accounts they follow, newest first, ~50 per page.
 
 **The simplest correct design.** One API server, one Postgres. Two tables: `posts(author_id, post_id, body, created_at)` and `follows(follower_id, followee_id)`. On post → `INSERT INTO posts`. On feed read → a JOIN:
 
@@ -187,9 +187,9 @@ flowchart LR
 - Reads at 200:1 = ~2 reads/sec. The JOIN does an index range scan per follower; Postgres serves it in milliseconds.
 - The data model is **literally the source of truth**. There is no derived state to keep in sync and no fanout to debug, so junior engineers can read the codebase in an hour.
 
-**What we'd say in an interview.** "At this size, pure pull is the right answer. Building a fanout pipeline now is premature. The DB *is* the cache."
+**The interview answer.** "At this size, pure pull is the right answer. Building a fanout pipeline now is premature. The DB *is* the cache."
 
-**What breaks at the next step.** Pixie hits 1 M users. Two things go wrong at once:
+**The failures.** Pixie hits 1 M users. Two things go wrong at once:
 
 1. The JOIN reads ~200 followees worth of post rows per refresh; users refresh 5–10×/session; we're at **~1.2 M reads/sec** (target). The DB JOIN now scans tens of thousands of rows per request to find the latest 50. Postgres CPU pegs at 100 % and P99 latency crosses 2 s.
 2. Reads are **200× more frequent than writes**. We're doing the same JOIN work over and over for the same followee set. *That's exactly the workload pre-materialization was invented for.*
@@ -200,7 +200,7 @@ The next move is forced: stop computing the feed at read time. Compute it at wri
 
 ### Phase 2: Normal scale (1 M users, fanout-on-write + timeline cache)
 
-**What we want.** P50 read latency under 100 ms. Author still sees their own post immediately. Followers see it within a few seconds. **Reads must be O(1)**, regardless of how many people they follow.
+**The requirement.** P50 read latency under 100 ms. Author still sees their own post immediately. Followers see it within a few seconds. **Reads must be O(1)**, regardless of how many people they follow.
 
 **The simplest correct design.** Split the problem in two:
 
@@ -232,7 +232,7 @@ flowchart LR
 
 **Idempotency.** Workers crash mid-job and retry. The same post_id is `ZADD`-ed twice with the same score and the same member, so Redis dedupes it naturally. **At-least-once delivery + idempotent insert = effectively-once.** (This is the same pattern §9 spells out.)
 
-**What breaks at the next step.** Pixie's growth curve sprouts a power-law tail. Three things break at once:
+**The failures.** Pixie's growth curve sprouts a power-law tail. Three things break at once:
 
 1. **One celeb posts → 100 M inserts.** A Pixie influencer hits 10 M followers. One post enqueues 10 M ZADDs. At celebrity post rates this saturates the fanout worker tier, head-of-line-blocks every *other* author's fanout, and pegs the timeline-cache shards for those followers all at once.
 2. **Wasted work on inactive readers.** ~60 % of users haven't opened the app in 30 days. We are diligently pushing posts into their timeline ZSETs. Pure waste of CPU, network, and Redis memory.
@@ -244,7 +244,7 @@ The next move is forced: stop treating all users equally.
 
 ### Phase 3: Power-law scale (100 M users, hybrid push/pull + active-only fanout)
 
-**What we want.** Keep P99 read latency under 400 ms even when 10 K celebrity accounts post during peak. Stop wasting fanout work on dormant timelines. Bound write cost for the tail while keeping reads O(1) for the body.
+**The requirement.** Keep P99 read latency under 400 ms even when 10 K celebrity accounts post during peak. Stop wasting fanout work on dormant timelines. Bound write cost for the tail while keeping reads O(1) for the body.
 
 **The simplest correct design.** Four stacked moves, each closing a specific hole the previous phase opened.
 
@@ -296,7 +296,7 @@ flowchart LR
    - Hydrate the surviving top 50 from the post store.
    - Return page + cursor `(last_post_id)`.
 
-**What breaks at the next step.** Pixie is now planet-scale (1 B users) and the product manager wants three more things at once:
+**The three new demands.** Pixie is now planet-scale (1 B users) and the product manager wants three more things at once:
 
 1. **Reads served globally:** a Tokyo user shouldn't pay a trans-Pacific RTT to a US-East Redis.
 2. **Ranked feed:** the chronological ordering must give way to a relevance score (engagement, affinity, recency). And the ranking team wants to ship a new model every two weeks without a data migration.
@@ -308,7 +308,7 @@ The next move is forced: split reads geographically, lift ordering out of storag
 
 ### Phase 4: Production scale (1 B users, multi-region + ranked + visibility-correct)
 
-**What we want.** P99 < 400 ms for a Tokyo user reading from Tokyo. Ranking can be re-shipped weekly without rewriting storage. Blocks and deletes are honored on the *very next read*, regardless of what's already materialized in any timeline anywhere on the planet.
+**The requirement.** P99 < 400 ms for a Tokyo user reading from Tokyo. Ranking can be re-shipped weekly without rewriting storage. Blocks and deletes are honored on the *very next read*, regardless of what's already materialized in any timeline anywhere on the planet.
 
 **The simplest correct design.** Four moves, each one a deep-dive section in §6–§14.
 
@@ -396,7 +396,7 @@ flowchart TB
 - Cursor pagination: a user scrolling while new posts arrive doesn't see dupes or skips. `(score, post_id)` anchors the page even as the candidate set grows.
 - Privacy/delete failure modes (§14.2, §14.4) are **designed out**, not patched. We don't chase deletes into a billion timelines; we filter on read against the truth.
 
-**Where does this still bend?** Phase 4 isn't the end of refinement. It is the production *floor*. The next layer is the polish §4–§15 spell out: hot-cell sub-sharding for individual mega-celebrity reads, ranked-page caching for very active users, lifecycle/scrub jobs for legal hard-delete (§14.2), and the dial-down/dial-up of the celebrity threshold under load (§14.1). Each is a tuning move on top of this floor, not a structural change to it.
+**Beyond Phase 4.** Phase 4 isn't the end of refinement. It is the production *floor*. The next layer is the polish §4–§15 spell out: hot-cell sub-sharding for individual mega-celebrity reads, ranked-page caching for very active users, lifecycle/scrub jobs for legal hard-delete (§14.2), and the dial-down/dial-up of the celebrity threshold under load (§14.1). Each is a tuning move on top of this floor, not a structural change to it.
 
 ---
 

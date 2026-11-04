@@ -137,7 +137,7 @@ If a candidate keeps three full copies of an exabyte "for durability," push back
 
 ## 3.5 Progressive Walkthrough: From 1K Photos to 100B Photos
 
-The previous two sections name the staff invariants and the headline numbers. Before diving into the formal entity model in §4, walk one product — **Pixie**, a photo-sharing service — from a Friday-night launch to an exabyte fleet. The same product, four scales. Each phase states what we want, the simplest correct design at that scale, and the *single thing that breaks* and forces the next phase. Every staff-level construct in §4–§14 first appears here as the answer to a concrete pain.
+**Pixie**, a photo-sharing service, grows from a Friday-night launch to an exabyte fleet across four scales. Every staff-level construct in §4–§14 first appears here as the fix for a specific failure.
 
 > **Why Pixie?** Same running example as [distributed-rate-limiter-hld.md](01-distributed-rate-limiter.md). Photos are the canonical object-storage workload — immutable opaque blobs, addressed by a `bucket/key`, mostly written once and read many times, with a long tail of cold data. If you can defend Pixie's storage backend at 100B photos, you can defend Amazon S3.
 
@@ -150,7 +150,7 @@ The previous two sections name the staff invariants and the headline numbers. Be
 
 ### Phase 1: Garage MVP (1K users, 10K photos)
 
-**What we want.** A user uploads a photo; their followers can `GET` it back. That is the entire product surface. P50 latency under a second; if we lose a photo overnight, two users complain on Twitter and we recover from a manual backup.
+**The requirement.** A user uploads a photo; their followers can `GET` it back. That is the entire product surface. P50 latency under a second; if we lose a photo overnight, two users complain on Twitter and we recover from a manual backup.
 
 **Simplest correct design.** One app server (Go). Bytes hit a local SSD under `/var/pixie/{user}/{photo_id}.jpg`. Metadata (size, content-type, owner, upload time) lives in a SQLite file next to it. PUT writes the file then inserts a row; GET reads the row then streams the file.
 
@@ -166,13 +166,13 @@ flowchart LR
 
 **Why this is fine for now.** 10K photos × 2 MB ≈ 20 GB — fits on one disk. ~10 RPS fits one CPU. SQLite gives us transactional metadata for free. Read-after-write is trivial because there is one server.
 
-**What breaks.** A power supply fails. The disk is the photos, the SQLite file is the index of the photos, and both die together — *every customer's irreplaceable wedding photo is gone*. Even before the disk dies, we have nowhere to grow: one disk caps both bytes and IOPS.
+**The failures.** A power supply fails. The disk is the photos, the SQLite file is the index of the photos, and both die together: *every customer's irreplaceable wedding photo is gone*. Even before the disk dies, we have nowhere to grow: one disk caps both bytes and IOPS.
 
 Every object store keeps the structure Phase 1 already has: bytes on a disk, and a row that says which bytes are which photo. Phase 2 adds the two things this version lacks: more than one copy of the bytes, and a metadata store that does not die with the disk whose contents it describes.
 
 ### Phase 2: First Outage (100K users, 10M photos, 500 RPS)
 
-**What we want.** Survive a disk failure without losing a photo. Handle 100K users (~10 TB of photos, 500 RPS). Keep the API unchanged.
+**The requirement.** Survive a disk failure without losing a photo. Handle 100K users (~10 TB of photos, 500 RPS). Keep the API unchanged.
 
 **New moves.**
 
@@ -195,7 +195,7 @@ flowchart TB
 
 **Why this works for 10M photos.** Storage is 10 TB × 3 = 30 TB — boring. Postgres holds 10M rows easily. P50 GET = one Postgres lookup + one disk read.
 
-**What breaks.** Three things, in order of how loud they yell:
+**The failures.** Three things, in order of urgency:
 
 1. **3× cost.** At 10 TB we shrug at the storage bill. At a petabyte we will not. Replication is durability paid in raw bytes.
 2. **One Postgres primary caps writes.** 500 RPS is fine; 20K RPS at Black Friday will saturate the WAL.
@@ -205,7 +205,7 @@ Three copies are cheap durability while the whole corpus is tens of terabytes, a
 
 ### Phase 3: Black Friday (10M users, 1B photos, 20K RPS)
 
-**What we want.** Sustain 20K writes/s and 200K reads/s. Cut the storage bill in half without losing durability. Stop melting on monotonic keys. Stop sending every photo's bytes through our app tier.
+**The requirement.** Sustain 20K writes/s and 200K reads/s. Cut the storage bill in half without losing durability. Stop melting on monotonic keys. Stop sending every photo's bytes through our app tier.
 
 **New moves — four of them, each pointed at one symptom of Phase 2.**
 
@@ -251,7 +251,7 @@ flowchart TB
 
 **Why this holds at 1B photos.** The index is now ~1 TB of metadata spread over (say) 64 range shards — each one ~16 GB on an LSM, comfortable for Raft replication. Storage is 1 PB raw × 1.4 = 1.4 PB after EC instead of 3 PB — a seven-figure saving even at 2026 disk prices. The app tier stops being the bottleneck because *the bytes never touch it*.
 
-**What breaks.** EC's math gives us many nines *on paper*. The two unwritten assumptions behind that math have not been engineered yet:
+**The failures.** EC's math gives us many nines *on paper*. The two unwritten assumptions behind that math have not been engineered yet:
 
 1. **Independent failure domains.** If we placed 14 shards on 14 nodes in *one rack*, a rack PDU failure correlates them and the durability number is fiction.
 2. **Repair speed.** A node dying starts a *race*: we must reconstruct its shards before enough peers die to fall below `k`. With one repair worker streaming to one replacement disk, MTTR is hours and the nines collapse.
@@ -262,7 +262,7 @@ Sharding raised the write ceiling, erasure coding lowered the cost floor, and pr
 
 ### Phase 4: Global Scale (1B users, 100B photos, exabytes, 1M RPS)
 
-**What we want.** 11 nines of durability. Survive an AZ loss with no data loss and minimal availability impact. Survive a region loss with bounded RPO. Cut storage cost on the cold 80% of photos. Survive operator error and bad lifecycle rules. And do it without ever taking the system offline.
+**The requirement.** 11 nines of durability. Survive an AZ loss with no data loss and minimal availability impact. Survive a region loss with bounded RPO. Cut storage cost on the cold 80% of photos. Survive operator error and bad lifecycle rules. And do it without ever taking the system offline.
 
 **New moves — each engineered against a Phase 3 break.**
 
@@ -306,7 +306,7 @@ flowchart TB
     Client -.->|"failover read"| FE_W
 ```
 
-**Where the 11 nines come from, written out.** With EC(10,4) and three AZs of independent power/network:
+**Deriving the 11 nines.** With EC(10,4) and three AZs of independent power/network:
 
 - Tolerate any 4 simultaneous shard losses.
 - Independent domains mean failures don't correlate — losing rack A doesn't make rack B more likely to die.

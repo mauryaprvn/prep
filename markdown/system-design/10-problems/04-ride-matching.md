@@ -116,7 +116,7 @@ If the design has a single global anything on the match hot path, push back. Tha
 
 ## 3.5 Progressive Walkthrough: From One City to a Global Fleet
 
-The previous three sections name the staff invariants, the clarifying levers, and the headline numbers. Before turning to the geospatial-index choice in §4, walk one product — **Pixie Rides** — from a single-city pilot to a global fleet. The same product, four scales. Each phase states (a) what we want, (b) the simplest correct design at that scale, (c) why it works for the current size, (d) the *single* thing that breaks and forces the next phase, with a Mermaid diagram of the architecture for that phase. Every construct in §4–§15 first appears here as the answer to a concrete pain, so by the time you meet H3, Ringpop, Hungarian, or the offer-store CAS, you have already felt the bug each one cures.
+**Pixie Rides** grows from a single-city pilot to a global fleet across four scales. Every construct in §4–§15 first appears here as the fix for a specific failure, so H3, Ringpop, Hungarian and the offer-store CAS each arrive after the problem that forces them.
 
 > **Why Pixie Rides?** Same fictional company as [distributed-rate-limiter-hld.md](01-distributed-rate-limiter.md) and [object-storage-hld.md](08-object-storage.md), now launching a rideshare product. Keeping one universe across the prep folder is one of the open standing follow-ups; this note adopts it. Ride matching is the canonical "real-time geospatial + assignment + consistency island" workload — if you can defend Pixie Rides at 5M drivers across 10K cities, you can defend Uber or Lyft.
 
@@ -129,7 +129,7 @@ The previous three sections name the staff invariants, the clarifying levers, an
 
 ### Phase 1: Lagos Pilot (1 city, 1K drivers, ~5 req/min peak)
 
-**What we want.** A rider in Lagos opens the app, taps "Request ride", and gets a driver within minutes. We have 1,000 drivers active during peak, ~5 requests/minute, one product type (X), no surge, no Pool. If we lose a match overnight, two riders re-request and the founder DMs them.
+**The requirement.** A rider in Lagos opens the app, taps "Request ride", and gets a driver within minutes. We have 1,000 drivers active during peak, ~5 requests/minute, one product type (X), no surge, no Pool. If we lose a match overnight, two riders re-request and the founder DMs them.
 
 **Simplest correct design.** One backend (Go), PostgreSQL with the PostGIS extension turned on. The drivers table has a `geom geometry(Point, 4326)` column with a GiST index. Driver pings `UPDATE drivers SET geom = ST_MakePoint(?, ?) WHERE id = ?` every 4 s. A rider request runs:
 
@@ -155,7 +155,7 @@ flowchart LR
 
 **Why this works.** 1K drivers × 1 ping every 4s = ~250 writes/sec; PostGIS handles that on a single primary without breaking sweat. The GiST k-NN query at this row count is sub-millisecond. The "greedy by nearest distance" match is correct enough at 5 req/min — the bipartite graph is almost always 1 request × 1 driver, so there is no assignment ambiguity to optimize. A single Go binary handles the long-poll connections for 1K drivers easily.
 
-**What breaks.** Three things, in the order they show up:
+**The failures.** Three things, in the order they show up:
 
 1. **A second city.** Pixie Rides launches Accra. We now have two pools of drivers but one drivers table — every Lagos request scans Accra rows too. Worse, a Lagos query for "nearest driver" might match a driver in Accra if a row got bad geom data. *There is no region locality in the design.*
 2. **A friend launches at the same intersection.** Two riders request from `(6.5244, 3.3792)` within the same second. Greedy picks the same nearest driver for both; the second `INSERT offer` collides on a unique index, the request fails ungracefully. *No coordinated offer protocol.*
@@ -165,7 +165,7 @@ The request-offer-accept API from Phase 1 stays unchanged through every later ph
 
 ### Phase 2: Regional (20 cities, 100K drivers, ~1K riders/sec peak)
 
-**What we want.** 20 cities live across West Africa and Southeast Asia. ~5K drivers/city average, ~1K requests/sec global peak. Latency target tightens: rider sees a match within 5 s. Two requests for the same driver must never both succeed. A city outage must not affect other cities.
+**The requirement.** 20 cities live across West Africa and Southeast Asia. ~5K drivers/city average, ~1K requests/sec global peak. Latency target tightens: rider sees a match within 5 s. Two requests for the same driver must never both succeed. A city outage must not affect other cities.
 
 **New moves — three, each pointed at one Phase 1 break.**
 
@@ -203,7 +203,7 @@ flowchart TB
 
 **Why this works.** 100K drivers across 20 cities ≈ 25K pings/sec; a single Redis primary per city handles that with room to spare. The 1 s batch window keeps the matcher simple — most cities have ≤2 requests in a batch, so greedy in batch order is fine. CAS on `offer:{driverId}` collapses the racing-matchers problem to one atomic Redis op. Postgres no longer touches the hot path; it only sees trips and accept events.
 
-**What breaks.** Four pressures emerge as we scale beyond 100K drivers:
+**The failures.** Four pressures emerge as we scale beyond 100K drivers:
 
 1. **One Redis primary per city is the city's single point of failure.** Replication helps but failover takes seconds, during which the city is offline. And one Redis can only hold so many connections — Lagos at 50K drivers is fine; Lagos at 500K drivers is a connection-pool meltdown.
 2. **Hot geohash cells.** Redis GEO uses geohash internally. The airport, the stadium, the central business district — they all become hot keys. A single `GEOADD` becomes a contention point; a single `GEOSEARCH` returns 10,000 candidates and the matcher chokes on the post-filter.
@@ -214,7 +214,7 @@ Per-city sharding and the CAS offer ledger survive to Phase 4 unchanged. Phase 3
 
 ### Phase 3: National (200 cities, 1M drivers, ~20K riders/sec peak)
 
-**What we want.** 200 cities, ~5K drivers/city average, 1M live drivers globally, 20K requests/sec at peak, P99 match latency under 5 s, P99 location ingest under 5 ms. The biggest cities (NYC, São Paulo) now have ~200 req/sec each. Match quality (mean ETA) becomes a measurable business lever.
+**The requirement.** 200 cities, ~5K drivers/city average, 1M live drivers globally, 20K requests/sec at peak, P99 match latency under 5 s, P99 location ingest under 5 ms. The biggest cities (NYC, São Paulo) now have ~200 req/sec each. Match quality (mean ETA) becomes a measurable business lever.
 
 **New moves — four, each pointed at one Phase 2 break.**
 
@@ -256,7 +256,7 @@ flowchart TB
 
 **Why this works at 1M drivers.** Supply is sharded into ~100 nodes; each holds ~10K drivers' state in memory (~2 MB) — trivial. 1M drivers × 0.25 pings/sec = 250K writes/sec global, ~2.5K per Supply node — comfortable. DISCO is stateless, so a crash mid-batch loses no committed state and a sibling pod re-picks the requests from Demand. The CAS offer ledger gives us the *one* strong-consistency island; everything else heals from the ping stream. Maps preprocessing turns "many shortest paths" into a sub-millisecond table lookup per pair.
 
-**What breaks.** Throughput, match quality, the one-offer invariant and road-aware ETAs are all in place. Five production realities surface:
+**The failures.** Throughput, match quality, the one-offer invariant and road-aware ETAs are all in place. Five production realities surface:
 
 1. **Hot cells inside one shard.** A concert at the stadium produces 10K drivers in one `r=5` cell, all hashed to the same Supply node. That node's CPU saturates serving pings + candidate queries from a single hot cell.
 2. **Cascading driver declines.** Real-world accept rate is 60–80%, not 100%. A request that gets 5 consecutive declines today waits 60+ seconds before failing — terrible UX, and treating each retry as i.i.d. is statistically wrong.
@@ -268,7 +268,7 @@ Phase 4 engineers all five. A hot cell sub-shards itself instead of saturating o
 
 ### Phase 4: Global (10K cities, 5M drivers, ~100K riders/sec, ~1.25M pings/sec)
 
-**What we want.** 5M drivers globally, 100K requests/sec at peak, 1.25M pings/sec sustained, 10K cities. P50 match latency < 2 s. Match quality measured per cell per hour. Region loss survivable. Policy changes shippable weekly. Every Phase 3 break engineered out.
+**The requirement.** 5M drivers globally, 100K requests/sec at peak, 1.25M pings/sec sustained, 10K cities. P50 match latency < 2 s. Match quality measured per cell per hour. Region loss survivable. Policy changes shippable weekly. Every Phase 3 break engineered out.
 
 **New moves — each engineered against a Phase 3 break, plus the production-quality layer.**
 
@@ -328,7 +328,7 @@ flowchart TB
     DISCO_EU -.->|"telemetry only"| ANALYTICS
 ```
 
-**Where the latency and quality numbers come from, written out.**
+**Deriving the latency and quality numbers.**
 
 - **P50 match < 2 s.** ~1.5 s batch window + ~50 ms candidate retrieval + ~10 ms ETA RPC + ~10 ms Hungarian + ~50 ms CAS + push. The window dominates; everything else is in-region single-hop math.
 - **P99 location ingest < 5 ms.** No DB on the hot path. The write is `mutex.Lock; update map; mutex.Unlock` in the Supply node's heap — microseconds. The 5 ms budget is dominated by gRPC framing, not by the index update.

@@ -105,7 +105,7 @@ The conclusion that shapes everything after: the limiter is an ops-rate and late
 
 ## Progressive Walkthrough: From 1 Server to 1M RPS
 
-> The rest of this HLD presents the finished design. This section grows that design one phase at a time, using one running example. Each phase adds one new constraint, shows what breaks in the previous solution, then evolves the architecture. The deep dives later build on these phases.
+> The rest of this HLD presents the finished design. This section grows that design one phase at a time, using one running example. Each phase adds one new constraint, and the design changes to meet it. The deep dives later build on these phases.
 
 **Running example: Pixie**, a photo-sharing API with two endpoints: `POST /photos` (upload) and `GET /search` (text search). Each phase grows Pixie's traffic and constraints; we let the design react.
 
@@ -120,7 +120,7 @@ flowchart LR
 
 The cumulative timeline at a glance:
 
-| Phase | Scale | New constraint | Solution added | What breaks if you stop here |
+| Phase | Scale | New constraint | Solution added | Limit if you stop here |
 | --- | --- | --- | --- | --- |
 | 1 | 1K users, 50 RPS, 1 box | Need any limit at all | In-process token bucket | Cannot scale past one server |
 | 2 | 100K users, 10K RPS, N boxes, 1 region | Per-replica buckets over-admit by N× | Shared Redis state + atomic Lua | Single-region availability; one hot shard kills you |
@@ -129,7 +129,7 @@ The cumulative timeline at a glance:
 
 ### Phase 1: One Server, One Bucket (1K users, 50 RPS)
 
-**What we want.** Pixie launches with one EC2 box. Product says "no user should be able to upload more than 10 photos per minute." That is one rule, one identity dimension (`user_id`), one box.
+**The requirement.** Pixie launches with one EC2 box. Product says "no user should be able to upload more than 10 photos per minute." That is one rule, one identity dimension (`user_id`), one box.
 
 **Simplest correct solution.** A token bucket *inside the process*. Each user gets a bucket of capacity 10 that refills at 10 tokens/minute. Every upload tries to take one token; if zero tokens, return `429`.
 
@@ -152,13 +152,13 @@ on request(user_id):
   return DENY
 ```
 
-**What this teaches.** The *algorithm* (token bucket) is decoupled from the *identity* (`user_id`). That separation survives every later phase even as everything around it changes.
+**The decoupling.** The *algorithm* (token bucket) is decoupled from the *identity* (`user_id`). That separation survives every later phase even as everything around it changes.
 
 **Why we move on.** Pixie hits the front page of a tech newsletter. Traffic jumps to 10K RPS. One box cannot serve that. We add replicas, and that brings a new problem.
 
 ### Phase 2: Many Replicas, One Region (100K users, 10K RPS)
 
-**What breaks.** With 5 API replicas each holding their own in-memory map, a single user can upload `10 photos × 5 replicas = 50 photos/minute` before any single replica's bucket runs dry. The limit advertised to product (`10/min`) is silently 5× more permissive. This is the **per-replica over-admission** problem. Each replica enforces the limit against its own copy of the state, so the total admitted is roughly the limit times the replica count.
+**The failure.** With 5 API replicas each holding their own in-memory map, a single user can upload `10 photos × 5 replicas = 50 photos/minute` before any single replica's bucket runs dry. The limit advertised to product (`10/min`) is silently 5× more permissive. This is the **per-replica over-admission** problem. Each replica enforces the limit against its own copy of the state, so the total admitted is roughly the limit times the replica count.
 
 ```mermaid
 flowchart LR
@@ -211,7 +211,7 @@ Three properties this gets you for free, all of which matter later:
 
 ### Phase 3: Multi-Region (10M users, 200K RPS, 3 regions)
 
-**What breaks.** A single Redis Cluster in `us-east-1` is the limiter's availability ceiling. Cross-region latency violates our 10 ms p99 budget. Worse, during a partition, all of Europe sees `ERROR` from the limiter, and we have to choose between fail-open (accept overload) or fail-closed (cause an outage).
+**The failures.** A single Redis Cluster in `us-east-1` is the limiter's availability ceiling. Cross-region latency violates our 10 ms p99 budget. Worse, during a partition, all of Europe sees `ERROR` from the limiter, and we have to choose between fail-open (accept overload) or fail-closed (cause an outage).
 
 **Two new ideas enter at this phase:**
 

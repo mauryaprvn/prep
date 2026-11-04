@@ -120,7 +120,7 @@ The running example is **Pixie Search** — the search box shipped by the same f
 
 ### 3.5.1 Phases At A Glance
 
-| Phase | Scale (users / vocab / autocomplete rps) | What we add | What we keep from the prior phase | What breaks next |
+| Phase | Scale (users / vocab / autocomplete rps) | Added | Kept from the prior phase | Limit if you stop here |
 | --- | --- | --- | --- | --- |
 | **1 — Office** | 10K / 100K terms / ~50 rps | Postgres `LIKE 'prefix%'` + b-tree | correct prefix contract | hot prefixes (`a`, `re`) scan tens of thousands of rows; ranking is alphabetic; popularity writes contend with reads |
 | **2 — City** | 10M / 1M terms / ~20K rps | in-RAM FST + precomputed top-K per prefix + offline build + atomic snapshot swap + edge cache | prefix contract; behavior-based rank baked in at build | index reflects yesterday; everyone gets the same top-K; typos still miss; one region owns the world |
@@ -133,7 +133,7 @@ Notation: every phase both **adds** a mechanism and **keeps** the shape of the p
 
 ### 3.5.2 Phase 1: Office (10K users, 100K terms, ~50 rps)
 
-**What we want.** 10K Pixie employees use an internal photo-collection tool. The search box autocompletes hashtags, collection names, and colleague handles. Vocabulary is ~100K rows. Peak concurrent typers ~50, and each debounces at 200 ms on the client so we see ~50 rps on the server.
+**The requirement.** 10K Pixie employees use an internal photo-collection tool. The search box autocompletes hashtags, collection names, and colleague handles. Vocabulary is ~100K rows. Peak concurrent typers ~50, and each debounces at 200 ms on the client so we see ~50 rps on the server.
 
 **Simplest correct design.** A single Postgres table `suggestions(term TEXT PRIMARY KEY, popularity INT, safe BOOL)` with a b-tree index on `term`. Read path is one query:
 
@@ -157,7 +157,7 @@ flowchart LR
 
 **Why it works at this size.** The b-tree makes `LIKE 'prefix%'` a range scan bounded to a small slice; Postgres cache holds hot pages; server-side latency sits around 15–25 ms even for a warm scan. The vocabulary is small enough that popularity updates (nightly batch) cause no contention. One box, one truth, correct prefix semantics.
 
-**What breaks next.** When Pixie launches the search box on its consumer product, three problems arrive at once but only one is fatal:
+**The failures.** When Pixie launches the search box on its consumer product, three problems arrive at once but only one is fatal:
 
 1. **Hot prefix `a` matches 80K rows.** Postgres has to read every matching key (or at least sort them) before `LIMIT 10` can trim. On a 20K-rps read firehose, the CPU melts.
 2. **Ranking is stale and alphabetic.** `popularity` is a column value updated nightly; there is no behavior-based re-ranking, no CTR, no recency.
@@ -169,7 +169,7 @@ The hot prefix scan is the fatal one. The other two degrade the suggestions; thi
 
 ### 3.5.3 Phase 2: City (10M users, 1M terms, ~20K rps)
 
-**What we want.** 10M Pixie users hit the consumer search box; each search averages ~4 debounced keystrokes; peak ~20K rps on `suggest()`. Vocabulary is ~1M query strings, aggregated from 30 days of query logs. Server budget: <10 ms P99.
+**The requirement.** 10M Pixie users hit the consumer search box; each search averages ~4 debounced keystrokes; peak ~20K rps on `suggest()`. Vocabulary is ~1M query strings, aggregated from 30 days of query logs. Server budget: <10 ms P99.
 
 **Simplest correct design.** Split into an **offline build** and an **online read**:
 
@@ -202,7 +202,7 @@ flowchart LR
 
 **Why it works at this size.** Server-side latency drops to 2–4 ms P99 because the answer already exists at the prefix node. The hot prefix `a` costs a single CDN hit for the whole planet. Ranking by behavior is baked in — `reddit` precedes `redis` because the build weighed them by usage. The index is disposable: a corrupt node just re-pulls `v42` from S3. And the flywheel now closes — every logged keystroke feeds the next build.
 
-**What breaks next.** Three sharp things arrive together as the product globalizes:
+**The failures.** Three sharp things arrive together as the product globalizes:
 
 1. **The index is hours stale.** An election happens at 21:00; the current FST was built at 03:00. `el` still returns `elephant` first for another six hours.
 2. **Everyone sees the same top-K.** A developer typing `ja` gets `japan` not `javascript`. Personalization is impossible against a globally shared FST.
@@ -214,7 +214,7 @@ Each of the three is a real bug, and none of them is a reason to rebuild the FST
 
 ### 3.5.4 Phase 3: Country (100M users, 10M terms, ~200K rps)
 
-**What we want.** 100M active searchers, 10M-term vocab (query + trending topics), ~200K rps on `suggest()`. Deliver minutes-fresh trending, per-user relevance, typo tolerance, and offensive-term suppression — all inside the same ~5 ms server budget.
+**The requirement.** 100M active searchers, 10M-term vocab (query + trending topics), ~200K rps on `suggest()`. Deliver minutes-fresh trending, per-user relevance, typo tolerance, and offensive-term suppression, all inside the same ~5 ms server budget.
 
 **Simplest correct design.** Four overlays on the Phase-2 core, none of which touch the FST build itself:
 
@@ -261,7 +261,7 @@ flowchart LR
 
 **Why it works at this size.** The FST payload stays global-shared — one build serves everyone — while the *smart* parts (freshness, taste, forgiveness, safety) live as small overlays each of which respects the ~5 ms budget individually. Fail-open drops overlays one by one: no trending -> serve static ranks; no re-rank -> serve global candidates; no fuzzy -> serve exact prefixes only. The box always helps.
 
-**What breaks next.** Four failure modes surface once traffic goes global:
+**The failures.** Four failure modes surface once traffic goes global:
 
 1. **A single region owns trending.** A US spike leaks into EU rankings, and vice versa; a US outage takes trending offline everywhere.
 2. **Bots weaponize the trending path.** A coordinated fleet drives an offensive term into the top-K within minutes; the abuse detector wasn't tight enough because there was no rate-limit on climb.
@@ -274,7 +274,7 @@ Two of the four come from one global copy: trending is computed in a single regi
 
 ### 3.5.5 Phase 4: Planet (1B users, 100M terms, ~2M rps)
 
-**What we want.** 1B DAUs, ~100M-term vocab (query + entity autocomplete), ~2M rps aggregate `suggest()`. Sub-100 ms globally, all major languages, adversarial abuse defended, every ranking change evaluated before shipping to any user.
+**The requirement.** 1B DAUs, ~100M-term vocab (query + entity autocomplete), ~2M rps aggregate `suggest()`. Sub-100 ms globally, all major languages, adversarial abuse defended, every ranking change evaluated before shipping to any user.
 
 **Simplest correct design — nine engineered moves.** Each is a Phase-3 concept made regional or hardened; each links to the §-number that owns the formal treatment.
 
@@ -332,7 +332,7 @@ flowchart TB
 
 **Why it works at this size.** Each region is a self-contained failure domain: an outage in AP does not drop trending in EU. Each ranking change lands via canary + shadow eval, so a bad build is caught before it reaches even 1% of a region's users. The core kernel — "walk a prefix, return a precomputed top-K in single-digit ms" — is unchanged from Phase 2; only the *count* of copies and the *sophistication* of the overlays around it have grown.
 
-**Where the next break would come from (Phase 5 preview).** Cost. Replicating a 100M-term FST across four regions, N nodes per region, plus the memory for four overlays, eventually costs more than the "replicate everywhere" rule is worth. The next move would be prefix-range sharding within a region, for an entity vocabulary (Maps places, a product catalog) that crosses ~10 GB per shard. Reach for it only when the vocabulary forces it; §16.1 has the cost model and §9 explains why replication is the default.
+**The limit beyond Phase 4.** Cost. Replicating a 100M-term FST across four regions, N nodes per region, plus the memory for four overlays, eventually costs more than the "replicate everywhere" rule is worth. The next move would be prefix-range sharding within a region, for an entity vocabulary (Maps places, a product catalog) that crosses ~10 GB per shard. Reach for it only when the vocabulary forces it; §16.1 has the cost model and §9 explains why replication is the default.
 
 ---
 

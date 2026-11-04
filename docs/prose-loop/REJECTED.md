@@ -254,3 +254,6 @@ to the corpus, not yet a rule. The owner promotes one by writing it into
 | is the property | 4 | 2 | 2026-11-03 |
 | section is the | 3 | 1 | 2026-11-04 |
 | from section the | 3 | 1 | 2026-11-04 |
+| depends on the | 4 | 2 | 2026-11-04 |
+| the number of | 4 | 2 | 2026-11-04 |
+| of a larger | 3 | 1 | 2026-11-04 |

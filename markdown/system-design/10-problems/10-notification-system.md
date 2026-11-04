@@ -127,13 +127,13 @@ Two headline insights:
 
 ## 3.5 Progressive Walkthrough: From 10K Users to 1B Notifications/Day
 
-> The rest of this HLD presents the finished design. To build intuition, we first grow that design step by step using one running example. Each phase introduces one new constraint, shows what breaks in the previous solution, then evolves the architecture. Skim this section linearly; the deep dives later will then read as elaborations rather than new ideas.
+> The rest of this HLD presents the finished design. To build intuition, we first grow that design step by step using one running example. Each phase introduces one new constraint, and the design changes to meet it. The deep dives later build on these phases.
 
 We continue with **Pixie**, the photo-sharing product we used in the [object-storage](08-object-storage.md) and [distributed-rate-limiter](01-distributed-rate-limiter.md) HLDs. Pixie needs to tell users that someone liked their photo, that a friend joined, that a 2FA code is waiting, and that a marketing campaign is live. We grow the notification system through four phases — each one keeps everything that worked and only changes what the next constraint forces us to change.
 
 ### Phase summary
 
-| Phase | Scale | What we add | What we keep from the previous phase | What breaks next |
+| Phase | Scale | Added | Kept from the previous phase | Limit if you stop here |
 | --- | --- | --- | --- | --- |
 | **1 — Small Scale** | 10K users, push only, low volume | Inline `sendPush()` from the app server | — (greenfield) | The app blocks on the provider; one bad provider call stalls product code |
 | **2 — Medium Scale** | 1M users, multi-channel (push + email + SMS + in-app) | Durable ingest queue, worker pool, **per-channel adapters**, basic retry | Phase 1's single-channel send becomes one of four adapters | A marketing blast spams users; OTPs get stuck behind 50M "X liked your post" sends; failed retries double-send SMS |
@@ -144,7 +144,7 @@ We continue with **Pixie**, the photo-sharing product we used in the [object-sto
 
 ### Phase 1: Small Scale (10K users, one channel)
 
-**What we want.** Pixie has 10K beta users on iOS. When a user gets a like, ping their phone. That's it — no email, no SMS, no in-app inbox, no marketing campaigns.
+**The requirement.** Pixie has 10K beta users on iOS. When a user gets a like, ping their phone. That's it: no email, no SMS, no in-app inbox, no marketing campaigns.
 
 **Simplest correct solution.** The app server, after writing the `Like` row, calls a `sendPush(user, message)` helper that hits APNs synchronously. One process, one channel, one provider, no queue.
 
@@ -159,7 +159,7 @@ flowchart LR
 
 **Why this works at 10K users.** Daily volume is in the thousands — well within the API server's spare cycles. The product team ships fast, no infra to operate.
 
-**What breaks at the next scale step.**
+**The failures.**
 
 - A slow APNs response **blocks the API request** that triggered it — user's `Like` POST hangs for 2 seconds.
 - The instant Pixie ships Android, that synchronous call becomes "if iOS call APNs, else call FCM" — and now your product code branches on platform.
@@ -172,7 +172,7 @@ One channel and a trickle of volume are the only conditions under which the inli
 
 ### Phase 2: Medium Scale (1M users, multi-channel)
 
-**What we want.** Pixie now runs on iOS + Android + email + SMS. Producers — the Likes service, the Auth service (for OTPs), Marketing — all emit "notify user U about X" events. Volume is ~50M notifications/day, spiky around marketing pushes.
+**The requirement.** Pixie now runs on iOS + Android + email + SMS. Producers, whether the Likes service, the Auth service (for OTPs) or Marketing, all emit "notify user U about X" events. Volume is ~50M notifications/day, spiky around marketing pushes.
 
 **Simplest correct solution.** Producers fire-and-forget into a **durable queue**. A pool of **worker** processes pulls events and dispatches to one of four **channel adapters** — push (APNs+FCM), email (SES/SendGrid), SMS (Twilio), in-app (a feed write into B1). Each adapter owns its provider's protocol, retries on transient errors, and respects per-provider rate limits.
 
@@ -193,7 +193,7 @@ flowchart LR
   AI --> INBOX[("Per-user inbox (B1)")]
 ```
 
-**What changed vs Phase 1, and why.**
+**The changes from Phase 1.**
 
 - **Decoupling** — the producer no longer waits on a provider. The `Like` handler returns in milliseconds even when APNs is slow.
 - **Per-channel adapters** — adding email/SMS is a new adapter, not a branch inside product code. Failure isolation is automatic: a Twilio outage backs up the SMS adapter only.
@@ -201,7 +201,7 @@ flowchart LR
 
 **Why this works at 1M users.** ~50M notifications/day ÷ 86,400s ≈ 600/sec average. A modest worker pool handles it. The queue absorbs marketing-blast spikes.
 
-**What breaks at the next scale step.**
+**The failures.**
 
 - **Notification fatigue.** When a viral photo gets 10K likes, the photo's owner gets 10K push notifications. The user uninstalls.
 - **Bulk floods critical.** A marketing blast piles 5M emails into the queue. An OTP fired one second later sits behind all of them — login latency goes from 2 seconds to 10 minutes.
@@ -215,7 +215,7 @@ Phase 3 is where the pipeline starts making decisions about a send instead of on
 
 ### Phase 3: High Scale (100M users, billions of notifications/day)
 
-**What we want.** Pixie at 100M users, ~10B notifications/day, mix of marketing blasts, OTPs, social activity, fraud alerts. Quiet hours respected per timezone. No double-send on OTP. A viral event must not delay a login code.
+**The requirement.** Pixie at 100M users, ~10B notifications/day, mix of marketing blasts, OTPs, social activity, fraud alerts. Quiet hours respected per timezone. No double-send on OTP. A viral event must not delay a login code.
 
 **Simplest correct solution.** Layer four mechanisms onto the Phase 2 pipeline — none of them change the producer contract.
 
@@ -267,7 +267,7 @@ flowchart LR
 
 **Why this works at 100M users.** Critical SLO is protected by isolated capacity; bulk is allowed to back up. Idempotency turns at-least-once retries into a safe pattern. Eligibility-before-render means wasted work is capped. Token + suppression hygiene keeps provider reputation healthy and per-send cost down.
 
-**What breaks at the next scale step.**
+**The failures.**
 
 - **Single provider, single region.** Email provider degrades worldwide → email channel goes dark. SMS carrier hits a regional cap → OTPs to that region fail.
 - **Cross-region latency.** Eligibility reads from a single-region prefs DB; users in APAC see seconds of added latency on every send.
@@ -280,7 +280,7 @@ Every item in that list is the same limit: one of something where there needs to
 
 ### Phase 4: Hyperscale (1B users, multi-region, regulated)
 
-**What we want.** Pixie at 1B users across regions. No single provider failure can blank a channel. Critical-lane SLO is regional. Suppression and preferences are honored everywhere, not just in the home region.
+**The requirement.** Pixie at 1B users across regions. No single provider failure can blank a channel. Critical-lane SLO is regional. Suppression and preferences are honored everywhere, not just in the home region.
 
 **Simplest correct solution.** Run the Phase 3 pipeline **once per region**, with three additions:
 
@@ -318,7 +318,7 @@ flowchart LR
   PIPEAP --> LEDG
 ```
 
-**What changed vs Phase 3, and why.**
+**The changes from Phase 3.**
 
 - **Provider hedging is per-adapter, not global.** Each channel adapter has a primary and at least one secondary; a circuit breaker trips on health-check failure and routes new sends to the secondary. The idempotency key is provider-independent — failover during retry cannot double-send.
 - **Critical lane has dedicated regional capacity.** OTPs do not share workers with marketing; bulk can be sheddable while critical stays flat.
