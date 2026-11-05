@@ -4,7 +4,7 @@
 
 You could solve this by hand. Visit your bank in person, take a copy of their public key, store it, and compare it on every future connection. That genuinely works, and it is roughly what SSH does the first time you connect to a host. It does not scale to a browser that has to trust hundreds of millions of sites it has never visited, run by people it will never meet.
 
-A **certificate** is the answer the web settled on, and the idea fits in one sentence: *somebody you already trust signs a statement that a particular public key belongs to a particular name*. Everything in this note is what that sentence costs to make real, starting with where a certificate actually gets used.
+A **certificate** is the answer the web settled on, and the idea fits in one sentence: *somebody you already trust signs a statement that a particular public key belongs to a particular name*. That sentence is expensive to make real, and the cost starts with where a certificate actually gets used.
 
 ## 1. The TLS handshake
 
@@ -347,7 +347,7 @@ root.crt          subject = CN = Example Root CA R1
 
 That is the chain, and it is a linked list. Each certificate's `issuer` is the next certificate's `subject`, until you reach a root whose subject equals its own issuer.
 
-What the server actually serves is the leaf plus the intermediate, concatenated, leaf first, and never the root:
+The server actually serves the leaf plus the intermediate, concatenated, leaf first, and never the root:
 
 ```bash
 cat leaf.crt intermediate.crt > fullchain.crt

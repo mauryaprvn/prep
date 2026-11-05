@@ -2,7 +2,7 @@
 
 Your application can log a user in and keep them logged in. That holds right up until an enterprise customer explains that their four thousand employees will not be creating passwords in your system, and that when somebody leaves the company, that person must lose access to your application in minutes, without anyone phoning your support desk.
 
-What they are asking for is **federation**: your application trusts a login that somebody else's system performed. You stop being the place identity lives and become a consumer of it.
+They are asking for **federation**: your application trusts a login that somebody else's system performed. You stop being the place identity lives and become a consumer of it.
 
 Three protocols do this, they get confused with each other constantly, and they do not answer the same question. SAML and OIDC answer *who is this person*. OAuth answers *what may this application do on their behalf*. Mixing those two up is the single most common design error in this area, and it has a name, which section 4 gets to.
 
@@ -26,7 +26,7 @@ Both protocols mint the same kind of thing, a signed login result from a configu
 | Also mints |, | Access token (JWT or opaque), refresh token |
 | What the app does with it | Validate, then create a local session | Validate, then create a local session |
 
-The last row is identical. The artifact is consumed once, at login, and thrown away. What survives is the application's own session.
+The last row is identical. The artifact is consumed once, at login, and thrown away. The application's own session survives.
 
 Before federation, every application owned its own login:
 
@@ -101,9 +101,9 @@ printly.com:  "Enter your Google email and password"
 
 Hand over the password and Printly has your whole Google account, not your photos. You cannot narrow it. You cannot take it back without changing a password you use everywhere else. Your MFA is bypassed. And a company that prints photographs is now storing Google passwords.
 
-What you want is a key cut for one drawer: it opens photos and nothing else, it expires, you can take it back on its own, and it was never your password.
+You want a credential that reaches photos and nothing else, that expires, that you can withdraw on its own, and that was never your password.
 
-OAuth cuts that key. To do it, the spec splits what people casually call "the app and the service" into **four separate roles**, and keeping them apart is most of understanding OAuth:
+OAuth issues exactly that credential. To do it, the spec splits what people casually call "the app and the service" into **four separate roles**:
 
 | Role | In this story | Its job |
 | --- | --- | --- |
@@ -436,7 +436,7 @@ Once those gates pass, the application maps the verified identity to a local acc
 
 That mapping is more subtle than it looks. The combination `(issuer, subject)` is the **stable federated identity key**. The subject identifier `sub` is stable *within* one issuer, the same human always gets the same `sub` from the same IdP. Across issuers, the same human will get *different* `sub` values. So `(iss, sub)` together is the right unique key for a federated identity.
 
-What is **not** a safe primary key is the user's email address. Two reasons:
+The user's email address is **not** a safe primary key, for two reasons:
 
 - **Same email, different issuers.** The same email string can appear in multiple IdPs. Just because `alice@example.com` shows up from `google.com` and from `okta.com` does not mean those are necessarily the same Alice with the same organizational authority. The trust meaning is different.
 - **Email ownership changes.** Domains change hands; employees leave and rejoin; corporate mail rules change. An email is an *attribute*, often a useful one, but it is not the foundation of identity.

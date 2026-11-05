@@ -124,7 +124,7 @@ If one service signs several kinds of URL, give it one role per kind rather than
 
 You can narrow further at signing time with a session policy on `sts:AssumeRole`, which intersects with the role's policy for that session. This is worth the extra call when the object key comes from user input and you want the signing principal itself bounded to that one key, so that a bug in your key construction cannot produce a URL for someone else's object.
 
-The signer's permissions cannot shrink the signature's reach below one operation on one key. That part is fixed by what you signed, which is also what makes the next section's limit unavoidable.
+The signer's permissions cannot shrink the signature's reach below one operation on one key. That part is fixed by what you signed, and that is why the limit in section 7 is unavoidable.
 
 ## 7. Expiry, and the clock that actually ends the window
 

@@ -55,7 +55,7 @@ at 50 ms each -> 1,200 CPU-seconds per second, about 1,200 cores
 
 <details><summary>The user changes their password on their laptop. What happens to their phone, under this design?</summary>The phone's next request fails, because it is sending the old password. That is the correct outcome and it arrives for the wrong reason: the design has no concept of ending a login, so it ends every login as a side effect of the credential changing. Section 11 keeps the behaviour, "every session that predates a password change is dead", and makes it a deliberate rule rather than an accident.</details>
 
-Both problems come from the same thing: the credential is being re-proved instead of remembered. What you want is to end one login without touching the password, and to make the per-request check cheap. Remembering the login gives you both.
+Both problems come from the same thing: the credential is being re-proved instead of remembered. You need to end one login without touching the password, and to make the per-request check cheap. Remembering the login gives you both.
 
 ## 2. A random handle to a server-side record
 
@@ -118,7 +118,7 @@ The per-request work:
 6. push idle expiry forward if policy says to
 ```
 
-What a present cookie proves is narrow, and the four things it does not prove each drive a later section:
+The cookie's proof is narrow, and the four things it does not prove each drive a later section:
 
 | It does not prove | Because | Addressed in |
 | --- | --- | --- |
@@ -370,9 +370,9 @@ writing only when idle_expires_at is more than 60 s stale
 
 Redis handles 24,000 small reads per second on one node without difficulty, and a relational database with a connection pool per application instance often does not. [Redis Internals](../04-storage/04-redis-internals.md) covers why, and the TTL-as-expiry behaviour that makes Redis the common answer here.
 
-### What happens when it is gone
+### When the session store is unreachable
 
-Authentication **fails closed**: a request whose session cannot be verified is treated as unauthenticated. That is a hard answer, because it means a Redis outage is a signed-in-traffic outage. The alternative, accepting requests as authenticated when you cannot verify them, has unbounded blast radius and no recovery, and it is what code without an `else` branch does by accident.
+Authentication **fails closed**: a request whose session cannot be verified is treated as unauthenticated. That is a hard answer, because it means a Redis outage is a signed-in-traffic outage. The alternative, accepting requests as authenticated when you cannot verify them, has unbounded blast radius and no recovery, and code without an `else` branch arrives there by accident.
 
 Non-security personalization may degrade instead: generic recommendations rather than personalized ones, a deferred "recent activity" panel. The line is authority versus experience.
 
@@ -460,7 +460,7 @@ Signal: after logout, a back-button navigation or a second tab is still authenti
 
 Signal: 401s across every authenticated endpoint, Redis errors in the logs, the marketing pages unaffected.
 
-<details><summary>Cause and fix</summary>The session store is unreachable and authentication is failing closed, which is the designed behaviour from section 9. The incident response is to restore the store, not to add a bypass. What belongs in the design beforehand is the user-facing message, a status banner rather than a login loop, and a decision about which non-security features degrade to a generic experience rather than failing with the session lookup.</details>
+<details><summary>Cause and fix</summary>The session store is unreachable and authentication is failing closed, which is the designed behaviour from section 9. The incident response is to restore the store, not to add a bypass. The design settles beforehand on the user-facing message, a status banner rather than a login loop, and on which non-security features degrade to a generic experience rather than failing with the session lookup.</details>
 
 ### A disabled employee keeps working for a minute
 

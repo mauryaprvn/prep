@@ -230,9 +230,9 @@ Cryptography questions in a system design interview check the boundaries rather 
 
 The distinctions to state cleanly:
 
-- **What a signature proves versus what a certificate proves.** A signature proves control of a private key. A certificate is someone's assertion that the key belongs to a named party. Candidates who blur these end up proposing systems that trust any key presented to them.
+- **A signature versus a certificate.** A signature proves control of a private key. A certificate is someone's assertion that the key belongs to a named party. Candidates who blur these end up proposing systems that trust any key presented to them.
 - **Why asymmetric for identity across a fleet.** Verifiers shouldn't be able to mint. If you propose HMAC-signed tokens, expect "what happens when one of your forty services is compromised?"
-- **What forward secrecy is and why stealing the server key doesn't decrypt yesterday.**
+- **Forward secrecy, and why stealing the server key does not decrypt yesterday's traffic.**
 - **Why you use both symmetric and asymmetric**, and which does what.
 - **That a hash is not authentication.** "We'll hash it so it can't be tampered with" is a red flag; hashing without a secret or a signature stops nothing.
 

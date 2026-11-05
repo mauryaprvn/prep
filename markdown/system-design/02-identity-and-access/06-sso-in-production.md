@@ -195,7 +195,7 @@ This is the federation analogue of the earlier rule that "name matching is the p
 
 Federation is, at heart, the same trust shape as everything else in this document: a narrow cryptographic proof (the signature on an assertion or ID token), wrapped in a trust binding (configured issuer-to-tenant relationships, audience and recipient checks), tied to a policy decision (the application creates and authorizes a local session). The protocols differ, SAML in XML for legacy enterprise, OIDC in JSON for modern web, but the architecture is one architecture.
 
-What remains is putting all of these pieces together: concrete end-to-end flows, choosing the right credential shape for a given problem, planning explicit failure modes, treating observability as part of the security boundary, and naming the final invariants that should hold across every IAM design.
+Every piece of that shape has been built separately. No section so far has shown the handoffs between them inside a single working request, and the handoffs are where the layers get confused for each other.
 
 
 ## 5. End-to-end: browser web app with federated login
@@ -228,7 +228,7 @@ A typical secure web app, fully wired up:
     IdP-side logout.
 ```
 
-What each layer is doing, and what it is not doing:
+The division of labour across those ten steps:
 
 | Layer | Doing | NOT doing |
 | --- | --- | --- |
@@ -401,7 +401,7 @@ The recurring pattern is that **simplicity has security value**. A boring, well-
 
 ## 10. Failure mode matrix
 
-Every component in the identity stack eventually fails. The interesting question isn't *if*, it's *what happens when it does*, and whether that behavior is *explicit* in the design or accidental.
+Every component in the identity stack eventually fails. The design decides what happens when one does, either explicitly or by accident.
 
 Two failure modes worth naming carefully:
 
@@ -501,7 +501,7 @@ If a design can give clean answers to those eight rows, it's probably solid. If 
 
 ## 13. Interview framing
 
-If you find yourself explaining this stack in an interview, or to a new teammate, or to a security reviewer, don't start by listing technologies. Start with *trust*. Names of protocols are easy to look up. Reasoning about trust is what the stack is really *for*.
+If you find yourself explaining this stack in an interview, or to a new teammate, or to a security reviewer, don't start by listing technologies. Start with *trust*. Names of protocols are easy to look up. The trust relationships decide whether the design holds.
 
 One compact way to explain it:
 

@@ -102,7 +102,7 @@ The **pepper** is a single server-side key held in a KMS or an HSM, outside the 
 
 Bcrypt and argon2 are built for secrets a human chose. Those have maybe 20 to 40 bits of real entropy, so the only defence is making each guess expensive. This secret came from a CSPRNG with 128 bits or more, and section 1 already showed that guessing it is not a threat anyone can mount. Slowness gains you nothing against an attack nobody is running, and it costs tens of milliseconds on every authenticated request.
 
-What is needed instead is that one stolen database be worth nothing on its own, and a pepper held outside the database gives exactly that, for about a microsecond of HMAC:
+Instead, one stolen database has to be worth nothing on its own, and a pepper held outside the database gives exactly that, for about a microsecond of HMAC:
 
 ```text
 argon2id, moderate parameters   ~50 ms per verification
@@ -190,11 +190,11 @@ After a key is accepted, record `last_used_at`, `last_used_region` and a hash of
 
 ## 4. Per-key policy
 
-The gates establish that a key is genuine. What it may then do is a separate question, and answering it per key rather than per partner is what turns a leak into a bounded event.
+The gates establish that a key is genuine. Its permissions are a separate question, and settling them per key rather than per partner bounds what one leak reaches.
 
 ![Each policy dimension narrows what one leaked key can reach](assets/api-keys-and-request-signing/05-per-key-policy.svg)
 
-`principal` and `key_id` are different things, and conflating them is what makes a key a shadow password for the whole account. The principal is the `invoice-sync` service account. The key is one set of credentials issued to it, and its policy may be strictly narrower: the principal is allowed to read users in some workflow, and this key is not.
+`principal` and `key_id` are different things, and conflating them turns a key into a shadow password for the whole account. The principal is the `invoice-sync` service account. The key is one set of credentials issued to it, and its policy may be strictly narrower: the principal is allowed to read users in some workflow, and this key is not.
 
 ```text
 key_id:        ak_live_7M4P2Q9K
@@ -470,11 +470,11 @@ Everything else is unchanged. The canonical request is the same, the timestamp w
 
 The third row is the reason to do it, and it is the same argument as the hash-versus-signature table in [Public-Key Cryptography](01-public-key-cryptography.md) section 4. With a shared secret, every system that can check a caller can also impersonate one, so the blast radius of a server compromise is every partner that server verifies. With a signature, your database holds public keys, which need no protection at rest, no key-encryption scheme, and no care about where replicas live.
 
-What it costs: the customer has to generate and store a private key correctly, which in practice means shipping them a library rather than instructions. Onboarding gains a "paste your public key" step and rotation gains a "register the new one, then disable the old one" step. You pick a signature suite, ECDSA, Ed25519 or RSA, and plan for moving off it.
+The cost falls on the customer, who has to generate and store a private key correctly, which in practice means shipping them a library rather than instructions. Onboarding gains a "paste your public key" step and rotation gains a "register the new one, then disable the old one" step. You pick a signature suite, ECDSA, Ed25519 or RSA, and plan for moving off it.
 
-The same construction appears across the stack under other names, which is why it is worth recognizing:
+The same construction appears across the stack under other names:
 
-| Where | What it is |
+| Where | The mechanism |
 | --- | --- |
 | mTLS client certificates | this signature, built into the TLS handshake, covered in [Public-Key Cryptography](01-public-key-cryptography.md) section 8 |
 | `private_key_jwt` client authentication | this signature over a small JWT, in [OAuth, OIDC, and SAML](05-oauth-oidc-and-saml.md) |

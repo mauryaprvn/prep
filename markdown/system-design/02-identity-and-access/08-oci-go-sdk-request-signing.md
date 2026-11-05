@@ -156,7 +156,7 @@ That matters because an empty JSON-ish `POST` is still a body-bearing method for
 
 ## Variants
 
-Normal user API key auth and refreshable principals share the same signer shape. What changes is the `KeyProvider`.
+Normal user API key auth and refreshable principals share the same signer shape. Only the `KeyProvider` changes.
 
 | Auth style | What changes |
 |---|---|
@@ -352,7 +352,7 @@ Resource principal auth is short-lived and platform-issued:
 resource identity + dynamic group policy + temporary token + temporary/session private key
 ```
 
-Both reuse the same request-signing machinery so every service endpoint can verify a uniform `Authorization: Signature ...` header. What changes is the verifier's lookup path:
+Both reuse the same request-signing machinery so every service endpoint can verify a uniform `Authorization: Signature ...` header, and they differ only in the verifier's lookup path:
 
 | `keyId` shape | Verifier lookup |
 |---|---|

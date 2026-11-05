@@ -80,12 +80,12 @@ signing_input = base64url(header) + "." + base64url(payload)
 signature     = sign(private key, signing_input)
 ```
 
-Signing the encoded segments rather than the decoded JSON is what makes verification reproducible. Two JSON serializers disagree about key order and whitespace, so a verifier that re-encoded the claims before checking would compute different bytes from the ones the issuer signed. The segments arrive as bytes and are verified as bytes, and the signature sits outside the signing input, which is why it is the third segment rather than a field in the header.
+Signing the encoded segments rather than the decoded JSON keeps verification reproducible. Two JSON serializers disagree about key order and whitespace, so a verifier that re-encoded the claims before checking would compute different bytes from the ones the issuer signed. The segments arrive as bytes and are verified as bytes, and the signature sits outside the signing input, which is why it is the third segment rather than a field in the header.
 
 > [!WARNING]
 > base64url is encoding, not encryption. Anyone holding the token decodes the middle segment with one shell command and reads every claim in it. The signature protects integrity, not confidentiality.
 
-Readability costs you nothing in integrity, because editing either segment breaks the signature. What it rules out is putting anything in the payload the holder should not read, and the holder includes whoever stole the token.
+Readability costs you nothing in integrity, because editing either segment breaks the signature. It does rule out putting anything in the payload the holder should not read, and the holder includes whoever stole the token.
 
 <details><summary>A team adds an internal risk score, 0 to 100, as a claim so that downstream services can act on it without a lookup. What did they just publish?</summary>The risk score, to the user and to anyone who steals the token. A user who sees their score change after an action learns what the system measures, which is enough to tune behaviour against it. Keep the claim set to what the verifier must act on and what the subject may see; anything else goes behind a `sub` or a `jti` that the service resolves out of band, which applies section 1's lookup to a single field instead of the whole credential.</details>
 
