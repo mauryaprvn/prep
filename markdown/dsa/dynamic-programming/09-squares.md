@@ -14,7 +14,7 @@ The key step is anchoring the square at its **bottom-right corner**. It turns a 
 
 ---
 
-## The invariant — why three neighbours, why `min`
+## The invariant: why three neighbours, why `min`
 
 A cell that is `0` can be the corner of no square, so `dp[i][j] = 0`. The interesting case is a `1`: how large a square can end here?
 
@@ -43,7 +43,7 @@ Why `min` and not `max`? Because the new square has to fit inside *all three* di
 
 The state and recurrence are the invariant above. The answer is not a single `dp` cell — the best square can end anywhere — so we track the **maximum side seen** and square it at the end.
 
-### Step 1 — Recursion
+### Step 1: Recursion
 
 `f(i, j)` = side of the largest all-ones square ending at `(i, j)`. The corner cell drives everything; cells off the grid contribute `0`.
 
@@ -72,7 +72,7 @@ func maximalSquareRec(matrix [][]byte) int {
 
 Exponential: each `f(i, j)` fans out into three calls that overlap heavily (the diagonal neighbour of one cell is the up-neighbour of another).
 
-### Step 2 — Memoization
+### Step 2: Memoization
 
 Cache on the pair `(i, j)`. `O(m·n)` states, `O(1)` work each → `O(m·n)`.
 
@@ -110,7 +110,7 @@ func maximalSquareMemo(matrix [][]byte) int {
 }
 ```
 
-### Step 3 — Tabulation (translate the memo)
+### Step 3: Tabulation (translate the memo)
 
 `dp[i][j]` reads `dp[i-1][j]`, `dp[i][j-1]`, `dp[i-1][j-1]` — all **above or to the left**, so a plain row-major scan has every dependency ready. The index inversion is the usual one: recursion expands corners *down* to the edges, tabulation fills *up* from the top row and left column. The first row and column are their own base case (a square there can only be `1×1`).
 
@@ -145,7 +145,7 @@ func maximalSquare(matrix [][]byte) int {
 
 `O(m·n)` time, `O(m·n)` space.
 
-### Step 4 — Space optimization
+### Step 4: Space optimization
 
 Every cell reads only the **previous row** and **the current row to the left**. The catch versus an ordinary grid: we also need `dp[i-1][j-1]`, the *old* value of the cell we are about to overwrite. Keep it in a single `prev` scalar before clobbering, and one row suffices.
 
@@ -233,7 +233,7 @@ This max-vs-sum pairing is the same axis you saw in counting grids (number of pa
 
 ---
 
-## Recall card — DP on squares
+## Recall card: DP on squares
 
 ```text
 INVARIANT  dp[i][j] = side of the largest all-ones square whose
@@ -271,7 +271,7 @@ That closes the **core** dynamic-programming series. The arc, in one line each:
 
 Every note used the same four steps; only *the state* changed shape. Once you can answer "what is the state, and what are the choices?" quickly, the rest follows.
 
-## Going further — advanced state shapes
+## Going further: advanced state shapes
 
 Three more notes push the *shape of the state* past a plain index, while keeping the identical pipeline:
 

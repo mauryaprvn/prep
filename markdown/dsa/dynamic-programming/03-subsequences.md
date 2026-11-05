@@ -42,7 +42,7 @@ f(i, 0) = true                  (empty subset reaches 0)
 f(0, t) = (nums[0] == t) for t > 0
 ```
 
-### Step 1 — Recursion
+### Step 1: Recursion
 
 ```go
 func subsetSum(nums []int, target int) bool {
@@ -74,7 +74,7 @@ func subsetSum(nums []int, target int) bool {
 
 The recursion branches twice per item → `O(2^n)`. But the state `(i, t)` has only `n × (target+1)` distinct values, so most calls repeat.
 
-### Step 2 — Memoization
+### Step 2: Memoization
 
 Cache on the pair `(i, t)`. (Booleans need a three-way cell — unknown / false / true.)
 
@@ -120,7 +120,7 @@ func subsetSum(nums []int, target int) bool {
 
 `O(n·target)` time and space (+ stack).
 
-### Step 3 — Tabulation
+### Step 3: Tabulation
 
 The table is **items × capacity**. Each cell reads the row above twice — the same column (skip) and the column shifted left by the item's value (take):
 
@@ -155,7 +155,7 @@ func subsetSum(nums []int, target int) bool {
 }
 ```
 
-### Step 4 — Space optimization
+### Step 4: Space optimization
 
 A row only needs the **previous row**, so keep two rows (`prev`, `cur`) — `O(target)` space.
 
@@ -227,7 +227,7 @@ f(i, w) = max( f(i-1, w),                       // skip
 base: f(0, w) = value[0] if weight[0] <= w, else 0
 ```
 
-### Step 1 — Recursion
+### Step 1: Recursion
 
 ```go
 func knapsack(weight, value []int, W int) int {
@@ -252,7 +252,7 @@ func knapsack(weight, value []int, W int) int {
 
 Two branches per item → `O(2^n)`, but the state `(i, w)` has only `n × (W+1)` distinct values.
 
-### Step 2 — Memoization
+### Step 2: Memoization
 
 Cache on the pair `(i, w)`:
 
@@ -291,7 +291,7 @@ func knapsack(weight, value []int, W int) int {
 
 `O(n·W)` time and space (+ stack).
 
-### Step 3 — Tabulation (translate the memo)
+### Step 3: Tabulation (translate the memo)
 
 Same theme as every note: **translate the memoised recursion into a table.** The only twist for a `(item, capacity)` state is that the **item index flips** while the **capacity becomes an extra inner loop** that is *not* flipped:
 
@@ -330,7 +330,7 @@ func knapsack(weight, value []int, W int) int {
 
 The only new wrinkle versus 1-D tabulation is that the recursion's **second argument becomes a second loop** — the capacity parameter is swept `0 → W` inside the item loop. Everything else is the same: copy base cases, invert the index, copy the recurrence.
 
-### Step 4 — Space optimization (and why the direction matters)
+### Step 4: Space optimization (and why the direction matters)
 
 Collapse to a single array. For **0/1** you must iterate capacity **high → low**, so that `dp[w-weight[i]]` still holds the **previous item's** value when you read it. Going low → high would let the same item be picked twice.
 
@@ -370,7 +370,7 @@ f(i, a) = min( f(i-1, a),               // skip this coin entirely
 base: f(0, a) = a/coin[0] if a % coin[0] == 0, else INF
 ```
 
-### Step 1 — Recursion
+### Step 1: Recursion
 
 ```go
 func coinChange(coins []int, amount int) int {
@@ -399,7 +399,7 @@ func coinChange(coins []int, amount int) int {
 
 The self-reference `f(i, a-coins[i])` — recursing on `i`, **not** `i-1` — is exactly what makes a coin reusable. (Memoization is the same `dp[i][a]` cache pattern as before.)
 
-### Step 2 — Tabulation
+### Step 2: Tabulation
 
 Apply the transformation: declare `dp[n][amount+1]`, copy the `i == 0` base row, invert `i` to run upward, and copy the recurrence.
 
@@ -436,7 +436,7 @@ func coinChange(coins []int, amount int) int {
 
 `take` reads `dp[i][a-coins[i]]` — the **same row** `i`. Because `a-coins[i] < a` and the row fills left to right, that cell already accounts for using coin `i`, so the coin can be reused. This is why the single-array version must sweep amount **low → high**.
 
-### Step 3 — Space optimization
+### Step 3: Space optimization
 
 Skip reads the row above and take reads the current row, so a single array suffices — iterate amount **low → high** (the opposite of 0/1):
 
@@ -493,7 +493,7 @@ func change(amount int, coins []int) int {
 
 ---
 
-## Recall card — subsequences / knapsack
+## Recall card: subsequences / knapsack
 
 ```text
 STATE       (index, capacity)   ·   move: take or skip

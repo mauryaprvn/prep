@@ -35,7 +35,7 @@ f(0, 0) = 1            (one way to stand on the start)
 f(i, j) = 0  if i < 0 or j < 0   (off the grid)
 ```
 
-### Step 1 — Recursion
+### Step 1: Recursion
 
 ```go
 func uniquePaths(m, n int) int {
@@ -55,7 +55,7 @@ func uniquePaths(m, n int) int {
 
 Exponential, and the overlap is even worse than 1-D: most cells are reachable many ways, so `f(i, j)` is recomputed for nearly every cell on every path.
 
-### Step 2 — Memoization
+### Step 2: Memoization
 
 Cache on the **pair** `(i, j)` — a 2-D table.
 
@@ -88,7 +88,7 @@ func uniquePaths(m, n int) int {
 
 `O(m·n)` time, `O(m·n)` table + `O(m+n)` stack.
 
-### Step 3 — Tabulation (translate the memo)
+### Step 3: Tabulation (translate the memo)
 
 Same theme: **translate the memoised recursion into a table** by flipping the index — except a 2-D state has two indices to flip. Recursion dived from `(m-1, n-1)` toward `(0,0)`; tabulation fills from `(0,0)` outward, so **both** `i` and `j` run upward.
 
@@ -124,7 +124,7 @@ Filled out, the grid is Pascal's triangle on its side — every interior cell is
 
 ![Unique Paths grid filled with counts](assets/grids/unique-paths-fill.svg)
 
-### Step 4 — Space optimization (collapse to one row)
+### Step 4: Space optimization (collapse to one row)
 
 `dp[i][j]` reads only **row `i-1`** (the cell above) and the current row's left neighbour. So the entire `m × n` table collapses to a **single array of length `n`**, overwritten left to right.
 
@@ -316,7 +316,7 @@ The number of directions only changes how many terms enter the `min`. The new id
 
 ---
 
-## Recall card — grid DP
+## Recall card: grid DP
 
 ```text
 CORE MOVE   f(i,j) from (i-1,j) [above] and (i,j-1) [left]

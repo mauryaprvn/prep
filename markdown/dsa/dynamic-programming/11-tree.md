@@ -19,7 +19,7 @@ type TreeNode struct {
 
 ---
 
-## Problem 1: House Robber III — two states per node
+## Problem 1: House Robber III (two states per node)
 
 > **Problem.** A binary tree of house values; you cannot rob two **directly connected** houses. Maximize the loot. ([LeetCode 337](https://leetcode.com/problems/house-robber-iii/).)
 > **Example.** `root = [3, 2, 3, null, 3, null, 1]` → `7` — rob the root `3` plus the two leaf `3` and `1` (`3 + 3 + 1`).
@@ -61,7 +61,7 @@ func rob(root *TreeNode) int {
 
 ---
 
-## Problem 2: Binary Tree Maximum Path Sum — the "bend" trick
+## Problem 2: Binary Tree Maximum Path Sum (the bend at a node)
 
 > **Problem.** Find the maximum sum of any path; a path is any node-to-node route and need **not** pass through the root. ([LeetCode 124](https://leetcode.com/problems/binary-tree-maximum-path-sum/).)
 > **Example.** `root = [-10, 9, 20, null, null, 15, 7]` → `42` — the path `15 → 20 → 7`.
@@ -114,7 +114,7 @@ func diameterOfBinaryTree(root *TreeNode) int {
 
 ---
 
-## Problem 3: Rerooting — an answer for *every* node
+## Problem 3: Rerooting (an answer for *every* node)
 
 Everything so far fixed the root and computed one answer. The next step is **rerooting** (also called the *up-and-down* / two-pass technique): compute, for **every** node, the answer as if *it* were the root — in `O(n)` total rather than `O(n²)` re-runs.
 
@@ -331,7 +331,7 @@ The only new tree-specific move is **rerooting**, which has no linear analogue b
 
 ---
 
-## Recall card — tree DP
+## Recall card: tree DP
 
 ```text
 SHAPE      state lives on nodes ; a post-order DFS IS the tabulation

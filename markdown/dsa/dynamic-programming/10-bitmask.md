@@ -88,7 +88,7 @@ Every pattern below answers the same five questions before showing code:
 
 ---
 
-## Pattern 0 — Plain subset enumeration
+## Pattern 0: Plain subset enumeration
 
 > **Problem.** (the classic 0/1 knapsack, shrunk small) `n` items with `values` and `weights`, and a capacity `W`. Pick any subset whose total weight stays `≤ W`, maximizing total value.
 > **Example.** `values = [60, 100, 120]`, `weights = [10, 20, 30]`, `W = 50` → `220` — items `{1, 2}`, weight `20 + 30 = 50`.
@@ -123,7 +123,7 @@ func bestSubset(values, weights []int, capacity int) int {
 
 ---
 
-## Pattern 1 — Assignment / permutation DP
+## Pattern 1: Assignment / permutation DP
 
 > **Problem.** ([Minimum XOR Sum of Two Arrays — LeetCode 1879](https://leetcode.com/problems/minimum-xor-sum-of-two-arrays/)) Two arrays `nums1` and `nums2` of length `n ≤ 14`. Rearrange `nums2` however you like, then pay `nums1[i] ^ nums2[i]` at every position. Minimize the total.
 > **Example.** `nums1 = [1,0,3]`, `nums2 = [5,3,4]` → `8`, via `nums2 = [5,4,3]`: `(1^5) + (0^4) + (3^3) = 4 + 4 + 0`.
@@ -224,7 +224,7 @@ You compute only **one** of them; `g` was needed only to prove that merging is v
 
 Same eight states as the forward tree, arrows reversed: `dp[111]` tries each of its three elements as position 2's element and repeats the question one position earlier, until `dp[0] = 0`. A node with two parents (`dp[100]`, needed by both `dp[110]` and `dp[101]`) is two orders reaching the same state — computed once, reused.
 
-### Step 1 — Recursion
+### Step 1: Recursion
 
 ```go
 func minimumXORSum(nums1, nums2 []int) int {
@@ -250,7 +250,7 @@ func minimumXORSum(nums1, nums2 []int) int {
 
 Still exponential as written — each shared node recomputes its whole subtree, once per larger set containing it.
 
-### Step 2 — Memoization
+### Step 2: Memoization
 
 Cache on `mask`: `2ⁿ` states, `O(n)` work each → `O(2ⁿ · n)`.
 
@@ -284,7 +284,7 @@ func minimumXORSum(nums1, nums2 []int) int {
 }
 ```
 
-### Step 3 — Tabulation
+### Step 3: Tabulation
 
 The bitmask version of the **index inversion**: `dp[mask]` only ever reads `dp[mask ^ (1<<j)]` — one bit fewer, hence a **strictly smaller integer**. Fill the table in plain increasing integer order and every dependency is already done. The fill order is the integer value of the mask itself:
 
@@ -317,7 +317,7 @@ func minimumXORSum(nums1, nums2 []int) int {
 
 ---
 
-## Pattern 2 — Cover a target mask
+## Pattern 2: Cover a target mask
 
 > **Problem.** ([Smallest Sufficient Team — LeetCode 1125](https://leetcode.com/problems/smallest-sufficient-team/)) Given `req_skills` (at most 16) and `people` (at most 60), each person knowing some skills, return any smallest team — as people indices — that together covers every required skill. An answer always exists.
 > **Example.** `req_skills = ["java","nodejs","reactjs"]`, `people = [["java"],["nodejs"],["nodejs","reactjs"]]` → `[0, 2]`.
@@ -399,7 +399,7 @@ The full run on the example, states laid out by how many skills they cover — `
 
 ---
 
-## Pattern 3 — Mask + endpoint
+## Pattern 3: Mask + endpoint
 
 > **Problem.** (Travelling Salesman) `n` cities, full distance matrix `dist`. Start at city `0`, visit every city exactly once, return to `0`, minimizing total distance. (The same shape solves [Shortest Path Visiting All Nodes — LeetCode 847](https://leetcode.com/problems/shortest-path-visiting-all-nodes/) and [Find the Shortest Superstring — LeetCode 943](https://leetcode.com/problems/find-the-shortest-superstring/).)
 > **Example.** `dist = [[0,10,15,20],[10,0,35,25],[15,35,0,30],[20,25,30,0]]` → `80` — the tour `0 → 1 → 3 → 2 → 0`.
@@ -467,7 +467,7 @@ func tsp(dist [][]int) int {
 
 ---
 
-## Pattern 4 — Submask partition
+## Pattern 4: Submask partition
 
 > **Problem.** ([Partition to K Equal Sum Subsets — LeetCode 698](https://leetcode.com/problems/partition-to-k-equal-sum-subsets/)) Given `nums` (`n ≤ 16`) and `k`, decide whether the array can be split into `k` non-empty subsets whose sums are all equal.
 > **Example.** `nums = [4, 3, 2, 3, 5, 2, 1]`, `k = 4` → `true` — four subsets of sum `5`: `{5}`, `{1,4}`, `{2,3}`, `{2,3}`.

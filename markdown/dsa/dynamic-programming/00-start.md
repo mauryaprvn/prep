@@ -87,7 +87,7 @@ f(i) = f(i-1) + f(i-2)
 
 If that recurrence looks familiar, it should: **Climbing Stairs is the Fibonacci sequence shifted by one.** Several interview problems turn out to be Fibonacci with a different base case or a third term.
 
-### Step 1 — Brute force (recursion)
+### Step 1: Brute force (recursion)
 
 Translate the recurrence literally. No cleverness yet.
 
@@ -114,7 +114,7 @@ Space  O(n)     (recursion stack depth)
 
 The fix: **those repeats are identical, so compute each one once.**
 
-### Step 2 — Memoization (top-down)
+### Step 2: Memoization (top-down)
 
 Add a `dp` array as a cache. Before computing `f(i)`, check whether we already did. The first visit fills the cell; every later visit returns instantly, which **prunes the entire repeated subtree** from the picture above.
 
@@ -150,7 +150,7 @@ Space  O(n) cache  +  O(n) recursion stack
 
 We pay for the cache *and* still carry the recursion stack. The next step removes the stack entirely.
 
-### Step 3 — Tabulation (bottom-up) — the index inversion
+### Step 3: Tabulation (bottom-up) and the index inversion
 
 Memoization works *top-down*: it asks for `f(n)`, which dives down to the base cases. Tabulation flips that — it **starts at the base cases and builds up to `n`** with a plain loop. Run the conversion checklist:
 
@@ -186,7 +186,7 @@ Space  O(n)   (no recursion stack — that is the win over memoization)
 
 This is the version most interviewers are happy to stop at. But notice something in the picture: when we compute `dp[i]`, we only ever look at `dp[i-1]` and `dp[i-2]`. Everything to the left of that is dead weight.
 
-### Step 4 — Space optimization
+### Step 4: Space optimization
 
 The transition reaches back a **fixed window of two**. So we never need the full array — just the last two values and one temporary.
 

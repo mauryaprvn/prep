@@ -50,7 +50,7 @@ f(i, j) = min over k in [i+1, j] of  f(i,k-1) + f(k,j) + p[i-1]·p[k-1]·p[j]
 
 It's the identical algorithm — each `k` here is just `(the k above) + 1`, so both scan the same set of splits and return the same answer. The only thing to keep consistent is the pairing: **left-ends-at-`k`** goes with `p[k]` and `k ∈ [i, j-1]`; **right-starts-at-`k`** goes with `p[k-1]` and `k ∈ [i+1, j]`. Mixing the boundary (`p[k]` vs `p[k-1]`) with the wrong loop bound is the usual off-by-one bug.
 
-### Step 1 — Recursion
+### Step 1: Recursion
 
 ```go
 func mcm(p []int) int {
@@ -70,7 +70,7 @@ func mcm(p []int) int {
 }
 ```
 
-### Step 2 — Memoization
+### Step 2: Memoization
 
 Cache on the interval `(i, j)`; it's an `O(n²)` table, each cell costing `O(n)` for the `k` scan → `O(n³)` overall.
 
@@ -103,7 +103,7 @@ func mcm(p []int) int {
 }
 ```
 
-### Step 3 — Tabulation (translate the memo)
+### Step 3: Tabulation (translate the memo)
 
 reverse the i and j flow ; i flow from n-1 to 1 .. j flow from 1 to n-1.. but since j >=i we can optimize it to j from i to n-1. Similar to how we did in LIS.
 
@@ -166,7 +166,7 @@ func mcm(p []int) int {
 
 `O(n³)` time, `O(n²)` space. Every interval partition problem below is this skeleton with a different join cost.
 
-### Two interval conventions — closed vs open (read this before Problems 2 and 3)
+### Two interval conventions: closed vs open (read this before Problems 2 and 3)
 
 The next two problems look like MCM but the loop bounds shift by one (`j = i + length` with no `−1`, and `k` starts at `i+1` instead of `i`). That is **not** a different algorithm — it is a different *picture* of what `i` and `j` are:
 
@@ -383,7 +383,7 @@ Both are the *front* shape: **`f(i)` = best over the choice of where the last ch
 
 ---
 
-## Recall card — partition DP
+## Recall card: partition DP
 
 ```text
 CORE       pick a split k that makes the two sides independent

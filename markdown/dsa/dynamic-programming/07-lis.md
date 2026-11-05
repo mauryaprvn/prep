@@ -8,14 +8,14 @@ Continues the series ([hub](00-start.md) · [subsequences](03-subsequences.md) �
 
 ---
 
-## Problem 1: Longest Increasing Subsequence — O(n²)
+## Problem 1: Longest Increasing Subsequence in O(n²)
 
 > **Problem.** Given `nums`, return the length of the longest strictly increasing subsequence. ([LeetCode 300](https://leetcode.com/problems/longest-increasing-subsequence/).)
 > **Example.** `nums = [10, 9, 2, 5, 3, 7, 101, 18]` → `4` — one such LIS is `[2, 3, 7, 101]`.
 
 There are two ways to frame the state. The first connects to subsequence DP; the second is the one to memorize.
 
-### Framing A — take/skip with a `prev` (the honest recursion)
+### Framing A: take/skip with a `prev`
 
 1. **State.** `f(i, prev)` = best LIS length from index `i` onward, given the index `prev` of the last element already picked (`-1` = nothing picked yet).
 2. **Choices.** *Skip* `i`, or *take* `i` if it's larger than `nums[prev]`.
@@ -81,7 +81,7 @@ func lengthOfLIS(nums []int) int {
 
 `O(n²)` states × O(1) each → `O(n²)` time and space. The same table, filled bottom-up instead of on demand, is the tabulation.
 
-### Framing A, tabulated — the recursion copied into a table
+### Framing A, tabulated: the recursion copied into a table
 
 Fill the table row by row, and one picture carries the whole idea. When you fill row `i`, both candidates come from the row below:
 
@@ -116,7 +116,7 @@ func lengthOfLIS(nums []int) int {
 
 `O(n²)` time, `O(n²)` space. Each row reads only the row below, so two rolling rows cut it to `O(n)` — but the next framing does better by dropping `prev` from the state entirely.
 
-### Framing B — "LIS ending at i" (the one to remember)
+### Framing B: "LIS ending at i"
 
 Framing A carried `prev` only to answer "is `nums[i]` big enough to take?" — you needed the last value picked. That parameter *is* the second dimension. Drop it by **changing what a cell means — anchor the subproblem to a fixed endpoint:**
 
@@ -177,7 +177,7 @@ The recursion→tabulation translation is the usual checklist, with that gotcha 
 
 ---
 
-## Problem 2: LIS in O(n log n) — patience sorting
+## Problem 2: LIS in O(n log n) with patience sorting
 
 The `O(n²)` scan re-derives everything from scratch. The speed-up is noticing how little you actually need to keep. For each reachable length, remember only the **smallest value a chain of that length can end on**:
 
@@ -382,7 +382,7 @@ func longestBitonic(nums []int) int {
 
 ---
 
-## Recall card — LIS
+## Recall card: LIS
 
 ```text
 CORE       dp[i] = LIS length ENDING at i = 1 + max(dp[j] : j<i, a[j]<a[i])

@@ -16,7 +16,7 @@ Every variant in this note is **this same machine with one edited transition**:
 
 ---
 
-## Problem 1: Buy and Sell II — infinite transactions
+## Problem 1: Buy and Sell II (infinite transactions)
 
 > **Problem.** You may buy and sell as many times as you like (but hold at most one share at a time). Maximize profit. ([LeetCode 122](https://leetcode.com/problems/best-time-to-buy-and-sell-stock-ii/).)
 > **Example.** `prices = [7, 1, 5, 3, 6, 4]` → `7` — buy `1` sell `5` (`+4`), buy `3` sell `6` (`+3`).
@@ -33,7 +33,7 @@ base: f(n, ·) = 0
 
 Notice the recurrence reads **`f(i+1, ·)`** — it looks *forward* in time. That decides the table fill order, as Step 3 shows.
 
-### Step 1 — Recursion
+### Step 1: Recursion
 
 ```go
 func maxProfit(prices []int) int {
@@ -52,7 +52,7 @@ func maxProfit(prices []int) int {
 }
 ```
 
-### Step 2 — Memoization
+### Step 2: Memoization
 
 Cache on `(i, holding)` — an `n × 2` table.
 
@@ -81,7 +81,7 @@ func maxProfit(prices []int) int {
 }
 ```
 
-### Step 3 — Tabulation (translate the memo — but fill *backward*)
+### Step 3: Tabulation (translate the memo, but fill *backward*)
 
 The translation works a little differently here. In the prefix DPs, `f(i)` depended on *smaller* indices, so the table filled `0 → n`. Here `f(i)` depends on **`f(i+1)`** — a *larger* index — so the base case is the **last** day and the table must fill **`n → 0`**.
 
@@ -101,7 +101,7 @@ func maxProfit(prices []int) int {
 }
 ```
 
-### Step 4 — Space optimization
+### Step 4: Space optimization
 
 Each row reads only row `i+1`, so two `(OUT, IN)` pairs replace the table.
 
@@ -214,7 +214,7 @@ The three variants side by side — each is a one-line edit to the same machine:
 
 ---
 
-## Recall card — stocks
+## Recall card: stocks
 
 ```text
 STATE       f(day i, holding)   holding in {OUT, IN}

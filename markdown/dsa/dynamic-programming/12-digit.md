@@ -192,7 +192,7 @@ The `if !started` branch is what generates all the shorter-length numbers at onc
 
 ---
 
-## Problem 3: A property carried in the state — no two consecutive ones
+## Problem 3: A property carried in the state (no two consecutive ones)
 
 > **Problem.** Count integers in `[0, N]` whose **binary** representation has no two adjacent `1`s. ([Non-negative Integers without Consecutive Ones — LeetCode 600](https://leetcode.com/problems/non-negative-integers-without-consecutive-ones/).)
 > **Example.** `N = 5` → `5` — `0, 1, 2, 4, 5` qualify; `3 = 11₂` is excluded.
@@ -261,7 +261,7 @@ The range reduction is worth repeating, because most digit-DP problems use it: `
 
 ---
 
-## Recall card — digit DP
+## Recall card: digit DP
 
 ```text
 WHEN       count integers in [L,R] with a DIGIT property, R huge (no loop)
