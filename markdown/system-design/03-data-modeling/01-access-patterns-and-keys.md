@@ -1,418 +1,558 @@
 # Access Patterns and Keys
 
-A chat product stores every message in one table. The primary key is `message_id`, a UUIDv4, and the table holds 10 billion rows spread over 64 hash partitions.
+A table can identify every row uniquely and still serve the product badly. An order ID locates one order, but a customer's history needs a collection of orders in time order. A message ID locates one message, but a channel screen needs the newest messages together.
 
-The product then asks for the obvious screen: the last 50 messages in a channel. Each `message_id` hashes independently, so one channel's messages are scattered over all 64 partitions. The read has to ask every partition for its newest messages in that channel and merge the answers, and it finishes only when the slowest partition replies. If a single partition answers within 10 ms 99% of the time, the chance that all 64 do is `0.99 ^ 64 = 0.53`. Nearly half of all requests wait for somebody's p99, so one partition's p99 has become the request's p50. Growing to 256 partitions to hold more data takes that to `0.99 ^ 256 = 0.08`.
+The data model must support both kinds of request while preserving the rules for writes. A useful design explains what one row means, which representation owns each fact, and how a request reaches the rows it needs.
 
-No faster database fixes this, and neither does a cache or more shards. The key does not match the query. `(channel_id, ts, message_id)` does: partition by `channel_id`, sort by `(ts, message_id)` inside the partition, and the read touches one partition and walks 50 adjacent rows. This note is the method that produces that key before the table exists, in the order the decisions have to be made.
+## 1. Writing requirements as access patterns
 
-## 1. Writing a requirement as an access pattern
-
-A product requirement is written for people:
-
-> Show a user the last 50 messages in a channel, so they can pick up the conversation where they left off.
-
-You cannot design a key from "so they can pick up the conversation". Rewrite each requirement in a fixed form that contains only the parts a key is made of:
+An **access pattern** states one operation precisely enough to evaluate a data layout. For a read, describe the values available to the caller, the required result, its order, and its freshness and latency requirements:
 
 > Given X, return Y, ordered by Z, with consistency C and latency L.
 
-**Given X** is what the caller holds at query time: a `user_id`, a `channel_id`, a cursor. The key is built from X, because X is the only thing the caller can supply. **Return Y** is the fields that come back, and it decides how many stores the read touches: a small Y fits in a cache, a Y containing a video means an object store. **Ordered by Z** is the order the result needs, and "any order" is a real answer and the cheapest one, so say it when it is true. **Consistency C** is what the caller may see relative to recent writes, such as read-your-writes or eventual within a second. **Latency L** is the budget. The same sentence with p99 under 2 s instead of p99 under 50 ms describes a different system.
+X determines which lookup paths the caller can use. Y determines the fields and amount of data the read must retrieve. Z determines whether matching rows must also emerge in a particular order. C states which recent writes the result must include, and L limits how much work or coordination the request can afford.
 
-The message-history requirement becomes:
+Start with the actual operation rather than an entity name. “We need orders” does not distinguish getting an order by ID, listing a customer's purchases, finding orders awaiting shipment, or calculating revenue. Those operations provide different inputs and need different results.
 
-> Given a `channel_id` and an optional cursor, return the last 50 messages ordered by timestamp descending, read-your-writes for the sender and eventual within about 1 s for everyone else, p99 under 50 ms.
+For a write, also state its precondition and required effect. “Reserve stock” needs more than `UPDATE inventory`: it must decrement the requested SKU only if enough stock remains. A payment retry must identify the original operation. Those requirements can eliminate a proposed layout even when its reads are efficient.
 
-![A product requirement rewritten as an access pattern, and the key it implies](assets/access-patterns-and-keys/02-access-pattern-formula.svg)
-
-Every part of the key is now visible in the sentence: partition by `channel_id` because that is X, sort by `(ts, message_id)` because that is Z, paginate with a cursor because the result is a page rather than a set. No database has been chosen yet, and none needs to be.
-
-Write one of these per pattern, and resist merging them. "List a user's messages" and "get a message by id" read the same table, but they have a different X, a different order and a different latency budget. A single query shape that tries to serve both serves neither well, and that compromise is much more expensive to undo once the key exists.
-
-Common requirements translate like this:
-
-| Requirement | Access pattern | Key shape it implies |
+| Product requirement | More precise access pattern | Decision it exposes |
 |---|---|---|
-| Get a user's profile | `GET user BY user_id` | PK = `user_id` |
-| List a user's posts | `GET posts WHERE author_id = ? ORDER BY created_at DESC LIMIT N` | partition = `author_id`, sort = `created_at DESC` |
-| Home feed | `GET top-N posts visible to viewer_id, ranked` | precomputed `feed[viewer_id]` list |
-| Send a channel message | `APPEND (channel_id, ts, msg)` | partition = `channel_id`, sort = `ts` |
-| Page after a cursor | `GET WHERE channel_id = ? AND (ts, id) < cursor LIMIT N` | same key; cursor = last `(ts, id)` |
-| Reserve inventory | `DECREMENT stock[sku] IF stock >= qty` | conditional write on `sku` |
-| Get payment by idempotency key | `GET payment WHERE idem_key = ?` | unique index on `(customer_id, idem_key)` |
-| Search products by keyword | `SEARCH text + facets` | inverted index |
-| Count views per video | `INCR counter[video_id]` (eventual) | sharded counter |
+| Open a profile | Given `user_id`, return the current profile | Direct lookup; no ordering needed |
+| Show order history | Given `customer_id` and a cursor, return the latest 50 orders | Parent-scoped collection and stable order |
+| Show channel history | Given `channel_id` and a cursor, return the latest 50 messages | Similar collection shape, potentially very different size and traffic |
+| Reserve inventory | Given `sku` and `quantity`, decrement only if sufficient stock remains | Atomic condition on authoritative state |
+| Retry a payment | Given customer and operation token, return the original result or claim the operation once | Uniqueness scope and retry lifetime |
+| Search products | Given text and filters, return ranked matches | Text lookup and ranking, beyond an ordinary ID lookup |
 
-Three things in that table are worth saying out loud, because each one costs money later if you miss it now. Two patterns on one entity often need two keys: "a user's posts" wants `(author_id, created_at)` and "a post by id" wants `post_id`, and at scale those are two physical layouts rather than one. A pattern can need a different store and not merely a different key, because keyword search with relevance ranking and facets is an inverted index and nothing else serves it. And some rows are not rows at all: a sharded counter is several rows plus a sum, a precomputed feed is a fan-out writer, and "count views" is a small distributed system that looks like a single column until you build it.
+The inputs constrain a key; they do not uniquely determine it. A request that supplies `customer_id` might use an index on one database, a customer-based partition, or several customer-and-time buckets. Choose after evaluating the store and workload.
 
-Quantify each pattern while you write it. Record read QPS, write QPS, payload size and latency budget. "List a user's posts" at 100 QPS is one B-tree index on one database. The same sentence at 1 million QPS is a fan-out pipeline, a per-viewer timeline and a cache. The sentence did not change; the system it implies did.
+### Adding the workload and correctness constraints
 
-> [!IMPORTANT]
-> Every index, materialized view and cache must serve a listed access pattern. If you cannot name the query an index serves, drop it. It charges every write for as long as it exists.
+Measure how often each operation runs and how much data it touches. Count profile lookups separately from profile creation, and order-history reads separately from order creation. A single total such as “10,000 requests per second” hides whether the database mostly retrieves existing data or accepts new data.
 
-## 2. The order the remaining decisions come in
+Record both ordinary traffic and short bursts. A service receiving 1,000 history requests/s normally might receive 10,000/s after a notification is sent. A design that only handles the ordinary rate can queue requests or reject them during that burst. The peak's duration matters too: a ten-second burst and an hour at the same rate need different capacity plans.
 
-Once the patterns are written and quantified, the rest of the modeling decisions have a fixed order, and it is the same order for a URL shortener, a chat product, a payment system and a ticketing system:
+Request count is only part of the work. Reading one small profile and exporting a customer's entire history are both one request, but they consume different amounts of processing and data transfer. The following values are illustrative inputs, rather than measured database limits:
 
-```text
-1.  Entities             what nouns exist, and what is each one's lifecycle?
-2.  Access patterns      every read and every write, with a QPS class
-3.  Invariants           what must always be true (uniqueness, balance >= 0, idempotency)
-4.  Classify R/W         read-heavy, write-heavy, or mixed; latency budget
-5.  Source of truth      for each fact, which store owns it?
-6.  Primary keys         how is one row addressed?
-7.  Secondary indexes    only for listed access patterns
-8.  Partition keys       what spreads writes and keeps each common read on one partition?
-9.  Sort keys            what order does the query need inside a partition?
-10. Hot keys             which key values get the most traffic? mitigate now
-11. Denormalization      copy read-path data on purpose, with a repair path
-12. Cache strategy       what is cached, who fills it, who invalidates it, what TTL
-13. Consistency          per access pattern, not per system
-14. Retention/migration  TTL, archival, deletion across stores, online schema change
-```
+| Measurement | Example | Why it affects the model |
+|---|---|---|
+| Read rate for one operation | History reads: 1,000/s normally, 10,000/s at peak | Determines how often the chosen lookup must run |
+| Write rate for one operation | Order creation: 100 new orders/s | Determines how often stored rows and their additional indexes must be maintained |
+| Typical and maximum result size | A history response is usually 20 KiB and can reach 200 KiB | Determines work and transfer per request; may require a page-size limit |
+| Retained data volume | Keep 30 days of events, with growth estimated from the event rate and stored row size | Determines how large the stored collections become, including data rarely read |
+| Largest entity or tenant | Most channels have thousands of messages; one has hundreds of millions | Tests whether grouping one parent's data together remains practical |
 
-![The fourteen decisions grouped into four phases](assets/access-patterns-and-keys/01-pipeline-loop.svg)
+A **tenant** is a customer or organization whose data shares the service with other customers. “Check the largest tenant” means looking for the customer with the most stored data or the highest request rate; those may be different customers. If the layout groups records by tenant, that customer's group can become too large or too busy while most other groups remain small. The fleet-wide average would hide this.
 
-The grouping in the figure is the reason the order holds. The first four decisions read the product and nothing else. The fifth assigns ownership of each fact. Six through nine decide how a fact is addressed, and they are the ones that are expensive to change afterwards. The last five handle load, copies and time.
+### Comparing read savings with write work
 
-Each step depends on the ones above it, which is why skipping is costly rather than merely untidy. Without the access patterns from step 2, the primary key in step 6 is a guess that the first production query will expose. Without the ownership decision in step 5, the copies you make in step 11 quietly become a second source of truth, and when the two disagree nobody can say which is right.
+A **read-heavy** workload retrieves existing data much more often than it changes it. An additional lookup structure, such as an index, can make a particular read cheaper, but the database must store that structure and maintain it as data changes. Decide whether the saved read work justifies that maintenance.
 
-This note covers steps 1 through 10, which produce the keys. [Indexes, Copies, and Caches](02-indexes-copies-and-caches.md) covers step 7 and steps 11 to 12, and [Consistency, Lifecycle, and Tenancy](03-consistency-lifecycle-and-tenancy.md) covers steps 13 and 14.
+For example, assume a profile service performs 10,000 email lookups/s and creates 10 new profiles/s. An email index lets the lookup find matching profiles without searching all profiles. Each new profile adds an index entry, so the additional structure is maintained for 10 new rows/s while serving 10,000 lookups/s. At that ratio, add the index. [PostgreSQL index maintenance](https://www.postgresql.org/docs/current/indexes-intro.html)
 
-In a design review or an interview, name the step you are on ("step 8: the partition key for `messages`"). When the discussion wanders, that one phrase puts everyone back on the same open question.
+An **append-heavy** audit log mostly adds new events without editing older events. Suppose it accepts 10,000 events/s and is searched only a few times a day. Every additional index must receive entries for those 10,000 events/s, while its read benefit is used infrequently. You might index only the most important search fields and accept a slower batch scan for other investigations, if their latency requirements allow it. A rare investigation with a strict response-time requirement can still justify an index; a low read count does not make the requirement disappear.
 
-## 3. Classifying the relationship between two entities
+A **mixed** workload both reads and changes existing records frequently. Updating an order's indexed status can change where it belongs in the status lookup; updating a value copied into a stored read result requires refreshing that copy. Appending an event adds a new entry, while changing an existing indexed value may require replacing entries or retaining old versions until cleanup. The exact maintenance work depends on the engine and which columns change. [PostgreSQL update behavior](https://www.postgresql.org/docs/current/storage-hot.html)
 
-Before you can choose a key for an entity, you need to know how it refers to its neighbours, because that decides whether a query reads one partition or many.
+Use read-to-write ratio as a starting comparison. Also consider how expensive each operation is, whether an existing path is already fast enough, and which guarantees must hold. An inventory reservation performed rarely still needs its atomic stock check; frequency cannot relax that correctness rule. [Indexes, Copies, and Caches](02-indexes-copies-and-caches.md) develops the costs of additional read paths.
 
-![The relationship shapes and the key each one needs](assets/access-patterns-and-keys/03-relationship-shapes.svg)
+For channel history, an example contract is: given a channel and optional cursor, return the latest 50 messages ordered newest first, with the sender able to see an acknowledged send. Assume a p99 target under 50 ms, meaning at least 99% of requests should finish within that budget. Record the busiest channel's rates before deciding that all of its history belongs in one partition.
 
-**One-to-one.** A `user` and a `user_profile`. Usually one table. Split them when the halves have different write rates, different access controls or different lifecycles, such as a hot login table and a cold marketing-preferences table.
+An inventory read has a different contract. A catalog page may show approximate availability, but the reservation write must check current authoritative stock. The same entity can therefore participate in operations with different guarantees.
 
-**One-to-many.** A `user` and their `posts`, which you can store in two ways. Under a **reference**, each post carries `author_id`, and "list this user's posts, newest first" uses an index on `(author_id, created_at)`; posts stay readable by `post_id` or by hashtag without touching `users`. Under an **embed**, the user row carries a short list such as `recent_posts = [post1, post2, post3]`, and "user with latest posts" becomes a single key read. The embed charges every post insert for a write to the user row, and the list has to stay bounded, because a DynamoDB item is capped at 400 KB and an unbounded embedded list eventually fails that limit. Reference is the default. Embed only when a read cannot afford the join and the list has a fixed maximum size.
+Keep the simplest indexed database as a candidate while it meets these requirements. Request rate alone does not establish that a particular distributed database, cache or precomputation pipeline is necessary.
 
-**Many-to-many.** A user follows another user, stored as a join entity:
+The patterns describe what the product does. Next, decide which facts exist independently and which relationships the model must preserve.
 
-```sql
-CREATE TABLE follows (
-  follower_id  BIGINT,
-  followee_id  BIGINT,
-  created_at   TIMESTAMPTZ,
-  PRIMARY KEY (follower_id, followee_id)
-);
-```
+## 2. Defining entities and relationship boundaries
 
-One row answers two questions on a single node: "who do I follow?" reads by `follower_id`, "who follows me?" reads by `followee_id`. On a partitioned store each direction needs its own partition key, so the same edge is stored twice, as two tables or as one table plus a global secondary index. Either way the write path updates both copies, in one transaction where the store offers one, or by writing a single copy and deriving the other from a change stream.
+An **entity** has an identity and lifecycle that matter to the product. A table's **grain** states what one row represents: one order, one order line, one membership, or one measurement. State that meaning before choosing columns.
 
-**Hierarchical.** Comment threads, org charts, file trees. Three encodings, each cheap at a different operation:
+Use separate entities when facts can exist, change or be deleted independently. A product exists before anyone orders it, and cancelling an order should not erase the catalog. Conversely, a receipt's price at purchase belongs to that purchase and remains unchanged when the catalog price changes. [Normalization](05-normalization.md) develops fact ownership and dependency tests in detail.
 
-| Encoding | Read a subtree | Move a node | Insert a leaf |
-|---|---|---|---|
-| Adjacency list (`parent_id`) | one recursive query in SQL (`WITH RECURSIVE`); one round trip per level in a key-value store | cheap: update one row | cheap: one row |
-| Materialized path (`/root/a/b/c`) | one prefix range scan | rewrite the path of every descendant | cheap: one row |
-| Closure table (one row per ancestor-descendant pair) | one indexed lookup | delete and reinsert pairs for the whole subtree | one row per ancestor (depth + 1 rows) |
+A **logical model** describes these facts and relationships. A **physical layout** arranges their rows, indexes and partitions for the access patterns. “One user has many posts” is a logical relationship; “posts are partitioned by author and ordered by time” is one possible physical representation.
 
-Choose by the dominant read. Users who load "the whole thread under this post" want a path or a closure table. Users who expand one level at a time are served by an adjacency list, and the extra machinery of the other two buys nothing.
+### One-to-one: store together when the lifecycle and access agree
 
-**Time-series.** Sensors, metrics, events. Partition by entity plus a time bucket and sort by time inside the partition: `partition = (sensor_id, hour_bucket), sort = ts`. Leave the bucket out and a busy sensor's partition grows without limit until it exceeds what one node can hold or compact.
+One-to-one cardinality means each entity is associated with at most one entity on the other side. It does not, by itself, require either one table or two.
 
-**Immutable events against mutable state.** An **event log** is append-only, such as `order_events(order_id, seq, type, payload)`, and it can be replayed, audited and used to rebuild state. A **state table** such as `orders(order_id, status, total, ...)` holds the current value and serves cheap point reads. Many systems keep both, with the events as the source of truth and the state table as a projection built from them. The log answers "what happened?" and the state table answers "what is true now?", and a system that needs both answers needs both shapes.
+Start with one record when both parts are normally read and changed together. Split when their size, permissions, access frequency or lifecycle makes independent handling useful. A user's small preferences may fit alongside their profile; a large private identity-verification document has different access and retention needs.
 
-**Large blobs.** Videos, images, attachments. Bytes go in an object store, metadata in the database, and the database key becomes part of the object key:
+The split has a price: reading both parts may now require another lookup. Choose it because that price is justified by the separation you need.
+
+### One-to-many: reference by default; embed a bounded owned collection
+
+Store independently growing children as separate records carrying the parent's ID. This lets you address, update and page through children without repeatedly rewriting the parent.
+
+For channel messages, embedding the complete history in a channel record makes the parent grow for the channel's lifetime. Every send also changes that shared record. Separate message rows carrying `channel_id` avoid the growing parent value; an index or ordered partition then supplies the efficient history read. The reference alone does not create that lookup path.
+
+Embedding is useful when children are bounded, belong entirely to the parent, and are usually read or changed with it. An order document containing its line items can fit that pattern if the product enforces a maximum order size. A DynamoDB item is capped at 400 KB, so an unbounded embedded list eventually fails the write instead of slowing down. Creating the order and its lines as one unit can then be simpler than coordinating separate records.
+
+Check both the maximum collection size and concurrent updates to the parent. A bounded list can still be too hot to update centrally. If children need their own lifecycle or independent queries, separate records become more useful.
+
+Distinguish owned data from copies. An order line's purchase price records a historical agreement. A live product name copied into thousands of orders needs a propagation rule if it is meant to track today's catalog. [Denormalization](06-denormalization.md) explains when such a copy is worth maintaining.
+
+### Many-to-many: model the relationship as a fact
+
+A user can join many channels and a channel can have many users. Similarly, students enroll in courses and accounts follow other accounts. Represent each relationship as a pair, with any attributes that belong to that relationship:
 
 ```text
-videos table:   video_id -> row { ..., s3_key }
-object store:   s3://bucket/videos/{video_id}/master.mp4
+channel_membership
+  channel_id, user_id, joined_at, role
+  one row means: this user belongs to this channel
 ```
 
-The repeated `video_id` is what links them: a row says where the bytes are, an object path says which row owns it. Sears, van Ingen and Gray measured the cut-off in [To BLOB or Not To BLOB](https://www.microsoft.com/en-us/research/publication/to-blob-or-not-to-blob-large-object-storage-in-a-database-or-a-filesystem/) (Microsoft Research, MSR-TR-2006-45): objects under 256 KB performed better inside the database, objects over 1 MB performed better in the file system, and in between the read/write ratio and the overwrite rate decided. Those numbers come from SQL Server and NTFS, so treat them as a starting point rather than a rule for every engine. For direct client uploads, see [Pre-Signed URLs](../02-identity-and-access/07-presigned-urls.md).
+Make the pair unique if duplicate relationships have no meaning. Choose `(channel_id, user_id)` as the **primary key**, the columns whose combined values uniquely identify one membership.
 
-**Counters and aggregates.** A view count on a popular video is one row taking thousands of writes per second, and every one of them contends for that row whatever the database underneath. A **sharded counter** splits it into `views(video_id, shard_id 0..N-1, count)`, where each write picks a random shard and the read sums N rows: writes spread N ways, reads cost N rows. An **approximate structure** answers one specific question for a fraction of the space, so pick the one that matches the question. HyperLogLog estimates the number of distinct items, such as unique viewers, and Redis's implementation uses up to 12 KB with a 0.81% standard error; Count-Min Sketch estimates how often each key occurs across many keys and can only over-count. A **stream plus window** writes each view as an event, aggregates per minute elsewhere and folds the result into a total, which serves a recent rate and a long-term total at once. See [Stream Processing](../08-async/02-stream-processing.md).
+Both read directions now matter. Ordering by channel groups its members; ordering by user groups that user's channels.
 
-**Permissions.** Keep authorization data out of resource tables. A common model is the relation tuple `(subject, relation, object)` from Google's [Zanzibar](https://research.google/pubs/pub48190/) paper, owned by an authorization service that the resource model queries: "can this principal do this action on this resource?". Put permission columns inside every resource table instead and each change to the permission rules becomes a schema change in every one of them.
+![The same memberships ordered by channel and by user](assets/access-patterns-and-keys/02-membership-directions.svg)
 
-Run each pair of entities through these shapes. Most candidate keys disappear before you write one down.
+The left layout serves “members of this channel,” and the right serves “channels for this user.” A relational table can maintain the second order through a **secondary index**, an additional lookup path, on `(user_id, channel_id)`.
 
-## 4. Choosing a source of truth for each fact
+On one database holding the whole membership table, the secondary index includes memberships from every channel. Looking up `user_id = 7` in `(user_id, channel_id)` can therefore return both channel 42 and channel 81. The database maintains that index when membership changes; you do not need to create and synchronize a separate `user_channels` table yourself.
 
-You now know the shapes. The next question is which store owns each fact, and it has to be answered before any copy exists.
-
-A **source of truth** is the one store whose value is correct by definition. A **projection**, also called a derived view, is a copy built from the source of truth to serve one access pattern, and the test for a projection is that you could delete it and rebuild it. Most production systems end up with three to five stores: a database that owns the truth, a search index for full-text queries, a cache for hot reads, an object store for blobs, and a log that carries changes between them. Each one exists because some access pattern needed a shape the others serve badly.
-
-![Storage families by the query shape each serves, and which can own truth](assets/access-patterns-and-keys/04-storage-shape-map.svg)
-
-| Store | Serves cheaply | Serves poorly | Source of truth? |
-|---|---|---|---|
-| Relational (Postgres, MySQL) | multi-row transactions, constraints, joins | very large full-text search, blobs, very high-ingest time series | yes |
-| Key-value (DynamoDB, Redis as a database) | single-key reads and writes at scale | ad-hoc queries, joins | yes, when patterns are simple and the store is durable |
-| Wide-column (Cassandra, Bigtable, ScyllaDB) | high-rate appends and range scans inside a partition | cross-partition transactions, ad-hoc queries | yes, for append-heavy data |
-| Document (MongoDB, Firestore) | one entity as a nested document, flexible schema | joins, multi-document transactions at scale | sometimes |
-| Search index (Elasticsearch, OpenSearch) | full-text, facets, relevance ranking | being the only copy, read-after-write consistency | no: projection only |
-| Graph (Neo4j, Neptune) | multi-hop traversals | global aggregates, sharding very large graphs | sometimes; often a projection |
-| Object store (S3, GCS) | cheap durable storage of large objects | low-latency small reads, queries on content | yes, for blobs |
-| Cache (Redis, Memcached) | sub-millisecond reads | durability | almost never |
-| Event log (Kafka, Kinesis) | ordered, durable, replayable streams | random reads by key, ad-hoc queries | yes, for events, within retention |
-| Columnar warehouse (BigQuery, ClickHouse) | scans and aggregates over many rows | point reads and updates at OLTP rates | usually derived from OLTP |
-
-The last two columns are the ones that decide designs. A search index is built asynchronously, can be rebuilt from its source, and changes its mapping as queries change. Make it the only copy of the product catalog and a mapping change that requires a reindex has nothing to reindex from, which turns a routine job into a data-loss incident.
-
-A cache fails the same way for a different reason. Redis in front of a database speeds up reads; Redis as the only copy loses data on eviction, on `FLUSHALL`, and on a failover that happens before the last writes reached the replica. Use a cache to speed up reads of the truth rather than to hold it.
-
-For each pattern, name the shape it needs and the store that serves that shape most cheaply. Where two patterns want different shapes, they probably want different stores, and one of them is a projection. Write the conclusion as one sentence you can defend: "Postgres is the source of truth for the catalog; the Elasticsearch index is a projection for keyword search, rebuilt from Postgres by the reindex job." For the families in depth, see [Storage Families](../04-storage/01-storage-families.md).
-
-## 5. The five words for keys, and what each database calls them
-
-Ownership is settled, so the keys can be chosen. Five terms carry the rest of this note, and three of them are routinely used to mean each other.
-
-A **primary key** names one row uniquely. A table has exactly one, the database enforces it as not null and not duplicated, and changing a row's primary key means creating a different row. A **secondary key**, usually called a secondary index, is another way to find a row: a lookup path rather than an identity, not necessarily unique, droppable and rebuildable without losing data. A **composite key** is a primary or secondary key made of two or more columns whose combination is unique, such as `PRIMARY KEY (tenant_id, resource_id)`, where many tenants may each have `resource_id = 7`. A **partition key** is the part of the key that decides which partition, and so which node, holds the row; on a single-node database there is no partition key. A **sort key**, also called a clustering key or range key, is the part that orders rows inside one partition.
+Distributing the rows introduces another question: which destination should receive the lookup? Suppose placement is based on `channel_id`. For illustration, channel 42's memberships are on shard A, channel 81's are on shard B, and channel 99's are on shard C. A shard is a subset of the data stored and served separately. Real shards can hold many channels, and replication may keep additional copies; the example isolates the routing decision.
 
 ```text
-PRIMARY KEY: identity (exactly one per table, enforced)
-  single column:   PRIMARY KEY (id)
-  composite:       PRIMARY KEY (tenant_id, id)       still one primary key, two columns
-
-SECONDARY KEY: lookup path (any number, optional, droppable)
-  single column:   INDEX (email)
-  composite:       INDEX (author_id, created_at)
-  unique:          UNIQUE INDEX (email)               uniqueness without being the primary key
+Shard A: channel 42    users 7, 9
+Shard B: channel 81    user  7
+Shard C: channel 99    user  12
 ```
 
-Each database names these differently, and the differences are where the bugs live:
+“Who belongs to channel 42?” supplies the value used for placement. The router can find shard A and retrieve users 7 and 9 without asking the other shards.
 
-| Database | Primary key | Secondary key | Composite key |
-|---|---|---|---|
-| Postgres / MySQL | `PRIMARY KEY (id)` | `CREATE INDEX`, `CREATE UNIQUE INDEX` | `PRIMARY KEY (a, b)` or `INDEX (a, b)` |
-| DynamoDB | partition key alone, or partition key + sort key | GSI (own partition key), LSI (same partition key, different sort key) | the primary key is composite when a sort key is defined |
-| Cassandra / ScyllaDB | `PRIMARY KEY ((partition cols), clustering cols)` | secondary indexes exist (SAI in Cassandra 5.0), but the usual answer is a second table | `PRIMARY KEY ((a, b), c, d)`: `(a, b)` is a composite partition key |
-| MongoDB | `_id` (`ObjectId` by default) | `createIndex({field: 1})` | compound index: `createIndex({a: 1, b: -1})` |
-| Redis | the key string (`user:123`) | none built in; maintain extra keys or sorted sets | built into the string: `user:{tenant}:{id}` |
-| Bigtable / HBase | row key (one sorted byte string) | none built in; second table or CDC projection | built into the row key: `tenant#user#ts` |
-| Elasticsearch | document `_id` | every indexed field is searchable | multi-field queries, not keys |
-| S3 / GCS | object key (the full path) | none; list by prefix only | built into the path: `videos/{video_id}/{rendition}.mp4` |
-| Spanner / CockroachDB | `PRIMARY KEY (...)` | `CREATE INDEX`; Spanner can interleave an index in a parent table | `PRIMARY KEY (a, b)`; interleaving uses the parent's key as a prefix |
+“Which channels does user 7 belong to?” supplies no channel ID. The existing channel-based routing rule cannot identify the destinations containing that user's memberships. Discovering those channels is the question being asked, so you cannot assume their IDs are already available for routing.
+
+Now add an index on `user_id` separately inside each shard. Each index covers only rows stored on that shard. Shard A's index can find user 7's membership in channel 42 quickly, but it contains no entry for the membership in channel 81, because that row lives on shard B.
+
+To get the complete answer through these local indexes, the query still has to contact every relevant shard:
+
+```text
+find user 7 on shard A → [channel 42]
+find user 7 on shard B → [channel 81]
+find user 7 on shard C → []
+merge the results     → [channel 42, channel 81]
+```
+
+Each local lookup can be fast while the overall request still contacts many destinations. Sorting a shard's index by user does not collect the user's memberships from other shards or tell the router where those memberships are.
+
+A **global secondary index** adds a lookup organized and routed by its own key. For this query, use `user_id` as its routing key and `channel_id` as the order within that user's entries. Entries from different base shards are brought together under the user's index key:
+
+```text
+Base membership placement:   route by channel_id
+Global membership index:    route by user_id
+
+Index entries for user 7:
+  (user 7, channel 42)       derived from the row on shard A
+  (user 7, channel 81)       derived from the row on shard B
+```
+
+![Local indexes require several shard lookups; a user-routed index collects both channel IDs](assets/access-patterns-and-keys/08-local-and-global-membership.svg)
+
+The left side asks all three base shards and combines their answers. The right side routes directly using user 7 and returns both channel IDs from the index. This is one logical routed lookup, rather than a guarantee about how many physical servers the database uses internally. If the response also needs channel names, it may need another lookup for fields the index does not contain.
+
+The second order must be maintained. When user 7 joins channel 99, the base representation gains `(channel 99, user 7)` and the user-based representation gains `(user 7, channel 99)`. Leaving the channel removes both entries. The database may provide and maintain the global index, or the application may maintain a separate `user_channels` table with the same user-based key. An asynchronous update can temporarily leave “my channels” behind the authoritative membership state.
+
+The distinction is visible in DynamoDB: a local secondary index retains the base table's partition key, while a global secondary index can use a different one. DynamoDB maintains its GSI asynchronously. Other databases offer different maintenance and consistency guarantees. [DynamoDB local indexes](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/LSI.html), [DynamoDB global indexes](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/GSI.html)
+
+Start with one relationship table and suitable database-managed indexes when they serve the required reads. For distributed data, check whether the second query can route directly. Add a global index or a separately maintained reverse table when its read benefit justifies the additional maintenance. A rare cross-channel query may be allowed to contact several shards instead. The many-to-many relationship determines the membership facts; the query requirements and database capabilities determine their physical representations. [Indexes, Copies, and Caches](02-indexes-copies-and-caches.md) explains the maintenance trade-offs.
+
+### Hierarchies: choose by traversal and update frequency
+
+Start with a parent reference when the usual operation is “list this node's direct children.” An index on `parent_id` locates them. For folders `root → a → c` and `root → b`, storing `c.parent_id = a` makes moving `c` a change to its parent reference.
+
+Reading a complete subtree requires following those links recursively. If that operation dominates, storing ancestry can reduce traversal work. A path such as `/root/a/c/` puts descendants under a searchable prefix, but moving `a` changes its descendants' paths too. An ancestor-descendant table would store `(root,a)`, `(root,b)`, `(root,c)` and `(a,c)`; subtree lookup becomes direct at the cost of maintaining those relationships.
+
+Use parent references for frequent moves or one-level expansion. Consider stored ancestry for repeated subtree reads when its maintenance cost is acceptable. [Denormalization](06-denormalization.md) covers the alternative representations, and [SQL Queries](11-sql-queries.md) shows recursive traversal.
+
+### Events, state and large values have different lifecycles
+
+An immutable event records an occurrence, such as an order being paid. A mutable state record answers the current question, such as whether the order is ready to ship. Replaying many events for every status read repeats work, so frequent current-state reads can justify a stored state representation alongside required history. Decide whether events are authoritative and state is derived, or whether the database state is authoritative and events report its changes.
+
+Large media adds a different boundary. Store a video's metadata and an object reference in the database, with the large video bytes in object storage. The metadata ID can be part of the object key, such as `videos/{video_id}/master.mp4`. The stores own different facts; they need a defined upload and deletion lifecycle rather than an assumption that sharing an ID makes their writes atomic.
+
+These boundaries identify the facts. The next decision is which representation may accept changes to each fact, and which rules every accepted change must preserve.
+
+## 3. Choosing authority and recording invariants
+
+A **source of truth** is the authoritative representation of a fact. A **projection** is derived from authoritative data to serve a particular read and can be rebuilt from that data and any retained history the rebuild needs.
+
+Assign authority per fact. A database may own product metadata while an object store owns the image bytes. A payment ledger may own the accounting entries while a balance record stores a derived total. “The database is authoritative” is too vague if several stores or independently written copies contain the same value.
+
+Choose a store by the required operations and guarantees. Relational storage is a useful starting point when transactions, constraints and flexible relationships are important. Key-value storage fits known-key operations when its atomicity and durability match the contract. A document store can keep a bounded aggregate together; a wide-column layout can serve high-rate writes followed by scoped range reads.
+
+These are candidates to evaluate, rather than authority labels attached to database families. A document database can own durable business facts. Redis used as a cache must tolerate entry loss; Redis used as the authoritative store needs an explicit persistence and acceptable-loss contract. A retained event log can own events if its retention and recovery procedure meet the product's needs. [Storage Families](../04-storage/01-storage-families.md) compares the stores in depth.
+
+For a catalog with keyword search, a straightforward arrangement is a database owning product records and a search index derived from them. A lost index can be rebuilt. A search result may lag, so the checkout path validates price and inventory against the authoritative state. The projection's maintenance, version checks and rebuild procedure belong in [Indexes, Copies, and Caches](02-indexes-copies-and-caches.md) and [Denormalization](06-denormalization.md).
+
+### Invariants constrain valid keys and placement
+
+An **invariant** is a condition every accepted operation must preserve. Write these alongside the access patterns before committing to the layout:
+
+| Required rule | Consequence for the model |
+|---|---|
+| One membership per user and channel | Enforce uniqueness of the pair |
+| One accepted operation per customer and retry token | Give the token a defined uniqueness scope and lifetime |
+| Stock cannot fall below zero | Check and change authoritative stock atomically |
+| Two rows must change together | Keep a suitable transaction available, or change the protocol |
+| Resource IDs are unique only within a tenant | Include tenant scope in the identity and relevant lookups |
+
+For retry-safe payments, a fresh random payment ID on each attempt cannot recognize that two requests mean the same operation. A stable operation token supplies that identity. An atomic uniqueness mechanism claims it once; retries find the recorded outcome. Retaining the original request meaning and result is part of that contract. [Consistency, Lifecycle, and Tenancy](03-consistency-lifecycle-and-tenancy.md) develops the enforcement mechanisms.
+
+Placement affects the cost of these rules. Rows that must change atomically may be cheaper to keep in one transaction scope. Distributing them can require cross-partition coordination or a different protocol. Evaluate that cost together with the reads, rather than choosing the distribution first and discovering the constraint afterwards.
+
+Record read guarantees here too. A successful durable write does not ensure that a lagging replica or asynchronous projection already includes it. Specify which read path provides read-your-writes and where staleness is acceptable. The dedicated consistency chapter explains how to implement those guarantees.
+
+With entity boundaries and authority established, you can choose stable identities without confusing them with the layouts needed for reads.
+
+## 4. Distinguishing keys and choosing row identity
+
+Several distinct ideas share the word key. Four of them answer one question, which row is this, and differ only in how much has been committed. A superkey identifies a row and may carry columns it does not need. A candidate key has nothing to spare: drop a column and it stops identifying. A table usually has several, and the primary key is the one you commit to. Every candidate is already unique, so the primary key earns its name from the commitment: other tables reference it, and the database refuses to leave it null. The rest stay enforced as alternate keys, and a foreign key sits outside the group entirely, pointing at another table's key rather than establishing identity of its own. Engines disagree about which of these roles the phrase names, which the second figure in this section works through.
+
+![Superkey, candidate key, primary key and alternate keys, with foreign and physical keys set apart](assets/access-patterns-and-keys/09-key-taxonomy.svg)
+
+In the storage engines themselves the word splits again, into five decisions:
+
+| Term | Question it answers |
+|---|---|
+| Primary key | Which row is this? |
+| Secondary index | How else can I find the row or collection? |
+| Composite key or index | Which columns are considered together? |
+| Partition key | Which logical group or routing destination contains the data? |
+| Sort or clustering key | In what order are rows arranged within that group? |
+
+A composite definition does not imply uniqueness. `INDEX(author_id, created_at)` may contain repeated pairs, while `PRIMARY KEY(tenant_id, resource_id)` rejects repeated combinations and null key values in a relational database. PostgreSQL permits a table without a declared primary key and allows at most one when declared. [PostgreSQL constraints](https://www.postgresql.org/docs/current/ddl-constraints.html)
+
+![The same four key columns declared in PostgreSQL, DynamoDB and Cassandra](assets/access-patterns-and-keys/03-key-terms-by-database.svg)
+
+The database determines how these concepts map to storage. In SQL, an identity key and a history index can be separate structures. In DynamoDB, a defined partition-key-and-sort-key pair is the full primary key. In Cassandra, `PRIMARY KEY ((a, b), c, d)` makes `(a,b)` the partition key and `c,d` clustering columns. Bigtable uses one ordered row-key byte string, so its components must be encoded into that string. [Cassandra logical modeling](https://cassandra.apache.org/doc/latest/cassandra/developing/data-modeling/data-modeling_logical.html), [DynamoDB components](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/HowItWorks.CoreComponents.html)
 
 > [!WARNING]
-> In DynamoDB, "the PK is `user_id`" usually means only the partition key. Once a sort key is defined the primary key is `(partition_key, sort_key)`, and two items sharing a partition key with different sort keys are different rows.
+> In DynamoDB, "the primary key is `user_id`" usually names only the partition key. Once a sort key is defined, the primary key is `(partition_key, sort_key)`, and two items sharing a partition key with different sort keys are different rows.
 
 > [!WARNING]
 > In Cassandra, `PRIMARY KEY (a, b, c)` makes only `a` the partition key; `b` and `c` are clustering columns. To partition by `(a, b)` you must write `PRIMARY KEY ((a, b), c)`.
 
-One more distinction belongs here, because it is assumed from section 7 onwards. A Postgres index is a B-tree on the same node, updated inside the same transaction as the row. A DynamoDB GSI is a second copy of the data with its own partition key, updated asynchronously. They share a name and almost nothing else, and [Indexes, Copies, and Caches](02-indexes-copies-and-caches.md) is where that difference gets its own section.
+### Natural and generated identities
 
-## 6. Choosing the primary key
+A **natural key** comes from the domain, such as the pair identifying a membership. A **surrogate key** is generated for identity, such as `order_id`. Prefer a stable, compact surrogate for an entity that is referenced widely and lacks an appropriately stable natural identifier.
 
-The primary key picks out one row. It also decides whether IDs can be generated without coordination, whether your URLs leak business volume, and how the primary-key index behaves once the table outgrows memory.
+An email address is a poor permanent identity if the user can change it. Giving the user an independent ID lets references stay unchanged while a separate unique constraint enforces the current email rule. A membership pair can be a good natural identity because the relationship itself is the fact being identified.
 
-**Natural or synthetic.** A natural key comes from the data: an email address, an ISBN, a slug. Natural values change, collide and get reused, and every foreign key pointing at one has to change with it. Keep natural identifiers as ordinary columns with unique indexes, and make the primary key **synthetic**: an opaque generated value with no business meaning, which therefore never needs to change and can be pointed at permanently.
+Composite identity is useful when uniqueness is scoped. `(tenant_id, resource_id)` allows different tenants to use the same local resource ID. It can also support tenant-scoped reads in an ordered index. Authorization still decides whether a caller may access that tenant's data.
 
-Which synthetic scheme you pick is a trade between order, coordination and what the value reveals:
+### Choosing a generated ID
 
-| Scheme | Time-sortable | Generated without coordination | Guessable | Size |
+Choose generation based on coordination, representation and storage behavior. A single database sequence is simple when allocation through that database is acceptable. Independently generated IDs are useful when several writers must create identities without contacting one allocator for every row.
+
+Random and time-prefixed IDs have different insertion patterns in an ordered index. Random UUIDv4 values distribute insertion positions. UUIDv7 places time in its leading bits, which can improve locality. On a range-partitioned store, a globally increasing leading value can instead concentrate current writes in one range. UUIDv4 inserts land at random positions, so once the primary-key index exceeds memory each insert reads random pages and splits pages across the whole tree, which is the reason RFC 9562 defines a time-ordered UUID.
+
+| Scheme | Time-sortable | No coordination | Guessable | Size |
 |---|---|---|---|---|
-| Auto-increment | yes | no: one sequence per database, or per-shard ranges | yes: the next value is `n + 1` | 8 bytes |
-| UUIDv4 | no | yes | not by construction (122 random bits) | 16 bytes |
-| UUIDv7 | yes (48-bit millisecond timestamp first) | yes | timestamp is readable; the rest is random or a counter | 16 bytes |
-| ULID | yes (48-bit millisecond timestamp first) | yes | timestamp is readable; 80 random bits | 16 bytes, 26 characters as text |
-| Snowflake | yes | needs a unique `worker_id` per generator | timestamp, worker and sequence are all readable | 8 bytes |
-| KSUID | yes (32-bit second timestamp first) | yes | timestamp is readable; 128 random bits | 20 bytes |
+| Database sequence / auto-increment | yes | no: one allocator, or an explicit per-writer scheme | yes: the next value is `n + 1` | 8 bytes |
+| UUIDv4 | no | yes | no, by construction: 122 random bits | 16 bytes |
+| UUIDv7 | yes, 48-bit millisecond prefix | yes | timestamp readable, remainder random or a counter | 16 bytes |
+| ULID | yes, 48-bit millisecond prefix | yes | timestamp readable, 80 random bits | 16 bytes, 26 characters as text |
+| Snowflake | yes | needs a unique `worker_id` per generator | timestamp, worker and sequence all readable | 8 bytes |
 
-Auto-increment is fine for a single primary database and nothing else. Shard the system and every shard has to draw from a shared sequence or be handed its own range or step, which MySQL does with `auto_increment_increment` and `auto_increment_offset`. It also leaks volume: `/orders/1042` tells a visitor roughly how many orders you have taken.
+The [UUID standard](https://www.rfc-editor.org/rfc/rfc9562.html#section-5.7) and [ULID specification](https://github.com/ulid/spec) define those formats. A Snowflake-style ID is another compact choice: a timestamp, assigned worker identity and sequence distinguish generated values. It requires unique worker assignments and defined clock-rollback behavior. [Snowflake implementation](https://github.com/twitter-archive/snowflake/tree/snowflake-2010)
 
-UUIDv4 needs no coordination and has no order, and the missing order is what costs you. Each insert lands at a random position in the primary-key B-tree, so once the index is larger than memory, inserts read random pages from disk and split pages across the whole tree. RFC 9562, which standardizes UUIDv7, gives exactly this index locality as the reason for defining a time-ordered UUID.
+Do not derive a business ordering guarantee merely from an ID's time prefix. Concurrent generators and clocks complicate that guarantee. If a channel needs a strict accepted-message sequence, select a sequencing mechanism and evaluate its contention.
 
-UUIDv7, ULID, Snowflake and KSUID all put a timestamp in the leading bits, so new rows land at the right edge of the tree and a range scan on `id` is also a range scan on time. Snowflake packs `(timestamp, worker_id, sequence)` into 64 bits so it still fits a `BIGINT`, and pays for that with worker-ID assignment and with having to handle a clock that steps backwards.
+The storage engine also matters. A clustered primary-key structure stores full rows in key order; PostgreSQL's ordinary primary-key index points into a separate heap. Their key-width and locality costs differ. [Composite and Covering Indexes](08-composite-and-covering-indexes.md) explains those mechanics.
 
-> [!NOTE]
-> Time-ordered IDs turn the newest key range into a write hot spot on a range-partitioned store such as Bigtable, HBase, Spanner or CockroachDB, because every insert goes to the last range. Hash-partitioned stores do not have this problem. On a range-partitioned store, put a high-cardinality value such as the tenant or user ahead of the time-ordered ID.
+### Public identity and access control
 
-**Composite or single column.** `PRIMARY KEY (tenant_id, resource_id)` enforces uniqueness within a tenant, turns "list everything for tenant X" into one range scan on a range-ordered index, and hands you a natural partition key. Reach for it when the common unit of access is "everything belonging to one parent".
+Public and internal IDs can be the same when that is useful. Separate them when URLs need a different lifetime or representation from internal references. If enumeration is a concern, generate the public value with suitable randomness; base62 encoding a sequence changes its representation without hiding the sequence.
 
-**Public or internal.** The ID in a URL does not have to be the ID used in joins. Keep an internal ID such as a Snowflake or ULID for foreign keys and indexes, and a short opaque public ID such as base62 `abc123xyz` for URLs and API responses, mapped by a unique index. You can then change the internal representation without breaking URLs, and sequential internal IDs stop leaking volume.
+Always authorize the resource lookup. An opaque ID is not an access check, and UUIDs must not be treated as security capabilities. A share link whose possession grants access needs a separately designed token or signed URL. [RFC 9562 security considerations](https://www.rfc-editor.org/rfc/rfc9562.html#section-8)
 
-**Enumeration.** If a URL reads `/orders/1042`, somebody will try `/orders/1043`. The actual fix is authorizing every read against the requesting principal. Random bits in the ID are the second line: they make a hole in that authorization harder to exploit by walking IDs, and they are not a substitute for it.
+Identity is now defined. The next choice is where related rows should be placed when the store distributes them.
 
-> [!CAUTION]
-> No UUID is a secret. RFC 9562 section 8 says implementations should not assume UUIDs are hard to guess and must not use them as security capabilities, meaning identifiers whose possession grants access. UUIDv7 and ULID also reveal their creation time. A share link that grants access needs a separate random token from a cryptographic generator, or a signed URL.
+## 5. Choosing the partition key
 
-## 7. Choosing the partition key
+**Partitioning** divides a dataset into subsets. **Sharding** places those subsets across servers. Replication keeps additional copies for availability, so a partition may have replicas on several servers. Local table partitioning on one server does not by itself distribute the workload.
 
-The primary key gives identity. On a partitioned store, the partition key decides placement, and through placement it decides which queries are cheap.
+Choose a partition key by balancing read locality, load distribution and the store's transaction and partition limits. Start with the entity scope that important operations already supply, then test how its largest values behave. High cardinality spreads rows. It does nothing about one value taking the traffic.
 
-It settles three things at once. It picks the partition, by hashing the key or by comparing it to range boundaries, and each partition lives on a node. It decides which queries read one partition and which read many, because a query that supplies the partition key goes to exactly one and any other query is the scatter-gather from the opening. And it decides where hot spots appear, because the key value that attracts the most traffic takes its partition with it.
+For point reads such as a profile by user ID or a short link by code, hashing that ID distributes independent records well. For a customer's order history or a channel's messages, grouping by the parent keeps a collection read local. That grouping also concentrates the parent's data and traffic, so it needs a capacity check.
 
-![Partition keys from coarse to fine, with the mitigations for a hot key](assets/access-patterns-and-keys/05-partition-key-spectrum.svg)
+Evaluate each candidate against the actual workload:
 
-The figure's two ends are both wrong in the same way. A coarse key such as `country` keeps related rows together and has about 200 values, so `US` takes most of the traffic. A fine key such as `(user_id, hour_bucket)` spreads writes evenly, and now "list this user's history" reads one partition per hour. The key you want serves the most common read from a single partition while keeping any one partition inside its limits, and there is almost always a trade to name rather than a clean win.
+- Does it have enough distinct active values to use the available capacity?
+- How uneven are bytes and requests across values?
+- Can the main reads route directly, and how many destinations do the other reads need?
+- Can required atomic changes be enforced within the chosen transaction scope?
+- How large can one group become over the retention period?
 
-Check each candidate against five properties. Does it have the cardinality to spread over the cluster, where `country` has 200 values and `user_id` has millions? Is it skewed, with one value far larger or busier than the rest, such as a celebrity account, the `support@` mailbox, the `null` tenant or today's date? Do writes spread across nodes or pile onto one? Does the common read fit in one partition? And how many queries are left that must read many?
+Low-cardinality keys such as country or status are weak candidates for distributing a large workload into application-defined hash groups. They offer few independent groups and may be skewed. Adding a finer-grained entity or shard component can distribute work, but readers that supply only the coarse value must then combine those groups.
 
-**Hash and range partitioning make a key prefix mean different things.** On a hash-partitioned store such as DynamoDB or Cassandra, the whole partition key is hashed, so the shape of the key is the shape of the placement. With `partition = tenant_id, sort = document_id`, each tenant lands in one partition, "list tenant T's documents" is one read, and your largest tenant is your hottest partition. With `partition = (tenant_id, document_id)`, every document hashes separately, load spreads perfectly, and that same list becomes scatter-gather or needs a second table keyed by tenant.
+Some skewed values recur often enough to look for by name. A nullable tenant column collects every unowned row into one group, which is an argument for making `tenant_id` non-null and giving unowned rows an explicit scheme. Today's date collects every current write in a date-partitioned table. A shared mailbox such as `support@` collects a whole company's traffic. And the largest customer is something you can look up today: find the biggest tenant, user or channel, compute its group's size and request rate at peak, and decide before the key ships.
 
-On a range-partitioned store such as Bigtable, HBase, Spanner or CockroachDB, a key beginning `tenant_id#` keeps each tenant in a contiguous range, and the store can split a busy range into smaller ranges by load. One tenant's rows can therefore be both together and spread over several nodes, which is the best of the two behaviours above. A single hot row still cannot be split, because there is no boundary to split it on.
+### Hash and range placement preserve different kinds of locality
 
-For the mechanics of hashing, rebalancing and routing, see [Partitioning and Sharding](../05-scaling-data/02-partitioning-and-sharding.md).
+Hash placement uses the complete partition-key value. With `partition = tenant_id`, the tenant's rows share a logical group. With `partition = (tenant_id, document_id)`, documents hash independently; supplying only the tenant no longer identifies that complete key.
 
-### Mitigations for a hot key
+Range placement orders keys and assigns intervals of that order to physical ranges. A leading tenant prefix keeps its rows contiguous, but the store can split that interval into several physical ranges. Contiguous keys and one-server ownership are different properties.
 
-Each of these buys relief at a stated price, so pick by which price your read path can pay.
+![Message-ID hashing, channel grouping and range-prefix placement compared](assets/access-patterns-and-keys/04-partition-layouts.svg)
 
-**Salt the key.** Add a bucket number: `partition = (celebrity_id, bucket)` with `bucket = hash(post_id) % 16` turns one partition into 16. Every read must now query all 16 buckets and merge, so use it only where reads can afford that fan-out, and only for keys you know are hot.
+In the first panel, hashing `message_id` scatters one channel's messages. A history request must ask several shards and merge their results. This is **scatter-gather**. In the second panel, a Cassandra-style channel partition gives that history read one logical group. In the third, a channel prefix is contiguous but divided by a physical range boundary.
 
-**Bucket by time.** Add `hour_bucket` or `day_bucket` to the partition key for time-ordered data. Each partition is bounded, and load moves to a fresh partition every period. Reading the whole history now crosses many partitions.
+This comparison generalizes to orders by customer and events by device. Hashing each record favors independent distribution; grouping by parent favors scoped reads. Range placement can split collections while preserving key order, although one hot row or the current end of a growing range can still concentrate work. [Bigtable schema design](https://docs.cloud.google.com/bigtable/docs/schema-design)
 
-**Lead with the tenant.** In a multi-tenant system `tenant_id` belongs in every key anyway, and the figure's note on it is the hash-versus-range difference above: as a whole hash partition key it puts one tenant in one partition, and as a range-store prefix it keeps the tenant contiguous while letting the store split a busy range by load.
+DynamoDB has an important qualification: items sharing a partition-key value form an item collection, and without local secondary indexes that collection can span physical partitions. Do not universally equate one partition-key value with one physical partition. [DynamoDB data distribution](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/HowItWorks.Partitions.html)
 
-**Replicate a hot read key.** For a key read far more often than it changes, keep N copies (`post:42#r0` through `post:42#r7`), read a random one and update all of them on write. Read load splits N ways and every update costs N writes.
+### Costing a query that spans partitions
 
-> [!WARNING]
-> A partition has hard ceilings, and adaptive capacity does not remove them. In DynamoDB each partition delivers at most 3,000 read capacity units and 1,000 write capacity units per second. Adaptive capacity can isolate a single busy item into its own partition, and that item is still capped at 3,000 RCU and 1,000 WCU. A key that needs more has to be salted or buffered.
+Scatter-gather can be acceptable for a rare administrative query or a small bounded set of destinations. A frequent latency-sensitive read pays for parallel work and the replies it must wait for.
 
-Three hot keys appear in almost every system, so look for them by name. The `null` tenant collects every unowned row into one partition, which is an argument for making `tenant_id` non-null and giving unowned rows their own explicit scheme. Today's date collects every current write in a date-partitioned table. And the largest customer is a fact you can look up today: find the biggest tenant, user or channel, compute its partition's size and request rate under peak load, and decide before the key is committed rather than after.
+For illustration, assume 64 independent shard latencies, each finishing within 10 ms with probability 0.99:
 
-**Region in the key.** Putting `region` first, as in `(region, tenant_id, ...)`, lets the routing layer send each request to the region that owns the row. The key alone does not place data in a region; that needs a per-region deployment or a database feature that pins key ranges to locations, such as CockroachDB's `REGIONAL BY ROW` tables. Adding region to the key later is a full re-partition, which is why it is worth deciding now even if the answer is "one region". See [Multi-Region and Disaster Recovery](../05-scaling-data/03-multi-region-and-disaster-recovery.md).
+```text
+P(all 64 replies within 10 ms) = 0.99^64 ≈ 0.526
+```
 
-## 8. Choosing the sort key
+The result shows tail amplification under those assumptions. Real latencies may be correlated, and network and merge overhead add costs. Use measured endpoint latency and fan-out rather than treating this calculation as a universal p99 formula.
 
-The partition key gets the row to the right partition. The sort key decides where it sits among its neighbours, which is what makes a range read, a page of results or a time window one sequential read instead of a filter over everything in the partition.
+A missing base partition key does not force a full-cluster read if another routed lookup exists. It may be worth adding a global index for an important second access dimension. Its maintenance and consistency costs are the subject of [Indexes, Copies, and Caches](02-indexes-copies-and-caches.md).
 
-Most sort keys are implementing "newest first", and there are two ways to get it. Sort by `ts` ascending and query `ORDER BY ts DESC LIMIT N`, which most engines serve by reading the index backwards. Or store a reverse timestamp, `MAX_TS - ts`, so the newest row is physically first, which is what you do in stores that only scan forward, such as Bigtable and HBase row keys.
+Putting region first, as in `(region, tenant_id, ...)`, lets the routing layer send a request to the region that owns the row. The key alone places nothing; that needs a per-region deployment or a database feature that pins key ranges to locations, such as CockroachDB's `REGIONAL BY ROW` tables. Adding region to the key later is a full re-partition, so the decision is worth making now even when the answer is one region. [Multi-Region and Disaster Recovery](../05-scaling-data/03-multi-region-and-disaster-recovery.md)
 
-**The tie-breaker is not optional.** Two messages can share a timestamp. Ask for "the next 50 older than this cursor" and they come back in an arbitrary order, so across two pages one message can appear twice or vanish. Make the sort key a total order by appending the row ID:
+Once the request reaches the relevant data, the ordering inside that collection determines how efficiently it can return a range or page.
+
+## 6. Choosing the sort key and continuation boundary
+
+Choose sort columns from the operation: chronological history, a time window, a priority queue or a hierarchy prefix. Columns before a range determine the groups within which that range is contiguous. Test the proposed order against the query instead of assuming that mentioning all its columns is sufficient.
+
+For an ordered relational lookup, a useful starting shape is the fixed equality scope followed by the required result order. Thus a channel-history index can be `(channel_id, sent_at DESC, message_id DESC)`, and an order-history index can substitute `customer_id, created_at, order_id`. Detailed equality, sort and range trade-offs belong in [Composite and Covering Indexes](08-composite-and-covering-indexes.md).
+
+### A secondary lookup can serve the collection
+
+A message table can retain `message_id` as its primary key while adding:
 
 ```sql
-SELECT * FROM messages
+CREATE INDEX messages_by_channel
+  ON messages (channel_id, sent_at DESC, message_id DESC);
+```
+
+![Channel history read through an additional ordered index](assets/access-patterns-and-keys/01-query-and-index.svg)
+
+The database seeks to channel 42's entries, reads them in history order and follows the entries to message rows. It can stop once enough visible matching rows have been found. The figure shows a page of three; the product endpoint can use 50.
+
+This layout can solve the collection read on one database without changing row identity or distributing the table. The index is an additional maintained structure, so it costs storage and write work. Verify the resulting plan against the actual query. [PostgreSQL indexes and ordering](https://www.postgresql.org/docs/current/indexes-ordering.html)
+
+### Pagination needs a total order
+
+Make the ordering unique when a request must continue across pages. If the leading sort value is not unique, append a stable unique tie-breaker. A unique per-account sequence may already supply this; timestamps usually do not.
+
+For the example messages, assume the shortened labels compare as `m106 > m105 > ... > m101`. The first page of three ends at `(10:00:02, m104)`, while `m103` has the same timestamp and belongs on the next page.
+
+![Timestamp-only boundaries compared with a time-and-ID cursor](assets/access-patterns-and-keys/06-cursor-boundary.svg)
+
+A strict timestamp boundary skips `m103`. An inclusive timestamp boundary permits previously returned messages to reappear. The pair identifies the exact position within the tied group.
+
+```sql
+SELECT message_id, sender_id, sent_at, body
+FROM messages
 WHERE channel_id = $1
-  AND (ts, message_id) < ($2, $3)        -- cursor from the last row of the previous page
-ORDER BY ts DESC, message_id DESC
+  AND (sent_at, message_id) < ($2, $3)
+ORDER BY sent_at DESC, message_id DESC
 LIMIT 50;
 ```
 
-`(ts, message_id)` is unique, the cursor carries both values, and each page continues exactly where the last one stopped. This is **keyset pagination**, also called cursor pagination.
+The cursor carries both values from the last returned row. This is **keyset pagination**: continue from a key position. For descending order, the query asks for smaller pairs; the predicate, index and order must agree.
 
-**Why `OFFSET` is the wrong tool.** `LIMIT 50 OFFSET 10000` still computes the 10,000 skipped rows and throws them away; the Postgres documentation states that rows skipped by `OFFSET` still have to be computed inside the server. Page 200 therefore costs 200 times page 1, while keyset pagination costs one index seek plus 50 rows at any depth. `OFFSET` pages also shift under concurrent inserts, so a reader can see the same row on two pages, which is the same bug the tie-breaker fixed arriving by a different route.
+Use it for deep, frequently read lists. `OFFSET` remains usable for small bounded results or when its cost is acceptable, but it computes the skipped rows and discards them, so page 200 costs roughly 200 times page 1 while a keyset page costs one index seek plus its 50 rows at any depth. Concurrent inserts also shift positional boundaries, so a reader can meet the same row on two pages, which is the tie-breaker bug of the previous section arriving by a different route. [PostgreSQL LIMIT and OFFSET](https://www.postgresql.org/docs/current/queries-limit.html)
 
-**Compound sort keys.** `sort = (status, priority, due_at)` makes "open tickets by priority, then due date" one range scan. The order only works when the query fixes the leading columns, so you cannot range over `due_at` without fixing `status` first. Column order in a compound sort key is therefore a design decision with the same leftmost-prefix rule that governs composite B-tree indexes, which [Composite and Covering Indexes](08-composite-and-covering-indexes.md) works through in detail.
+Keep ordering fields stable across the traversal where possible. Editing message text should not move its original position. A task queue ordered by mutable priority may legitimately reorder while being read; define whether clients see a live traversal or need a fixed snapshot. The cursor alone cannot supply snapshot isolation.
 
-Sort keys carry three other patterns worth recognizing. A time range, where `partition = sensor_id, sort = ts` makes `WHERE sensor_id = ? AND ts BETWEEN a AND b` one sequential read. A prefix, where a string sort key such as `/team/eng/proj/widget` turns "everything under `/team/eng/`" into one range scan, which is the materialized-path encoding from section 3. And grouping, where prefixing the sort key with a field such as `status#ts` clusters each status into a contiguous run inside the partition.
+If data spans time buckets or write shards, the cursor also needs enough routing information to resume the right layout. The server should treat scope, filters and layout version as part of its continuation contract. Public token encoding and API behavior are covered in [REST API Design](12-rest-api-design.md).
 
-The partition key and the sort key together are the physical layout: which partition a row is in, and where it sits inside it. Any pattern that this layout cannot serve from one partition needs a second copy of the data ordered differently, which is a secondary index, and that is where the next note starts.
+### Other ordered shapes
 
-<details><summary>Check yourself: your `messages` table is partitioned by `channel_id`. Product asks for "search my messages across all channels". What does that cost, and what do you propose?</summary>
-It is scatter-gather over every partition, with the tail-latency arithmetic from the opening: the request waits for the slowest partition, so the p99 of one partition becomes roughly the p50 of the request. Section 7's key cannot serve it, because the query does not supply `channel_id`. The options are a second copy keyed by `(user_id, ts)`, which is a global secondary index or a second table and costs a write per message, or a search index if the requirement is really keyword relevance rather than a chronological list. Say which pattern you are serving before choosing, because those two answers have different keys.</details>
+For sensor readings, `partition = device_id, sort = (event_time, event_id)` supports a time-window scan. For tickets, `(status, priority, due_at, ticket_id)` groups due dates inside each priority; it does not give one globally due-date-ordered run while priorities vary. Choose `(status, due_at, ticket_id)` when that is the required order.
 
-<details><summary>Check yourself: a teammate proposes <code>PRIMARY KEY (created_at, order_id)</code> for an orders table on CockroachDB. What breaks?</summary>
-CockroachDB is range-partitioned, so a key beginning with a timestamp puts every insert at the right edge of the last range, and that single range is one node. The table takes the entire write load on one node no matter how many you run. Put a high-cardinality column first, such as `(customer_id, created_at, order_id)`, or hash-shard the leading column. On a hash-partitioned store the same key would be fine, which is why this question cannot be answered without naming the store.</details>
+A stored folder path can support prefix reads. When encoding keys as strings, preserve the intended comparison order: unpadded decimal `10` sorts before `2` lexicographically. Use a suitable fixed-width or order-preserving encoding where numeric order matters.
+
+Reverse timestamps put recent values earlier in ascending key order. They are an encoding option when that scan direction helps, rather than evidence that every store lacks reverse reads. Bigtable supports reverse scans. [Bigtable reads](https://docs.cloud.google.com/bigtable/docs/reads)
+
+The layout now has a routing scope and an internal order. Before accepting it, check whether its largest or busiest groups fit.
+
+## 7. Checking size, skew and hot keys
+
+Average load can hide three different limits: a collection accumulates too many bytes, one value receives too many reads, or one value receives too many simultaneous writes. Measure each separately and choose a remedy that changes the constrained work.
+
+![Retained bytes, read rate and simultaneous writes, with the remedy and the non-remedy for each](assets/access-patterns-and-keys/07-three-limits.svg)
+
+For a read-hot value that changes infrequently, cache it or add read-serving copies. Each copy needs an update or expiry rule. For a write-hot aggregate that can be combined, distribute the increments. A stock reservation with a strict global condition needs a correct allocation protocol; blindly splitting its counter changes the invariant.
+
+For retained history, time bucketing bounds the data grouped together. It also makes long-range reads cross buckets. Choose the bucket width from stored row size, sustained rates, burst duration and the store's practical limits.
+
+### Estimating a time bucket
+
+Consider device telemetry as a worked example. Assume an application target of 256 MiB per logical partition, established for its chosen store and workload. This is an illustrative target, not a database limit. Assume each stored event occupies 1 KiB before replicas and additional indexes, with an ordinary production rate of 100 events/s.
+
+For this estimate, buckets follow event time and the rates count events produced in each interval. Late arrival changes when those rows are written, while the bucket still follows their event timestamp.
+
+```text
+one hour:    100 events/s × 3,600 s × 1 KiB = 351.6 MiB
+15 minutes:  100 events/s ×   900 s × 1 KiB =  87.9 MiB
+```
+
+An hourly bucket already exceeds the target. To evaluate 15 minutes, also assume a burst of 2,000 events/s for at most 10 seconds, with the remaining 890 seconds at no more than 100 events/s:
+
+```text
+(2,000 × 10 + 100 × 890) events × 1 KiB
+  = 109,000 KiB
+  ≈ 106.4 MiB
+```
+
+Under those assumptions, `partition = (device_id, bucket_start)` with 15-minute buckets fits. A sustained 2,000 events/s for the interval produces about 1.72 GiB and needs another choice. Use the real maximum size and arrival envelope before treating the estimate as a bound.
+
+Read a recent page by starting in the relevant bucket and continuing into older ones until enough rows have been found. A time-range request identifies the buckets intersecting its interval. Sparse histories may justify a directory of nonempty buckets; a query for the latest page need not scan every historical bucket.
+
+Choose explicitly whether bucket placement uses event time or ingestion time. Delayed events and retries must remain locatable under that choice. If you bucket by ingestion time but read by event time, a late event can be in a newer ingestion bucket than events that happened after it; reading buckets in ingestion order no longer guarantees global event-time order. [Consistency, Lifecycle, and Tenancy](03-consistency-lifecycle-and-tenancy.md) explains the timestamp and retention policies.
+
+### Spreading simultaneous writes
+
+Time buckets move new work to a fresh group over time. At any one instant, a hot entity's new events still enter its current bucket.
+
+Suppose a workload test gives one logical group an application budget of 500 event writes/s, while the entity needs a 2,000 writes/s burst. Four evenly loaded groups reach the budget with no margin; eight average 250 writes/s each and are a candidate to test.
+
+Add a **write shard**, also called a salt, derived from a stable event ID:
+
+```text
+shard = hash(event_id) mod 8
+partition key = (device_id, bucket_start, shard)
+sort key      = (event_time, event_id)
+```
+
+![Time buckets separate accumulated history; write shards divide current traffic](assets/access-patterns-and-keys/05-buckets-and-shards.svg)
+
+The left layout still sends current traffic to one interval. The right divides that interval across eight logical shard values. A reasonably uniform hash distributes events, but physical placement and request rates still need measurement.
+
+Reads now pay for combining those shards. For a fixed dataset and a page of 50, taking up to the newest 50 candidates from each shard is sufficient to select the global newest 50, provided every shard uses the same total order. Merge the candidates and continue into older intervals if necessary.
+
+Keep the shard count and placement version discoverable. Changing the modulus changes routing, so readers cannot find old events by applying the new value blindly. Retries must preserve their original identity and route.
+
+The 500 writes/s budget above is an assumed application benchmark. Real ceilings are published: a DynamoDB physical partition serves at most 3,000 read capacity units and 1,000 write capacity units per second, and consumption per request depends on item size, read consistency and transactional use. Adaptive capacity can isolate one busy item into its own partition, and that item is still capped at those same numbers. A key that needs more has to be sharded or buffered. [DynamoDB partition-key guidance](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-partition-key-design.html)
+
+### Choosing the remedy
+
+| Measured problem | Candidate response | Cost to evaluate |
+|---|---|---|
+| One history group grows too large | Time buckets | More destinations for long history; late-event routing |
+| One read-hot, rarely changed value | Cache or read-serving copies | Freshness, invalidation and miss behavior |
+| Simultaneous writes to a divisible aggregate | Write shards or buffered aggregation | Merge work, delay and exactness requirements |
+| Contention on one indivisible decision | Conditional update, admission control or a revised allocation protocol | Serialization and accepted throughput |
+| One tenant dominates shared resources | Quotas, finer grouping or dedicated capacity | Operational cost and isolation requirements |
+
+A sharded view counter illustrates a divisible aggregate: increments go to several rows and a read sums them. Buffering can combine many increments into one batch update, reducing operations while delaying visibility and risking loss of unflushed increments. Exact distinct-user counting asks a different question from total views; an approximate answer needs a stated error contract. The counter and analytics designs in [Worked Key Designs](04-worked-key-designs.md) and the consistency chapter explore those choices.
+
+For managed databases, the service handles physical partition maintenance and replicas. Your responsibilities remain the grouping, the operation guarantees and the busiest values. A sound key makes useful capacity possible; it does not provision that capacity.
+
+The main layout is now defensible. The final check is whether the other access patterns require another path, and whether that addition changes earlier guarantees.
+
+## 8. Reviewing additional paths and revisiting decisions
+
+Evaluate every important operation against the proposed layout. State which key values it supplies, which destinations it contacts and what work it performs after routing. A key that serves the dominant read can still leave an important write or secondary read without a direct route.
+
+For messages grouped by channel, “show everything this sender has posted” needs another access dimension. On one relational database, an index on `(sender_id, sent_at, message_id)` serves it. Across channel shards, local indexes still require fan-out. A globally routed index or a sender-based projection can make the read direct, while introducing maintenance and possibly freshness costs.
+
+For orders, the equivalent change is “find all orders awaiting shipment across every customer.” The customer-history layout does not automatically serve that operation. Accept a batch scan for an infrequent sweep. Give a busy dispatch queue its own ordered path. Frequency, latency and correctness determine the choice.
+
+Keep each additional path tied to a read or enforcement purpose. An index may exist to enforce uniqueness even when ordinary queries rarely use it. A copied read model needs a named authority, a freshness contract and a rebuild path. Cache contracts, local/global maintenance and copy economics belong in [Indexes, Copies, and Caches](02-indexes-copies-and-caches.md).
+
+The decisions form dependencies that can require revisiting earlier choices. A transaction requirement can change placement; an unusually large parent can change bucket width; a public ID-only API can require an ID-to-location lookup. Treat these as design consequences to check, rather than forcing every product through a fixed irreversible sequence.
+
+Write the resulting recommendation so another engineer can review it: the meaning of a row, its authority, its identity, the lookup or partition and sort order for each important operation, and the first size or traffic limit. State any accepted fan-out or delay. Detailed index tuning then belongs in chapters 7–10, query semantics in chapter 11, and public resource and pagination contracts in chapter 12.
+
+For lifecycle, record the constraints that can invalidate the key choice: how long data and deduplication state remain, how a row is located after a key-layout change, and which copies must receive deletions. The migration and deletion procedures are taught in [Consistency, Lifecycle, and Tenancy](03-consistency-lifecycle-and-tenancy.md).
+
+<details><summary>A design has one unique ID for every row. Does that establish that its access patterns are supported?</summary>No. Identity locates one row only when the request supplies or can resolve that identity. A collection request may instead supply a parent, a state or a time range. Trace that request through the proposed routing and ordering. Add an appropriate lookup or consciously accept its scan and fan-out cost.</details>
+
+<details><summary>A time-bucketed series stays small, but its current writes still throttle. Which decision should you revisit?</summary>The simultaneous write distribution from section 7. All current events still share the current interval, so shortening retention or removing old buckets does not divide those writes. Evaluate stable write shards if the operation can be distributed, including the read merge and placement-version costs.</details>
 
 ## Incidents
 
-### One channel's reads are slow and every partition looks healthy
+### A collection read slows as the shard count grows
 
-Signal: p99 on the list endpoint tracks the slowest partition's p99 rather than the median; per-node CPU is even.
+Signal: one request fans out to more shards while individual shards remain healthy.
 
-<details><summary>Cause and fix</summary>The query does not supply the partition key, so it fans out to every partition and waits for the slowest, as the opening computes. Nothing is overloaded, which is why the per-node metrics look fine. The fix is a key or a second copy of the data keyed by what the query actually supplies (sections 7 and 8), not more capacity.</details>
+<details><summary>Cause and fix</summary>The read's available values do not identify the base routing key, and its indexes are shard-local. Section 5 explains the mismatch. Evaluate a routed lookup for the operation, a different grouping, or an explicit bounded fan-out budget.</details>
 
-### One partition throttles while the table has spare capacity
+### One value throttles while total capacity is available
 
-Signal: throttled reads or writes concentrated on a single key or partition; total consumed capacity well under what is provisioned.
+Signal: bytes or requests concentrate on one entity, tenant or current interval.
 
-<details><summary>Cause and fix</summary>A hot key: a celebrity account, the largest tenant, today's date bucket or `tenant_id = null` (section 7). Per-partition ceilings apply whatever the table-level provisioning says. Salt the key, bucket it by time, or replicate the hot read key, and pick between those by which cost the read path can absorb.</details>
+<details><summary>Cause and fix</summary>The distribution is skewed. Section 7 separates retained size, hot reads and simultaneous writes, then chooses a remedy for the measured limit. Extra total capacity helps only if the chosen grouping can use it.</details>
 
-### Inserts slow down steadily as a table grows
+### Scrolling skips or repeats equally timed rows
 
-Signal: insert latency climbing with table size; buffer-pool or cache hit rate falling; heavy random read I/O on a write-only workload.
+Signal: affected rows share the previous page's final timestamp.
 
-<details><summary>Cause and fix</summary>A random primary key, usually UUIDv4, on a table whose primary-key index has outgrown memory (section 6). Every insert lands at a random leaf and has to fetch that page from disk first. Move to UUIDv7 or ULID for new tables. On an existing table this is a primary-key change, so it is an expand-and-contract migration rather than an `ALTER`.</details>
+<details><summary>Cause and fix</summary>The continuation boundary is not unique, or the predicate and sort directions disagree. Section 6 uses a total order and a cursor carrying every boundary component. Keep ordering fields stable or specify the behavior of a live traversal.</details>
 
-### A page of results repeats or skips a row
+### A primary-key lookup works but another path misses a recent write
 
-Signal: users report seeing the same item twice while scrolling; reproducible in tests when two rows share a timestamp.
+Signal: the source contains the accepted row while a secondary read path temporarily omits it.
 
-<details><summary>Cause and fix</summary>A sort key with no tie-breaker, or `OFFSET` pagination under concurrent inserts (section 8). Rows with equal sort values come back in an arbitrary order, so the page boundary is not stable. Add the row ID to the sort key and paginate on the pair with a cursor.</details>
-
-### A partition grows until writes to it fail
-
-Signal: partition-size warnings (Cassandra's `partition_size_warn_threshold`), or `ItemCollectionSizeLimitExceededException` on a DynamoDB table with a local secondary index.
-
-<details><summary>Cause and fix</summary>Time-ordered data partitioned by entity alone, or one tenant far larger than the rest, so a partition grows without any bound (section 3). Add a time bucket to the partition key for new data. Existing data has to be rewritten into the new key, because a partition key cannot be changed in place.</details>
+<details><summary>Cause and fix</summary>The read path uses a lagging replica or asynchronous projection. Section 3 requires a per-pattern freshness contract. Route reads requiring the committed version appropriately; projection maintenance is covered in the next chapter.</details>
 
 ## What this does not solve
 
-**A good key is not capacity.** A perfectly spread key still needs enough partitions, nodes and IOPS for the total load. Spreading decides whether the load is survivable, not whether you have provisioned for it.
+A key describes identity, routing or order. The database's transaction, durability and read behavior must still meet the stated contract.
 
-**One partition key cannot serve two independent orderings.** A second access dimension needs a second index or table, and that copy has its own write cost and its own staleness.
+A tenant component scopes identity and placement; authorization remains a separate decision. Check the principal on every resource access.
 
-**A key does not authorize.** Putting the tenant in the key prevents a class of bug; it does not decide whether a principal may read a row. [Consistency, Lifecycle, and Tenancy](03-consistency-lifecycle-and-tenancy.md) covers what the key does and does not block.
+A cursor defines where a traversal continues. A fixed export or audit snapshot needs a protocol that preserves a defined dataset.
 
-**Random bits are not secrecy.** Possession of an ID must never grant access, whatever the ID's entropy.
-
-**The method does not remove the trade.** Every section here ends in a choice with a stated cost. The value of the order is that you make each choice knowing what the earlier ones already decided, not that the choices stop being choices.
+A design that fits current data may reach a different limit later. Record the distribution and capacity assumptions so measurements can tell you when to revisit them.
 
 ## Interview Use
 
-Bring this up immediately after requirements and estimates, before drawing a single service box. Write the access patterns in the "Given X, return Y" form, then propose the keys, then let the architecture follow from them.
+Raise these decisions after requirements and workload estimates, before committing to the storage topology. Give a conditional recommendation, show a request using it, and name the requirement that would change your choice.
 
 | Question | A good answer | What a staff answer adds |
 |---|---|---|
-| What is your partition key, and why? | Names the key and the read it serves from one partition. | States its cardinality, names the largest value, computes that partition's size and request rate at peak, and gives the mitigation if it does not fit. |
-| What is the first hot key in this design? | Identifies a plausible hot key. | Names it before being asked, usually a celebrity, a flagship product, a large channel, today's bucket or `tenant_id = null`, and picks a mitigation with its read-side cost. |
-| Which query becomes cross-partition at scale? | Finds one. | Quantifies the tail cost with `0.99 ^ N`, then decides explicitly whether to accept it or to add a second copy keyed differently. |
-| Why that ID scheme? | Picks a sortable ID and says it is sortable. | Connects it to the index: random IDs fragment the B-tree once it exceeds memory, and time-ordered IDs create a write hot spot on a range-partitioned store. |
-| How do you paginate? | Keyset pagination with a cursor. | Adds the tie-breaker and explains that `OFFSET` both costs more with depth and shifts under concurrent inserts. |
+| What does one row represent? | Names an entity or relationship. | States its lifecycle and distinguishes independent facts from copies and historical snapshots. |
+| Why this primary key? | Gives stable identity and uniqueness. | Separates business uniqueness from generated identity, then explains generation and engine costs. |
+| Why this partition key? | Connects it to a scoped operation. | Evaluates the largest value, skew, atomicity and the reads that still span destinations. |
+| Why these sort columns? | Matches the required order. | Demonstrates ties and continuation, and names which other range cannot use the same ordering. |
+| How do hot values fit? | Proposes a mitigation. | Identifies whether size, reads, writes or indivisible contention is the limit and accounts for the resulting cost. |
+| Why add another index or store? | Names the operation it serves. | Compares the extra maintenance and freshness obligations with the accepted scan or fan-out alternative. |
 
-The frame to say out loud: "The main read is X, given Y, ordered by Z, p99 under L. So the partition key is A and the sort key is B, with C as the tie-breaker. The source of truth is D. The first hot key is E, and I mitigate it with F."
-
-Mistakes that cost points: choosing a database before the access patterns exist; a partition key with a few hundred distinct values; a sort key with no tie-breaker; `OFFSET` pagination on a deep list; treating a UUID as a secret; and proposing a key without naming the largest value it will ever hold.
+Common mistakes are choosing a store before describing operations, treating caller inputs as an automatic partition-key recipe, confusing identity with query order, and proposing a hot-key remedy without identifying the constrained work.
 
 ## Quick Reference
 
 ```text
-access pattern
-  Given X, return Y, ordered by Z, with consistency C and latency L
-  plus read QPS, write QPS, payload size
-  X becomes the partition key. Z becomes the sort key.
-
-the order of the decisions
-  entities -> access patterns -> invariants -> R/W class -> source of truth
-  -> primary key -> indexes -> partition key -> sort key -> hot keys
-  -> denormalization -> cache -> consistency -> retention/migration
-
-relationship shapes
-  1:1        one table, unless lifecycles differ
-  1:N        reference by default; embed only when bounded and read-critical
-  N:M        join entity; two copies on a partitioned store
-  tree       adjacency / materialized path / closure, chosen by the dominant read
-  series     partition = (entity, time bucket), sort = ts
-  blob       bytes in the object store, metadata in the database
-  counter    sharded rows, or HLL for distinct, or CMS for frequency
-
-ids
-  internal   UUIDv7 / ULID / Snowflake: sortable, no coordination
-  public     short base62, mapped by a unique index
-  UUIDv4     no order: fragments the primary-key B-tree past memory
-  no UUID is a secret (RFC 9562 §8)
-
-partition key
-  cardinality, skew, write spread, read locality, cross-partition cost
-  hash store:  the whole key is hashed; prefix gives no locality
-  range store: a prefix is contiguous and splittable by load
-  hot key:     salt (read fan-out N) / time bucket / write-time fan-out / replicas
-  DynamoDB:    3,000 RCU and 1,000 WCU per partition, item 400 KB
-
-sort key
-  always add a tie-breaker: (ts, id), never ts alone
-  keyset pagination: WHERE (ts, id) < cursor -- constant cost at any depth
-  OFFSET: computes and discards the skipped rows, and shifts under inserts
-  compound sort keys obey the leftmost-prefix rule
-
-scatter-gather tail
-  P(all N partitions under their p99) = 0.99^N
-  N = 16 -> 0.85     N = 64 -> 0.53     N = 256 -> 0.08
+access pattern   supplied values → result/effect, order, guarantee, budget
+entity boundary  one row's meaning, independent lifecycle, bounded ownership
+authority        owner per fact; projections need a rebuildable source
+invariant        uniqueness scope, conditional state change, transaction boundary
+identity         stable natural or surrogate key; generation and engine costs
+partition        locality versus distribution; check largest groups and atomicity
+sort             required grouping/order; unique continuation boundary
+hot value        separate retained bytes, read rate, write rate and contention
+additional path  justify its read or constraint purpose; account for maintenance
 ```
 
 ## Related Notes
 
-- [Indexes, Copies, and Caches](02-indexes-copies-and-caches.md): the second copy of the data, in all three of its forms, and what each costs per write.
-- [Consistency, Lifecycle, and Tenancy](03-consistency-lifecycle-and-tenancy.md): per-pattern consistency, retention and deletion, online schema change, and the tenant in the key.
-- [Worked Key Designs](04-worked-key-designs.md): this method applied end to end to eight products.
-- [Normalization](05-normalization.md): which key owns which fact, and the anomalies that follow when none does.
-- [Partitioning and Sharding](../05-scaling-data/02-partitioning-and-sharding.md): how the store turns a partition key into placement, and what rebalancing costs.
-- [Storage Families](../04-storage/01-storage-families.md): the stores in section 4, in depth.
+- [Indexes, Copies, and Caches](02-indexes-copies-and-caches.md): the costs and consistency of added access paths and cached results.
+- [Consistency, Lifecycle, and Tenancy](03-consistency-lifecycle-and-tenancy.md): invariant enforcement, retention, deletion, migration and tenant isolation.
+- [Worked Key Designs](04-worked-key-designs.md): complete applications of the method to different products.
+- [Normalization](05-normalization.md): grain, fact ownership, dependencies and normal forms.
+- [Denormalization](06-denormalization.md): when copies pay for their maintenance, and how to update and rebuild them.
+- [Index Fundamentals](07-index-fundamentals.md): selectivity, planner decisions and index cost.
+- [Composite and Covering Indexes](08-composite-and-covering-indexes.md): column order, row fetching and engine-specific layout.
+- [Index Types](09-index-types.md): structures for predicates beyond ordinary ordered lookup.
+- [Operating Indexes](10-operating-indexes.md): distributed indexes, live builds and index maintenance.
+- [SQL Queries](11-sql-queries.md): joins, recursive traversal, aggregation and query semantics.
+- [REST API Design](12-rest-api-design.md): public resource identity, retry contracts and pagination.
+- [Partitioning and Sharding](../05-scaling-data/02-partitioning-and-sharding.md): routing, physical placement and rebalancing.
+- [Storage Families](../04-storage/01-storage-families.md): selecting a storage family from operations and guarantees.

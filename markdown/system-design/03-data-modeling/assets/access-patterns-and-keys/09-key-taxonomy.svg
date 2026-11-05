@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="360" viewBox="0 0 800 360" role="img" aria-labelledby="t d" xml:space="preserve">
+<title id="t">Which question each kind of key answers</title><desc id="d">Superkeys contain candidate keys, which contain the primary key. The candidates outside it are alternate keys. A foreign key sits outside the nesting and points at another table. Partition and sort keys answer placement, not identity.</desc>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#8d614a"/></marker></defs>
+<style>text{font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;white-space:pre}.m{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace}</style>
+<rect width="800" height="360" fill="#ffffff"/>
+<text x="24" y="28" font-size="19" fill="#44403c" font-weight="600">Which question each kind of key answers</text>
+<text x="24" y="50" font-size="13" fill="#78716c" class="m">employees(emp_id, national_id, email, dept_id, first_name)</text>
+
+<ellipse cx="176" cy="196" rx="152" ry="106" fill="#fffdf9" stroke="#d6d3d1" stroke-width="1.5"/>
+<ellipse cx="176" cy="212" rx="118" ry="82" fill="#f3efe9" stroke="#d6d3d1" stroke-width="1.5"/>
+<ellipse cx="176" cy="232" rx="74" ry="44" fill="#e8ede8" stroke="#6f8c75" stroke-width="2"/>
+<text x="176" y="110" font-size="14.5" fill="#44403c" text-anchor="middle" font-weight="600">Superkey</text>
+<text x="176" y="152" font-size="14.5" fill="#44403c" text-anchor="middle" font-weight="600">Candidate keys</text>
+<text x="176" y="228" font-size="14.5" fill="#44403c" text-anchor="middle" font-weight="600">Primary key</text>
+<text x="176" y="249" font-size="13.5" fill="#44403c" text-anchor="middle" class="m">emp_id</text>
+
+<line x1="300" y1="106" x2="364" y2="106" stroke="#d6d3d1" stroke-width="1.5"/>
+<text x="374" y="98" font-size="14" fill="#44403c">identifies a row, spare columns allowed</text>
+<text x="374" y="118" font-size="13" fill="#78716c" class="m">{emp_id, first_name}</text>
+
+<line x1="288" y1="166" x2="364" y2="166" stroke="#d6d3d1" stroke-width="1.5"/>
+<text x="374" y="158" font-size="14" fill="#44403c">minimal: drop one and it stops identifying</text>
+<text x="374" y="178" font-size="13" fill="#78716c" class="m">{emp_id}  {national_id}  {email}</text>
+
+<line x1="250" y1="232" x2="364" y2="232" stroke="#6f8c75" stroke-width="1.5"/>
+<text x="374" y="224" font-size="14" fill="#44403c">the candidate you commit to: referenced,</text>
+<text x="374" y="244" font-size="14" fill="#44403c">and never null. The rest are <tspan font-weight="600">alternate keys</tspan>.</text>
+
+<rect x="374" y="272" width="74" height="26" rx="13" fill="#fdf6f2" stroke="#c96f4a" stroke-width="1.5"/>
+<text x="411" y="290" font-size="13" fill="#44403c" text-anchor="middle" class="m">dept_id</text>
+<line x1="452" y1="285" x2="474" y2="285" stroke="#8d614a" stroke-width="2" marker-end="url(#a)"/>
+<text x="484" y="282" font-size="14" fill="#44403c"><tspan font-weight="600">Foreign key</tspan>: points at another table,</text>
+<text x="484" y="300" font-size="14" fill="#44403c">never at this row.</text>
+
+<line x1="24" y1="322" x2="776" y2="322" stroke="#d6d3d1" stroke-width="1.5"/>
+<text x="24" y="346" font-size="14" fill="#78716c">A different question: <tspan fill="#44403c" font-weight="600">partition key</tspan><tspan fill="#78716c"> routes the row, </tspan><tspan fill="#44403c" font-weight="600">sort key</tspan><tspan fill="#78716c"> orders it inside that group. Neither says which row.</tspan></text>
+</svg>
