@@ -201,7 +201,6 @@
   font-family: var(--hand); font-size: 17px; color: var(--ink-2); border-top: 1px dashed var(--line-2);
 }
 [data-skin="marginalia"] body.study-reader .doc .figure figcaption::before { content: "\2192  "; color: var(--topic); }
-[data-skin="marginalia"] body.study-reader .doc .fig-enlarge { font-family: var(--hand); font-size: 16px; border-radius: 3px; }
 [data-skin="marginalia"] body.study-reader .doc .q-review {
   border: 2px solid var(--caution); border-radius: 240px 15px 230px 16px / 15px 235px 14px 250px;
   font-family: var(--hand); font-size: 18px; transform: rotate(.3deg);

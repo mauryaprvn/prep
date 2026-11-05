@@ -174,7 +174,6 @@
   border-top: 1px solid var(--line-2); font-family: var(--serif); font-style: italic;
   font-size: 13.5px; text-align: center; padding: 11px 0 0;
 }
-[data-skin="letterpress"] body.study-reader .doc .fig-enlarge { border-color: var(--line-2); font-family: var(--serif); }
 [data-skin="letterpress"] body.study-reader .doc .q-review {
   border: 0; border-top: 1px solid var(--line-2); border-bottom: 1px solid var(--line-2);
   padding: 10px 2.6em; font-family: var(--serif); font-style: italic;

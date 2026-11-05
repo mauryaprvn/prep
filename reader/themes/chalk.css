@@ -156,10 +156,6 @@
   border-top: 0; padding-left: 0;
   font: 400 21px/1.4 var(--hand); color: var(--muted);
 }
-[data-skin="chalk"] body.study-reader .doc .fig-enlarge {
-  left: 0; border-color: var(--line-2); background: none;
-  font-family: var(--hand); font-size: 16px;
-}
 [data-skin="chalk"] body.study-reader .doc .q-review {
   background: none; border: 0; border-left: 2px solid var(--caution); border-radius: 0;
   font: 400 23px/1.5 var(--hand);

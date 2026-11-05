@@ -1089,19 +1089,6 @@
   function wireFigures() {
     figures().forEach(function (fig, i) {
       fig.dataset.fig = i;
-      if (fig.querySelector(':scope > .fig-enlarge')) return;
-      if (fig.classList.contains('figure')) {
-        var enlarge = document.createElement('button');
-        enlarge.type = 'button';
-        enlarge.className = 'fig-enlarge';
-        enlarge.textContent = 'Enlarge diagram';
-        enlarge.addEventListener('click', function (e) {
-          e.stopPropagation();
-          var image = fig.querySelector('img');
-          if (image) openLightbox(image);
-        });
-        fig.appendChild(enlarge);
-      }
     });
   }
 

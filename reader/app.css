@@ -2157,5 +2157,5 @@ body:not(.code-mode) #t-outline { display: none; }
   cursor: pointer;
 }
 
-/* The enlarge button is positioned against its figure. */
+/* Figures are a positioning context for their own overlays. */
 .doc .figure, .doc .mermaid-figure { position: relative; }
