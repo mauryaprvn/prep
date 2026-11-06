@@ -27,7 +27,7 @@ The problems below are siblings in this two-prefix family. LCS is the cleanest r
 ## Problem 1: Longest Common Subsequence (LCS)
 
 > **Problem.** Given strings `A` and `B`, return the length of their longest common subsequence: characters appearing left-to-right in both, not necessarily contiguous. ([LeetCode 1143](https://leetcode.com/problems/longest-common-subsequence/); the root of the two-prefix subsequence family.)
-> **Example.** `A = "abcde"`, `B = "ace"` → `3` — the common subsequence `"ace"`.
+> **Example.** `A = "abcde"`, `B = "ace"` → `3`, the length of the common subsequence `"ace"`.
 
 1. **State.** `f(i, j)` = LCS length of the prefixes `A[0..i-1]` and `B[0..j-1]`.
 2. **Choices.** If the last characters match, both are part of the LCS → `1 + f(i-1, j-1)`. Otherwise drop one → `max(f(i-1, j), f(i, j-1))`.
@@ -158,7 +158,7 @@ func lcs(a, b string) int {
 ## Problem 2: Longest Palindromic Subsequence (and LCS one-liners)
 
 > **Problem.** Return the length of the longest palindromic *subsequence* of `s`. ([LeetCode 516](https://leetcode.com/problems/longest-palindromic-subsequence/).)
-> **Example.** `s = "bbbab"` → `4` — the subsequence `"bbbb"`.
+> **Example.** `s = "bbbab"` → `4`, the length of the subsequence `"bbbb"`.
 
 **Pure reduction.** A palindrome reads the same forwards and backwards, so the longest palindromic subsequence of `s` is exactly the **LCS of `s` and its reverse**. The state and table do not change. You only choose the second string as `reverse(s)`.
 
@@ -192,7 +192,7 @@ Before writing a new recurrence, ask whether the problem is really asking "what 
 ## Problem 3: Edit Distance
 
 > **Problem.** Minimum number of insert / delete / replace operations to convert `A` into `B`. ([LeetCode 72](https://leetcode.com/problems/edit-distance/); the hard one of the family.)
-> **Example.** `A = "horse"`, `B = "ros"` → `3` — replace `h→r`, delete `r`, delete `e`.
+> **Example.** `A = "horse"`, `B = "ros"` → `3`: replace `h→r`, delete `r`, delete `e`.
 
 **The change from LCS:** `f(i, j)` still means "first `i` characters of `A`, first `j` characters of `B`", but the answer is now a **minimum cost**, not a maximum length. If the last characters match, there is nothing to fix at that position, so the diagonal is free. If they differ, repair that last position with one edit operation, then recurse on what remains.
 
@@ -271,7 +271,7 @@ func editDistance(a, b string) int {
 ## Problem 4: Distinct Subsequences
 
 > **Problem.** Count how many distinct subsequences of `s` equal `t`. ([LeetCode 115](https://leetcode.com/problems/distinct-subsequences/).)
-> **Example.** `s = "rabbbit"`, `t = "rabbit"` → `3` — three ways to pick `"rabbit"` from the three `b`s.
+> **Example.** `s = "rabbbit"`, `t = "rabbit"` → `3`, because `"rabbit"` can be picked from the three `b`s in three ways.
 
 **The change from LCS:** combine by **sum** (count), not optimize. The two strings play different roles: `s` is the source string and `t` is the target pattern. Characters in `s` are optional because a subsequence can skip them. Characters in `t` are not optional because the final subsequence must equal all of `t`.
 

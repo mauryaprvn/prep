@@ -18,7 +18,7 @@ tight = true  : the prefix so far EQUALS N's prefix, so this digit is capped at 
 tight = false : the prefix is already strictly less than N, so this digit is free 0..9
 ```
 
-The moment you place a digit **below** `N`'s digit, every later position is unconstrained (`tight` turns off and stays off) — and *those* are the states worth memoizing, because they no longer depend on `N` at all. A second flag, **`started`**, tracks whether we have placed a first non-zero digit yet, so leading zeros don't get mistaken for real digits.
+The moment you place a digit **below** `N`'s digit, every later position is unconstrained (`tight` turns off and stays off), and *those* are the states worth memoizing, because they no longer depend on `N` at all. A second flag, **`started`**, tracks whether we have placed a first non-zero digit yet, so leading zeros don't get mistaken for real digits.
 
 > Go: `strconv.Itoa` turns `N` into its digit string. `const` flags `tight`/`started` are passed down the recursion; the memo table is keyed only on the *bound-independent* part of the state.
 
@@ -26,8 +26,8 @@ The moment you place a digit **below** `N`'s digit, every later position is unco
 
 ## Problem 1: Count integers ≤ N with all-distinct digits
 
-> **Problem.** Count integers in `[1, N]` whose decimal digits are all different. ([Count Special Integers — LeetCode 2376](https://leetcode.com/problems/count-special-integers/).)
-> **Example.** `N = 20` → `19` — every number in `[1, 20]` except `11`.
+> **Problem.** Count integers in `[1, N]` whose decimal digits are all different. ([Count Special Integers, LeetCode 2376](https://leetcode.com/problems/count-special-integers/).)
+> **Example.** `N = 20` → `19`, because every number in `[1, 20]` qualifies except `11`.
 
 ### Intuition
 
@@ -87,7 +87,7 @@ Count the situations instead of the paths. `pos` takes `len(N)` values and `mask
 
 The one restriction is `tight`. While tight, the digit range at this position comes from `N`'s own digits, so the count is specific to this bound and this path. Writing it under the key `(pos, mask)` would later hand that number to a free state sitting at the same position with the same mask, which has strictly more digits available and a larger answer. So only read and write the cache when `tight` is false. `started` doesn't need to be part of the key, because `mask == 0` exactly when `!started`.
 
-That is two additions to the identical function — the table, and a read and a write wrapped around the body:
+That is two additions to the identical function: the table, and a read and a write wrapped around the body:
 
 ```go
 func countSpecialNumbers(n int) int {
@@ -140,10 +140,10 @@ func countSpecialNumbers(n int) int {
 
 ## Problem 2: Numbers ≤ N from a given digit set
 
-> **Problem.** Given a set of allowed digits (e.g. `{1,3,5,7}`) and `N`, count positive integers ≤ `N` whose every digit is in the set; the same digit may repeat. ([Numbers At Most N Given Digit Set — LeetCode 902](https://leetcode.com/problems/numbers-at-most-n-given-digit-set/).)
-> **Example.** `digits = {1,3,5,7}`, `N = 100` → `20` — the 4 one-digit and 16 two-digit numbers formed from the set.
+> **Problem.** Given a set of allowed digits (e.g. `{1,3,5,7}`) and `N`, count positive integers ≤ `N` whose every digit is in the set; the same digit may repeat. ([Numbers At Most N Given Digit Set, LeetCode 902](https://leetcode.com/problems/numbers-at-most-n-given-digit-set/).)
+> **Example.** `digits = {1,3,5,7}`, `N = 100` → `20`, from the 4 one-digit and 16 two-digit numbers formed from the set.
 
-No `mask` is needed (repeats are fine), so the memo is just `(pos)` — but this problem showcases the **`started` / leading-zero** mechanic cleanly. A number with *fewer* digits than `N` is modelled as one that spends its first positions "not started" (conceptually a leading zero), then begins.
+No `mask` is needed (repeats are fine), so the memo is just `(pos)`, but this problem showcases the **`started` / leading-zero** mechanic cleanly. A number with *fewer* digits than `N` is modelled as one that spends its first positions "not started" (conceptually a leading zero), then begins.
 
 ```go
 func atMostNGivenDigitSet(digits []string, n int) int {
@@ -188,16 +188,16 @@ func atMostNGivenDigitSet(digits []string, n int) int {
 }
 ```
 
-The `if !started` branch is what generates all the shorter-length numbers at once: staying "not started" through the first `k` positions and then beginning yields every number with `m − k` digits. The `break` exploits the sorted digit set — once a candidate exceeds the cap, so does every later one.
+The `if !started` branch is what generates all the shorter-length numbers at once: staying "not started" through the first `k` positions and then beginning yields every number with `m − k` digits. The `break` exploits the sorted digit set: once a candidate exceeds the cap, so does every later one.
 
 ---
 
 ## Problem 3: A property carried in the state (no two consecutive ones)
 
-> **Problem.** Count integers in `[0, N]` whose **binary** representation has no two adjacent `1`s. ([Non-negative Integers without Consecutive Ones — LeetCode 600](https://leetcode.com/problems/non-negative-integers-without-consecutive-ones/).)
-> **Example.** `N = 5` → `5` — `0, 1, 2, 4, 5` qualify; `3 = 11₂` is excluded.
+> **Problem.** Count integers in `[0, N]` whose **binary** representation has no two adjacent `1`s. ([Non-negative Integers without Consecutive Ones, LeetCode 600](https://leetcode.com/problems/non-negative-integers-without-consecutive-ones/).)
+> **Example.** `N = 5` → `5`, because `0, 1, 2, 4, 5` qualify and `3 = 11₂` is excluded.
 
-Same skeleton, different alphabet (base 2) and a different memory: the state carries the **previous digit** so the transition can forbid `1` after `1`. This is the general digit-DP shape — `(pos, prev, tight)` — and the only thing that changes per problem is what the state remembers:
+Same skeleton, different alphabet (base 2) and a different memory: the state carries the **previous digit** so the transition can forbid `1` after `1`. This is the general digit-DP shape, `(pos, prev, tight)`, and the only thing that changes per problem is what the state remembers:
 
 ```go
 func findIntegers(n int) int {
@@ -238,13 +238,13 @@ func findIntegers(n int) int {
 }
 ```
 
-(Leading zeros are harmless here — a leading `0` keeps `prev = 0` and counts the number `0` itself, which the problem wants — so no `started` flag is needed.) [Number of Digit One — LeetCode 233](https://leetcode.com/problems/number-of-digit-one/) is the same machinery with the state carrying a *running count* of ones instead of a boolean predicate.
+(Leading zeros are harmless here, because a leading `0` keeps `prev = 0` and counts the number `0` itself, which the problem wants, so no `started` flag is needed.) [Number of Digit One, LeetCode 233](https://leetcode.com/problems/number-of-digit-one/) is the same machinery with the state carrying a *running count* of ones instead of a boolean predicate.
 
 ---
 
 ## The translation checklist for digit DP
 
-Digit DP *is* memoized recursion — the "tabulation" is rarely written as an explicit loop because the `tight`/`started` flags make iterative order fiddly, so top-down with a cache is the idiomatic form. The index inversion still applies in spirit: positions are processed **left to right (MSB → LSB)**, the base case is the **end of the string**, and only the **bound-free** sub-states get cached:
+Digit DP *is* memoized recursion, and the "tabulation" is rarely written as an explicit loop because the `tight`/`started` flags make iterative order fiddly, so top-down with a cache is the idiomatic form. The index inversion still applies in spirit: positions are processed **left to right (MSB → LSB)**, the base case is the **end of the string**, and only the **bound-free** sub-states get cached:
 
 ![Digit DP translation: positions go MSB→LSB, cache only the !tight states](assets/digit/digit-index-inversion.svg)
 
@@ -290,4 +290,4 @@ EXAMPLES   distinct digits (2376) -> extra = 10-bit used mask
 
 ## What's next
 
-That rounds out the advanced trio (bitmask · tree · digit) layered on top of the core series. Back to the [hub](00-start.md) for the full map — every note used the same `recursion → memo → tabulation` pipeline; only the **shape of the state** changed: an index, two indices, a subset, a tree node, or a half-built number.
+That rounds out the advanced trio (bitmask · tree · digit) layered on top of the core series. Back to the [hub](00-start.md) for the full map. Every note used the same `recursion → memo → tabulation` pipeline; only the **shape of the state** changed: an index, two indices, a subset, a tree node, or a half-built number.

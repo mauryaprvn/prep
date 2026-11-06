@@ -19,7 +19,7 @@ item:   3 2 1 0
 bit:    1 0 1 0     →  the integer 10 IS the subset {1, 3}
 ```
 
-Every subset of `n` items is one of the integers `0 … 2ⁿ-1`, and every integer in that range is a subset — `0` the empty set, `full = (1<<n)-1` everything:
+Every subset of `n` items is one of the integers `0 … 2ⁿ-1`, and every integer in that range is a subset: `0` the empty set, `full = (1<<n)-1` everything:
 
 ![A subset is an integer; popcount tells you how far along you are](assets/bitmask/subset-as-bits.svg)
 
@@ -38,31 +38,31 @@ for j := 0; j < n; j++ {     // walk the members
 }
 ```
 
-**Popcount** (population count — Go spells it `bits.OnesCount`) counts the 1-bits: `popcount(1010) = 2` means two items used. It appears constantly because it also tells you how many positions are already filled.
+**Popcount** (population count, which Go spells `bits.OnesCount`) counts the 1-bits: `popcount(1010) = 2` means two items used. It appears constantly because it also tells you how many positions are already filled.
 
-One thing to settle early: iterating `mask = 0 … 2ⁿ-1` visits every **subset** once — it does *not* produce permutations. A mask holds no order: `{1,3}` is the same integer whether 1 or 3 was picked first. A **permutation is a path** through the masks, adding one bit per position:
+One thing to settle early: iterating `mask = 0 … 2ⁿ-1` visits every **subset** once, and it does *not* produce permutations. A mask holds no order: `{1,3}` is the same integer whether 1 or 3 was picked first. A **permutation is a path** through the masks, adding one bit per position:
 
 ```text
 000 ──take 0──► 001 ──take 2──► 101 ──take 1──► 111    ⇒  the permutation [0, 2, 1]
 ```
 
-Every distinct path from `0` to `full` is one permutation: `n!` paths, but only `2ⁿ` masks. Positions fill in order, so `popcount(mask)` is always the position being filled next. Bitmask DP works exactly when all paths into a mask share the same future — then `dp[mask]` keeps one value, the best of all paths reaching that mask, and `n!` collapses to `2ⁿ`. **A permutation is a path; a mask is a state that many paths share.** (Pattern 1 builds this in full.)
+Every distinct path from `0` to `full` is one permutation: `n!` paths, but only `2ⁿ` masks. Positions fill in order, so `popcount(mask)` is always the position being filled next. Bitmask DP works exactly when all paths into a mask share the same future. Then `dp[mask]` keeps one value, the best of all paths reaching that mask, and `n!` collapses to `2ⁿ`. **A permutation is a path; a mask is a state that many paths share.** (Pattern 1 builds this in full.)
 
 ## The recognition gate
 
 Use bitmask DP when **all three** hold:
 
-- `n ≤ ~20` — `2ⁿ` states fit in memory (`n ≤ 14` in a constraint is a strong signal: *enumerate subsets*).
+- `n ≤ ~20`, so `2ⁿ` states fit in memory (`n ≤ 14` in a constraint is a strong signal: *enumerate subsets*).
 - The state depends on **which** items are used, not just how many.
 - Permutations, subsets, or assignments are being searched.
 
 Do **not** use it when:
 
-- Only the count matters — a plain counter beats a mask.
-- `n > ~25` — `2ⁿ` is over 33M; the intended solution is something else.
+- Only the count matters, because a plain counter beats a mask.
+- `n > ~25`, so `2ⁿ` is over 33M and the intended solution is something else.
 - A simpler greedy / sort / graph invariant solves it outright.
 
-Past the gate, one question picks the pattern — the same question every DP asks:
+Past the gate, one question picks the pattern, the same question every DP asks:
 
 **What information must I remember so future choices are valid?**
 
@@ -91,11 +91,11 @@ Every pattern below answers the same five questions before showing code:
 ## Pattern 0: Plain subset enumeration
 
 > **Problem.** (the classic 0/1 knapsack, shrunk small) `n` items with `values` and `weights`, and a capacity `W`. Pick any subset whose total weight stays `≤ W`, maximizing total value.
-> **Example.** `values = [60, 100, 120]`, `weights = [10, 20, 30]`, `W = 50` → `220` — items `{1, 2}`, weight `20 + 30 = 50`.
+> **Example.** `values = [60, 100, 120]`, `weights = [10, 20, 30]`, `W = 50` → `220`, from the items `{1, 2}` of weight `20 + 30 = 50`.
 
 **When I see** tiny `n` and "any subset could be the answer" → **I choose** no DP at all: evaluate every mask.
 
-This is not DP yet. It makes one point: **the loop variable IS a subset.** With `n = 3` there are only `2³ = 8` subsets — loop over every mask, add up its set bits, keep the best that fits:
+This is not DP yet. It makes one point: **the loop variable IS a subset.** With `n = 3` there are only `2³ = 8` subsets, so loop over every mask, add up its set bits and keep the best that fits:
 
 ![All 8 subsets checked directly](assets/bitmask/knapsack-subset-scan.svg)
 
@@ -119,13 +119,13 @@ func bestSubset(values, weights []int, capacity int) int {
 }
 ```
 
-`O(2ⁿ · n)`. This scan alone solves many problems — "count subsets with property X", "does any subset sum to T", meet-in-the-middle halves. Before building any DP, check whether a plain scan is already fast enough. (At real knapsack sizes you'd use the classic weight-indexed dp; this is the concept at its smallest.)
+`O(2ⁿ · n)`. This scan alone solves many problems: "count subsets with property X", "does any subset sum to T", meet-in-the-middle halves. Before building any DP, check whether a plain scan is already fast enough. (At real knapsack sizes you'd use the classic weight-indexed dp; this is the concept at its smallest.)
 
 ---
 
 ## Pattern 1: Assignment / permutation DP
 
-> **Problem.** ([Minimum XOR Sum of Two Arrays — LeetCode 1879](https://leetcode.com/problems/minimum-xor-sum-of-two-arrays/)) Two arrays `nums1` and `nums2` of length `n ≤ 14`. Rearrange `nums2` however you like, then pay `nums1[i] ^ nums2[i]` at every position. Minimize the total.
+> **Problem.** ([Minimum XOR Sum of Two Arrays, LeetCode 1879](https://leetcode.com/problems/minimum-xor-sum-of-two-arrays/)) Two arrays `nums1` and `nums2` of length `n ≤ 14`. Rearrange `nums2` however you like, then pay `nums1[i] ^ nums2[i]` at every position. Minimize the total.
 > **Example.** `nums1 = [1,0,3]`, `nums2 = [5,3,4]` → `8`, via `nums2 = [5,4,3]`: `(1^5) + (0^4) + (3^3) = 4 + 4 + 0`.
 
 **When I see** *rearrange · pair one-to-one · permutation · assign* with `n ≤ 14` → **I choose** `dp[mask]` where `popcount(mask)` gives the position.
@@ -161,7 +161,7 @@ One tiny run makes the state tangible:
 
 **Recall line:** *the mask chooses the next position for free; the set bit prevents reusing a partner.*
 
-The code below uses the equivalent **last-placement** derivation: instead of asking “which ticket do I give next?”, it asks “which ticket was placed last?”. It is still the same **prefix** state — `dp[mask]` is the cost after filling the first `popcount(mask)` seats. A top-down call starts at `full` and peels that last placement away; the bottom-up table later builds the same state forward from `0`:
+The code below uses the equivalent **last-placement** derivation: instead of asking “which ticket do I give next?”, it asks “which ticket was placed last?”. It is still the same **prefix** state, because `dp[mask]` is the cost after filling the first `popcount(mask)` seats. A top-down call starts at `full` and peels that last placement away; the bottom-up table later builds the same state forward from `0`:
 
 ```text
 mask        = which elements of nums2 are already used
@@ -173,13 +173,13 @@ base        = dp[0] = 0                 answer = dp[full]
 
 ### From `n!` permutations to `2ⁿ` masks
 
-Think naively first. **Generate every permutation of `nums2`, compute each XOR sum, keep the minimum.** Correct by construction, `O(n)` per permutation → `O(n! · n)` total — fine at `3! = 6`, infeasible at `14! ≈ 87 billion`. (Greedy also fails: if position 0 takes its cheapest partner, element `3` at XOR cost 2, then position 2 loses its zero-cost pairing `3^3 = 0`. XOR values give greedy no safe ordering.) The constraint `n ≤ 14` points at the real budget: `2¹⁴ = 16384` subsets.
+Think naively first. **Generate every permutation of `nums2`, compute each XOR sum, keep the minimum.** Correct by construction, `O(n)` per permutation → `O(n! · n)` total, which is fine at `3! = 6` and infeasible at `14! ≈ 87 billion`. (Greedy also fails: if position 0 takes its cheapest partner, element `3` at XOR cost 2, then position 2 loses its zero-cost pairing `3^3 = 0`. XOR values give greedy no safe ordering.) The constraint `n ≤ 14` points at the real budget: `2¹⁴ = 16384` subsets.
 
-The basics section already gave the key fact: a permutation is a **path** through the masks, one element added per step, and the edge "at `mask`, place element `j`" costs `nums1[popcount(mask)] ^ nums2[j]` — a cost that depends on the mask and the choice, never on the route so far. So "min over all permutations" = "min over all paths `000 → full`". Draw every path for `n = 3`, with the used-set and the cost paid so far at every node:
+The basics section already gave the key fact: a permutation is a **path** through the masks, one element added per step, and the edge "at `mask`, place element `j`" costs `nums1[popcount(mask)] ^ nums2[j]`, a cost that depends on the mask and the choice, never on the route so far. So "min over all permutations" = "min over all paths `000 → full`". Draw every path for `n = 3`, with the used-set and the cost paid so far at every node:
 
 ![The brute-force tree: six runs, three distinct situations](assets/bitmask/brute-force-overlap.svg)
 
-Look at the two green nodes. Different routes, different cost paid so far — 8 vs 10 — but the **same state**: elements `{5,4}` used, only `3` left. And every leaf total is written as `paid so far + cost to finish`, with the finish part identical within each color. That is not a coincidence. Define the finish cost and check what it depends on:
+Look at the two green nodes. Different routes, different cost paid so far (8 vs 10), but the **same state**: elements `{5,4}` used, only `3` left. And every leaf total is written as `paid so far + cost to finish`, with the finish part identical within each color. That is not a coincidence. Define the finish cost and check what it depends on:
 
 ```text
 g(mask) = cheapest way to FINISH from mask
@@ -187,7 +187,7 @@ g(mask) = cheapest way to FINISH from mask
 g(full) = 0
 ```
 
-Which positions remain? `popcount(mask) … n-1` — read off the mask. Which elements remain? The complement — read off the mask. What does each future pairing cost? `nums1[position] ^ nums2[element]` — nothing else. So every path into the same mask faces the **identical remaining problem**: the same choices at the same costs. `g(mask)` is therefore one fixed number per mask. This does not mean the future has no branches — it still has `(n-k)!` orders — only that every arrival has the same best finish cost.
+Which positions remain? `popcount(mask) … n-1`, read off the mask. Which elements remain? The complement, read off the mask. What does each future pairing cost? `nums1[position] ^ nums2[element]`, and nothing else. So every path into the same mask faces the **identical remaining problem**: the same choices at the same costs. `g(mask)` is therefore one fixed number per mask. This does not mean the future has no branches, because it still has `(n-k)!` orders; it means every arrival has the same best finish cost.
 
 This constancy is what makes merging valid. Both green routes continue with the same `g`, so:
 
@@ -195,13 +195,13 @@ This constancy is what makes merging valid. Both green routes continue with the 
 min(8 + g, 10 + g)  =  min(8, 10) + g
 ```
 
-Factoring the shared finish cost out at every state like this **is** the whole algorithm: instead of one running total per route (`n!` of them), keep one number per mask (`2ⁿ` of them) —
+Factoring the shared finish cost out at every state like this **is** the whole algorithm: instead of one running total per route (`n!` of them), keep one number per mask (`2ⁿ` of them):
 
 ```text
 dp[mask] = cheapest way to ARRIVE at mask  —  the best of all paths 000 → mask
 ```
 
-`dp` and `g` are symmetric definitions — one covers the prefix of the path, the other the suffix — and the answer appears at both ends:
+`dp` and `g` are symmetric definitions, one covering the prefix of the path and the other the suffix, and the answer appears at both ends:
 
 ```text
                   dp — the prefix                              g — the suffix
@@ -216,13 +216,13 @@ base              dp[0] = 0   (nothing placed)                 g(full) = 0   (ev
 answer            dp[full]                                     g(0)      ← the same number
 ```
 
-Note the position indices: `dp` pays for position `popcount-1` (just filled), `g` pays for position `popcount` (next to fill). And `g(mask) ≠ dp[complement]` — the remaining elements go to the *last* positions in `g` but to the *first* positions in `dp[~mask]`.
+Note the position indices: `dp` pays for position `popcount-1` (just filled), `g` pays for position `popcount` (next to fill). And `g(mask) ≠ dp[complement]`, because the remaining elements go to the *last* positions in `g` but to the *first* positions in `dp[~mask]`.
 
 You compute only **one** of them; `g` was needed only to prove that merging is valid. The code below fills `dp`, asking at each mask *which element was placed last*:
 
 ![The recursion peels the last move](assets/bitmask/recursion-peel.svg)
 
-Same eight states as the forward tree, arrows reversed: `dp[111]` tries each of its three elements as position 2's element and repeats the question one position earlier, until `dp[0] = 0`. A node with two parents (`dp[100]`, needed by both `dp[110]` and `dp[101]`) is two orders reaching the same state — computed once, reused.
+Same eight states as the forward tree, arrows reversed: `dp[111]` tries each of its three elements as position 2's element and repeats the question one position earlier, until `dp[0] = 0`. A node with two parents (`dp[100]`, needed by both `dp[110]` and `dp[101]`) is two orders reaching the same state, computed once and reused.
 
 ### Step 1: Recursion
 
@@ -248,7 +248,7 @@ func minimumXORSum(nums1, nums2 []int) int {
 }
 ```
 
-Still exponential as written — each shared node recomputes its whole subtree, once per larger set containing it.
+Still exponential as written, because each shared node recomputes its whole subtree, once per larger set containing it.
 
 ### Step 2: Memoization
 
@@ -286,7 +286,7 @@ func minimumXORSum(nums1, nums2 []int) int {
 
 ### Step 3: Tabulation
 
-The bitmask version of the **index inversion**: `dp[mask]` only ever reads `dp[mask ^ (1<<j)]` — one bit fewer, hence a **strictly smaller integer**. Fill the table in plain increasing integer order and every dependency is already done. The fill order is the integer value of the mask itself:
+The bitmask version of the **index inversion**: `dp[mask]` only ever reads `dp[mask ^ (1<<j)]`, which has one bit fewer and is therefore a **strictly smaller integer**. Fill the table in plain increasing integer order and every dependency is already done. The fill order is the integer value of the mask itself:
 
 ![Bitmask index inversion: recursion peels a bit off, tabulation fills masks 0 → 2ⁿ−1](assets/bitmask/bitmask-index-inversion.svg)
 
@@ -308,18 +308,18 @@ func minimumXORSum(nums1, nums2 []int) int {
 }
 ```
 
-`O(2ⁿ · n)` time, `O(2ⁿ)` space. No space-optimization step exists here — `dp[mask]` reads *arbitrary* smaller masks, not a fixed window, so the whole table must stay in memory.
+`O(2ⁿ · n)` time, `O(2ⁿ)` space. No space-optimization step exists here, because `dp[mask]` reads *arbitrary* smaller masks, not a fixed window, so the whole table must stay in memory.
 
 > **Same recurrence, different cost function.**
-> **Assignment problem** — swap `nums1[i] ^ nums2[j]` for an arbitrary `cost[i][j]`: `n` workers, `n` tasks, minimize total cost. One expression changed. For a plain dense cost matrix with larger `n`, use the Hungarian algorithm; this bitmask form is the small-`n` version and remains useful when subset constraints are added.
-> **Counting variant** — [Beautiful Arrangement — LeetCode 526](https://leetcode.com/problems/beautiful-arrangement/): count permutations of `1…n` where every position `i` satisfies `perm[i] % i == 0` or `i % perm[i] == 0`. Two edits: `min` → **sum**, cost → validity test. Optimization becomes counting, exactly as in the [grids note](02-grids.md).
+> The assignment problem swaps `nums1[i] ^ nums2[j]` for an arbitrary `cost[i][j]`: `n` workers, `n` tasks, minimize total cost. One expression changed. For a plain dense cost matrix with larger `n`, use the Hungarian algorithm; this bitmask form is the small-`n` version and remains useful when subset constraints are added.
+> The counting variant is [Beautiful Arrangement, LeetCode 526](https://leetcode.com/problems/beautiful-arrangement/), which counts the permutations of `1…n` where every position `i` satisfies `perm[i] % i == 0` or `i % perm[i] == 0`. Two edits: `min` → **sum**, cost → validity test. Optimization becomes counting, exactly as in the [grids note](02-grids.md).
 > Learn this recurrence well; every "permutation + small n" problem reuses it.
 
 ---
 
 ## Pattern 2: Cover a target mask
 
-> **Problem.** ([Smallest Sufficient Team — LeetCode 1125](https://leetcode.com/problems/smallest-sufficient-team/)) Given `req_skills` (at most 16) and `people` (at most 60), each person knowing some skills, return any smallest team — as people indices — that together covers every required skill. An answer always exists.
+> **Problem.** ([Smallest Sufficient Team, LeetCode 1125](https://leetcode.com/problems/smallest-sufficient-team/)) Given `req_skills` (at most 16) and `people` (at most 60), each person knowing some skills, return any smallest team, as people indices, that together covers every required skill. An answer always exists.
 > **Example.** `req_skills = ["java","nodejs","reactjs"]`, `people = [["java"],["nodejs"],["nodejs","reactjs"]]` → `[0, 2]`.
 
 **When I see** *cover all requirements* with a small requirement list and a big chooser pool → **I choose** a mask over the **requirements**, and the choosers only supply transitions.
@@ -384,27 +384,27 @@ func smallestSufficientTeam(reqSkills []string, people [][]string) []int {
 
 Four things to keep straight in that loop:
 
-1. **Two different masks live here.** The dp *index* is a skill-mask; the dp *value* is a **people-mask** — the problem wants the team back, so the value stores the team itself. With 60 people it needs `int64`. Same encoding, two unrelated meanings.
+1. **Two different masks live here.** The dp *index* is a skill-mask; the dp *value* is a **people-mask**, because the problem wants the team back, so the value stores the team itself. With 60 people it needs `int64`. Same encoding, two unrelated meanings.
 2. **`-1` means "never built"**; `dp[0] = 0` is the base (zero skills ← empty team).
 3. **Push style, and the fill order is safe** because OR only ever *adds* bits: `next > covered` as an integer, so by the time the loop reaches a mask, everything that could write it has run.
-4. **Decode at the end** — `dp[full]` is a people-mask, not a count; the last loop turns set bits back into indices.
+4. **Decode at the end.** `dp[full]` is a people-mask, not a count, so the last loop turns set bits back into indices.
 
-The full run on the example, states laid out by how many skills they cover — `000 → 001` (person 0), then `001 → 111` (person 2 covers two skills at once), team `{0,2}`; later candidates for `111` are not smaller and are rejected:
+The full run on the example, states laid out by how many skills they cover: `000 → 001` (person 0), then `001 → 111` (person 2 covers two skills at once), team `{0,2}`; later candidates for `111` are not smaller and are rejected:
 
 ![The dp run on the example](assets/bitmask/skills-dp-run.svg)
 
 `O(2ⁿ · m)` total, masks × people.
 
-> **Interview tips.** Precompute every person's mask (`pmask`) before the DP — never re-parse strings inside the loop. When the answer must be reconstructed, storing a mask as the dp *value* is simpler than parent-pointer bookkeeping. Past 31 bits use `int64` — this problem is the standard place to forget that.
+> **Interview tips.** Precompute every person's mask (`pmask`) before the DP, and never re-parse strings inside the loop. When the answer must be reconstructed, storing a mask as the dp *value* is simpler than parent-pointer bookkeeping. Past 31 bits use `int64`; this problem is the standard place to forget that.
 
 ---
 
 ## Pattern 3: Mask + endpoint
 
-> **Problem.** (Travelling Salesman) `n` cities, full distance matrix `dist`. Start at city `0`, visit every city exactly once, return to `0`, minimizing total distance. (The same shape solves [Shortest Path Visiting All Nodes — LeetCode 847](https://leetcode.com/problems/shortest-path-visiting-all-nodes/) and [Find the Shortest Superstring — LeetCode 943](https://leetcode.com/problems/find-the-shortest-superstring/).)
-> **Example.** `dist = [[0,10,15,20],[10,0,35,25],[15,35,0,30],[20,25,30,0]]` → `80` — the tour `0 → 1 → 3 → 2 → 0`.
+> **Problem.** (Travelling Salesman) `n` cities, full distance matrix `dist`. Start at city `0`, visit every city exactly once, return to `0`, minimizing total distance. (The same shape solves [Shortest Path Visiting All Nodes, LeetCode 847](https://leetcode.com/problems/shortest-path-visiting-all-nodes/) and [Find the Shortest Superstring, LeetCode 943](https://leetcode.com/problems/find-the-shortest-superstring/).)
+> **Example.** `dist = [[0,10,15,20],[10,0,35,25],[15,35,0,30],[20,25,30,0]]` → `80`, the length of the tour `0 → 1 → 3 → 2 → 0`.
 
-**When I see** the next move's cost depend on **where I currently am** — a distance, an edge weight, an overlap between adjacent picks → **I choose** `dp[mask][last]`.
+**When I see** the next move's cost depend on **where I currently am**, through a distance, an edge weight or an overlap between adjacent picks → **I choose** `dp[mask][last]`.
 
 ```text
 mask             = cities visited so far (always contains the start, 0)
@@ -414,11 +414,11 @@ recurrence       = dp[mask | (1<<j)][j] = min(…, dp[mask][last] + dist[last][j
 base             = dp[{0}][0] = 0       answer = min over last of  dp[full][last] + dist[last][0]
 ```
 
-Why the extra dimension: Pattern 1 could use `dp[mask]` alone because order didn't matter — only the set did. Here a mask records membership, never order: mask `0111` says `{0,1,2}` visited but not whether you walked `0→1→2` or `0→2→1`, and the next hop's cost depends on exactly that:
+Why the extra dimension: Pattern 1 could use `dp[mask]` alone because order didn't matter, only the set did. Here a mask records membership, never order: mask `0111` says `{0,1,2}` visited but not whether you walked `0→1→2` or `0→2→1`, and the next hop's cost depends on exactly that:
 
 ![Same visited set, different futures: TSP needs the endpoint](assets/bitmask/tsp-mask-endpoint.svg)
 
-Routes sharing a set must only be merged when they also **end at the same place** — so the endpoint joins the state.
+Routes sharing a set must only be merged when they also **end at the same place**, so the endpoint joins the state.
 
 ```go
 func tsp(dist [][]int) int {
@@ -459,22 +459,22 @@ func tsp(dist [][]int) int {
 }
 ```
 
-`O(2ⁿ · n²)` time, `O(2ⁿ · n)` space — the standard Held–Karp bound. The rule:
+`O(2ⁿ · n²)` time, `O(2ⁿ · n)` space, the standard Held–Karp bound. The rule:
 
 **If future cost depends on where you currently are, add `last` to the state.**
 
-> **Interview tips.** The classic TSP bug is forgetting to **close the tour** (`+ dist[i][0]`) — 847/943 variants don't close it, so check which one you're in. Skipping dead states (`dp[m][i] == INF → continue`) keeps the triple loop correct and fast. State the memory cost: `2ⁿ · n` ints at `n = 20` is ~168 MB — this is why constraints stay near `n ≤ 15`.
+> **Interview tips.** The classic TSP bug is forgetting to **close the tour** (`+ dist[i][0]`). The 847 and 943 variants don't close it, so check which one you're in. Skipping dead states (`dp[m][i] == INF → continue`) keeps the triple loop correct and fast. State the memory cost: `2ⁿ · n` ints at `n = 20` is ~168 MB, which is why constraints stay near `n ≤ 15`.
 
 ---
 
 ## Pattern 4: Submask partition
 
-> **Problem.** ([Partition to K Equal Sum Subsets — LeetCode 698](https://leetcode.com/problems/partition-to-k-equal-sum-subsets/)) Given `nums` (`n ≤ 16`) and `k`, decide whether the array can be split into `k` non-empty subsets whose sums are all equal.
-> **Example.** `nums = [4, 3, 2, 3, 5, 2, 1]`, `k = 4` → `true` — four subsets of sum `5`: `{5}`, `{1,4}`, `{2,3}`, `{2,3}`.
+> **Problem.** ([Partition to K Equal Sum Subsets, LeetCode 698](https://leetcode.com/problems/partition-to-k-equal-sum-subsets/)) Given `nums` (`n ≤ 16`) and `k`, decide whether the array can be split into `k` non-empty subsets whose sums are all equal.
+> **Example.** `nums = [4, 3, 2, 3, 5, 2, 1]`, `k = 4` → `true`, from four subsets of sum `5`: `{5}`, `{1,4}`, `{2,3}`, `{2,3}`.
 
-**When I see** the answer is a *partition* — teams, sessions, days, groups — so one move consumes a **whole group**, not one item → **I choose** the submask loop.
+**When I see** the answer is a *partition* into teams, sessions, days or groups, so that one move consumes a **whole group** rather than one item → **I choose** the submask loop.
 
-The idiom first. This visits every subset `sub` of `mask` exactly once, in shrinking order — `O(3ⁿ)` summed over all masks (each element is out of `mask`, in `mask` but not `sub`, or in `sub`: three choices, so `3ⁿ` pairs, not `4ⁿ`):
+The idiom first. This visits every subset `sub` of `mask` exactly once, in shrinking order, for `O(3ⁿ)` summed over all masks (each element is out of `mask`, in `mask` but not `sub`, or in `sub`: three choices, so `3ⁿ` pairs, not `4ⁿ`):
 
 ```go
 for sub := mask; sub > 0; sub = (sub - 1) & mask {
@@ -494,7 +494,7 @@ recurrence  = dp[mask] = min over legal sub of  1 + dp[mask ^ sub]
 base        = dp[0] = 0        answer = dp[full]
 ```
 
-Concretely for LeetCode 698 — a group is legal when it sums to `target = total/k`, and `dp[full]` being reachable *is* the answer (any full partition into target-sum groups has exactly `total/target = k` of them):
+Concretely for LeetCode 698, a group is legal when it sums to `target = total/k`, and `dp[full]` being reachable *is* the answer (any full partition into target-sum groups has exactly `total/target = k` of them):
 
 ```go
 func canPartitionKSubsets(nums []int, k int) bool {
@@ -528,11 +528,11 @@ func canPartitionKSubsets(nums []int, k int) bool {
 }
 ```
 
-`m ^ sub < m`, so plain increasing order fills dependencies first — the same index inversion as Pattern 1, just consuming a group per step instead of one element. Note the `sum` precompute: `m&(m-1)` drops the lowest set bit, so each mask's sum builds from a smaller mask in `O(1)` — `O(2ⁿ)` total instead of re-summing `O(n)` inside the `O(3ⁿ)` loop.
+`m ^ sub < m`, so plain increasing order fills dependencies first, the same index inversion as Pattern 1, just consuming a group per step instead of one element. Note the `sum` precompute: `m&(m-1)` drops the lowest set bit, so each mask's sum builds from a smaller mask in `O(1)`, for `O(2ⁿ)` total instead of re-summing `O(n)` inside the `O(3ⁿ)` loop.
 
-Swapping the legality test changes the problem solved: [Minimum Number of Work Sessions — LeetCode 1986](https://leetcode.com/problems/minimum-number-of-work-sessions/) is the identical code with `ok(sub) = workTime(sub) ≤ sessionTime`, and now `dp[full]` — the minimum group count — is itself the answer.
+Swapping the legality test changes the problem solved: [Minimum Number of Work Sessions, LeetCode 1986](https://leetcode.com/problems/minimum-number-of-work-sessions/) is the identical code with `ok(sub) = workTime(sub) ≤ sessionTime`, and now `dp[full]`, the minimum group count, is itself the answer.
 
-> **Interview tips.** State the `O(3ⁿ)` fact and its three-choices-per-element proof — at `n = 16` that is ~43M cheap operations, which is fine. Always precompute the per-mask quantity (`sum`, `workTime`) before the loop. For equal-sum problems, reject `total % k != 0` first.
+> **Interview tips.** State the `O(3ⁿ)` fact and its three-choices-per-element proof: at `n = 16` that is ~43M cheap operations, which is fine. Always precompute the per-mask quantity (`sum`, `workTime`) before the loop. For equal-sum problems, reject `total % k != 0` first.
 
 ---
 
@@ -562,13 +562,13 @@ FILL       masks in increasing integer order — removing a bit or a group
 
 Common mistakes:
 
-- **Past 31 bits, switch to `int64`/`uint64`** — the people-mask in Pattern 2 is the standard place to forget this.
-- **No space optimization exists** — `dp[mask]` reads arbitrary smaller masks, so the whole `2ⁿ` table must stay in memory. There is no `O(n)`-space version.
-- **Close the tour** — TSP answers end with `+ dist[last][0]`; path variants (847, 943) don't. Check which you're in.
-- **Skip dead states** (`INF`, `-1`) — needed for correctness in push loops, and often the difference between passing and TLE.
-- **Debug in binary** — `fmt.Sprintf("%0*b", n, mask)` prints any mask as a readable subset.
+- **Past 31 bits, switch to `int64`/`uint64`**: the people-mask in Pattern 2 is the standard place to forget this.
+- **No space optimization exists**: `dp[mask]` reads arbitrary smaller masks, so the whole `2ⁿ` table must stay in memory. There is no `O(n)`-space version.
+- **Close the tour**: TSP answers end with `+ dist[last][0]`; path variants (847, 943) don't. Check which you're in.
+- **Skip dead states** (`INF`, `-1`): they are needed for correctness in push loops, and often the difference between passing and TLE.
+- **Debug in binary**: `fmt.Sprintf("%0*b", n, mask)` prints any mask as a readable subset.
 
 ## What's next
 
-- **[Tree DP](11-tree.md)** — the state lives on the nodes of a tree; a post-order DFS *is* the tabulation, and "rerooting" computes an answer for every node.
-- **[Digit DP](12-digit.md)** — count numbers in a range with a digit property by building the number most-significant digit first.
+- **[Tree DP](11-tree.md)**: the state lives on the nodes of a tree, a post-order DFS *is* the tabulation, and "rerooting" computes an answer for every node.
+- **[Digit DP](12-digit.md)**: count numbers in a range with a digit property by building the number most-significant digit first.

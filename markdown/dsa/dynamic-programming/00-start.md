@@ -31,11 +31,11 @@ When both hold, the recursion tree is fat with repeats, and caching those repeat
 
 Take U Forward's approach turns writing a DP into three questions. Once you answer them, the recursion follows.
 
-1. **Express the problem with an index (the state).** Define `f(i)` = the answer for the subproblem described by `i`. The state is whatever you need to know to keep solving — often just an index, sometimes an index plus a flag or a remaining budget.
+1. **Express the problem with an index (the state).** Define `f(i)` = the answer for the subproblem described by `i`. The state is whatever you need to know to keep solving: often just an index, sometimes an index plus a flag or a remaining budget.
 2. **Explore every choice at that index.** "Do all possible stuff": take a 1-step or a 2-step, pick or skip the item, buy or sell. Each choice recurses on a smaller state.
 3. **Combine the choices.** *Count* problems **sum** the choices; *optimization* problems take **min** or **max**.
 
-Then nail the **base cases** — the smallest states whose answer is known without recursing.
+Then nail the **base cases**, the smallest states whose answer is known without recursing.
 
 That is the only part that needs creativity. The steps after it follow a fixed checklist.
 
@@ -43,7 +43,7 @@ That is the only part that needs creativity. The steps after it follow a fixed c
 
 **Write the top-down memoized version first, then translate it into a table.** The memoized version is the intuitive part: you cache the recursion you already wrote. The bottom-up table is a translation of that memo, not a new idea. Every note in this series does it the same way:
 
-Recursion *expands* from `n` down to the base cases; tabulation *fills* from the base cases up to `n`. The loop variable runs the opposite way — that index flip **is** the translation.
+Recursion *expands* from `n` down to the base cases; tabulation *fills* from the base cases up to `n`. The loop variable runs the opposite way, and that index flip **is** the translation.
 
 ![Inverting the index: recursion goes top-down, tabulation goes bottom-up](assets/start/index-inversion.svg)
 
@@ -55,7 +55,7 @@ Recursion (top-down)            Tabulation (bottom-up)
   return f(n)              ->     return dp[n]
 ```
 
-Keep this picture in your head for the worked problem below — the "calculation" people mean when they say *"the indices get inverted"* is exactly this flip from `n..2` (recursion) to `2..n` (loop).
+Carry this picture into the worked problem below. When people say *"the indices get inverted"*, the calculation they mean is exactly this flip from `n..2` (recursion) to `2..n` (loop).
 
 > **The same translation appears in every note.** Only the *state* changes shape: one index here, two in [grids](02-grids.md), `(item, capacity)` in [knapsack](03-subsequences.md), two string pointers in [LCS](04-strings.md), several [string state shapes](05-string-state-shape.md), a *subset* in [bitmask DP](10-bitmask.md), a *tree node* in [tree DP](11-tree.md), and a *half-built number* in [digit DP](12-digit.md). The translation never changes: copy the base cases, flip the changing index from descending to ascending, copy the recurrence with `dp[...]` in place of `f(...)`. If you can memoize, you can always reach the table.
 
@@ -64,7 +64,7 @@ Keep this picture in your head for the worked problem below — the "calculation
 ## Problem 1: Climbing Stairs
 
 > **Problem.** You are climbing a staircase with `n` steps. Each move you may climb **1 or 2** steps. How many **distinct ways** can you reach the top? ([LeetCode 70](https://leetcode.com/problems/climbing-stairs/).)
-> **Example.** `n = 3` → `3` — the ways are `1+1+1`, `1+2`, `2+1`.
+> **Example.** `n = 3` → `3`. The ways are `1+1+1`, `1+2`, `2+1`.
 
 This is the simplest DP problem, and it often comes up as a warm-up before a harder grid or string DP. Once the four steps are clear here, the rest of the note is variations.
 
@@ -82,8 +82,8 @@ f(i) = f(i-1) + f(i-2)
 
 **Base cases.**
 
-- `f(0) = 1` — there is exactly one way to "be" at the ground: do nothing.
-- `f(1) = 1` — exactly one way to reach stair 1: a single 1-step.
+- `f(0) = 1`, because there is exactly one way to "be" at the ground: do nothing.
+- `f(1) = 1`, because there is exactly one way to reach stair 1: a single 1-step.
 
 If that recurrence looks familiar, it should: **Climbing Stairs is the Fibonacci sequence shifted by one.** Several interview problems turn out to be Fibonacci with a different base case or a third term.
 
@@ -152,10 +152,10 @@ We pay for the cache *and* still carry the recursion stack. The next step remove
 
 ### Step 3: Tabulation (bottom-up) and the index inversion
 
-Memoization works *top-down*: it asks for `f(n)`, which dives down to the base cases. Tabulation flips that — it **starts at the base cases and builds up to `n`** with a plain loop. Run the conversion checklist:
+Memoization works *top-down*: it asks for `f(n)`, which dives down to the base cases. Tabulation flips that: it **starts at the base cases and builds up to `n`** with a plain loop. Run the conversion checklist:
 
 1. **Declare the table.** `dp` of size `n+1`, where `dp[i]` plays the role of `f(i)`.
-2. **Seed the base cases.** `dp[0] = 1`, `dp[1] = 1` — the same base cases, written *first* instead of *last*.
+2. **Seed the base cases.** `dp[0] = 1`, `dp[1] = 1`, the same base cases, written *first* instead of *last*.
 3. **Invert the index.** Recursion's parameter ran `n -> 2` (downward); the loop runs `2 -> n` (upward). Same states, opposite direction.
 4. **Copy the recurrence**, swapping `f(...)` for `dp[...]`: `dp[i] = dp[i-1] + dp[i-2]`.
 5. **Return `dp[n]`** instead of `f(n)`.
@@ -175,7 +175,7 @@ func climbStairs(n int) int {
 }
 ```
 
-Watch the array fill left to right — each cell is the sum of the two on its left:
+Watch the array fill left to right. Each cell is the sum of the two on its left:
 
 ![Filling the tabulation array for climb(5)](assets/start/tabulation-fill.svg)
 
@@ -188,7 +188,7 @@ This is the version most interviewers are happy to stop at. But notice something
 
 ### Step 4: Space optimization
 
-The transition reaches back a **fixed window of two**. So we never need the full array — just the last two values and one temporary.
+The transition reaches back a **fixed window of two**. So we never need the full array, just the last two values and one temporary.
 
 ```go
 func climbStairs(n int) int {
@@ -280,21 +280,21 @@ This note is the hub. Each family note below reuses the same four-step pipeline 
 | --- | --- | --- | --- |
 | 0 | **this note** | Climbing Stairs (the method, end to end) | ✅ |
 | 1 | [1-D patterns](01-1d.md) | Frog Jump · Frog Jump with K · House Robber · House Robber II | ✅ |
-| 2 | [Grids / 2-D DP](02-grids.md) | Unique Paths · Unique Paths II · Minimum Path Sum · Triangle · Falling Path — *two* indices invert at once | ✅ |
+| 2 | [Grids / 2-D DP](02-grids.md) | Unique Paths · Unique Paths II · Minimum Path Sum · Triangle · Falling Path (*two* indices invert at once) | ✅ |
 | 3 | [DP on subsequences](03-subsequences.md) | Subset Sum · Partition Equal Subset · 0/1 Knapsack · Coin Change · Coin Change 2 | ✅ |
 | 4 | [Strings](04-strings.md) | LCS · Longest Palindromic Subsequence · Edit Distance · Distinct Subsequences | ✅ |
 | 5 | [String state shapes](05-string-state-shape.md) | substring reset · pattern matching · segmentation · merge-prefix · interval strings | ✅ |
-| 6 | [Stocks](06-stocks.md) | Buy/Sell I–IV · Cooldown · Transaction Fee — DP on a state machine | ✅ |
+| 6 | [Stocks](06-stocks.md) | Buy/Sell I–IV · Cooldown · Transaction Fee (DP on a state machine) | ✅ |
 | 7 | [LIS family](07-lis.md) | Longest Increasing Subsequence (O(n²) + O(n log n)) · count of LIS · largest divisible subset · string chain · bitonic | ✅ |
 | 8 | [Partition DP / MCM](08-partition.md) | Matrix Chain Multiplication · Min Cost to Cut a Stick · Burst Balloons · Palindrome Partitioning II · Max-Sum Partition | ✅ |
-| 9 | [DP on squares](09-squares.md) | Maximal Square · Count Square Submatrices — corner-anchored 2-D recurrence | ✅ |
+| 9 | [DP on squares](09-squares.md) | Maximal Square · Count Square Submatrices (corner-anchored 2-D recurrence) | ✅ |
 
-The notes below are **advanced state shapes** layered on the same pipeline — reach for them once the nine core families are reflexive.
+The notes below are **advanced state shapes** layered on the same pipeline. Reach for them once the nine core families are reflexive.
 
 | # | Note | Problems | Status |
 | --- | --- | --- | --- |
-| 10 | [Bitmask DP](10-bitmask.md) | Assignment · Travelling Salesman · partition into groups — the state is a *subset*, encoded as the bits of an integer | ✅ |
-| 11 | [Tree DP](11-tree.md) | House Robber III · Max Path Sum · Diameter · rerooting (Sum of Distances) — the state lives on tree *nodes* | ✅ |
-| 12 | [Digit DP](12-digit.md) | Count Special Integers · numbers from a digit set · no consecutive ones · digit-one count — the state is a *half-built number* | ✅ |
+| 10 | [Bitmask DP](10-bitmask.md) | Assignment · Travelling Salesman · partition into groups (the state is a *subset*, encoded as the bits of an integer) | ✅ |
+| 11 | [Tree DP](11-tree.md) | House Robber III · Max Path Sum · Diameter · rerooting (Sum of Distances), where the state lives on tree *nodes* | ✅ |
+| 12 | [Digit DP](12-digit.md) | Count Special Integers · numbers from a digit set · no consecutive ones · digit-one count (the state is a *half-built number*) | ✅ |
 
-Start with [1-D patterns](01-1d.md) next — it builds directly on Climbing Stairs.
+Start with [1-D patterns](01-1d.md) next, because it builds directly on Climbing Stairs.

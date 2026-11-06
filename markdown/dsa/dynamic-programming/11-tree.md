@@ -1,10 +1,10 @@
 # Tree DP
 
-Continues the series ([hub](00-start.md) · [1-D](01-1d.md) · [bitmask](10-bitmask.md)). Tree DP is the same pipeline with the **state living on the nodes of a tree** instead of cells of an array. The one structural change: there is no linear index to run a loop over, so the "fill order" is a **post-order DFS** — a node is solved only after all of its children. In a tree, the recursion *is* the tabulation: a DFS that returns a value to its parent already visits children before parents, which is exactly the dependency order a bottom-up table needs.
+Continues the series ([hub](00-start.md) · [1-D](01-1d.md) · [bitmask](10-bitmask.md)). Tree DP is the same pipeline with the **state living on the nodes of a tree** instead of cells of an array. The one structural change: there is no linear index to run a loop over, so the "fill order" is a **post-order DFS**, in which a node is solved only after all of its children. In a tree, the recursion *is* the tabulation: a DFS that returns a value to its parent already visits children before parents, which is exactly the dependency order a bottom-up table needs.
 
 ![The tree DP family](assets/tree/tree-map.svg)
 
-The mental model: every node hands its parent a small **summary** computed from its children's summaries. Leaves are the base cases; values flow **up** to the root. Often the summary is a *pair* — "best if I take this node" vs "best if I don't" — and the parent picks.
+The mental model: every node hands its parent a small **summary** computed from its children's summaries. Leaves are the base cases; values flow **up** to the root. Often the summary is a *pair*, "best if I take this node" against "best if I don't", and the parent picks.
 
 ![Values flow up: leaves are the base, each node combines its children](assets/tree/tree-post-order.svg)
 
@@ -22,13 +22,13 @@ type TreeNode struct {
 ## Problem 1: House Robber III (two states per node)
 
 > **Problem.** A binary tree of house values; you cannot rob two **directly connected** houses. Maximize the loot. ([LeetCode 337](https://leetcode.com/problems/house-robber-iii/).)
-> **Example.** `root = [3, 2, 3, null, 3, null, 1]` → `7` — rob the root `3` plus the two leaf `3` and `1` (`3 + 3 + 1`).
+> **Example.** `root = [3, 2, 3, null, 3, null, 1]` → `7`, from robbing the root `3` plus the two leaf `3` and `1` (`3 + 3 + 1`).
 
 This is [House Robber](01-1d.md) with the line bent into a tree. On a line, `dp[i]` looked back one or two cells; on a tree, the "previous" houses are the **children**, and the take/skip constraint is the same: if you rob a node you must skip its children.
 
 The clean state is a **pair returned per node**, so the parent can decide without re-walking the subtree:
 
-1. **State.** `dfs(node)` returns `(rob, skip)` — the best loot in this subtree *if we rob `node`* and *if we don't*.
+1. **State.** `dfs(node)` returns `(rob, skip)`, the best loot in this subtree *if we rob `node`* and *if we don't*.
 2. **Choices.** Rob `node` ⇒ must **skip** both children. Skip `node` ⇒ each child is free to take its own better option.
 3. **Combine.** `rob = node.Val + leftSkip + rightSkip`; `skip = max(child rob, child skip)` summed over children.
 
@@ -57,21 +57,21 @@ func rob(root *TreeNode) int {
 }
 ```
 
-`O(n)` time, `O(h)` stack. **This is the general template for DP on trees:** return a tuple of per-node states from a post-order DFS; the parent combines the children's tuples. Returning a *pair* (instead of a single number) is the tree analogue of carrying an extra dimension in the array DPs — here the dimension is "did I use the node above me?"
+`O(n)` time, `O(h)` stack. **This is the general template for DP on trees:** return a tuple of per-node states from a post-order DFS; the parent combines the children's tuples. Returning a *pair* (instead of a single number) is the tree analogue of carrying an extra dimension in the array DPs, and here the dimension is "did I use the node above me?"
 
 ---
 
 ## Problem 2: Binary Tree Maximum Path Sum (the bend at a node)
 
 > **Problem.** Find the maximum sum of any path; a path is any node-to-node route and need **not** pass through the root. ([LeetCode 124](https://leetcode.com/problems/binary-tree-maximum-path-sum/).)
-> **Example.** `root = [-10, 9, 20, null, null, 15, 7]` → `42` — the path `15 → 20 → 7`.
+> **Example.** `root = [-10, 9, 20, null, null, 15, 7]` → `42`, the sum along the path `15 → 20 → 7`.
 
-This introduces a pattern that comes up often in tree DP: **what a node returns to its parent is *not* the same as the answer it contributes.** A path that bends — going *up from the left child, through the node, down to the right child* — cannot be extended any further upward; it is a complete candidate answer. But a path that will continue up to the parent may only use **one** side.
+This introduces a pattern that comes up often in tree DP: **what a node returns to its parent is *not* the same as the answer it contributes.** A path that bends, going *up from the left child, through the node, down to the right child*, cannot be extended any further upward; it is a complete candidate answer. But a path that will continue up to the parent may only use **one** side.
 
 ![A path can bend at a node (an answer) or continue up one side (a return value)](assets/tree/tree-bend.svg)
 
-- **Return to parent:** `node.Val + max(leftGain, rightGain)` — only one branch may extend upward.
-- **Update the global best:** `node.Val + leftGain + rightGain` — the bend, counted once at its peak.
+- **Return to parent:** `node.Val + max(leftGain, rightGain)`, because only one branch may extend upward.
+- **Update the global best:** `node.Val + leftGain + rightGain`, which is the bend, counted once at its peak.
 - Clamp negative gains to `0`: a branch that only subtracts is better left unused.
 
 ```go
@@ -92,7 +92,7 @@ func maxPathSum(root *TreeNode) int {
 }
 ```
 
-[Diameter of Binary Tree — LeetCode 543](https://leetcode.com/problems/diameter-of-binary-tree/) is the same shape with edges instead of values: `height` returns `1 + max(left, right)` to the parent, while the global best is `left + right` (the path bending through the node). Whenever a node's *answer* spans both children but its *return value* may only use one, you are in this pattern.
+[Diameter of Binary Tree, LeetCode 543](https://leetcode.com/problems/diameter-of-binary-tree/) is the same shape with edges instead of values: `height` returns `1 + max(left, right)` to the parent, while the global best is `left + right` (the path bending through the node). Whenever a node's *answer* spans both children but its *return value* may only use one, you are in this pattern.
 
 ```go
 func diameterOfBinaryTree(root *TreeNode) int {
@@ -116,9 +116,9 @@ func diameterOfBinaryTree(root *TreeNode) int {
 
 ## Problem 3: Rerooting (an answer for *every* node)
 
-Everything so far fixed the root and computed one answer. The next step is **rerooting** (also called the *up-and-down* / two-pass technique): compute, for **every** node, the answer as if *it* were the root — in `O(n)` total rather than `O(n²)` re-runs.
+Everything so far fixed the root and computed one answer. The next step is **rerooting** (also called the *up-and-down* / two-pass technique): compute, for **every** node, the answer as if *it* were the root, in `O(n)` total rather than `O(n²)` re-runs.
 
-> **Problem.** [Sum of Distances in Tree — LeetCode 834](https://leetcode.com/problems/sum-of-distances-in-tree/): for each node, return the sum of distances to all other nodes.
+> **Problem.** [Sum of Distances in Tree, LeetCode 834](https://leetcode.com/problems/sum-of-distances-in-tree/): for each node, return the sum of distances to all other nodes.
 > **Example.** `n = 6`, `edges = [[0,1],[0,2],[2,3],[2,4],[2,5]]` → `[8, 12, 6, 10, 10, 10]`.
 
 First remove one source of confusion: `edges` is not already a rooted tree. It is just an undirected list like:
@@ -314,7 +314,7 @@ func sumOfDistancesInTree(n int, edges [][]int) []int {
 
 ## The translation checklist for trees
 
-Tree DP feels different because you never write an explicit `for` loop over a `dp[]` array — yet the same four ideas map across exactly. The "index inversion" becomes "process children before parents," which a post-order DFS already does:
+Tree DP feels different because you never write an explicit `for` loop over a `dp[]` array, yet the same four ideas map across exactly. The "index inversion" becomes "process children before parents," which a post-order DFS already does:
 
 ![Tree DP translation: recursion already fills child-before-parent, the post-order is the table](assets/tree/tree-index-inversion.svg)
 
@@ -359,5 +359,5 @@ REROOT     an answer for EVERY node in O(n) via two passes
 
 ## What's next
 
-- **[Digit DP](12-digit.md)** — count numbers in a range with a digit property by building the number digit by digit.
+- **[Digit DP](12-digit.md)**: count numbers in a range with a digit property by building the number digit by digit.
 - Back to the [hub](00-start.md) for the full series map.

@@ -6,8 +6,8 @@ The state is a pair `(index, capacity)`, and at every item you make the same dec
 
 ![Take or skip at item i, carrying a remaining target](assets/subsequences/take-skip-2state.svg)
 
-- **Skip** item `i`: move to `(i-1, capacity)` — capacity unchanged.
-- **Take** item `i` (only if it fits): move to `(i-1, capacity - weight[i])` — capacity shrinks.
+- **Skip** item `i`: move to `(i-1, capacity)`, with the capacity unchanged.
+- **Take** item `i` (only if it fits): move to `(i-1, capacity - weight[i])`, with the capacity shrunk.
 
 How you *combine* the two branches is the only thing that varies across the whole family:
 
@@ -28,7 +28,7 @@ How you *combine* the two branches is the only thing that varies across the whol
 ## Problem 1: Subset Sum equal to target
 
 > **Problem.** Given `nums` (non-negative) and a `target`, is there a subset that sums exactly to `target`? (Striver DP-14; the boolean foundation of the family.)
-> **Example.** `nums = [3, 34, 4, 12, 5, 2]`, `target = 9` → `true` — the subset `{4, 5}`.
+> **Example.** `nums = [3, 34, 4, 12, 5, 2]`, `target = 9` → `true`, from the subset `{4, 5}`.
 
 **Empty array boundary.** The recurrence below assumes row/item `0` exists. If `len(nums) == 0`, the answer is simply `target == 0`: the empty subset can make sum `0`, and cannot make any positive target.
 
@@ -76,7 +76,7 @@ The recursion branches twice per item → `O(2^n)`. But the state `(i, t)` has o
 
 ### Step 2: Memoization
 
-Cache on the pair `(i, t)`. (Booleans need a three-way cell — unknown / false / true.)
+Cache on the pair `(i, t)`. (Booleans need a three-way cell: unknown, false or true.)
 
 ```go
 func subsetSum(nums []int, target int) bool {
@@ -122,7 +122,7 @@ func subsetSum(nums []int, target int) bool {
 
 ### Step 3: Tabulation
 
-The table is **items × capacity**. Each cell reads the row above twice — the same column (skip) and the column shifted left by the item's value (take):
+The table is **items × capacity**. Each cell reads the row above twice: the same column (skip) and the column shifted left by the item's value (take):
 
 ![The knapsack table: skip is directly above, take is above shifted left](assets/subsequences/knapsack-grid.svg)
 
@@ -157,7 +157,7 @@ func subsetSum(nums []int, target int) bool {
 
 ### Step 4: Space optimization
 
-A row only needs the **previous row**, so keep two rows (`prev`, `cur`) — `O(target)` space.
+A row only needs the **previous row**, so keep two rows (`prev`, `cur`) for `O(target)` space.
 
 ```go
 func subsetSum(nums []int, target int) bool {
@@ -186,16 +186,16 @@ func subsetSum(nums []int, target int) bool {
 }
 ```
 
-This can be squeezed to a **single array** — but only if you iterate `t` from **high to low**, for the subtle reason explained in the Knapsack section next.
+This can be squeezed to a **single array**, but only if you iterate `t` from **high to low**, for the subtle reason explained in the Knapsack section next.
 
 ---
 
 ## Problem 2: Partition Equal Subset Sum
 
 > **Problem.** Can `nums` be split into two subsets with **equal** sums? ([LeetCode 416](https://leetcode.com/problems/partition-equal-subset-sum/).)
-> **Example.** `nums = [1, 5, 11, 5]` → `true` — split into `{1, 5, 5}` and `{11}`, each summing to `11`.
+> **Example.** `nums = [1, 5, 11, 5]` → `true`, by splitting into `{1, 5, 5}` and `{11}`, each summing to `11`.
 
-**Pure reduction.** Two equal halves means each half is `total/2`. If `total` is odd, it's impossible; otherwise it's exactly *"is there a subset summing to `total/2`?"* — the problem we just solved.
+**Pure reduction.** Two equal halves means each half is `total/2`. If `total` is odd, it's impossible; otherwise it's exactly *"is there a subset summing to `total/2`?"*, the problem we just solved.
 
 ```go
 func canPartition(nums []int) bool {
@@ -217,7 +217,7 @@ func canPartition(nums []int) bool {
 ## Problem 3: 0/1 Knapsack
 
 > **Problem.** Items have `weight[i]` and `value[i]`; a bag holds capacity `W`. Maximize total value without exceeding `W`, each item used **at most once**. (Striver DP-19; the named problem of the family.)
-> **Example.** `weight = [1, 3, 4, 5]`, `value = [1, 4, 5, 7]`, `W = 7` → `9` — take items of weight `3 + 4` for value `4 + 5`.
+> **Example.** `weight = [1, 3, 4, 5]`, `value = [1, 4, 5, 7]`, `W = 7` → `9`, from taking the items of weight `3 + 4` for value `4 + 5`.
 
 **The change:** boolean **OR** becomes **max value**, and taking adds `value[i]`.
 
@@ -298,7 +298,7 @@ Same theme as every note: **translate the memoised recursion into a table.** The
 ![Recursion to tabulation for the knapsack state](assets/subsequences/knapsack-index-inversion.svg)
 
 1. **Declare** `dp[n][W+1]`, where `dp[i][w]` plays the role of `f(i, w)`.
-2. **Copy the base case** — the `i == 0` row: `dp[0][w] = value[0]` for every `w ≥ weight[0]`, else `0`.
+2. **Copy the base case** in the `i == 0` row: `dp[0][w] = value[0]` for every `w ≥ weight[0]`, else `0`.
 3. **Invert the changing index.** Recursion's `i` ran `n-1 → 0`; the loop runs `i: 1 → n-1`. The capacity `w` is the *extra* parameter, so it gets its own inner loop `0 → W`.
 4. **Copy the recurrence**, swapping every `f(...)` for `dp[...]`.
 
@@ -328,7 +328,7 @@ func knapsack(weight, value []int, W int) int {
 }
 ```
 
-The only new wrinkle versus 1-D tabulation is that the recursion's **second argument becomes a second loop** — the capacity parameter is swept `0 → W` inside the item loop. Everything else is the same: copy base cases, invert the index, copy the recurrence.
+The only new wrinkle versus 1-D tabulation is that the recursion's **second argument becomes a second loop**, so the capacity parameter is swept `0 → W` inside the item loop. Everything else is the same: copy base cases, invert the index, copy the recurrence.
 
 ### Step 4: Space optimization (and why the direction matters)
 
@@ -358,7 +358,7 @@ func knapsack(weight, value []int, W int) int {
 ## Problem 4: Coin Change (minimum coins)
 
 > **Problem.** Given coin denominations (infinite supply of each) and an `amount`, return the **fewest** coins that sum to `amount`, or `-1` if impossible. ([LeetCode 322](https://leetcode.com/problems/coin-change/); **unbounded** knapsack.)
-> **Example.** `coins = [1, 2, 5]`, `amount = 11` → `3` — `5 + 5 + 1`.
+> **Example.** `coins = [1, 2, 5]`, `amount = 11` → `3`, from `5 + 5 + 1`.
 
 **The change:** items are **reusable**. The only edit to the recurrence is that *take* stays on the **same item** `i` instead of moving to `i-1`:
 
@@ -397,7 +397,7 @@ func coinChange(coins []int, amount int) int {
 }
 ```
 
-The self-reference `f(i, a-coins[i])` — recursing on `i`, **not** `i-1` — is exactly what makes a coin reusable. (Memoization is the same `dp[i][a]` cache pattern as before.)
+The self-reference `f(i, a-coins[i])` recurses on `i` rather than `i-1`, and that is exactly what makes a coin reusable. (Memoization is the same `dp[i][a]` cache pattern as before.)
 
 ### Step 2: Tabulation
 
@@ -434,11 +434,11 @@ func coinChange(coins []int, amount int) int {
 }
 ```
 
-`take` reads `dp[i][a-coins[i]]` — the **same row** `i`. Because `a-coins[i] < a` and the row fills left to right, that cell already accounts for using coin `i`, so the coin can be reused. This is why the single-array version must sweep amount **low → high**.
+`take` reads `dp[i][a-coins[i]]`, which sits in the **same row** `i`. Because `a-coins[i] < a` and the row fills left to right, that cell already accounts for using coin `i`, so the coin can be reused. This is why the single-array version must sweep amount **low → high**.
 
 ### Step 3: Space optimization
 
-Skip reads the row above and take reads the current row, so a single array suffices — iterate amount **low → high** (the opposite of 0/1):
+Skip reads the row above and take reads the current row, so a single array suffices if you iterate amount **low → high** (the opposite of 0/1):
 
 ```go
 func coinChange(coins []int, amount int) int {
@@ -467,9 +467,9 @@ The single line that flips 0/1 ↔ unbounded is the **loop direction** (and whet
 ## Problem 5: Coin Change 2 (count the ways)
 
 > **Problem.** Count the number of **distinct combinations** of coins that sum to `amount` (unlimited supply). ([LeetCode 518](https://leetcode.com/problems/coin-change-ii/).)
-> **Example.** `coins = [1, 2, 5]`, `amount = 5` → `4` — `{5}`, `{2,2,1}`, `{2,1,1,1}`, `{1,1,1,1,1}`.
+> **Example.** `coins = [1, 2, 5]`, `amount = 5` → `4`, from `{5}`, `{2,2,1}`, `{2,1,1,1}` and `{1,1,1,1,1}`.
 
-**The change:** combine by **sum** instead of `min` — count, don't minimize.
+**The change:** combine by **sum** instead of `min`, so the recurrence counts instead of minimizing.
 
 ```text
 f(i, a) = f(i-1, a)          // ways without coin i
@@ -489,7 +489,7 @@ func change(amount int, coins []int) int {
 }
 ```
 
-> **The combinations-vs-permutations gotcha.** Keeping the **coin loop outermost** counts each *combination* once (`{1,2}` and `{2,1}` are the same). If you swapped the loops (amount outer, coins inner), you would count ordered *sequences* — a different problem (that ordering is exactly [LeetCode 377](https://leetcode.com/problems/combination-sum-iv/), Combination Sum IV). Loop order encodes the meaning here.
+> **The combinations-vs-permutations gotcha.** Keeping the **coin loop outermost** counts each *combination* once (`{1,2}` and `{2,1}` are the same). If you swapped the loops (amount outer, coins inner), you would count ordered *sequences*, which is a different problem (that ordering is exactly [LeetCode 377](https://leetcode.com/problems/combination-sum-iv/), Combination Sum IV). Loop order encodes the meaning here.
 
 ---
 
@@ -521,5 +521,5 @@ REDUCTIONS  Partition = subsetSum(total/2) ; many "subset with sum K" variants r
 
 The take/skip move generalizes from one sequence to **two**. The next family aligns or edits two strings:
 
-- **Strings** — Longest Common Subsequence, Edit Distance, Longest Palindromic Subsequence, Distinct Subsequences.
-- The state becomes `(i, j)` — a pointer into each string — and the choice is *match / skip-from-A / skip-from-B*.
+- **Strings**: Longest Common Subsequence, Edit Distance, Longest Palindromic Subsequence, Distinct Subsequences.
+- The state becomes `(i, j)`, one pointer into each string, and the choice is *match / skip-from-A / skip-from-B*.
