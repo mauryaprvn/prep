@@ -40,7 +40,7 @@ Git's three-way merge handles divergence, but on a conflict it stops and asks a 
 
 ## 2. What "correct" means: convergence and intention preservation
 
-Before any algorithm, define what we want to guarantee. There are two separate properties, and the two families weigh them differently.
+Two separate properties have to hold, and the two families weigh them differently.
 
 **Goal 1, convergence.** Any two replicas that have applied the same set of operations end up in the same state, byte for byte. This is the property you can prove mathematically, and it is the one CRDTs guarantee by construction.
 
@@ -63,7 +63,7 @@ Put briefly: *collaboration means letting everyone write at once and still conve
 
 ## 3. Why positional operations break, and the two ways out
 
-Naive sync fails for a concrete reason. Working through it by hand shows why both families exist and why you have to choose between them.
+Naive sync fails for a concrete reason.
 
 Represent edits the way every text buffer does locally: as **positional operations**, `insert(index, char)` and `delete(index)`. The obvious idea is to ship each operation to the other replica and replay it. Take `"HELLO"`:
 
@@ -131,7 +131,7 @@ OT's appeal is practical. Operations stay small (a position and a character), th
 
 ## 5. Why peer-to-peer OT is hard: TP1 and TP2
 
-Everything in OT depends on one function, `T`. For convergence, `T` must satisfy two properties. Both look harmless when written down, and getting the second one right has defeated several published papers.
+Everything in OT depends on one function, `T`. For convergence, `T` must satisfy two properties, and getting the second one right has defeated several published papers.
 
 **TP1, convergence (transform against one concurrent op).** Two replicas start from the same state, each applies its own op, then each receives and transforms the other's op. TP1 says both must end up identical:
 
@@ -218,7 +218,7 @@ CRDTs were designed to make peer-to-peer, multi-master, offline-capable collabor
 
 ## 7. CRDTs: make operations commute
 
-Take option 2 from Section 3, and start from the race Jupiter solved with a server. Shared `"abc"`; Alice inserts `X` and Bob inserts `Y` at the same spot (index 1), concurrently. OT needed a central server to linearize them and a tie-break to order them. CRDTs need neither. The rest of this section solves the same race the CRDT way, in three moves.
+Take option 2 from Section 3, and start from the race Jupiter solved with a server. Shared `"abc"`; Alice inserts `X` and Bob inserts `Y` at the same spot (index 1), concurrently. OT needed a central server to linearize them and a tie-break to order them. CRDTs need neither.
 
 **Move 1: give every character a stable identity.** Stop addressing characters by index. Store the document as a *set of elements*, each a pair `(id, char)`, where the `id` sorts the character into reading order and never changes. Picture `"abc"` as three elements whose ids sort `a < b < c`. Reading the document means sorting the elements by id and emitting the characters. How you mint these ids, so that you can always fit a new one strictly between two existing ones, is the hard part, and Section 10 covers it. For now, assume such ids exist and that each carries the site id of whoever created it, to break ties.
 
@@ -266,7 +266,7 @@ This section stated the laws and used set union as the example. The next section
 
 ## 8. State-based CRDTs, concretely
 
-Section 7 merged replicas with set union. Any operation that only adds elements to a set fits that shape. A **counter** accumulates a number, and set union cannot merge counters. Seeing why comes before the fix.
+Section 7 merged replicas with set union. Any operation that only adds elements to a set fits that shape. A **counter** accumulates a number, and set union cannot merge counters.
 
 Alice increments once from `0`, so her counter is `1`. Bob increments once, so his counter is also `1`. You merge by doing what, exactly? `max(1, 1) = 1` loses an increment. `sum(1, 1) = 2` is right here, but if both replicas were gossiping the same replica's state, you would have doubled it. The root issue is that a single integer does not record who made each increment, so you cannot tell two separate increments from one increment seen twice.
 
@@ -350,7 +350,7 @@ Sequence CRDTs differ in how they mint dense identifiers and how they break ties
 
 ## 11. Tombstones, garbage, and metadata bloat
 
-Production CRDT work happens here. Demos skip it, and a real system depends on it.
+A sequence CRDT keeps deleted elements and carries an id on every live one. That bookkeeping grows without bound unless something reclaims it.
 
 **Why you cannot just delete.** In a sequence CRDT, deleting a character means tombstoning it, not removing it, because a concurrent insert on another replica may name that character as its left or right neighbor. If you physically remove it, the arriving insert refers to an element that no longer exists. So deleted elements linger as tombstones. A document that a user has edited heavily for a year can carry far more tombstones than live characters: the live document is 5 KB and the CRDT state is 5 MB.
 
@@ -425,9 +425,9 @@ The numbers show the problem of a replica that goes dark, meaning one that stops
 
 ---
 
-## 13. OT vs. CRDT: the real tradeoff
+## 13. OT vs. CRDT: the tradeoff
 
-With the mechanisms in place, you can compare the two properly.
+Sections 4 to 12 built both mechanisms. They differ most in where the coordination cost lands: OT puts it in the server and in the transform function, CRDTs put it in per-element metadata.
 
 | Dimension | OT (Jupiter-model, server-mediated) | CRDT |
 |---|---|---|
@@ -452,7 +452,7 @@ Around 2016, many people argued that CRDTs would make OT obsolete. The field set
 
 ## 14. Rich data: maps, registers, move, undo
 
-Real apps store more than text: maps, lists of objects, rich-text formatting, and nested JSON. CRDTs compose to handle these. A few operations stay hard, and the sections below name them.
+Real apps store more than text: maps, lists of objects, rich-text formatting, and nested JSON. CRDTs compose to handle these, and a few operations stay hard.
 
 **JSON / document CRDTs.** Compose the primitives: a map CRDT whose values are themselves CRDTs (registers, sequences, nested maps). **Automerge** gives you a JSON-shaped document where every nested field is a CRDT. **Yjs** offers shared types (`Y.Map`, `Y.Array`, `Y.Text`) that you compose. Concurrent edits to different fields merge without conflict. Concurrent edits to the same register fall back to LWW or multi-value.
 
@@ -468,8 +468,6 @@ Naming move and undo as the hard cases, and knowing the move fix ("model it as a
 ---
 
 ## 15. Case studies
-
-State what real systems do precisely. Vague claims here suggest the speaker has not checked the source.
 
 **Google Docs / Google Wave, server-mediated OT.** The classic Jupiter model. A central server linearizes operations into a total order. Clients hold a pending tail and transform incoming operations against it, so only TP1 is needed. This is the standard example of OT in production.
 
@@ -490,8 +488,6 @@ State what real systems do precisely. Vague claims here suggest the speaker has 
 ---
 
 ## 16. Production failure modes
-
-These failures reach on-call engineers. Treat each one as a main topic, not an appendix item.
 
 - **Tombstone / metadata bloat.** State grows without bound as users edit and delete. In the example above, a 5 KB document sits on 5 MB of CRDT state. Symptom: sync payloads and load times rise over a document's lifetime. Fix: columnar encoding, causal-stability-driven compaction, and bounded document lifetime.
 - **Replica/actor-id explosion.** A fresh replica id per tab, session, or reinstall permanently inflates every version vector. Symptom: per-document overhead grows with *historical* user count, not active users. Fix: stable, reused, evictable replica ids.

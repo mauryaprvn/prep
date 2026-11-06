@@ -60,11 +60,11 @@ Read them in any order. Within each family, they run roughly from simple to subt
 
 ## Exact vs. approximate memory as N grows
 
-The reason this module exists is visible in one graph. Exact structures store one entry per distinct element, so their memory grows as the data grows. A sketch keeps its memory fixed and accepts a bounded, tunable error in return.
+Exact structures store one entry per distinct element, so their memory grows as the data grows. A sketch keeps its memory fixed and accepts a bounded, tunable error in return.
 
 ![Memory of exact structures grows with N while a sketch stays flat with a bounded error band](assets/index/02-exact-vs-approx.svg)
 
-The flat line for the sketch is the property this module is about. A HyperLogLog counting 1 thousand or 1 billion distinct items uses the same 12 KB. A Bloom filter sized for 1 billion items at 1% error is about 1.2 GB, whether you query it once or a trillion times. The cost no longer depends on how many elements you insert. It depends on how accurate the answer must be. You can state where that accuracy line should sit for a given SLO and memory budget.
+The sketch's line is flat because you fix its size when you create it, and inserting more elements never changes it. A HyperLogLog counting 1 thousand or 1 billion distinct items uses the same 12 KB. A Bloom filter sized for 1 billion items at 1% error is about 1.2 GB, whether you query it once or a trillion times. The cost no longer depends on how many elements you insert. It depends on how accurate the answer must be. You can state where that accuracy line should sit for a given SLO and memory budget.
 
 ---
 
@@ -96,7 +96,7 @@ You rarely get asked to implement a Bloom filter cold, though it happens. More o
 - *"Design a rate limiter / find the top 100 noisy tenants."* → Count-Min Sketch for per-key frequency without a counter per key.
 - *"Design Dynamo/Cassandra anti-entropy / how does Git/Bitcoin compare state."* → Merkle Trees for `O(log n)` diffing instead of shipping everything.
 
-The structures are the easy part. An interviewer checks four things: what error you accepted, why that error is acceptable for *this* SLO, how you tune it, and how it fails in production. Every note in this module ends on exactly those four points.
+An interviewer checks four things: what error you accepted, why that error is acceptable for *this* SLO, how you tune it, and how it fails in production. Every note in this module ends on exactly those four points.
 
 ---
 
@@ -118,6 +118,6 @@ These terms recur across the notes. Each one is defined here once:
 2. For each note, understand the problem shape and invariant before reading the code. The code is the easy part once the picture is clear.
 3. Be able to whiteboard the core diagram from memory: the bit array, the register array, the cell grid, the hash tree. The diagram carries most of the explanation.
 4. For each structure, rehearse the four-line close out loud: *what it gives up · how to tune it · where the error lands · how it fails in prod.*
-5. Every implementation here is idiomatic Go, written so you can type it from memory under time pressure. That is the standard these notes aim for.
+5. Every implementation here is idiomatic Go, written so you can type it from memory under time pressure.
 
 > Source-of-truth lives in this folder under `markdown/`. Diagrams are committed SVGs under `assets/<note>/`. PDFs are generated to the mirrored `pdf/` tree by the repo's normal build.

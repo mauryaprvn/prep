@@ -35,7 +35,7 @@ You stop asking the index for the answer and ask it for a short list instead. Th
 
 ## 2. The shared mental model: candidates, then geometry
 
-Before any specific structure, learn this picture. Every spatial index works in three stages:
+Every spatial index works in three stages:
 
 ![Continuous coordinates become a discrete cell, the cell plus neighbors yield a candidate set, and exact geometry filters it to the answer](assets/geospatial-indexing/01-pipeline.svg)
 
@@ -43,7 +43,7 @@ Before any specific structure, learn this picture. Every spatial index works in 
 2. **Cell → candidate set.** Look up everything indexed under your cell and under its neighbors. This is a cheap key lookup or a short range scan, with no distance math yet.
 3. **Candidate set → answer.** Run the exact great-circle distance (or polygon containment) on the few dozen candidates, sort them, and take the top K.
 
-The model fits in three lines:
+The consequence for a design:
 
 ```text
 A spatial index is not the answer.
@@ -253,24 +253,22 @@ That is the full pipeline. The bisection recursion builds the key, the B-tree st
 
 ## 4. Geohash: bisect, interleave, base32
 
-Geohash is the simplest member of the family, and it is the one to reach for first in an interview. It produces a plain string, so any key-value store, B-tree, or `LIKE 'prefix%'` query can range-scan it.
+Geohash is the simplest member of the family. It produces a plain string, so any key-value store, B-tree, or `LIKE 'prefix%'` query can range-scan it.
 
 Take the interleaved bit stream from the bisection and cut it into 5-bit groups. Each group indexes into a 32-character alphabet (`0-9` and most of `b-z`, leaving out the confusable letters). Each base32 character is 5 bits, which means five bisection steps.
 
 ![Longitude and latitude bits interleaved into a 5-bit chunk, mapped to a single base32 character](assets/geohash/02-bit-interleave-base32.svg)
 
-Two properties follow directly from this construction, and both matter in interviews:
+Two properties follow directly from this construction:
 
 - **Prefixes are containment.** `9q8yy` is the cell containing `9q8yyk`, which contains `9q8yyk3`. A longer string names a smaller cell. So "is this point inside that region?" becomes a string prefix check, and "everything in this area" becomes a range scan such as `WHERE geohash >= '9q8yy' AND geohash < '9q8yz'`. No spatial extension is required, so this runs on Redis, DynamoDB, Postgres, or any sorted store.
 - **Nearby points usually share a prefix.** The curve preserves locality, so adjacent locations tend to agree on their leading characters. The word "usually" marks the limit, and section 5 covers it.
 
-Geohash appears in so many "design Uber, Yelp, or find-nearby" answers because of this string property. It lets an ordinary sorted store do spatial work. The exception to "usually share a prefix" is a boundary problem, and it is where naive implementations go wrong.
+That string property lets an ordinary sorted store do spatial work, which is why Geohash turns up in so many "design Uber, Yelp, or find-nearby" answers. The exception to "usually share a prefix" is a boundary problem, and it is where naive implementations go wrong.
 
 ---
 
 ## 5. Cell boundaries and the 3×3 neighborhood
-
-The failure to raise before the interviewer does is the one that breaks naive implementations:
 
 > [!WARNING]
 > Two points 2 meters apart can land in cells with completely different prefixes. They straddle a cell boundary, and a boundary is where the high-order bits flip.
@@ -294,7 +292,7 @@ A second boundary cost is subtler. A query radius may not fit one geohash precis
 
 ## 6. Geohash precision and cell size
 
-Each character adds 5 bits, which is about 2.5 bits per axis. The cell side therefore shrinks by roughly √(2⁵) ≈ 5.6× per axis with each character. Keep a couple of anchor rows in mind, and you can derive the rest on a whiteboard:
+Each character adds 5 bits, which is about 2.5 bits per axis. The cell side therefore shrinks by roughly √(2⁵) ≈ 5.6× per axis with each character. Two anchor rows are enough to derive the rest:
 
 | Geohash length | Cell width (≈ at equator) | Good for |
 | --- | --- | --- |
@@ -410,7 +408,7 @@ One line per structure:
 
 ## 12. Geohash in Go
 
-Geohash is the implementation to know, because it fits on a whiteboard and uses every idea above: the bisection, the bit interleave, the base32 chunking, and the neighbor query. The code below is idiomatic Go and uses only the standard library.
+The Geohash encoder uses every idea above: the bisection, the bit interleave, the base32 chunking, and the neighbor query. The code below is idiomatic Go and uses only the standard library.
 
 First, encode, which interleaves longitude and latitude bisection bits into base32:
 
@@ -499,7 +497,7 @@ The shape to remember is `SearchArea` (cheap and approximate, the index), then f
 
 ## 13. HLD decision framework: which index for which workload
 
-In a system-design interview, the spatial index is rarely the whole question. It is a component of a larger design, and the signal is whether you pick the right family and defend the trade. Narrow the question to the cell shape that matters.
+The spatial index is rarely the whole design, only one component of it. Narrow the choice to the cell shape the workload needs.
 
 ![A decision tree mapping workloads to spatial index choice: extents to R-tree, in-memory points to quadtree, sortable-key points split between Geohash, S2, and H3](assets/geospatial-indexing/06-decision-map.svg)
 
@@ -513,13 +511,13 @@ In a system-design interview, the spatial index is rarely the whole question. It
 | **Static region membership (which county?)** | R-tree | classic point-in-polygon over fixed extents, lives in PostGIS |
 | **Clustered moving points, one service's RAM** | Quadtree | adaptive to hotspots; no need for a shardable key |
 
-State the **access pattern** first: point-radius candidate generation, polygon containment, or heatmap aggregation. The index choice then follows almost automatically. An answer that opens with "I'd use H3 because it's newest" gives the interviewer nothing to evaluate. An answer that opens with the query shape does.
+State the **access pattern** first: point-radius candidate generation, polygon containment, or heatmap aggregation. The index choice then follows almost automatically.
 
 ---
 
 ## 14. Failure modes in production
 
-Interviewers want to hear how the index breaks, as well as how it works. Spatial indexes fail in specific, nameable ways:
+Spatial indexes fail in specific, nameable ways:
 
 - **The boundary miss.** Querying only the home cell silently drops neighbors across a cell edge. Mitigation: always query the 9-cell or `kRing(·,1)` neighborhood, then apply the exact distance. If a "nearest" result is occasionally off by a few meters, this is almost always the cause.
 - **Hot cells.** A fixed grid puts a stadium, an airport, or downtown at rush hour into one cell that holds a large share of all points. The candidate set explodes, and one shard overloads. Mitigation: use an adaptive structure (quadtree), finer precision in dense areas, or secondary sharding within a hot cell.
@@ -550,7 +548,7 @@ Every failure in this list comes from trusting the index's candidates as the fin
 - "What about delivery zones and polygons?" These are extents, not points, so use an R-tree or S2 region covering. (sections 8 and 9)
 - "A million drivers move every second. How do you keep the index fresh?" Treat the index as a hint with a TTL. Re-index on movement, let the exact step re-validate, and handle hot cells with adaptive precision or sub-sharding. (section 14)
 
-**The trap to avoid:** the candidate set must never be the answer. The index exists to make the exact computation cheap, not to replace it. A design that returns "everything in the cell" as "the nearest" is wrong at every boundary and corner. That is the failure the interviewer checks for.
+**The trap to avoid:** the candidate set must never be the answer. The index exists to make the exact computation cheap, not to replace it. A design that returns "everything in the cell" as "the nearest" is wrong at every boundary and corner.
 
 ---
 

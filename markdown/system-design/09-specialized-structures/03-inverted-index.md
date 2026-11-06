@@ -75,9 +75,7 @@ This distinction sounds simple, but it changes the whole system design answer. I
 
 Put a number on "derived." A full-text positional index typically lands at roughly 20–50% of the size of the raw text it indexes. Docs-only indexes are smaller. Phrase-enabled positional indexes are larger, because positions are often the single biggest component. So for a 100 GB text corpus you are carrying tens of GB of index that you could, in principle, throw away and rebuild from the document store. Rebuildable derived data is what makes analyzer changes, schema changes, and corruption recovery survivable. Beat 15 uses this property.
 
-Many interview answers fail because they describe the inverted index as if it were the database. A staff-level answer says, "Documents are the source of truth. The index is a query-optimized projection that costs ~20–50% of corpus size and can be rebuilt. Then design the write path, freshness contract, query path, and rebuild story around that fact."
-
-That one sentence prevents a lot of vague search-system designs.
+State the relationship before designing anything else: "Documents are the source of truth. The index is a query-optimized projection that costs ~20–50% of corpus size and can be rebuilt. Then design the write path, freshness contract, query path, and rebuild story around that fact."
 
 ---
 
@@ -123,11 +121,11 @@ Real posting lists also store more than document IDs:
 | field marker | boost title matches above body matches | small |
 | offsets | highlight matching text snippets | optional; stored separately |
 
-That payload is what separates the index from a toy map. A search engine does more than answer "does this document contain this word?" It prepares enough evidence for phrase matching, scoring, filtering, highlighting, and pagination without rereading the full document for every query.
+A search engine does more than answer "does this document contain this word?" The payload prepares enough evidence for phrase matching, scoring, filtering, highlighting, and pagination without rereading the full document for every query.
 
 In Lucene (the engine inside Elasticsearch, OpenSearch, and Solr), these streams are physically separated into different files because they are read at different times: `.doc` (doc IDs + frequencies), `.pos` (positions), `.pay` (payloads/offsets), and the term dictionary in `.tim`/`.tip`. A `term=redis AND term=failover` filter never has to touch `.pos` unless it is a *phrase* query (Beat 10). Separating the streams keeps the common path off the expensive bytes.
 
-The staff-level phrasing:
+The summary:
 
 ```text
 The inverted index gives me candidate generation. Ranking and filtering consume the
@@ -185,8 +183,6 @@ for free, which the autocomplete path can reuse.
 ---
 
 ## Beat 4: Posting Layout, Compression, and Skips
-
-This is the beat that separates a toy index from a production one, and it is the beat most interview answers skip entirely.
 
 A posting list for a common term can hold tens of millions of doc IDs. Stored as raw 32-bit integers, the term `error` in a log index might be 40 MB on its own. Multiplied across a vocabulary, those lists would make the index larger than the corpus. Two techniques fix this, and they are *interleaved in the same physical layout*: **gap compression** (make the list small) and **skip lists** (make the list fast to jump through). Both depend on the list being sorted (Beat 2).
 
@@ -403,13 +399,13 @@ cleanup is slow: merge later
 
 When someone says "we update the inverted index," ask what they mutate. If the answer implies rewriting large posting lists synchronously on every write, the design is hand-wavy. A stronger answer separates near-real-time segment publication (Beat 7) from slower compaction, and names the merge policy as the setting that trades query fanout against write amplification.
 
-One boundary matters and is a frequent mid-level mistake: a segment is not a shard. A shard is a partition of the index assigned to a machine or replica set (Beat 14). Each shard contains many segments internally. The segment is the *local storage and compaction* boundary; the shard is the *distributed ownership* boundary.
+One boundary matters: a segment is not a shard. A shard is a partition of the index assigned to a machine or replica set (Beat 14). Each shard contains many segments internally. The segment is the *local storage and compaction* boundary; the shard is the *distributed ownership* boundary.
 
 ---
 
 ## Beat 7: The Indexing Lifecycle: Buffer, Refresh, Commit, Merge
 
-Beat 6 showed segments as static immutable files. This beat shows them being created. Becoming *searchable*, becoming *durable*, and being *merged* are three distinct events that careless answers conflate into one word, "indexed." Getting them straight is what lets you say "near real time" and mean something.
+Beat 6 showed segments as static immutable files. Creating one passes through three distinct events: becoming *searchable*, becoming *durable*, and being *merged*. The single word "indexed" covers all three without distinguishing them, and "near real time" names only the first.
 
 ```text
 index request
@@ -461,7 +457,7 @@ for indexing throughput; translog durability trades safety for write latency.
 
 ## Beat 8: Scoring, From TF-IDF to BM25
 
-Beat 2 promised the index produces *candidates*. This beat is the math that turns candidates into a *ranking*. Skipping it is the single biggest "this isn't staff-level" tell, because the next beat's query execution is built on top of this scoring function.
+Beat 2 promised the index produces *candidates*. Scoring turns candidates into a *ranking*, and Beat 9's query execution is built on top of the scoring function, so these two beats have to be read in order.
 
 ### The intuition, in two knobs
 
@@ -547,7 +543,7 @@ The query is first run through a search analyzer that should match the document 
 raw query: "redis failover"   ->   analyzed: ["redis", "failover"]
 ```
 
-Then the engine looks up each term in the term dictionary (Beat 3) for every visible segment and opens the posting lists (Beats 2, 4). What happens next depends on whether the query is a **Boolean filter** ("which docs match?", Beat 11) or a **ranked retrieval** ("which `k` docs match *best*?"). Real product search is almost always the second, and the difference is where most interview answers go wrong.
+Then the engine looks up each term in the term dictionary (Beat 3) for every visible segment and opens the posting lists (Beats 2, 4). What happens next depends on whether the query is a **Boolean filter** ("which docs match?", Beat 11) or a **ranked retrieval** ("which `k` docs match *best*?"). Real product search is almost always the second.
 
 ### Conjunctive candidate generation with skip pointers
 
@@ -694,7 +690,7 @@ latency.
 
 ## Beat 11: Filters, Facets, And Caching
 
-Beat 9 mentioned filters in passing. They deserve their own beat because the distinction between a **filter** and a **scored query** is one of the highest-leverage ideas in search performance, and it explains why vector search (Beat 12) struggles where the inverted index is strong.
+Beat 9 mentioned filters in passing. A **filter** and a **scored query** differ in what they have to compute, and that difference drives the caching and tuning decisions that follow. It also explains why vector search (Beat 12) struggles where the inverted index is strong.
 
 ### Membership, not relevance
 
@@ -739,7 +735,7 @@ I cache reusable filters like tenant and status, never per-user or unique ones.
 
 ## Beat 12: Vector And Hybrid Retrieval
 
-Everything so far matches terms, which is also the limit. BM25 cannot connect `"heart attack"` to a document that only says `"myocardial infarction"`, or `"how do I cancel"` to `"subscription termination process."` This is the **vocabulary-mismatch problem**, and in 2026 a staff search design has to say how it handles it. The inverted index does not disappear. It becomes the lexical/sparse half of a larger retrieval system.
+Everything so far matches terms, which is also the limit. BM25 cannot connect `"heart attack"` to a document that only says `"myocardial infarction"`, or `"how do I cancel"` to `"subscription termination process."` This is the **vocabulary-mismatch problem**, and term matching alone cannot close it. The inverted index does not disappear. It becomes the lexical/sparse half of a larger retrieval system.
 
 ### Dense retrieval and ANN
 
@@ -891,7 +887,7 @@ Inside each shard the storage engine still has many immutable segments (Beat 6).
 
 ![Segment versus shard](assets/inverted-index-staff-interview-prep/segment-vs-shard.svg)
 
-**Sizing intuition.** Shard count is driven by a target shard size (commonly tens of GB, which is small enough to merge, recover, and relocate in reasonable time). For a 100M-doc corpus whose index is, say, ~150 GB, ~10–20 GB shards imply roughly 8–15 primary shards, each replicated for availability and read scale. That chain of arithmetic, from corpus to index size, shard size target, shard count, replicas, and machines, is the back-of-envelope an interviewer wants to hear.
+**Sizing intuition.** Shard count is driven by a target shard size (commonly tens of GB, which is small enough to merge, recover, and relocate in reasonable time). For a 100M-doc corpus whose index is, say, ~150 GB, ~10–20 GB shards imply roughly 8–15 primary shards, each replicated for availability and read scale.
 
 Most search systems shard by document, not by term. If doc `42` is on shard 1, all postings derived from doc `42` live on shard 1.
 
@@ -926,9 +922,9 @@ This is scatter-gather: the coordinator scatters the query, each shard runs the 
 
 Replicas add availability and read scale; the coordinator sends each shard's request to one healthy replica, may hedge to another if one is slow, and must decide between failing the query, returning partial results, or degrading with a warning if a shard is down.
 
-### The global-scoring trap (the staff-level gotcha)
+### The global-scoring trap
 
-Here is the subtlety almost everyone misses, and it comes straight from Beat 8. BM25's `IDF` depends on `N` (total docs) and `n(qi)` (docs containing the term). When you shard by document, each shard knows only its *local* `N` and *local* `n(qi)`. Consequences:
+The trap comes straight from Beat 8. BM25's `IDF` depends on `N` (total docs) and `n(qi)` (docs containing the term). When you shard by document, each shard knows only its *local* `N` and *local* `n(qi)`. Consequences:
 
 - Two equally relevant documents on different shards can receive different scores, because each shard computed IDF from different statistics.
 - The same query sent twice can reorder, because round-robin replica selection may hit copies with different deleted-doc counts (deleted-but-unmerged docs still skew local stats; see Beat 15).
@@ -1156,7 +1152,7 @@ that keep latency flat — are the real system-design tradeoffs.
 - **Two failure modes:** (1) indexing pipeline falls behind -> stale/missing results; repair by replay/backfill (Beat 15). (2) hot/slow shard -> tail-latency amplification and per-shard scoring skew (Beat 14).
 - **One mid-level mistake:** conflating segment (local storage/compaction unit) with shard (distributed ownership unit); or "intersect everything then score everything" instead of dynamic pruning; or conflating *searchable* (refresh) with *durable* (commit).
 
-The data structure alone is never the staff-level answer. The staff-level answer is the data structure, *its physical layout, compression, lifecycle, ranking math, and pruning*, plus the contracts (freshness, scoring, recovery) that keep it correct under writes, failures, growth, and product-specific semantics.
+A complete answer covers the data structure, *its physical layout, compression, lifecycle, ranking math, and pruning*, plus the contracts (freshness, scoring, recovery) that keep it correct under writes, failures, growth, and product-specific semantics.
 
 ---
 

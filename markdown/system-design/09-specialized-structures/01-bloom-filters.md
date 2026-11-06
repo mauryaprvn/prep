@@ -6,7 +6,7 @@
 
 ## 0. The running example: a URL crawler
 
-We build one system across the entire note: a web crawler that must never re-fetch a URL it has already seen. We start it small and grow it through four labelled phases. Each phase's problem forces the next design choice. By the end you will have built the kind of Bloom filter tier that Cassandra and Chrome use, and you will know why each parameter has the value it does.
+One system runs through the entire note: a web crawler that must never re-fetch a URL it has already seen. It starts at a thousand URLs and grows through four labelled phases, and each phase's problem forces the next design choice. The filter tier it ends with is the kind Cassandra and Chrome run.
 
 ```mermaid
 flowchart LR
@@ -120,7 +120,7 @@ The rest of the note earns that number, and then Phase 4 distributes it.
 
 ## 5. The bit array and the invariant
 
-The whole idea fits in one sentence: a Bloom filter is a bit array plus `k` hash functions, and it stores no elements, only the evidence that elements were inserted.
+A Bloom filter is a bit array plus `k` hash functions, and it stores no elements, only the evidence that elements were inserted.
 
 ```text
 A Bloom filter never stores keys. You cannot list its contents,
@@ -231,7 +231,7 @@ sequenceDiagram
 
 ## 8. The one-sided error: no false negatives
 
-This is the property that makes Bloom filters safe to deploy, and you should be able to prove it in one breath:
+No false negative is possible, and the insert rule is the reason:
 
 > Once a key is inserted, its `k` bits are `1` and **nothing ever sets a bit back to `0`** (a standard Bloom filter has no delete). So a query for an inserted key checks `k` bits that are all guaranteed `1`, and returns "probably yes." It can never return "no" for a key that's present.
 
@@ -253,7 +253,7 @@ If a false positive causes a wrong result rather than wasted work, the filter is
 
 ## 9. The sizing math: from `(n, p)` to `(m, k)`
 
-A Bloom filter has two parameters: `m`, the number of bits, and `k`, the number of hash functions. Given the expected element count `n` and the tolerable false-positive rate `p`, both are determined, so nothing is left to guess.
+A Bloom filter has two parameters: `m`, the number of bits, and `k`, the number of hash functions. Given the expected element count `n` and the tolerable false-positive rate `p`, both are determined.
 
 After inserting `n` keys into `m` bits with `k` hashes, the probability that a given bit is still `0` is `(1 - 1/m)^{kn} ≈ e^{-kn/m}`. A false positive needs all `k` probed bits to be `1`, so:
 
@@ -471,7 +471,7 @@ The implementation is about 70 lines, and each part maps to a section above. Bit
 
 ## 11. The tuning table
 
-Memorise this table. You provision bits per element (`m/n`), and `k` is the value that minimises error at that density.
+You provision bits per element (`m/n`), and `k` is the value that minimises error at that density.
 
 | Target error `p` | Bits per element `m/n` | Optimal `k` | Memory for 1B items | Wasted lookups / sec at 1M QPS |
 | --- | --- | --- | --- | --- |
@@ -489,7 +489,7 @@ Read the table as a trade-off. Each 10× drop in error costs about 4.8 more bits
 
 ## 12. Phase 4: 100 billion URLs and the bitwise OR
 
-The most interview-relevant property after the one-sided error is this: two Bloom filters with the same `m` and `k` can be merged into the filter of the union of their key sets with a bitwise OR. This is the `Union` method above, and it is why Bloom filters fit well in distributed systems.
+Two Bloom filters with the same `m` and `k` can be merged into the filter of the union of their key sets with a bitwise OR. This is the `Union` method above, and it is why Bloom filters fit well in distributed systems.
 
 ![Two per-shard filters OR'd together produce the filter of the combined key set](assets/bloom-filters/04-union.svg)
 
@@ -512,7 +512,7 @@ flowchart TB
     U --> Q["Test(url):<br/>'seen anywhere?'"]
 ```
 
-Cassandra keeps a filter per SSTable. A distributed crawler can keep a filter per shard and periodically gossip the OR. The constraint to state before an interviewer asks is that the filters must agree on `m` and `k`. Fix those at the cluster level up front, because filters sized differently cannot be merged.
+Cassandra keeps a filter per SSTable. A distributed crawler can keep a filter per shard and periodically gossip the OR. The filters must agree on `m` and `k`. Fix those at the cluster level up front, because filters sized differently cannot be merged.
 
 Intersection does not work the same way. ANDing two filters gives a superset of the intersection's filter, because a bit set by unrelated keys in both filters survives the AND. Union via OR is exact at the bit level, and intersection is not.
 
@@ -575,8 +575,6 @@ A Bloom filter sits in front of an expensive operation. The cheap "definitely no
 
 ## 15. Failure modes in production
 
-A staff-level answer also covers how the filter fails:
-
 | Failure | Symptom | Root cause | Mitigation |
 | --- | --- | --- | --- |
 | **Saturation** | FPP silently drifts toward 100% ("always yes") | Inserted far more than the `n` you sized for | Track `EstimatedFPP()` against live `n`; alert before crossing SLO; rebuild or scale out. |
@@ -585,7 +583,7 @@ A staff-level answer also covers how the filter fails:
 | **Mismatched parameters on merge** | Union silently corrupts or errors | Rolling deploy changed `m` or `k` | Pin `m`, `k` cluster-wide via config; refuse merges on mismatch (as the Go code does). |
 | **Cold-start stampede** | Every query returns "definitely not" after restart → hammers backing store | Empty bit array on boot | Snapshot the bit array (it's just bytes); reload before taking traffic. |
 
-Saturation needs more detail, because interviewers ask about it most often. Insert far more keys than the `n` you sized for, and the array fills with `1`s. The error rate climbs toward 100%, and "probably yes" becomes "always yes." Nothing raises an exception or reports an error, so accuracy degrades silently. This is why the live `EstimatedFPP()` in §10 matters: it is the alarm for this failure.
+**Saturation.** Insert far more keys than the `n` you sized for, and the array fills with `1`s. The error rate climbs toward 100%, and "probably yes" becomes "always yes." Nothing raises an exception or reports an error, so accuracy degrades silently. This is why the live `EstimatedFPP()` in §10 matters: it is the alarm for this failure.
 
 ---
 
