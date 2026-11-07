@@ -124,7 +124,7 @@ A few clarifying questions change the design enough that you should ask them bef
 
 ## 3. Sizing: Where the Load Actually Is
 
-Size one hot on-sale, because that is where the entire difficulty lives: **10K seats, 1M interested buyers, doors open at 10:00:00.**
+Size one hot on-sale, because that is where the entire difficulty lives: 10K seats, 1M interested buyers, doors open at 10:00:00.
 
 ```text
 Browse:  1 M buyers polling the seat map every ~5 s ≈ 200 K reads/s
@@ -198,7 +198,7 @@ DERIVED (rebuildable, eventually consistent)
   Edge cache         - hot availability reads
 ```
 
-The rule is this: **inventory has exactly one writer and one source of truth, and everything a buyer sees is a derived copy that gets re-checked against that truth at the moment of claiming.** Three good things follow.
+Inventory has exactly one writer and one source of truth, and everything a buyer sees is a derived copy that gets re-checked against that truth at the moment of claiming. Three good things follow.
 
 First, stale reads can never cause a double-sale, because a buyer only ever commits against the ledger's atomic guard, which rejects the loser. A seat map that says "2 left" when the real number is 0 is a harmless display glitch, not an oversell.
 
@@ -237,9 +237,9 @@ There are two families of concurrency control, and the difference is one of atti
 - **Optimistic control assumes conflicts are rare and catches them at write time.** You take no lock; you simply run the conditional update, and if it changes zero rows you know someone got there first and you retry. This is the default here, and it is what the §0 statement is doing. It holds no lock between requests — the database briefly serializes the writes to the contended row — which makes it fast when contention is moderate. Under extreme contention it starts to struggle, because everyone's update targets the same row and most attempts fail and retry (§11 addresses this). The equivalent form for a counter is a **version check**: `UPDATE stock SET available = available - 1, version = version + 1 WHERE id = X AND version = :read_version`, where zero rows changed means a concurrent writer moved the version, so you retry. This is the pattern ByteByteGo uses for hotel inventory.
 - **Pessimistic control assumes conflicts will happen and prevents them up front** by locking the row. `SELECT ... FOR UPDATE` takes the lock, then you decide, write, and commit. It is correct and simple, but it holds a lock, which caps throughput, and you must commit quickly — so it is fine for the brief hold transaction but must never be stretched across a ten-minute checkout.
 
-One subtlety is worth saying out loud: **the isolation level you run at is part of the correctness argument.** Under weaker isolation, two transactions can both conclude a unit is free (a write-skew or phantom read). The conditional `WHERE` predicate, backed by a unique constraint or by serializable isolation, is what closes that hole. Stating which isolation level you are relying on is a mark of a careful answer.
+The isolation level you run at is part of the correctness argument. Under weaker isolation, two transactions can both conclude a unit is free (a write-skew or phantom read). The conditional `WHERE` predicate, backed by a unique constraint or by serializable isolation, is what closes that hole. Stating which isolation level you are relying on is a mark of a careful answer.
 
-The thread running through all of this is the same one from §0: **trust the row count, not a prior read.** The entire correctness claim is "the database applied my condition atomically and told me whether I won." There is no place for an application-side "if available, then book."
+All of this comes back to the rule from §0: trust the row count, not a prior read. The entire correctness claim is "the database applied my condition atomically and told me whether I won." There is no place for an application-side "if available, then book."
 
 ---
 

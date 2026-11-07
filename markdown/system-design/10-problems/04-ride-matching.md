@@ -108,7 +108,7 @@ The entire world's live supply fits in one machine's RAM.
 The problem was never storage — it's write rate and freshness.
 ```
 
-The headline insight, repeated: **the system looks huge but it is sharded by city.** A NY rider is never matched against an LA driver. The match hot path is bounded by a city's supply pool, not a global one. Sharding by coarse H3 cell turns a 1.25M-writes/sec problem into ~100 nodes each handling ~12K writes/sec — trivially within reach of a single process holding an in-memory index.
+The system looks huge, but it is sharded by city. A NY rider is never matched against an LA driver. The match hot path is bounded by a city's supply pool, not a global one. Sharding by coarse H3 cell turns a 1.25M-writes/sec problem into ~100 nodes each handling ~12K writes/sec — trivially within reach of a single process holding an in-memory index.
 
 If the design has a single global anything on the match hot path, push back. That includes "global driver table", "global pending-request queue", and "global ETA cache". All of those are city-scoped.
 
@@ -514,7 +514,7 @@ This is a question worth asking yourself out loud in the interview:
 | Hash on `h3CellAtRes5(driver)` | Reads stay local — neighbors of P live on the same or adjacent shards | Cross-cell handoff on shard boundary | **Chosen.** |
 | Range on `(lat, lng)` directly | Locality-aware | Hot ranges (Manhattan) overwhelm one shard; rebalance needs careful handling | Acceptable for static workloads, not for ours. |
 
-The decision is: **shard key = `hash(h3CellAtRes5(driver))`**. This colocates drivers in the same r=5 cell on the same shard, so a candidate query at r=9 hits one shard plus rarely 2–3 neighbors. The trade is that drivers crossing a r=5 boundary trigger a shard handoff.
+The shard key is `hash(h3CellAtRes5(driver))`. This colocates drivers in the same r=5 cell on the same shard, so a candidate query at r=9 hits one shard plus rarely 2–3 neighbors. The trade is that drivers crossing a r=5 boundary trigger a shard handoff.
 
 ### 6.4 Consistent hashing with virtual nodes
 
@@ -550,7 +550,7 @@ What happens when 10,000 drivers cluster in one r=5 cell at SFO?
 | Candidate set explodes (thousands of candidates per request) | Bound the candidate set by haversine pre-filter before sending to Maps for ETAs. Top-N (N≈100) is plenty. |
 | Airport queue semantics (FIFO order) | Layer a separate "virtual queue" service: drivers get queue tickets, DISCO only matches when the ticket is at the head. |
 
-The general pattern: **detect skew, sub-shard adaptively, and degrade gracefully** (e.g., relax ranking if the candidate set is enormous, since marginal candidates are below the noise floor anyway).
+Detect skew, sub-shard adaptively, and degrade gracefully (e.g., relax ranking if the candidate set is enormous, since marginal candidates are below the noise floor anyway).
 
 ### 6.8 GPS noise and stale drivers
 
@@ -614,7 +614,7 @@ A driver 200 m away on the wrong side of a divided highway has a worse pickup ET
 
 ### 8.3 Contraction Hierarchies (CH) and CRP
 
-The intuition: **preprocess the road graph so a single query is sub-millisecond**, even on a graph the size of California.
+CH and CRP preprocess the road graph so that a single query is sub-millisecond, even on a graph the size of California.
 
 Two production-grade preprocessing schemes:
 
@@ -845,7 +845,7 @@ Staff-level answers explicitly name what is approximate vs exact, fail-open vs f
 | Kafka | Dispatch events, cell deltas | At-least-once | Downstream consumers must dedupe |
 | Pricing/Surge | Cell multipliers | Eventually consistent (~30 s lag) | Fail-open: use last known multiplier |
 
-The rule: **one strong-consistency island. Everything else heals from a stream.**
+The Offer Store is the one strong-consistency island. Everything else heals from a stream.
 
 ### 11.1 Why we accept eventually consistent Supply
 

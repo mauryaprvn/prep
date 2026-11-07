@@ -427,13 +427,13 @@ DERIVED VIEWS (rebuildable; may be evicted, rebuilt, or re-derived)
   Cross-region    — async replicas of committed versions
 ```
 
-The rule, stated as a principle you can defend: **the index says what is true; the shards hold the bytes; everything else is a performance copy.** This buys three things:
+The index says what is true, the shards hold the bytes, and everything else is a performance copy. This buys three things:
 
 1. **Repair is local and never touches the truth.** A dead shard is reconstructed from its EC peers; the index entry is unchanged. A corrupted cache heals on the next fill. The source of truth is only ever *appended to and pointer-flipped*, never edited.
 2. **You can move bytes freely.** Re-tier to cold storage, re-encode to a different EC scheme, rebalance to new nodes — all by writing new shards and updating the manifest, with the object continuously readable.
 3. **Strong consistency lives in one small place.** Only the index needs consensus and ordering. The data plane is immutable blobs, which are trivially cacheable and replicable because they never change.
 
-The one sentence to internalize: **the front-end coordinates bytes, but only the index commit makes them real.** That single atomic step is where consistency, versioning, and durability all converge.
+The front-end coordinates bytes, but only the index commit makes them real. That single atomic step is where consistency, versioning, and durability all converge.
 
 ---
 
@@ -578,7 +578,7 @@ Decisions that matter:
 | Cross-region replica | committed versions | **Eventual** (async ship) | Fail-open: serve from primary; RPO > 0 |
 | Usage/metering | counters | Eventually consistent | Fail-open: approximate, reconciled offline |
 
-The rule: **one strong-consistency island — the index commit — and everything else heals from it.** Modern object stores (S3 since Dec 2020) provide **strong read-after-write *and* read-after-overwrite *and* list consistency**; the older "eventually consistent overwrites/LIST" caveat is gone precisely because the commit is now a strongly-consistent index transaction. Say this explicitly — it's a dated detail that signals you've tracked the platform.
+The index commit is the one strong-consistency island, and everything else heals from it. Modern object stores (S3 since Dec 2020) provide **strong read-after-write *and* read-after-overwrite *and* list consistency**; the older "eventually consistent overwrites/LIST" caveat is gone precisely because the commit is now a strongly-consistent index transaction. Say this explicitly — it's a dated detail that signals you've tracked the platform.
 
 Why strong only at the index: a stale *cache* or *metering* number is harmless; a `GET` that returns a previous version after an overwrite, or a `LIST` that omits a just-committed object, is a correctness bug. So ordering and visibility live in the index, and only there.
 
@@ -619,7 +619,7 @@ How the system grows, each step safe because the index is the only strong-consis
 6. **v5 — Pre-signed URLs + multipart at scale:** push large-object byte transfer to the client↔storage edge; make uploads resumable.
 7. **v6 — Async cross-region replication + region failover:** ship committed versions to a second region; define RPO/RTO; route reads to the nearest healthy region.
 
-The property that makes every step safe: **you only ever add new immutable shards and flip index pointers.** There is never a moment where you mutate a live object or risk the source of truth — re-encoding, re-tiering, rebalancing, and repair are all the same "write-new-then-commit" move.
+You only ever add new immutable shards and flip index pointers. There is never a moment where you mutate a live object or risk the source of truth: re-encoding, re-tiering, rebalancing, and repair are all the same "write-new-then-commit" move.
 
 ---
 
@@ -677,7 +677,7 @@ The property that makes every step safe: **you only ever add new immutable shard
 | **Index** | object *count* × per-entry size | range-shard the index; pack small objects; compress metadata |
 | **Egress + requests** | reads served, especially cross-region | cache/CDN hot objects; keep reads in-region; charge/limit per tenant |
 
-The economic argument, crisply: **the storage bill is bytes × encoding overhead, so erasure coding is the lever; the durability bill is repair IO, so MTTR and declustering are the levers; the metadata bill is object count, so the index sharding is the lever.** Name which one dominates for the given workload (huge-objects → encoding; trillions-of-tiny → index) and optimize that one.
+The storage bill is bytes × encoding overhead, so erasure coding is the lever; the durability bill is repair IO, so MTTR and declustering are the levers; the metadata bill is object count, so index sharding is the lever. Name which one dominates for the given workload (huge-objects → encoding; trillions-of-tiny → index) and optimize that one.
 
 ### 15.2 Replication vs Erasure Coding
 
@@ -704,7 +704,7 @@ A Conway-law cut that matches the planes:
 | **Lifecycle / tiering** | transitions, re-encode, expiry | reads policy; rewrites manifests |
 | **Replication** | async cross-region | consumes committed versions |
 
-The clean cut: **the index team owns *truth and ordering*; the storage + durability teams own *bytes and their health*; the front-end is a thin stateless coordinator.** Each can iterate independently because the only contract between truth and bytes is the manifest.
+The index team owns *truth and ordering*; the storage + durability teams own *bytes and their health*; the front-end is a thin stateless coordinator. Each can iterate independently because the only contract between truth and bytes is the manifest.
 
 ### 15.4 What Not To Build (S4)
 

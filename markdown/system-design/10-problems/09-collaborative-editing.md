@@ -184,7 +184,7 @@ EPHEMERAL (not persisted; rebuilt on reconnect)
   Lease registry (re-elected)
 ```
 
-The rule, stated as a principle: **the live document is a fold over its op log.** This buys:
+The live document is a fold over its op log. This buys:
 
 1. **Crash recovery is "rebuild," not "restore."** A dead coordinator's in-memory state is reconstructed from snapshot + tail on another node. Nothing authoritative lived only in memory.
 2. **Version history is free.** You already store every op; "the doc at time T" is a replay. No separate history system.
@@ -222,7 +222,7 @@ The skeleton, regardless of engine:
 4. **Op log + snapshots** are the durable spine (§11). **Object store** holds embedded media/assets by reference.
 5. **Presence/cursors** ride a **separate ephemeral channel** (§12) — *not* through the coordinator's durable path.
 
-The non-obvious, load-bearing decision: **the document is the unit of ownership.** All edits to doc X funnel through X's one coordinator. That is what makes OT's linearization possible and keeps the per-doc state small and cache-friendly. It also makes "design Google Docs" secretly a **placement** problem (§9).
+The document is the unit of ownership. All edits to doc X funnel through X's one coordinator. That is what makes OT's linearization possible and keeps the per-doc state small and cache-friendly. It also makes "design Google Docs" a placement problem (§9).
 
 ---
 
@@ -283,7 +283,7 @@ Never replay a document from genesis. The pattern (same shape as B2's resume-fro
 
 ![Cursors and presence ride a separate ephemeral channel, not the document](assets/collaborative-editing-hld/06-presence-cursors-separate.svg)
 
-F14's explicit instruction (Beat 17): **do not run cursors through the document model.** Split the channels on the same socket:
+F14's Beat 17 is explicit: do not run cursors through the document model. Split the channels on the same socket:
 
 | | Document channel | Presence channel |
 | --- | --- | --- |
@@ -359,7 +359,7 @@ Miro/Figma is the **central, online, spatial-objects, LWW-per-property + fractio
 | **Presence/cursors** | (ephemeral) | Best-effort, LWW, lossy | Drop; next update heals |
 | Assets | media bytes | Object-store durability | Reference dangles → placeholder |
 
-The rule: **two strong islands — the op log (order + durability) and ACL (who may edit). Everything else is derived or ephemeral and heals from the log.** Convergence of the *document* is strong; cursors are allowed to be wrong for 50 ms.
+The op log and ACL are the two strong islands: the op log carries order and durability, ACL carries who may edit. Everything else is derived or ephemeral and heals from the log. Convergence of the *document* is strong; cursors are allowed to be wrong for 50 ms.
 
 ---
 
@@ -373,7 +373,7 @@ The rule: **two strong islands — the op log (order + durability) and ACL (who 
 6. **v5 — Offline-first (if needed).** For a doc class that must edit offline for hours, swap the engine to a **CRDT** (Yjs/Automerge) for that class and add delta-sync + tombstone GC. Sequence late and per-doc-class because it changes the operational profile (F14, Beat 13).
 7. **v6 — Shard giant boards.** Partition a single huge board by canvas region across multiple coordinators when one can't hold it.
 
-The property that makes every step safe: **the live document is a fold over the op log.** Any change to engine, placement, or representation can fall back to "rebuild from the log." Order and durability never depend on a coordinator staying up.
+Every step is safe because the live document is a fold over the op log. Any change to engine, placement, or representation can fall back to "rebuild from the log." Order and durability never depend on a coordinator staying up.
 
 ---
 
@@ -429,7 +429,7 @@ The property that makes every step safe: **the live document is a fold over the 
 | **CRDT metadata (if used)** | tombstones + per-element metadata | the dominant CRDT cost; columnar encoding + GC |
 | **Asset storage/CDN** | embedded media | object store + presigned upload (B4) |
 
-The economic argument: **you pay per *active* document (a placed coordinator), then per op-log write, then per cursor byte if you're careless.** The levers are coordinator density (docs/node), snapshot cadence (replay vs storage), and ruthlessly keeping presence off the durable path. Choosing OT/LWW over a CRDT for a centralized product is also a cost decision — you skip the metadata-GC bill.
+You pay per *active* document (a placed coordinator), then per op-log write, then per cursor byte if you are careless. The levers are coordinator density (docs/node), snapshot cadence (replay vs storage), and ruthlessly keeping presence off the durable path. Choosing OT/LWW over a CRDT for a centralized product is also a cost decision: you skip the metadata-GC bill.
 
 ### 18.2 Team Boundary Design (S3)
 
@@ -442,7 +442,7 @@ The economic argument: **you pay per *active* document (a placed coordinator), t
 | **Presence** | ephemeral cursor/viewport bus | `pushPresence`, `subscribePresence` |
 | **Assets** | media upload/serve | presigned URL issue, CDN |
 
-The clean cut: **Op Log + Engine own the source of truth and convergence; Placement owns single-writer ownership; Presence and Assets are deliberately separate** so the cursor team and the media team don't couple to the convergence core. The engine is swappable behind `applyOp` so a doc class can move OT→CRDT without the edge or storage teams changing.
+Op Log + Engine own the source of truth and convergence; Placement owns single-writer ownership; Presence and Assets are deliberately separate, so the cursor team and the media team don't couple to the convergence core. The engine is swappable behind `applyOp` so a doc class can move OT→CRDT without the edge or storage teams changing.
 
 ### 18.3 What Not To Build (S4)
 

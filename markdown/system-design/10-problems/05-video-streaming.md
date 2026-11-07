@@ -227,7 +227,7 @@ DERIVED VIEWS (rebuildable; allowed to be evicted, deleted, or rebuilt)
   View-count rollup— aggregated from the ViewEvent stream
 ```
 
-The rule, stated as a principle you can defend: **derived views are functions of `(master, catalog)`.** This buys three things, exactly mirroring the read-heavy bucket's discipline:
+Derived views are functions of `(master, catalog)`. This buys three things, exactly mirroring the read-heavy bucket's discipline:
 
 1. **Disaster recovery is "rebuild", not "restore".** A lost rendition shard is repaired by re-transcoding from the master, not by restoring a backup of derived bytes. A corrupted edge cache heals on the next cache-fill.
 2. **You can change the derived representation freely.** Add an AV1 rendition, change the segment length, re-package to a new manifest format, re-shard storage — all without touching the authoritative master or catalog. (This is the migration story in §12.)
@@ -237,7 +237,7 @@ The control plane / data plane split is the physical expression of this. The ful
 
 ![Baseline architecture](assets/video-streaming-platform-hld/architecture.svg)
 
-The one sentence to internalize: **the control plane hands out a key or a signed URL; it never touches a media byte on the read path.** That is what keeps your service tier small while the data plane scales to tens of Tbit/s.
+The control plane hands out a key or a signed URL; it never touches a media byte on the read path. That is what keeps your service tier small while the data plane scales to tens of Tbit/s.
 
 ---
 
@@ -393,7 +393,7 @@ The two scaling bottlenecks and how the tiers address them:
 1. **Egress bandwidth (the cost bottleneck).** Solved by the CDN: ~99% edge hit means origin egress is a tiny fraction of delivered bytes. Levers to cut it further: more efficient codecs (AV1/VP9 cut bytes-per-pixel at the cost of encode CPU), per-title encoding (Netflix: tune the ladder per video so simple content ships fewer bits), and owning the CDN / peering (Open Connect) to cut transit costs.
 2. **Transcode compute (the operational bottleneck).** Solved by elasticity + the **eager-vs-lazy** decision: eagerly transcode the full ladder only for content likely to be watched (new uploads from large channels, licensed catalog); **lazily** transcode the cold tail just-in-time on first view, or store fewer renditions for it. Given the power-law, this is a multi-million-dollar lever, not a micro-optimization.
 
-The invariant that makes tiering safe: **the master is sacred and lives forever; every other tier is a cost/latency optimization that can be rebuilt.** You can delete a cold-tail video's renditions to save money because the next viewer triggers a re-transcode from the master — slower first play, far cheaper storage.
+Tiering is safe because the master lives forever and every other tier is a cost or latency optimization that can be rebuilt. You can delete a cold-tail video's renditions to save money because the next viewer triggers a re-transcode from the master — slower first play, far cheaper storage.
 
 ---
 
@@ -408,7 +408,7 @@ The invariant that makes tiering safe: **the master is sacred and lives forever;
 | View count | approximate total | Eventually consistent | Fail-open: show last-known / approximate |
 | Search / recs | index, features | Eventually consistent (event-fed) | Fail-open: stale results acceptable |
 
-The rule: **two strong-consistency islands — the raw master's durability and the catalog's visibility/status. Everything else is derived and heals from those two.**
+Two surfaces need strong consistency: the raw master's durability and the catalog's visibility/status. Everything else is derived and heals from those two.
 
 Why visibility/status must be strong while delivery is eventual: a stale *view count* is harmless; a video that plays *after* a legal takedown is a serious failure. So `status` and visibility are authoritative and checked at `getPlaybackInfo`, and takedown additionally reaches into the eventually-consistent data plane (invalidate edges, revoke signatures) — see §13.4.
 
@@ -426,7 +426,7 @@ How the system grows, in order, each step safe because derived data can always b
 6. **v5 — Multi-region + regional shields + per-title encoding.** Geo-durable masters, nearest-edge routing, miss-coalescing shields, and ladders tuned per title to cut egress.
 7. **v6 — Own the CDN / edge appliances + advanced codecs (AV1).** Cut transit cost at the largest scale; trade encode CPU for egress savings where the audience is large enough to amortize it.
 
-The property that makes every step safe: **renditions, manifests, caches, and indexes are all derived, so any step that changes how they're built can fall back to "rebuild from the master + catalog."** There is never a moment where you risk the source of truth.
+Every step is safe because renditions, manifests, caches, and indexes are all derived: any step that changes how they are built can fall back to rebuilding from the master and the catalog. There is never a moment where you risk the source of truth.
 
 ---
 
@@ -483,7 +483,7 @@ The property that makes every step safe: **renditions, manifests, caches, and in
 | **Transcode compute** | renditions × minutes × resolution | eager-vs-lazy (lazy for cold tail); fewer renditions for the tail; GPU encode; reuse across re-uploads |
 | **Storage** | master + Σ renditions × replication × time | tier masters to archive; trim cold-tail renditions (re-make on demand); dedupe identical uploads |
 
-The economic argument, stated crisply: **egress is the bill, transcode is the load, and the power-law is the lever.** Because a tiny head takes ~95% of views, you spend on edge capacity + full ladders for the head, and aggressively cheapen the tail (lazy transcode, archive storage, fewer renditions). A design that treats all videos uniformly overspends on both transcode and hot storage for content nobody watches. Rough shape: CDN egress and the transcode fleet dominate spend; the metadata DB is negligible.
+Egress is the bill, transcode is the load, and the power-law is the lever. Because a tiny head takes ~95% of views, you spend on edge capacity + full ladders for the head, and aggressively cheapen the tail (lazy transcode, archive storage, fewer renditions). A design that treats all videos uniformly overspends on both transcode and hot storage for content nobody watches. Rough shape: CDN egress and the transcode fleet dominate spend; the metadata DB is negligible.
 
 ### 14.2 Eager vs Lazy Transcode
 
@@ -515,7 +515,7 @@ Conway-law cut that matches the data flow — control-plane teams own metadata +
 | **Storage / CDN (data plane)** | object store, tiering, edge, shields, invalidation | serves bytes; exposes purge/invalidate |
 | **View / Analytics (B8)** | view events, rollups | consumes `ViewLogged` |
 
-The clean cut: **Upload + Catalog own the source of truth; Transcode + Storage/CDN own derived bytes; Playback is a thin stateless authorizer.** This lets the CDN/codec team iterate on delivery (new codecs, edge logic) and the pipeline team iterate on encoding without ever touching the catalog's data model — the org-level expression of "the planes meet only through references."
+Upload + Catalog own the source of truth; Transcode + Storage/CDN own derived bytes; Playback is a thin stateless authorizer. This lets the CDN/codec team iterate on delivery (new codecs, edge logic) and the pipeline team iterate on encoding without ever touching the catalog's data model, the org-level expression of "the planes meet only through references."
 
 ### 14.5 What Not To Build (S4)
 

@@ -413,7 +413,7 @@ DERIVED (rebuildable, disposable)
   Edge cache        — hot prefixes' results
 ```
 
-The rule, stated as a principle: **the suggestion index is a compiled, cached function of the query logs.** This buys:
+The suggestion index is a compiled, cached function of the query logs. This buys:
 
 1. **Recovery is "rebuild," not "repair."** A bad index version is fixed by republishing from logs or rolling back to the previous immutable snapshot.
 2. **The data flywheel.** Usage produces logs; logs produce a better index; a better index drives more usage. The system improves itself — *if* you log choices.
@@ -437,7 +437,7 @@ Start the design from the budget, because it forces every later decision:
 | **Server lookup** | **< ~10 ms** | precomputed top-K in RAM — *no* subtree scan |
 | Render | a few ms | client |
 
-The consequence drives the whole note: **the server gets single-digit milliseconds, so the answer must already exist.** That is why §8 precomputes top-K per node, §9 keeps the index in RAM and replicated, and the "smart" parts (personalization, trending) are *small overlays* on a precomputed core, not full computations.
+The server gets single-digit milliseconds, so the answer must already exist. That is why §8 precomputes top-K per node, §9 keeps the index in RAM and replicated, and the "smart" parts (personalization, trending) are *small overlays* on a precomputed core, not full computations.
 
 (Debounce is the cheapest, most-forgotten lever: it both cuts perceived latency churn and slashes backend QPS by only firing after the user pauses.)
 
@@ -571,7 +571,7 @@ Recency raises relevance and opens an attack surface at the same time, because t
 | Personalization | per-user features | Best-effort | Fail-open: global results |
 | Entity catalog (entity mode) | suggestible entities | Stronger (don't suggest deleted/private entities) | Filter on read against catalog |
 
-The rule: **autocomplete is a fail-open enhancement.** Every "smart" layer (trending, personalization, fuzzy) can be dropped under stress to degrade to "static global top-K," and the box still helps. The only strong requirement is that **the index served is a complete, valid snapshot** (never half-built) and, in entity mode, that you **don't suggest things the user can't access**.
+Autocomplete is a fail-open enhancement. Every "smart" layer (trending, personalization, fuzzy) can be dropped under stress to degrade to "static global top-K," and the box still helps. The only strong requirement is that the index served is a complete, valid snapshot (never half-built) and, in entity mode, that you do not suggest things the user cannot access.
 
 ---
 
@@ -585,7 +585,7 @@ The rule: **autocomplete is a fail-open enhancement.** Every "smart" layer (tren
 6. **v5 — Personalization.** Add candidate-generation + per-request re-rank with user/context features. The index stays global; personalization is a read-time stage (cache the global candidates *before* personalizing).
 7. **v6 — Safety + multilingual.** Suppression lists / classifier on completions and trending; segmentation for CJK.
 
-The property that makes every step safe: **the index is a disposable, immutable artifact derived from logs.** Every change is a new build or a new read-time overlay — never a migration of authoritative state. You can A/B and roll back instantly.
+The index is a disposable, immutable artifact derived from logs. Every change is a new build or a new read-time overlay, never a migration of authoritative state. You can A/B and roll back instantly.
 
 ---
 
@@ -633,7 +633,7 @@ The property that makes every step safe: **the index is a disposable, immutable 
 | **Trending** | stream volume | bounded by sketches (F11), not per-term rows |
 | **Personalization** | per-request re-rank | a small model × QPS; cap candidate count |
 
-The economic argument: **you trade build cost and serving RAM for a single-digit-ms read at enormous QPS.** Replicating a small index is cheap relative to the read volume it serves; debounce + edge cache are the highest-leverage cost cuts. Personalization is the one thing that fights caching, so you cache the *global* layer and personalize after.
+You trade build cost and serving RAM for a single-digit-ms read at enormous QPS. Replicating a small index is cheap relative to the read volume it serves; debounce + edge cache are the highest-leverage cost cuts. Personalization is the one thing that fights caching, so you cache the *global* layer and personalize after.
 
 ### 16.2 Team Boundary Design (S3)
 
@@ -646,7 +646,7 @@ The economic argument: **you trade build cost and serving RAM for a single-digit
 | **Safety** | suppression list / classifier | filters completions + trending |
 | **Logging** | capture prefixes + choices | the flywheel input |
 
-The clean cut: **Index Build owns the offline artifact; Serving owns the read path; Trending and Personalization are overlays behind narrow contracts** so they iterate without touching the core index. Ranking is deliberately a separate `rerank()` service (same pattern as read-heavy feeds) so the model team ships independently.
+Index Build owns the offline artifact; Serving owns the read path; Trending and Personalization are overlays behind narrow contracts, so they iterate without touching the core index. Ranking is deliberately a separate `rerank()` service (same pattern as read-heavy feeds) so the model team ships independently.
 
 ### 16.3 What Not To Build (S4)
 

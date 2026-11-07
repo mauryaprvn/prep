@@ -388,7 +388,7 @@ Durable/authoritative vs derived:
 - **Derived / maintained:** **DeviceToken** validity (pruned by provider feedback), **Templates**, the **InboxItem** feed (a B1 view).
 - **Ephemeral:** in-flight queue messages (durable but transient), receipts being ingested.
 
-The discipline: **the suppression/opt-out list and idempotency ledger are sacred.** You may lose a marketing email; you may *not* send to someone who pressed STOP or double-charge an SMS.
+The suppression/opt-out list and the idempotency ledger are the two stores a send must never bypass. You may lose a marketing email; you may *not* send to someone who pressed STOP or double-charge an SMS.
 
 ---
 
@@ -405,7 +405,7 @@ The discipline: **the suppression/opt-out list and idempotency ledger are sacred
 | Token cleanup | continuous | provider feedback → prune | keeps push efficient |
 | Read inbox | user-driven | in-app feed read (B1) | unread counts |
 
-The two dominant patterns: **ingest+eligibility** (throughput-critical, must absorb spikes) and **channel send** (the per-provider hot path with idempotency). Receipt ingestion and token cleanup are the unglamorous jobs that keep the system healthy.
+The two dominant patterns are ingest+eligibility (throughput-critical, must absorb spikes) and channel send (the per-provider hot path with idempotency). Receipt ingestion and token cleanup are the unglamorous jobs that keep the system healthy.
 
 ---
 
@@ -426,7 +426,7 @@ EPHEMERAL
   Queue messages (durable but transient), receipts in flight
 ```
 
-The rule, stated as a principle: **preferences and suppression are authoritative and checked on every send; everything else is a cache or a ledger.** A stale template is cosmetic; a stale *opt-out* is a legal incident. This is why eligibility (§9) reads strongly-consistent prefs/suppression while tolerating eventually-consistent token lists.
+Preferences and suppression are authoritative and checked on every send; everything else is a cache or a ledger. A stale template is cosmetic; a stale *opt-out* is a legal incident. This is why eligibility (§9) reads strongly-consistent prefs/suppression while tolerating eventually-consistent token lists.
 
 ---
 
@@ -463,7 +463,7 @@ producer → INGEST queue (durable, F9)
         → provider → RECEIPT → retry / DLQ (per adapter)
 ```
 
-The load-bearing decision: **everything before the fan-out is shared; everything channel-specific is isolated behind an adapter boundary.** Each adapter owns its provider protocol, rate limits, retry policy, token/suppression handling, and receipt parsing. Consequences:
+Everything before the fan-out is shared; everything channel-specific is isolated behind an adapter boundary. Each adapter owns its provider protocol, rate limits, retry policy, token/suppression handling, and receipt parsing. Consequences:
 
 - **Failure isolation.** Email provider down → the email adapter's queue backs up and retries; push/SMS/in-app are untouched.
 - **Independent scaling + rate-limiting.** Each adapter is throttled to its provider's limits independently.
@@ -583,7 +583,7 @@ Providers fail and the queue redelivers, so delivery is **at-least-once** — wh
 | In-app inbox | delivered items | Eventually consistent (B1 feed) | Rebuild from delivery ledger |
 | Receipts/analytics | open/delivered stats | Eventually consistent | Best-effort; never block sends on analytics |
 
-The rule: **two fail-closed islands — user preferences and suppression/opt-out (sending wrongly is a trust/legal failure) and the idempotency ledger (double-send is an incident). Everything else is at-least-once or best-effort and heals.** Marketing email is allowed to be lost; an opt-out is not allowed to be ignored.
+There are two fail-closed islands: user preferences and suppression/opt-out, where sending wrongly is a trust and legal failure, and the idempotency ledger, where a double-send is an incident. Everything else is at-least-once or best-effort and heals. Marketing email is allowed to be lost; an opt-out is not allowed to be ignored.
 
 ---
 
@@ -598,7 +598,7 @@ The rule: **two fail-closed islands — user preferences and suppression/opt-out
 7. **v6 — Idempotency ledger + provider failover.** Harden against double-send; add secondary providers + circuit breakers.
 8. **v7 — Receipts + analytics + token hygiene.** Ingest delivery/open receipts; continuous token cleanup; per-channel cost/delivery dashboards.
 
-The property that makes every step safe: **producers are decoupled by a durable queue, and the suppression/idempotency islands are authoritative.** Each step adds a stage without changing the producer contract or risking a double-send / wrongful send.
+Every step is safe because producers are decoupled by a durable queue and the suppression and idempotency islands are authoritative. Each step adds a stage without changing the producer contract or risking a double-send / wrongful send.
 
 ---
 
@@ -653,7 +653,7 @@ The property that makes every step safe: **producers are decoupled by a durable 
 | **Pipeline compute** | events × stages × fan-out | workers, dedup store, idempotency ledger |
 | **Token/suppression hygiene** | cleanup jobs | cheap, but skipping it raises waste + reputation cost |
 
-The economic argument: **channel choice is a cost decision.** "Prefer free (in-app/push), fall back to cheap (email), use expensive (SMS) only for critical" is both better UX and lower spend. Batching/digests cut volume (and provider cost) directly. The highest-leverage cost control is the channel **fallback ladder** + **frequency caps**.
+Channel choice is a cost decision. "Prefer free (in-app/push), fall back to cheap (email), use expensive (SMS) only for critical" is both better UX and lower spend. Batching/digests cut volume (and provider cost) directly. The highest-leverage cost control is the channel fallback ladder plus frequency caps.
 
 ### 17.2 Team Boundary Design (S3)
 
@@ -666,7 +666,7 @@ The economic argument: **channel choice is a cost decision.** "Prefer free (in-a
 | **Delivery ledger** | status + idempotency + audit | `markSent`, `isDuplicate(key)` |
 | **In-app inbox** | the feed (B1) | `writeInbox`, `getInbox`, `unreadCount` |
 
-The clean cut: **the Router owns the shared decision logic; each channel adapter owns one provider's mess; preferences/suppression and the idempotency ledger are authoritative shared services.** Conway-aligned: an "email deliverability" team owns the email adapter without touching routing; a "platform" team owns preferences/suppression as the compliance surface.
+The Router owns the shared decision logic; each channel adapter owns one provider's mess; preferences/suppression and the idempotency ledger are authoritative shared services. Conway-aligned: an "email deliverability" team owns the email adapter without touching routing; a "platform" team owns preferences/suppression as the compliance surface.
 
 ### 17.3 What Not To Build (S4)
 

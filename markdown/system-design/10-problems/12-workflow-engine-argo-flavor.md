@@ -283,7 +283,7 @@ If they're mixed → **run both side by side**. Argo for pipelines, Temporal for
 | Emissary wedged | Node stranded until `activeDeadlineSeconds` fires. |
 | Argo Events bus down | New event-driven workflows aren't created. Running ones unaffected. |
 
-The pattern: **Argo's failures are Kubernetes failures.** You debug them with `kubectl get pods`, eviction events, and etcd metrics — not with an engine-specific history viewer.
+Argo's failures are Kubernetes failures. You debug them with `kubectl get pods`, eviction events, and etcd metrics, not with an engine-specific history viewer.
 
 ---
 
