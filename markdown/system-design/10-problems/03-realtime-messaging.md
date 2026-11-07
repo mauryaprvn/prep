@@ -34,7 +34,7 @@ The four realities that break the naive model:
 | Huge fan-out | one send saturates a box | Fan-out via the bus + edges; lazy/hierarchical for big rooms |
 | Offline recipients | "delivered" is a lie | Store-and-forward inbox; deliver + ack on reconnect |
 
-If you architect around "the socket," the interviewer will background your app, drop your 3G, and watch the design lose messages. Build around the log and the cursor. The socket is a disposable transport.
+A design built around the socket loses messages as soon as the app is backgrounded or the network drops, because nothing outside the socket knows what the client already received. Build around the log and the cursor. The socket is a disposable transport.
 
 ---
 

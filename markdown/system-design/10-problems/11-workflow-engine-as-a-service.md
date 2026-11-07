@@ -2,9 +2,7 @@
 
 ## Interview Positioning
 
-The staff-level answer is not "put tasks in a queue and retry them." That only solves one-step asynchronous work.
-
-The stronger answer is:
+Putting tasks in a queue and retrying them solves one-step asynchronous work only, and it keeps no record of how far a multi-step process has progressed. The system this prompt asks for is:
 
 > Build a managed workflow engine that owns durable execution state, exposes a control plane for definitions, tenancy, policy, and versioning, and runs a high-throughput data plane that advances workflow instances through event history, timers, leases, retries, callbacks, and worker task queues.
 
@@ -947,7 +945,7 @@ Implementation:
 
 Interviewers often ask whether the service guarantees exactly-once execution.
 
-The staff answer:
+The answer:
 
 > The engine can guarantee exactly-once logical state progression for a workflow step, assuming its state store transaction commits correctly. It cannot guarantee exactly-once real-world side effects against arbitrary downstream systems. Therefore activities must be idempotent, fenced, or compensatable.
 

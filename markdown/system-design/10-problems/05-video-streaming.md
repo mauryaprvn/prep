@@ -2,7 +2,7 @@
 
 ## Interview Positioning
 
-The interviewer is not testing whether you know the word "CDN". They are testing whether you can **split the small mutable metadata (control plane) from the huge immutable bytes (data plane), keep playback bytes off your services entirely, and treat upload as a durable write followed by an asynchronous pipeline that makes the video playable.**
+The interviewer tests whether you can **split the small mutable metadata (control plane) from the huge immutable bytes (data plane), keep playback bytes off your services entirely, and treat upload as a durable write followed by an asynchronous pipeline that makes the video playable.**
 
 A staff-level answer threads three claims through the whole hour:
 
@@ -10,7 +10,7 @@ A staff-level answer threads three claims through the whole hour:
 > 2. **Upload ≠ publish; raw ≠ playable.** Ingest is a durable write of the raw master, followed by an *asynchronous* transcoding pipeline that fans the master into many renditions (resolution × bitrate × codec), each segmented for adaptive bitrate streaming. The video is "uploaded" in seconds but "ready" in minutes. The pipeline *is* the write path.
 > 3. **Reads are CDN-served and power-law-skewed.** ~99% of playback bytes are served from CDN edge caches and never touch origin. A viral head and a cold long tail force a tiered storage + cache hierarchy. Your object store is the source of truth and the cache-fill backstop — not the serving path.
 
-Every architectural choice below follows from those three claims. The interview becomes easy when you can derive the design from these principles rather than reciting "YouTube uses a CDN".
+Every architectural choice below follows from those three claims.
 
 **Recognition signal (Beat 3):** you are in this bucket whenever the payload is *large immutable media* (video, audio, large images/files), reads dwarf writes, and the right answer is "serve the bytes from the edge, store metadata in a DB, and do the heavy work in an async pipeline." If the prompt is really about a clever data structure, it is a different bucket. If it is about *low-latency live ingest*, that is realtime (B2), not this.
 
@@ -20,11 +20,9 @@ Every architectural choice below follows from those three claims. The interview 
 
 ## 0. The Trap: Treating The Video As One File That Flows Through Your Servers
 
-Spend the first two minutes naming this, because it is the single thing that separates a senior answer from a staff answer.
-
 The naive design says: "accept the uploaded file in my API server, save it to disk/blob, store a row in the DB, and on `GET /watch` stream the file back through my server." Every clause of that sentence is wrong at YouTube scale:
 
-| Naive move | Why it breaks | The staff move |
+| Naive move | Why it breaks | The fix |
 | --- | --- | --- |
 | **Bytes flow client → app server → client** | Your service tier becomes a petabyte/sec proxy; egress and connection counts explode; one popular video saturates a region | Bytes flow **client ⇄ CDN edge**; the app tier only hands out a signed URL |
 | **Store and serve the uploaded file as-is** | A 4K ProRes master is unplayable on a phone on 3G; one resolution serves no one well | **Transcode** into a bitrate ladder; client adapts per segment |
@@ -42,7 +40,7 @@ The four properties that break the "it's just a file" model:
 | **Popularity is power-law** | Tiered storage/cache; lazy transcode for the cold tail |
 | **Bytes are immutable once made** | Long cache TTLs, content-addressable keys, atomic publish |
 
-If you commit to "store the file, return the file", the interviewer will hand you a 4K master, a phone on a train, and a video that just went viral, and watch the design fall over. Name the planes first, then design each for its own invariant.
+A design that stores the file and returns the file still has to serve a 4K master to a phone on 3G, and still has to absorb a viral video on its own app tier. Name the planes first, then design each for its own invariant.
 
 ---
 
@@ -132,10 +130,10 @@ Encoding ≈ 1× realtime per rendition per core (order of magnitude)
 
 Two headline insights, repeated:
 
-1. **Egress bandwidth is the dominant *cost*, transcode compute is the dominant *operational* load.** Everything else (metadata DB, view counts) is rounding error by comparison. A staff answer keeps returning to these two.
+1. **Egress bandwidth is the dominant *cost*, transcode compute is the dominant *operational* load.** Everything else (metadata DB, view counts) is rounding error by comparison.
 2. **Popularity is power-law.** A small head of videos takes ~95% of views; the long tail is watched almost never. This single fact justifies tiered storage, lazy transcode for the tail, and aggressive edge caching for the head. If you size as if all videos are equally hot, every number is wrong.
 
-If the design transcodes the full ladder eagerly for every cold-tail UGC upload and stores all of it on hot storage forever, push back — that is the senior-vs-staff line on cost.
+Transcoding the full ladder eagerly for every cold-tail upload, then keeping all of it on hot storage forever, spends most of that encode and storage budget on videos almost nobody watches.
 
 ---
 
@@ -160,7 +158,7 @@ Two things are durable and authoritative; the rest are derived:
 - **Source of truth (Beat 5):** the **raw master** (in object storage) and the **`Video` catalog row** (metadata DB). Together they fully determine everything else.
 - **Derived, rebuildable (Beat 6):** every `Rendition`, `Manifest`, `Segment`, `Thumbnail`, the CDN cache, the search index, recommendation features, and the view-count rollup.
 
-The discipline that earns staff signal: **say out loud which entities you would happily delete and rebuild, and which would page someone at 3am if lost.** Lose a rendition → re-transcode from the master. Lose a manifest → re-package. Lose the **master** → unrecoverable data loss. That asymmetry is why the master is replicated to the most durable tier and kept forever, while renditions can live on cheaper storage and even be deleted for the cold tail.
+A rendition is recoverable from the master, and the master is recoverable from nothing. Lose a rendition → re-transcode from the master. Lose a manifest → re-package. Lose the **master** → unrecoverable data loss. That asymmetry is why the master is replicated to the most durable tier and kept forever, while renditions can live on cheaper storage and even be deleted for the cold tail.
 
 ### 4.1 API Sketch (Control Plane Only)
 
@@ -401,8 +399,6 @@ The invariant that makes tiering safe: **the master is sacred and lives forever;
 
 ## 11. Consistency Model per Subsystem
 
-Staff answers name explicitly what is authoritative vs best-effort, and how each fails.
-
 | Subsystem | What's stored | Consistency | Failure response |
 | --- | --- | --- | --- |
 | **Raw master (object store)** | uploaded file | **Strong durability** (read-after-write, 11-nines, multi-region) | **Fail-closed** on upload: don't ack if not durable |
@@ -435,8 +431,6 @@ The property that makes every step safe: **renditions, manifests, caches, and in
 ---
 
 ## 13. Failure Modes and Recovery
-
-A staff interview lives or dies here. Each gets a detection and a response.
 
 ### 13.1 Transcode failure / poison input
 
@@ -525,7 +519,7 @@ The clean cut: **Upload + Catalog own the source of truth; Transcode + Storage/C
 
 ### 14.5 What Not To Build (S4)
 
-Repeating the non-goals as deliberate scope cuts, because naming them is a staff signal: no live streaming (different invariant — realtime ingest, B2), no recommendation model (B16), no search ranking (B5), no comments/subscriptions feed (B1), no ads/monetization ledger (B7), no DRM key-server internals, no video player. Each is a different bucket with a different dominant invariant; pulling them in dilutes the design and burns interview time.
+The non-goals from §1, restated as deliberate scope cuts: no live streaming (a different invariant: realtime ingest, B2), no recommendation model (B16), no search ranking (B5), no comments/subscriptions feed (B1), no ads/monetization ledger (B7), no DRM key-server internals, no video player. Each is a different bucket with a different dominant invariant; pulling them in dilutes the design and burns interview time.
 
 ---
 
@@ -597,7 +591,7 @@ Benchmarked against the canonical "Design YouTube" treatments (Design Gurus / *G
 | Cost optimization (codecs, CDN, tiering) | §10, §14.1–14.3 |
 | Fault tolerance / failure handling | §13 |
 
-Where this note deliberately goes **beyond** the course treatments (the staff bar): the explicit **control-plane / data-plane invariant** as the organizing idea (§0, §6), **eager-vs-lazy transcode economics** tied to the power-law (§10, §14.2), a **per-subsystem consistency model** (§11), a **no-downtime migration playbook** (§12), **failure modes with recovery** rather than a checklist (§13), and the **S1–S5 staff signals** (cost model, team boundaries, what-not-to-build, clarifying questions) that most course treatments omit.
+Where this note deliberately goes **beyond** the course treatments: the explicit **control-plane / data-plane invariant** as the organizing idea (§0, §6), **eager-vs-lazy transcode economics** tied to the power-law (§10, §14.2), a **per-subsystem consistency model** (§11), a **no-downtime migration playbook** (§12), **failure modes with recovery** rather than a checklist (§13), and the **S1–S5 staff signals** (cost model, team boundaries, what-not-to-build, clarifying questions) that most course treatments omit.
 
 ---
 

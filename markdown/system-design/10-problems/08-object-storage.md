@@ -2,16 +2,16 @@
 
 ## Interview Positioning
 
-The interviewer is not testing whether you know the word "bucket." They are testing whether you can **separate a tiny, strongly-consistent index from a vast, immutable, erasure-coded data plane, and then defend eleven nines of durability as a number you engineer — out of redundancy, independent failure domains, and repair speed — rather than a slogan.**
+The interviewer tests whether you can **separate a tiny, strongly-consistent index from a vast, immutable, erasure-coded data plane, and then defend eleven nines of durability as a number you engineer out of redundancy, independent failure domains, and repair speed.**
 
 A staff answer threads four claims through the whole hour:
 
 > 1. **Two planes.** A small **index/metadata plane** maps `key → version → manifest → shard placement`. It is the *source of truth for what exists and where*, and it is strongly consistent. A massive **data plane** holds the bytes as immutable, erasure-coded shards. The planes meet only through a **manifest** — a list of shard locations. The index is kilobytes per object; the data plane is exabytes.
-> 2. **Durability is engineered, not assumed.** 11 nines = **erasure coding across independent failure domains × independence × repair speed (MTTR) + continuous scrubbing.** You can derive the nines from drive AFR, the EC parameters, and how fast you reconstruct. "We keep three copies" is the senior answer; *"here is how I'd hit the durability SLO and what breaks it"* is the staff answer.
+> 2. **Durability is engineered, not assumed.** 11 nines = **erasure coding across independent failure domains × independence × repair speed (MTTR) + continuous scrubbing.** You can derive the nines from drive AFR, the EC parameters, and how fast you reconstruct. "We keep three copies" fixes a redundancy level without saying what durability it produces.
 > 3. **Objects are immutable; PUT is write-new-then-commit.** A write lays down new immutable shards, *then* performs **one atomic index commit** that flips the object's current version. Readers see the old version or the new one — never a torn write. This buys read-after-write consistency, trivial caching, and safe background data movement (re-encode, re-tier, repair) without ever mutating live bytes.
 > 4. **The keyspace is flat, and it is the unit of scale.** A bucket is a flat namespace; "folders" are an illusion over `/`-delimited key **prefixes**. `LIST` is a range scan over a sorted index. Writes scale with **key entropy**, not hardware — sequential keys melt one partition while the fleet idles.
 
-Every choice below follows from those four claims. Derive the design from them and the unfamiliar parts (degraded reads, anti-entropy, lifecycle) fall out for free.
+Every choice below follows from those four claims, including the less familiar parts: degraded reads, anti-entropy and lifecycle.
 
 **Recognition signal (Beat 3):** you are in this bucket whenever the payload is *opaque immutable blobs* addressed by a key, the headline requirement is **extreme durability at low $/GB**, and the right answer is "strongly-consistent index over an erasure-coded, self-healing data plane." If the prompt is about *streaming media to viewers*, that is the media bucket (B4) sitting **on top of** this one. If it is about *file sync with conflict resolution*, that is B9. This note is the storage substrate both of them assume.
 
@@ -21,11 +21,9 @@ Every choice below follows from those four claims. Derive the design from them a
 
 ## 0. The Trap: Treating It As One Giant Filesystem (Or A DB With A BLOB Column)
 
-Spend the first two minutes naming this. It is the line between a senior and a staff answer.
-
 The naive design says: "objects are files, buckets are directories; store the blob in a big filesystem (or a `BYTEA` column), keep a row of metadata, and serve `GET` by reading the file back." Every clause breaks at scale:
 
-| Naive move | Why it breaks | The staff move |
+| Naive move | Why it breaks | The fix |
 | --- | --- | --- |
 | **Folders are a real directory tree** | A tree means deep hierarchical metadata, rename-the-subtree, and a listing that walks nodes; it does not shard | **Flat keyspace**; "folders" are key prefixes; `LIST` is a sorted range scan |
 | **Store blobs in a database / one big filesystem** | A DB is sized for small mutable rows, not exabytes of immutable bytes; a single FS namespace can't span a fleet | **Split planes**: small index in a DB-like store; bytes as shards on a storage fleet |
@@ -354,7 +352,7 @@ Two things are authoritative; everything else is derived:
 - **Source of truth (Beat 5):** the **committed index entries** (`Object → Version → Manifest`) and the **immutable shards** they point to. The index is the authority for *what exists, which version is current, and where the bytes live*. The shards are the bytes. Both are durable; neither is rebuildable from the other alone (the index without shards is dangling; shards without the index are unaddressable).
 - **Derived, rebuildable (Beat 6):** the existence **Bloom filter**, the hot-object **read cache**, secondary **`LIST` indexes**, usage/metering rollups, and every **cross-region replica** (re-derivable by re-replicating). Lose any of these → rebuild by scanning the index.
 
-The discipline that earns staff signal: **say which entities page someone at 3 a.m. if lost.** Lose the read cache → cold reads, no data loss. Lose the Bloom filter → rebuild from the index. Lose an **index shard** → objects in that key range are unaddressable until its replica takes over (hence the index is consensus-replicated). Lose **shards below the EC floor before repair** → actual data loss. That asymmetry is why the index runs a Raft group per shard and the data plane runs scrub-and-repair forever.
+The four losses below are not the same incident. Lose the read cache → cold reads, no data loss. Lose the Bloom filter → rebuild from the index. Lose an **index shard** → objects in that key range are unaddressable until its replica takes over (hence the index is consensus-replicated). Lose **shards below the EC floor before repair** → actual data loss. That asymmetry is why the index runs a Raft group per shard and the data plane runs scrub-and-repair forever.
 
 ### 4.1 API Sketch
 
@@ -569,8 +567,6 @@ Decisions that matter:
 
 ## 11. Consistency Model per Subsystem
 
-Staff answers name what is authoritative vs best-effort, and how each fails.
-
 | Subsystem | What's stored | Consistency | Failure response |
 | --- | --- | --- | --- |
 | **Index (per range shard)** | key → version → manifest | **Strong** (Raft; linearizable commit) | Fail-closed on write; leader election on node loss |
@@ -628,8 +624,6 @@ The property that makes every step safe: **you only ever add new immutable shard
 ---
 
 ## 14. Failure Modes and Recovery
-
-A staff interview lives or dies here. Each gets a detection and a response.
 
 ### 14.1 Disk / node death
 
@@ -714,7 +708,7 @@ The clean cut: **the index team owns *truth and ordering*; the storage + durabil
 
 ### 15.4 What Not To Build (S4)
 
-Repeating the non-goals as deliberate scope cuts: no POSIX filesystem semantics (rename/append/in-place), no CDN (we're the origin), no block storage, no synchronous cross-region consistency, no in-house IAM/KMS/billing engine, no content search. Each is a different system with a different invariant; pulling them in dilutes the design and burns interview time. Naming them is the staff signal.
+Repeating the non-goals as deliberate scope cuts: no POSIX filesystem semantics (rename/append/in-place), no CDN (we're the origin), no block storage, no synchronous cross-region consistency, no in-house IAM/KMS/billing engine, no content search. Each is a different system with a different invariant; pulling them in dilutes the design and burns interview time.
 
 ---
 
@@ -784,7 +778,7 @@ Benchmarked against canonical "Design S3 / object storage / Dropbox-storage-laye
 | Storage tiering / lifecycle | §12 |
 | Fault tolerance | §14 |
 
-Where this note deliberately goes **beyond** the course treatments (the staff bar): the **derive-the-nines** durability engine (§9.2) including declustered repair, LRC, and *why the control plane is the real risk*; the **commit-last ordering** as the consistency mechanism (§8, §11) and the **strong-consistency-in-2020** detail; the **GC-races-commit** fencing hazard (§14.6); the **two-scaling-problems** framing (bytes vs object count, §3); the explicit **migration playbook** (§13); and the **S1–S5 staff signals** (cost model, replication-vs-EC choice, team boundaries, what-not-to-build, clarifying questions) most treatments omit.
+Where this note deliberately goes **beyond** the course treatments: the **derive-the-nines** durability engine (§9.2) including declustered repair, LRC, and *why the control plane is the real risk*; the **commit-last ordering** as the consistency mechanism (§8, §11) and the **strong-consistency-in-2020** detail; the **GC-races-commit** fencing hazard (§14.6); the **two-scaling-problems** framing (bytes vs object count, §3); the explicit **migration playbook** (§13); and the **S1–S5 staff signals** (cost model, replication-vs-EC choice, team boundaries, what-not-to-build, clarifying questions) most treatments omit.
 
 ---
 

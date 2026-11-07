@@ -2,12 +2,12 @@
 
 ## Interview Positioning
 
-The interviewer is not testing whether you know "use a trie." They are testing whether you can **hit a ~100 ms end-to-end budget while serving relevant, ranked, fresh, typo-tolerant suggestions** — which forces almost everything to be precomputed, in RAM, and rebuilt offline.
+The interviewer tests whether you can **hit a ~100 ms end-to-end budget while serving relevant, ranked, fresh, typo-tolerant suggestions**, which forces almost everything to be precomputed, in RAM, and rebuilt offline.
 
 A staff-level answer threads three claims through the whole hour:
 
 > 1. **The latency budget dictates the architecture.** You get ~100 ms from keystroke to suggestions, and debounce + network eat most of it. The actual lookup gets single-digit milliseconds — so you **cannot rank a subtree at query time**. Answers are **precomputed top-K per prefix, held in RAM**.
-> 2. **Autocomplete is not "just a trie."** A raw trie gives prefix matching and nothing else. Ranking, typo tolerance, personalization, freshness/trending, abuse filtering, and language segmentation are all *added* on top — and naming them is the senior-vs-staff line (F12, Beat 16).
+> 2. **Autocomplete is not "just a trie."** A raw trie gives prefix matching and nothing else. Ranking, typo tolerance, personalization, freshness/trending, abuse filtering, and language segmentation are all *added* on top (F12, Beat 16).
 > 3. **Build offline, serve read-only, swap atomically.** The suggestion index is a periodically rebuilt, immutable artifact compiled from query logs; serving nodes mmap it and answer reads. The "real-time" parts (trending, personalization) are *overlays* on that static core, not rebuilds of it.
 
 This note is bucket **B5** ([prompt index](../12-curriculum/03-prompt-index.md)); it depends on F2 key/index design, F8 caching, and **F12 inverted index & trie** — the engine internals (trie, FST, precomputed top-K, "what a trie doesn't solve") live in [inverted-index-staff-interview-prep](../09-specialized-structures/03-inverted-index.md) (Beat 16) and the [DSA trie note](../../dsa/trie-staff-interview-prep-go.md). This note builds the *system* around them.
@@ -15,8 +15,6 @@ This note is bucket **B5** ([prompt index](../12-curriculum/03-prompt-index.md))
 ---
 
 ## 0. The Trap: Ranking at Query Time
-
-Spend the first two minutes naming this, because it is the single thing that separates a senior answer from a staff answer.
 
 The naive design says: "store all terms in a trie; on each keystroke, walk to the prefix node, collect every completion in the subtree, sort by popularity, return the top 10." It is correct and it is too slow where it matters most:
 
@@ -556,7 +554,7 @@ So `el` returns `elon, elephant, …` normally, but `election results, electoral
 | **Unsafe amplification** | trending can surface misinformation/offensive surges | safety classifier + allowlists; human review for top slots |
 | **Decay tuning** | too slow = stale, too fast = jittery | tune half-life per vertical; smooth |
 
-Freshness buys relevance; it also buys an attack surface. Naming that tension is a staff signal.
+Recency raises relevance and opens an attack surface at the same time, because the counter an attacker inflates is the counter that promotes a suggestion.
 
 ---
 
@@ -652,7 +650,7 @@ The clean cut: **Index Build owns the offline artifact; Serving owns the read pa
 
 ### 16.3 What Not To Build (S4)
 
-Repeating the cuts: no full-text results ranking (that's the search-results system), no crawler, no model-training pipeline, no general cache infra. Autocomplete suggests the *query/entity* in <100 ms and hands off. Name the seams — "results page → full-text search; corpus → crawler B13; training → offline ML" — naming them is the staff signal.
+Repeating the cuts: no full-text results ranking (that's the search-results system), no crawler, no model-training pipeline, no general cache infra. Autocomplete suggests the *query/entity* in <100 ms and hands off. The seams: results page goes to full-text search, corpus to the crawler (B13), training to offline ML.
 
 ---
 

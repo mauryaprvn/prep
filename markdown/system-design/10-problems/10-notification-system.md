@@ -443,7 +443,7 @@ Open by drawing this split — it's the recognition signal for the whole bucket:
 | Invariant | exactly-once *trigger* at the right time | at-least-once *delivery*, idempotent, per-channel semantics |
 | Covered by | [Workflow Engine / scheduler HLD](11-workflow-engine-as-a-service.md) | **this HLD** |
 
-They connect — a fired schedule *produces* a delivery event — but they solve opposite problems. Saying "I'll design the delivery half; the scheduling half is the timing-wheel system, and here's the seam" is the staff move. (This is also the coverage-gap fix the [prompt index](../12-curriculum/03-prompt-index.md) flags: B14 had a scheduler HLD but no delivery HLD until now.)
+They connect, because a fired schedule *produces* a delivery event, but they solve opposite problems. This note designs the delivery half; the scheduling half is the timing-wheel system, and the trigger event is the seam between them. (This is also the coverage-gap fix the [prompt index](../12-curriculum/03-prompt-index.md) flags: B14 had a scheduler HLD but no delivery HLD until now.)
 
 ---
 
@@ -670,7 +670,7 @@ The clean cut: **the Router owns the shared decision logic; each channel adapter
 
 ### 17.3 What Not To Build (S4)
 
-Repeating the cuts: no scheduler/timing-wheel (that's the workflow-engine bucket — we consume its triggers), no realtime in-app transport (B2), no inbox ranking (B1), no provider reimplementation, no "what to notify" ML (B16). Name the seams — "when → scheduler HLD; live in-app → B2; inbox feed → B1" — naming them is the staff signal and resolves the prompt-index conflation.
+Repeating the cuts: no scheduler/timing-wheel (that's the workflow-engine bucket — we consume its triggers), no realtime in-app transport (B2), no inbox ranking (B1), no provider reimplementation, no "what to notify" ML (B16). The seams: "when" goes to the scheduler HLD, live in-app transport to B2, the inbox feed to B1. Keeping them apart is what resolves the prompt-index conflation.
 
 ---
 

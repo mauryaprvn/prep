@@ -235,7 +235,7 @@ This is the section that turns the F14 algorithm into an HLD, and where F16 (con
 - **Placement: `doc_id → owner node`.** A placement layer (consistent hashing or a lease registry) maps each active doc to exactly one coordinator. All of X's editors are routed there. Idle docs have *no* coordinator; the first editor triggers a spin-up (load snapshot + replay tail); going quiet triggers eviction.
 - **Exactly-one ownership via a lease.** The owner holds a **lease** with a **fencing token**. Why it matters: if two nodes both think they own doc X (a GC pause, a network partition), they'd both linearize ops and corrupt the log — the very split-brain F16 exists to prevent.
 - **Failover = lease expiry + rebuild + fencing.** Owner dies → lease expires → another node takes the lease (token bumped 7→8) → it **rebuilds state from snapshot + op-log tail** → resumes. The **storage rejects writes carrying a stale token (7)**, so a zombie old owner that wakes up can't corrupt the log. Clients briefly reconnect and re-send their pending tail (idempotent by op id).
-- **Why this is the staff answer:** the mid-level candidate says "OT on the server." The staff candidate says "**one leased coordinator per doc, fenced, rebuildable from snapshot+log**" — naming the placement, the single-writer invariant, and the zombie-writer defense.
+- **What the lease adds to "OT on the server":** that phrase leaves three questions open: which server, what stops a second one, and what happens when the first one comes back. The three bullets above answer all three, with the placement layer, the single-writer lease, and the fencing token.
 
 ---
 
@@ -446,7 +446,7 @@ The clean cut: **Op Log + Engine own the source of truth and convergence; Placem
 
 ### 18.3 What Not To Build (S4)
 
-Repeating the cuts: no peer-to-peer/serverless editor when a server exists (skip TP2 + CRDT metadata tax), no re-derivation of the transform function (that's F14), no media transcoding (B4), no cross-doc search (B5), no chat-delivery system for comments (comments are persisted objects, not B2). Name the seams — "offline-first variant → CRDT; media bytes → B4; search → B5" — naming them is the staff signal.
+Repeating the cuts: no peer-to-peer/serverless editor when a server exists (skip TP2 + CRDT metadata tax), no re-derivation of the transform function (that's F14), no media transcoding (B4), no cross-doc search (B5), no chat-delivery system for comments (comments are persisted objects, not B2). The seams: an offline-first variant goes to CRDT, media bytes to B4, cross-doc search to B5.
 
 ---
 

@@ -38,8 +38,6 @@ The sections then flow as one argument rather than a checklist. First we establi
 
 ## 0. The Trap: Checking Then Writing (the Double-Booking Race)
 
-The first thing to name in the interview is the mistake almost every naive design makes, because spotting it is what separates a senior answer from a junior one.
-
 ![The double-booking race versus a single atomic conditional claim](assets/scarce-resource-reservation-hld/01-toctou-and-atomic-claim.svg)
 
 The tempting design reads like plain logic: "look up the seat; if it is available, mark it booked." On a single thread this is correct. Under contention it fails, because the looking and the marking are two separate steps:
@@ -398,7 +396,7 @@ Right around the expiry instant, the sweeper may try to release a hold at the ex
 
 ## 15. How the System Grows: A Migration Path
 
-A staff-level answer can describe how this evolves from a small launch to on-sale scale without downtime — the migration story the rubric calls staff signal S1. Each step changes performance, never correctness.
+This is the migration story the rubric calls staff signal S1: the design grows from a small launch to on-sale scale without downtime. Each step changes performance, never correctness.
 
 1. **A single database with `SELECT ... FOR UPDATE` per unit, where the hold is the transaction.** Correct and simple; it cannot span checkout and dies under contention, but it is fine at small scale.
 2. **Lease columns (`holder`, `expires_at`) plus a conditional update and a sweeper.** This replaces the long lock with a soft lease and decouples human think-time from database locks. It is the key unlock.
@@ -440,11 +438,11 @@ The boundary that matters most is that **the atomic claim lives in exactly one s
 
 ### 16.3 What to Leave Out
 
-To restate the cuts from §1 with their reasons: no payment processor (that is bucket B7 or a provider), no listing search or ranking (buckets B1 and B5 — Airbnb pulls in search, but this bucket owns only the claim), no general lock manager (bucket B11, foundation F16), no UI, and no global serializability across unrelated resources. Being able to name those seams — discovery goes to search, charging goes to payment, coordination goes to a lock service — is itself the signal of a senior answer.
+To restate the cuts from §1 with their reasons: no payment processor (that is bucket B7 or a provider), no listing search or ranking (buckets B1 and B5 — Airbnb pulls in search, but this bucket owns only the claim), no general lock manager (bucket B11, foundation F16), no UI, and no global serializability across unrelated resources. The seams: discovery goes to search, charging goes to payment, coordination goes to a lock service.
 
 ### 16.4 When Overselling Is Deliberate
 
-Airlines and hotels overbook on purpose. They model no-show rates, sell slightly more than capacity, and compensate ("bump") the unlucky few when everyone actually shows up. For them the invariant is not "exactly capacity" but "capacity plus a policy margin," backed by a compensation budget. Recognising that "never oversell" is sometimes a business dial rather than an absolute — and knowing where the compensation cost sits — is what separates a considered answer from a rote one.
+Airlines and hotels overbook on purpose. They model no-show rates, sell slightly more than capacity, and compensate ("bump") the unlucky few when everyone actually shows up. For them the invariant is not "exactly capacity" but "capacity plus a policy margin," backed by a compensation budget. So "never oversell" is a policy dial in these markets, not an absolute, and the dial stays safe only while the compensation budget covers the bumps it produces.
 
 ---
 

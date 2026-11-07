@@ -10,15 +10,13 @@ A staff-level answer threads three claims through the whole hour:
 > 2. The workload is **read-heavy by 2–3 orders of magnitude**. So we pay at write time to make reads O(1), except where write cost explodes. That case is the celebrity tail.
 > 3. There is no single fanout strategy. **Push for the body of the follower distribution, pull for the tail.** The whole design is a consequence of that split.
 
-Every architectural choice below follows from those three claims. The interview becomes easy when you can derive the design from these principles rather than memorizing "Twitter uses Redis".
+Every architectural choice below follows from those three claims.
 
 ---
 
 ## 0. The Trap: Treating All Users Equally
 
-Spend the first two minutes naming this, because it is the single thing that separates a senior answer from a staff answer.
-
-The naive design says: "on a post, insert the post id into every follower's timeline." That works beautifully until you remember the distribution of followers is **power-law, not uniform**:
+The naive design says: "on a post, insert the post id into every follower's timeline." That is correct, and cheap, for as long as every user has roughly the same number of followers. The follower distribution is **power-law, not uniform**:
 
 - A normal user has 100–1,000 followers. Fanout-on-write is a few hundred cheap inserts. Perfect.
 - A celebrity has 10M–500M followers. The same post is **half a billion inserts** for one tweet. At celebrity post rates this saturates the fanout tier and blows your write SLO.
@@ -34,7 +32,7 @@ The four populations that break the uniform model:
 | **Private accounts** (visibility) | Post must respect follow-approval + block edges | Filter at read; never trust a stale materialized copy |
 | **Ranking** (not chronological) | "Latest first" assumption baked into storage | Keep storage chronological; rank as a read-time overlay |
 
-If you commit to one global fanout strategy, the interviewer will hand you a celebrity and watch your design fall over. Name the populations first, then design for them.
+One global fanout strategy has to hold for all four populations at once, and each one breaks it in a different place. Name the populations first, then design for each.
 
 ---
 
@@ -133,8 +131,6 @@ Two headline insights, repeated:
 
 1. **Reads dominate by ~200×.** Every microsecond shaved off the read path is multiplied by 200 relative to the write path. This is *why* we pre-materialize timelines (pay once on write, read many times for free).
 2. **The fanout cost is bimodal.** 99.9% of posts are cheap to push; 0.1% (celebrities) are catastrophic to push. A single global strategy optimizes for the wrong mode. Split it.
-
-If the design has "fan out every post to every follower" with no celebrity carve-out, push back immediately, because that is where a senior answer and a staff answer separate.
 
 ---
 
@@ -443,7 +439,7 @@ Two of these are durable and authoritative. The rest are derived:
 - **Source of truth:** `Post` (in the post store) and `FollowEdge` (in the social graph).
 - **Derived, rebuildable:** `Timeline` / `FeedItem` (timeline cache), `RankFeature` (feature store), any ranked-feed cache.
 
-The discipline that earns staff signal: **say out loud which entities you would happily delete and rebuild, and which you would page someone at 3am if you lost.** Lose a timeline → rebuild from posts + graph. Lose a post → data-loss incident.
+The two lists differ in what a loss costs. Lose a timeline → rebuild from posts + graph. Lose a post → data-loss incident.
 
 ---
 
@@ -537,10 +533,10 @@ Never lead with a brand. For each store, state the requirements the design alrea
 | **Fanout queue** | Durable, partitioned, at-least-once, priority lanes (§9) | **Kafka** | SQS/PubSub-class queue |
 | **Counters / features** | Approximate, eventually consistent, fail-open (§12) | Redis counters + periodic flush; KV feature store | None |
 
-Two points here carry staff signal on their own:
+Two places where deriving the requirements first changes the answer:
 
-1. **The graph-database trap.** It is *called* a social graph, but every query in the design is 1-hop: `followers:{id}`, `following:{id}`, `canView(viewer, author)`. That is adjacency lists, which have a key-value shape. A graph database (Neo4j-class) buys multi-hop traversal we never do and costs operational maturity we would feel every day. Saying this out loud is requirements-before-technology in one sentence.
-2. **The key design already chose the database.** §7.2's `(partition key, clustering key)` layout *is* the Cassandra data model. The physical schema was derived before the engine was named. Connecting those makes the choice look inevitable rather than fashionable.
+1. **The graph-database trap.** It is *called* a social graph, but every query in the design is 1-hop: `followers:{id}`, `following:{id}`, `canView(viewer, author)`. That is adjacency lists, which have a key-value shape. A graph database (Neo4j-class) buys multi-hop traversal we never do and costs operational maturity we would feel every day.
+2. **The key design already chose the database.** §7.2's `(partition key, clustering key)` layout *is* the Cassandra data model. The physical schema was derived from the access patterns before any engine was named, so the engine is the one that implements that schema natively.
 
 The timeline-cache sizing in §3 already includes the 3–5× ZSET structure overhead.
 
@@ -548,7 +544,7 @@ The timeline-cache sizing in §3 already includes the 3–5× ZSET structure ove
 
 ## 8. The Fanout Decision: The First Real Choice
 
-This is where junior, senior, and staff answers diverge. The junior answer is "push". The senior answer is "push, but pull for celebrities". The staff answer walks all three options, names the cost on each axis, and *commits with a rule for when each applies*. The reader just lived this decision: Phase 1 used pull (correct for 10 K users), Phase 2 switched to push (correct for 1 M with a uniform graph), and Phase 3 was *forced* to hybrid the moment the power-law tail appeared. This section formalizes the rule that made each switch defensible.
+Three strategies are available, and the cost of each one lands on a different axis. Phase 1 used pull (correct for 10 K users), Phase 2 switched to push (correct for 1 M with a uniform graph), and Phase 3 was *forced* to hybrid the moment the power-law tail appeared. This section gives the cost on each axis and the rule that decides which strategy a given author gets.
 
 ![Fanout strategies](assets/read-heavy-feeds-hld/fanout-strategies.svg)
 
@@ -618,7 +614,7 @@ Key decisions on this path:
 
 ## 10. Read Path: Deep Dive
 
-This is the hot path: ~1.2M/s, latency-critical. It is where the hybrid model pays off. Phase 4 already traced one global read through these exact steps for Akiko in Tokyo (candidate gen → visibility check → rank → hydrate → cursor); this section is the per-step deep dive on the decisions that hot-path lives or dies by.
+This is the hot path: ~1.2M/s, latency-critical. It is where the hybrid model pays off. Phase 4 already traced one global read through these exact steps for Akiko in Tokyo (candidate gen → visibility check → rank → hydrate → cursor). The decisions below are the ones that set this path's latency and its cost per read.
 
 ![Hybrid read assembly](assets/read-heavy-feeds-hld/hybrid-read-assembly.svg)
 
@@ -644,7 +640,7 @@ Decisions that matter:
 
 ---
 
-## 11. Ranking: Chronological → Ranked Without Rewriting Storage (Staff Signal)
+## 11. Ranking: Chronological → Ranked Without Rewriting Storage
 
 This section shows how the feed moves from chronological to ranked without rewriting the storage model. Phase 4 asserted that ranking is a read-time overlay and that storage stays ranking-agnostic. This section proves it by describing the v1 to v2 change as a read-path deploy rather than a data migration.
 
@@ -675,17 +671,15 @@ Because ordering moved out of storage and into a read-time stage:
 - v1 → v2 is a **read-path deploy**, not a data migration. You can A/B it per user, shadow it, and roll back instantly.
 - The chronological feed is just the ranked feed with `score = timestamp`. They are the *same code path* with a different scoring function.
 
-### 11.3 Why this is the staff answer
+### 11.3 Why storage stays unordered
 
-The mid-level mistake is to store the feed *already ordered* (e.g. a per-user ranked list materialized at write time). That bakes the ordering policy into the storage model, so every ranking change becomes a backfill of billions of timelines. By keeping storage as an unordered candidate set and ranking on read, the storage model is **ranking-agnostic**, so it never has to be rewritten.
+The alternative is to store the feed *already ordered* (e.g. a per-user ranked list materialized at write time). That bakes the ordering policy into the storage model, so every ranking change becomes a backfill of billions of timelines. By keeping storage as an unordered candidate set and ranking on read, the storage model is **ranking-agnostic**, so it never has to be rewritten.
 
 (The cost: ranking on read adds latency. Mitigations: cache the ranked page for hot users with a short TTL, pre-score in the background for very active users, and cap the candidate set before scoring.)
 
 ---
 
 ## 12. Consistency Model: Per-Subsystem
-
-Staff answers name explicitly what is authoritative vs best-effort, fail-open vs fail-closed.
 
 | Subsystem | What's stored | Consistency | Failure response |
 | --- | --- | --- | --- |
@@ -720,7 +714,7 @@ The property that makes every step safe: **timelines are derived, so any step th
 
 ## 14. Failure Modes: With Recovery
 
-A staff interview lives or dies here. The prompt names four; each gets a detection and a response.
+The prompt names four of these. Each failure below gets a detection signal and a response.
 
 ### 14.1 Fanout backlog (queue falls behind)
 
@@ -789,7 +783,7 @@ The clean cut: **Post and Social Graph own the source of truth; Fanout and Feed 
 
 ### 15.3 What Not To Build (S4)
 
-Repeating the non-goals as deliberate scope cuts, because naming them is a staff signal: no global feed consistency, no exact cross-source ordering, no DMs, no model training pipeline, no media bytes, no search, no notifications. Each is a different bucket with a different dominant invariant; pulling them in dilutes the design and burns interview time.
+The non-goals from §1, restated as deliberate scope cuts: no global feed consistency, no exact cross-source ordering, no DMs, no model training pipeline, no media bytes, no search, no notifications. Each is a different bucket with a different dominant invariant; pulling them in dilutes the design and burns interview time.
 
 ---
 

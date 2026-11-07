@@ -2,7 +2,7 @@
 
 ## Interview Positioning
 
-The interviewer is not testing whether you know that Uber uses a geospatial index. They are testing whether you can **make the right choice at each layer and defend it against the alternatives you rejected**.
+The interviewer tests whether you can **make the right choice at each layer and defend it against the alternatives you rejected**.
 
 A staff-level answer threads three claims through the whole hour:
 
@@ -10,13 +10,13 @@ A staff-level answer threads three claims through the whole hour:
 > 2. Live driver position is a **stream, not a record**. Durability is sampled; freshness is rebuilt from the stream.
 > 3. There is exactly **one strongly-consistent island**: the offer ledger. Everything else is eventually consistent and reconciles from the stream.
 
-Every architectural choice below is a consequence of those three claims. The interview becomes easy when you can derive the design from those principles rather than memorizing it.
+Every architectural choice below is a consequence of those three claims.
 
 ---
 
 ## 0. The Three Hard Problems Hiding Inside "Match a Rider to a Driver"
 
-Spend the first three minutes naming them. Most candidates skip to architecture and lose the framing.
+Name all three before any architecture. Each one needs a different mechanism, and a design that solves one of them tends to leave the other two unaddressed.
 
 **Problem 1 — Find K nearest available drivers in milliseconds, under 1M+ location updates/sec.**
 This is a high-write geospatial index problem. The naive answer ("Redis GEO") fails at the second order: 1M writes/sec, hot cells, shard rebalance, region isolation. We will build a custom in-memory index sharded by H3 cell.
@@ -364,7 +364,7 @@ Each arrow is one section in §4–§15. The same order works when you present t
 
 > **From the walkthrough.** Phase 2 used Redis GEO (geohash under the hood) and immediately hit the boundary trap on hot cells. Phase 3 chose H3 cell-sharded in-memory state — this section is the principled "why H3 specifically, and over which four alternatives" for that choice. The five-way comparison below is the same decision, made formally.
 
-This is where junior, senior, and staff answers diverge sharply. The junior answer is "use a geohash". The senior answer is "use a quadtree or H3". The staff answer is "let me walk through five options, explain why each was considered at Uber, and pick the right one for **this** workload".
+Five index families can answer this query, and they differ in how they behave at cell boundaries, under hot cells, and under 1M writes/sec. The comparison below rejects four of them, each for a reason specific to this workload.
 
 ### 4.1 What does the index actually need to do?
 
@@ -455,7 +455,7 @@ We choose the in-memory map. The point of the Supply Service is that it owns one
 
 ### 5.2 Why DISCO is stateless
 
-Two reasons that come up at staff level:
+Two reasons:
 
 1. **Deploy velocity.** Matching policy changes weekly: scoring weights, A/B variants, acceptance prior models. Stateless lets you ship without orchestrating data migrations.
 2. **Blast radius.** A DISCO crash mid-batch loses in-flight computations but no committed state. The request lives in Demand, the offer (if written) lives in Offer Store. A sibling DISCO pod re-picks the request from the next batch tick.
@@ -640,8 +640,6 @@ Some teams train a model that predicts ETA from features (origin, destination, t
 ## 9. The Matching Algorithm: Batched Optimal Assignment
 
 > **From the walkthrough.** Phase 1 used greedy because the bipartite graph was almost always 1×1. Phase 2 kept greedy and saw the 10–20% quality cap show up in metrics. Phase 3 promoted matching to Hungarian / LAP-JV inside a 1.5 s batch window, which is the design this section derives. The worked example below is the smallest matrix that makes the greedy-vs-optimal gap impossible to argue with.
-
-This is the longest section, because this is the section that distinguishes a senior answer from a staff answer.
 
 ### 9.1 Why greedy is wrong
 
@@ -933,8 +931,6 @@ Some teams over-weight surge in the dispatch score, which causes the matcher to 
 
 ## 14. Failure Modes and Recovery
 
-A staff interview lives or dies here. Every important component needs a named failure and a named response.
-
 ### 14.1 Supply shard loss
 
 - **Detection:** Ringpop gossip detects missing member in ~1 s.
@@ -1051,8 +1047,6 @@ Per-region canary. Roll out a new scoring weight to one small city first; promot
 ---
 
 ## 16. What This Design Does Not Solve
-
-Be explicit. Naming gaps is a staff signal.
 
 - **Dispatch-ahead positioning.** Predicting demand 5–10 min out and incentivizing drivers to reposition. Requires ML inference on the hot path, demand forecasting models, and rider-facing incentives. Separate system.
 - **Driver income equity over long horizons.** A single match optimizes assignment cost; driver income variance across a shift is a separate optimization, usually handled by per-driver "next match weight" boosts.

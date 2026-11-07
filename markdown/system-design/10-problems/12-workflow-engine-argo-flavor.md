@@ -220,7 +220,7 @@ Keep this translation table. It makes any Argo↔Temporal conversation fast.
 
 ## Where Argo Falls Short
 
-Three places Argo's design choices show their seams. Naming them is the staff signal — it's the difference between "I know Argo" and "I know *when not to* use Argo."
+Three places Argo's design choices show their seams. Each one marks a class of workload to keep off Argo.
 
 ### Long sleeps and idle waits
 
