@@ -18,13 +18,13 @@ Every architectural choice below is a consequence of those three claims.
 
 Name all three before any architecture. Each one needs a different mechanism, and a design that solves one of them tends to leave the other two unaddressed.
 
-**Problem 1 — Find K nearest available drivers in milliseconds, under 1M+ location updates/sec.**
+**Problem 1: find K nearest available drivers in milliseconds, under 1M+ location updates/sec.**
 This is a high-write geospatial index problem. The naive answer ("Redis GEO") fails at the second order: 1M writes/sec, hot cells, shard rebalance, region isolation. We will build a custom in-memory index sharded by H3 cell.
 
-**Problem 2 — Pick the best assignment given a pool of requests and a pool of drivers.**
+**Problem 2: pick the best assignment given a pool of requests and a pool of drivers.**
 This is not "nearest neighbor". It is a **bipartite assignment problem** under a time budget, where the cost is ETA, not distance, and naive greedy assignment is 10–20% worse than the optimum. We will batch over a 1–2 s window and run Hungarian / LAP.
 
-**Problem 3 — Guarantee exactly one offer per driver under racing matchers, eventual-consistency Supply, network partitions, and 15-second human response times.**
+**Problem 3: guarantee exactly one offer per driver under racing matchers, eventual-consistency Supply, network partitions, and 15-second human response times.**
 This is a distributed-systems consistency problem. We will solve it with a CAS-protected offer ledger keyed by `driverId`.
 
 The rest of the note is a deep dive into each of those three problems, plus the failure modes and the production concerns that sit on top.
@@ -68,22 +68,22 @@ Ask three or four, then commit.
 | --- | --- |
 | One-to-one matching, or pool? | Pool turns assignment into constrained insertion + ILP; different solver, different latency budget. |
 | Maps/ETA in scope or a black box? | If in scope, doubles the design. Treat as dependency unless probed. |
-| Are multiple concurrent offers per driver allowed? | "No" forces a CAS-keyed-by-driver offer ledger. "Yes" (hedged dispatch) is a different design entirely — discussed below. |
+| Are multiple concurrent offers per driver allowed? | "No" forces a CAS-keyed-by-driver offer ledger. "Yes" (hedged dispatch) is a different design entirely, discussed below. |
 | Aggressiveness of reassignment after driver cancel? | Tunes the offer state machine and rider UX. |
 | What ping frequency? | 4 s vs 1 s is a 4× cost difference in ingest, plus different stale-detection thresholds. |
-| Dispatch-ahead with predicted demand, or strictly current supply? | Dispatch-ahead pulls in ML inference on the hot path — out of scope for this HLD. |
+| Dispatch-ahead with predicted demand, or strictly current supply? | Dispatch-ahead pulls in ML inference on the hot path, which is out of scope for this HLD. |
 
 ---
 
 ## 3. Sizing: Location Writes, Ride Requests, and City Locality
 
-**Supply — the write side:**
+**Supply, the write side:**
 
 ```text
 5 M drivers live at peak × 1 ping / 4 s = 1.25 M location writes/s
 ```
 
-**Demand — the read side, and where locality saves you:**
+**Demand, the read side, and where locality saves you:**
 
 ```text
 100 K ride requests/s globally, spread over ~10 K cities
@@ -100,7 +100,7 @@ Candidates: 20–200 drivers → same count of ETAs (one batched RPC to Maps)
 Offer CAS:  matches × ~1.2 retry factor ≈ 120 K CAS/s global — city-local again
 ```
 
-**Supply hot state — the counter-surprise:**
+**Supply hot state, the counter-surprise:**
 
 ```text
 5 M drivers × 200 B = 1 GB total (⇒ ~10 MB/node sharded)
@@ -108,7 +108,7 @@ The entire world's live supply fits in one machine's RAM.
 The problem was never storage — it's write rate and freshness.
 ```
 
-The system looks huge, but it is sharded by city. A NY rider is never matched against an LA driver. The match hot path is bounded by a city's supply pool, not a global one. Sharding by coarse H3 cell turns a 1.25M-writes/sec problem into ~100 nodes each handling ~12K writes/sec — trivially within reach of a single process holding an in-memory index.
+The system looks huge, but it is sharded by city. A NY rider is never matched against an LA driver. The match hot path is bounded by a city's supply pool, not a global one. Sharding by coarse H3 cell turns a 1.25M-writes/sec problem into ~100 nodes each handling ~12K writes/sec, which a single process holding an in-memory index reaches easily.
 
 If the design has a single global anything on the match hot path, push back. That includes "global driver table", "global pending-request queue", and "global ETA cache". All of those are city-scoped.
 
@@ -118,14 +118,14 @@ If the design has a single global anything on the match hot path, push back. Tha
 
 **Pixie Rides** grows from a single-city pilot to a global fleet across four scales. Every construct in §4–§15 first appears here as the fix for a specific failure, so H3, Ringpop, Hungarian and the offer-store CAS each arrive after the problem that forces them.
 
-> **Why Pixie Rides?** Same fictional company as [distributed-rate-limiter-hld.md](01-distributed-rate-limiter.md) and [object-storage-hld.md](08-object-storage.md), now launching a rideshare product. Keeping one universe across the prep folder is one of the open standing follow-ups; this note adopts it. Ride matching is the canonical "real-time geospatial + assignment + consistency island" workload — if you can defend Pixie Rides at 5M drivers across 10K cities, you can defend Uber or Lyft.
+> **Why Pixie Rides?** Same fictional company as [distributed-rate-limiter-hld.md](01-distributed-rate-limiter.md) and [object-storage-hld.md](08-object-storage.md), now launching a rideshare product. Keeping one universe across the prep folder is one of the open standing follow-ups; this note adopts it. Ride matching is the canonical "real-time geospatial + assignment + consistency island" workload. If you can defend Pixie Rides at 5M drivers across 10K cities, you can defend Uber or Lyft.
 
 | Phase | Scale | Drivers | Riders Peak RPS | Pings/sec | New Problem | New Move |
 | --- | --- | --- | --- | --- | --- | --- |
-| **1 — Lagos Pilot** | 1 city | 1K | ~5 (peak) | ~250 | "find the nearest driver, send an offer" | one server, PostGIS, greedy match |
-| **2 — Regional** | 20 cities | 100K | ~1K | ~25K | one shared DB melts; greedy is racy and suboptimal | per-city Redis GEO + batch window + CAS offer ledger |
-| **3 — National** | 200 cities | 1M | ~20K | ~250K | Redis hot keys + greedy quality cap + naive ETAs | H3 cell-sharded in-memory Supply + Hungarian + CH/CRP ETAs |
-| **4 — Global** | 10K cities | 5M | ~100K | ~1.25M | hot cells, region loss, decline cascades, surge oscillation | sub-shard hot cells, regional isolation, decline modeling, PID-damped surge, shadow + replay |
+| **1: Lagos Pilot** | 1 city | 1K | ~5 (peak) | ~250 | "find the nearest driver, send an offer" | one server, PostGIS, greedy match |
+| **2: Regional** | 20 cities | 100K | ~1K | ~25K | one shared DB melts; greedy is racy and suboptimal | per-city Redis GEO + batch window + CAS offer ledger |
+| **3: National** | 200 cities | 1M | ~20K | ~250K | Redis hot keys + greedy quality cap + naive ETAs | H3 cell-sharded in-memory Supply + Hungarian + CH/CRP ETAs |
+| **4: Global** | 10K cities | 5M | ~100K | ~1.25M | hot cells, region loss, decline cascades, surge oscillation | sub-shard hot cells, regional isolation, decline modeling, PID-damped surge, shadow + replay |
 
 ### Phase 1: Lagos Pilot (1 city, 1K drivers, ~5 req/min peak)
 
@@ -153,11 +153,11 @@ flowchart LR
     Driver -->|"POST /accept"| API
 ```
 
-**Why this works.** 1K drivers × 1 ping every 4s = ~250 writes/sec; PostGIS handles that on a single primary without breaking sweat. The GiST k-NN query at this row count is sub-millisecond. The "greedy by nearest distance" match is correct enough at 5 req/min — the bipartite graph is almost always 1 request × 1 driver, so there is no assignment ambiguity to optimize. A single Go binary handles the long-poll connections for 1K drivers easily.
+**Why this works.** 1K drivers × 1 ping every 4s = ~250 writes/sec; PostGIS handles that on a single primary without breaking sweat. The GiST k-NN query at this row count is sub-millisecond. The "greedy by nearest distance" match is correct enough at 5 req/min, because the bipartite graph is almost always 1 request × 1 driver, so there is no assignment ambiguity to optimize. A single Go binary handles the long-poll connections for 1K drivers easily.
 
 **The failures.** Three things, in the order they show up:
 
-1. **A second city.** Pixie Rides launches Accra. We now have two pools of drivers but one drivers table — every Lagos request scans Accra rows too. Worse, a Lagos query for "nearest driver" might match a driver in Accra if a row got bad geom data. *There is no region locality in the design.*
+1. **A second city.** Pixie Rides launches Accra. We now have two pools of drivers but one drivers table, so every Lagos request scans Accra rows too. Worse, a Lagos query for "nearest driver" might match a driver in Accra if a row got bad geom data. *There is no region locality in the design.*
 2. **A friend launches at the same intersection.** Two riders request from `(6.5244, 3.3792)` within the same second. Greedy picks the same nearest driver for both; the second `INSERT offer` collides on a unique index, the request fails ungracefully. *No coordinated offer protocol.*
 3. **The Friday-night spike.** 50 simultaneous requests in Victoria Island. Postgres GiST is still fast for one query, but 50 concurrent k-NN queries plus 200 location UPDATEs/sec on the same rows produces lock waits. P99 latency jumps from 20 ms to 800 ms. *No separation between hot read state and durable write state.*
 
@@ -167,11 +167,11 @@ The request-offer-accept API from Phase 1 stays unchanged through every later ph
 
 **The requirement.** 20 cities live across West Africa and Southeast Asia. ~5K drivers/city average, ~1K requests/sec global peak. Latency target tightens: rider sees a match within 5 s. Two requests for the same driver must never both succeed. A city outage must not affect other cities.
 
-**New moves — three, each pointed at one Phase 1 break.**
+**Three new moves, each pointed at one Phase 1 break.**
 
 1. **Shard by city, end-to-end.** API gateway extracts city from pickup `(lat, lng)` (a simple bounding-box lookup over a tiny static table; misclassification at borders is rare and tolerable). Routes the request to the city's stack. The city stack is *its own* set of pods, its own Redis, its own offer store. *No cross-city RPCs on the hot path.* This is the seed of §11's "regional isolation" rule.
-2. **Move live position out of Postgres into Redis GEO per city.** Postgres keeps trip history (durable, write-once); Redis owns the live `cellId -> Set<driverId>` and `driverId -> (lat, lng, last_ping_ts)` state. Pings hit Redis (`GEOADD`). Candidate retrieval uses `GEOSEARCH BYRADIUS`. Postgres returns to handling trips and accounting — what it is good at. This is the seed of §6's "no DB on the hot path".
-3. **Add a CAS-protected offer ledger and a batch window.** The matcher waits 1 s, collects the requests that arrived in that window, picks one driver per request greedily but in *batch order*, and writes each offer with `SET offer:{driverId} {payload} NX EX 15` in Redis. The `NX` is the synchronization point — the first writer wins, the loser knows immediately and re-picks. This is the seed of §10.4's CAS race walkthrough.
+2. **Move live position out of Postgres into Redis GEO per city.** Postgres keeps trip history (durable, write-once); Redis owns the live `cellId -> Set<driverId>` and `driverId -> (lat, lng, last_ping_ts)` state. Pings hit Redis (`GEOADD`). Candidate retrieval uses `GEOSEARCH BYRADIUS`. Postgres returns to handling trips and accounting, which it is good at. This is the seed of §6's "no DB on the hot path".
+3. **Add a CAS-protected offer ledger and a batch window.** The matcher waits 1 s, collects the requests that arrived in that window, picks one driver per request greedily but in *batch order*, and writes each offer with `SET offer:{driverId} {payload} NX EX 15` in Redis. The `NX` is the synchronization point: the first writer wins, the loser knows immediately and re-picks. This is the seed of §10.4's CAS race walkthrough.
 
 ```mermaid
 flowchart TB
@@ -201,13 +201,13 @@ flowchart TB
     MATCH_L -->|"push offer via WS"| Driver
 ```
 
-**Why this works.** 100K drivers across 20 cities ≈ 25K pings/sec; a single Redis primary per city handles that with room to spare. The 1 s batch window keeps the matcher simple — most cities have ≤2 requests in a batch, so greedy in batch order is fine. CAS on `offer:{driverId}` collapses the racing-matchers problem to one atomic Redis op. Postgres no longer touches the hot path; it only sees trips and accept events.
+**Why this works.** 100K drivers across 20 cities ≈ 25K pings/sec; a single Redis primary per city handles that with room to spare. The 1 s batch window keeps the matcher simple, since most cities have ≤2 requests in a batch, so greedy in batch order is fine. CAS on `offer:{driverId}` collapses the racing-matchers problem to one atomic Redis op. Postgres no longer touches the hot path; it only sees trips and accept events.
 
 **The failures.** Four pressures emerge as we scale beyond 100K drivers:
 
-1. **One Redis primary per city is the city's single point of failure.** Replication helps but failover takes seconds, during which the city is offline. And one Redis can only hold so many connections — Lagos at 50K drivers is fine; Lagos at 500K drivers is a connection-pool meltdown.
-2. **Hot geohash cells.** Redis GEO uses geohash internally. The airport, the stadium, the central business district — they all become hot keys. A single `GEOADD` becomes a contention point; a single `GEOSEARCH` returns 10,000 candidates and the matcher chokes on the post-filter.
-3. **Greedy matching leaves money on the table.** At 5 requests/sec the assignment ambiguity is small. At 50 requests/sec it is not — published results show greedy is 10–20% worse than optimal ETA in dense windows. Riders feel it as longer pickup times; drivers feel it as wasted dead-head miles.
+1. **One Redis primary per city is the city's single point of failure.** Replication helps but failover takes seconds, during which the city is offline. And one Redis can only hold so many connections: Lagos at 50K drivers is fine; Lagos at 500K drivers is a connection-pool meltdown.
+2. **Hot geohash cells.** Redis GEO uses geohash internally. The airport, the stadium, the central business district all become hot keys. A single `GEOADD` becomes a contention point; a single `GEOSEARCH` returns 10,000 candidates and the matcher chokes on the post-filter.
+3. **Greedy matching leaves money on the table.** At 5 requests/sec the assignment ambiguity is small. At 50 requests/sec it is not: published results show greedy is 10–20% worse than optimal ETA in dense windows. Riders feel it as longer pickup times; drivers feel it as wasted dead-head miles.
 4. **Naive ETA = great-circle distance.** A driver across a divided highway is "nearest" by haversine but 4 minutes worse by road. We have no road-graph awareness.
 
 Per-city sharding and the CAS offer ledger survive to Phase 4 unchanged. Phase 3 replaces what sits under them: the live supply state moves in-process on the matcher fleet, sharded by a coarse spatial cell whose neighbors are cheap to enumerate, so a hot cell can be split off instead of saturating one Redis key. Holding the candidate set in memory also makes an assignment over the whole batch of requests affordable, and the road-graph ETA arrives in the same phase.
@@ -216,7 +216,7 @@ Per-city sharding and the CAS offer ledger survive to Phase 4 unchanged. Phase 3
 
 **The requirement.** 200 cities, ~5K drivers/city average, 1M live drivers globally, 20K requests/sec at peak, P99 match latency under 5 s, P99 location ingest under 5 ms. The biggest cities (NYC, São Paulo) now have ~200 req/sec each. Match quality (mean ETA) becomes a measurable business lever.
 
-**New moves — four, each pointed at one Phase 2 break.**
+**Four new moves, each pointed at one Phase 2 break.**
 
 | Symptom | Move | Section that proves it |
 | --- | --- | --- |
@@ -254,12 +254,12 @@ flowchart TB
 4. DISCO builds the cost matrix `C[i, j] = w_eta·ETA + w_surge·surge + w_acc·(1 - p_accept) + ...`, runs Hungarian (O(n³); n in the low hundreds means under 10 ms), produces an assignment `π : R -> D`.
 5. For each `(r_i, d_j) in π`, DISCO writes `PUT offer:d_j IF NOT EXISTS, TTL=15s`. Winners push offers via Edge; losers re-queue with a `recent_loss(d_j)` annotation for the next batch.
 
-**Why this works at 1M drivers.** Supply is sharded into ~100 nodes; each holds ~10K drivers' state in memory (~2 MB) — trivial. 1M drivers × 0.25 pings/sec = 250K writes/sec global, ~2.5K per Supply node — comfortable. DISCO is stateless, so a crash mid-batch loses no committed state and a sibling pod re-picks the requests from Demand. The CAS offer ledger gives us the *one* strong-consistency island; everything else heals from the ping stream. Maps preprocessing turns "many shortest paths" into a sub-millisecond table lookup per pair.
+**Why this works at 1M drivers.** Supply is sharded into ~100 nodes; each holds ~10K drivers' state in memory (~2 MB), which is trivial. 1M drivers × 0.25 pings/sec = 250K writes/sec global, ~2.5K per Supply node, which is comfortable. DISCO is stateless, so a crash mid-batch loses no committed state and a sibling pod re-picks the requests from Demand. The CAS offer ledger gives us the *one* strong-consistency island; everything else heals from the ping stream. Maps preprocessing turns "many shortest paths" into a sub-millisecond table lookup per pair.
 
 **The failures.** Throughput, match quality, the one-offer invariant and road-aware ETAs are all in place. Five production realities surface:
 
 1. **Hot cells inside one shard.** A concert at the stadium produces 10K drivers in one `r=5` cell, all hashed to the same Supply node. That node's CPU saturates serving pings + candidate queries from a single hot cell.
-2. **Cascading driver declines.** Real-world accept rate is 60–80%, not 100%. A request that gets 5 consecutive declines today waits 60+ seconds before failing — terrible UX, and treating each retry as i.i.d. is statistically wrong.
+2. **Cascading driver declines.** Real-world accept rate is 60–80%, not 100%. A request that gets 5 consecutive declines today waits 60+ seconds before failing, which is terrible UX, and treating each retry as i.i.d. is statistically wrong.
 3. **Surge oscillates.** A naive `multiplier = f(demand/supply)` ratio yo-yos every 30 s as drivers move into and out of the cell; riders see prices flapping; the matcher's `w_surge` term amplifies the oscillation.
 4. **A region goes dark.** A misconfigured DNS change takes the entire us-east cluster down. Pixie Rides is offline for 10M users *globally*, even though the data plane in us-west is healthy.
 5. **No way to deploy a new matching policy without risking the fleet.** Every scoring-weight change is a global gamble.
@@ -270,7 +270,7 @@ Phase 4 engineers all five. A hot cell sub-shards itself instead of saturating o
 
 **The requirement.** 5M drivers globally, 100K requests/sec at peak, 1.25M pings/sec sustained, 10K cities. P50 match latency < 2 s. Match quality measured per cell per hour. Region loss survivable. Policy changes shippable weekly. Every Phase 3 break engineered out.
 
-**New moves — each engineered against a Phase 3 break, plus the production-quality layer.**
+**New moves, each engineered against a Phase 3 break, plus the production-quality layer.**
 
 | Break | Engineered Response | Section |
 | --- | --- | --- |
@@ -331,9 +331,9 @@ flowchart TB
 **Deriving the latency and quality numbers.**
 
 - **P50 match < 2 s.** ~1.5 s batch window + ~50 ms candidate retrieval + ~10 ms ETA RPC + ~10 ms Hungarian + ~50 ms CAS + push. The window dominates; everything else is in-region single-hop math.
-- **P99 location ingest < 5 ms.** No DB on the hot path. The write is `mutex.Lock; update map; mutex.Unlock` in the Supply node's heap — microseconds. The 5 ms budget is dominated by gRPC framing, not by the index update.
+- **P99 location ingest < 5 ms.** No DB on the hot path. The write is `mutex.Lock; update map; mutex.Unlock` in the Supply node's heap, which takes microseconds. The 5 ms budget is dominated by gRPC framing, not by the index update.
 - **At-most-one offer per driver.** Per-key linearizable CAS at the Offer Store. TTL covers crashed losers; explicit `revoke` handles the common case.
-- **Region isolation.** A bad deploy or corrupt index in us-east cannot touch eu-west — there is *no cross-region RPC on the hot path*, only async analytics rollup.
+- **Region isolation.** A bad deploy or corrupt index in us-east cannot touch eu-west: there is *no cross-region RPC on the hot path*, only async analytics rollup.
 
 **The two nuances staff candidates name.** First, **fail-open vs fail-closed is per-subsystem and named explicitly**: Maps degrades to haversine (fail-open on quality), Offer Store halts matching in the region (fail-closed on the invariant). Second, **the control loops (surge ↔ supply ↔ matcher) need damping**: a PID-shaped controller and a bounded `w_surge` keep the matcher from chasing surges that will evaporate by pickup time.
 
@@ -362,7 +362,7 @@ Each arrow is one section in §4–§15. The same order works when you present t
 
 ## 4. Choosing the Geospatial Index
 
-> **From the walkthrough.** Phase 2 used Redis GEO (geohash under the hood) and immediately hit the boundary trap on hot cells. Phase 3 chose H3 cell-sharded in-memory state — this section is the principled "why H3 specifically, and over which four alternatives" for that choice. The five-way comparison below is the same decision, made formally.
+> **From the walkthrough.** Phase 2 used Redis GEO (geohash under the hood) and immediately hit the boundary trap on hot cells. Phase 3 chose H3 cell-sharded in-memory state, and this section is the principled "why H3 specifically, and over which four alternatives" for that choice. The five-way comparison below is the same decision, made formally.
 
 Five index families can answer this query, and they differ in how they behave at cell boundaries, under hot cells, and under 1M writes/sec. The comparison below rejects four of them, each for a reason specific to this workload.
 
@@ -370,8 +370,8 @@ Five index families can answer this query, and they differ in how they behave at
 
 Two operations, with very different patterns:
 
-1. **Read: `kNearest(point, K)` or `withinRadius(point, R)`** — at request time, ~100K times/sec global, P99 < 50 ms.
-2. **Write: `update(driverId, newPoint)`** — continuous, 1.25M/sec global.
+1. **Read: `kNearest(point, K)` or `withinRadius(point, R)`**, at request time, ~100K times/sec global, P99 < 50 ms.
+2. **Write: `update(driverId, newPoint)`**, continuous, 1.25M/sec global.
 
 Index choice is dominated by the write rate. A naive R-tree on disk gives you the read pattern of your dreams but melts on writes.
 
@@ -381,7 +381,7 @@ Index choice is dominated by the write rate. A naive R-tree on disk gives you th
 | --- | --- | --- | --- | --- |
 | **PostGIS R-tree** | Excellent, ad-hoc queries free | Slow under contention, page splits, vacuum | SQL queryable, mature | Lock contention at 50K+ writes/sec. Vacuum storms. |
 | **Redis GEO** (geohash under the hood) | Fast in-memory | Fine for moderate load | Trivially adopted, ZSET-backed | No shard control, no region isolation, one big keyspace. Hot-key meltdown on a single popular geohash. |
-| **Quadtree** | Adaptive — deep where dense | Mutable tree under high write is painful: rebalancing under lock | Naturally handles skew | Rebalance latency spikes at exactly the wrong moments (Friday 6pm). |
+| **Quadtree** | Adaptive: deep where dense | Mutable tree under high write is painful: rebalancing under lock | Naturally handles skew | Rebalance latency spikes at exactly the wrong moments (Friday 6pm). |
 | **Google S2** | Spherical, hierarchical | Comparable to geohash | Used by Google, Lyft | Cell neighbors are not equidistant; cell area varies; ring expansion is anisotropic. |
 | **Uber H3** | Hex grid, 16 resolutions, `kRing(c, k)` first-class | In-memory friendly | 6 equidistant neighbors, uniform cell area per resolution | Children don't perfectly tile parent (vertex distortion); not a strict hierarchy. |
 
@@ -393,13 +393,13 @@ A square grid has two distinct neighbor distances; a hex grid has one. That sing
 
 Three concrete consequences for matching:
 
-1. **Equal neighbor distance.** With squares, the 4 edge neighbors are at distance `d`; the 4 corner neighbors at `d√2`. So "is this cell adjacent?" has two answers, and ring-2 of a square grid contains cells at distances `2d, d√5, 2d√2` — directional bias when you expand outward. Hexes don't have this problem; ring k is a clean isotropic shell.
-2. **Native ring API.** `kRing(c, k)` returns the cell plus all cells within k steps in O(k²). This is exactly the candidate-retrieval primitive — no glue code, no boundary-condition gymnastics.
+1. **Equal neighbor distance.** With squares, the 4 edge neighbors are at distance `d`; the 4 corner neighbors at `d√2`. So "is this cell adjacent?" has two answers, and ring-2 of a square grid contains cells at distances `2d, d√5, 2d√2`, which biases the expansion by direction. Hexes don't have this problem; ring k is a clean isotropic shell.
+2. **Native ring API.** `kRing(c, k)` returns the cell plus all cells within k steps in O(k²). This is exactly the candidate-retrieval primitive, with no glue code and no boundary-condition handling.
 3. **Principled resolution choice.** H3 publishes the mean area at each of 16 resolutions, so picking r=8 vs r=9 is a back-of-envelope decision driven by city density.
 
 ### 4.4 The geohash boundary trap (why we rejected it)
 
-Geohash interleaves lat/lng bits onto a Z-order curve. Prefix length = cell size. Adjacent geohash prefixes are usually adjacent on the map — but at certain bit boundaries (the "creases" of the Z-curve), they jump arbitrarily far. Two points 10 m apart can have prefixes that differ in the first character, which means a prefix scan misses them.
+Geohash interleaves lat/lng bits onto a Z-order curve. Prefix length = cell size. Adjacent geohash prefixes are usually adjacent on the map, but at certain bit boundaries (the "creases" of the Z-curve), they jump arbitrarily far. Two points 10 m apart can have prefixes that differ in the first character, which means a prefix scan misses them.
 
 The fix is to query 9 neighboring prefixes per lookup, which works but doubles every read and breaks down at the poles. For a workload where missing a single nearby driver can mean a 2-minute ETA hit, it is the wrong primitive. H3 has nothing analogous because the hex grid is constructed geometrically, not from a bit-interleave trick.
 
@@ -429,7 +429,7 @@ Two real options:
 | Option | Why considered | Why rejected (for hot path) |
 | --- | --- | --- |
 | KV-store-backed index (Redis / DynamoDB GSI) | Operationally simple, replication for free | Network hop per query; no in-process ring expansion; high tail latency under contention |
-| **App-managed in-memory map per shard** | One process owns one city slice; updates land directly in heap; kRing is array math | Recovery on restart needs a snapshot stream — accepted cost |
+| **App-managed in-memory map per shard** | One process owns one city slice; updates land directly in heap; kRing is array math | Recovery on restart needs a snapshot stream, an accepted cost |
 
 We choose the in-memory map. The point of the Supply Service is that it owns one city slice end-to-end and serves both candidate retrieval and location ingest with no external dependency on the read path.
 
@@ -437,7 +437,7 @@ We choose the in-memory map. The point of the Supply Service is that it owns one
 
 ## 5. High-Level Architecture
 
-> **From the walkthrough.** Phase 3's Mermaid diagram is exactly this architecture, drawn at a coarser grain. The named components below — Demand, Driver Edge, Supply, DISCO, Maps, Offer Store, Pricing — are the boxes that survived from Phase 2 (per-city stack), got renamed and split for clarity in Phase 3, and were replicated per region with hard isolation in Phase 4. The static SVG is the steady-state view; the four phase diagrams above show how we got here.
+> **From the walkthrough.** Phase 3's Mermaid diagram is exactly this architecture, drawn at a coarser grain. The named components below, Demand, Driver Edge, Supply, DISCO, Maps, Offer Store and Pricing, are the boxes that survived from Phase 2 (per-city stack), got renamed and split for clarity in Phase 3, and were replicated per region with hard isolation in Phase 4. The static SVG is the steady-state view; the four phase diagrams above show how we got here.
 
 ![Architecture](assets/ride-matching/architecture.svg)
 
@@ -445,7 +445,7 @@ We choose the in-memory map. The point of the Supply Service is that it owns one
 
 - **API Gateway**: TLS termination, authN/authZ, pickup geocoding, rate limiting per rider.
 - **Demand Service**: Owns `TripRequest` lifecycle. Strongly consistent per request (idempotency keyed on a client request id). Pushes a request into the appropriate city's DISCO queue.
-- **Driver Edge**: Long-lived gRPC/WebSocket connections to driver apps. Multiplexes pings, heartbeats, offer pushes, accept/decline responses. Pure I/O fabric — no business logic.
+- **Driver Edge**: Long-lived gRPC/WebSocket connections to driver apps. Multiplexes pings, heartbeats, offer pushes, accept/decline responses. Pure I/O fabric, with no business logic.
 - **Supply Service**: Sharded by H3 cell at r=5 via Ringpop consistent hashing. Owns live driver state in memory: `H3Cell → Set<DriverID>` and `DriverID → DriverRecord`. Eventually consistent; backed by sampled Schemaless snapshots.
 - **DISCO (Dispatch)**: Stateless matcher. Holds requests in short batch windows per city, pulls candidates from Supply, ETAs from Maps, runs assignment, writes offers via CAS.
 - **Maps / ETA**: Black-box dependency. Many-to-many ETA over a contracted road graph with live traffic overlay (CH/CRP). Sub-ms per pair once graph is loaded.
@@ -473,7 +473,7 @@ Supply RPC is the bottleneck-shaped right: low-latency, in-region, single hop.
 
 ## 6. Driver Location Ingest: Deep Dive
 
-> **From the walkthrough.** Phase 2 put live position in Redis GEO per city; Phase 3 moved it in-process on the Supply fleet sharded by `hash(h3CellAtRes5(driver))`; Phase 4 added sub-sharding for hot cells and sampled snapshots to Cassandra/Schemaless for cold start. This section is the formal version of that progression — *why no DB on the hot path*, *why consistent hashing with virtual nodes*, *how cross-cell handoff stays correct under racing pings*. The "5M open sockets" math is the Phase 4 number; the "no DB on the hot path" rule is what made Phase 2's Postgres melt and Phase 3's Supply work.
+> **From the walkthrough.** Phase 2 put live position in Redis GEO per city; Phase 3 moved it in-process on the Supply fleet sharded by `hash(h3CellAtRes5(driver))`; Phase 4 added sub-sharding for hot cells and sampled snapshots to Cassandra/Schemaless for cold start. This section is the formal version of that progression: *why no DB on the hot path*, *why consistent hashing with virtual nodes*, *how cross-cell handoff stays correct under racing pings*. The "5M open sockets" math is the Phase 4 number; the "no DB on the hot path" rule is what made Phase 2's Postgres melt and Phase 3's Supply work.
 
 This is the highest-throughput subsystem and the place where order-of-magnitude design errors happen.
 
@@ -498,7 +498,7 @@ The cost is not in the bytes. The cost is in:
 
 | Approach | Cost at 1.25M ping/sec | Notes |
 | --- | --- | --- |
-| HTTP POST per ping | ~1.25M TCP handshakes/sec — melts at the LB | Inefficient even with keep-alive due to header overhead. |
+| HTTP POST per ping | ~1.25M TCP handshakes/sec, which melts at the LB | Inefficient even with keep-alive due to header overhead. |
 | WebSocket / gRPC streaming | ~5M idle sockets globally | Amortized framing; multiplexed; native to mobile networks. |
 | MQTT | Same connection model as gRPC | Used by some fleets; adds broker dependency. |
 
@@ -510,8 +510,8 @@ This is a question worth asking yourself out loud in the interview:
 
 | Strategy | Pros | Cons | Verdict |
 | --- | --- | --- | --- |
-| Hash on `driverId` | Trivially uniform load | A query for "drivers near P" must fan out to **every shard** — bad for read latency | Wrong primitive. |
-| Hash on `h3CellAtRes5(driver)` | Reads stay local — neighbors of P live on the same or adjacent shards | Cross-cell handoff on shard boundary | **Chosen.** |
+| Hash on `driverId` | Trivially uniform load | A query for "drivers near P" must fan out to **every shard**, which is bad for read latency | Wrong primitive. |
+| Hash on `h3CellAtRes5(driver)` | Reads stay local, since neighbors of P live on the same or adjacent shards | Cross-cell handoff on shard boundary | **Chosen.** |
 | Range on `(lat, lng)` directly | Locality-aware | Hot ranges (Manhattan) overwhelm one shard; rebalance needs careful handling | Acceptable for static workloads, not for ours. |
 
 The shard key is `hash(h3CellAtRes5(driver))`. This colocates drivers in the same r=5 cell on the same shard, so a candidate query at r=9 hits one shard plus rarely 2–3 neighbors. The trade is that drivers crossing a r=5 boundary trigger a shard handoff.
@@ -536,7 +536,7 @@ When driver D pings from a new r=5 cell, the previous owner must drop D and the 
 
 ### 6.6 Why no DB on the hot path
 
-The naive design is: every ping writes to Cassandra. At 1.25M writes/sec, you need a cluster the size of a small bank, and you've added 5–20 ms of P99 latency to ingest for no functional reason. Live position is **never queried from the DB** during matching — it's queried from the in-memory Supply index. The DB is a cold-start oracle and an analytics source, nothing more.
+The naive design is: every ping writes to Cassandra. At 1.25M writes/sec, you need a cluster the size of a small bank, and you've added 5–20 ms of P99 latency to ingest for no functional reason. Live position is **never queried from the DB** during matching; it's queried from the in-memory Supply index. The DB is a cold-start oracle and an analytics source, nothing more.
 
 Pattern: in-memory write on the hot path, sampled snapshots to durable storage every 10–30 s. On a Supply node restart, the new owner of those cells loads the latest snapshot and the next pings (≤4 s away) bring it current. Worst-case freshness gap: one ping cycle.
 
@@ -584,7 +584,7 @@ Predicates: `state == online`, no active offer, product mask matches, vehicle el
 
 ### 7.2 Why kRing is bounded at k=3
 
-Every unbounded loop is a P99 tail in waiting. At r=9, k=3 spans ~1 km radius. Beyond that, you should not be matching — you should be telling the rider "no drivers nearby, try again". Returning a 7-minute-ETA match is worse UX than failing fast.
+Every unbounded loop is a P99 tail in waiting. At r=9, k=3 spans ~1 km radius. Beyond that, you should not be matching; you should be telling the rider "no drivers nearby, try again". Returning a 7-minute-ETA match is worse UX than failing fast.
 
 ### 7.3 Why filter inside Supply, not inside DISCO
 
@@ -693,7 +693,7 @@ So the algorithm:
 
 1. **Row reduce.** Subtract each row's minimum from that row. Now every row has at least one zero.
 2. **Column reduce.** Subtract each column's minimum. Now there are even more zeros.
-3. **Cover all zeros with the minimum number of horizontal + vertical lines.** If that minimum equals n (matrix size), a perfect zero-assignment exists — that's the optimum.
+3. **Cover all zeros with the minimum number of horizontal + vertical lines.** If that minimum equals n (matrix size), a perfect zero-assignment exists, and that's the optimum.
 4. **If less than n lines suffice**, take the smallest uncovered value, subtract it from every uncovered cell, add it to every doubly-covered cell, and repeat from step 3. This creates new zeros without changing the optimal assignment.
 5. **Read off the assignment**: one zero per row and column.
 
@@ -716,7 +716,7 @@ For our typical workload (city batch, ~100 drivers × ~100 requests, dense), **H
 
 The window is the tunable lever between latency and quality:
 
-- **Quality saturates fast.** Most of the assignment win comes from holding requests for the first second — by that point a city's batch typically contains enough requests that the bipartite graph has plenty of cross-edges to exploit.
+- **Quality saturates fast.** Most of the assignment win comes from holding requests for the first second, because by that point a city's batch typically contains enough requests that the bipartite graph has plenty of cross-edges to exploit.
 - **Latency grows linearly** in window length.
 - **Sweet spot ≈ 1.5 s** in dense cities. Tunable per city.
 
@@ -776,8 +776,8 @@ Two DISCO pods can race for the same driver because:
 
 Two DISCO pods independently pick driver D for different requests. They race on the CAS:
 
-1. DISCO-1 PUTs `offer:D` if absent — succeeds, gets the TTL'd lease, pushes offer to D.
-2. DISCO-2 PUTs `offer:D` if absent — fails with 409 Conflict.
+1. DISCO-1 PUTs `offer:D` if absent, succeeds, gets the TTL'd lease, and pushes the offer to D.
+2. DISCO-2 PUTs `offer:D` if absent, and fails with 409 Conflict.
 3. DISCO-2 returns R_b to the queue annotated with `recent_loss(D)` so the next batch picks a different driver.
 
 The race is decided in **O(1)** without any distributed coordination. The Offer Store's single-row CAS is the synchronization point.
@@ -797,7 +797,7 @@ The driver-facing UX shows a 12-second countdown. We add ~3 s of slack for netwo
 
 | TTL | Effect |
 | --- | --- |
-| Too short (5 s) | Driver legitimately tries to accept, but the TTL expires mid-accept due to network lag — race condition on accept. |
+| Too short (5 s) | Driver legitimately tries to accept, but the TTL expires mid-accept due to network lag, a race condition on accept. |
 | Too long (60 s) | DISCO crash leaves driver locked for a full minute. Bad utilization. |
 | **15 s** | Slightly larger than the worst-case driver decision time, much smaller than any human-meaningful interval. |
 
@@ -830,7 +830,7 @@ Subsequent accepts find the offer gone and return 200 with the existing trip. Cl
 
 ## 11. Consistency Model per Subsystem
 
-> **From the walkthrough.** Phase 4 named "exactly one strong-consistency island: the Offer Store" as the rule that made regional isolation possible. This table is the per-subsystem audit of that claim — for every component, what consistency it gives, and what failure response that implies. The rule "fail-open on quality, fail-closed on invariants" is what Phase 4's per-city kill switches encode.
+> **From the walkthrough.** Phase 4 named "exactly one strong-consistency island: the Offer Store" as the rule that made regional isolation possible. This table is the per-subsystem audit of that claim: for every component, what consistency it gives, and what failure response that implies. The rule "fail-open on quality, fail-closed on invariants" is what Phase 4's per-city kill switches encode.
 
 Staff-level answers explicitly name what is approximate vs exact, fail-open vs fail-closed.
 
@@ -869,7 +869,7 @@ Each driver has a per-trip accept probability `p_a(d, t, r)` that depends on:
 - Trip features (estimated fare, pickup distance, destination far from city center).
 - Time of day, surge state.
 
-Greedy retry on decline treats each retry as i.i.d. — wrong. A driver who declined for "pickup too far" will decline again. A driver who declined for "destination not aligned" might accept the next request if its destination is back toward the city center.
+Greedy retry on decline treats each retry as i.i.d., which is wrong. A driver who declined for "pickup too far" will decline again. A driver who declined for "destination not aligned" might accept the next request if its destination is back toward the city center.
 
 ### 12.2 Fade vs hard-exclude
 
@@ -917,11 +917,11 @@ Inputs: supply count and request rate per r=7 cell, sampled every 30 s.
 
 Naive: `multiplier = f(demand / supply)`. This oscillates. When the multiplier rises, drivers move into the cell; supply rises; multiplier drops; drivers move out; supply falls; cycle repeats. Riders see prices yo-yoing.
 
-Better: a damped controller with proportional (current ratio), integral (sustained imbalance), and derivative (rate of change) terms. The derivative term is the key insight — it prevents over-correction.
+Better: a damped controller with proportional (current ratio), integral (sustained imbalance), and derivative (rate of change) terms. The derivative term is what prevents over-correction.
 
 ### 13.3 Why this matters for the matcher
 
-The score includes a `w_surge × surge(cell)` term. When surge is high in a cell, we prefer matching a driver into that cell (rewarding the supply that responded to the price signal). This couples the systems intentionally — surge drives behavior, dispatch reinforces it.
+The score includes a `w_surge × surge(cell)` term. When surge is high in a cell, we prefer matching a driver into that cell (rewarding the supply that responded to the price signal). This couples the systems intentionally: surge drives behavior, dispatch reinforces it.
 
 ### 13.4 Anti-pattern: matching only by surge
 
@@ -990,7 +990,7 @@ Covered in §12.4. Expand ring, relax filters, surface failure with re-request.
 
 - **Detection:** RPC timeout.
 - **Response:** DISCO cannot match without candidates; halt that city's matching until recovery.
-- Don't try to match from a cached candidate set — it will be hopelessly stale within seconds.
+- Don't try to match from a cached candidate set; it will be hopelessly stale within seconds.
 
 ### 14.10 Schemaless snapshot lag during cold start
 
@@ -1053,9 +1053,9 @@ Per-region canary. Roll out a new scoring weight to one small city first; promot
 - **Pool / shared rides** (sketched above). Different solver, different latency budget.
 - **Multi-modal trips.** Train-leg + ride-leg orchestration is a separate problem.
 - **Airport queues.** FIFO virtual queue layered on top of normal matching.
-- **Cross-city transfers.** Drivers crossing city boundaries during a trip need handoff between region clusters — owned by Trip Service.
+- **Cross-city transfers.** Drivers crossing city boundaries during a trip need handoff between region clusters, owned by Trip Service.
 - **Adversarial behavior.** Fake GPS, decline farming, ghost rides. Fraud detection runs alongside but does not block the hot path.
-- **Hot cells beyond a single sub-shard.** A 50,000-driver concert venue may need its own bespoke routing — manual operations work.
+- **Hot cells beyond a single sub-shard.** A 50,000-driver concert venue may need its own bespoke routing, which is manual operations work.
 - **Cancellation games.** Drivers who accept then cancel to game incentives. Mitigated by acceptance-rate scoring, not by the matcher itself.
 
 ---
@@ -1098,9 +1098,9 @@ Per-region canary. Roll out a new scoring weight to one small city first; promot
 - Uber Engineering: Ringpop / TChannel for sharded services.
 - Google Research: S2 Geometry Library.
 - Hungarian algorithm (Kuhn–Munkres): O(n³) bipartite assignment.
-- Jonker–Volgenant LAP solver — typically ~3× faster constant factor.
-- Contraction Hierarchies (Geisberger et al.) — graph preprocessing for road networks.
-- Customizable Route Planning (Delling et al.) — CH variant designed for live traffic updates.
-- Bertsekas, "Auction Algorithms" — sparse assignment, naturally parallel.
+- Jonker–Volgenant LAP solver: typically ~3× faster constant factor.
+- Contraction Hierarchies (Geisberger et al.): graph preprocessing for road networks.
+- Customizable Route Planning (Delling et al.): a CH variant designed for live traffic updates.
+- Bertsekas, "Auction Algorithms": sparse assignment, naturally parallel.
 - DiDi engineering blog: real-time dispatch papers (KDD).
 - Lyft engineering blog: dispatch and pricing posts.

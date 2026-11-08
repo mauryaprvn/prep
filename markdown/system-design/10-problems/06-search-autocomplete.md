@@ -6,11 +6,11 @@ The interviewer tests whether you can **hit a ~100 ms end-to-end budget while se
 
 A staff-level answer threads three claims through the whole hour:
 
-> 1. **The latency budget dictates the architecture.** You get ~100 ms from keystroke to suggestions, and debounce + network eat most of it. The actual lookup gets single-digit milliseconds — so you **cannot rank a subtree at query time**. Answers are **precomputed top-K per prefix, held in RAM**.
+> 1. **The latency budget dictates the architecture.** You get ~100 ms from keystroke to suggestions, and debounce + network eat most of it. The actual lookup gets single-digit milliseconds, so you **cannot rank a subtree at query time**. Answers are **precomputed top-K per prefix, held in RAM**.
 > 2. **Autocomplete is not "just a trie."** A raw trie gives prefix matching and nothing else. Ranking, typo tolerance, personalization, freshness/trending, abuse filtering, and language segmentation are all *added* on top (F12, Beat 16).
 > 3. **Build offline, serve read-only, swap atomically.** The suggestion index is a periodically rebuilt, immutable artifact compiled from query logs; serving nodes mmap it and answer reads. The "real-time" parts (trending, personalization) are *overlays* on that static core, not rebuilds of it.
 
-This note is bucket **B5** ([prompt index](../12-curriculum/03-prompt-index.md)); it depends on F2 key/index design, F8 caching, and **F12 inverted index & trie** — the engine internals (trie, FST, precomputed top-K, "what a trie doesn't solve") live in [inverted-index-staff-interview-prep](../09-specialized-structures/03-inverted-index.md) (Beat 16) and the [DSA trie note](../../dsa/trie-staff-interview-prep-go.md). This note builds the *system* around them.
+This note is bucket **B5** ([prompt index](../12-curriculum/03-prompt-index.md)); it depends on F2 key/index design, F8 caching, and **F12 inverted index & trie**. The engine internals (trie, FST, precomputed top-K, "what a trie doesn't solve") live in [inverted-index-staff-interview-prep](../09-specialized-structures/03-inverted-index.md) (Beat 16) and the [DSA trie note](../../dsa/trie-staff-interview-prep-go.md). This note builds the *system* around them.
 
 ---
 
@@ -19,9 +19,9 @@ This note is bucket **B5** ([prompt index](../12-curriculum/03-prompt-index.md))
 The naive design says: "store all terms in a trie; on each keystroke, walk to the prefix node, collect every completion in the subtree, sort by popularity, return the top 10." It is correct and it is too slow where it matters most:
 
 - **Hot prefixes are catastrophic.** Typing `a`, `re`, or `new` matches *millions* of completions. Walking and ranking that subtree on every keystroke, at the QPS of every search box on the internet, blows the few-ms lookup budget instantly.
-- **The budget is mostly gone before you start.** Of the ~100 ms, client debounce takes ~50 ms and the network round trip ~40 ms. The server has **single-digit milliseconds** — no room for a subtree scan + sort.
-- **"Popularity" isn't in the trie.** A trie encodes *spelling*, not *behavior*. You want `reddit` before `redis` because more people search it — that ranking signal has to come from somewhere and be baked in.
-- **A trie answers none of the real asks.** Typos, personalization, trending, safety — a raw trie does zero of these.
+- **The budget is mostly gone before you start.** Of the ~100 ms, client debounce takes ~50 ms and the network round trip ~40 ms. The server has **single-digit milliseconds**, with no room for a subtree scan + sort.
+- **"Popularity" isn't in the trie.** A trie encodes *spelling*, not *behavior*. You want `reddit` before `redis` because more people search it, and that ranking signal has to come from somewhere and be baked in.
+- **A trie answers none of the real asks.** Typos, personalization, trending, safety: a raw trie does zero of these.
 
 The four realities that break the naive model:
 
@@ -32,7 +32,7 @@ The four realities that break the naive model:
 | **Stale index** | offline build lags reality by hours | a real-time **trending overlay** blended at query time |
 | **Messy human input** | exact-prefix misses typos | edit-distance / deletion-neighborhood fuzziness |
 
-If the design is "walk the trie and sort on each keystroke," push back immediately — that's the senior-vs-staff line.
+If the design is "walk the trie and sort on each keystroke," push back immediately: that's the senior-vs-staff line.
 
 ---
 
@@ -46,15 +46,15 @@ If the design is "walk the trie and sort on each keystroke," push back immediate
 - **Freshness**: newly popular / trending terms appear within minutes, not at the next full rebuild.
 - **Personalization / context**: results can reflect the user, their location, language, and session.
 - **Safety**: offensive, unsafe, or abusive completions are suppressed.
-- (Scope knob) **Query autocomplete** (suggest search queries) vs **entity autocomplete** (suggest specific things — users, places, products). Same machinery, different payloads.
+- (Scope knob) **Query autocomplete** (suggest search queries) vs **entity autocomplete** (suggest specific things: users, places, products). Same machinery, different payloads.
 
 ### Non-Functional
 
 - **End-to-end latency:** ~**100 ms** perceived (keystroke → rendered suggestions); server lookup **P99 < ~10 ms**.
-- **QPS:** very high — potentially several keystrokes per query per user, across all users. Reads dominate massively.
+- **QPS:** very high, potentially several keystrokes per query per user, across all users. Reads dominate massively.
 - **Freshness window:** trending terms reflected in **minutes**; the bulk index rebuilt **hourly/daily**.
-- **Availability:** suggestions are an *enhancement* — degrade gracefully (fewer/staler suggestions) rather than block the search box. **Fail-open.**
-- **Index size:** the suggestion vocabulary (millions of terms) compresses to **low GBs** as an FST — small enough to replicate per serving node.
+- **Availability:** suggestions are an *enhancement*, so degrade gracefully (fewer/staler suggestions) rather than block the search box. **Fail-open.**
+- **Index size:** the suggestion vocabulary (millions of terms) compresses to **low GBs** as an FST, small enough to replicate per serving node.
 
 ### Explicit Non-Goals (S4: What Not To Build)
 
@@ -62,7 +62,7 @@ If the design is "walk the trie and sort on each keystroke," push back immediate
 - **The crawler / corpus.** Where terms come from (web crawl, product catalog) is B13 / upstream.
 - **The ranking *model* training.** We design the *serving* path (candidate generation → re-rank). Model training is a separate offline system (like B1's ranking and B16).
 - **Spell-correction of the final query** beyond suggestion-time fuzziness ("did you mean") is a related but separate feature.
-- **General KV/caching internals** — that's F8.
+- **General KV/caching internals.** That's F8.
 
 ---
 
@@ -78,7 +78,7 @@ Ask three or four, then commit. These materially change the design:
 | **How fresh must trending be?** | "Next rebuild is fine" → just the offline pipeline. "Within minutes" → a real-time decayed-counter overlay merged at query time. |
 | **Multilingual / CJK?** | Languages without spaces (Chinese/Japanese) need segmentation; the "prefix" is not a byte prefix. Changes tokenization and the FST alphabet. |
 | **What's the suggestion vocabulary size and update rate?** | Millions of terms ≈ low-GB FST → replicate. Hundreds of millions (entities) → may need prefix-range sharding. |
-| **Safety bar?** | Public-facing autocomplete needs offensive/unsafe suppression and abuse-resistant trending — a real requirement, not a nicety. |
+| **Safety bar?** | Public-facing autocomplete needs offensive/unsafe suppression and abuse-resistant trending, a real requirement, not a nicety. |
 
 ---
 
@@ -106,24 +106,24 @@ Build:    query logs (TBs/day) → aggregate → compile FST → publish
 Two headline insights:
 
 1. **It's the most read-heavy system in the catalog.** Every keystroke is a query; reads outnumber writes by orders of magnitude *beyond* even a news feed. So you optimize reads to the floor: precomputed, in-memory, replicated.
-2. **The index is small enough to replicate.** Unlike the inverted index for full-text search (which shards across many nodes), the *suggestion* vocabulary is a few million strings — a few GB FST. Replicating it everywhere kills tail latency (no scatter-gather) and makes the read path embarrassingly parallel.
+2. **The index is small enough to replicate.** Unlike the inverted index for full-text search (which shards across many nodes), the *suggestion* vocabulary is a few million strings, a few GB FST. Replicating it everywhere kills tail latency (no scatter-gather) and makes the read path embarrassingly parallel.
 
 ---
 
 ## 3.5 Progressive Walkthrough: From One Office To A Billion Keystrokes A Day
 
-Read §1–§3 as *what* we're building and *why* the numbers force a particular shape. This section shows *how* the shape earns itself, one scale step at a time — so the abstract sections that follow (§7 latency budget, §8 the index, §9 build-and-swap, §10 personalization, §11 typo tolerance, §12 trending, §13 consistency model) read as deep dives on decisions the reader already lived through.
+Read §1–§3 as *what* we're building and *why* the numbers force a particular shape. This section shows *how* the shape earns itself, one scale step at a time, so the abstract sections that follow (§7 latency budget, §8 the index, §9 build-and-swap, §10 personalization, §11 typo tolerance, §12 trending, §13 consistency model) read as deep dives on decisions the reader already lived through.
 
-The running example is **Pixie Search** — the search box shipped by the same fictional company from `distributed-rate-limiter-hld.md` (Pixie photo API), `object-storage-hld.md` (Pixie photo bytes), `ride-matching-hld.md` (Pixie Rides), and `notification-system-hld.md` (Pixie notifications). It starts as the in-app typeahead inside the photo product, then grows into a public consumer search competing with the Big Search Box.
+The running example is **Pixie Search**, the search box shipped by the same fictional company from `distributed-rate-limiter-hld.md` (Pixie photo API), `object-storage-hld.md` (Pixie photo bytes), `ride-matching-hld.md` (Pixie Rides), and `notification-system-hld.md` (Pixie notifications). It starts as the in-app typeahead inside the photo product, then grows into a public consumer search competing with the Big Search Box.
 
 ### 3.5.1 Phases At A Glance
 
 | Phase | Scale (users / vocab / autocomplete rps) | Added | Kept from the prior phase | Limit if you stop here |
 | --- | --- | --- | --- | --- |
-| **1 — Office** | 10K / 100K terms / ~50 rps | Postgres `LIKE 'prefix%'` + b-tree | correct prefix contract | hot prefixes (`a`, `re`) scan tens of thousands of rows; ranking is alphabetic; popularity writes contend with reads |
-| **2 — City** | 10M / 1M terms / ~20K rps | in-RAM FST + precomputed top-K per prefix + offline build + atomic snapshot swap + edge cache | prefix contract; behavior-based rank baked in at build | index reflects yesterday; everyone gets the same top-K; typos still miss; one region owns the world |
-| **3 — Country** | 100M / 10M terms / ~200K rps | candidate-gen -> re-rank (personalization); deletion-neighborhood (SymSpell) for typos; Count-Min + decay for trending; safety filter; log flywheel | immutable-versioned artifact; edge cache of the *global* candidates; fail-open per overlay | one-region trending taints the world; bots push offensive spikes; CJK users get nothing; RTT to a single re-ranker breaks the budget for EU/AP |
-| **4 — Planet** | 1B / 100M terms / ~2M rps | multi-region replicated FST + **regional** overlays; CJK/multilingual segmenter; PID climb-rate cap; safety classifier + human-review allowlist; canary + shadow-eval before regional flip | replicate-the-small-artifact, personalize-per-request, fail-open protocol | cost — the "replicate everywhere" rule starts to fray as the vocab crosses 100M and per-region overlays multiply |
+| **1: Office** | 10K / 100K terms / ~50 rps | Postgres `LIKE 'prefix%'` + b-tree | correct prefix contract | hot prefixes (`a`, `re`) scan tens of thousands of rows; ranking is alphabetic; popularity writes contend with reads |
+| **2: City** | 10M / 1M terms / ~20K rps | in-RAM FST + precomputed top-K per prefix + offline build + atomic snapshot swap + edge cache | prefix contract; behavior-based rank baked in at build | index reflects yesterday; everyone gets the same top-K; typos still miss; one region owns the world |
+| **3: Country** | 100M / 10M terms / ~200K rps | candidate-gen -> re-rank (personalization); deletion-neighborhood (SymSpell) for typos; Count-Min + decay for trending; safety filter; log flywheel | immutable-versioned artifact; edge cache of the *global* candidates; fail-open per overlay | one-region trending taints the world; bots push offensive spikes; CJK users get nothing; RTT to a single re-ranker breaks the budget for EU/AP |
+| **4: Planet** | 1B / 100M terms / ~2M rps | multi-region replicated FST + **regional** overlays; CJK/multilingual segmenter; PID climb-rate cap; safety classifier + human-review allowlist; canary + shadow-eval before regional flip | replicate-the-small-artifact, personalize-per-request, fail-open protocol | cost: the "replicate everywhere" rule starts to fray as the vocab crosses 100M and per-region overlays multiply |
 
 Notation: every phase both **adds** a mechanism and **keeps** the shape of the phase before it. The kernel that survives all four phases is "walk a prefix -> return a precomputed top-K, in a few milliseconds." Only the implementation underneath changes.
 
@@ -171,10 +171,10 @@ The hot prefix scan is the fatal one. The other two degrade the suggestions; thi
 
 **Simplest correct design.** Split into an **offline build** and an **online read**:
 
-- Nightly (or hourly) job: pulls the last 30 days of `QueryLogEvent` rows -> counts + weights by recency/CTR -> compiles a Finite State Transducer (**FST** — a compressed automaton whose states/edges spell all terms; the same structure used by Lucene as its term dictionary, F12/Beat 16) -> **precomputes top-10 per prefix node** and writes them into the FST payload -> publishes an immutable, versioned snapshot `v42` to object storage.
-- Each of 12 serving nodes `mmap`s `v42` (~2 GB) into RAM. `suggest(prefix)` walks the FST — O(len(prefix)) — and returns the payload. No scan, no sort.
+- Nightly (or hourly) job: pulls the last 30 days of `QueryLogEvent` rows -> counts + weights by recency/CTR -> compiles a Finite State Transducer (**FST**, a compressed automaton whose states/edges spell all terms; the same structure used by Lucene as its term dictionary, F12/Beat 16) -> **precomputes top-10 per prefix node** and writes them into the FST payload -> publishes an immutable, versioned snapshot `v42` to object storage.
+- Each of 12 serving nodes `mmap`s `v42` (~2 GB) into RAM. `suggest(prefix)` walks the FST in O(len(prefix)) and returns the payload. No scan, no sort.
 - An **atomic swap** replaces `v41` with `v42`: the node loads `v42` fully, then flips a single pointer. A half-built index is *never* served. Rollback is one pointer flip.
-- **Replicate, don't shard.** The FST is small enough (~2 GB) to fit on every node — every node answers every prefix. No scatter-gather, no cross-node fan-out.
+- **Replicate, don't shard.** The FST is small enough (~2 GB) to fit on every node: every node answers every prefix. No scatter-gather, no cross-node fan-out.
 - **Edge cache the hot prefixes.** CDN caches short prefixes (`a`, `re`, `new`) for tens of seconds; one cached answer serves millions.
 
 ```mermaid
@@ -198,7 +198,7 @@ flowchart LR
   U -.->|"typed + chosen"| LOG
 ```
 
-**Why it works at this size.** Server-side latency drops to 2–4 ms P99 because the answer already exists at the prefix node. The hot prefix `a` costs a single CDN hit for the whole planet. Ranking by behavior is baked in — `reddit` precedes `redis` because the build weighed them by usage. The index is disposable: a corrupt node just re-pulls `v42` from S3. And the flywheel now closes — every logged keystroke feeds the next build.
+**Why it works at this size.** Server-side latency drops to 2–4 ms P99 because the answer already exists at the prefix node. The hot prefix `a` costs a single CDN hit for the whole planet. Ranking by behavior is baked in: `reddit` precedes `redis` because the build weighed them by usage. The index is disposable: a corrupt node just re-pulls `v42` from S3. And the flywheel now closes, because every logged keystroke feeds the next build.
 
 **The failures.** Three sharp things arrive together as the product globalizes:
 
@@ -216,7 +216,7 @@ Each of the three is a real bug, and none of them is a reason to rebuild the FST
 
 **Simplest correct design.** Four overlays on the Phase-2 core, none of which touch the FST build itself:
 
-1. **Personalization = candidate-gen + re-rank.** The FST returns a global **top-200** for the prefix (cheap, precomputed, shared). A per-request re-ranker scores those 200 using user history, locale, session, and a small model, then returns the top-10. Crucially: the edge cache holds the *global top-200*, and re-rank happens *after* the cache — so cache hit rate stays high.
+1. **Personalization = candidate-gen + re-rank.** The FST returns a global **top-200** for the prefix (cheap, precomputed, shared). A per-request re-ranker scores those 200 using user history, locale, session, and a small model, then returns the top-10. Crucially: the edge cache holds the *global top-200*, and re-rank happens *after* the cache, so cache hit rate stays high.
 2. **Typo tolerance = deletion-neighborhood (SymSpell).** Precompute every string reachable by ≤k deletions from each term into a hash-lookup dictionary. At query time, generate the input's delete-variants and hash-match. Cap edit distance by input length; bias corrections toward popular terms so `recieve` -> `receive` beats a rare exact-but-unhelpful match.
 3. **Freshness = Count-Min sketch + decay.** A streaming pipeline consumes the live query log; a Count-Min sketch (F11) keeps bounded-memory approximate frequencies; exponential decay ages spikes out; `trendingScore(term)` is blended at query time as `final = alpha*static + beta*trending`.
 4. **Safety = suppression + trending abuse filter.** Build-time suppression list on offensive completions; a per-term abuse detector on the trending path (drop spikes whose climb rate is bot-shaped).
@@ -234,10 +234,10 @@ Symptom -> move -> section that formalizes it:
 Numbered walk-through of a single Phase-3 read, so the reader can see all four overlays fire in one request. A user in Berlin types `rec` at 21:03 during breaking news:
 
 1. **Client debounces** ~50 ms; on pause, POSTs `suggest(prefix="rec", ctx)` to the nearest edge.
-2. **Edge cache miss** — `rec` in this locale isn't warmed yet.
+2. **Edge cache miss**: `rec` in this locale isn't warmed yet.
 3. **Suggest node** walks the FST for `rec` -> global top-200 candidates in ~1 ms; also enumerates delete-variants of `rec` and unions their matches (typo overlay).
 4. **Trending overlay** injects `rec_recall_ballot` and `rec_election_2026` (both spiking now in EU); blends `alpha*static + beta*trending`.
-5. **Re-ranker** applies user features — this developer historically clicked `redis`, `react` when typing `rec` — plus locale (EU) and time-of-day.
+5. **Re-ranker** applies user features (this developer historically clicked `redis`, `react` when typing `rec`), plus locale (EU) and time-of-day.
 6. **Safety filter** drops one candidate whose classifier score exceeds threshold and one on the suppression list.
 7. **Return top-10** in ~5 ms server time; the client renders. The `(prefix, chosen)` pair is logged, feeding tomorrow's FST build.
 
@@ -257,14 +257,14 @@ flowchart LR
   BUILD -.->|"atomic swap"| SUG
 ```
 
-**Why it works at this size.** The FST payload stays global-shared — one build serves everyone — while the *smart* parts (freshness, taste, forgiveness, safety) live as small overlays each of which respects the ~5 ms budget individually. Fail-open drops overlays one by one: no trending -> serve static ranks; no re-rank -> serve global candidates; no fuzzy -> serve exact prefixes only. The box always helps.
+**Why it works at this size.** The FST payload stays global-shared, so one build serves everyone, while the *smart* parts (freshness, taste, forgiveness, safety) live as small overlays each of which respects the ~5 ms budget individually. Fail-open drops overlays one by one: no trending -> serve static ranks; no re-rank -> serve global candidates; no fuzzy -> serve exact prefixes only. The box always helps.
 
 **The failures.** Four failure modes surface once traffic goes global:
 
 1. **A single region owns trending.** A US spike leaks into EU rankings, and vice versa; a US outage takes trending offline everywhere.
 2. **Bots weaponize the trending path.** A coordinated fleet drives an offensive term into the top-K within minutes; the abuse detector wasn't tight enough because there was no rate-limit on climb.
 3. **CJK users get nothing.** "Prefix" is byte-prefix; Chinese/Japanese have no spaces, so the FST alphabet is wrong.
-4. **Re-rank latency for EU/AP** — the model server lives in US-East; every EU request eats 150 ms of RTT just to score candidates.
+4. **Re-rank latency for EU/AP**: the model server lives in US-East; every EU request eats 150 ms of RTT just to score candidates.
 
 Two of the four come from one global copy: trending is computed in a single region, and the re-rank model is served from a single region. Phase 4 replicates the index and the overlays per region, caps how fast a term may climb into trending, segments languages that do not put spaces between words, and gates every regional flip behind an evaluation.
 
@@ -274,7 +274,7 @@ Two of the four come from one global copy: trending is computed in a single regi
 
 **The requirement.** 1B DAUs, ~100M-term vocab (query + entity autocomplete), ~2M rps aggregate `suggest()`. Sub-100 ms globally, all major languages, adversarial abuse defended, every ranking change evaluated before shipping to any user.
 
-**Simplest correct design — nine engineered moves.** Each is a Phase-3 concept made regional or hardened; each links to the §-number that owns the formal treatment.
+**Simplest correct design: nine engineered moves.** Each is a Phase-3 concept made regional or hardened; each links to the §-number that owns the formal treatment.
 
 | # | Move | Why | Section that owns it |
 | --- | --- | --- | --- |
@@ -328,7 +328,7 @@ flowchart TB
   CANARY -.-> SUG_AP
 ```
 
-**Why it works at this size.** Each region is a self-contained failure domain: an outage in AP does not drop trending in EU. Each ranking change lands via canary + shadow eval, so a bad build is caught before it reaches even 1% of a region's users. The core kernel — "walk a prefix, return a precomputed top-K in single-digit ms" — is unchanged from Phase 2; only the *count* of copies and the *sophistication* of the overlays around it have grown.
+**Why it works at this size.** Each region is a self-contained failure domain: an outage in AP does not drop trending in EU. Each ranking change lands via canary + shadow eval, so a bad build is caught before it reaches even 1% of a region's users. The core kernel, "walk a prefix, return a precomputed top-K in single-digit ms", is unchanged from Phase 2; only the *count* of copies and the *sophistication* of the overlays around it have grown.
 
 **The limit beyond Phase 4.** Cost. Replicating a 100M-term FST across four regions, N nodes per region, plus the memory for four overlays, eventually costs more than the "replicate everywhere" rule is worth. The next move would be prefix-range sharding within a region, for an entity vocabulary (Maps places, a product catalog) that crosses ~10 GB per shard. Reach for it only when the vocabulary forces it; §16.1 has the cost model and §9 explains why replication is the default.
 
@@ -358,7 +358,7 @@ Phase 4: multi-region replicated FST + regional overlays + adversarial defense
 Three properties held through every transition, and §7–§13 build on them:
 
 1. **Precompute the answer; overlay the freshness.** The FST is always yesterday's; the smart parts are always overlays. Rebuilds are batch; freshness is streaming.
-2. **Replicate the small artifact; personalize per-request.** The index is global-shared and cacheable. Personalization is a downstream stage that follows the edge cache, not upstream — otherwise the cache fragments per user and dies.
+2. **Replicate the small artifact; personalize per-request.** The index is global-shared and cacheable. Personalization is a downstream stage that follows the edge cache, not upstream; otherwise the cache fragments per user and dies.
 3. **Fail-open in a defined order.** Drop trending first, drop re-rank second, drop fuzzy third. A static global top-K is always better than an empty box. §13 codifies this per subsystem; §15 drills each drop.
 
 ---
@@ -377,10 +377,10 @@ QueryLogEvent { prefix, chosen_suggestion, ts, user }     // feeds tomorrow's bu
 Durable/authoritative vs derived:
 
 - **Source of truth:** the **query logs** (and any entity catalog). Everything else is derived from them.
-- **Derived, rebuildable:** the **SuggestIndex** (FST + top-K) — compiled from logs; can be rebuilt anytime. The **TrendingDelta** — a decayed view of the recent log stream.
+- **Derived, rebuildable:** the **SuggestIndex** (FST + top-K), compiled from logs; can be rebuilt anytime. The **TrendingDelta**, a decayed view of the recent log stream.
 - **Per-request, ephemeral:** the re-ranked, personalized result list.
 
-The discipline: the index is **disposable**. If a serving node's snapshot is corrupt, you re-pull the last good immutable version — you never repair it in place.
+The discipline: the index is **disposable**. If a serving node's snapshot is corrupt, you re-pull the last good immutable version; you never repair it in place.
 
 ---
 
@@ -396,7 +396,7 @@ The discipline: the index is **disposable**. If a serving node's snapshot is cor
 | Update trending | continuous | stream → Count-Min + decay | bounded memory (F11) |
 | Log keystroke/choice | per request | append to query logs | closes the data flywheel |
 
-The dominant pattern by far is **prefix lookup** — latency-critical, in-memory, edge-cached. Everything else exists to keep that lookup's answer relevant and fresh.
+The dominant pattern by far is **prefix lookup**: latency-critical, in-memory, edge-cached. Everything else exists to keep that lookup's answer relevant and fresh.
 
 ---
 
@@ -416,8 +416,8 @@ DERIVED (rebuildable, disposable)
 The suggestion index is a compiled, cached function of the query logs. This buys:
 
 1. **Recovery is "rebuild," not "repair."** A bad index version is fixed by republishing from logs or rolling back to the previous immutable snapshot.
-2. **The data flywheel.** Usage produces logs; logs produce a better index; a better index drives more usage. The system improves itself — *if* you log choices.
-3. **Free experimentation.** Ranking changes are a new build + A/B, not a storage migration — the same "ranking is a read-time/build-time overlay, not a storage change" property as read-heavy feeds.
+2. **The data flywheel.** Usage produces logs; logs produce a better index; a better index drives more usage. The system improves itself, but only *if* you log choices.
+3. **Free experimentation.** Ranking changes are a new build + A/B, not a storage migration, the same "ranking is a read-time/build-time overlay, not a storage change" property as read-heavy feeds.
 
 ---
 
@@ -425,16 +425,16 @@ The suggestion index is a compiled, cached function of the query logs. This buys
 
 ![The ~100 ms budget waterfall](assets/search-autocomplete-hld/01-latency-budget-waterfall.svg)
 
-> **Bridge from §3.5.** Phase 1's LIKE was fine because 50 rps hid the true budget. Phase 2 made it non-negotiable — this section is the formal accounting of the ~5 ms the server actually gets, and why "precompute + replicate + edge cache" is the only architecture that respects it.
+> **Bridge from §3.5.** Phase 1's LIKE was fine because 50 rps hid the true budget. Phase 2 made it non-negotiable: this section is the formal accounting of the ~5 ms the server actually gets, and why "precompute + replicate + edge cache" is the only architecture that respects it.
 
 Start the design from the budget, because it forces every later decision:
 
 | Stage | ~Time | Lever |
 | --- | --- | --- |
-| Client **debounce** | ~50 ms | wait out the next keystroke — *deliberate*, cuts QPS dramatically |
+| Client **debounce** | ~50 ms | wait out the next keystroke (*deliberate*), cuts QPS dramatically |
 | Network **RTT** (each way) | ~20 ms ×2 | edge POPs close to users |
 | **Edge cache** hot prefixes | ~0 on hit | short prefixes (`a`, `re`) are cached and shared |
-| **Server lookup** | **< ~10 ms** | precomputed top-K in RAM — *no* subtree scan |
+| **Server lookup** | **< ~10 ms** | precomputed top-K in RAM, *no* subtree scan |
 | Render | a few ms | client |
 
 The server gets single-digit milliseconds, so the answer must already exist. That is why §8 precomputes top-K per node, §9 keeps the index in RAM and replicated, and the "smart" parts (personalization, trending) are *small overlays* on a precomputed core, not full computations.
@@ -447,14 +447,14 @@ The server gets single-digit milliseconds, so the answer must already exist. Tha
 
 ![Trie/FST with precomputed top-K per prefix node](assets/search-autocomplete-hld/02-trie-fst-topk-node.svg)
 
-> **Bridge from §3.5.** This is the abstract form of Phase 2's kernel — top-K per prefix, mmap'd, replicated. Phase 3 stacked overlays on top of it without changing the payload; Phase 4 replicated it per region unchanged. If a single decision in this HLD is load-bearing, it is Option B (precomputed top-K), and this section is where you defend it against the interviewer's "why not just walk the subtree?" pushback.
+> **Bridge from §3.5.** This is the abstract form of Phase 2's kernel: top-K per prefix, mmap'd, replicated. Phase 3 stacked overlays on top of it without changing the payload; Phase 4 replicated it per region unchanged. If a single decision in this HLD is load-bearing, it is Option B (precomputed top-K), and this section is where you defend it against the interviewer's "why not just walk the subtree?" pushback.
 
 The data structure (engine details in F12, Beat 16):
 
 - **A path from the root spells a prefix.** Typing `red` walks three edges to the node representing all terms under `red`.
-- **Store the answer at the node (Option B).** Each prefix node holds its **precomputed top-K completions**, ranked by behavior. A lookup is "walk to the node, return its list" — O(prefix length), predictable, no subtree scan.
-- **Option A (walk + rank at query time)** is simpler but dies on hot prefixes (`a`, `re`) — too slow for the budget. **High-QPS systems pay the build cost (Option B)** to make reads predictable. (Same "precompute to make the tail predictable" instinct as Block-Max WAND in F12.)
-- **What ships is an FST, not a pointer trie.** A Finite State Transducer compresses millions of sorted terms into a compact automaton that fits in RAM — often *the same FST* as the term dictionary used for full-text search (F12, Beat 16). The interview tell is knowing a raw pointer-per-node trie is a teaching tool, not the production structure.
+- **Store the answer at the node (Option B).** Each prefix node holds its **precomputed top-K completions**, ranked by behavior. A lookup is "walk to the node, return its list": O(prefix length), predictable, no subtree scan.
+- **Option A (walk + rank at query time)** is simpler but dies on hot prefixes (`a`, `re`), too slow for the budget. **High-QPS systems pay the build cost (Option B)** to make reads predictable. (Same "precompute to make the tail predictable" instinct as Block-Max WAND in F12.)
+- **What ships is an FST, not a pointer trie.** A Finite State Transducer compresses millions of sorted terms into a compact automaton that fits in RAM, often *the same FST* as the term dictionary used for full-text search (F12, Beat 16). The interview tell is knowing a raw pointer-per-node trie is a teaching tool, not the production structure.
 - **Ranking lives at build time.** The top-K stored at each node is computed from query-log popularity (+ recency, CTR). "Ranked by behavior, not text" is the whole reason `reddit` precedes `redis`.
 
 **The memory↔update tradeoff:** Option B costs memory (top-K at every node) and build complexity (recompute on each rebuild). That's the price of a predictable few-ms read, and it's the right trade for a read-firehose.
@@ -483,7 +483,7 @@ Decisions that matter:
 
 - **Serving is read-only against an immutable snapshot.** No serving node ever mutates the index. Builds happen elsewhere; the result is shipped as a versioned artifact.
 - **Atomic swap.** A serving node loads `v42` fully, then flips a pointer from `v41`→`v42` in one step. A half-built index is **never** served. Roll back = flip the pointer back.
-- **Replicate, don't shard (usually).** A few-million-term FST is low-GB — replicate the whole thing on every serving node so any node answers any prefix with no scatter-gather. Shard by prefix-range only when a vertical (e.g., Maps) outgrows a node.
+- **Replicate, don't shard (usually).** A few-million-term FST is low-GB, so replicate the whole thing on every serving node so any node answers any prefix with no scatter-gather. Shard by prefix-range only when a vertical (e.g., Maps) outgrows a node.
 - **The flywheel closes here.** Logged keystrokes and chosen suggestions are the input to the next build, so the system learns what to suggest from what people actually pick.
 
 ---
@@ -492,14 +492,14 @@ Decisions that matter:
 
 ![Candidate generation then per-request re-rank](assets/search-autocomplete-hld/04-candidate-gen-rerank.svg)
 
-> **Bridge from §3.5.** Phase 3's "everyone-sees-the-same" break is what forces this section. The move — split into candidate-gen and re-rank, and *cache the global candidates* so personalization sits downstream of the edge cache — is what keeps the box both personal and fast. Phase 4 keeps the same two stages but makes the re-rank regional so EU users don't cross an ocean to score 200 candidates.
+> **Bridge from §3.5.** Phase 3's "everyone-sees-the-same" break is what forces this section. The move is to split into candidate-gen and re-rank, and to *cache the global candidates* so personalization sits downstream of the edge cache. That keeps the box both personal and fast. Phase 4 keeps the same two stages but makes the re-rank regional so EU users don't cross an ocean to score 200 candidates.
 
 You cannot precompute top-K for a billion users × every prefix, so the work splits into two stages (the same shape as recommendations, B16):
 
-1. **Candidate generation** — the FST returns a **global top-N** for the prefix (cheap, precomputed, shared). N is a few hundred.
-2. **Re-rank per request** — score those candidates with **user/context signals**: search history (a developer typing `ja` → `javascript`), location (in Jakarta → `jakarta`), session context, recency, and a small fast model. Return the personalized top-K.
+1. **Candidate generation.** The FST returns a **global top-N** for the prefix (cheap, precomputed, shared). N is a few hundred.
+2. **Re-rank per request.** Score those candidates with **user/context signals**: search history (a developer typing `ja` → `javascript`), location (in Jakarta → `jakarta`), session context, recency, and a small fast model. Return the personalized top-K.
 
-Why two stages: ranking the whole vocabulary per request is too slow; generating a small candidate set first (the FST's job) means you spend the precious ranking budget on only a few hundred items. **Personalization lives entirely in stage 2 — the index stays global and shared**, which is what keeps it cacheable and small.
+Why two stages: ranking the whole vocabulary per request is too slow; generating a small candidate set first (the FST's job) means you spend the precious ranking budget on only a few hundred items. **Personalization lives entirely in stage 2, and the index stays global and shared**, which is what keeps it cacheable and small.
 
 **Production gotchas to land:**
 
@@ -544,7 +544,7 @@ live query stream → streaming counter (Count-Min sketch / top-K, F11 — bound
                   → blend at query time: score = α·static_popularity + β·trending_now
 ```
 
-So `el` returns `elon, elephant, …` normally, but `election results, electoral college, …` on election night — within minutes, without rebuilding the whole index.
+So `el` returns `elon, elephant, …` normally, but `election results, electoral college, …` on election night, within minutes, without rebuilding the whole index.
 
 **Production gotchas to land:**
 
@@ -560,7 +560,7 @@ Recency raises relevance and opens an attack surface at the same time, because t
 
 ## 13. Consistency Model per Subsystem
 
-> **Bridge from §3.5.** This table is the formal statement of Phase 4's fail-open protocol — the ordered degradation drilled in Phase 3 (drop trending -> static; drop re-rank -> global; drop fuzzy -> exact) shows up here as the "failure response" column, per subsystem. Read the table as "for each smart layer, what invariant survives when it falls over?"
+> **Bridge from §3.5.** This table is the formal statement of Phase 4's fail-open protocol: the ordered degradation drilled in Phase 3 (drop trending -> static; drop re-rank -> global; drop fuzzy -> exact) shows up here as the "failure response" column, per subsystem. Read the table as "for each smart layer, what invariant survives when it falls over?"
 
 | Subsystem | What's stored | Consistency | Failure response |
 | --- | --- | --- | --- |
@@ -577,13 +577,13 @@ Autocomplete is a fail-open enhancement. Every "smart" layer (trending, personal
 
 ## 14. Migration Playbook (S1): Evolving Under Load Without Downtime
 
-1. **v0 — DB `LIKE 'prefix%'`.** Launch. A SQL prefix query with an index. Correct, simple, dies under QPS and can't rank by behavior. Fine at tiny scale.
-2. **v1 — In-memory trie/FST + precomputed top-K.** Build the suggestion index from logs; serve from RAM. The core unlock — reads become single-digit ms.
-3. **v2 — Build-and-swap pipeline + edge cache.** Move the build offline, ship immutable versioned snapshots, atomic-swap, and cache hot prefixes at the edge. Now you scale reads horizontally by replicating the snapshot.
-4. **v3 — Typo tolerance.** Add fuzzy lookup (distance-1, then deletion-neighborhood / n-gram fallback). Pure read-path addition.
-5. **v4 — Trending overlay.** Add the streaming decayed-counter blended at query time for minutes-fresh suggestions. Independent of the bulk build.
-6. **v5 — Personalization.** Add candidate-generation + per-request re-rank with user/context features. The index stays global; personalization is a read-time stage (cache the global candidates *before* personalizing).
-7. **v6 — Safety + multilingual.** Suppression lists / classifier on completions and trending; segmentation for CJK.
+1. **v0 (DB `LIKE 'prefix%'`).** Launch. A SQL prefix query with an index. Correct, simple, dies under QPS and can't rank by behavior. Fine at tiny scale.
+2. **v1 (in-memory trie/FST + precomputed top-K).** Build the suggestion index from logs; serve from RAM. The core unlock: reads become single-digit ms.
+3. **v2 (build-and-swap pipeline + edge cache).** Move the build offline, ship immutable versioned snapshots, atomic-swap, and cache hot prefixes at the edge. Now you scale reads horizontally by replicating the snapshot.
+4. **v3 (typo tolerance).** Add fuzzy lookup (distance-1, then deletion-neighborhood / n-gram fallback). Pure read-path addition.
+5. **v4 (trending overlay).** Add the streaming decayed-counter blended at query time for minutes-fresh suggestions. Independent of the bulk build.
+6. **v5 (personalization).** Add candidate-generation + per-request re-rank with user/context features. The index stays global; personalization is a read-time stage (cache the global candidates *before* personalizing).
+7. **v6 (safety + multilingual).** Suppression lists / classifier on completions and trending; segmentation for CJK.
 
 The index is a disposable, immutable artifact derived from logs. Every change is a new build or a new read-time overlay, never a migration of authoritative state. You can A/B and roll back instantly.
 
@@ -594,17 +594,17 @@ The index is a disposable, immutable artifact derived from logs. Every change is
 ### 15.1 Bad index build published
 
 - **Detection:** post-build validation (size, sample queries, eval metrics) before publish; canary serving nodes.
-- **Response:** the snapshot is **immutable and versioned** — roll back the pointer to the previous good version. A half-built index is never swapped in. No user-visible corruption.
+- **Response:** the snapshot is **immutable and versioned**, so roll back the pointer to the previous good version. A half-built index is never swapped in. No user-visible corruption.
 
 ### 15.2 Hot-prefix overload
 
-- **Cause:** `a`, `re`, `new` — short prefixes hit by everyone.
+- **Cause:** `a`, `re`, `new`, the short prefixes hit by everyone.
 - **Response:** these are **edge-cached and shared** (one cached answer serves millions); the precomputed top-K means even a cache miss is a cheap node read. Debounce thins the QPS further.
 
 ### 15.3 Trending pipeline lag or manipulation
 
 - **Detection:** overlay staleness alarm; anomaly detection on climb rate.
-- **Response:** **fail-open** — drop the trending overlay and serve static ranks (slightly stale, still useful). For manipulation: spam-filter the counter, rate-limit how fast a term can climb, safety-gate top slots.
+- **Response:** **fail-open**. Drop the trending overlay and serve static ranks (slightly stale, still useful). For manipulation: spam-filter the counter, rate-limit how fast a term can climb, safety-gate top slots.
 
 ### 15.4 Personalization/model slow or down
 
@@ -627,7 +627,7 @@ The index is a disposable, immutable artifact derived from logs. Every change is
 
 | Axis | Driver | Where the money goes |
 | --- | --- | --- |
-| **Serving RAM** | index size × replicas | the FST is replicated on every node — RAM × fleet is the main cost |
+| **Serving RAM** | index size × replicas | the FST is replicated on every node; RAM × fleet is the main cost |
 | **Read CPU** | QPS × per-lookup work | kept tiny by precomputed top-K + edge cache; debounce cuts QPS |
 | **Build pipeline** | log volume × rebuild cadence | TBs of logs aggregated hourly/daily; offline, batchable |
 | **Trending** | stream volume | bounded by sketches (F11), not per-term rows |
@@ -658,12 +658,12 @@ Repeating the cuts: no full-text results ranking (that's the search-results syst
 
 1. **The latency budget designs the system.** ~5 ms server time ⇒ precomputed, in-RAM, replicated. Everything follows.
 2. **Precompute top-K per prefix node (Option B).** Never rank a subtree at query time; hot prefixes make that fatal.
-3. **What ships is an FST, not a pointer trie** — and often the *same* FST as the term dictionary.
+3. **What ships is an FST, not a pointer trie**, and often the *same* FST as the term dictionary.
 4. **Build offline, serve read-only, swap atomically.** Immutable versioned snapshots; roll back by pointer flip.
-5. **Replicate, don't shard** — the suggestion vocabulary is small (low-GB); replication kills tail latency.
-6. **Autocomplete is not a trie** — ranking, typos, personalization, trending, safety are added layers (F12, Beat 16).
+5. **Replicate, don't shard**: the suggestion vocabulary is small (low-GB); replication kills tail latency.
+6. **Autocomplete is not a trie**: ranking, typos, personalization, trending, safety are added layers (F12, Beat 16).
 7. **Personalization = candidate generation + per-request re-rank** (the B16 shape); keep the index global, personalize after the cache.
-8. **Trending = a decayed streaming counter blended at query time** — minutes-fresh overlay on an hours-stale index.
+8. **Trending = a decayed streaming counter blended at query time**, a minutes-fresh overlay on an hours-stale index.
 9. **Fail open.** Drop trending → static; drop personalization → global; drop fuzzy → exact. The box always helps.
 10. **The data flywheel:** log choices → better index → more usage. If you don't log, you don't learn.
 
@@ -671,13 +671,13 @@ Repeating the cuts: no full-text results ranking (that's the search-results syst
 
 ## 18. Canonical Prompts
 
-- **Design typeahead / search autocomplete** (the classic) — FST + precomputed top-K, ~100 ms budget, build-and-swap. (§7–9.)
-- **Design typeahead with personalization and typo tolerance** (the modern version) — add candidate-gen + re-rank, fuzzy lookup, trending. (§10–12.)
-- **Design Google search-box suggestions** — all of the above at planet scale, with safety and multilingual.
-- **Design Twitter / Twitter-search autocomplete** — query + entity (users, hashtags) suggestions; heavy trending weight (what's happening *now*).
-- **Design an e-commerce / app search typeahead** — entity suggestions from a catalog, with availability/locale filters and product ranking.
+- **Design typeahead / search autocomplete** (the classic): FST + precomputed top-K, ~100 ms budget, build-and-swap. (§7–9.)
+- **Design typeahead with personalization and typo tolerance** (the modern version): add candidate-gen + re-rank, fuzzy lookup, trending. (§10–12.)
+- **Design Google search-box suggestions**: all of the above at planet scale, with safety and multilingual.
+- **Design Twitter / Twitter-search autocomplete**: query + entity (users, hashtags) suggestions; heavy trending weight (what's happening *now*).
+- **Design an e-commerce / app search typeahead**: entity suggestions from a catalog, with availability/locale filters and product ranking.
 
-All are the same bucket. The differences are knobs: **payload** (query strings vs entities with attributes), **personalization depth**, **typo aggressiveness**, **freshness/trending weight**, and **safety bar**. The core — precomputed top-K FST, served from RAM, built offline and swapped — is identical.
+All are the same bucket. The differences are knobs: **payload** (query strings vs entities with attributes), **personalization depth**, **typo aggressiveness**, **freshness/trending weight**, and **safety bar**. The core is identical: a precomputed top-K FST, served from RAM, built offline and swapped.
 
 ---
 
@@ -694,15 +694,15 @@ All are the same bucket. The differences are knobs: **payload** (query strings v
 - Personalization breaks your edge cache. How do you keep both?
 - An offensive term starts trending from bot traffic. Trace every defense in your design.
 - For CJK languages with no spaces, what changes about "prefix"?
-- 10× QPS: what breaks first — serving RAM, read CPU, or the build pipeline? Defend it.
+- At 10× QPS, what breaks first: serving RAM, read CPU, or the build pipeline? Defend it.
 
 ---
 
 ## 20. References And Further Reading
 
-- **F12 in this repo — the engine**: [Inverted Index & Trie](../09-specialized-structures/03-inverted-index.md), Beat 16 (trie/FST, precomputed top-K, ranking by behavior, "what a trie doesn't solve") and the [DSA trie note](../../dsa/trie-staff-interview-prep-go.md). This note is the *system* around them.
+- **F12 in this repo, the engine**: [Inverted Index & Trie](../09-specialized-structures/03-inverted-index.md), Beat 16 (trie/FST, precomputed top-K, ranking by behavior, "what a trie doesn't solve") and the [DSA trie note](../../dsa/trie-staff-interview-prep-go.md). This note is the *system* around them.
 - Finite State Transducers for autocomplete: Lucene's FST / the "Index 1,600,000,000 Keys with Automata and Rust" (BurntSushi) write-up.
-- SymSpell (Wolf Garbe) — deletion-neighborhood spelling correction; and Levenshtein automata (Schulz & Mihov) for FST fuzzy matching.
-- Count-Min sketch (Cormode & Muthukrishnan) — bounded-memory streaming frequency, for trending (F11).
+- SymSpell (Wolf Garbe): deletion-neighborhood spelling correction; and Levenshtein automata (Schulz & Mihov) for FST fuzzy matching.
+- Count-Min sketch (Cormode & Muthukrishnan): bounded-memory streaming frequency, for trending (F11).
 - Engineering blogs: Twitter typeahead, Etsy / e-commerce search suggestions, Elasticsearch "search-as-you-type" / completion suggester.
 - Foundations in this repo: [F8 caching](../07-read-path/01-caching-and-read-scaling.md) (edge cache, hot keys), [F11 sketches](../09-specialized-structures/00-overview.md) (Count-Min for trending), [read-heavy-feeds-hld](02-read-heavy-feeds.md) ("ranking is a read-time overlay" parallel).

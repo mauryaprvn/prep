@@ -257,3 +257,5 @@ to the corpus, not yet a rule. The owner promotes one by writing it into
 | depends on the | 4 | 2 | 2026-11-04 |
 | the number of | 4 | 2 | 2026-11-04 |
 | of a larger | 3 | 1 | 2026-11-04 |
+| interviewer tests whether you can | 5 | 0 | 2026-11-08 |
+| every step is safe because | 4 | 0 | 2026-11-08 |

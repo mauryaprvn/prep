@@ -6,16 +6,16 @@ The interviewer tests whether you can **separate a tiny, strongly-consistent ind
 
 A staff answer threads four claims through the whole hour:
 
-> 1. **Two planes.** A small **index/metadata plane** maps `key → version → manifest → shard placement`. It is the *source of truth for what exists and where*, and it is strongly consistent. A massive **data plane** holds the bytes as immutable, erasure-coded shards. The planes meet only through a **manifest** — a list of shard locations. The index is kilobytes per object; the data plane is exabytes.
+> 1. **Two planes.** A small **index/metadata plane** maps `key → version → manifest → shard placement`. It is the *source of truth for what exists and where*, and it is strongly consistent. A massive **data plane** holds the bytes as immutable, erasure-coded shards. The planes meet only through a **manifest**, a list of shard locations. The index is kilobytes per object; the data plane is exabytes.
 > 2. **Durability is engineered, not assumed.** 11 nines = **erasure coding across independent failure domains × independence × repair speed (MTTR) + continuous scrubbing.** You can derive the nines from drive AFR, the EC parameters, and how fast you reconstruct. "We keep three copies" fixes a redundancy level without saying what durability it produces.
-> 3. **Objects are immutable; PUT is write-new-then-commit.** A write lays down new immutable shards, *then* performs **one atomic index commit** that flips the object's current version. Readers see the old version or the new one — never a torn write. This buys read-after-write consistency, trivial caching, and safe background data movement (re-encode, re-tier, repair) without ever mutating live bytes.
-> 4. **The keyspace is flat, and it is the unit of scale.** A bucket is a flat namespace; "folders" are an illusion over `/`-delimited key **prefixes**. `LIST` is a range scan over a sorted index. Writes scale with **key entropy**, not hardware — sequential keys melt one partition while the fleet idles.
+> 3. **Objects are immutable; PUT is write-new-then-commit.** A write lays down new immutable shards, *then* performs **one atomic index commit** that flips the object's current version. Readers see the old version or the new one, never a torn write. This buys read-after-write consistency, trivial caching, and safe background data movement (re-encode, re-tier, repair) without ever mutating live bytes.
+> 4. **The keyspace is flat, and it is the unit of scale.** A bucket is a flat namespace; "folders" are an illusion over `/`-delimited key **prefixes**. `LIST` is a range scan over a sorted index. Writes scale with **key entropy**, not hardware: sequential keys melt one partition while the fleet idles.
 
 Every choice below follows from those four claims, including the less familiar parts: degraded reads, anti-entropy and lifecycle.
 
 **Recognition signal (Beat 3):** you are in this bucket whenever the payload is *opaque immutable blobs* addressed by a key, the headline requirement is **extreme durability at low $/GB**, and the right answer is "strongly-consistent index over an erasure-coded, self-healing data plane." If the prompt is about *streaming media to viewers*, that is the media bucket (B4) sitting **on top of** this one. If it is about *file sync with conflict resolution*, that is B9. This note is the storage substrate both of them assume.
 
-> **Foundations this leans on:** [Storage families](../04-storage/01-storage-families.md) (F3 — object vs block vs file), [Database storage engines](../04-storage/02-database-storage-engines.md) (F5 — the LSM/B-tree under the index), [Partitioning & sharding](../05-scaling-data/02-partitioning-and-sharding.md) (F6 — range-partitioning the keyspace), [Distributed transactions](../06-consistency/03-distributed-transactions.md) and [transaction isolation/MVCC](../06-consistency/01-transaction-isolation-and-mvcc.md) (F7 — the atomic commit + versioning), [Consensus, leases, fencing](../index.md) (F16 — replicating the index, fencing GC), [Bloom filters](../09-specialized-structures/01-bloom-filters.md) (F11 — existence checks), and Merkle trees (F15 — anti-entropy between replicas). Pre-signed URLs reuse [F4](../02-identity-and-access/07-presigned-urls.md).
+> **Foundations this leans on:** [Storage families](../04-storage/01-storage-families.md) (F3: object vs block vs file), [Database storage engines](../04-storage/02-database-storage-engines.md) (F5: the LSM/B-tree under the index), [Partitioning & sharding](../05-scaling-data/02-partitioning-and-sharding.md) (F6: range-partitioning the keyspace), [Distributed transactions](../06-consistency/03-distributed-transactions.md) and [transaction isolation/MVCC](../06-consistency/01-transaction-isolation-and-mvcc.md) (F7: the atomic commit + versioning), [Consensus, leases, fencing](../index.md) (F16: replicating the index, fencing GC), [Bloom filters](../09-specialized-structures/01-bloom-filters.md) (F11: existence checks), and Merkle trees (F15: anti-entropy between replicas). Pre-signed URLs reuse [F4](../02-identity-and-access/07-presigned-urls.md).
 
 ---
 
@@ -66,7 +66,7 @@ If you commit to "files in directories with three copies," the interviewer hands
 ### Non-Functional
 
 - **Durability:** **11 nines** (99.999999999%) for the standard class. Losing an acked object is a company-defining incident.
-- **Availability:** ~4 nines for reads/writes; **reads must survive a single-AZ loss**. Durability ≠ availability — design both, separately.
+- **Availability:** ~4 nines for reads/writes; **reads must survive a single-AZ loss**. Durability ≠ availability. Design both, separately.
 - **Consistency:** **read-after-write** for new objects, and **strong** read-after-overwrite and read-after-delete (no stale or phantom reads). `LIST` reflects committed writes.
 - **Latency:** small-object GET P50 tens of ms; first-byte latency dominated by index lookup + one shard fetch. Throughput-oriented for large objects (saturate the client's link).
 - **Scale:** **trillions of objects**, **exabytes** of data, millions of requests/sec, single-key objects from bytes to terabytes.
@@ -75,7 +75,7 @@ If you commit to "files in directories with three copies," the interviewer hands
 
 ### Explicit Non-Goals (S4: What Not To Build)
 
-- **A filesystem.** No `rename`, no in-place append, no POSIX semantics, no atomic directory ops. (That's a different invariant — a distributed file system, GFS/HDFS-style. We expose a *key→blob* API.)
+- **A filesystem.** No `rename`, no in-place append, no POSIX semantics, no atomic directory ops. (That's a different invariant: a distributed file system, GFS/HDFS-style. We expose a *key→blob* API.)
 - **A CDN.** We are the **origin**; edge caching for read-hot public objects is B4/F8 layered on top.
 - **Block storage.** No mountable volumes with random in-place writes (that's EBS-style).
 - **Strong cross-region consistency.** Cross-region replication is **async**; we design single-region strong consistency + async geo-replication, and say so.
@@ -90,15 +90,15 @@ Ask three or four, then commit. These materially change the design:
 
 | Question | Why it changes the design |
 | --- | --- |
-| **Durability target — 11 nines, or "good enough"?** | Sets EC parameters, number of failure domains, replication factor of the index, scrub cadence, and how much repair headroom you provision. |
-| **Object size distribution — many tiny, few huge, or both?** | Tiny objects make the **index cardinality** and per-object overhead the bottleneck (pack small objects); huge objects make **EC + multipart + streaming** the bottleneck. The mix decides where you spend. |
+| **Durability target: 11 nines, or "good enough"?** | Sets EC parameters, number of failure domains, replication factor of the index, scrub cadence, and how much repair headroom you provision. |
+| **Object size distribution: many tiny, few huge, or both?** | Tiny objects make the **index cardinality** and per-object overhead the bottleneck (pack small objects); huge objects make **EC + multipart + streaming** the bottleneck. The mix decides where you spend. |
 | **Read/write ratio + hotness?** | Read-hot public objects justify a cache/CDN tier and replication for hot keys; write-heavy ingest stresses the index commit path and hot-prefix handling. |
-| **Consistency — is strong read-after-overwrite required?** | If eventual is acceptable you can decouple the index; modern expectation (post-2020 S3) is **strong**, which forces the commit-in-index design. |
+| **Consistency: is strong read-after-overwrite required?** | If eventual is acceptable you can decouple the index; modern expectation (post-2020 S3) is **strong**, which forces the commit-in-index design. |
 | **Single region or global?** | Global forces async cross-region replication, region-failover routing, and a conversation about RPO/RTO. We assume single-region strong + async geo. |
-| **Compliance — WORM / retention / legal hold?** | Object Lock changes delete semantics (immutable for a retention window) and makes the control plane the audited surface. |
+| **Compliance: WORM / retention / legal hold?** | Object Lock changes delete semantics (immutable for a retention window) and makes the control plane the audited surface. |
 | **Multi-tenant isolation + QoS?** | Noisy-neighbor control: per-tenant rate limits, per-bucket partitioning, and fair-share on the storage fleet. |
 
-For the rest of this note I assume **a single-region, strongly-consistent object store with 11-nines durability, a mixed object-size workload, versioning on, and async cross-region replication available** — i.e. "Design S3" — and call out where OCI/GCS/Azure differ only when the *shape* changes.
+For the rest of this note I assume **a single-region, strongly-consistent object store with 11-nines durability, a mixed object-size workload, versioning on, and async cross-region replication available**, which is "Design S3", and call out where OCI/GCS/Azure differ only when the *shape* changes.
 
 ---
 
@@ -129,7 +129,7 @@ Two headline insights, repeated all hour:
 1. **There are two scaling problems, not one.** The **bytes** are a *durability + $/GB* problem (solved by erasure coding + tiering). The **object count** is a *metadata cardinality* problem (solved by a range-partitioned index database). Junior answers see only the bytes. A trillion 4 KB objects can be a harder problem than an exabyte of 4 GB objects.
 2. **Erasure coding is the dominant cost lever.** Going from 3× replication to EC(10,4) roughly halves the storage bill at constant-or-better durability. At exabyte scale that is the single biggest number in the design. Everything else (index, front-end fleet) is rounding error against raw storage + the repair/egress traffic.
 
-If a candidate keeps three full copies of an exabyte "for durability," push back — that is the senior-vs-staff line on cost.
+If a candidate keeps three full copies of an exabyte "for durability," push back: that is the senior-vs-staff line on cost.
 
 ---
 
@@ -137,14 +137,14 @@ If a candidate keeps three full copies of an exabyte "for durability," push back
 
 **Pixie**, a photo-sharing service, grows from a Friday-night launch to an exabyte fleet across four scales. Every staff-level construct in §4–§14 first appears here as the fix for a specific failure.
 
-> **Why Pixie?** Same running example as [distributed-rate-limiter-hld.md](01-distributed-rate-limiter.md). Photos are the canonical object-storage workload — immutable opaque blobs, addressed by a `bucket/key`, mostly written once and read many times, with a long tail of cold data. If you can defend Pixie's storage backend at 100B photos, you can defend Amazon S3.
+> **Why Pixie?** Same running example as [distributed-rate-limiter-hld.md](01-distributed-rate-limiter.md). Photos are the canonical object-storage workload: immutable opaque blobs, addressed by a `bucket/key`, mostly written once and read many times, with a long tail of cold data. If you can defend Pixie's storage backend at 100B photos, you can defend Amazon S3.
 
 | Phase | Scale | Photos | RPS | New Problem | New Move |
 | --- | --- | --- | --- | --- | --- |
-| **1 — Garage MVP** | 1K users | 10K | ~10 | "store and retrieve a photo" | one server, disk + SQLite |
-| **2 — First Outage** | 100K users | 10M | ~500 | disk dies, photos lost | replicate bytes, split metadata |
-| **3 — Black Friday** | 10M users | 1B | ~20K | timestamp keys melt one server; app tier saturates on byte transfer | range-sharded index, erasure coding, presigned URLs, multipart |
-| **4 — Global Scale** | 1B users | 100B | ~1M | 11-nines SLO, region loss, exabyte cost, accidental deletes | declustered repair, fenced GC, lifecycle/tiering, async cross-region, Object Lock |
+| **1: Garage MVP** | 1K users | 10K | ~10 | "store and retrieve a photo" | one server, disk + SQLite |
+| **2: First Outage** | 100K users | 10M | ~500 | disk dies, photos lost | replicate bytes, split metadata |
+| **3: Black Friday** | 10M users | 1B | ~20K | timestamp keys melt one server; app tier saturates on byte transfer | range-sharded index, erasure coding, presigned URLs, multipart |
+| **4: Global Scale** | 1B users | 100B | ~1M | 11-nines SLO, region loss, exabyte cost, accidental deletes | declustered repair, fenced GC, lifecycle/tiering, async cross-region, Object Lock |
 
 ### Phase 1: Garage MVP (1K users, 10K photos)
 
@@ -162,7 +162,7 @@ flowchart LR
     App -->|"read bytes"| Disk
 ```
 
-**Why this is fine for now.** 10K photos × 2 MB ≈ 20 GB — fits on one disk. ~10 RPS fits one CPU. SQLite gives us transactional metadata for free. Read-after-write is trivial because there is one server.
+**Why this is fine for now.** 10K photos × 2 MB ≈ 20 GB, which fits on one disk. ~10 RPS fits one CPU. SQLite gives us transactional metadata for free. Read-after-write is trivial because there is one server.
 
 **The failures.** A power supply fails. The disk is the photos, the SQLite file is the index of the photos, and both die together: *every customer's irreplaceable wedding photo is gone*. Even before the disk dies, we have nowhere to grow: one disk caps both bytes and IOPS.
 
@@ -174,8 +174,8 @@ Every object store keeps the structure Phase 1 already has: bytes on a disk, and
 
 **New moves.**
 
-1. **Two physical roles, not one.** Promote SQLite to a managed Postgres cluster (RF=3 with a synchronous replica). The metadata is small (~10 GB even at 10M photos × 1 KB/row) — it fits one beefy primary. Now the *truth about which photos exist* survives a node loss.
-2. **Three full copies of every byte.** A storage fleet of three nodes per AZ; PUT writes the photo to *all three* before acking. Reads pick any one. This is plain replication — wasteful, but correct and obvious.
+1. **Two physical roles, not one.** Promote SQLite to a managed Postgres cluster (RF=3 with a synchronous replica). The metadata is small (~10 GB even at 10M photos × 1 KB/row), so it fits one beefy primary. Now the *truth about which photos exist* survives a node loss.
+2. **Three full copies of every byte.** A storage fleet of three nodes per AZ; PUT writes the photo to *all three* before acking. Reads pick any one. This is plain replication: wasteful, but correct and obvious.
 3. **Stateless front-end.** The app tier becomes a thin coordinator: authenticate, fan out the byte writes, commit the metadata row.
 
 ```mermaid
@@ -189,15 +189,15 @@ flowchart TB
     PG2 -.->|"async"| PG3[("Postgres standby")]
 ```
 
-**The atomic-commit ordering already appears.** A junior design writes the metadata row *first* — but then a crash between INSERT and the byte writes leaves a row that points at nothing (a "dangling pointer"). The staff move, even at this scale, is: **write all three byte copies first, then commit the row.** If we crash before the commit, the bytes are orphaned (cheap to GC later) but no reader ever sees a torn photo. This is the seed of **commit-last** that §8 makes rigorous.
+**The atomic-commit ordering already appears.** A junior design writes the metadata row *first*, but then a crash between INSERT and the byte writes leaves a row that points at nothing (a "dangling pointer"). The staff move, even at this scale, is: **write all three byte copies first, then commit the row.** If we crash before the commit, the bytes are orphaned (cheap to GC later) but no reader ever sees a torn photo. This is the seed of **commit-last** that §8 makes rigorous.
 
-**Why this works for 10M photos.** Storage is 10 TB × 3 = 30 TB — boring. Postgres holds 10M rows easily. P50 GET = one Postgres lookup + one disk read.
+**Why this works for 10M photos.** Storage is 10 TB × 3 = 30 TB, which is boring. Postgres holds 10M rows easily. P50 GET = one Postgres lookup + one disk read.
 
 **The failures.** Three things, in order of urgency:
 
 1. **3× cost.** At 10 TB we shrug at the storage bill. At a petabyte we will not. Replication is durability paid in raw bytes.
 2. **One Postgres primary caps writes.** 500 RPS is fine; 20K RPS at Black Friday will saturate the WAL.
-3. **Sequential keys melt one node.** Pixie's mobile client names photos `2026-06-27T18:00:01-<uuid>.jpg` — timestamps first. Postgres routing happens to be range-aware, and *every PUT this minute targets one B-tree leaf, then one rangeshard.* The fleet idles while one node burns.
+3. **Sequential keys melt one node.** Pixie's mobile client names photos `2026-06-27T18:00:01-<uuid>.jpg`, with the timestamp first. Postgres routing happens to be range-aware, and *every PUT this minute targets one B-tree leaf, then one rangeshard.* The fleet idles while one node burns.
 
 Three copies are cheap durability while the whole corpus is tens of terabytes, and the split between the metadata row and the byte copies survives to the end. The copies and the single index do not. Phase 3 range-partitions the index, gives the key a high-entropy prefix, and replaces three-copy replication with erasure coding.
 
@@ -205,13 +205,13 @@ Three copies are cheap durability while the whole corpus is tens of terabytes, a
 
 **The requirement.** Sustain 20K writes/s and 200K reads/s. Cut the storage bill in half without losing durability. Stop melting on monotonic keys. Stop sending every photo's bytes through our app tier.
 
-**New moves — four of them, each pointed at one symptom of Phase 2.**
+**Four new moves, each pointed at one symptom of Phase 2.**
 
 | Symptom | Move | Section that proves it |
 | --- | --- | --- |
 | Postgres primary at write ceiling | **Range-partition the index** into N Raft groups (key → version → manifest); each group is an LSM under the hood; auto-split hot ranges online | §6, §7 |
 | Timestamp keys all hit the tail shard | **High-entropy key prefix** (reverse-uuid or hash-prefix); the platform also auto-splits hot ranges as a safety net | §7.3 |
-| 3× replication cost on 1 PB | **Erasure coding** EC(10,4) — 14 shards per chunk, any 10 reconstruct; 1.4× overhead instead of 3× (~2.1× cheaper at constant durability) | §9.1 |
+| 3× replication cost on 1 PB | **Erasure coding** EC(10,4): 14 shards per chunk, any 10 reconstruct; 1.4× overhead instead of 3× (~2.1× cheaper at constant durability) | §9.1 |
 | 4 KB Bloom-style "does this exist?" probes flood the index | **Per-shard Bloom filter** out front; "definitely absent / maybe present" | §7.5 |
 | App tier saturates streaming 50 MB photos | **Presigned URLs**: front-end signs a time-boxed URL; client PUT/GETs the bytes *directly* to a storage node | §4.1 |
 | One 5 GB upload over a flaky LTE link | **Multipart upload**: split into parts, each part durable on arrival, `CompleteMultipartUpload` is the atomic publish | §4.1, §8 |
@@ -247,13 +247,13 @@ flowchart TB
 4. Front-end stitches the part manifests into one object manifest, writes a `PENDING` row, then **atomically flips `current_version`** in the index shard owning the key range.
 5. 200 OK + ETag + version-id returns. Read-after-write begins at the instant of step 4.
 
-**Why this holds at 1B photos.** The index is now ~1 TB of metadata spread over (say) 64 range shards — each one ~16 GB on an LSM, comfortable for Raft replication. Storage is 1 PB raw × 1.4 = 1.4 PB after EC instead of 3 PB — a seven-figure saving even at 2026 disk prices. The app tier stops being the bottleneck because *the bytes never touch it*.
+**Why this holds at 1B photos.** The index is now ~1 TB of metadata spread over (say) 64 range shards, each one ~16 GB on an LSM, comfortable for Raft replication. Storage is 1 PB raw × 1.4 = 1.4 PB after EC instead of 3 PB, a seven-figure saving even at 2026 disk prices. The app tier stops being the bottleneck because *the bytes never touch it*.
 
 **The failures.** EC's math gives us many nines *on paper*. The two unwritten assumptions behind that math have not been engineered yet:
 
 1. **Independent failure domains.** If we placed 14 shards on 14 nodes in *one rack*, a rack PDU failure correlates them and the durability number is fiction.
 2. **Repair speed.** A node dying starts a *race*: we must reconstruct its shards before enough peers die to fall below `k`. With one repair worker streaming to one replacement disk, MTTR is hours and the nines collapse.
-3. **The control plane.** A bad lifecycle rule, a buggy delete client, or a GC race can erase petabytes the disks would have preserved forever. In practice this is the dominant failure mode — and we have not designed for it.
+3. **The control plane.** A bad lifecycle rule, a buggy delete client, or a GC race can erase petabytes the disks would have preserved forever. In practice this is the dominant failure mode, and we have not designed for it.
 4. **Region loss.** A whole AZ goes dark and reads degrade; a whole region goes dark and Pixie is offline globally.
 
 Sharding raised the write ceiling, erasure coding lowered the cost floor, and presigned URLs took the bytes off the application tier. The eleven-nines figure still rests on independent failure domains and fast repair, and Phase 3 built neither. Phase 4 builds both, adds continuous scrubbing, puts a fence around the delete path, and spreads shards so an AZ loss degrades reads instead of ending them.
@@ -262,7 +262,7 @@ Sharding raised the write ceiling, erasure coding lowered the cost floor, and pr
 
 **The requirement.** 11 nines of durability. Survive an AZ loss with no data loss and minimal availability impact. Survive a region loss with bounded RPO. Cut storage cost on the cold 80% of photos. Survive operator error and bad lifecycle rules. And do it without ever taking the system offline.
 
-**New moves — each engineered against a Phase 3 break.**
+**New moves, each engineered against a Phase 3 break.**
 
 | Break | Engineered Response | Section |
 | --- | --- | --- |
@@ -307,13 +307,13 @@ flowchart TB
 **Deriving the 11 nines.** With EC(10,4) and three AZs of independent power/network:
 
 - Tolerate any 4 simultaneous shard losses.
-- Independent domains mean failures don't correlate — losing rack A doesn't make rack B more likely to die.
+- Independent domains mean failures don't correlate: losing rack A doesn't make rack B more likely to die.
 - Declustered repair restores redundancy in *minutes*, not hours; the "race against repair" window stays small.
 - Continuous scrubbing catches bit rot before it stacks on top of a real failure.
 
-`P(lose an object in a year) ≈ P(>4 of 14 shards die inside ONE repair window, in INDEPENDENT domains)`. With AFR ~2% and minutes-scale MTTR, that probability lands around **10^-11** — i.e., **11 nines**. The number is the engineering, not a slogan.
+`P(lose an object in a year) ≈ P(>4 of 14 shards die inside ONE repair window, in INDEPENDENT domains)`. With AFR ~2% and minutes-scale MTTR, that probability lands around **10^-11**, which is **11 nines**. The number is the engineering, not a slogan.
 
-**The two nuances staff candidates name.** First, **durability is not availability**: an AZ loss may force degraded reads (more cross-AZ fan-out, higher P99) without ever losing a byte. Design both, separately. Second, **strong consistency is bounded to one place** — the index commit at step 4 of the PUT — and *every* derived view (Bloom, read cache, cross-region replica, metering) heals from it. Modern S3 (post-2020) made overwrite and LIST strongly consistent precisely by funneling everything through that one commit; the "eventually consistent" caveat is gone.
+**The two nuances staff candidates name.** First, **durability is not availability**: an AZ loss may force degraded reads (more cross-AZ fan-out, higher P99) without ever losing a byte. Design both, separately. Second, **strong consistency is bounded to one place**, the index commit at step 4 of the PUT. *Every* derived view (Bloom, read cache, cross-region replica, metering) heals from it. Modern S3 (post-2020) made overwrite and LIST strongly consistent precisely by funneling everything through that one commit; the "eventually consistent" caveat is gone.
 
 Eleven nines came from independent failure domains, a repair window measured in minutes, continuous scrubbing, and a control plane that cannot erase what the disks preserved. None of it came from a larger shard count or a wider EC scheme. §9–§14 take them one at a time.
 
@@ -380,7 +380,7 @@ PUT    /{bucket}                            # create bucket (+ policy, versionin
 #  client PUT/GET directly, so the bytes skip your front door entirely.
 ```
 
-Two API decisions carry the design: (1) **`CompleteMultipartUpload` is the publish trigger** — parts are durable as they arrive, but the object becomes visible only at the final atomic commit; (2) **pre-signed URLs push the byte transfer to the client↔storage edge**, the object-store mirror of "keep bytes off your services."
+Two API decisions carry the design: (1) **`CompleteMultipartUpload` is the publish trigger**, since parts are durable as they arrive but the object becomes visible only at the final atomic commit; (2) **pre-signed URLs push the byte transfer to the client↔storage edge**, the object-store mirror of "keep bytes off your services."
 
 > **Same shape across clouds.** S3 *bucket/key/version/multipart/pre-signed URL* ≅ OCI *namespace+bucket/object/pre-authenticated request* ≅ GCS *bucket/object/resumable upload/signed URL* ≅ Azure *container/blob/block-blob/SAS*. The vocabulary differs; the **two-plane, EC, immutable-commit, flat-keyspace** invariant is identical. Design the invariant, then map the nouns.
 
@@ -407,7 +407,7 @@ The two patterns that dominate capacity planning are **GET small object** (index
 
 ## 6. Two Planes: Index (Source Of Truth) vs Data (Immutable Bytes)
 
-> **From the walkthrough:** Phase 2 already separated the metadata row from the byte copies. This section is what that separation *is*, made rigorous — the index is the only thing that needs to be strongly consistent; the data plane only needs to be durable and immutable. Every Phase 3 and Phase 4 move (sharded index, EC, repair, GC) lives on one side of this line.
+> **From the walkthrough:** Phase 2 already separated the metadata row from the byte copies. This section is what that separation *is*, made rigorous: the index is the only thing that needs to be strongly consistent; the data plane only needs to be durable and immutable. Every Phase 3 and Phase 4 move (sharded index, EC, repair, GC) lives on one side of this line.
 
 This is the spine. A thin, strongly-consistent index over a vast, immutable, self-healing data plane.
 
@@ -430,7 +430,7 @@ DERIVED VIEWS (rebuildable; may be evicted, rebuilt, or re-derived)
 The index says what is true, the shards hold the bytes, and everything else is a performance copy. This buys three things:
 
 1. **Repair is local and never touches the truth.** A dead shard is reconstructed from its EC peers; the index entry is unchanged. A corrupted cache heals on the next fill. The source of truth is only ever *appended to and pointer-flipped*, never edited.
-2. **You can move bytes freely.** Re-tier to cold storage, re-encode to a different EC scheme, rebalance to new nodes — all by writing new shards and updating the manifest, with the object continuously readable.
+2. **You can move bytes freely.** Re-tier to cold storage, re-encode to a different EC scheme, rebalance to new nodes, all by writing new shards and updating the manifest, with the object continuously readable.
 3. **Strong consistency lives in one small place.** Only the index needs consensus and ordering. The data plane is immutable blobs, which are trivially cacheable and replicable because they never change.
 
 The front-end coordinates bytes, but only the index commit makes them real. That single atomic step is where consistency, versioning, and durability all converge.
@@ -439,7 +439,7 @@ The front-end coordinates bytes, but only the index commit makes them real. That
 
 ## 7. Key & Index Design: Range Partitioning Over a Flat Keyspace
 
-> **From the walkthrough:** Phase 3 is where Pixie's `2026-06-27T...` keys all sorted into one range shard and melted it. This section explains why range partitioning (not hash) is the right choice for an ordered LIST workload, and why writes scale with *key entropy* — the second of the standing patterns from [partitioning-and-sharding.md](../05-scaling-data/02-partitioning-and-sharding.md).
+> **From the walkthrough:** Phase 3 is where Pixie's `2026-06-27T...` keys all sorted into one range shard and melted it. This section explains why range partitioning (not hash) is the right choice for an ordered LIST workload, and why writes scale with *key entropy*, the second of the standing patterns from [partitioning-and-sharding.md](../05-scaling-data/02-partitioning-and-sharding.md).
 
 ![Flat sorted keyspace, range-partitioned index, the sequential-prefix hotspot vs high-entropy spread, LIST as range scan, and online auto-split of a hot range](assets/object-storage/keyspace-partitioning.svg)
 
@@ -459,11 +459,11 @@ Partition the index **by key range** (`[a–h), [h–p), …`), not by hash. Ran
 | **High-entropy prefix** (`e3f1·…`, hash/reverse first) | keys fan out across all range shards | ✓ even write spread |
 | **System auto-split** | a hot/large range splits in two and rebalances, online | ✓ the platform's safety net |
 
-Writes scale with **key entropy**, not hardware. The platform also **auto-splits** a range that gets too hot or too large — the same move as a B-tree/LSM split, lifted to the cluster — and migrates one half to another node. (Historically S3 required users to randomize prefixes; modern S3 auto-scales per prefix, which *is* this auto-split working behind the scenes. Both facts are worth stating.)
+Writes scale with **key entropy**, not hardware. The platform also **auto-splits** a range that gets too hot or too large and migrates one half to another node, the same move as a B-tree/LSM split, lifted to the cluster. (Historically S3 required users to randomize prefixes; modern S3 auto-scales per prefix, which *is* this auto-split working behind the scenes. Both facts are worth stating.)
 
 ### 7.4 Versioning keys
 
-With versioning on, the index stores `(/{bucket}/{key}/{version_id})` entries, newest-first, and the bare `key` resolves to the current version. A `DELETE` writes a **delete marker** as a new version (so the key "disappears" but history is intact); a permanent delete removes a specific version and tombstones its shards for GC. This makes overwrite and delete **non-destructive by default** — the first line of defence for the control-plane risk in §14.
+With versioning on, the index stores `(/{bucket}/{key}/{version_id})` entries, newest-first, and the bare `key` resolves to the current version. A `DELETE` writes a **delete marker** as a new version (so the key "disappears" but history is intact); a permanent delete removes a specific version and tombstones its shards for GC. This makes overwrite and delete **non-destructive by default**, the first line of defence for the control-plane risk in §14.
 
 ### 7.5 Existence checks with a Bloom filter
 
@@ -488,7 +488,7 @@ Most `GET`s on a missing key, and most "does this exist?" probes, should not pay
 
 Key decisions on this path:
 
-- **Commit is the last step, and it is atomic.** Bytes are durable on `k+m` shards *before* the index commit. The commit — a single index transaction that flips `current_version` — is what makes the new bytes visible. A reader therefore sees the old version or the new one, never a half-written object. This one ordering rule *is* read-after-write consistency.
+- **Commit is the last step, and it is atomic.** Bytes are durable on `k+m` shards *before* the index commit. The commit, a single index transaction that flips `current_version`, makes the new bytes visible. A reader therefore sees the old version or the new one, never a half-written object. This one ordering rule *is* read-after-write consistency.
 - **Overwrite is never in-place.** A PUT to an existing key writes a brand-new immutable manifest + shards and flips the pointer; the old version's shards are tombstoned for GC (or retained if versioning is on). Immutability is what makes caching, replication, and background movement safe.
 - **Multipart parts are durable as they arrive.** Each part is independently checksummed, erasure-coded, and stored; `CompleteMultipartUpload` stitches the part manifests into one object manifest and commits. A dropped connection resumes from the last acked part, not byte 0. An abandoned upload is GC'd after a TTL.
 - **Never commit below the durability floor.** If a shard write fails, write to another node or re-encode *before* committing. The object simply does not become visible until enough shards are durable. **Nothing half-written is ever readable.**
@@ -514,9 +514,9 @@ This is the section the whole interview is really about. Durability is a *number
 | **EC(6,3)** | 1.5× | 3 shards | balanced; lays 2 shards in each of 3 AZs |
 | **EC(10,4)** | 1.4× | 4 shards | large/cold objects; best **durability per dollar** |
 
-The cost of EC is on **read and repair**: serving or reconstructing needs `k` shards gathered from `k` nodes (more IO, CPU, and cross-node fan-out) versus one read of one replica. That is exactly why tiny, latency-critical, hot objects often stay **replicated**, while large and cold objects are **erasure-coded** — a per-object policy, not a global one.
+The cost of EC is on **read and repair**: serving or reconstructing needs `k` shards gathered from `k` nodes (more IO, CPU, and cross-node fan-out) versus one read of one replica. That is exactly why tiny, latency-critical, hot objects often stay **replicated**, while large and cold objects are **erasure-coded**, a per-object policy, not a global one.
 
-> **Local Reconstruction Codes (LRC, Azure):** add local parity groups so a single-shard repair reads only a handful of nearby shards instead of all `k`. You trade a little extra storage for *much* cheaper repair — and cheaper repair means faster MTTR, which means more nines. Mention it; it's a staff-level detail.
+> **Local Reconstruction Codes (LRC, Azure):** add local parity groups so a single-shard repair reads only a handful of nearby shards instead of all `k`. You trade a little extra storage for *much* cheaper repair. Cheaper repair means faster MTTR, which means more nines. Mention it; it's a staff-level detail.
 
 ### 9.2 How eleven nines is actually computed
 
@@ -528,20 +528,20 @@ The intuition, stated as a formula you can defend:
 
 Four levers move the nines:
 
-- **▲ Parity `m`** — tolerate more simultaneous losses (EC(10,4) survives any 4).
-- **▲ Independent failure domains** — shards on different drives, nodes, racks, AZs, so failures don't correlate. *This is the load-bearing assumption.*
-- **▼ MTTR (repair time)** — reconstruct fast and the vulnerable window shrinks to minutes. Repair speed comes from **declustered placement**: spread an object's shards (and their reconstruction reads) across *many* nodes, so repair parallelizes instead of bottlenecking on one replacement disk. **MTTR is the single biggest tunable.**
-- **▲ Scrub frequency** — continuously read and checksum every shard so silent corruption (bit rot) is caught and repaired *before* a second failure stacks on it.
+- **▲ Parity `m`**: tolerate more simultaneous losses (EC(10,4) survives any 4).
+- **▲ Independent failure domains**: shards on different drives, nodes, racks, AZs, so failures don't correlate. *This is the load-bearing assumption.*
+- **▼ MTTR (repair time)**: reconstruct fast and the vulnerable window shrinks to minutes. Repair speed comes from **declustered placement**: spread an object's shards (and their reconstruction reads) across *many* nodes, so repair parallelizes instead of bottlenecking on one replacement disk. **MTTR is the single biggest tunable.**
+- **▲ Scrub frequency**: continuously read and checksum every shard so silent corruption (bit rot) is caught and repaired *before* a second failure stacks on it.
 
-The "race against repair": every shard loss starts a clock; repair must restore redundancy before `m` more losses land in the same window. With independent domains and minutes-scale MTTR, you'd need (say) five independent failures inside one short window to lose an EC(10,4) object — astronomically unlikely, and that improbability *is* the eleven nines.
+The "race against repair": every shard loss starts a clock; repair must restore redundancy before `m` more losses land in the same window. With independent domains and minutes-scale MTTR, you'd need (say) five independent failures inside one short window to lose an EC(10,4) object, which is astronomically unlikely. That improbability *is* the eleven nines.
 
 ### 9.3 What actually threatens durability
 
 Disk AFR is the *easy* part. The real risks are the ones that break the independence assumption or bypass it:
 
-- **Correlated failures** — a shared rack PDU, a firmware bug across one drive batch, an AZ-wide event. Mitigate with failure-domain-aware placement, staggered firmware/rollouts, and capacity headroom so repair never queues.
-- **The control plane** — buggy deletes, a lifecycle rule that expires too aggressively, GC racing a commit, operator fat-fingering a prefix. **In practice this is the dominant durability threat, not bit rot.** Defend it with versioning, MFA-delete / Object Lock (WORM) for critical data, fenced GC (a shard is reclaimable only after the index confirms no manifest references it), and audited, rate-limited delete paths.
-- **Silent corruption in flight** — checksums end-to-end (client → front-end → shard, verified on every read and every scrub) so corruption is detected, not served.
+- **Correlated failures**: a shared rack PDU, a firmware bug across one drive batch, an AZ-wide event. Mitigate with failure-domain-aware placement, staggered firmware/rollouts, and capacity headroom so repair never queues.
+- **The control plane**: buggy deletes, a lifecycle rule that expires too aggressively, GC racing a commit, operator fat-fingering a prefix. **In practice this is the dominant durability threat, not bit rot.** Defend it with versioning, MFA-delete / Object Lock (WORM) for critical data, fenced GC (a shard is reclaimable only after the index confirms no manifest references it), and audited, rate-limited delete paths.
+- **Silent corruption in flight**: checksums end-to-end (client → front-end → shard, verified on every read and every scrub) so corruption is detected, not served.
 
 ---
 
@@ -558,10 +558,10 @@ Disk AFR is the *easy* part. The real risks are the ones that break the independ
 
 Decisions that matter:
 
-- **Any `k` shards serve a read**, so the read path is naturally tail-tolerant: skip the slow node, read a different shard. Erasure coding doubles as **hedging against gray failure** — you were going to need only `k` of `n` anyway.
-- **Range GET reads only the relevant chunks.** Because the object is chunked and each chunk independently coded, a read of bytes `m..n` fetches just those chunks' shards — no whole-object reconstruction to serve a 1 MB range of a 1 TB object.
+- **Any `k` shards serve a read**, so the read path is naturally tail-tolerant: skip the slow node, read a different shard. Erasure coding doubles as **hedging against gray failure**: you were going to need only `k` of `n` anyway.
+- **Range GET reads only the relevant chunks.** Because the object is chunked and each chunk independently coded, a read of bytes `m..n` fetches just those chunks' shards, with no whole-object reconstruction to serve a 1 MB range of a 1 TB object.
 - **The index lookup is the latency floor.** Keep it in RAM-resident LSM levels + cache it; the Bloom filter kills negative-lookup cost. First-byte latency ≈ one index hit + one shard fetch.
-- **Hot public objects get a cache/CDN in front.** That's F8/B4 layered on the origin — not this system's job, but the seam (immutable objects + ETags + long cache TTLs) is designed to make it trivial.
+- **Hot public objects get a cache/CDN in front.** That's F8/B4 layered on the origin, not this system's job, but the seam (immutable objects + ETags + long cache TTLs) is designed to make it trivial.
 
 ---
 
@@ -571,14 +571,14 @@ Decisions that matter:
 | --- | --- | --- | --- |
 | **Index (per range shard)** | key → version → manifest | **Strong** (Raft; linearizable commit) | Fail-closed on write; leader election on node loss |
 | **Committed shards** | immutable EC bytes | **Strong durability** (quorum write before ack) | Don't ack below the floor; scrub+repair forever |
-| **Read-after-write** | new object visible | **Strong** — visible exactly at commit | A reader sees old or new version, never torn |
-| **LIST** | ordered keys | **Strong** — reflects committed writes | Paginated snapshot via continuation token |
+| **Read-after-write** | new object visible | **Strong**, visible exactly at commit | A reader sees old or new version, never torn |
+| **LIST** | ordered keys | **Strong**, reflects committed writes | Paginated snapshot via continuation token |
 | Bloom filter | existence hints | Eventually consistent (one-sided) | Fail-safe: a stale *maybe* just causes an index check |
 | Read cache | hot objects | Eventually consistent (TTL/invalidate) | Fail-open: miss → read from shards |
 | Cross-region replica | committed versions | **Eventual** (async ship) | Fail-open: serve from primary; RPO > 0 |
 | Usage/metering | counters | Eventually consistent | Fail-open: approximate, reconciled offline |
 
-The index commit is the one strong-consistency island, and everything else heals from it. Modern object stores (S3 since Dec 2020) provide **strong read-after-write *and* read-after-overwrite *and* list consistency**; the older "eventually consistent overwrites/LIST" caveat is gone precisely because the commit is now a strongly-consistent index transaction. Say this explicitly — it's a dated detail that signals you've tracked the platform.
+The index commit is the one strong-consistency island, and everything else heals from it. Modern object stores (S3 since Dec 2020) provide **strong read-after-write *and* read-after-overwrite *and* list consistency**; the older "eventually consistent overwrites/LIST" caveat is gone precisely because the commit is now a strongly-consistent index transaction. Say this explicitly; it's a dated detail that signals you've tracked the platform.
 
 Why strong only at the index: a stale *cache* or *metering* number is harmless; a `GET` that returns a previous version after an overwrite, or a `LIST` that omits a just-committed object, is a correctness bug. So ordering and visibility live in the index, and only there.
 
@@ -600,7 +600,7 @@ Access is power-law and cools with age, so the platform offers **storage classes
 
 The staff framing:
 
-- **Tiering is a cost lever on the read SLO.** Colder classes cut $/GB by 5–20× but make reads slower and add a retrieval bill. **Lifecycle rules** transition objects by age (e.g. 30 d → IA, 90 d → Archive, 365 d → Deep Archive, expire at N); **Intelligent-Tiering** moves them by *observed* access with no rules. Internally this is the same machinery as repair — write new shards in the target tier (often a wider EC scheme for cold data, e.g. EC(20,4) for even lower overhead), update the manifest, drop the old shards.
+- **Tiering is a cost lever on the read SLO.** Colder classes cut $/GB by 5–20× but make reads slower and add a retrieval bill. **Lifecycle rules** transition objects by age (e.g. 30 d → IA, 90 d → Archive, 365 d → Deep Archive, expire at N); **Intelligent-Tiering** moves them by *observed* access with no rules. Internally this is the same machinery as repair: write new shards in the target tier (often a wider EC scheme for cold data, e.g. EC(20,4) for even lower overhead), update the manifest, drop the old shards.
 - **One-Zone trades a failure domain for ~20% off.** It drops multi-AZ spread, so an AZ loss can lose data. Use it **only** for derived/re-creatable objects (thumbnails, re-encodable renditions), never an irreplaceable source of truth. This is the same source-of-truth-vs-derived discipline from §6, expressed as a billing choice.
 
 > Same invariant as everywhere: **the irreplaceable bytes stay maximally durable; everything re-creatable is fair game for a cheaper tier.**
@@ -611,13 +611,13 @@ The staff framing:
 
 How the system grows, each step safe because the index is the only strong-consistency surface and the bytes are immutable:
 
-1. **v0 — MVP:** one front-end, one metadata DB, 3× replication of whole objects across nodes. Correct, simple, expensive. Real.
-2. **v1 — Erasure coding:** introduce EC(k,m) for large/cold objects; keep replication for tiny/hot. Background **re-encode** old replicated objects to EC by writing new shards + flipping the manifest — zero downtime, because the object stays readable throughout. (Biggest single cost win.)
-3. **v2 — Shard the index:** split the metadata DB into range-partitioned Raft groups; add auto-split for hot ranges. Removes the central-metadata bottleneck.
-4. **v3 — Scrub + declustered repair:** add continuous checksum scrubbing and parallel reconstruction; this is what turns "EC math on a slide" into *actual* sustained nines.
-5. **v4 — Tiering + lifecycle:** add storage classes and age/access-based transitions; move cold data to wider EC + cheaper media. Pure cost reduction, no API change.
-6. **v5 — Pre-signed URLs + multipart at scale:** push large-object byte transfer to the client↔storage edge; make uploads resumable.
-7. **v6 — Async cross-region replication + region failover:** ship committed versions to a second region; define RPO/RTO; route reads to the nearest healthy region.
+1. **v0 (MVP):** one front-end, one metadata DB, 3× replication of whole objects across nodes. Correct, simple, expensive. Real.
+2. **v1 (erasure coding):** introduce EC(k,m) for large/cold objects; keep replication for tiny/hot. Background **re-encode** old replicated objects to EC by writing new shards + flipping the manifest, with no downtime, because the object stays readable throughout. (Biggest single cost win.)
+3. **v2 (shard the index):** split the metadata DB into range-partitioned Raft groups; add auto-split for hot ranges. Removes the central-metadata bottleneck.
+4. **v3 (scrub + declustered repair):** add continuous checksum scrubbing and parallel reconstruction; this is what turns "EC math on a slide" into *actual* sustained nines.
+5. **v4 (tiering + lifecycle):** add storage classes and age/access-based transitions; move cold data to wider EC + cheaper media. Pure cost reduction, no API change.
+6. **v5 (pre-signed URLs + multipart at scale):** push large-object byte transfer to the client↔storage edge; make uploads resumable.
+7. **v6 (async cross-region replication + region failover):** ship committed versions to a second region; define RPO/RTO; route reads to the nearest healthy region.
 
 You only ever add new immutable shards and flip index pointers. There is never a moment where you mutate a live object or risk the source of truth: re-encoding, re-tiering, rebalancing, and repair are all the same "write-new-then-commit" move.
 
@@ -628,7 +628,7 @@ You only ever add new immutable shards and flip index pointers. There is never a
 ### 14.1 Disk / node death
 
 - **Detection:** health checks + scrub finds missing/unreadable shards.
-- **Response:** **repair** — reconstruct the lost shards from any `k` survivors into fresh failure domains; declustered so reconstruction reads spread across many nodes (fast MTTR). The index entry never changes. Capacity headroom ensures repair never queues.
+- **Response:** **repair**. Reconstruct the lost shards from any `k` survivors into fresh failure domains; declustered so reconstruction reads spread across many nodes (fast MTTR). The index entry never changes. Capacity headroom ensures repair never queues.
 
 ### 14.2 Silent data corruption (bit rot)
 
@@ -647,18 +647,18 @@ You only ever add new immutable shards and flip index pointers. There is never a
 
 ### 14.5 Torn / partial write (crash mid-PUT)
 
-- **Detection:** N/A — designed out.
+- **Detection:** N/A, designed out.
 - **Response:** **commit-last.** The object becomes visible only at the atomic index commit; a crash before commit leaves orphaned shards (GC'd later) and an invisible object. Readers can never see a partial object.
 
 ### 14.6 GC races a commit (the dangerous one)
 
 - **Cause:** GC sees shards that look orphaned and deletes them while a slow commit is still referencing them.
-- **Response:** **fence GC behind the index.** A shard is reclaimable only after the index confirms *no committed manifest references it* and a grace period has passed; use generation/fencing tokens so a stale GC worker can't act on outdated placement. Mark-and-sweep with the index as the authority — never delete bytes the index might still point to.
+- **Response:** **fence GC behind the index.** A shard is reclaimable only after the index confirms *no committed manifest references it* and a grace period has passed; use generation/fencing tokens so a stale GC worker can't act on outdated placement. Mark-and-sweep with the index as the authority: never delete bytes the index might still point to.
 
 ### 14.7 Accidental delete / lifecycle misfire (the real risk)
 
 - **Cause:** operator error, an over-broad lifecycle rule, a buggy client.
-- **Response:** **versioning** (delete = a marker, recoverable), **Object Lock / WORM** + retention for critical data, **MFA-delete**, audited + rate-limited delete paths, and replication to a second region/account so a single blast radius can't erase the only copy. This — not disk failure — is where most real-world data loss comes from.
+- **Response:** **versioning** (delete = a marker, recoverable), **Object Lock / WORM** + retention for critical data, **MFA-delete**, audited + rate-limited delete paths, and replication to a second region/account so a single blast radius can't erase the only copy. Most real-world data loss comes from accidental deletes and lifecycle misfires, not from disk failure.
 
 ### 14.8 Region loss
 
@@ -721,9 +721,9 @@ Repeating the non-goals as deliberate scope cuts: no POSIX filesystem semantics 
 5. **Flat keyspace, range-partitioned.** "Folders" are prefixes; `LIST` is a range scan; writes scale with key entropy; auto-split hot ranges.
 6. **Any `k` shards serve a read.** Reads are tail-tolerant and repair is invisible because you only ever needed `k` of `n`.
 7. **Two scaling problems.** Bytes = durability + $/GB (erasure + tiering). Object count = metadata cardinality (index sharding). Don't conflate them.
-8. **The control plane is the real durability risk.** Bad deletes, lifecycle misfires, GC races — not disk AFR. Versioning, Object Lock, fenced GC.
+8. **The control plane is the real durability risk.** Bad deletes, lifecycle misfires and GC races, rather than disk AFR. Versioning, Object Lock, fenced GC.
 9. **Tiering is a cost lever on the read SLO.** Colder = cheaper to store, slower + pricier to read; only move cooled objects; never put a source of truth on One-Zone.
-10. **Strong consistency lives in one place** — the index commit — and everything else (cache, Bloom, replica, metering) heals from it.
+10. **Strong consistency lives in one place**, the index commit. Everything else (cache, Bloom, replica, metering) heals from it.
 
 ---
 
@@ -734,8 +734,8 @@ Repeating the non-goals as deliberate scope cuts: no POSIX filesystem semantics 
 - Design the storage backend for a photo/video service (this is the origin under B4's CDN + pipeline).
 - Design a backup / archival store (lean hard on EC, Deep-Archive tiering, Object Lock/WORM).
 - Design a data-lake storage layer (object store + many small objects + lifecycle).
-- "How does S3 get eleven nines?" — the durability-engine drill (§9) as a standalone question.
-- "Why can't you store large files in your database?" — the §0 trap as an opener.
+- "How does S3 get eleven nines?" The durability-engine drill (§9) as a standalone question.
+- "Why can't you store large files in your database?" The §0 trap as an opener.
 
 All share the invariant. The knobs that differ: **durability target** (EC params, failure domains), **object-size mix** (index-bound vs byte-bound), **consistency** (strong index commit vs eventual), **single vs multi-region**, and **compliance** (WORM/retention). The two-plane split, erasure coding, immutable commit, and flat keyspace are identical every time.
 
@@ -744,7 +744,7 @@ All share the invariant. The knobs that differ: **durability target** (EC params
 ## 18. Drill Questions
 
 - Walk a `PUT` from the client to the 200 OK. Where exactly is the object durable, and where is it *visible*? Why are those different moments?
-- Derive eleven nines. What are your EC params, how many failure domains, what MTTR — and what single assumption, if violated, throws the whole number away?
+- Derive eleven nines. What are your EC params, how many failure domains, what MTTR, and what single assumption, if violated, throws the whole number away?
 - EC(10,4) vs 3× replication: storage cost, read cost, repair cost. When do you pick each, and would you mix them in one bucket?
 - A whole AZ goes dark. Which objects are still readable, which degrade, and what does repair do next?
 - A disk silently corrupts a shard. How is it detected, and how is the object served correctly in the meantime?
@@ -753,7 +753,7 @@ All share the invariant. The knobs that differ: **durability target** (EC params
 - Implement `LIST bucket?prefix=img/&delimiter=/`. What does the index do, and how do you paginate a billion-key bucket?
 - Design resumable upload for a 5 TB object over a flaky link. What's durable as parts arrive, and what happens on a mid-upload crash?
 - S3 became strongly consistent in 2020. What changed internally, and what bug class did it eliminate?
-- 10× the *object count* (not bytes): where does this break first — index, data plane, repair, or front-end? Defend it.
+- At 10× the *object count* (not bytes), where does this break first: index, data plane, repair, or front-end? Defend it.
 - When would you store an object on One-Zone-IA, and when would that be a fireable mistake?
 
 ---
@@ -784,13 +784,13 @@ Where this note deliberately goes **beyond** the course treatments: the **derive
 
 ## 20. References And Further Reading
 
-- **Amazon S3** — the canonical object store; the 2020 "strong consistency for all requests" announcement; storage classes & lifecycle docs.
-- **OCI Object Storage** — namespaces, buckets, pre-authenticated requests, Standard/Infrequent-Access/Archive tiers (the OCI mapping used throughout).
-- **Reed–Solomon erasure coding** — the math behind EC(k,m); Backblaze's open-source RS library write-ups are an accessible intro with real durability numbers.
-- **Azure Storage / "Erasure Coding in Windows Azure Storage" (Huang et al., USENIX ATC 2012)** — **Local Reconstruction Codes** and the cheap-repair tradeoff.
-- **Facebook f4: "Warm BLOB Storage" (OSDI 2014)** and **Haystack** — erasure coding for warm blobs and small-object packing.
-- **Ceph / RADOS (Weil et al.)** — CRUSH placement, declustered replication/EC, scrub & repair in an open system you can read end-to-end.
-- **Google Colossus / GFS** — the metadata-plane-over-data-plane lineage (note: GFS is a *file* system; contrast its semantics with an object store's flat keyspace).
-- **Dynamo (DeCandia et al., SOSP 2007)** — quorums, anti-entropy, Merkle-tree reconciliation; the consistency vocabulary reused here.
-- *Designing Data-Intensive Applications* (Kleppmann) — partitioning, replication, and the source-of-truth-vs-derived framing used throughout this note.
+- **Amazon S3**: the canonical object store; the 2020 "strong consistency for all requests" announcement; storage classes & lifecycle docs.
+- **OCI Object Storage**: namespaces, buckets, pre-authenticated requests, Standard/Infrequent-Access/Archive tiers (the OCI mapping used throughout).
+- **Reed–Solomon erasure coding**: the math behind EC(k,m); Backblaze's open-source RS library write-ups are an accessible intro with real durability numbers.
+- **Azure Storage / "Erasure Coding in Windows Azure Storage" (Huang et al., USENIX ATC 2012)**: **Local Reconstruction Codes** and the cheap-repair tradeoff.
+- **Facebook f4: "Warm BLOB Storage" (OSDI 2014)** and **Haystack**, on erasure coding for warm blobs and small-object packing.
+- **Ceph / RADOS (Weil et al.)**: CRUSH placement, declustered replication/EC, scrub & repair in an open system you can read end-to-end.
+- **Google Colossus / GFS**: the metadata-plane-over-data-plane lineage (note: GFS is a *file* system; contrast its semantics with an object store's flat keyspace).
+- **Dynamo (DeCandia et al., SOSP 2007)**: quorums, anti-entropy, Merkle-tree reconciliation; the consistency vocabulary reused here.
+- *Designing Data-Intensive Applications* (Kleppmann): partitioning, replication, and the source-of-truth-vs-derived framing used throughout this note.
 - Prep-platform "Design S3 / object storage" treatments benchmarked for coverage (§19): Design Gurus / *Grokking the System Design Interview*; Hello Interview; ByteByteGo / Alex Xu Vol. 1–2; educative; AlgoMaster.

@@ -1,7 +1,7 @@
 # Workflow Engine on Kubernetes (Argo)
 
 > Companion to [Workflow Engine As A Service HLD](11-workflow-engine-as-a-service.md).
-> Same problem — durably advance a DAG across failures. Designed the opposite way. This note exists to make the comparison stick.
+> Same problem, durably advance a DAG across failures. Designed the opposite way. This note exists to make the comparison stick.
 
 ---
 
@@ -19,7 +19,7 @@ If you forget everything else, keep this image.
 | **Trigger style** | Edge-triggered (react to each transition). | Level-triggered (drive observed toward desired). |
 | **Who runs a step** | A long-lived worker that polls a queue and leases the task. | A Pod that is born to run that step, then dies. |
 
-One split — past-as-truth vs present-as-truth — drives every other difference. Where state lives. How recovery works. How it scales. What it can't do.
+One split, past-as-truth vs present-as-truth, drives every other difference. Where state lives. How recovery works. How it scales. What it can't do.
 
 ![Two philosophies for one problem](assets/workflow-engine-argo-flavor-hld/two-philosophies.svg)
 
@@ -68,7 +68,7 @@ spec:
 Three things to notice, in order:
 
 1. **No queue, no worker, no lease.** When `controlplane` is ready, the controller creates a **Pod** named deterministically from the workflow and node. The Pod *is* the work. There is nothing for a worker to pull.
-2. **The "durable start" is just a row in etcd** — the `Workflow` object itself — guarded by the Kubernetes API server. No separate `StartWorkflow` RPC, no outbox required.
+2. **The "durable start" is just a row in etcd**, the `Workflow` object itself, guarded by the Kubernetes API server. No separate `StartWorkflow` RPC, no outbox required.
 3. **Versioning is an image tag** (`controlplane:v17`). There is no immutable definition record with an alias; the running `Workflow` already captured its spec.
 
 ---
@@ -86,7 +86,7 @@ Three things to notice, in order:
 - Concurrency limits
 - An out-of-band store for big payloads
 
-**What is different — and why.**
+**What is different, and why.**
 
 | Dimension | Temporal / WFASS | Argo | Root cause |
 | --- | --- | --- | --- |
@@ -94,13 +94,13 @@ Three things to notice, in order:
 | **Recovery** | Replay events | Re-list Pods | Edge vs level |
 | **The brain** | Many history shards, each leased | One controller, leader-elected | Engine-owned DB vs K8s operator |
 | **Running a step** | Long-lived worker polls a queue | Ephemeral Pod created by the controller | Worker pull vs Pod per node |
-| **Determinism rules** | Workflow code must be deterministic | None — there is no replay | Replay needs determinism |
+| **Determinism rules** | Workflow code must be deterministic | None, because there is no replay | Replay needs determinism |
 | **Long timers** | Durable timer wheel (millions of sleeps) | `suspend` + requeue (anti-pattern at scale) | Timers are first-class in Temporal |
 | **Fencing** | Lease token + attempt | **Deterministic Pod name** | Different primitives |
 | **Scale ceiling** | Millions of open executions, years long | etcd ~1.5 MiB / Pod churn / one leader | etcd isn't an execution store |
 | **Multi-tenancy** | Engine namespaces + cells + quotas | Kubernetes Namespace + RBAC + ResourceQuota | Reuse cluster tenancy |
 
-The most important row is **the brain**. Temporal scales the engine by sharding execution state across many owners. Argo scales by running one controller and pushing the hard work down into Kubernetes — the API server, etcd, and kube-scheduler. That trade is the whole story in one sentence.
+The most important row is **the brain**. Temporal scales the engine by sharding execution state across many owners. Argo scales by running one controller and pushing the hard work down into Kubernetes: the API server, etcd, and kube-scheduler. That trade is the whole story in one sentence.
 
 ---
 
@@ -115,7 +115,7 @@ Four layers, read top to bottom:
 3. **Hands.** For each runnable node, the controller creates a **Pod**. The kube-scheduler places it. The Pod is the worker. It is ephemeral.
 4. **Memory.** etcd holds the object and its `status`. When `status.nodes` gets too big, Argo compresses it, then offloads it to a SQL database. Completed workflows are archived to that same database so they can leave etcd.
 
-The companion data plane has a shard router, history service, state store, event store, matching, timers, visibility — a full bespoke stack. Argo collapses all of that into one sentence: **the API server is the bus, etcd is the store, the controller is the decider, a Pod is the worker.**
+The companion data plane is a full bespoke stack: a shard router, history service, state store, event store, matching, timers and visibility. Argo collapses all of that into one sentence: **the API server is the bus, etcd is the store, the controller is the decider, a Pod is the worker.**
 
 ---
 
@@ -149,7 +149,7 @@ The price: every meaningful transition is a write to one Kubernetes object, and 
 
 State is not in an engine-owned database. It is the `status` of the `Workflow` custom resource, in etcd. Elegant for small/medium workflows. Dangerous for large ones, because **etcd caps a single object at ~1.5 MiB**.
 
-Argo's tiered response — worth memorizing, because it explains why a SQL database shows up in a "Kubernetes-native" system:
+Argo's tiered response, worth memorizing because it explains why a SQL database shows up in a "Kubernetes-native" system:
 
 | Stage | What happens | When |
 | --- | --- | --- |
@@ -158,7 +158,7 @@ Argo's tiered response — worth memorizing, because it explains why a SQL datab
 | **Offload** | Write node status to Postgres/MySQL; keep a pointer in etcd | Compressed status still too large |
 | **Archive** | Move completed workflows out of etcd into the SQL store | `ttlStrategy` / archive policy |
 
-The SQL database here plays the role the event-history store plays in Temporal — but only as **overflow and archive**, not as a primary always-on source of truth. etcd is the primary.
+The SQL database here plays the role the event-history store plays in Temporal, but only as **overflow and archive**, not as a primary always-on source of truth. etcd is the primary.
 
 > **A workflow whose live state cannot fit in ~1.5 MiB is a smell in Argo and a non-event in Temporal.** Wide fan-outs, huge inline parameters, or thousands of nodes push you toward offload, archive, or a different engine.
 
@@ -179,19 +179,19 @@ Compare: Temporal's sharded SQL holds millions of open executions comfortably; A
 
 ## Anatomy of a Node: One Pod, Three Containers
 
-The most Argo-specific mechanic. There is no worker SDK — there is the **emissary executor**, injected into every step Pod.
+The most Argo-specific mechanic. There is no worker SDK. There is the **emissary executor**, injected into every step Pod.
 
 ![Anatomy of an Argo node](assets/workflow-engine-argo-flavor-hld/argo-anatomy.svg)
 
 Three containers do the job the worker SDK does in Temporal:
 
-- **init** — loads input artifacts and parameters from the artifact repository; copies the `argoexec` binary into a shared `emptyDir`.
-- **main** — your image, your business logic. The emissary wraps your command as **PID 1**, so it can capture exit code, stdout, and forward signals.
-- **wait** (emissary sidecar) — saves output artifacts, records output parameters, lets the controller read the result from Pod status.
+- **init** loads input artifacts and parameters from the artifact repository; copies the `argoexec` binary into a shared `emptyDir`.
+- **main** is your image, your business logic. The emissary wraps your command as **PID 1**, so it can capture exit code, stdout, and forward signals.
+- **wait** (emissary sidecar) saves output artifacts, records output parameters, lets the controller read the result from Pod status.
 
 What the worker SDK *hid* in WFASS (poll → lease → heartbeat → complete, with stale-completion rejection) is replaced by what **Kubernetes already provides**: the kubelet runs the Pod, reports its status, restarts or evicts it, and the controller reconciles whatever it observes. Argo deliberately does **not** re-implement leasing and heartbeats. It borrows the Pod lifecycle.
 
-> In Temporal the worker comes to the work. In Argo the work is born as a worker — a Pod that exists only to run one node, then dies.
+> In Temporal the worker comes to the work. In Argo the work is born as a worker, a Pod that exists only to run one node, then dies.
 
 ---
 
@@ -246,7 +246,7 @@ Temporal makes versioning a first-class hard problem because executions outlive 
 
 - The image tag versions the **logic**.
 - A `WorkflowTemplate` reference versions the **shape**.
-- A running `Workflow` already captured its resolved spec — changing the template does not mutate in-flight runs.
+- A running `Workflow` already captured its resolved spec, so changing the template does not mutate in-flight runs.
 - No replay means no determinism markers, no Temporal-style patch / `GetVersion`. You also cannot live-migrate logic into a running execution.
 
 If the prompt stresses *"evolve the business process while a million executions are mid-flight for weeks,"* that is Temporal's strength and Argo's non-goal.
@@ -258,7 +258,7 @@ If the prompt stresses *"evolve the business process while a million executions 
 Two questions get you 90% of the answer:
 
 1. **Is each step naturally a container image?**
-2. **Does an execution finish in hours, not months — and is most of that time spent working, not waiting?**
+2. **Does an execution finish in hours, not months, and is most of that time spent working, not waiting?**
 
 If both are **yes** → **Argo**. Pipelines, CI/CD, ML, batch DAGs, infra automation.
 

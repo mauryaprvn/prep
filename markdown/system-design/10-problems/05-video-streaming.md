@@ -6,15 +6,15 @@ The interviewer tests whether you can **split the small mutable metadata (contro
 
 A staff-level answer threads three claims through the whole hour:
 
-> 1. **Control plane vs data plane.** Metadata (title, owner, status, references) is tiny, mutable, and lives in your databases. Media bytes are enormous, immutable, write-once, and live in object storage fronted by a CDN. **The two planes meet only through opaque references and signed URLs — bytes never traverse your application tier on the read path.**
+> 1. **Control plane vs data plane.** Metadata (title, owner, status, references) is tiny, mutable, and lives in your databases. Media bytes are enormous, immutable, write-once, and live in object storage fronted by a CDN. **The two planes meet only through opaque references and signed URLs; bytes never traverse your application tier on the read path.**
 > 2. **Upload ≠ publish; raw ≠ playable.** Ingest is a durable write of the raw master, followed by an *asynchronous* transcoding pipeline that fans the master into many renditions (resolution × bitrate × codec), each segmented for adaptive bitrate streaming. The video is "uploaded" in seconds but "ready" in minutes. The pipeline *is* the write path.
-> 3. **Reads are CDN-served and power-law-skewed.** ~99% of playback bytes are served from CDN edge caches and never touch origin. A viral head and a cold long tail force a tiered storage + cache hierarchy. Your object store is the source of truth and the cache-fill backstop — not the serving path.
+> 3. **Reads are CDN-served and power-law-skewed.** ~99% of playback bytes are served from CDN edge caches and never touch origin. A viral head and a cold long tail force a tiered storage + cache hierarchy. Your object store is the source of truth and the cache-fill backstop, not the serving path.
 
 Every architectural choice below follows from those three claims.
 
 **Recognition signal (Beat 3):** you are in this bucket whenever the payload is *large immutable media* (video, audio, large images/files), reads dwarf writes, and the right answer is "serve the bytes from the edge, store metadata in a DB, and do the heavy work in an async pipeline." If the prompt is really about a clever data structure, it is a different bucket. If it is about *low-latency live ingest*, that is realtime (B2), not this.
 
-> **Foundations this leans on:** [Storage families](../04-storage/01-storage-families.md) (F3 — object vs block vs DB), [Pre-signed URLs](../02-identity-and-access/07-presigned-urls.md) (F4 — direct-to-store upload), [Caching & read scaling / CDNs](../07-read-path/01-caching-and-read-scaling.md) (F8), [Messaging & streams](../08-async/01-messaging-and-streams.md) (F9 — the transcode queue + event bus), and [Partitioning & sharding](../05-scaling-data/02-partitioning-and-sharding.md) (F6 — metadata sharding).
+> **Foundations this leans on:** [Storage families](../04-storage/01-storage-families.md) (F3: object vs block vs DB), [Pre-signed URLs](../02-identity-and-access/07-presigned-urls.md) (F4: direct-to-store upload), [Caching & read scaling / CDNs](../07-read-path/01-caching-and-read-scaling.md) (F8), [Messaging & streams](../08-async/01-messaging-and-streams.md) (F9: the transcode queue + event bus), and [Partitioning & sharding](../05-scaling-data/02-partitioning-and-sharding.md) (F6: metadata sharding).
 
 ---
 
@@ -59,11 +59,11 @@ A design that stores the file and returns the file still has to serve a 4K maste
 
 ### Non-Functional
 
-- **Startup latency (time-to-first-frame):** P50 < 1 s, P99 < 2.5 s. Dominated by the first manifest + first segment fetch — so both must come from the edge.
+- **Startup latency (time-to-first-frame):** P50 < 1 s, P99 < 2.5 s. Dominated by the first manifest + first segment fetch, so both must come from the edge.
 - **Rebuffer ratio:** < 0.5% of playback time. ABR exists to protect this; the design must let the player downshift instantly.
 - **Upload durability:** once acked, the raw master is **never** lost (11-nines object storage, multi-region). Losing a master is a data-loss incident.
 - **Time-to-publish (upload → READY):** P50 a few minutes for a typical video; minutes-to-hours acceptable for very long 4K. Not on the synchronous path.
-- **Read:write ratio:** **enormous** — for a popular video, one upload yields millions of watches. Optimize relentlessly for read; tolerate expensive writes.
+- **Read:write ratio:** **enormous**. For a popular video, one upload yields millions of watches. Optimize relentlessly for read; tolerate expensive writes.
 - **Availability:** **playback must stay up even when ingest/transcode is down.** Watching is the product; uploading can degrade.
 - **Global:** viewers everywhere need an edge near them; masters need geo-durable storage.
 
@@ -94,7 +94,7 @@ Ask three or four, then commit. These materially change the design:
 | **Time-to-publish SLO?** | Tight SLO forces eager parallel transcode and priority lanes; loose SLO lets you batch and lazily transcode the tail to save money. |
 | **Moderation / legal takedown requirements?** | Forces a hard-delete + edge-invalidation + URL-revocation path, and possibly pre-publish scanning. |
 
-For the rest of this note I assume **UGC VOD, global, DRM optional** — i.e. "Design YouTube" — and call out where a licensed-catalog (Netflix) answer would differ.
+For the rest of this note I assume **UGC VOD, global, DRM optional**, which is "Design YouTube", and call out where a licensed-catalog (Netflix) answer would differ.
 
 ---
 
@@ -102,7 +102,7 @@ For the rest of this note I assume **UGC VOD, global, DRM optional** — i.e. "D
 
 The anchors: 2B DAU watching 30–60 min/day, and a UGC firehose of **500 hours uploaded per minute**.
 
-**Storage** — rate × size × ladder:
+**Storage**, rate × size × ladder:
 
 ```text
 Ingest:  500 h/min × 60 × 24 = 720 K hours of new video/day
@@ -112,14 +112,14 @@ Size:    1 h of source ≈ ~12 GB (≈200 MB/min)
          ⇒ exabytes/year ⇒ tiered object storage; masters to cold/archive
 ```
 
-**Egress — THE cost:**
+**Egress, the dominant cost:**
 
 ```text
 1080p ≈ 5 Mbit/s × 10 M concurrent streams = 50 Tbit/s
 ⇒ ~99% must terminate at CDN edge; even a 1% miss rate = 500 Gbit/s at origin
 ```
 
-**Transcode — THE operational load:**
+**Transcode, the dominant operational load:**
 
 ```text
 Encoding ≈ 1× realtime per rendition per core (order of magnitude)
@@ -162,7 +162,7 @@ A rendition is recoverable from the master, and the master is recoverable from n
 
 ### 4.1 API Sketch (Control Plane Only)
 
-Every endpoint is small and returns *references*, never bytes — the API tier is a pure control plane. Upload uses a **pre-signed, resumable** flow so even the upload bytes skip the app servers.
+Every endpoint is small and returns *references*, never bytes: the API tier is a pure control plane. Upload uses a **pre-signed, resumable** flow so even the upload bytes skip the app servers.
 
 ```http
 # --- Upload (creator) ---
@@ -183,7 +183,7 @@ POST  /videos/{video_id}/heartbeat # lightweight watch beacon → ViewEvent stre
 GET   /videos/{video_id}           # watch-page metadata (cacheable)
 ```
 
-Two API decisions carry the whole design: (1) **`complete` is the publish trigger but only flips to `PROCESSING`** — `READY` is set later by the pipeline, so the contract never promises a playable video before the ladder exists; (2) **`/playback` returns a signed URL, not a stream** — the single line that keeps petabytes of egress off your services.
+Two API decisions carry the whole design: (1) **`complete` is the publish trigger but only flips to `PROCESSING`**, since `READY` is set later by the pipeline, so the contract never promises a playable video before the ladder exists; (2) **`/playback` returns a signed URL, not a stream**, the single line that keeps petabytes of egress off your services.
 
 ---
 
@@ -194,8 +194,8 @@ Two API decisions carry the whole design: (1) **`complete` is the publish trigge
 | Upload (resumable) | low QPS, huge bytes | Upload Svc → object store (master) | Ack on durable write; not on transcode |
 | Transcode | async, CPU/GPU-heavy | Queue → workers → renditions | The expensive write; off the request path |
 | Publish (flip READY) | low | Catalog DB update + emit event | Atomic; only after ladder exists |
-| **Watch — manifest fetch** | very high | Playback API → CDN | One small signed call to start |
-| **Watch — segment fetch** | **enormous** | Player ⇄ CDN edge | The dominant byte path; ~99% edge hit |
+| **Watch, manifest fetch** | very high | Playback API → CDN | One small signed call to start |
+| **Watch, segment fetch** | **enormous** | Player ⇄ CDN edge | The dominant byte path; ~99% edge hit |
 | Seek | bundled w/ watch | request a different segment index | Why we segment + index by time |
 | Metadata read (watch page) | high | Catalog DB / cache | Small; cacheable |
 | View-count increment | very high | event stream → async rollup | Approximate; never a hot-row UPDATE |
@@ -230,8 +230,8 @@ DERIVED VIEWS (rebuildable; allowed to be evicted, deleted, or rebuilt)
 Derived views are functions of `(master, catalog)`. This buys three things, exactly mirroring the read-heavy bucket's discipline:
 
 1. **Disaster recovery is "rebuild", not "restore".** A lost rendition shard is repaired by re-transcoding from the master, not by restoring a backup of derived bytes. A corrupted edge cache heals on the next cache-fill.
-2. **You can change the derived representation freely.** Add an AV1 rendition, change the segment length, re-package to a new manifest format, re-shard storage — all without touching the authoritative master or catalog. (This is the migration story in §12.)
-3. **Takedown is correct by construction** *if* you also invalidate the data plane — see §13. The catalog row is the authority for "may this play"; the bytes are just cached copies.
+2. **You can change the derived representation freely.** Add an AV1 rendition, change the segment length, re-package to a new manifest format, re-shard storage, all without touching the authoritative master or catalog. (This is the migration story in §12.)
+3. **Takedown is correct by construction** *if* you also invalidate the data plane (see §13). The catalog row is the authority for "may this play"; the bytes are just cached copies.
 
 The control plane / data plane split is the physical expression of this. The full baseline:
 
@@ -247,7 +247,7 @@ The keys are where the design becomes concrete and cache-friendly.
 
 ### 7.1 `video_id`: opaque, non-sequential
 
-`video_id` is an **opaque, unguessable** identifier (e.g. base62 of random/Snowflake bits — like YouTube's 11-char id), **not** an auto-increment. Two reasons:
+`video_id` is an **opaque, unguessable** identifier (e.g. base62 of random/Snowflake bits, like YouTube's 11-char id), **not** an auto-increment. Two reasons:
 
 - **No enumeration.** Sequential ids let anyone scrape the catalog and leak unlisted/private videos by guessing neighbors. Opaque ids make "unlisted" a real (if soft) access tier.
 - **No information leak.** Auto-increment reveals total counts and upload ordering.
@@ -287,10 +287,10 @@ A classic interview sub-question: shard the metadata DB by `channel_id` or by `v
 
 | Shard key | Upside | Downside |
 | --- | --- | --- |
-| `channel_id` | a channel's video list is one partition | **hot/celebrity skew** — a mega-channel or one viral video overloads a single shard; uneven shard sizes |
+| `channel_id` | a channel's video list is one partition | **hot/celebrity skew**: a mega-channel or one viral video overloads a single shard; uneven shard sizes |
 | **`video_id`** (chosen) | watch-page read is a single-key lookup; load spreads evenly; no celebrity-channel hotspot | a channel's video list spans shards → needs a secondary index |
 
-Shard by **`video_id`** (hash). The dominant read — *open a watch page* — is a single-key get, exactly what you want to spread uniformly. The rarer "list a channel's videos" query is served by a secondary index `channel_id → [video_id]` (its own partition) or the search/browse system. Same lesson as the celebrity tail in read-heavy feeds: **don't shard by the high-skew entity.**
+Shard by **`video_id`** (hash). The dominant read, *open a watch page*, is a single-key get, exactly what you want to spread uniformly. The rarer "list a channel's videos" query is served by a secondary index `channel_id → [video_id]` (its own partition) or the search/browse system. Same lesson as the celebrity tail in read-heavy feeds: **don't shard by the high-skew entity.**
 
 ---
 
@@ -324,7 +324,7 @@ Key decisions on this path:
 - **Resumable, direct-to-store upload.** Large files over flaky networks must resume from the last part. Where possible the client uploads *directly* to object storage via signed URLs, so even the upload bytes skip the app tier (the upload-side mirror of "keep bytes off your services").
 - **The queue is durable and partitioned by priority.** A worker crash must not lose a video's processing. Separate lanes (e.g. short videos / Premium creators fast lane; very long 4K throttled lane) so one 10-hour 8K upload can't head-of-line-block everyone else.
 - **Transcode is idempotent and checkpointed.** Jobs retry; re-encoding a segment overwrites deterministically. Segment-level parallelism + checkpointing means a worker death re-does one segment, not the whole film.
-- **The pipeline is a DAG; stages pass references, not bytes.** A lightweight scheduler expands the job into a DAG (probe → split → encode-per-profile → package) and assigns stage tasks to an elastic worker pool (CPU for cheap profiles, GPU for heavy 4K/AV1). Intermediate artifacts (split segments, per-rendition encodes) are written to object storage and referenced by key between stages — workers never ship media to each other.
+- **The pipeline is a DAG; stages pass references, not bytes.** A lightweight scheduler expands the job into a DAG (probe → split → encode-per-profile → package) and assigns stage tasks to an elastic worker pool (CPU for cheap profiles, GPU for heavy 4K/AV1). Intermediate artifacts (split segments, per-rendition encodes) are written to object storage and referenced by key between stages; workers never ship media to each other.
 - **Atomic publish is the invariant.** A video is **never** marked READY until enough renditions + a valid manifest exist. This designs out the "manifest references a segment that isn't there" failure. Publish flips one catalog field; readers gate on it.
 - **Validate/scan before publish.** UGC is untrusted: probe for "is this a real video", run abuse/CSAM/copyright scanning, quarantine poison inputs to the DLQ. (Licensed-catalog ingest replaces this with QC + per-title encode.)
 
@@ -332,14 +332,14 @@ Key decisions on this path:
 
 Two different problems interviewers often conflate:
 
-- **Exact-duplicate dedup (cost saving).** Hash the uploaded master (content hash). If the bytes already exist, store one copy and point the new `video_id` at it — skipping a re-upload *and* a re-transcode. Meaningful at UGC scale where the same clip is re-uploaded constantly. The catalog row is per-`video_id`; the object reference is shared.
-- **Near-duplicate / copyright matching (Content-ID).** Compute a perceptual **fingerprint** (audio + video) and match against a reference database of claimed content. This is fuzzy matching — resilient to re-encoding, cropping, pitch-shift — not a byte hash, and it runs as an async stage in the pipeline. The *match policy* (block / monetize / track) is a separate business system; we only own producing the fingerprint and emitting the match event.
+- **Exact-duplicate dedup (cost saving).** Hash the uploaded master (content hash). If the bytes already exist, store one copy and point the new `video_id` at it, which skips a re-upload *and* a re-transcode. Meaningful at UGC scale where the same clip is re-uploaded constantly. The catalog row is per-`video_id`; the object reference is shared.
+- **Near-duplicate / copyright matching (Content-ID).** Compute a perceptual **fingerprint** (audio + video) and match against a reference database of claimed content. This is fuzzy matching rather than a byte hash: it survives re-encoding, cropping and pitch-shift, and it runs as an async stage in the pipeline. The *match policy* (block / monetize / track) is a separate business system; we only own producing the fingerprint and emitting the match event.
 
 Keep them distinct: exact dedup is an optimization on the storage key; Content-ID is a fuzzy-matching pipeline feeding a policy engine.
 
 ### 8.2 Thumbnails: The Small-Object Problem
 
-The pipeline also samples thumbnails and storyboard sprites (the preview strip you see scrubbing the timeline). These are **huge in count but tiny in size** — billions of ~10–40 KB images, the opposite profile from video segments. Storing each as its own object wastes metadata/inode overhead and per-request cost.
+The pipeline also samples thumbnails and storyboard sprites (the preview strip you see scrubbing the timeline). These are **huge in count but tiny in size**: billions of ~10–40 KB images, the opposite profile from video segments. Storing each as its own object wastes metadata/inode overhead and per-request cost.
 
 The standard fix is a **small-object blob store that packs many images into large append-only files** (Facebook's Haystack is the canonical design; an object store with packed blobs works too), fronted by the CDN like everything else. Thumbnails are derived, so they inherit the rule: re-sample from the master if lost. (The same store suits avatars and other small media.)
 
@@ -366,10 +366,10 @@ This is the hot path: huge byte volume, latency-critical at startup. It is where
 Decisions that matter:
 
 - **One small control-plane call bootstraps a data-plane session.** `getPlaybackInfo` is the *only* time the player talks to your services for content; afterwards every byte is player ⇄ CDN. This is what lets a handful of API servers support tens of millions of concurrent streams.
-- **The client, not the server, chooses quality.** The manifest lists every rendition's segments; the player's ABR controller decides per segment. The server stays stateless; adaptation is pushed to the edge of the system (the device) where the bandwidth signal actually lives. To downshift on congestion the player just requests a lower-bitrate segment next — instantly, no server round trip.
+- **The client, not the server, chooses quality.** The manifest lists every rendition's segments; the player's ABR controller decides per segment. The server stays stateless; adaptation is pushed to the edge of the system (the device) where the bandwidth signal actually lives. To downshift on congestion the player just requests a lower-bitrate segment next, instantly, with no server round trip.
 - **Segments are immutable + long-TTL ⇒ ~99% edge hit rate.** This is the entire economic argument: the origin is touched only on a cold miss. Time-to-first-frame is "first manifest + first segment from a nearby edge", which is why both must be edge-served.
 - **Signed, short-lived URLs (or DRM) enforce access on the data plane.** The catalog is the authority for "may this play"; the signed URL carries that decision to the CDN so the edge can serve bytes without calling back. Private/age/geo gates are checked at `getPlaybackInfo`; the signature's expiry bounds the blast radius of a leaked link. (For strong protection, DRM-encrypt segments and gate the license URL.)
-- **Seeking is a segment fetch.** Because segments are indexed by time, seeking to 1:23:00 fetches the segment covering that offset — no scanning, no server work.
+- **Seeking is a segment fetch.** Because segments are indexed by time, seeking to 1:23:00 fetches the segment covering that offset, with no scanning and no server work.
 
 ---
 
@@ -393,7 +393,7 @@ The two scaling bottlenecks and how the tiers address them:
 1. **Egress bandwidth (the cost bottleneck).** Solved by the CDN: ~99% edge hit means origin egress is a tiny fraction of delivered bytes. Levers to cut it further: more efficient codecs (AV1/VP9 cut bytes-per-pixel at the cost of encode CPU), per-title encoding (Netflix: tune the ladder per video so simple content ships fewer bits), and owning the CDN / peering (Open Connect) to cut transit costs.
 2. **Transcode compute (the operational bottleneck).** Solved by elasticity + the **eager-vs-lazy** decision: eagerly transcode the full ladder only for content likely to be watched (new uploads from large channels, licensed catalog); **lazily** transcode the cold tail just-in-time on first view, or store fewer renditions for it. Given the power-law, this is a multi-million-dollar lever, not a micro-optimization.
 
-Tiering is safe because the master lives forever and every other tier is a cost or latency optimization that can be rebuilt. You can delete a cold-tail video's renditions to save money because the next viewer triggers a re-transcode from the master — slower first play, far cheaper storage.
+Tiering is safe because the master lives forever and every other tier is a cost or latency optimization that can be rebuilt. You can delete a cold-tail video's renditions to save money because the next viewer triggers a re-transcode from the master: slower first play, far cheaper storage.
 
 ---
 
@@ -410,7 +410,7 @@ Tiering is safe because the master lives forever and every other tier is a cost 
 
 Two surfaces need strong consistency: the raw master's durability and the catalog's visibility/status. Everything else is derived and heals from those two.
 
-Why visibility/status must be strong while delivery is eventual: a stale *view count* is harmless; a video that plays *after* a legal takedown is a serious failure. So `status` and visibility are authoritative and checked at `getPlaybackInfo`, and takedown additionally reaches into the eventually-consistent data plane (invalidate edges, revoke signatures) — see §13.4.
+Why visibility/status must be strong while delivery is eventual: a stale *view count* is harmless; a video that plays *after* a legal takedown is a serious failure. So `status` and visibility are authoritative and checked at `getPlaybackInfo`, and takedown additionally reaches into the eventually-consistent data plane (invalidate edges, revoke signatures); see §13.4.
 
 ---
 
@@ -418,13 +418,13 @@ Why visibility/status must be strong while delivery is eventual: a stale *view c
 
 How the system grows, in order, each step safe because derived data can always be rebuilt:
 
-1. **v0 — MVP: one file, one resolution, served from the app.** Store the upload in object storage, save a row, stream it back through a signed URL. Correct, simple, won't scale — but real. No transcode, no ABR.
-2. **v1 — Put a CDN in front.** Bytes now served edge-first; origin is the object store. Immediate egress + latency win, no API change. (Biggest single lever; do it early.)
-3. **v2 — Add the transcode pipeline + ABR.** Introduce the durable queue, workers, the bitrate ladder, segmentation, and HLS/DASH manifests. Gate playback on `status=READY`. Old single-file videos keep working; new ones get the ladder. Backfill lazily.
-4. **v3 — Resumable, direct-to-store upload.** Move upload bytes off the app tier; add resumability for large/flaky uploads.
-5. **v4 — Storage tiering + lazy transcode for the tail.** Move masters to cold/archive; trim cold-tail renditions and re-transcode on demand. Pure cost reduction, no API change.
-6. **v5 — Multi-region + regional shields + per-title encoding.** Geo-durable masters, nearest-edge routing, miss-coalescing shields, and ladders tuned per title to cut egress.
-7. **v6 — Own the CDN / edge appliances + advanced codecs (AV1).** Cut transit cost at the largest scale; trade encode CPU for egress savings where the audience is large enough to amortize it.
+1. **v0 (MVP): one file, one resolution, served from the app.** Store the upload in object storage, save a row, stream it back through a signed URL. Correct, simple, won't scale, but real. No transcode, no ABR.
+2. **v1 (put a CDN in front).** Bytes now served edge-first; origin is the object store. Immediate egress + latency win, no API change. (Biggest single lever; do it early.)
+3. **v2 (add the transcode pipeline + ABR).** Introduce the durable queue, workers, the bitrate ladder, segmentation, and HLS/DASH manifests. Gate playback on `status=READY`. Old single-file videos keep working; new ones get the ladder. Backfill lazily.
+4. **v3 (resumable, direct-to-store upload).** Move upload bytes off the app tier; add resumability for large/flaky uploads.
+5. **v4 (storage tiering + lazy transcode for the tail).** Move masters to cold/archive; trim cold-tail renditions and re-transcode on demand. Pure cost reduction, no API change.
+6. **v5 (multi-region + regional shields + per-title encoding).** Geo-durable masters, nearest-edge routing, miss-coalescing shields, and ladders tuned per title to cut egress.
+7. **v6 (own the CDN / edge appliances + advanced codecs like AV1).** Cut transit cost at the largest scale; trade encode CPU for egress savings where the audience is large enough to amortize it.
 
 Every step is safe because renditions, manifests, caches, and indexes are all derived: any step that changes how they are built can fall back to rebuilding from the master and the catalog. There is never a moment where you risk the source of truth.
 
@@ -441,7 +441,7 @@ Every step is safe because renditions, manifests, caches, and indexes are all de
 
 ### 13.2 Manifest references a missing/not-ready segment
 
-- **Detection:** N/A — designed out.
+- **Detection:** N/A, designed out.
 - **Response:** **atomic publish.** The catalog flips to READY only after the full set of renditions + a valid manifest exists in the object store. Readers gate on `status`, so a player can never fetch a manifest that points at bytes that aren't there.
 
 ### 13.3 Viral-video cache-miss storm (thundering herd)
@@ -454,8 +454,8 @@ Every step is safe because renditions, manifests, caches, and indexes are all de
 ### 13.4 Stale content after takedown / delete
 
 - **Cause:** a video is deleted or legally taken down, but segment copies still sit in edge caches worldwide and signed URLs are still valid.
-- **Detection:** N/A — must be handled, not detected.
-- **Response:** (1) flip catalog `status=TAKEN_DOWN` so `getPlaybackInfo` stops issuing new URLs (authoritative, immediate); (2) **invalidate the CDN** for the `{video_id}/` prefix to purge edge copies; (3) **rotate the signing key / short signature TTL** so already-issued URLs expire fast; (4) for DRM content, refuse new license grants — even cached segments are useless without a key. Correctness comes from the catalog gate; the data-plane invalidation closes the window.
+- **Detection:** N/A, this must be handled rather than detected.
+- **Response:** (1) flip catalog `status=TAKEN_DOWN` so `getPlaybackInfo` stops issuing new URLs (authoritative, immediate); (2) **invalidate the CDN** for the `{video_id}/` prefix to purge edge copies; (3) **rotate the signing key / short signature TTL** so already-issued URLs expire fast; (4) for DRM content, refuse new license grants, since even cached segments are useless without a key. Correctness comes from the catalog gate; the data-plane invalidation closes the window.
 - **Mid-level mistake:** deleting only the DB row and assuming the bytes are gone. The bytes live in the data plane; you must reach it.
 
 ### 13.5 Origin / object-store region unavailable
@@ -465,11 +465,11 @@ Every step is safe because renditions, manifests, caches, and indexes are all de
 
 ### 13.6 Upload interrupted mid-transfer
 
-- **Response:** resumable sessions — the client resumes from the last acked part using the persisted `UploadSession`, not from byte 0. An abandoned session is GC'd after a TTL; no partial master is ever published (publish gates on a completed, checksum-verified master).
+- **Response:** resumable sessions. The client resumes from the last acked part using the persisted `UploadSession`, not from byte 0. An abandoned session is GC'd after a TTL; no partial master is ever published (publish gates on a completed, checksum-verified master).
 
 ### 13.7 View-count loss or double-count
 
-- **Response:** counts are **approximate and fail-open** — the playback path never blocks on them. The event stream is at-least-once; the rollup tolerates duplicates (idempotent windows / probabilistic counting). A lost count is a cosmetic inaccuracy, never a playback failure.
+- **Response:** counts are **approximate and fail-open**, so the playback path never blocks on them. The event stream is at-least-once; the rollup tolerates duplicates (idempotent windows / probabilistic counting). A lost count is a cosmetic inaccuracy, never a playback failure.
 
 ---
 
@@ -499,12 +499,12 @@ The staff move is **hybrid by predicted popularity**: eager full ladder for the 
 ### 14.3 Codec & Ladder Tradeoffs
 
 - **H.264:** universal device support, cheap/fast encode, more bytes. Always ship it as the compatibility floor.
-- **VP9 / AV1:** 30–50% fewer bytes (egress savings) but much costlier encode. Worth it only when the audience is large enough to amortize the encode cost over the egress saved — i.e. the head.
+- **VP9 / AV1:** 30–50% fewer bytes (egress savings) but much costlier encode. Worth it only when the audience is large enough to amortize the encode cost over the egress saved, which means the head.
 - **Per-title / per-scene encoding (Netflix):** tune the bitrate ladder to the content's complexity; a slideshow ships far fewer bits than an action scene at the same quality. Big egress win for a fixed catalog.
 
 ### 14.4 Team Boundary Design (S3)
 
-Conway-law cut that matches the data flow — control-plane teams own metadata + APIs; the data-plane team owns the pipeline, storage, and CDN; the contract between them is *opaque references and signed URLs*:
+Conway-law cut that matches the data flow: control-plane teams own metadata + APIs; the data-plane team owns the pipeline, storage, and CDN; the contract between them is *opaque references and signed URLs*:
 
 | Service | Owns | Contract |
 | --- | --- | --- |
@@ -559,12 +559,12 @@ All share the bucket's invariant. The differences are knobs: **UGC vs licensed**
 - A video goes viral in 60 seconds. Trace what happens at the edge, the shield, and the origin. What stops the origin from melting?
 - Cost: estimate egress for 10M concurrent 1080p streams. Now justify eager vs lazy transcode for a UGC tail of a billion rarely-watched videos.
 - How does ABR pick a bitrate? Where does the adaptation decision live, and why there rather than the server?
-- A video is taken down for legal reasons. Prove it stops playing worldwide — including already-cached edges and already-issued URLs.
+- A video is taken down for legal reasons. Prove it stops playing worldwide, including already-cached edges and already-issued URLs.
 - Design resumable upload for a 4-hour 4K file over a flaky connection. What state do you persist, and what happens on a mid-upload crash?
-- View count for a video getting 1M views/sec — why is `UPDATE … +1` wrong, and what replaces it?
+- View count for a video getting 1M views/sec: why is `UPDATE … +1` wrong, and what replaces it?
 - The master is in region A and region A goes down. What still works for viewers, and what degrades?
 - Netflix vs YouTube: name three places the design diverges and the invariant behind each.
-- 10× scale: where does this break first — egress, transcode compute, object storage, or the metadata DB? Defend your answer. (Hint: it's not the DB.)
+- At 10× scale, where does this break first: egress, transcode compute, object storage, or the metadata DB? Defend your answer. (Hint: it's not the DB.)
 - When would you store fewer renditions for a video, and how does the next viewer still get a smooth stream?
 
 ---
@@ -579,8 +579,8 @@ Benchmarked against the canonical "Design YouTube" treatments (Design Gurus / *G
 | Capacity estimation & constraints | §3 |
 | **System APIs** | §4.1 |
 | Database schema / core entities | §4, §7 |
-| High-level design — upload flow + streaming flow | §6, §8, §9 |
-| Transcoding pipeline — **DAG scheduler + workers + temp storage** | §8 (+ pipeline SVG) |
+| High-level design: upload flow + streaming flow | §6, §8, §9 |
+| Transcoding pipeline: **DAG scheduler + workers + temp storage** | §8 (+ pipeline SVG) |
 | **GOP-aligned segments**, parallel encode | §8 |
 | Adaptive bitrate streaming (HLS/DASH) | §9 (+ ABR SVG) |
 | **Pre-signed URLs + resumable/multipart upload** | §4.1, §8 |
@@ -597,12 +597,12 @@ Where this note deliberately goes **beyond** the course treatments: the explicit
 
 ## 19. References And Further Reading
 
-- Netflix Technology Blog: "Per-Title Encode Optimization" and "Dynamic Optimizer" — the canonical per-title encoding case.
-- Netflix Open Connect — owning the CDN / edge appliances + ISP peering to control egress cost.
-- HLS (RFC 8216) and MPEG-DASH — the manifest + segment formats behind adaptive bitrate.
-- "ABR algorithms" (BOLA / buffer-based adaptation) — how the player chooses bitrate per segment.
+- Netflix Technology Blog: "Per-Title Encode Optimization" and "Dynamic Optimizer", the canonical per-title encoding case.
+- Netflix Open Connect: owning the CDN / edge appliances + ISP peering to control egress cost.
+- HLS (RFC 8216) and MPEG-DASH: the manifest + segment formats behind adaptive bitrate.
+- "ABR algorithms" (BOLA / buffer-based adaptation): how the player chooses bitrate per segment.
 - YouTube engineering talks on Vitess (metadata scaling) and the transcode/serving pipeline.
-- AWS reference architectures for VOD (MediaConvert + S3 + CloudFront) — a clean control/data-plane reference.
-- *Designing Data-Intensive Applications* (Kleppmann) — derived data and the "source of truth vs derived views" framing used throughout this note.
-- Facebook/Meta "Everstore" / haystack-style blob storage — small-object media storage at scale (adjacent for thumbnails/images).
+- AWS reference architectures for VOD (MediaConvert + S3 + CloudFront): a clean control/data-plane reference.
+- *Designing Data-Intensive Applications* (Kleppmann): derived data and the "source of truth vs derived views" framing used throughout this note.
+- Facebook/Meta "Everstore" / haystack-style blob storage: small-object media storage at scale (adjacent for thumbnails/images).
 - Prep-platform treatments benchmarked for coverage (§18): Design Gurus / *Grokking the System Design Interview*; Educative; Hello Interview, *System Design in a Hurry*; ByteByteGo / Alex Xu, *System Design Interview* Vol. 1–2; AlgoMaster / AlgoMonster "Design YouTube".

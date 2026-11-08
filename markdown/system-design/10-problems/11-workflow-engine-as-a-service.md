@@ -125,7 +125,7 @@ Cluster provisioning is only one consumer. The same platform can run user onboar
 
 ## Sizing
 
-The assumptions above become load numbers with three multiplications — and the surprise is that throughput is modest. The real product is durable state.
+The assumptions above become load numbers with three multiplications, and the surprise is that throughput is modest. The real product is durable state.
 
 ```text
 Starts:      100 M instances/day ÷ 100 K ≈ 1 K starts/s avg, 10 K/s peak
