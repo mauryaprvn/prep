@@ -6,7 +6,7 @@ Continues the series ([hub](00-start.md) · [1-D](01-1d.md) · [grids](02-grids.
 
 Two states, **OUT** (holding cash) and **IN** (holding stock). Each day you pick a transition: *buy* (`OUT → IN`, pay the price), *sell* (`IN → OUT`, collect the price), or do nothing (*rest* / *hold*). Profit is only realized back in OUT, so the answer is `f(0, OUT)`.
 
-Every variant in this note is **this same machine with one edited transition**:
+Every variant in this note is this same machine with one edited transition:
 
 ![The stock DP family](assets/stocks/stock-map.svg)
 
@@ -22,8 +22,8 @@ Every variant in this note is **this same machine with one edited transition**:
 > **Example.** `prices = [7, 1, 5, 3, 6, 4]` → `7`: buy `1` sell `5` (`+4`), buy `3` sell `6` (`+3`).
 
 1. **State.** `f(i, holding)` = max profit achievable from day `i` onward, given whether you currently hold a share.
-2. **Choices.** From **IN** you may *sell* (`+price`, go OUT) or *hold*. From **OUT** you may *buy* (`-price`, go IN) or *rest*.
-3. **Combine.** Optimization → **max**.
+2. **Choices.** From IN you may *sell* (`+price`, go OUT) or *hold*. From OUT you may *buy* (`-price`, go IN) or *rest*.
+3. **Combine.** Optimization → max.
 
 ```text
 f(i, OUT) = max( -prices[i] + f(i+1, IN),   f(i+1, OUT) )   // buy or rest
@@ -83,7 +83,7 @@ func maxProfit(prices []int) int {
 
 ### Step 3: Tabulation (translate the memo, but fill *backward*)
 
-The translation works a little differently here. In the prefix DPs, `f(i)` depended on *smaller* indices, so the table filled `0 → n`. Here `f(i)` depends on **`f(i+1)`**, a *larger* index, so the base case is the **last** day and the table must fill **`n → 0`**.
+The translation works a little differently here. In the prefix DPs, `f(i)` depended on *smaller* indices, so the table filled `0 → n`. Here `f(i)` depends on `f(i+1)`, a *larger* index, so the base case is the last day and the table must fill `n → 0`.
 
 ![The recurrence looks forward, so the table fills n → 0](assets/stocks/stock-translation.svg)
 
@@ -123,10 +123,10 @@ func maxProfit(prices []int) int {
 
 ## Problem 2: At most k transactions (Buy and Sell III & IV)
 
-> **Problem.** Complete **at most `k`** transactions. ([LeetCode 123](https://leetcode.com/problems/best-time-to-buy-and-sell-stock-iii/) is `k = 2`; [LeetCode 188](https://leetcode.com/problems/best-time-to-buy-and-sell-stock-iv/) is general `k`.)
+> **Problem.** Complete at most `k` transactions. ([LeetCode 123](https://leetcode.com/problems/best-time-to-buy-and-sell-stock-iii/) is `k = 2`; [LeetCode 188](https://leetcode.com/problems/best-time-to-buy-and-sell-stock-iv/) is general `k`.)
 > **Example.** `prices = [3, 2, 6, 5, 0, 3]`, `k = 2` → `7`: buy `2` sell `6` (`+4`), buy `0` sell `3` (`+3`).
 
-**The change:** the state gains a third dimension, `cap`, the number of transactions still allowed. Spend one when a round trip *completes*; we charge it on the **sell**.
+**The change:** the state gains a third dimension, `cap`, the number of transactions still allowed. Spend one when a round trip *completes*; we charge it on the sell.
 
 ```text
 f(i, OUT, c) = max( -prices[i] + f(i+1, IN, c),   f(i+1, OUT, c) )   // buy or rest
@@ -159,7 +159,7 @@ func maxProfitK(k int, prices []int) int {
 
 ## Problem 3: With Cooldown
 
-> **Problem.** After you **sell**, you cannot **buy** the next day. ([LeetCode 309](https://leetcode.com/problems/best-time-to-buy-and-sell-stock-with-cooldown/).)
+> **Problem.** After you sell, you cannot buy the next day. ([LeetCode 309](https://leetcode.com/problems/best-time-to-buy-and-sell-stock-with-cooldown/).)
 > **Example.** `prices = [1, 2, 3, 0, 2]` → `3`: buy `1` sell `2`, cooldown, buy `0` sell `2`.
 
 **The change:** one transition. A sell can no longer hand control to day `i+1` (you'd be allowed to buy there), so it skips to **`i+2`**.

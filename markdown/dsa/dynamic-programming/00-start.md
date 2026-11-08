@@ -1,6 +1,6 @@
 # Start Here
 
-Dynamic programming is **recursion that never solves the same subproblem twice**. If you can write the brute-force recursion, you already have most of the answer. The rest follows the same four steps every time:
+Dynamic programming is recursion that never solves the same subproblem twice. If you can write the brute-force recursion, you already have most of the answer. The rest follows the same four steps every time:
 
 ```text
 brute force (recursion)  ->  memoization (top-down)  ->  tabulation (bottom-up)  ->  space optimization
@@ -10,7 +10,7 @@ You get a DP by working from the recursion: write the plain recursion, notice it
 
 ![The four-step DP recipe](assets/start/dp-recipe.svg)
 
-> Code here is Go to match the rest of this repo, but the **method** is language-agnostic. The recurrence, the index inversion, and the space trick read the same in C++ or Java.
+> Code here is Go to match the rest of this repo, but the method is language-agnostic. The recurrence, the index inversion, and the space trick read the same in C++ or Java.
 
 ---
 
@@ -33,7 +33,7 @@ Take U Forward's approach turns writing a DP into three questions. Once you answ
 
 1. **Express the problem with an index (the state).** Define `f(i)` = the answer for the subproblem described by `i`. The state is whatever you need to know to keep solving: often just an index, sometimes an index plus a flag or a remaining budget.
 2. **Explore every choice at that index.** "Do all possible stuff": take a 1-step or a 2-step, pick or skip the item, buy or sell. Each choice recurses on a smaller state.
-3. **Combine the choices.** *Count* problems **sum** the choices; *optimization* problems take **min** or **max**.
+3. **Combine the choices.** *Count* problems sum the choices; *optimization* problems take min or max.
 
 Then nail the **base cases**, the smallest states whose answer is known without recursing.
 
@@ -43,7 +43,7 @@ That is the only part that needs creativity. The steps after it follow a fixed c
 
 **Write the top-down memoized version first, then translate it into a table.** The memoized version is the intuitive part: you cache the recursion you already wrote. The bottom-up table is a translation of that memo, not a new idea. Every note in this series does it the same way:
 
-Recursion *expands* from `n` down to the base cases; tabulation *fills* from the base cases up to `n`. The loop variable runs the opposite way, and that index flip **is** the translation.
+Recursion *expands* from `n` down to the base cases; tabulation *fills* from the base cases up to `n`. The loop variable runs the opposite way, and that index flip is the translation.
 
 ![Inverting the index: recursion goes top-down, tabulation goes bottom-up](assets/start/index-inversion.svg)
 
@@ -63,7 +63,7 @@ Carry this picture into the worked problem below. When people say *"the indices 
 
 ## Problem 1: Climbing Stairs
 
-> **Problem.** You are climbing a staircase with `n` steps. Each move you may climb **1 or 2** steps. How many **distinct ways** can you reach the top? ([LeetCode 70](https://leetcode.com/problems/climbing-stairs/).)
+> **Problem.** You are climbing a staircase with `n` steps. Each move you may climb 1 or 2 steps. How many distinct ways can you reach the top? ([LeetCode 70](https://leetcode.com/problems/climbing-stairs/).)
 > **Example.** `n = 3` → `3`. The ways are `1+1+1`, `1+2`, `2+1`.
 
 This is the simplest DP problem, and it often comes up as a warm-up before a harder grid or string DP. Once the four steps are clear here, the rest of the note is variations.
@@ -73,8 +73,8 @@ This is the simplest DP problem, and it often comes up as a warm-up before a har
 Apply the three questions.
 
 1. **State.** Let `f(i)` = the number of distinct ways to reach stair `i`, starting from the ground (stair `0`).
-2. **Choices.** How did we *arrive* at stair `i`? The last move was either a **1-step from `i-1`** or a **2-step from `i-2`**. There is no other way to land on `i`.
-3. **Combine.** It is a *counting* problem, so we **sum**: every way to reach `i-1` extends to a way to reach `i`, and likewise for `i-2`.
+2. **Choices.** How did we *arrive* at stair `i`? The last move was either a 1-step from `i-1` or a 2-step from `i-2`. There is no other way to land on `i`.
+3. **Combine.** It is a *counting* problem, so we sum: every way to reach `i-1` extends to a way to reach `i`, and likewise for `i-2`.
 
 ```text
 f(i) = f(i-1) + f(i-2)
@@ -101,7 +101,7 @@ func climbStairs(n int) int {
 }
 ```
 
-This is correct but **exponential**. Draw the call tree for `climbStairs(5)` and the waste is obvious:
+This is correct but exponential. Draw the call tree for `climbStairs(5)` and the waste is obvious:
 
 ![Recursion tree for climb(5) with overlapping subproblems](assets/start/recursion-tree.svg)
 
@@ -116,7 +116,7 @@ The fix: **those repeats are identical, so compute each one once.**
 
 ### Step 2: Memoization (top-down)
 
-Add a `dp` array as a cache. Before computing `f(i)`, check whether we already did. The first visit fills the cell; every later visit returns instantly, which **prunes the entire repeated subtree** from the picture above.
+Add a `dp` array as a cache. Before computing `f(i)`, check whether we already did. The first visit fills the cell; every later visit returns instantly, which prunes the entire repeated subtree from the picture above.
 
 ```go
 func climbStairs(n int) int {
@@ -141,7 +141,7 @@ func climbStairs(n int) int {
 }
 ```
 
-Each state `i` is now solved **once**. There are `n+1` states, so:
+Each state `i` is now solved once. There are `n+1` states, so:
 
 ```text
 Time   O(n)
@@ -152,7 +152,7 @@ We pay for the cache *and* still carry the recursion stack. The next step remove
 
 ### Step 3: Tabulation (bottom-up) and the index inversion
 
-Memoization works *top-down*: it asks for `f(n)`, which dives down to the base cases. Tabulation flips that: it **starts at the base cases and builds up to `n`** with a plain loop. Run the conversion checklist:
+Memoization works *top-down*: it asks for `f(n)`, which dives down to the base cases. Tabulation flips that: it starts at the base cases and builds up to `n` with a plain loop. Run the conversion checklist:
 
 1. **Declare the table.** `dp` of size `n+1`, where `dp[i]` plays the role of `f(i)`.
 2. **Seed the base cases.** `dp[0] = 1`, `dp[1] = 1`, the same base cases, written *first* instead of *last*.
@@ -188,7 +188,7 @@ This is the version most interviewers are happy to stop at. But notice something
 
 ### Step 4: Space optimization
 
-The transition reaches back a **fixed window of two**. So we never need the full array, just the last two values and one temporary.
+The transition reaches back a fixed window of two. So we never need the full array, just the last two values and one temporary.
 
 ```go
 func climbStairs(n int) int {
@@ -214,7 +214,7 @@ Time   O(n)
 Space  O(1)
 ```
 
-> **The space-optimization rule.** You can drop the array to a few variables exactly when the transition depends on a **fixed, bounded number of previous states**. `dp[i]` needs `dp[i-1]` and `dp[i-2]` → keep 2 variables. If a transition needed `dp[i-1..i-k]`, you would keep `k`. If it needed an arbitrary earlier cell, you could not space-optimize this way.
+> **The space-optimization rule.** You can drop the array to a few variables exactly when the transition depends on a fixed, bounded number of previous states. `dp[i]` needs `dp[i-1]` and `dp[i-2]` → keep 2 variables. If a transition needed `dp[i-1..i-k]`, you would keep `k`. If it needed an arbitrary earlier cell, you could not space-optimize this way.
 
 ---
 
@@ -227,23 +227,23 @@ Space  O(1)
 | 3 | Tabulation (bottom-up) | `O(n)` | `O(n)` | invert the index, drop the stack |
 | 4 | Space optimized | `O(n)` | `O(1)` | keep only the last two states |
 
-In an interview, **say all four out loud** even if you only code the last two: "brute force is exponential because of these overlapping subproblems, memoization makes it linear, tabulation removes the stack, and since I only look back two cells I can do it in O(1) space."
+In an interview, say all four out loud even if you only code the last two: "brute force is exponential because of these overlapping subproblems, memoization makes it linear, tabulation removes the stack, and since I only look back two cells I can do it in O(1) space."
 
 ---
 
 ## Vary one dimension → the neighboring problems
 
-Each of these is Climbing Stairs with **one** thing changed. The pipeline is identical; only the recurrence or the base case moves.
+Each of these is Climbing Stairs with one thing changed. The pipeline is identical; only the recurrence or the base case moves.
 
 | Change one dimension | Problem it becomes | New recurrence / tweak |
 | --- | --- | --- |
 | Different base case | **Fibonacci Number** ([LC 509](https://leetcode.com/problems/fibonacci-number/)) | same `f(i)=f(i-1)+f(i-2)`, but `f(0)=0, f(1)=1` |
-| Sum → **min cost** | **Min Cost Climbing Stairs** ([LC 746](https://leetcode.com/problems/min-cost-climbing-stairs/)) | `dp[i] = cost[i] + min(dp[i-1], dp[i-2])` (optimization, so `min` not `+`) |
-| Allow 1, 2, or 3 steps | **N-th Tribonacci** ([LC 1137](https://leetcode.com/problems/n-th-tribonacci-number/)) | `f(i) = f(i-1)+f(i-2)+f(i-3)` → keep **3** variables |
-| Allow up to **k** steps | **Frog Jump with K distances** | sum/min over `f(i-1..i-k)` → next note; window is no longer fixed at 2 |
+| Sum → min cost | **Min Cost Climbing Stairs** ([LC 746](https://leetcode.com/problems/min-cost-climbing-stairs/)) | `dp[i] = cost[i] + min(dp[i-1], dp[i-2])` (optimization, so `min` not `+`) |
+| Allow 1, 2, or 3 steps | **N-th Tribonacci** ([LC 1137](https://leetcode.com/problems/n-th-tribonacci-number/)) | `f(i) = f(i-1)+f(i-2)+f(i-3)` → keep 3 variables |
+| Allow up to `k` steps | **Frog Jump with K distances** | sum/min over `f(i-1..i-k)` → next note; window is no longer fixed at 2 |
 | Cost between stairs | **Frog Jump** (min energy) | `dp[i] = min(dp[i-1]+|h[i]-h[i-1]|, dp[i-2]+|h[i]-h[i-2]|)` |
 
-In the table, **counting** problems sum, **optimization** problems take min/max, and the size of the look-back window decides how far you can space-optimize.
+In the table, counting problems sum, optimization problems take min/max, and the size of the look-back window decides how far you can space-optimize.
 
 ---
 
@@ -289,7 +289,7 @@ This note is the hub. Each family note below reuses the same four-step pipeline 
 | 8 | [Partition DP / MCM](08-partition.md) | Matrix Chain Multiplication · Min Cost to Cut a Stick · Burst Balloons · Palindrome Partitioning II · Max-Sum Partition | ✅ |
 | 9 | [DP on squares](09-squares.md) | Maximal Square · Count Square Submatrices (corner-anchored 2-D recurrence) | ✅ |
 
-The notes below are **advanced state shapes** layered on the same pipeline. Reach for them once the nine core families are reflexive.
+The notes below are advanced state shapes layered on the same pipeline. Reach for them once the nine core families are reflexive.
 
 | # | Note | Problems | Status |
 | --- | --- | --- | --- |

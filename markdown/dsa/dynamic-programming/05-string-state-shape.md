@@ -1,10 +1,10 @@
 # String State Shapes
 
-Continues the DP series ([hub](00-start.md) · [strings](04-strings.md)). The strings note goes deep on the **two-prefix alignment** family: LCS, LPS, Edit Distance, and Distinct Subsequences. This note answers the question that comes next:
+Continues the DP series ([hub](00-start.md) · [strings](04-strings.md)). The strings note goes deep on the two-prefix alignment family: LCS, LPS, Edit Distance, and Distinct Subsequences. This note answers the question that comes next:
 
 > When a string problem is not LCS, what pattern is it?
 
-Identify the **state shape**, then ask what last move created that state.
+Identify the state shape, then ask what last move created that state.
 
 ![String DP state shapes](assets/string-state-shape/state-shape-map.svg)
 
@@ -323,7 +323,7 @@ func wildcardMatch(text, pattern string) bool {
 
 ### Regular Expression Matching
 
-For regex matching, `.` matches one character, and `x*` means zero or more copies of the **previous token** `x`. It's easy to reuse the wildcard recurrence here by mistake, but it doesn't work. Wildcard `*` owns itself. Regex `*` modifies the token before it.
+For regex matching, `.` matches one character, and `x*` means zero or more copies of the previous token `x`. It's easy to reuse the wildcard recurrence here by mistake, but it doesn't work. Wildcard `*` owns itself. Regex `*` modifies the token before it.
 
 #### Step 1: recursion
 
@@ -423,7 +423,7 @@ func regexMatch(text, pattern string) bool {
 
 ## Pattern 4: prefix segmentation
 
-Word Break, Decode Ways, and extra-character minimization do not compare two strings. They ask whether a prefix can be built by choosing a valid **last chunk**.
+Word Break, Decode Ways, and extra-character minimization do not compare two strings. They ask whether a prefix can be built by choosing a valid last chunk.
 
 ```text
 dp[i] = answer for prefix s[0..i-1]
@@ -705,7 +705,7 @@ func isPalindrome(s string) bool {
 
 ### Step 2: bottom-up by dependency inversion
 
-The recursive call `f(l+1, r-1)` is a shorter interval. Split recurrences also read shorter intervals on each side of `k`. In bottom-up form, shorter ranges must be ready before longer ranges, so **length** becomes the loop variable.
+The recursive call `f(l+1, r-1)` is a shorter interval. Split recurrences also read shorter intervals on each side of `k`. In bottom-up form, shorter ranges must be ready before longer ranges, so length becomes the loop variable.
 
 ```go
 func palindromeTable(s string) [][]bool {

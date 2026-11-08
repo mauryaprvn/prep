@@ -1,20 +1,20 @@
 # Grids / 2-D DP
 
-Continues the series from [`dynamic-programming.md`](00-start.md) (the pipeline) and [`dynamic-programming-1d.md`](01-1d.md) (1-D problems). The pipeline is unchanged, still `recursion → memoization → tabulation → space optimization`, but the **state now has two indices** `(i, j)`, so the recursion tree becomes a grid of cells and the index inversion flips **both** loops.
+Continues the series from [`dynamic-programming.md`](00-start.md) (the pipeline) and [`dynamic-programming-1d.md`](01-1d.md) (1-D problems). The pipeline is unchanged, still `recursion → memoization → tabulation → space optimization`, but the state now has two indices `(i, j)`, so the recursion tree becomes a grid of cells and the index inversion flips both loops.
 
 The one move that defines this whole family:
 
 ![A cell collects from above and from the left](assets/grids/grid-2d-recurrence.svg)
 
-A cell `(i, j)` is reached only from the cell **above** `(i-1, j)` and the cell to the **left** `(i, j-1)`. Counting problems **sum** those two; optimization problems take **min/max** and add the cell's own cost.
+A cell `(i, j)` is reached only from the cell above `(i-1, j)` and the cell to the left `(i, j-1)`. Counting problems sum those two; optimization problems take min/max and add the cell's own cost.
 
 | Problem | One dimension changed | New idea |
 | --- | --- | --- |
-| Unique Paths | 1-D → **2 indices** | 2-D table, 2-D index inversion, collapse to one row |
-| Unique Paths II | add **obstacles** | blocked cells contribute 0 |
-| Minimum Path Sum | count → **min** + cost | optimization on a weighted grid |
-| Triangle | rectangle → **variable width**, fixed apex | base = last row, build **upward**, 2 directions |
-| Minimum Falling Path Sum | fixed start → **free start/end** | 3 directions, scan a whole row for the answer |
+| Unique Paths | 1-D → 2 indices | 2-D table, 2-D index inversion, collapse to one row |
+| Unique Paths II | add obstacles | blocked cells contribute 0 |
+| Minimum Path Sum | count → min + cost | optimization on a weighted grid |
+| Triangle | rectangle → variable width, fixed apex | base = last row, build upward, 2 directions |
+| Minimum Falling Path Sum | fixed start → free start/end | 3 directions, scan a whole row for the answer |
 
 > Go 1.21+ has builtin `min`/`max`; `const INF = 1 << 30` is used for "impossible".
 
@@ -22,12 +22,12 @@ A cell `(i, j)` is reached only from the cell **above** `(i-1, j)` and the cell 
 
 ## Problem 1: Unique Paths
 
-> **Problem.** A robot at the top-left of an `m × n` grid wants to reach the bottom-right, moving only **right or down**. How many distinct paths are there? ([LeetCode 62](https://leetcode.com/problems/unique-paths/).)
+> **Problem.** A robot at the top-left of an `m × n` grid wants to reach the bottom-right, moving only right or down. How many distinct paths are there? ([LeetCode 62](https://leetcode.com/problems/unique-paths/).)
 > **Example.** `m = 3`, `n = 7` → `28`.
 
 1. **State.** `f(i, j)` = number of paths from `(0,0)` to `(i, j)`.
 2. **Choices.** The last step into `(i, j)` was a move down (from `(i-1, j)`) or a move right (from `(i, j-1)`).
-3. **Combine.** Counting → **sum**.
+3. **Combine.** Counting → sum.
 
 ```text
 f(i, j) = f(i-1, j) + f(i, j-1)
@@ -57,7 +57,7 @@ Exponential, and the overlap is even worse than 1-D: most cells are reachable ma
 
 ### Step 2: Memoization
 
-Cache on the **pair** `(i, j)`, which makes the table 2-D.
+Cache on the pair `(i, j)`, which makes the table 2-D.
 
 ```go
 func uniquePaths(m, n int) int {
@@ -90,7 +90,7 @@ func uniquePaths(m, n int) int {
 
 ### Step 3: Tabulation (translate the memo)
 
-Same theme: **translate the memoised recursion into a table** by flipping the index, except that a 2-D state has two indices to flip. Recursion dived from `(m-1, n-1)` toward `(0,0)`; tabulation fills from `(0,0)` outward, so **both** `i` and `j` run upward.
+Same theme: translate the memoised recursion into a table by flipping the index, except that a 2-D state has two indices to flip. Recursion dived from `(m-1, n-1)` toward `(0,0)`; tabulation fills from `(0,0)` outward, so both `i` and `j` run upward.
 
 ![Both i and j flip direction](assets/grids/grid-index-inversion.svg)
 
@@ -126,7 +126,7 @@ Filled out, the grid is Pascal's triangle on its side, because every interior ce
 
 ### Step 4: Space optimization (collapse to one row)
 
-`dp[i][j]` reads only **row `i-1`** (the cell above) and the current row's left neighbour. So the entire `m × n` table collapses to a **single array of length `n`**, overwritten left to right.
+`dp[i][j]` reads only row `i-1` (the cell above) and the current row's left neighbour. So the entire `m × n` table collapses to a single array of length `n`, overwritten left to right.
 
 ![Collapse the table to one rolling row](assets/grids/grid-space-1row.svg)
 
@@ -154,7 +154,7 @@ func uniquePaths(m, n int) int {
 > **Problem.** Same grid, but some cells contain an obstacle (`grid[i][j] == 1`) that cannot be entered. ([LeetCode 63](https://leetcode.com/problems/unique-paths-ii/).)
 > **Example.** `grid = [[0,0,0],[0,1,0],[0,0,0]]` → `2`, because the single obstacle blocks the center.
 
-**One new line.** A blocked cell has **zero** paths through it; everything else is identical.
+**One new line.** A blocked cell has zero paths through it; everything else is identical.
 
 ```go
 func uniquePathsWithObstacles(grid [][]int) int {
@@ -187,7 +187,7 @@ func uniquePathsWithObstacles(grid [][]int) int {
 }
 ```
 
-> Watch the start cell: if `grid[0][0] == 1`, the answer is `0`. The obstacle check sits **before** the base case so it can override it.
+> Watch the start cell: if `grid[0][0] == 1`, the answer is `0`. The obstacle check sits before the base case so it can override it.
 
 ---
 
@@ -196,7 +196,7 @@ func uniquePathsWithObstacles(grid [][]int) int {
 > **Problem.** Each cell has a non-negative cost. Moving only right/down, minimize the sum of costs from top-left to bottom-right. ([LeetCode 64](https://leetcode.com/problems/minimum-path-sum/).)
 > **Example.** `grid = [[1,3,1],[1,5,1],[4,2,1]]` → `7`, the cost of the path `1 → 3 → 1 → 1 → 1`.
 
-**The change:** counting **sum** becomes optimization **min**, and each cell adds its own cost.
+**The change:** counting sum becomes optimization min, and each cell adds its own cost.
 
 ```text
 f(i, j) = grid[i][j] + min( f(i-1, j),  f(i, j-1) )
@@ -230,16 +230,16 @@ func minPathSum(grid [][]int) int {
 }
 ```
 
-Same skeleton as Unique Paths, two edits: `+` → `min`, and add `grid[i][j]`. The one-row space optimization carries over unchanged (keep a single `dp[j]`, using `min(dp[j], dp[j-1])`). Note the **direction of the sentinel flips with the objective**: for `min` the missing edge is `INF`, for a `max` problem it would be `-INF` or `0`.
+Same skeleton as Unique Paths, two edits: `+` → `min`, and add `grid[i][j]`. The one-row space optimization carries over unchanged (keep a single `dp[j]`, using `min(dp[j], dp[j-1])`). Note that the direction of the sentinel flips with the objective: for `min` the missing edge is `INF`, for a `max` problem it would be `-INF` or `0`.
 
 ---
 
 ## Problem 4: Triangle
 
-> **Problem.** Given a triangle of numbers, start at the apex and move to an **adjacent** number on the row below (`(i+1, j)` or `(i+1, j+1)`). Minimize the path sum to the bottom row. ([LeetCode 120](https://leetcode.com/problems/triangle/).)
+> **Problem.** Given a triangle of numbers, start at the apex and move to an adjacent number on the row below (`(i+1, j)` or `(i+1, j+1)`). Minimize the path sum to the bottom row. ([LeetCode 120](https://leetcode.com/problems/triangle/).)
 > **Example.** `triangle = [[2],[3,4],[6,5,7],[4,1,8,3]]` → `11`, the cost of the path `2 → 3 → 5 → 1`.
 
-Two things change. The grid has **variable width** (row `i` has `i+1` cells), and the **start is fixed** at the apex while the end is anywhere on the last row. That flips the natural build direction: the base case is the **last row**, and we build **upward** to `(0,0)`.
+Two things change. The grid has variable width (row `i` has `i+1` cells), and the start is fixed at the apex while the end is anywhere on the last row. That flips the natural build direction: the base case is the last row, and we build upward to `(0,0)`.
 
 ![Triangle has two downward choices](assets/grids/grid-directions.svg)
 
@@ -271,10 +271,10 @@ This is already space-optimized to one row. `dp[j]` (old) is `(i+1, j)` directly
 
 ## Problem 5: Minimum Falling Path Sum
 
-> **Problem.** In an `n × n` matrix, a falling path starts at **any** cell in the top row and chooses the cell directly below or **diagonally** below-left/right each step. Minimize the path sum to the bottom row. ([LeetCode 931](https://leetcode.com/problems/minimum-falling-path-sum/).)
+> **Problem.** In an `n × n` matrix, a falling path starts at any cell in the top row and chooses the cell directly below or diagonally below-left/right each step. Minimize the path sum to the bottom row. ([LeetCode 931](https://leetcode.com/problems/minimum-falling-path-sum/).)
 > **Example.** `matrix = [[2,1,3],[6,5,4],[7,8,9]]` → `13`, the cost of the path `1 → 5 → 7`.
 
-Now both endpoints are **free** (any column in the top row may start, any column in the bottom row may end), and there are **three** downward choices.
+Now both endpoints are free (any column in the top row may start, any column in the bottom row may end), and there are three downward choices.
 
 ```text
 f(i, j) = matrix[i][j] + min( f(i-1, j-1),  f(i-1, j),  f(i-1, j+1) )
@@ -312,7 +312,7 @@ func minFallingPathSum(matrix [][]int) int {
 }
 ```
 
-The number of directions only changes how many terms enter the `min`. The new idea is **free endpoints**: a free *start* means the whole first row is seeded as a base case; a free *end* means you **scan the final row** for the best answer instead of reading one fixed cell.
+The number of directions only changes how many terms enter the `min`. The new idea is **free endpoints**: a free *start* means the whole first row is seeded as a base case; a free *end* means you scan the final row for the best answer instead of reading one fixed cell.
 
 ---
 
@@ -341,7 +341,7 @@ ENDPOINTS   fixed start -> build from the other end, read one cell
 
 ## What's next
 
-Grids fix the *path* through every cell. The next family lets you **choose a subset** of items under a budget, which is the take/skip move from House Robber with a second state index:
+Grids fix the *path* through every cell. The next family lets you choose a subset of items under a budget, which is the take/skip move from House Robber with a second state index:
 
 - **DP on subsequences**: Subset Sum, Partition Equal Subset Sum, 0/1 Knapsack, Coin Change.
 - The state grows to `(index, capacity)`, and the same four-step pipeline applies.

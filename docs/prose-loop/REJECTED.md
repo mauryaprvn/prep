@@ -259,3 +259,8 @@ to the corpus, not yet a rule. The owner promotes one by writing it into
 | of a larger | 3 | 1 | 2026-11-04 |
 | interviewer tests whether you can | 5 | 0 | 2026-11-08 |
 | every step is safe because | 4 | 0 | 2026-11-08 |
+| failure modes and recovery | 7 | 0 | 2026-11-08 |
+| canonical prompts design | 7 | 0 | 2026-11-08 |
+| consistency model per subsystem | 6 | 1 | 2026-11-08 |
+| limit if you stop here | 4 | 0 | 2026-11-08 |
+| drill questions walk | 4 | 0 | 2026-11-08 |
