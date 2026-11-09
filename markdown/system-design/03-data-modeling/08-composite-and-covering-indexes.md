@@ -249,15 +249,15 @@ Signal: update latency rising after an `INCLUDE` was added, on a column the quer
 
 ## What this does not solve
 
-**Column order cannot serve two different leading columns.** If one query always filters by tenant and another always filters by status with no tenant, they need two indexes, and no ordering splits the difference.
+**Two different leading columns.** Section 2's leftmost-prefix rule makes an index usable from its first column inwards, and an index has one first column. One query that always filters by tenant and another that always filters by status with no tenant therefore need two indexes, and no single ordering serves both.
 
-**You only get one efficient range column per index.** The second range is a residual filter on rows you already fetched.
+**The second range column.** Section 3 puts the range column last because that is where the tree can still walk one contiguous span. A second range predicate has no span of its own left to walk, so it becomes a residual filter on rows that have already been fetched.
 
-**A covering index does not scale to wide queries.** Past a handful of small columns it is a second copy of the table, and a materialized view is the better shape.
+**Wide covering indexes.** Covering removes the fetch by carrying the query's columns in the leaf entries, so every column carried is stored a second time. Past a handful of small ones the index is a second copy of the table, and a materialized view is the better shape.
 
-**Covering does not remove visibility checks on PostgreSQL.** It removes the data fetch. The visibility check is governed by vacuum, not by your index.
+**Visibility checks on PostgreSQL.** Covering removes the data fetch, and visibility state lives in the heap tuple header rather than in the leaf, so section 6's check remains. `VACUUM` governs how often it reaches the heap.
 
-**The clustered-engine rules do not transfer to heap engines, or the reverse.** The primary-key width and sequentiality advice decides throughput on InnoDB and matters far less on PostgreSQL. State which engine you are designing for.
+**Engine-specific rules.** The primary-key width and sequentiality advice decides throughput on InnoDB, where the leaf of the primary-key tree is the row, and matters far less on PostgreSQL, where the leaf is a pointer into a heap. State which engine you are designing for.
 
 ## Interview Use
 

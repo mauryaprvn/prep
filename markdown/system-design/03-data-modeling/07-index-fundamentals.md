@@ -266,13 +266,13 @@ Signal: p99 far above p50 for one query; `EXPLAIN ANALYZE` on a slow run shows a
 
 ## What this does not solve
 
-**An index does not make a query selective.** It gives the planner a cheaper path for predicates that were already going to match few rows. Nothing turns a 25% predicate into an index scan.
+**Selectivity.** Selectivity belongs to the predicate value and the data behind it, which section 4 settles before any index exists. An index offers the planner a cheaper path for a predicate that already matches few rows, so a 25% predicate stays a sequential scan whatever you build over it.
 
-**An index is not a substitute for a key.** The keys decide which partition a query reads at all, and no index fixes a query that fans out across every partition. That is [Access Patterns and Keys](01-access-patterns-and-keys.md).
+**An index against a key.** Index choice decides how rows are found once a query has reached a partition. Which partitions it reaches at all is decided by the keys, so a query that fans out across every partition keeps fanning out however it is indexed. That is [Access Patterns and Keys](01-access-patterns-and-keys.md).
 
 **Statistics are an estimate.** They are sampled, they age, and the planner's decision is only as good as they are.
 
-**This note does not cover the structure.** Page splits, fanout, height and compaction live in [Database Storage Engines](../04-storage/02-database-storage-engines.md).
+**The structure of the index itself.** Page splits, fanout, height and compaction are storage-engine behaviour, and they live in [Database Storage Engines](../04-storage/02-database-storage-engines.md).
 
 **Fail open or fail closed.** Index selection fails open: a refused index gives you a slower correct answer, never a wrong one. The failure that is not safe is the write tax, which is charged whether or not anything benefits.
 

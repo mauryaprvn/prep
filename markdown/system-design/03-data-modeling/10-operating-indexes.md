@@ -188,13 +188,13 @@ Signal: a quarterly or monthly job failing or timing out after an index cleanup.
 
 ## What this does not solve
 
-**A global index does not remove the trade.** It moves the cost from read tail latency to write fan-out, and it gives the index its own partition key to get wrong.
+**Write fan-out.** A global index is partitioned by its own key, so a read reaches one partition instead of all of them and a write has to reach a partition the base row does not live on. The cost moves from read tail latency to write fan-out, and the index arrives with a partition key of its own to get wrong.
 
-**An online build is not a free build.** It does more total work, takes longer, and depends on other transactions finishing. It removes the outage, not the cost.
+**An online build's two passes.** An online build keeps the table writable by making two passes, the second one catching what the first missed, and by waiting between them for every transaction older than its snapshot. That is more total work and more wall-clock time than a blocking build, and a single long transaction stalls it. The outage goes and the work stays.
 
-**A rebuild does not prevent bloat.** It reclaims space once. The cause is usually vacuum, and the cause is what repeats.
+**Recurring bloat.** A rebuild writes the index dense again, which reclaims the space that is currently dead. Autovacuum falling behind produced that dead space, and it keeps producing it, so section 3's rebuild is scheduled maintenance and the vacuum settings are the fix.
 
-**A scan count does not prove an index is useless.** It is one signal, bounded by the observation window, and an index that backs a constraint does its job without ever being scanned.
+**A scan count of zero.** `idx_scan` counts scans inside the observation window, so a zero means nothing in that window read the index. An index backing a unique constraint is doing its job on every write without being scanned at all.
 
 **Fail open or fail closed.** An index is fail-open by nature: lose one and queries get slower, not wrong. The exception is a unique index, which is enforcing an invariant, and dropping it fails open in exactly the way you do not want.
 

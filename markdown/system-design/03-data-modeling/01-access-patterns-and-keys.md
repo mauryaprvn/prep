@@ -336,15 +336,15 @@ Signal: partition-size warnings (Cassandra's `partition_size_warn_threshold`), o
 
 ## What this does not solve
 
-**A good key is not capacity.** A perfectly spread key still needs enough partitions, nodes and IOPS for the total load. Spreading decides whether the load is survivable, not whether you have provisioned for it.
+**Capacity.** A spread key divides the total load across partitions, and the traffic sets that total. Enough partitions, nodes and IOPS still have to exist to absorb it, so the key decides whether the load is survivable and the capacity plan decides whether you are carrying it.
 
-**One partition key cannot serve two independent orderings.** A second access dimension needs a second index or table, and that copy has its own write cost and its own staleness.
+**A second access dimension.** A row sits in the partition its key hashes or ranges to, and it sits there once. One ordering therefore reads a single partition, and any other is the scatter-gather from the opening. Serving a second dimension means a second copy, as a global secondary index or a second table, and that copy charges a write per row and lags behind the base table.
 
-**A key does not authorize.** Putting the tenant in the key prevents a class of bug; it does not decide whether a principal may read a row. [Consistency, Lifecycle, and Tenancy](03-consistency-lifecycle-and-tenancy.md) covers what the key does and does not block.
+**Authorization.** A tenant in the key decides which rows a query can reach, which removes a class of cross-tenant bug. The key carries no identity, so whether this principal may read this row is a separate check on the request. [Consistency, Lifecycle, and Tenancy](03-consistency-lifecycle-and-tenancy.md) covers where that check belongs.
 
-**Random bits are not secrecy.** Possession of an ID must never grant access, whatever the ID's entropy.
+**ID entropy.** Random bits stop one ID being derived from another: `/orders/1042` leaks your order volume and a UUIDv4 does not. An ID that is known reaches the same row whoever holds it, so possession of an ID must never grant access.
 
-**The method does not remove the trade.** Every section here ends in a choice with a stated cost. The value of the order is that you make each choice knowing what the earlier ones already decided, not that the choices stop being choices.
+**The order of the decisions.** Each section ends in a choice with a stated cost, and the order changes only what you know when you reach the next one: you choose the partition key against a primary key that is already fixed, and the sort key against a partition key that is already fixed. The costs themselves stay.
 
 ## Interview Use
 

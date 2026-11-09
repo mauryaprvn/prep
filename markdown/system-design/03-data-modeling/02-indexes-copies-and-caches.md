@@ -198,13 +198,13 @@ Signal: database QPS spiking at a regular interval that matches a TTL, concentra
 
 ## What this does not solve
 
-**An index does not make a query correct.** It makes a listed query cheap. A query nobody listed gets the write cost and none of the benefit.
+**The queries an index serves.** An index is built for the predicates you listed, and it makes exactly those cheap. Every write maintains it either way, so a query nobody listed pays the write cost from section 2 and collects none of the benefit.
 
-**A copy does not remove the source of truth.** It adds something that can disagree with it. The repair path is what keeps that disagreement temporary, and without one the copy is simply wrong at an unknown rate.
+**The source of truth.** A copy is a second place a fact lives, and two places can disagree. The repair path from section 4 bounds how long they disagree for, so a copy without one is wrong at a rate nobody is measuring.
 
-**A cache does not make the database optional.** When the cache is cold or down, the database takes the full read load unless the service sheds load by design.
+**The read load behind a cache.** A cache absorbs reads only for the keys it is currently holding. Cold or down, all of those reads arrive at the database, so the database is sized for the full read load or the service sheds load by design.
 
-**Asynchronous index staleness cannot be tuned away.** More capacity shortens propagation; it does not make it zero. A pattern that must read its own write reads the base table.
+**Asynchronous index lag.** An asynchronously maintained index is written after the base table has already committed, so there is a window in which the two differ. The window is propagation delay rather than throughput. Capacity shortens it and never closes it, so a pattern that must read its own write reads the base table.
 
 **Fail open or fail closed.** A cache miss should fail open to the database where capacity allows, and a search index should fail open to a plain listing. A uniqueness check backed by a unique constraint fails closed, and should: if you cannot confirm the invariant, reject the write.
 

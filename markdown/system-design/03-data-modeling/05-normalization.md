@@ -371,15 +371,15 @@ Signal: a rule that used to be a `UNIQUE` constraint now needs a trigger, or is 
 
 ## What this does not solve
 
-**Normalization does not make reads fast.** It makes each fact have one owner. The read cost is a join, and the join cost grows with the request rate, which section 7 is the handover for.
+**Read speed.** Normalization gives each fact one owner, so an update touches one row. A read wanting facts from several owners assembles them with a join, and that join runs on every request, so its cost scales with the request rate. Section 7 is the handover for it.
 
-**A normal form is not a design.** A schema can pass 4NF with a grain that fits no access pattern, keys that partition badly, and entities that do not match the product. [Access Patterns and Keys](01-access-patterns-and-keys.md) covers that side.
+**A normal form against a design.** The normal forms test columns against the functional dependencies between them, and nothing else. A schema can pass 4NF with a grain that fits no access pattern, keys that partition badly, and entities that do not match the product. [Access Patterns and Keys](01-access-patterns-and-keys.md) covers that side.
 
 **BCNF is not always reachable.** A lossless and dependency-preserving BCNF decomposition does not exist for every schema, and 3NF is the correct stopping point when going further costs you an enforceable constraint.
 
-**A normalized schema can still hold the wrong facts.** A column that mixes a live value with a historical one passes every normal form. Only the question "live or historical?" catches it.
+**Facts that are wrong to begin with.** A column that mixes a live value with a historical one is consistent with its own dependencies, so it passes every normal form. Only asking "live or historical?" of each column catches it.
 
-**Constraints are the enforcement, not the model.** A schema that is normalized on paper and has no foreign keys, no `UNIQUE` constraints and no `NOT NULL` will drift exactly as fast as a flat one.
+**Constraints.** A normal form is a property of the schema on paper, and the database enforces only what you declare to it. A schema that is normalized on paper with no foreign keys, no `UNIQUE` constraints and no `NOT NULL` drifts exactly as fast as a flat one.
 
 ## Interview Use
 

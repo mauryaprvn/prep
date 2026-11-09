@@ -302,13 +302,13 @@ Signal: lag climbing on a single partition while the others are healthy; the sam
 
 ## What this does not solve
 
-**A derived view is at most as correct as its source and its pipeline.** It is eventually consistent by design. A read that must see the user's own write goes to the source, or uses a version check.
+**The correctness of a derived view.** A derived view holds whatever the source held, transformed by whatever the pipeline did to it, and it lands after the write that caused it. Eventual consistency names that ordering, and a read that must see the user's own write goes to the source, or uses a version check.
 
-**An outbox does not make the projector correct.** It makes the event durable. A projector bug writes wrong rows durably, and only reconciliation finds them.
+**The projector.** An outbox makes the event durable, so no change is lost between the write and the consumer. The projector is separate code reading those events, and a bug in it writes wrong rows just as durably. Section 5's reconciliation job is how you find them.
 
-**A snapshot is only as correct as the moment it was taken.** If checkout copied the wrong price, the receipt keeps the wrong price. Fixing it is a business correction, meaning a new ledger entry, rather than a re-sync.
+**A snapshot taken from a wrong value.** A snapshot records one value at one moment on purpose, and nothing later updates it. If checkout copied the wrong price, the receipt keeps the wrong price, and fixing that is a business correction, meaning a new ledger entry, rather than a re-sync.
 
-**Denormalization does not remove the normalized model.** It adds a layer on top of it. When the copies disagree, the source is what you rebuild from, and a system with no clear source has nothing to rebuild from.
+**The normalized model underneath.** Denormalization adds copies above the normalized model and leaves it in place. When two copies disagree, the source is what you rebuild from, so a system with no clear source has nothing to rebuild from.
 
 **Fail open or fail closed, per copy:**
 

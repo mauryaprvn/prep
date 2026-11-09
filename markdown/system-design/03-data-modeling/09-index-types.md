@@ -282,15 +282,15 @@ Signal: a range-overlap query returning few rows while the plan shows many candi
 
 ## What this does not solve
 
-**No index type makes a non-selective predicate selective.** Partial indexes change which rows exist in the index; they do not change how many rows a query returns.
+**Non-selective predicates.** Every type here changes how matching rows are found. How many rows match belongs to the predicate and the data. A partial index changes the rows the index holds and leaves the query's result count where it was.
 
-**GIN and GiST do not come free on the write path.** One is many entries per row, the other is a lossy structure requiring rechecks, and both are chosen for read shapes that justify those costs.
+**GIN and GiST.** GIN stores one entry per searchable item in a row, so a row with many terms becomes many entries. GiST stores a lossy summary, so a match comes back as a candidate the engine rechecks against the row. Both are chosen for read shapes that justify those costs.
 
-**BRIN is a bet on physical layout, not on the data.** Nothing in the index maintains correlation, and nothing warns you when it is lost.
+**BRIN's dependence on physical order.** BRIN summarizes ranges of heap pages, so it pays off only while the column's order still matches the physical order of those pages. Nothing in the index maintains that correlation, and nothing warns you when it is lost.
 
-**A search or geo engine is a second system.** It needs a staleness budget, a one-way update path and a rebuild plan, and none of those are index-design decisions.
+**A search or geo engine.** It runs beside the database rather than inside it, so it needs a staleness budget, a one-way update path and a rebuild plan. Those are system decisions, and section 8 is where they start.
 
-**Engine names are not portable.** GIN, GiST, BRIN and `btree_gist` are PostgreSQL spellings. The query shapes are universal, and the structures available to you depend on your engine.
+**Portability of the names.** GIN, GiST, BRIN and `btree_gist` are PostgreSQL spellings. The query shapes are universal, and which structures you can reach for depends on your engine.
 
 ## Interview Use
 

@@ -380,11 +380,11 @@ Say each of these out loud in one breath, in the form "PK is X, sort key is Y, p
 
 ## What this does not solve
 
-**These are keys, not designs.** Each entry fixes the data model and leaves the request path, the deployment, the capacity plan and the operational story open. The notes in `10-problems/` carry those through.
+**The scope of an entry.** Each entry settles the data model: the access patterns, the source of truth, the keys and the consistency level per pattern. The request path, the deployment, the capacity plan and the operational story stay open, and the notes in `10-problems/` carry those through.
 
-**The numbers are examples, not constants.** The 10,000-follower threshold, the 64 counter shards and the 60-second indexing-lag alert are all starting points you tune with your own traffic.
+**The numbers.** The 10,000-follower threshold, the 64 counter shards and the 60-second indexing-lag alert follow from the traffic each example assumes. Your traffic produces different ones, so they are starting points to tune.
 
-**Copying a design does not transfer the reasoning.** The value of each one is the chain from the access pattern to the key. If you can recite the keys and not the chain, the next product with slightly different reads gets the wrong model.
+**Reuse on the next product.** The value of each design is the chain from the access pattern to the key, and the keys are the end of that chain. A product whose reads differ even slightly needs the chain run again, so keys recited without it produce the wrong model.
 
 ## Interview Use
 

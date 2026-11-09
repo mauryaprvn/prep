@@ -267,3 +267,5 @@ to the corpus, not yet a rule. The owner promotes one by writing it into
 | at a time | 11 | 8 | 2026-11-09 |
 | the cost of | 11 | 8 | 2026-11-09 |
 | a design that | 4 | 1 | 2026-11-09 |
+| does not give | 6 | 1 | 2026-11-09 |
+| rather than a | 11 | 7 | 2026-11-09 |

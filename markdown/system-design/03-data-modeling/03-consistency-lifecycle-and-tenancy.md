@@ -213,15 +213,15 @@ Signal: duplicate charges found in reconciliation; both requests returning succe
 
 ## What this does not solve
 
-**Choosing a consistency level does not provide it.** Every strong pattern still needs a constraint, a conditional write or a transaction. The list of levels is a specification, and the mechanisms in section 2 are the implementation.
+**From a level to a mechanism.** A consistency level names the guarantee one access pattern needs. The guarantee arrives only once something enforces it, which is the constraint, conditional write or transaction from section 2. Section 1's list is the specification and section 2 is the implementation.
 
-**Online schema change does not make a change compatible.** Expand and contract makes a compatible change deployable without downtime. Old and new application versions still have to work at every step, and establishing that is your work, not the procedure's.
+**Compatibility between deployed versions.** Expand and contract keeps both the old and the new shape present at every step, so no step needs the whole fleet to switch at one instant. Whether a step is safe depends on the code reading those shapes, and each step is a separate deploy during which both application versions are running. Establishing that both work is your work rather than the procedure's.
 
-**A tenant in the key does not authorize.** It prevents a class of query bug. It does not decide whether a principal may read a row, and every request still needs an authorization check.
+**The authorization check.** A tenant in the key scopes what a query can reach, which is the class of cross-tenant bug section 6 removes. Scope and identity are separate facts: the key records which tenant owns the row, and the principal who sent the request is established elsewhere, so every request still carries an authorization check.
 
-**Soft delete does not meet an erasure request.** The data is still present. Only a hard delete in every store does, and the event log needs crypto-shredding or short retention.
+**Erasure.** A soft delete sets a flag and leaves the bytes where they are, which hides content from readers and leaves it available to anyone querying the table directly. An erasure request is met by a hard delete in every store holding a copy, and an event log, which cannot be edited row by row, is handled by crypto-shredding or short retention (section 4).
 
-**Reconciliation does not prevent drift.** It measures it. The mechanisms that prevent it are the single writer from [Indexes, Copies, and Caches](02-indexes-copies-and-caches.md) and the constraints in section 2.
+**Drift.** A reconciliation job compares a projection against the source of truth and reports the rows that differ. It runs after the writes it is checking, so it tells you drift happened and bounds when. Preventing it is the single writer from [Indexes, Copies, and Caches](02-indexes-copies-and-caches.md) and the constraints in section 2.
 
 **Fail open or fail closed.** Fail open: rate-limit checks on read endpoints, view counters, search falling back to listings, a cache falling back to the database where capacity allows. Fail closed: idempotency checks for payments, seat holds, permission checks, rate limits on login and payment endpoints, and every tenant scope.
 
