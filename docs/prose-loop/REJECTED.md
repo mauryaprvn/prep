@@ -264,3 +264,6 @@ to the corpus, not yet a rule. The owner promotes one by writing it into
 | consistency model per subsystem | 6 | 1 | 2026-11-08 |
 | limit if you stop here | 4 | 0 | 2026-11-08 |
 | drill questions walk | 4 | 0 | 2026-11-08 |
+| at a time | 11 | 8 | 2026-11-09 |
+| the cost of | 11 | 8 | 2026-11-09 |
+| a design that | 4 | 1 | 2026-11-09 |

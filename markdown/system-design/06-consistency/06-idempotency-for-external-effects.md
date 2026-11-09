@@ -170,7 +170,7 @@ func (s *Server) claimKey(ctx context.Context, key string, hash []byte) (bool, *
 
 The shape is now very different from [the single-transaction handler](04-idempotency-tokens.md). Two transactions, both very short. Neither one holds an open connection across the card-network call. And the moment the `pending` row commits at the end of phase 1, every other replica of this service can see it.
 
-## 3. What a retry sees at each moment
+## 3. The retry's view of each state
 
 The whole point of the `pending` state is to give concurrent retries something meaningful to look at while the original is in flight. Walk through it from the duplicate's perspective:
 

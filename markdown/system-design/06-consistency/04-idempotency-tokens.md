@@ -37,7 +37,7 @@ These five cases look *identical* to the client. There is no packet you can snif
 
 So the client has exactly two choices. Give up after one try and risk losing work that actually succeeded. Or retry, and risk doing the work twice. Every real system picks "retry." Mobile apps retry, SDKs retry, service meshes retry, message queues redeliver, Kubernetes restarts pods mid-request. Duplicates aren't an edge case in a distributed system, they're the default delivery semantic. The industry has a name for it: at-least-once delivery.
 
-You'll sometimes hear people promise *exactly-once delivery*. Be skeptical when they do. At the wire level, exactly-once delivery is impossible for the reasons above. What systems actually deliver, when they get it right, is *at-least-once delivery plus idempotent processing*. The network is allowed to deliver the message any number of times; the receiver makes sure only the first one has an effect. Together, these two halves produce the *appearance* of exactly-once. The idempotency token is the mechanism that turns the second half on for operations that aren't naturally idempotent.
+You'll sometimes hear people promise *exactly-once delivery*. Be skeptical when they do. At the wire level, exactly-once delivery is impossible for the reasons above. Systems that get it right deliver *at-least-once delivery plus idempotent processing*. The network is allowed to deliver the message any number of times; the receiver makes sure only the first one has an effect. Together, these two halves produce the *appearance* of exactly-once. The idempotency token is the mechanism that turns the second half on for operations that aren't naturally idempotent.
 
 Which means the problem can only be solved in one place. Not in the network, the network is allowed to duplicate. Not in the client, the client is allowed to retry. The duplicate suppression has to live at the application semantic layer, on the server, where someone actually understands what "the same charge" means. The network can tell you two TCP segments are the same bytes. Only your code knows that *charge $42 to card ending 4242 for order #91827* is the same business intent as the one that came in sixteen seconds ago.
 
@@ -79,7 +79,7 @@ func newChargeIntent(order string, amount int64, card CardRef) ChargeIntent {
 
 The retry loop sits *outside* this function. The intent, including the key, gets persisted to local storage before the first attempt, so that if the app crashes and restarts mid-payment, the next attempt still uses the same key. If you only hold the key in RAM, an app restart will mint a new one, and you'll double-charge anyone whose phone died at the wrong moment.
 
-### What's in it
+### Choosing the token value
 
 Three properties matter. The token must be unique enough that two different intents will never collide. It must be opaque. The server should treat it as a meaningless byte string, never parse it for meaning. And it must be client-controlled: anyone with the client SDK can pick the value, so it cannot carry trust on its own.
 
@@ -536,7 +536,7 @@ This costs you exactly one `bytes.Equal` per duplicate, and it shuts down a whol
 
 A small touch worth mentioning: setting `Idempotent-Replayed: true` on replays. The client can use this to tell *"the server treated my request as a duplicate"* apart from *"my request just succeeded."* They're observationally equivalent in terms of body content, but a thoughtful client may want to log them differently, or surface a different UI ("looks like that already went through"). Stripe sends a similar `Idempotent-Replayed` header; it's a cheap kindness to your API's consumers.
 
-### What this handler still doesn't handle
+### Where this handler stops working
 
 We have, finally, a correct implementation under the assumption that the side effect is a single Postgres write. Two-way handshake, no race, atomic commit. The contract from section 1 is honored.
 
@@ -655,7 +655,7 @@ Two things to call out in that code. First, Go's `encoding/json` already sorts m
 
 Second, we strip the trailing newline that `Encoder.Encode` appends. Forgetting this is a classic source of "why does the fingerprint sometimes drift?" bugs, a single trailing `\n` changes the hash entirely.
 
-### What to canonicalize, and what to leave alone
+### Fields to canonicalize, and fields to leave alone
 
 A canonicalizer can over-reach. Some fields *shouldn't* be normalized because they're load-bearing:
 
@@ -669,7 +669,7 @@ A canonicalizer can over-reach. Some fields *shouldn't* be normalized because th
 
 The defaults problem is the one that bites real systems. The honest rule of thumb is: the fingerprint should be computed *after* whatever input normalization the rest of the handler does, apply defaults, lowercase the things that should be lowercased, validate the schema, and *then* hash the normalized form. That way "same intent" reliably produces "same hash," regardless of which permutation of the wire format the client happened to send.
 
-### What the error looks like to the client
+### The 422 response body
 
 A clean 422 with a clear body. Don't be cryptic about it. The developer reading the response needs to know exactly what happened:
 

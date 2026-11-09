@@ -33,7 +33,7 @@ When the switch heals, the cluster has to merge two histories. Some client somew
 
 The fix is never "make the timeout bigger." A bigger timeout makes false positives less common, not impossible. The fix is to build mechanisms where two leaders existing simultaneously cannot both succeed at modifying state, even if both believe they are leader. That requires consensus, leases, and fencing, together.
 
-## 2. What cannot be done: Two Generals and FLP
+## 2. The impossibility results: Two Generals and FLP
 
 Two armies camped on opposite hills must coordinate an attack on a city in the valley between them. They can only communicate by messenger, and messengers can be captured. Can they ever be certain they will attack at the same time?
 
@@ -81,7 +81,7 @@ In a fully asynchronous network you cannot build a detector that is both complet
 *eventually strong* detectors, after some stabilization time, dead
 nodes are suspected and live nodes are not. That is the weakest detector under which consensus is solvable, a result called the "weakest failure detector" (Chandra-Toueg).
 
-What this means for you in practice:
+The detector shows up in your configuration as three knobs:
 
 | Knob | What it controls | Failure mode if misset |
 |------|------------------|------------------------|
@@ -187,7 +187,7 @@ every subsequent leader's log. Enforced by the "up-to-date log" vote restriction
 
 Together these mean: committed means committed. No future leadership change can erase a committed entry. That is the entire contract Raft sells you.
 
-### What Raft does not solve
+### Stale reads from a partitioned leader
 
 Raft does not solve "is the client talking to the real leader?" A node that *was* leader but has been partitioned away will happily accept read requests and answer with possibly-stale data. To make linearizable reads safe, you need either (a) a read-index protocol that checks quorum on every read, or (b) a *leader lease*. Which brings us to the next layer.
 
@@ -419,7 +419,7 @@ The unicorn of the case studies. Spanner shards data across many
 **Paxos groups**, one per shard. Each group has a leader chosen via
 Paxos, which holds a leader lease (typically 10 seconds). Within the lease, the leader can serve reads at any timestamp by checking its local commit history without contacting the Paxos peers.
 
-What makes Spanner special is TrueTime. TrueTime exposes `TT.now() → [earliest, latest]`, a tight bound on uncertainty. The leader picks a commit timestamp `s` for each transaction and waits out the uncertainty. It doesn't return ACK to the client until `TT.after(s)` is true, meaning every clock in the fleet now reads later than `s`. This is the *commit-wait* protocol.
+Spanner's third layer is TrueTime. TrueTime exposes `TT.now() → [earliest, latest]`, a tight bound on uncertainty. The leader picks a commit timestamp `s` for each transaction and waits out the uncertainty. It doesn't return ACK to the client until `TT.after(s)` is true, meaning every clock in the fleet now reads later than `s`. This is the *commit-wait* protocol.
 
 ![Spanner Paxos group + lease + TrueTime](assets/consensus-leases-and-fencing/10-spanner-paxos-truetime.svg)
 

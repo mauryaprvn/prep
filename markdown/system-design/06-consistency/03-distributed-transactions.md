@@ -57,7 +57,7 @@ Before building a protocol, kill the two workarounds every engineer reaches for 
 The through-line: you cannot assemble atomicity across two systems out of two independently-durable writes. You need a single point that durably decides the outcome for everyone, and a protocol that lets every participant discover that decision and survive crashes in the middle. That is what the next beats build.
 
 
-## 3. What atomic commit requires
+## 3. The five properties atomic commit requires
 
 The atomic commit problem has a precise specification, due to Gray and later sharpened by Bernstein, Hadzilacos, and Goodman. A set of **participants** (also called cohorts or resource managers) each did some work and now hold a *vote*: can I commit my part, or must I abort? A **coordinator** (transaction manager) collects votes and announces one outcome. The protocol must guarantee:
 

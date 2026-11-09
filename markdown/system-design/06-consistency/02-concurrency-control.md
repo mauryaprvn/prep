@@ -21,7 +21,7 @@ That is three different races, at three different scales:
 The engine has to win all three on every query without making the boring case feel slow, and the boring case is nearly all of them. The rest of this note is how. But before we can talk about winning a race, we need to be able to say precisely what it means to lose one.
 
 
-## 1. What correct means, and the ways it breaks
+## 1. Serializability, and the anomalies that break it
 
 Two transactions run at once. Their reads and writes interleave in some order the engine chose; that interleaving is a schedule. Most schedules are harmless. A few corrupt your data or expose states that could never exist in a world where transactions ran one at a time. Concurrency control is the machinery that admits the first kind and rejects the second, so the first thing it needs is a precise line between them.
 
@@ -425,7 +425,7 @@ Both versions are physically in the heap (the old one lingers until `VACUUM` rem
 
 Same heap, same instant, different answer, entirely because the two readers answer "did this version's creator commit before me?" and "did its replacer commit before me?" differently.
 
-### What a snapshot actually is
+### The snapshot descriptor
 
 The word "snapshot" invites the wrong picture: a frozen copy of the database taken at `BEGIN`. It is nothing of the sort, copying the database per transaction would be absurd. A snapshot is a tiny descriptor, a handful of integers, that lets the visibility check answer *committed-before-me or not?* for any transaction id it runs into. In PostgreSQL it is essentially three fields:
 
@@ -467,7 +467,7 @@ Hint bits explain two genuinely confusing symptoms. First, a table that was bulk
 
 ### Three places to keep the old version
 
-The visibility predicate is universal. What differs between engines is *where they store the old versions*. There are three answers in production.
+The visibility predicate is universal. Engines differ in *where* they keep the old versions, and there are three answers in production.
 
 ![Three storage strategies: PG-MVCC writes new tuples; InnoDB ships old images to undo](./assets/concurrency-control/07-three-storage-strategies.svg)
 
@@ -483,7 +483,7 @@ PostgreSQL's "new tuple per update" design carries an ugly tax. Every index on a
 
 Two practical corollaries fall out, and both show up in real tuning. Keep some free space per page (`fillfactor < 100`) so HOT has room to land the new version on-page; a full page forces an off-page tuple and forfeits HOT. And an update that touches *any* indexed column also forfeits HOT and pays the full index-write cost. "Why did adding an index on this column triple my update write volume?" is, nine times out of ten, an update that used to be HOT and just stopped being.
 
-### What MVCC does *not* do
+### The work MVCC leaves to locks
 
 It is tempting to finish here believing MVCC replaced locking. It didn't. It replaced *read* locking. That division of labor is the most useful thing to know about a modern engine:
 
@@ -530,7 +530,7 @@ MVCC hands you a snapshot; 2PL hands you locks. How much of the §1 anomaly cata
 
 ## 6. Isolation levels: the dial on top of the machinery
 
-The last three sections gave you mechanisms, latches, locks, snapshots, and none of them is something you request by name in application code. What you write is `BEGIN ISOLATION LEVEL …`, and that one choice decides how aggressively the engine deploys those mechanisms on your behalf. An isolation level is a contract about which anomalies from the §1 catalogue the engine promises you will never see, and, implicitly, how much concurrency you are willing to surrender to get the promise.
+The last three sections gave you mechanisms, latches, locks, snapshots, and none of them is something you request by name in application code. You write `BEGIN ISOLATION LEVEL …`, and that one choice decides how aggressively the engine deploys those mechanisms on your behalf. An isolation level is a contract about which anomalies from the §1 catalogue the engine promises you will never see, and, implicitly, how much concurrency you are willing to surrender to get the promise.
 
 The SQL standard defines four levels by exactly this, not by implementation, but by which anomalies each one still permits. Weakest to strongest:
 
