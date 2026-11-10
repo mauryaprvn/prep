@@ -201,7 +201,7 @@ Compare that to modulo, where adding a fifth shard rewrote 80% of everything and
 
 ### Why the plain ring is unbalanced
 
-Look at that first ring again and you'll notice something uncomfortable. `node-c` at 650 owns the arc from 623 to 650. That's 27 units out of 1000, so it owns 2.7% of the key space while `node-b` owns 46%. In the worked example, `node-c` holds **none** of the six keys.
+Look at that first ring again and you'll notice something uncomfortable. `node-c` at 650 owns the arc from 623 to 650. That's 27 units out of 1000, so it owns 2.7% of the key space while `node-b` owns 46%. In the worked example, `node-c` holds none of the six keys.
 
 This isn't bad luck with my example, it's what random placement does. Drop `N` points at random on a circle and the gaps between them vary enormously; some are several times the average. Simulating it with real hashes, the busiest node's share compared to a perfectly fair share comes out like this:
 
@@ -260,16 +260,16 @@ With 64 partitions on 8 machines, each machine owns 8 partitions. Add a ninth ma
 This moves roughly the same *fraction* of data as consistent hashing, about `1/N`. What differs is everything around the move:
 
 - The unit of movement is a whole partition, so it's a bulk sequential file transfer rather than a scattered key-by-key copy.
-- A controller can assign partitions by **measured** size and load, instead of hoping hash positions come out even. If partition 23 is twice the size of the others, put it alone on a machine. The ring can't express that.
+- A controller can assign partitions by measured size and load, instead of hoping hash positions come out even. If partition 23 is twice the size of the others, put it alone on a machine. The ring can't express that.
 - The map is a small explicit table you can read, audit and hand-edit during an incident.
 
 The cost is that `P` is a commitment. Too few partitions and a single partition eventually grows past the point where you can rebuild a replica of it in reasonable time. Too many and you pay per-partition overhead on every machine (file handles, memory, metadata) and every query that fans out pays for each one. Pick `P` so that a single partition stays small enough to move and rebuild comfortably, and so that `P` divides nicely by the machine counts you expect to run. Powers of two between 64 and 4096 cover most systems. Kafka makes this concrete and slightly painful: you can increase a topic's partition count later, but doing so changes which partition a key hashes to, so key-based ordering breaks across the change.
 
 **So when do you use which?** It comes down to whether a central authority exists.
 
-Consistent hashing shines where there is **no coordinator**. Nodes join and leave on their own, and every participant must independently agree on where a key lives using only a list of members. That's peer-to-peer systems, gossip-based clusters like Cassandra and Riak, and client-side sharding of a memcached pool where fifty application servers must agree without talking to each other. Each client computes the ring and gets the same answer.
+Consistent hashing fits where there is no coordinator. Nodes join and leave on their own, and every participant must independently agree on where a key lives using only a list of members. That's peer-to-peer systems, gossip-based clusters like Cassandra and Riak, and client-side sharding of a memcached pool where fifty application servers must agree without talking to each other. Each client computes the ring and gets the same answer.
 
-The fixed partition count wins where a **control plane already exists**: a Kafka controller, an Elasticsearch master, a Vitess topology service. Once something authoritative is already tracking cluster state, an explicit partition map is simpler to reason about and balances better, because it can act on real measurements instead of hash geometry.
+The fixed partition count wins where a control plane already exists: a Kafka controller, an Elasticsearch master, a Vitess topology service. Once something authoritative is already tracking cluster state, an explicit partition map is simpler to reason about and balances better, because it can act on real measurements instead of hash geometry.
 
 If you're designing a system in an interview and you've already got a coordinator in your diagram, reach for fixed partitions. If you're sharding a cache from the client side, reach for consistent hashing.
 

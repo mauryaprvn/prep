@@ -269,3 +269,6 @@ to the corpus, not yet a rule. The owner promotes one by writing it into
 | a design that | 4 | 1 | 2026-11-09 |
 | does not give | 6 | 1 | 2026-11-09 |
 | rather than a | 11 | 7 | 2026-11-09 |
+| mistakes that cost points | 5 | 0 | 2026-11-10 |
+| what this does not solve | 5 | 0 | 2026-11-10 |
+| cause and fix | 5 | 0 | 2026-11-10 |

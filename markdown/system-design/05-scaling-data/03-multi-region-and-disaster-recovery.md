@@ -31,7 +31,7 @@ Say your business lands on RPO of five seconds and RTO of fifteen minutes. Hold 
 
 A **process** crashes, and a restart or another instance covers it. A **host** loses a disk, and a replica on another host covers it. A **rack** loses its top-of-rack switch, and spreading replicas across racks covers it.
 
-An **availability zone** is where this gets interesting. A zone is a physically separate building with its own power and cooling, a few kilometres from its neighbours, connected by dedicated fibre. That proximity matters enormously: the round trip between zones in one region is about a millisecond, which is cheap enough that you can replicate **synchronously** across zones without anyone noticing. So three replicas in three zones gives you zero data loss when a zone fails, and failover in seconds.
+An **availability zone** is where this gets interesting. A zone is a physically separate building with its own power and cooling, a few kilometres from its neighbours, connected by dedicated fibre. That proximity matters enormously: the round trip between zones in one region is about a millisecond, which is cheap enough that you can replicate synchronously across zones without anyone noticing. So three replicas in three zones gives you zero data loss when a zone fails, and failover in seconds.
 
 A **region** is a different animal, because regions are hundreds or thousands of kilometres apart and the speed of light starts billing you. That's section 5.
 
@@ -110,7 +110,7 @@ If asynchronous replication is what costs you data, why not make the cross-regio
 
 Because of the speed of light, and it's worth doing the arithmetic once so you know it's physics and not a vendor limitation.
 
-`us-east-1` to `us-west-2` is about 3,900 km. Light in fibre travels at roughly 200,000 km/s, two thirds of its speed in vacuum. So the one-way minimum is 19.5 ms, and the round trip minimum is **39 ms**. That's with a perfectly straight dedicated fibre and zero equipment in the path. Real measured round trips run 60 to 70 ms because fibre follows terrain and every hop costs something.
+`us-east-1` to `us-west-2` is about 3,900 km. Light in fibre travels at roughly 200,000 km/s, two thirds of its speed in vacuum. So the one-way minimum is 19.5 ms, and the round trip minimum is 39 ms. That's with a perfectly straight dedicated fibre and zero equipment in the path. Real measured round trips run 60 to 70 ms because fibre follows terrain and every hop costs something.
 
 No protocol improves this. No vendor improves this.
 
@@ -148,7 +148,7 @@ They can, and the mechanism that keeps it sane is to give each record a **home r
 
 ![Two users in Europe whose accounts are homed in different regions](assets/multi-region-and-disaster-recovery/05-home-region.svg)
 
-Every account has exactly one region that owns its writes. Account 42 is homed in `us-east-1`, so a write for account 42 goes there regardless of which region the user's request lands in first, paying 70 ms. Account 88 is homed in `eu-west-1` and pays nothing. Both regions run at full capacity, and because no account ever has two writers, **no account ever has a conflict**. You get local writes for most users and you never have to resolve a conflicting balance.
+Every account has exactly one region that owns its writes. Account 42 is homed in `us-east-1`, so a write for account 42 goes there regardless of which region the user's request lands in first, paying 70 ms. Account 88 is homed in `eu-west-1` and pays nothing. Both regions run at full capacity, and because no account ever has two writers, no write ever conflicts. Most users write in the region nearest them, and the rest pay the 70 ms that account 42 pays.
 
 Four things decide whether it holds up:
 
