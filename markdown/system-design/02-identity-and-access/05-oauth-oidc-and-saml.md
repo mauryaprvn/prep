@@ -13,7 +13,7 @@ A session answers a local question: has this application already authenticated t
 A session cookie from `app.example.com` means nothing to `salesforce.com`. Partly because cookies are scoped, but mostly because a random session id from a random app should never become an enterprise-wide identity credential.
 
 > [!IMPORTANT]
-> A JWT is a *format*. SAML and OIDC are *protocols*. OIDC's ID token **is** a JWT; SAML's assertion is signed XML instead. "Should we use JWT or OIDC?" is a malformed question, like asking whether to use JSON or REST.
+> A JWT is a *format*. SAML and OIDC are *protocols*. OIDC's ID token is a JWT; SAML's assertion is signed XML instead. "Should we use JWT or OIDC?" is a malformed question, like asking whether to use JSON or REST.
 
 Both protocols mint the same kind of thing, a signed login result from a configured issuer, and differ in how they serialize and sign it:
 
@@ -23,7 +23,7 @@ Both protocols mint the same kind of thing, a signed login result from a configu
 | Format | XML | JWT, carried in a JWS |
 | Signature | XML DSig | JWS signature |
 | Key discovery | Metadata XML with a pinned certificate | JWKS endpoint |
-| Also mints |, | Access token (JWT or opaque), refresh token |
+| Also mints | Nothing else | Access token (JWT or opaque), refresh token |
 | What the app does with it | Validate, then create a local session | Validate, then create a local session |
 
 The last row is identical. The artifact is consumed once, at login, and thrown away. The application's own session survives.
@@ -79,7 +79,7 @@ It did that job, and still does. Its limits are what pushed the industry elsewhe
 | Onboard thousands of apps cheaply | Metadata XML and certificates move out of band, per integration, by an administrator. Fine for fifty enterprise apps. Hopeless for "Sign in with Google." |
 | Be implemented safely by a small team | XML DSig signs a subtree, which needs canonicalization first, and the gap between what got verified and what got parsed produced its own attack family. |
 
-The second row is the one that matters here. SAML tells an application **who you are**. It has nothing to say about what that application may then *do* on your behalf, because that was never its problem.
+The second row is the one that matters here. SAML tells an application who you are. It has nothing to say about what that application may then *do* on your behalf, because that was never its problem.
 
 OAuth was built for exactly that problem, and it turned out to have nothing to say about who you are.
 
@@ -103,7 +103,7 @@ Hand over the password and Printly has your whole Google account, not your photo
 
 You want a credential that reaches photos and nothing else, that expires, that you can withdraw on its own, and that was never your password.
 
-OAuth issues exactly that credential. To do it, the spec splits what people casually call "the app and the service" into **four separate roles**:
+OAuth issues exactly that credential. To do it, the spec splits what people casually call "the app and the service" into four separate roles:
 
 | Role | In this story | Its job |
 | --- | --- | --- |
@@ -116,7 +116,7 @@ The last two are usually the same company and are almost never the same system. 
 
 ![The four parties, and one delegation](assets/oauth-oidc-and-saml/oauth-four-parties.svg)
 
-Follow the arrows and one design choice explains most of the rest. Steps 1 to 4 run **through the browser**, where the user can see everything and a malicious page can interfere. Steps 5 and 6 run **server to server**, where nothing in the browser can reach.
+Follow the arrows and one design choice explains most of the rest. Steps 1 to 4 run through the browser, where the user can see everything and a malicious page can interfere. Steps 5 and 6 run server to server, where nothing in the browser can reach.
 
 So OAuth sends the cheap thing through the dangerous channel and the valuable thing through the safe one. The authorization code is the cheap thing: one-time, expires in seconds, useless to anyone who cannot also prove they are Printly. The access token is the valuable thing, and it never touches the browser at all.
 
@@ -139,7 +139,7 @@ Printly now wants a "Sign in with Google" button, and it already has all this OA
 
 That was exactly what everyone did before 2014. It does not work, for a reason worth being precise about.
 
-Look again at who the access token is addressed to. Its audience is the **resource server**, the Photos API. It is a message from Google to Google, and Printly is only the courier. Nothing in it is a statement *to Printly* about a person.
+Look again at who the access token is addressed to. Its audience is the resource server, the Photos API. It is a message from Google to Google, and Printly is only the courier. Nothing in it is a statement *to Printly* about a person.
 
 And Printly's question is narrow and specific:
 
@@ -163,7 +163,7 @@ That is a modelling failure. Here is the security failure it becomes:
 > [!WARNING]
 > Step 4 is where bearer semantics turn from a bounded risk into account takeover. A stolen access token used *as a token* gets an attacker scope-limited API access. The same token used *as a login* gets them the account, at every app that follows this pattern.
 
-Printly cannot reject that token, because it has no way to ask the one question that would catch it: **was this issued for the login I just started?** Nothing links the token to Printly's redirect.
+Printly cannot reject that token, because it has no way to ask the one question that would catch it: was this issued for the login I just started? Nothing links the token to Printly's redirect.
 
 Fixing this needs an artifact addressed to Printly, carrying a value Printly chose.
 
@@ -436,7 +436,7 @@ Once those gates pass, the application maps the verified identity to a local acc
 
 That mapping is more subtle than it looks. The combination `(issuer, subject)` is the **stable federated identity key**. The subject identifier `sub` is stable *within* one issuer, the same human always gets the same `sub` from the same IdP. Across issuers, the same human will get *different* `sub` values. So `(iss, sub)` together is the right unique key for a federated identity.
 
-The user's email address is **not** a safe primary key, for two reasons:
+The user's email address is not a safe primary key, for two reasons:
 
 - **Same email, different issuers.** The same email string can appear in multiple IdPs. Just because `alice@example.com` shows up from `google.com` and from `okta.com` does not mean those are necessarily the same Alice with the same organizational authority. The trust meaning is different.
 - **Email ownership changes.** Domains change hands; employees leave and rejoin; corporate mail rules change. An email is an *attribute*, often a useful one, but it is not the foundation of identity.
@@ -455,7 +455,7 @@ The ID-token ceremony is the federated equivalent of "validating a password" in 
 
 ## 10. Validating an access token
 
-If the ID token's audience is the *client* (the application), the access token's audience is the **resource server**, the API the client is going to call on the user's behalf (or on its own behalf, for client-credentials flows).
+If the ID token's audience is the *client* (the application), the access token's audience is the *resource server*, the API the client is going to call on the user's behalf (or on its own behalf, for client-credentials flows).
 
 A common mistake is for the *client* to "validate" the access token before calling the API. The client *can't* meaningfully validate it in the security sense: the client isn't the audience, doesn't enforce the API's policy, and isn't the trust authority for "should this token be accepted at this endpoint?"
 
@@ -490,8 +490,8 @@ OAuth divides clients into two categories: **confidential** clients can keep sec
 | --- | --- | --- | --- |
 | **Server-rendered web app** | Yes (the backend holds the secret) | Traditional MVC apps, Rails/Django/Spring web apps | Authorization Code, with a backend client secret or private-key JWT; sessions for the user. |
 | **Backend-for-Frontend** | Yes (BFF holds the secret server-side) | A small server that fronts a SPA | Authorization Code, HttpOnly session, tokens held server-side. |
-| **SPA only (no backend)** | **No** | A pure JS app served from a CDN, no app-owned backend | Authorization Code with PKCE; careful token storage; no client secret. |
-| **Native mobile app** | **No, in the OAuth sense** | iOS / Android apps with bundled code | Authorization Code with PKCE using the *system browser* (not an embedded webview). |
+| **SPA only (no backend)** | No | A pure JS app served from a CDN, no app-owned backend | Authorization Code with PKCE; careful token storage; no client secret. |
+| **Native mobile app** | No, in the OAuth sense | iOS / Android apps with bundled code | Authorization Code with PKCE using the *system browser* (not an embedded webview). |
 | **CLI tool** | Usually no | `gh`, `aws`, dev tooling | Device Code flow, or Authorization Code with PKCE through a local loopback. |
 | **Backend service** (no user) | Yes | Microservices, cron jobs, integration backends | Client Credentials grant, with private-key JWT or mTLS for stronger client authentication. |
 
@@ -546,16 +546,16 @@ That tells the resource server: "the user (or the client) consented to this clie
 
 What scopes do not, on their own, tell the resource server:
 
-- Which **tenant** the user belongs to, and whether *this resource* belongs to that tenant.
-- Which **resource owner** owns the specific resource being acted on.
+- Which tenant the user belongs to, and whether *this resource* belongs to that tenant.
+- Which resource owner owns the specific resource being acted on.
 - Whether the user has a *direct relationship* to the resource (membership, role, ownership).
-- The **environment** (production vs sandbox, region, residency).
-- The **data classification** of the resource (does this action move regulated data?).
-- The user's current **account status** (suspended, locked, under risk review).
-- The client's current **status** (compromised, deprecated, throttled).
-- Whether **step-up authentication** is required for this action.
-- Current **risk signals** (anomalous source, impossible travel, novel device).
-- The current **policy version** the system is enforcing.
+- The environment (production vs sandbox, region, residency).
+- The data classification of the resource (does this action move regulated data?).
+- The user's current account status (suspended, locked, under risk review).
+- The client's current status (compromised, deprecated, throttled).
+- Whether step-up authentication is required for this action.
+- Current risk signals (anomalous source, impossible travel, novel device).
+- The current policy version the system is enforcing.
 
 A realistic authorization decision combines the token's scopes with all of that local context:
 
@@ -620,11 +620,11 @@ Use sender-constrained tokens when:
 - The bearer replay window (hours of access token lifetime) is unacceptable.
 - The client population can realistically implement the binding (which is true for backends and modern browsers, less true for very long-tail legacy integrations).
 
-The recurring trade is the same one seen with API keys and request signing: **bearer is the default because it's ergonomic; sender-constrained is the upgrade when bearer replay becomes an unacceptable blast radius.** Federation just adds new ways to apply the same principle.
+The recurring trade is the same one seen with API keys and request signing: bearer is the default because it's ergonomic, and sender-constrained is the upgrade when bearer replay becomes an unacceptable blast radius. Federation just adds new ways to apply the same principle.
 
 ## 15. Implementing OAuth and OIDC login, step by step
 
-The flow diagram earlier showed the choreography. Here is the build, split by the two cases people actually implement: a **user logging in** (OIDC) and a **service calling an API with no user** (OAuth client credentials).
+The flow diagram earlier showed the choreography. Here is the build, split by the two cases people actually implement: a user logging in (OIDC) and a service calling an API with no user (OAuth client credentials).
 
 **Case A, OIDC login (Authorization Code + PKCE).** You are the *relying party* (RP). Register the app with the IdP first to get a `client_id`, a `client_secret` (only if you're a confidential client with a backend), and to allowlist your exact `redirect_uri`.
 
@@ -701,7 +701,7 @@ The resource server then runs the access-token validation pipeline from the JWT 
 
 | Decision | The right default |
 | --- | --- |
-| Flow for browser / native login | Authorization Code **with PKCE**. Never implicit, never password grant. |
+| Flow for browser / native login | Authorization Code with PKCE. Never implicit, never password grant. |
 | Where browser tokens live | Backend-for-frontend: a server-side session cookie; tokens stay server-side. |
 | `redirect_uri` matching | Exact allowlist at the IdP. No wildcards. |
 | `state` and `nonce` | Both, always, validated against the pending attempt. They defend different layers. |
@@ -753,15 +753,15 @@ The SP's validation pipeline:
 
 | Check | Purpose |
 | --- | --- |
-| Validate the **XML signature** with the configured IdP certificate | The same JWT lesson in XML form: the signing certificate comes from configuration, not from the assertion. |
-| Verify **issuer** | Matches the configured trusted IdP entity ID. |
-| Verify **audience restriction** | This assertion was intended for this SP. |
-| Verify **destination** and **recipient** | The assertion was meant for this SP's ACS URL. |
-| Verify the **time window** | Within `NotBefore` and `NotOnOrAfter`, allowing bounded clock skew. |
-| Verify **`InResponseTo`** for SP-initiated login | Matches a pending SAML request the SP issued. |
-| Validate **subject confirmation method** | Confirms how the bearer of this assertion is supposed to prove it (bearer is the common form). |
-| Apply **replay protections** | Track recently-seen assertion IDs to reject reuse. |
-| Validate **attribute mapping** | Convert the IdP's attributes to local user properties under explicit rules. |
+| Validate the XML signature with the configured IdP certificate | The same JWT lesson in XML form: the signing certificate comes from configuration, not from the assertion. |
+| Verify the issuer | Matches the configured trusted IdP entity ID. |
+| Verify the audience restriction | This assertion was intended for this SP. |
+| Verify destination and recipient | The assertion was meant for this SP's ACS URL. |
+| Verify the time window | Within `NotBefore` and `NotOnOrAfter`, allowing bounded clock skew. |
+| Verify `InResponseTo` for SP-initiated login | Matches a pending SAML request the SP issued. |
+| Validate the subject confirmation method | Confirms how the bearer of this assertion is supposed to prove it (bearer is the common form). |
+| Apply replay protections | Track recently-seen assertion IDs to reject reuse. |
+| Validate attribute mapping | Convert the IdP's attributes to local user properties under explicit rules. |
 
 Then the SP creates a local session, and the rest of the application's identity model proceeds exactly as with any other session.
 
@@ -795,12 +795,12 @@ SAML **metadata** is *configuration with security meaning*, and should be treate
 
 | Practice | Why |
 | --- | --- |
-| Pin the expected IdP **entity ID** | Don't accept an assertion just because the signature verifies; verify the issuer is exactly the configured one. |
-| Store the expected **signing certificate(s)** | Pin them; don't auto-fetch arbitrary metadata over the network without integrity checks. |
-| Support **certificate rollover with overlap** | Same shape as JWKS rotation: publish the new cert, wait, swap, retire the old. |
-| Validate **destination** and **ACS URL** in every assertion | Stops assertions intended for one SP being replayed at another. |
-| Keep **clock skew bounded** | A few minutes, not unbounded. |
-| Log **assertion IDs and request IDs** safely | Useful for incident reconstruction; don't log raw assertion bodies, which contain credentials. |
+| Pin the expected IdP entity ID | Don't accept an assertion just because the signature verifies; verify the issuer is exactly the configured one. |
+| Store the expected signing certificates | Pin them; don't auto-fetch arbitrary metadata over the network without integrity checks. |
+| Support certificate rollover with overlap | Same shape as JWKS rotation: publish the new cert, wait, swap, retire the old. |
+| Validate destination and ACS URL in every assertion | Stops assertions intended for one SP being replayed at another. |
+| Keep clock skew bounded | A few minutes, not unbounded. |
+| Log assertion IDs and request IDs safely | Useful for incident reconstruction; don't log raw assertion bodies, which contain credentials. |
 
 The XML shape can feel heavier than JSON, but the invariant is the same as for any signed credential:
 
@@ -811,7 +811,7 @@ Six lines on a checklist. Skipping any one of them is how SAML failures happen.
 
 ## 18. Implementing SAML SSO, step by step
 
-SAML feels heavier than OIDC, but if you've internalized the trust shape, the implementation is the same five moves, written in XML. You are building the **Service Provider** (SP); the customer brings the **Identity Provider** (IdP).
+SAML feels heavier than OIDC, but if you've internalized the trust shape, the implementation is the same five moves, written in XML. You are building the Service Provider (SP); the customer brings the Identity Provider (IdP).
 
 ```mermaid
 sequenceDiagram
@@ -828,7 +828,7 @@ sequenceDiagram
     SP->>U: 8. Set session cookie, logged in
 ```
 
-**Step 1, exchange metadata (the trust binding).** Before any login, you and the IdP swap metadata XML. From the IdP you must pin two things: its **entityID** (its issuer name) and its **signing certificate** (the public key you'll verify assertions with). You publish your own metadata: your entityID, your **ACS URL** (AssertionConsumerService, where the IdP POSTs the response), and whether you sign requests. This metadata exchange *is* the configured trust; treat the IdP signing certificate with the same discipline as a pinned JWKS.
+**Step 1, exchange metadata (the trust binding).** Before any login, you and the IdP swap metadata XML. From the IdP you must pin two things: its **entityID** (its issuer name) and its signing certificate (the public key you'll verify assertions with). You publish your own metadata: your entityID, your ACS URL (AssertionConsumerService, where the IdP POSTs the response), and whether you sign requests. This metadata exchange *is* the configured trust; treat the IdP signing certificate with the same discipline as a pinned JWKS.
 
 **Step 2, send an AuthnRequest (SP-initiated).** When an unauthenticated user hits a protected page, redirect them to the IdP's SSO URL with a (usually signed) `AuthnRequest`. Generate and store its `ID`, you'll match it later, and carry a `RelayState` for "where to send the user after login."
 
@@ -848,13 +848,13 @@ sequenceDiagram
 8. map attributes    (NameID / email / groups) to a local user, under explicit rules
 ```
 
-The single most dangerous SAML bug is **trusting unsigned data**: reading attributes from the `<Response>` wrapper or from extension elements that fall *outside* what the signature covers. Anything you act on must be inside the signed scope, let a vetted library compute the canonicalized signed bytes and tell you exactly which nodes are covered.
+The single most dangerous SAML bug is trusting unsigned data: reading attributes from the `<Response>` wrapper or from extension elements that fall *outside* what the signature covers. Anything you act on must be inside the signed scope, let a vetted library compute the canonicalized signed bytes and tell you exactly which nodes are covered.
 
 **Step 5, create your local session.** Exactly as with OIDC: map the verified subject to a local account (use the IdP's stable `NameID`, not raw email), then issue your own session cookie. From here the application's identity model is the ordinary session model again.
 
 **Don't hand-roll any of this.** XML signature verification is a minefield of canonicalization bugs, signature wrapping, and entity-expansion attacks. Use a maintained SP library (`python3-saml`, `ruby-saml`, `passport-saml` for Node, `crewjam/saml` for Go) and keep it patched, because SAML CVEs land in exactly these libraries. Your job is to *configure* it correctly, pin the certificate, set the audience, require signed assertions, enforce `InResponseTo`, and to wire steps 1 and 5, which the library can't do for you.
 
-The takeaway that ties OIDC and SAML together: **both are "a configured-trusted issuer signs a login result; you validate it and start a local session."** OIDC validates a JWT against a JWKS; SAML validates an XML assertion against a pinned certificate. Same architecture, different serialization, which is exactly why this document keeps insisting the trust shape, not the protocol, is the thing worth memorizing.
+The takeaway that ties OIDC and SAML together: both are "a configured-trusted issuer signs a login result; you validate it and start a local session." OIDC validates a JWT against a JWKS; SAML validates an XML assertion against a pinned certificate. Same architecture, different serialization, which is exactly why this document keeps insisting the trust shape, not the protocol, is the thing worth memorizing.
 
 ## 19. Quick Reference
 

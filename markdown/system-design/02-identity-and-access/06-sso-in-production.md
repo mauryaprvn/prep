@@ -106,7 +106,7 @@ Examples that come up routinely:
 - Link a GitHub identity to CI/CD permissions in your platform.
 - Link a new IdP to an old tenant domain after a customer migrates IdPs.
 
-The mechanism is innocuous. The *security implications* are the largest gap in many identity systems, because account linking is, in effect, an **authorization event** masquerading as a UX action.
+The mechanism is innocuous. The *security implications* are the largest gap in many identity systems, because account linking is, in effect, an authorization event masquerading as a UX action.
 
 The classic attack:
 
@@ -397,7 +397,7 @@ This table is a *starting point* for threat modeling, not a verdict. The right s
 - **The revocation requirements.** If "we need to kill access in 5 seconds" is a real requirement, JWT access tokens with no introspection are the wrong choice.
 - **Operational maturity.** A credential shape your team cannot rotate, monitor, and revoke is *less* secure than a simpler one your team can operate well.
 
-The recurring pattern is that **simplicity has security value**. A boring, well-operated session-cookie design with explicit lifetimes and clean revocation will outperform an exotic JWT architecture nobody on the team fully understands. Match the shape to the system and the team, not to the most impressive-sounding option.
+The recurring pattern is that simplicity has security value. A boring, well-operated session-cookie design with explicit lifetimes and clean revocation will outperform an exotic JWT architecture nobody on the team fully understands. Match the shape to the system and the team, not to the most impressive-sounding option.
 
 ## 10. Failure mode matrix
 
@@ -408,9 +408,9 @@ Two failure modes worth naming carefully:
 - **Fail closed**, when a check can't be performed, *reject* the request. The user can't get in, but the attacker can't either. Authority defaults off.
 - **Fail open**, when a check can't be performed, *allow* the request anyway. The user can still get in, but so can anyone. Authority defaults on.
 
-For authentication and authorization, the strong default is **fail closed**. Accepting unauthenticated traffic during an outage is much worse than rejecting legitimate traffic, because the rejection is recoverable when the outage ends; an unauthorized action may not be.
+For authentication and authorization, the strong default is fail closed. Accepting unauthenticated traffic during an outage is much worse than rejecting legitimate traffic, because the rejection is recoverable when the outage ends; an unauthorized action may not be.
 
-For *non-security* personalization (recommendations, "recent activity," analytics enrichment), graceful **degradation** may be acceptable, fail to a generic experience rather than rejecting the request.
+For *non-security* personalization (recommendations, "recent activity," analytics enrichment), graceful degradation may be acceptable, fail to a generic experience rather than rejecting the request.
 
 The matrix:
 
@@ -438,7 +438,7 @@ The worst pattern is "we never decided." Systems that never decided usually fail
 
 Authentication and authorization need rich observability. That's not negotiable. Without it, you cannot detect attacks, debug outages, audit who did what, or recover from incidents.
 
-The dangerous corollary: every observability surface is a potential **credential exfiltration path**. The system must be deliberately designed so that the things operators *want* to see don't accidentally include the things attackers *would also like* to see.
+The dangerous corollary: every observability surface is a potential credential exfiltration path. The system must be deliberately designed so that the things operators *want* to see don't accidentally include the things attackers *would also like* to see.
 
 The signals operators legitimately need:
 
@@ -532,7 +532,7 @@ under the wrong key proves the attacker controls a key, not that the token
 is trustworthy.
 ```
 
-That answer demonstrates the thing interviewers actually want to see: that you can keep **primitives, protocols, products, and operations** separate, and that you know which question each layer is answering.
+That answer demonstrates the thing interviewers actually want to see: that you can keep primitives, protocols, products, and operations separate, and that you know which question each layer is answering.
 
 A few moves that consistently elevate this kind of answer:
 
@@ -621,9 +621,9 @@ The actual source documents pay for themselves many times over. When you're desi
 
 The reading habit that pays back over time:
 
-- Read the **specification** for the protocols you actually deploy.
-- Then read the **security considerations** section of each, because it documents the failure modes the working group already knew about.
-- Then read the **Best Current Practice** documents (`OAuth 2.0 Security BCP`, `JWT Best Current Practices`), those are where the *current* recommended posture lives, distilled from years of incidents.
+- Read the specification for the protocols you actually deploy.
+- Then read the security considerations section of each, because it documents the failure modes the working group already knew about.
+- Then read the Best Current Practice documents (`OAuth 2.0 Security BCP`, `JWT Best Current Practices`), those are where the *current* recommended posture lives, distilled from years of incidents.
 - Then revisit any of the above when you make a design change. Standards quietly evolve, and the right defaults today are not always the right defaults of five years ago.
 
 That closes the document, from "here is the bank's public key" to "what every verifier should already trust before any request arrives." The mechanics across the eight arcs differ enormously. The trust shape, crypto proof, trust binding, policy decision, is one shape, applied in every arc, at every layer, to every credential. Hold that frame, and the rest is plumbing you can learn one piece at a time.

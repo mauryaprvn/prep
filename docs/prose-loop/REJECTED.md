@@ -272,3 +272,4 @@ to the corpus, not yet a rule. The owner promotes one by writing it into
 | mistakes that cost points | 5 | 0 | 2026-11-10 |
 | what this does not solve | 5 | 0 | 2026-11-10 |
 | cause and fix | 5 | 0 | 2026-11-10 |
+| a good answer | 7 | 3 | 2026-11-10 |
