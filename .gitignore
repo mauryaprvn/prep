@@ -26,3 +26,6 @@ nul
 # go build output inside note labs
 markdown/**/lab/main
 markdown/**/lab/first-model-call
+
+# prototype reader build output
+reader-next/site/
