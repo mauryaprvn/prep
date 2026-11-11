@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 500" width="1200" height="500"
+     font-family="ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
+  <defs>
+    <marker id="ta" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L8,3 z" fill="#2563eb"/></marker>
+    <marker id="tg" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L8,3 z" fill="#475467"/></marker>
+    <marker id="to" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L8,3 z" fill="#c2410c"/></marker>
+    <style>
+      .title { fill:#101828; font-size:20px; font-weight:700; }
+      .ptitle{ fill:#101828; font-size:16px; font-weight:700; }
+      .lab   { fill:#475467; font-size:14px; }
+      .mono  { font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size:14px; fill:#344054; }
+      .term  { font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size:15px; font-weight:700; fill:#1d4ed8; }
+      .edge  { font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size:14px; font-weight:700; fill:#475467; }
+      .node  { font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size:15px; font-weight:700; fill:#1d4ed8; }
+      .foot  { fill:#1e3a8a; font-size:14px; }
+      .hot   { fill:#9a3412; font-size:14px; font-weight:700; }
+    </style>
+  </defs>
+  <rect width="1200" height="500" rx="14" fill="#ffffff"/>
+  <text x="32" y="40" class="title">Finding one posting list: an automaton in RAM, then a single seek</text>
+
+  <!-- LEFT: FST -->
+  <rect x="32" y="66" width="616" height="340" rx="12" fill="#ffffff" stroke="#d0d5dd"/>
+  <text x="56" y="96" class="ptitle">term index, in RAM</text>
+  <text x="56" y="118" class="lab">one shared path spells every term that starts "red"</text>
+
+  <circle cx="92"  cy="200" r="19" fill="#f9fafb" stroke="#98a2b3" stroke-width="1.5"/>
+  <circle cx="186" cy="200" r="19" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <circle cx="280" cy="200" r="19" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <circle cx="374" cy="200" r="22" fill="#eff6ff" stroke="#2563eb" stroke-width="3"/>
+  <text x="374" y="206" text-anchor="middle" class="node">red</text>
+
+  <line x1="112" y1="200" x2="164" y2="200" stroke="#2563eb" stroke-width="2" marker-end="url(#ta)"/>
+  <line x1="206" y1="200" x2="258" y2="200" stroke="#2563eb" stroke-width="2" marker-end="url(#ta)"/>
+  <line x1="300" y1="200" x2="348" y2="200" stroke="#2563eb" stroke-width="2" marker-end="url(#ta)"/>
+  <text x="138" y="190" text-anchor="middle" class="edge">r</text>
+  <text x="232" y="190" text-anchor="middle" class="edge">e</text>
+  <text x="325" y="190" text-anchor="middle" class="edge">d</text>
+
+  <line x1="394" y1="186" x2="470" y2="150" stroke="#2563eb" stroke-width="2" marker-end="url(#ta)"/>
+  <line x1="398" y1="200" x2="470" y2="212" stroke="#2563eb" stroke-width="2" marker-end="url(#ta)"/>
+  <line x1="394" y1="216" x2="470" y2="272" stroke="#2563eb" stroke-width="2" marker-end="url(#ta)"/>
+  <text x="430" y="156" text-anchor="middle" class="edge">is</text>
+  <text x="430" y="196" text-anchor="middle" class="edge">shift</text>
+  <text x="424" y="256" text-anchor="middle" class="edge">uce</text>
+
+  <rect x="478" y="130" width="146" height="38" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+  <rect x="478" y="194" width="146" height="38" rx="8" fill="#f9fafb" stroke="#d0d5dd"/>
+  <rect x="478" y="258" width="146" height="38" rx="8" fill="#f9fafb" stroke="#d0d5dd"/>
+  <text x="551" y="155" text-anchor="middle" class="term">redis</text>
+  <text x="551" y="219" text-anchor="middle" class="term" fill="#475467">redshift</text>
+  <text x="551" y="283" text-anchor="middle" class="term" fill="#475467">reduce</text>
+
+  <text x="56" y="340" class="foot">Walk the whole term and the accumulated output is a block address.</text>
+  <text x="56" y="362" class="foot">Stop at the "red" state and everything below it is a completion,</text>
+  <text x="56" y="384" class="foot">which is what autocomplete reads.</text>
+
+  <!-- ARROW ACROSS -->
+  <line x1="632" y1="149" x2="710" y2="149" stroke="#c2410c" stroke-width="2.5" marker-end="url(#to)"/>
+  <text x="671" y="138" text-anchor="middle" class="hot">one seek</text>
+
+  <!-- RIGHT: on-disk dictionary -->
+  <rect x="718" y="66" width="450" height="340" rx="12" fill="#ffffff" stroke="#d0d5dd"/>
+  <text x="742" y="96" class="ptitle">term dictionary, on disk</text>
+  <text x="742" y="118" class="lab">sorted terms, one block read at a time</text>
+
+  <rect x="742" y="132" width="402" height="112" rx="8" fill="#fff4ed" stroke="#f0b89a" stroke-width="1.5"/>
+  <text x="758" y="154" class="mono" fill="#9a3412">block 41</text>
+  <text x="772" y="180" class="mono">recover</text>
+  <text x="890" y="180" class="mono">.doc @ 0x19C0</text>
+  <text x="1016" y="180" class="mono">.pos @ 0x7B10</text>
+  <text x="772" y="204" class="mono" fill="#1d4ed8">redis</text>
+  <text x="890" y="204" class="mono" fill="#1d4ed8">.doc @ 0x1A40</text>
+  <text x="1016" y="204" class="mono" fill="#1d4ed8">.pos @ 0x7C08</text>
+  <text x="772" y="228" class="mono">redshift</text>
+  <text x="890" y="228" class="mono">.doc @ 0x1A92</text>
+  <text x="1016" y="228" class="mono">.pos @ 0x7C54</text>
+
+  <rect x="742" y="256" width="402" height="40" rx="8" fill="#f9fafb" stroke="#d0d5dd"/>
+  <text x="758" y="281" class="mono" fill="#98a2b3">block 42</text>
+  <text x="890" y="281" class="mono" fill="#98a2b3">reduce, redundancy, ...</text>
+
+  <text x="742" y="340" class="foot">The offsets point into the posting-list files.</text>
+  <text x="742" y="362" class="foot">Disk I/O is for the list, never for finding it.</text>
+
+  <text x="32" y="446" class="lab">Lookup cost is proportional to the length of the term and paid in memory. A hashmap over 100M terms would cost many GB of</text>
+  <text x="32" y="470" class="lab">keys and could not answer a prefix query at all, because hashing discards the order this structure is built on.</text>
+</svg>

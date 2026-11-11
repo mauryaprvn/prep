@@ -21,7 +21,7 @@
   </defs>
 
   <rect class="bg" width="1120" height="620"/>
-  <text class="label" x="48" y="50">Hybrid retrieval — lexical + dense, fused by rank, then reranked</text>
+  <text class="label" x="48" y="50">Hybrid retrieval: two retrievers, rank fusion, then reranking</text>
 
   <g text-anchor="middle">
     <rect class="q" x="460" y="78" width="200" height="56"/><text class="text" x="560" y="113">query</text>

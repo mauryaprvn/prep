@@ -19,7 +19,7 @@
   </defs>
 
   <rect class="bg" width="1120" height="520"/>
-  <text class="label" x="52" y="56">Write-side pipeline: document to searchable segment</text>
+  <text class="label" x="52" y="56">From a document to a searchable segment</text>
 
   <rect class="primary" x="55" y="120" width="155" height="90"/>
   <text class="text" x="90" y="158">Document</text>

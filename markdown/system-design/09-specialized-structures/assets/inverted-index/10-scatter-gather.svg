@@ -23,7 +23,7 @@
   </defs>
 
   <rect class="bg" width="1120" height="600"/>
-  <text class="label" x="52" y="58">Distributed query: scatter, local top-K, gather, merge</text>
+  <text class="label" x="52" y="58">Scatter-gather: local top-k per shard, merged by the coordinator</text>
 
   <rect class="box" x="455" y="95" width="210" height="70"/>
   <text class="text" x="508" y="137">client query</text>

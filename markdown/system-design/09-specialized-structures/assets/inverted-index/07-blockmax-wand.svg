@@ -18,7 +18,7 @@
   </defs>
 
   <rect class="bg" width="1120" height="560"/>
-  <text class="label" x="48" y="50">Block-Max WAND — skip blocks that can't beat the threshold &#952;</text>
+  <text class="label" x="48" y="50">Block-Max WAND skipping blocks that fall below the threshold &#952;</text>
 
   <text class="gut" x="48" y="150">posting list,</text>
   <text class="gut" x="48" y="170">by block</text>

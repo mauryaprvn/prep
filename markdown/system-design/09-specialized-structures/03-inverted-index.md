@@ -1,98 +1,21 @@
 # Inverted Index
 
-Audience: staff-level system design interviews
-Curriculum node: F12, Inverted index and trie
-Goal: understand inverted indexes as production search infrastructure — posting-list physical layout, the term dictionary, compression, the indexing lifecycle, ranking math, dynamic-pruning query execution, phrase/filter mechanics, vector & hybrid retrieval, distributed scoring, freshness, and recovery — not just "a hashmap from word to doc IDs."
+A product search box asks one question: given these words, which documents should I show, best first. Answering it by reading documents is hopeless, because the number of documents grows and the answer has to arrive in milliseconds. So you build a structure that goes the other way, from a word to the documents holding it, and you accept that this structure is a copy.
 
-The staff bar for this node (from `../rubric.md`): make the **invariant**, **source of truth**, **derived data**, **bottleneck**, and **failure behavior** explicit. The data structure alone is a senior answer. The data structure *plus the contracts and numbers that keep it honest under writes, failures, growth, and ranking* is the staff answer.
+That one decision, a derived copy rather than the record itself, sets the rest of the design. The copy can lag, so freshness becomes a contract with a number on it. The copy can be rebuilt, so an analyzer change or a corruption is survivable. And the copy is tuned for retrieval alone, so nearly everything interesting about a search engine is a compression, skipping, or pruning trick for getting candidates cheaply and then refusing to score most of them.
 
-## Journey Map
+## 1. The index is a derived view
 
-```text
-read shape (what the index is, how it is stored)
-  1. Search Is A Derived View         - source of truth vs derived data
-  2. The Posting List                 - the unit of retrieval
-  3. The Term Dictionary              - how you find a list among 10^8 terms
-  4. Posting Layout: Compression+Skips- why postings are tiny and skippable
+The source of truth in a search system is almost never the search index. It is the document store that the product owns: the product records, the posts, the tickets, the log lines.
 
-write shape (how the index is built and kept fresh)
-  5. From Document To Tokens          - the analysis pipeline
-  6. Segments And Merges              - immutability + compaction (≈ LSM)
-  7. The Indexing Lifecycle           - buffer -> refresh -> commit -> merge
-
-query shape (how a query becomes ranked results)
-  8. Scoring: TF-IDF -> BM25          - the relevance math
-  9. Query Execution                  - skip intersection + WAND/Block-Max WAND
- 10. Phrase And Proximity Queries     - positions, slop, shingles
- 11. Filters, Facets, And Caching     - membership vs scoring, doc-values
- 12. Vector And Hybrid Retrieval      - the lexical half of modern search
-
-contracts (what keeps it correct at scale)
- 13. The Freshness Contract           - per-operation lag budgets
- 14. Shards, Replicas, Global Scoring - scatter-gather + the global-IDF trap
- 15. Deletes, Rebuilds, Backfills     - recovery depends on Beat 1
-
-adjacent structure
- 16. Trie And Autocomplete            - the same FST, a different access pattern
- 17. Interview Answer Skeleton        - the talk track + exit-criteria self-check
-```
-
-Each beat assumes only what came before it. Beats 3, 4, 7, 8, the dynamic-pruning half of 9, beats 10–12, and the global-scoring half of 14 are the parts that move an answer from "I read a blog about search" to "I have operated search."
-
----
-
-## Beat 1: Search Is A Derived View
-
-In a search system, the source of truth is usually not the search index. The source of truth is the document store: product records, posts, logs, tickets, messages, pages, or whatever objects the product actually owns.
-
-The inverted index is a derived view built for one access pattern:
+The inverted index is a second copy of that data, arranged for one access pattern. Given a term, find the documents that contain it.
 
 ```text
-Given a term, quickly find the documents that contain it.
-```
-
-That is the inversion.
-
-```text
-forward view:
+forward view, what the product stores
 doc-17 -> ["redis", "cluster", "slot", "failover"]
 doc-42 -> ["redis", "cache", "eviction"]
 
-inverted view:
-redis    -> [doc-17, doc-42]
-cluster  -> [doc-17]
-slot     -> [doc-17]
-failover -> [doc-17]
-cache    -> [doc-42]
-eviction -> [doc-42]
-```
-
-![Forward index versus inverted index](assets/inverted-index-staff-interview-prep/forward-vs-inverted-index.svg)
-
-The normal product model starts from a document and asks, "what fields and words does this object have?" The search model starts from a word and asks, "which documents should I consider?" That reversal is why scanning every document becomes unnecessary at query time.
-
-This distinction sounds simple, but it changes the whole system design answer. If the index is derived, then it can be stale. It can be rebuilt. It can lag behind writes. It can have missing entries while a backfill runs. It needs a path for deletes. It needs a way to recover if the indexing pipeline falls behind. It is optimized for retrieval, not ownership.
-
-Put a number on "derived." A full-text positional index typically lands at roughly **20–50% of the size of the raw text it indexes** (docs-only indexes are smaller; phrase-enabled positional indexes are larger — positions are often the single biggest component). So for a 100 GB text corpus you are carrying tens of GB of index that you could, in principle, **throw away and rebuild from the document store**. That single fact — rebuildable derived data — is what makes analyzer changes, schema changes, and corruption recovery survivable. We will spend Beat 15 cashing in this property.
-
-The unspoken truth: many interview answers fail because they describe the inverted index as if it were the database. A staff-level answer says, "Documents are the source of truth. The index is a query-optimized projection that costs ~20–50% of corpus size and can be rebuilt. Now let's design the write path, freshness contract, query path, and rebuild story around that fact."
-
-That one sentence prevents a lot of vague search-system designs.
-
----
-
-## Beat 2: The Posting List
-
-The smallest useful inverted index has two layers:
-
-```text
-term dictionary: term -> pointer to posting list
-posting list:    sorted documents that contain that term
-```
-
-For the documents from the first beat, the index could look like this:
-
-```text
+inverted view, what search reads
 redis    -> [17, 42]
 cluster  -> [17]
 slot     -> [17]
@@ -101,1155 +24,836 @@ cache    -> [42]
 eviction -> [42]
 ```
 
-Each number is a document ID. The list for `redis` says, "only documents 17 and 42 are candidates for queries involving redis." That word *candidates* is important. The posting list narrows the search space; it does not by itself prove the final ranking, permissions, freshness, or business correctness.
+![A forward index maps each document to its terms; the inverted index maps each term to its documents](assets/inverted-index/01-forward-vs-inverted.svg)
 
-Posting lists are kept **sorted by document ID**, and that one decision buys three different things at once. Most explanations only mention the first:
+The product model starts at a document and asks which words it has. Search starts at a word and asks which documents to consider. Reversing the direction is what removes the document scan from the query path.
 
-| Sorted order enables | How | Covered in |
-| --- | --- | --- |
-| cheap multi-term intersection | linear merge / skip-walk of two sorted lists | Beat 9 |
-| heavy compression | adjacent IDs differ by small *gaps* you can delta-encode | Beat 4 |
-| fast skipping during ranking | `next-GEQ(d)` "advance to first doc ≥ d" is a binary-search-like jump | Beats 4, 9 |
+Being derived has consequences you will spend the rest of this note paying for or exploiting. The index can be stale. It can be missing entries while a backfill runs. It needs a path for deletes, because nothing removes a posting on its own. And it can be thrown away and rebuilt.
 
-So when an interviewer asks "why are posting lists sorted?", the senior answer is "to intersect them." The staff answer is "to intersect them, **to compress them via gap encoding, and to support `next-GEQ` skipping for top-k pruning** — those three are why a real posting list is not a `HashSet<Integer>`."
+That last one is worth a number, because it is the property the recovery story rests on. A full-text index typically lands at 20% to 50% of the size of the text it indexes, with a docs-only index at the low end and a positional index that supports phrase queries at the high end. For a 100 GB corpus you are carrying tens of GB that the document store could regenerate. Section 14 cashes that in for analyzer changes, schema changes, and corruption recovery.
 
-Real posting lists also store more than document IDs:
+The failure this prevents is treating the index as the database. Once an indexing bug is a data-loss incident rather than a rebuild, every subsequent decision gets more expensive than it needs to be.
 
-| Payload | Why it exists | Cost |
-| --- | --- | --- |
-| `docID` | candidate document identity | compresses to ~1–2 bytes/posting (Beat 4) |
-| term frequency | ranking signal: how often the term appears | <1 byte/posting after compression |
-| positions | phrase queries like `"redis failover"` | often the **largest** component; can rival or exceed the docID stream (Beat 10) |
-| field marker | boost title matches above body matches | small |
-| offsets | highlight matching text snippets | optional; stored separately |
+The structure that does the work is two layers deep. The next section builds the inner one.
 
-That payload is where the index stops being a toy map. A search engine is not merely answering "does this document contain this word?" It is preparing enough evidence for phrase matching, scoring, filtering, highlighting, and pagination without rereading the full document for every query.
+## 2. The posting list
 
-In Lucene — the engine inside Elasticsearch, OpenSearch, and Solr — these streams are physically separated into different files precisely because they are read at different times: `.doc` (doc IDs + frequencies), `.pos` (positions), `.pay` (payloads/offsets), and the term dictionary in `.tim`/`.tip`. A `term=redis AND term=failover` filter never has to touch `.pos` unless it is a *phrase* query (Beat 10). Separating the streams keeps the common path off the expensive bytes.
-
-The staff-level phrasing:
+The smallest useful inverted index is a dictionary pointing at lists:
 
 ```text
-The inverted index gives me candidate generation. Ranking and filtering consume the
-posting payload, but the first win is reducing the query from a document scan to a
-small number of sorted-list operations over compressed, skippable posting lists.
+term dictionary: term -> where its posting list lives
+posting list:    the documents containing that term, sorted
 ```
 
-Two questions follow from here, and the next two beats answer them: (3) how do you find the right posting list when there are 10^7–10^8 distinct terms, and (4) how is the list itself stored so that it is both tiny and fast to skip?
-
----
-
-## Beat 3: The Term Dictionary
-
-Beat 2 wrote "term dictionary: term -> pointer to posting list" as if it were one hashmap lookup. At interview scale that line hides the harder problem: a large corpus has **tens of millions to hundreds of millions of distinct terms** (every typo, ID, SKU, hex string, and join of `word+punctuation` is a term). The dictionary itself is a data-structure problem.
-
-A naive `HashMap<String, long>` fails on two axes:
-
-- **RAM.** Storing 10^8 terms as Java/most-language strings plus pointers is many GB of heap, per shard, just for keys. You cannot keep that resident, and going to disk per term lookup is slow.
-- **No prefix / range access.** A hashmap cannot answer "all terms starting with `red`" (autocomplete, wildcard, range) — it has thrown away order.
-
-Production engines instead keep the dictionary **sorted** and split it into two pieces:
+For the two documents above:
 
 ```text
-term index   (in RAM): a compact map from term -> region of the term dictionary
-term dict   (on disk): sorted terms, each with offsets into .doc/.pos/.pay
+redis    -> [17, 42]
+failover -> [17]
+cache    -> [42]
 ```
 
-Lucene builds the in-RAM term index as a **Finite State Transducer (FST)** — a minimized automaton that maps a term (a byte sequence) to an output (the term's ordinal / offset). The FST shares common prefixes *and* suffixes, so a vocabulary with enormous redundancy (`run`, `runs`, `running`, `runner`...) collapses to a fraction of its naive size. McCandless reports FSTs cutting the term-index RAM to a small fraction of a `SortedMap`, which is what lets a single machine address billions of terms across its segments. (See [McCandless, "Using Finite State Transducers in Lucene"](https://blog.mikemccandless.com/2010/12/using-finite-state-transducers-in.html) and [Gallant, "Index 1,600,000,000 Keys with Automata and Rust"](https://burntsushi.net/transducers/).)
+Each entry is a **posting**. The list for `redis` says that documents 17 and 42 are the only candidates for a query involving redis. Candidates, not answers: the list narrows the search space and says nothing yet about ranking, permissions, or whether the document still exists.
+
+Posting lists are kept sorted by document ID, and that single decision is load-bearing in three separate places later in this note. Two sorted lists can be intersected by walking them together, which is section 9. Adjacent IDs in a sorted list differ by small amounts, which is what makes them compressible in section 4. And a sorted list supports "advance to the first document at or after `d`" as a jump rather than a scan, which is the primitive both intersection and top-k pruning are built on.
+
+A `HashSet<Integer>` supports none of the three. That is the reason the structure is a sorted list and not a set, and all three are worth saying rather than only the first.
+
+A posting also carries more than an ID. Each payload exists to answer a question the ID alone cannot:
 
 ```text
-lookup("failover"):
-  1. walk the FST in RAM, byte by byte: f -> a -> i -> l -> o -> v -> e -> r
-     output accumulates -> ordinal / on-disk block address
-  2. seek that block in the on-disk term dictionary (.tim)
-  3. read the posting-list offsets (into .doc/.pos/.pay)
+docID            which document is a candidate
+term frequency   how often the term occurs, a ranking input (section 8)
+positions        where in the document, for phrase queries (section 10)
+field marker     which field matched, so a title hit can outrank a body hit
+offsets          character ranges, for highlighting snippets
+```
+
+Those payloads are read at different times, so engines store them in different files. In Lucene, the engine inside Elasticsearch, OpenSearch and Solr, document IDs and frequencies go in `.doc`, positions in `.pos`, offsets and payloads in `.pay`, and the term dictionary in `.tim` and `.tip`. A query for `redis AND failover` never opens `.pos` unless it is a phrase query. Splitting the streams keeps the common path away from the expensive bytes, and positions are the expensive bytes: on a positional index they often exceed the document-ID stream.
+
+Two questions follow immediately. How do you find the right posting list when the corpus has a hundred million distinct terms, and how is the list stored so that it is both small and fast to jump through.
+
+## 3. The term dictionary, and the autocomplete it already supports
+
+Section 2 wrote "term dictionary" as though it were one hashmap lookup. At scale it is its own data-structure problem, because a large corpus has tens to hundreds of millions of distinct terms. Every typo, SKU, hex string and identifier is a term.
+
+A `HashMap<String, long>` fails twice over. Holding a hundred million strings plus pointers is many gigabytes of heap per shard for the keys alone, which you cannot keep resident, and going to disk for each term lookup puts a seek on the fastest part of the query. It also throws away order, so it cannot answer "every term starting with `red`", which autocomplete, wildcards and range queries all need.
+
+Production engines keep the dictionary sorted and split it in two:
+
+```text
+term index, in RAM:   a compact map from term -> a region of the term dictionary
+term dictionary, disk: sorted terms, each with offsets into .doc / .pos / .pay
+```
+
+Lucene builds the in-RAM half as a **finite state transducer**, an automaton minimised so that terms sharing a prefix share the states that spell it, and terms sharing a suffix share those states too. A vocabulary full of `run`, `runs`, `running`, `runner` collapses accordingly. Walking it consumes the query term one byte at a time and accumulates an output, which is the term's ordinal or the address of its block on disk. McCandless reports the FST cutting term-index memory to a fraction of what a sorted map costs, which is what lets one machine address billions of terms across its segments. See [Using Finite State Transducers in Lucene](https://blog.mikemccandless.com/2010/12/using-finite-state-transducers-in.html) and [Index 1,600,000,000 Keys with Automata and Rust](https://burntsushi.net/transducers/).
+
+```text
+lookup("failover")
+  1. walk the FST in RAM: f -> a -> i -> l -> o -> v -> e -> r
+     the accumulated output is the on-disk block address
+  2. seek that block in the term dictionary
+  3. read the posting-list offsets
   4. open the posting list
 ```
 
-Two payoffs to call out, because they each reappear later:
+The cost of finding a list is therefore proportional to the length of the term and paid in memory. Disk I/O is for the posting list, never for locating it.
 
-- The FST is **ordered**, so prefix walks are free. The exact structure that powers term lookup also powers **autocomplete** (Beat 16) and wildcard/range terms. In production, the autocomplete trie and the term index are frequently *the same FST*, not two separate structures — a point most candidates miss.
-- Term lookup is **in-RAM and roughly O(term length)**, so the per-term cost of a query is microseconds, not a disk seek. The disk I/O is for the *posting list*, not for *finding* it.
+Because the FST is ordered, walking to a prefix node and enumerating below it is free. That is exactly the autocomplete query, and in production the autocomplete structure and the term index are frequently the same FST rather than two structures that happen to hold the same vocabulary.
 
-The unspoken truth: "term dictionary" is not a hashmap. If a candidate cannot say how you find a posting list among 10^8 terms without burning RAM or a disk seek per term, they have not thought about the read path at scale. The answer is "a sorted dictionary with a compact (usually FST) in-memory index."
+![The term index walks a shared-prefix automaton in RAM to reach an on-disk block; the same walk stopped early enumerates completions](assets/inverted-index/02-term-dictionary-fst.svg)
 
-Staff-level phrasing:
-
-```text
-I would store the term dictionary sorted, with a compact in-RAM term index — an FST
-in Lucene — mapping term -> on-disk offset. That keeps term lookup in memory and
-O(term length), reserves disk I/O for posting lists, and gives prefix/range access
-for free, which the autocomplete path can reuse.
-```
-
----
-
-## Beat 4: Posting Layout — Compression And Skips
-
-This is the beat that separates a toy index from a production one, and it is the beat most interview answers skip entirely.
-
-A posting list for a common term can hold **tens of millions of doc IDs**. Stored as raw 32-bit integers, the term `error` in a log index might be 40 MB on its own. Multiply across a vocabulary and the index would dwarf the corpus. Two techniques fix this, and they are *interleaved in the same physical layout*: **gap compression** (make the list small) and **skip lists** (make the list fast to jump through). Both depend on the list being sorted (Beat 2).
-
-### Gap (delta) encoding — the foundation
-
-Because doc IDs are sorted and ascending, store the **differences**, not the values:
+The two access patterns differ in what they return, not in how they are stored:
 
 ```text
-docIDs: [1, 9, 420, 421, 900]
-gaps:   [1, 8, 411,   1, 479]   (each is docID[i] - docID[i-1])
+prefix -> terms starting with it      autocomplete: completions ranked by behaviour
+term   -> documents containing it     search: documents ranked by relevance
 ```
 
-Gaps are small, and small integers are cheap to encode. Everything below is a way to pack small integers tightly. The denser a term (the more docs it appears in), the smaller its average gap, and the better it compresses — which is exactly the opposite of the naive intuition that common terms are expensive to store.
+The pointer-per-node trie from an algorithms course is not what ships. It is the same idea without the minimisation, and the minimisation is the entire reason the structure fits in memory.
 
-### The codec ladder
+Autocomplete ranking is usually driven by behaviour rather than text. If many people search `redis cluster`, suggest it ahead of `redis cache` although both match the prefix. That leaves one design choice, which is where the top completions live:
 
-| Codec | Idea | Cost / when |
-| --- | --- | --- |
-| Variable-byte (varint) | 7 payload bits + 1 continuation bit per byte; gap < 128 -> 1 byte | simple, byte-aligned, decent ratio; classic default |
-| Frame-of-Reference (FOR) | per block of 128 postings, bit-pack all gaps at the block's max bit-width | great when gaps are uniform; SIMD-friendly |
-| PForDelta | choose a bit-width that covers ~90% of a block; store the rare large values as *exceptions* | best of FOR without one outlier blowing up the block |
-| Elias-Fano | succinct encoding of a monotone sequence in ~`2 + log2(u/n)` bits/element; supports `next-GEQ` natively | strong ratio + fast skip; partitioned EF adapts to clustering |
-| Roaring bitmaps | split the universe into 64K chunks; per chunk pick array / bitmap / run container | wins for dense sets and **cached filters**; fast AND/OR (Beat 11) |
-| SIMD-BP128 | vectorized bit-packing decoded with SIMD | fastest decode — *billions of integers/second* |
+Walking to the prefix node and ranking its subtree at query time is simple and too slow for a prefix like `a` or `re`, where the subtree is most of the vocabulary. Storing precomputed top completions at each prefix node answers in one walk, at the cost of memory and of rebuilding those lists as behaviour shifts. High-QPS autocomplete pays the build cost, for the same reason section 9's block max scores are precomputed: it moves work off the path where latency is measured.
 
-The reason there are many codecs is a single tradeoff:
+The dictionary now gets you to a list. The list itself is still a naive array of integers.
+
+## 4. Making posting lists small and skippable
+
+A posting list for a common term holds tens of millions of document IDs. The term `error` in a log index might cover ten million documents, which as raw 32-bit integers is 40 MB for one term. Across the vocabulary the index would dwarf the corpus it indexes.
+
+Two techniques fix this and they share one physical layout. Gap encoding makes the list small. Skip data makes it navigable. Both depend on the sort order from section 2.
+
+### Gaps
+
+Because the IDs ascend, store the differences:
 
 ```text
-compression ratio   <------------------------>   decode speed
-(Elias-Fano, PEF,                                (FOR / PForDelta /
- binary interpolative)                            SIMD-BP128, varint)
+docIDs  [1, 9, 420, 421, 900]
+gaps    [1, 8, 411,   1, 479]
 ```
 
-Ranked retrieval needs **fast `next-GEQ` skipping** far more than it needs the absolute best ratio, which is why Lucene's default postings codec is block-based (128-doc blocks, FOR/PForDelta-style packing) rather than pure Elias-Fano. Surveys put the practical leaders as Partitioned Elias-Fano and SIMD-BP128, each winning under different distributions (see [Pibiri & Venturini, "Techniques for Inverted Index Compression"](https://arxiv.org/pdf/1908.10598) and the [SIGMOD'17 bitmap-vs-list study](https://www.cs.purdue.edu/homes/csjgwang/pubs/SIGMOD17-Bitmap.pdf)).
+Gaps are small, and small integers pack tightly. Everything below is a way of packing them tighter. Note which way this cuts: the more documents a term appears in, the smaller its average gap, so the terms with the longest lists compress best. The common terms are not the expensive ones.
 
-Put a number on it: a docID that costs **4 bytes raw** typically lands near **1–2 bytes/posting** after gap + block compression (frequencies, being mostly 1, cost well under a byte). That is the difference between an index that fits in the page cache and one that does not — which is the whole ball game, because the dominant cost of a query is **decoding posting bytes**, and decoding from RAM/page-cache is ~100 ns while a cold SSD block is ~100 µs (~1000×; see `database-storage-engines.md`).
-
-### Skip lists — jumping without decoding everything
-
-Compression makes the list small; skip data makes it *navigable*. Without skips, "advance term `redis` to the first doc ≥ 10,000,000" means decoding every gap from the start. Posting lists therefore store a **multi-level skip list**: every block records its last docID (and the byte offset to the next block), and higher levels skip over many blocks at once.
+### Codecs
 
 ```text
-posting list for "redis" (blocks of 128 docs):
-
-L1 skip:  [maxDoc=128 @off]----------->[maxDoc=4096 @off]----------->[maxDoc=...]
-L0 skip:  [128]->[256]->[384]-> ... (one entry per block)
-data:     <128 packed gaps><128 packed gaps>...
-
-next-GEQ(10_000_000):
-  use skip levels to jump to the block whose range covers 10_000_000,
-  decode only that one 128-doc block.
+variable-byte    7 payload bits plus a continuation bit per byte; a gap under 128 costs one byte
+Frame of Reference  per block of 128, bit-pack every gap at the block's maximum width
+PForDelta        pick a width covering about 90% of the block, store the rest as exceptions
+Elias-Fano       encodes a monotone sequence in about 2 + log2(u/n) bits each, with native next-GEQ
+Roaring bitmap   split the ID space into 64K chunks, per chunk pick array, bitmap or run container
+SIMD-BP128       vectorised bit-packing, decoded billions of integers per second
 ```
 
-![Posting list layout: sorted doc IDs become gaps, bit-packed into blocks, with a skip list for next-GEQ jumps](assets/inverted-index-staff-interview-prep/compression-layout.svg)
+They exist because one trade runs through all of them. Elias-Fano and binary interpolative coding win on ratio; Frame of Reference, PForDelta and SIMD-BP128 win on decode speed. Ranked retrieval needs fast jumping far more than it needs the last few percent of ratio, so Lucene's default postings format is block-based rather than pure Elias-Fano. Surveys put partitioned Elias-Fano and SIMD-BP128 as the practical leaders under different distributions, in [Pibiri and Venturini](https://arxiv.org/pdf/1908.10598) and the [SIGMOD'17 bitmap study](https://www.cs.purdue.edu/homes/csjgwang/pubs/SIGMOD17-Bitmap.pdf).
 
-The classic textbook version (Manning et al.) uses `~sqrt(P)` evenly spaced skip pointers for a list of length `P`, and notes skips help conjunctive (`AND`) queries, not `OR`. Lucene generalizes this to the per-block, multi-level scheme above, and Block-Max WAND (Beat 9) piggybacks a per-block **max score** onto the same skip structure so the ranker can skip blocks that cannot beat the current top-k.
+The number that matters: a document ID costing 4 bytes raw lands at 1 to 2 bytes after gap encoding and block packing, and frequencies, being mostly 1, cost well under a byte. A billion postings at 1.5 bytes is 1.5 GB rather than 4 GB. That is the difference between an index the page cache holds and one it does not, and it decides what the dominant query cost is. Decoding posting bytes out of page cache is on the order of 100 ns; fetching a cold block from SSD is on the order of 100 µs. See [Database Storage Engines](../04-storage/02-database-storage-engines.md).
 
-The unspoken truth: when someone describes a posting list as "a list of doc IDs," ask what it costs and how you skip it. If the answer has no gap encoding and no skip structure, they are describing a structure that is both 4–8× too large and linear to traverse — i.e., not shippable.
+### Skips
 
-Staff-level phrasing:
+Compression makes the list small. It does not make it navigable, and the operation the next sections depend on is "advance this list to the first document at or after 10,000,000", written `next-GEQ(d)`. Decoding every gap from the start to get there would undo the point.
+
+So the list carries a multi-level skip index. Every block records the last document ID it contains and the byte offset of the next block, and higher levels skip many blocks at once.
 
 ```text
-Postings are gap-encoded and block-packed — roughly 1-2 bytes per docID — so the
-index fits in page cache, and the dominant query cost is decoding posting blocks,
-not disk seeks. Each list carries a multi-level skip index for next-GEQ jumps, and
-the same blocks store per-block max scores so the ranker can skip non-competitive
-regions.
+posting list for "redis", blocks of 128 documents
+
+L1 skip   [last=128 @off] -----------> [last=4096 @off] -----------> ...
+L0 skip   [128] -> [256] -> [384] -> ...        one entry per block
+data      <128 packed gaps><128 packed gaps>...
+
+next-GEQ(10_000_000)
+  descend the skip levels to the block whose range covers it
+  decode that one block of 128
 ```
 
----
+![Sorted IDs become gaps, bit-packed into blocks, with a multi-level skip index so next-GEQ decodes one block](assets/inverted-index/03-posting-layout.svg)
 
-## Beat 5: From Document To Tokens
+The textbook version in [Manning et al.](https://nlp.stanford.edu/IR-book/html/htmledition/faster-postings-list-intersection-via-skip-pointers-1.html) uses roughly `sqrt(P)` evenly spaced skip pointers over a list of length `P`, and notes that skips help conjunctive queries and not disjunctive ones. Lucene generalises this to the per-block multi-level scheme above. Section 9 adds a per-block maximum score to the same structure, which is what lets the ranker skip blocks rather than documents.
 
-An inverted index is built by turning documents into postings. The write-side pipeline is a small compiler:
+A posting list described as "a list of doc IDs" with neither of these is four to eight times too large and linear to traverse. Both properties are the reason the rest of the query path is affordable.
 
-```text
-document -> fields -> tokens -> normalized terms -> postings
-```
+That is the read-side shape. The write side has to produce it.
 
-![Indexing pipeline from document to searchable segment](assets/inverted-index-staff-interview-prep/indexing-pipeline.svg)
+## 5. From documents to terms
+
+Indexing is a small compiler: a document becomes fields, fields become tokens, tokens become normalised terms, terms become postings.
+
+![A document is split into fields, analysed per field into normalised terms, and emitted as postings](assets/inverted-index/04-indexing-pipeline.svg)
 
 Take a product document:
 
 ```text
-docID: 42
-title: "Redis Cache Eviction"
-body:  "Redis stores hot data, but eviction removes old keys."
+docID 42
+title "Redis Cache Eviction"
+body  "Redis stores hot data, but eviction removes old keys."
 ```
 
-The indexer first chooses which fields are searchable. `title`, `body`, `tags`, `author`, and `tenantID` are not the same kind of text. A title match may be more important than a body match. A tenant filter may be mandatory for security. A tag may be exact-match only.
+The indexer first decides which fields are searchable and how each is treated. A title match should weigh more than a body match. A tenant identifier is a mandatory security filter, not text. A tag is exact-match only. These are different kinds of string and they need different rules.
 
 Then the analyzer turns text into terms:
 
 ```text
-title tokens:
-"Redis Cache Eviction"
--> ["redis", "cache", "eviction"]
-
-body tokens:
-"Redis stores hot data, but eviction removes old keys."
--> ["redis", "stores", "hot", "data", "eviction", "removes", "old", "keys"]
+title -> ["redis", "cache", "eviction"]
+body  -> ["redis", "stores", "hot", "data", "eviction", "removes", "old", "keys"]
 ```
 
-Normalization decides which user queries can find the document:
-
-| Step | Example | Design consequence |
-| --- | --- | --- |
-| lowercase | `Redis` -> `redis` | case-insensitive search |
-| punctuation handling | `user-id` -> `user`, `id` or `user-id` | affects code, logs, SKUs, and IDs |
-| stop-word removal | remove `the`, `a`, `but` | smaller index, possible meaning loss |
-| stemming | `running` -> `run` | broader recall, weaker precision |
-| synonym expansion | `car` -> `automobile` | better recall, larger postings |
-| field tagging | `title:redis`, `body:redis` | ranking and filtering can treat fields differently |
-
-After analysis, the indexer emits postings:
+Each normalisation step decides which queries can reach the document:
 
 ```text
-redis    -> (docID=42, field=title, position=0)
-cache    -> (docID=42, field=title, position=1)
-eviction -> (docID=42, field=title, position=2)
-
-redis    -> (docID=42, field=body, position=0)
-stores   -> (docID=42, field=body, position=1)
-hot      -> (docID=42, field=body, position=2)
-data     -> (docID=42, field=body, position=3)
-eviction -> (docID=42, field=body, position=4)
+lowercase            Redis -> redis            case-insensitive matching
+punctuation          user-id -> user, id  or  user-id    decides code, logs, SKUs
+stop words           drop the, a, but         smaller index, some meaning lost
+stemming             running -> run           wider recall, weaker precision
+synonyms             car -> automobile        wider recall, larger postings
+field tagging        title:redis              lets ranking and filtering differ by field
 ```
 
-Those emitted records are later grouped by term to form posting lists. The term dictionary (Beat 3) points to each list; the list is compressed and skip-indexed (Beat 4).
-
-The unspoken truth: tokenization is not a neutral preprocessing step. It encodes product semantics. If you tokenize `C++` into `c`, or split `us-east-1` into `us`, `east`, and `1`, your search system may look correct in architecture diagrams and still fail users in the exact domain they care about. Note one asymmetry that bites later: **stemming and synonyms boost recall but cost precision and enlarge postings, and changing them invalidates every posting already written** — which is why analyzer changes force a full reindex (Beat 15).
-
-Staff-level phrasing:
+The indexer then emits one posting per occurrence, which are grouped by term to form the lists:
 
 ```text
-The analyzer is part of the product contract. I would define analyzers per field,
-because titles, free text, identifiers, tags, and tenant filters need different
-normalization rules, and I would version the analyzer because changing it means
-reindexing.
+redis    -> (doc 42, field title, position 0)
+cache    -> (doc 42, field title, position 1)
+eviction -> (doc 42, field title, position 2)
+redis    -> (doc 42, field body,  position 0)
+eviction -> (doc 42, field body,  position 4)
 ```
 
-Once documents become postings, the system question changes again: how do these postings move from write traffic into queryable index segments without making writes slow or search stale forever?
+Tokenisation is not neutral preprocessing. It encodes what the product means by a word. Split `C++` into `c`, or `us-east-1` into `us`, `east` and `1`, and the architecture diagram stays correct while the product fails the users who care most.
 
----
+One asymmetry here bites in section 14. A query can only match terms that were written under the analyzer in force at the time. Change the analyzer and every posting already on disk was produced under the old rules, so the change applies to new documents and silently does not apply to old ones. Analyzer changes mean a full reindex.
 
-## Beat 6: Segments And Merges
+Postings now exist. Getting them into a queryable index without blocking writes is the next problem.
 
-A production search engine usually does not update one giant posting list for every document write. That would make common terms painful — imagine synchronously inserting into the middle of the compressed, skip-indexed posting list for `the` or `error` while queries read the same bytes.
+## 6. Segments and merges
 
-Instead, the index is organized as immutable segments:
+A production engine does not splice new entries into a live posting list. Consider what that would require for a common term: inserting into the middle of a compressed, skip-indexed byte array, under a lock, while queries read the same bytes.
+
+Instead the index is a set of immutable segments:
 
 ```text
-incoming documents
-   -> analyze into postings
-   -> buffer postings in memory
-   -> flush a small searchable segment
-   -> query across many segments
-   -> merge segments in the background
+analyse documents into postings
+  -> buffer postings in memory
+  -> flush a small, complete, searchable segment
+  -> query across all visible segments
+  -> merge segments in the background
 ```
 
-A segment is a self-contained mini-index: its own term dictionary, posting lists, stored metadata, and *local* document IDs. Once written, it is never changed in place.
+A segment is a self-contained mini-index with its own term dictionary, posting lists and local document IDs. Once written it never changes.
 
 ```text
-segment A:
-redis -> [1, 7, 9]
-cache -> [7]
+segment A    redis -> [1, 7, 9]      cache -> [7]
+segment B    redis -> [2, 4]         slot  -> [4]
 
-segment B:
-redis -> [2, 4]
-slot  -> [4]
-
-query "redis":
-read segment A -> [1, 7, 9]
-read segment B -> [2, 4]
-merge results  -> candidates from both segments
+query "redis"   read A -> [1, 7, 9]
+                read B -> [2, 4]
+                merge  -> candidates from both
 ```
 
-If this sounds familiar, it should: **a segment is to a search index what an SSTable is to an LSM tree, and segment merging is compaction.** The entire read/write/space-amplification analysis from `database-storage-engines.md` (LSM section) transfers directly — immutable sorted files, background compaction, the same tiered-vs-leveled merge-policy choice, the same write-amplification cost. If you have internalized LSM compaction, you already understand segment merges; say so in the interview to compress the explanation.
+This is the LSM tree with different names. A segment is an SSTable, and segment merging is compaction. The whole read, write and space amplification analysis in [LSM Trees](../04-storage/03-lsm-trees.md) transfers without modification, including the tiered-against-levelled choice below. In an interview, naming the equivalence compresses several minutes of explanation into one sentence.
 
-Immutability buys several things at once. Readers search a stable snapshot. Posting lists can be sorted, compressed, and memory-mapped. Writers avoid locking hot posting lists. Recovery is easier because new segments publish atomically: a segment is either visible to queries or it is not.
+Immutability pays for several things at once. Readers see a stable snapshot. Lists can be sorted, compressed and memory-mapped because nothing will rewrite them. Writers never lock a hot posting list. And publication is atomic: a segment is visible to queries or it is not.
 
-The cost is segment sprawl. If every small batch becomes a segment, queries fan out across too many mini-indexes — more file handles, more memory, more cache misses, more per-query coordination. Background merges compact many small segments into fewer large ones.
+The cost is segment sprawl. Every small batch that becomes a segment is another mini-index for every query to open, and the per-query coordination, file handles and cache misses grow with the count. Background merges fold small segments into larger ones.
+
+### Choosing how hard to merge
+
+A merge re-reads and re-writes data that was already written, so it is a standing write-amplification tax. The policy decides how much of that tax to pay, and it is the same fork as LSM compaction:
 
 ```text
-small segments:  S1 + S2 + S3 + S4
-background merge: S_big
+tiered    merge similarly sized segments, bounded count per tier
+          low write amplification, more segments to search
+          Lucene TieredMergePolicy (default), Cassandra STCS
+
+levelled  non-overlapping levels, merge into the next level down
+          few segments to search, higher write amplification
+          RocksDB, Cassandra LCS
 ```
 
-### The merge policy is a dial, not an afterthought
+Lucene's `TieredMergePolicy` can merge non-adjacent segments. It computes a budget of allowed segments and, when over budget, sorts by size and picks the cheapest merge that gets back under. Measured write amplification for tiered designs runs from single digits into the low teens, which is below levelled, and levelled buys fewer segments to read with that difference.
 
-Merging re-reads and re-writes the data it compacts, so it is a standing **write-amplification tax** — the same tax LSMs pay. The merge policy decides how aggressively to pay it, and it is the same fork as LSM compaction:
+Too lazy a policy and query fanout balloons. Too eager and merge I/O steals latency from queries. Two operational levers follow from that:
 
-| Policy | Optimizes | Cost | Used by |
-| --- | --- | --- | --- |
-| **tiered** (merge similarly-sized segments, bounded count per tier) | low write amplification | higher read amplification (more segments to search) | Lucene `TieredMergePolicy` (default), Cassandra STCS |
-| **leveled** (non-overlapping levels, merge into the next level) | low read amplification | higher write amplification | RocksDB, Cassandra LCS |
+A force-merge collapses an index to one or a few large segments to minimise fanout. On a read-only index, such as a time-rolled one that will never take another write, it is the right move. On a live index it creates segments so large that no future merge will ever pick them up, which means deleted documents inside them are never reclaimed. Merge throttling rate-limits background I/O so compaction cannot starve foreground queries. See McCandless on [visualising segment merges](https://blog.mikemccandless.com/2011/02/visualizing-lucenes-segment-merges.html).
 
-Lucene's `TieredMergePolicy` can merge **non-adjacent** segments: it computes a budget of allowed segments, and if over budget, sorts by size and picks the least-cost merge. Measured write amplification for tiered designs runs from single digits into the low teens (one study put Lucene's tiered policy at ~13.6× vs ~14.5× for the older size-based policy) — lower than leveled, which trades write amplification for fewer segments to read. Too lazy a policy -> query fanout balloons; too eager -> CPU and I/O burn on rewrites and steal latency from queries. Two operational levers matter:
+### Deletes
 
-- **force-merge / optimize:** collapse a *read-only* (e.g., time-rolled, cold) index down to one or a few large segments to minimize query fanout. Powerful but dangerous on a live index — it creates segments so large they will never naturally merge again, so deleted docs inside them are never reclaimed.
-- **merge throttling:** rate-limit merge I/O so background compaction does not starve foreground query latency.
-
-(See McCandless, ["Visualizing Lucene's segment merges"](https://blog.mikemccandless.com/2011/02/visualizing-lucenes-segment-merges.html), for an intuition of how segments grow and collapse over time.)
-
-### Deletes ride the same immutability
-
-An update is "delete old version, add new version." The old document remains physically present inside its immutable segment, but a delete marker / **live-docs bitmap** (often a Roaring bitmap, Beat 4) hides it from results. A later merge drops the dead version for real.
+An update is a delete plus an add. The old version stays physically present inside its immutable segment, and a per-segment **live-docs bitmap**, usually a Roaring bitmap, marks it invisible. A later merge drops it for real.
 
 ```text
-add is fast:     write a new segment
-delete is lazy:  mark old docs invisible
-cleanup is slow: merge later
+add        write a new segment              fast
+delete     flip a bit in the live-docs map  fast
+reclaim    a merge rewrites without it      later
 ```
 
-The unspoken truth: when someone says "we update the inverted index," ask what they mutate. If the answer implies rewriting large posting lists synchronously on every write, the design is hand-wavy. A stronger answer separates near-real-time segment publication (Beat 7) from slower compaction — and names the merge policy as the dial between query fanout and write amplification.
+One boundary is worth fixing now because section 13 depends on it. A segment is not a shard. A shard is a partition of the index owned by a machine, and each shard holds many segments. The segment is the local storage and compaction unit; the shard is the distributed ownership unit.
 
-One boundary matters and is a frequent mid-level mistake: **a segment is not a shard.** A shard is a partition of the index assigned to a machine or replica set (Beat 14). Each shard contains many segments internally. The segment is the *local storage and compaction* boundary; the shard is the *distributed ownership* boundary.
+Segments explain the static picture. What a write actually does, and when it becomes visible, is three separate events.
 
----
+## 7. Buffer, refresh, commit
 
-## Beat 7: The Indexing Lifecycle — Buffer, Refresh, Commit, Merge
-
-Beat 6 showed segments as static immutable files. This beat shows them being *born*, becoming *searchable*, becoming *durable*, and being *merged* — three distinct events that careless answers conflate into one word, "indexed." Getting them straight is what lets you say "near real time" and mean something.
+"Indexed" hides three moments that happen at different times and cost different amounts. Separating them is what lets "near real time" mean something.
 
 ```text
 index request
-  -> analyze, add postings to an in-memory buffer
-  -> append the operation to the translog (write-ahead log)   << DURABLE if fsynced
-  -> [REFRESH ~1s]  flush buffer to a new segment in the OS page cache  << SEARCHABLE
-  -> [FLUSH/COMMIT] fsync segments, start a new translog generation     << ON DISK
-  -> [MERGE] background compaction folds small segments together (Beat 6)
+  -> analyse, add postings to an in-memory buffer
+  -> append the operation to the translog          DURABLE once fsynced
+  -> refresh, about every 1s: publish the buffer as a new segment in page cache
+                                                   SEARCHABLE
+  -> flush/commit: fsync segments, start a new translog generation
+                                                   ON DISK
+  -> merge: background compaction folds segments together (section 6)
 ```
 
-![Indexing lifecycle: a write is durable in the translog before a refresh makes it searchable; commit fsyncs later](assets/inverted-index-staff-interview-prep/indexing-lifecycle.svg)
+![A write is durable in the translog before a refresh makes it searchable; commit fsyncs the segment later](assets/inverted-index/05-indexing-lifecycle.svg)
 
-Three independent moments, three different costs (Elasticsearch terms; the shape generalizes to any Lucene-based engine):
-
-| Event | What it does | Cost | Default cadence |
-| --- | --- | --- | --- |
-| **refresh** | opens a new in-memory segment so new docs become *searchable* — does **not** fsync | cheap-ish (reopen a reader) | every 1s (`index.refresh_interval`) |
-| **flush / commit** | Lucene commit: fsync segments to disk *durably*, truncate the translog | expensive (fsync) | size/time triggered |
-| **merge** | compact segments (Beat 6) | I/O + CPU, throttled | background |
-
-The two insights that matter:
-
-- **Searchable ≠ durable.** A refresh makes a document findable by publishing a segment into the page cache, but that segment is not yet fsynced. Durability is provided separately by the **translog**: every operation is appended to a write-ahead log, and with the default `durability=request` the write is not acknowledged until the translog is fsynced on the primary and replicas. On crash, operations acked-but-not-yet-committed are **replayed from the translog**. This is the same WAL-then-checkpoint pattern as a database (see `database-storage-engines.md`); refresh is the cheap visibility event, commit is the expensive durability event, and the translog bridges them.
-- **The "near" in near-real-time is the refresh interval.** A doc indexed at `T` is searchable at about `T + refresh_interval` (default ~1s), *not* at commit time. That is the knob.
-
-The knobs and their failure modes:
-
-| Knob | Trade |
-| --- | --- |
-| `refresh_interval` ↑ | fresher search vs fewer, larger segments and less merge/CPU pressure — bulk loads often **disable refresh** entirely and refresh once at the end |
-| `translog.durability = async` | higher write throughput vs **losing the last `sync_interval` of acked writes on crash** |
-| refresh too frequent | segment explosion -> merge storms -> CPU and query-latency damage |
-
-For genuine sub-second, append-now-search-now workloads, the canonical design is Twitter's **Earlybird**: a single **active, uncompressed, in-memory segment** optimized for immediate append and concurrent read under a **single-writer / multiple-reader** model with memory barriers for visibility; older segments are compressed and read-only ([Busch et al., "Earlybird: Real-Time Search at Twitter"](https://notes.stephenholiday.com/Earlybird.pdf)). Note the deliberate inversion of Beat 4: the *active* segment is uncompressed because write/visibility latency matters more there than size; compression is paid later when the segment freezes.
-
-The unspoken truth: "we index in near real time" is three claims, and a staff candidate separates them — when does it become *searchable* (refresh), when does it become *durable* (commit + translog), and when does it get *cheap to query* (merge). Conflating searchable with durable is how teams lose acknowledged writes or wonder why search lags by a second.
-
-Staff-level phrasing:
+In Elasticsearch terms, though the shape generalises to any Lucene engine:
 
 ```text
-I separate visibility from durability. Writes hit an in-memory buffer and a fsynced
-translog, so they survive a crash before they are searchable. A periodic refresh
-(~1s) publishes a new in-memory segment to make docs searchable; a less frequent
-flush fsyncs segments and truncates the translog. Refresh interval trades freshness
-for indexing throughput; translog durability trades safety for write latency.
+refresh   opens a new in-memory segment so documents become searchable; no fsync
+          cheap; default every 1s via index.refresh_interval
+commit    fsyncs segments to disk and truncates the translog
+          expensive; triggered by size or time
+merge     compacts segments (section 6)
+          I/O and CPU, throttled, background
 ```
 
----
+**Searchable and durable are different events.** A refresh publishes a segment into the page cache, where it is findable and not yet on disk. Durability comes from the **translog** instead: every operation is appended to a write-ahead log, and under the default `durability=request` the write is not acknowledged until that log is fsynced on the primary and the replicas. A crash replays the operations that were acknowledged but not yet committed. This is the same write-ahead-log-then-checkpoint pattern a database uses, with refresh as the cheap visibility event and commit as the expensive durability one.
 
-## Beat 8: Scoring — From TF-IDF To BM25
+**The "near" in near real time is the refresh interval.** A document indexed at time `T` is searchable at about `T` plus the refresh interval, not at commit. Everything else about the lifecycle is downstream of that one number.
 
-Beat 2 promised the index produces *candidates*. This beat is the math that turns candidates into a *ranking*. Skipping it is the single biggest "this isn't staff-level" tell, because the next beat's query execution is built on top of this scoring function.
-
-### The intuition, in two knobs
-
-A good text score rewards two things and penalizes one:
-
-- **Term frequency (TF):** a doc that says `redis` five times is probably more about redis than one that says it once — *but with diminishing returns*. The 20th occurrence should not count 20× the first.
-- **Inverse document frequency (IDF):** matching a rare term (`failover`) is far more informative than matching a common one (`the`). Rare terms should dominate the score.
-- **Document length:** a 10,000-word page will contain `redis` by accident more often than a one-line title. Longer documents must be normalized down.
-
-### TF-IDF, and why it is not enough
-
-Classic TF-IDF scores a term as `tf × idf`, often with cosine length normalization. Two weaknesses make it a poor production default:
-
-- TF is **linear** — no saturation, so keyword stuffing wins.
-- Length normalization is **crude** and corpus-blind.
-
-### BM25 — the production default
-
-BM25 (Okapi BM25) fixes both with two tunable knobs, `k1` (saturation) and `b` (length normalization):
+The knobs trade in directions worth getting the right way round:
 
 ```text
-score(D, Q) = Σ over query terms qi:
-
-                                  f(qi, D) · (k1 + 1)
-        IDF(qi) · ---------------------------------------------------
-                  f(qi, D) + k1 · (1 − b + b · |D| / avgdl)
-
-IDF(qi) = ln( 1 + (N − n(qi) + 0.5) / (n(qi) + 0.5) )
-
-  f(qi, D) = term frequency of qi in document D
-  |D|      = length of D in terms
-  avgdl    = average document length in the corpus
-  N        = number of documents
-  n(qi)    = number of documents containing qi
-  k1 ∈ [1.2, 2.0] (Lucene default 1.2),  b = 0.75 (default)
+longer refresh_interval   staler search, fewer and larger segments, less merge pressure
+                          bulk loads often disable refresh entirely and refresh once at the end
+shorter refresh_interval  fresher search, more small segments, more merging, more CPU
+                          taken too far: segment explosion, merge storms, query latency damage
+translog.durability=async higher write throughput, and a crash loses the last sync_interval
+                          of writes that were already acknowledged
 ```
 
-**Saturation (the `k1` knob).** As `f -> ∞`, the TF factor approaches the asymptote `k1 + 1`. With `k1 = 1.2` and an average-length doc (so the length factor = 1):
+For workloads that need genuine sub-second append-then-search, the canonical design is Twitter's Earlybird: a single active, **uncompressed**, in-memory segment optimised for immediate append and concurrent read under one writer and many readers, with memory barriers for visibility, while older segments are compressed and read-only ([Busch et al.](https://notes.stephenholiday.com/Earlybird.pdf)). The inversion of section 4 is deliberate. In the active segment, write and visibility latency matter more than size, so compression is deferred until the segment freezes.
 
-| term frequency `f` | TF contribution `f·(k1+1)/(f+k1)` |
-| --- | --- |
-| 1 | 1.00 |
-| 2 | 1.38 |
-| 5 | 1.77 |
-| 20 | 2.08 |
-| ∞ | 2.20 (the ceiling) |
+Documents are now searchable. Which of them to return, and in what order, is a different question entirely.
 
-The first occurrence is worth far more than the twentieth. Keyword stuffing stops paying off.
+## 8. Ranking with BM25
 
-**Length normalization (the `b` knob).** The denominator scales by `|D| / avgdl`. For the same `f`, a document half the average length scores higher (factor 0.625) than one twice the average length (factor 1.75). `b = 0` disables normalization; `b = 1` applies it fully; `0.75` is the corpus-agnostic default.
+Section 2 promised candidates. Ranking turns candidates into an order, and section 9's query execution is built directly on the arithmetic here, so this is not a part to skip.
 
-**IDF dominates across terms.** With `N = 100M`: a rare term in `n = 200k` docs has `IDF ≈ ln(500) ≈ 6.2`; the stop-word-ish `the` in `n = 90M` docs has `IDF ≈ ln(1.11) ≈ 0.1`. Matching the rare term is worth ~60× matching the common one. **This is also exactly the quantity that breaks under sharding (Beat 14), because `N` and `n(qi)` are computed per shard.**
+A text score rewards two things and penalises one. A document mentioning `redis` five times is more likely about redis than one mentioning it once, though with diminishing returns, because the twentieth occurrence should not count twenty times the first. Matching a rare term like `failover` says far more than matching `the`, so rare terms should dominate. And a ten-thousand-word page will contain `redis` by accident more readily than a one-line title, so length has to be normalised away.
 
-Real rankers add field boosts (a title hit > a body hit), phrase proximity (Beat 10), freshness, popularity, and business signals on top of BM25 — and increasingly fuse BM25 with a dense/vector score (Beat 12). But BM25 is the lexical backbone, and the per-term **upper bound** on its contribution is what makes the next beat's dynamic pruning possible.
+Classic TF-IDF scores a term as `tf × idf` and fails both of the first two corrections. Its term frequency is linear, so keyword stuffing keeps paying, and its length normalisation is crude and blind to the corpus.
 
-The unspoken truth: "we score by tf-idf" is a 2005 answer. The staff answer names BM25, explains saturation and length normalization as two knobs, and — critically — notes that the per-term score has a computable maximum, which the query engine exploits to *avoid scoring most candidates*.
-
-Staff-level phrasing:
+BM25 fixes both with two knobs:
 
 ```text
-I would rank with BM25: IDF for term rarity, a saturating TF so repetition has
-diminishing returns (k1), and length normalization so long documents don't win by
-accident (b). Field boosts and proximity ride on top. Because each term's
-contribution is bounded, the query engine can prune candidates that can't reach the
-top-k instead of scoring everything.
+score(D, Q) = sum over query terms qi of
+
+                           f(qi, D) · (k1 + 1)
+         IDF(qi) · ------------------------------------------
+                   f(qi, D) + k1 · (1 - b + b · |D| / avgdl)
+
+  IDF(qi) = ln( 1 + (N - n(qi) + 0.5) / (n(qi) + 0.5) )
+
+  f(qi, D)  occurrences of qi in D        |D|    length of D in terms
+  avgdl     mean document length          N      documents in the corpus
+  n(qi)     documents containing qi
+  k1 = 1.2 in Lucene,  b = 0.75
 ```
 
-(References: [Okapi BM25](https://en.wikipedia.org/wiki/Okapi_BM25); Robertson & Zaragoza, *The Probabilistic Relevance Framework: BM25 and Beyond*; Elastic's *Practical BM25* series.)
-
----
-
-## Beat 9: Query Execution — Intersection, Skips, And Dynamic Pruning
-
-Now follow one query through the index:
+**`k1` controls saturation.** As `f` grows the term-frequency factor approaches `k1 + 1`. At `k1 = 1.2` and average document length:
 
 ```text
-redis failover
+f = 1    contribution 1.00
+f = 2                 1.38
+f = 5                 1.77
+f = 20                2.08
+f -> inf              2.20   the ceiling
 ```
 
-The query is first run through a search analyzer that should match the document analyzer closely enough that queries and documents speak the same term language.
+The first occurrence is worth most of what the twentieth is worth in total. Stuffing stops paying.
+
+**`b` controls length normalisation.** The denominator scales by `|D| / avgdl`, so at `b = 0.75` a document half the average length carries a factor of 0.625 and one twice the average carries 1.75. Setting `b = 0` disables normalisation and `b = 1` applies it fully.
+
+**IDF dominates across terms.** With a hundred million documents, a term in 200,000 of them scores `ln(1 + 99.8M/200k) ≈ 6.21`, while `the` in ninety million of them scores `ln(1 + 10M/90M) ≈ 0.11`. Matching the rare term is worth about 59 times matching the common one. Hold on to that formula: `N` and `n(qi)` are corpus-wide quantities, and section 13 is about what happens when no single machine knows them.
+
+Real rankers add field boosts, phrase proximity from section 10, freshness, popularity and business signals on top, and increasingly fuse this with a dense score from section 12. BM25 stays the lexical backbone.
+
+The property that section 9 needs is narrower than the formula. Every term's contribution to the sum has a computable maximum, because the TF factor is bounded by `k1 + 1` and IDF is fixed per term. Knowing the most a term can contribute, before scoring anything, is what makes it possible to rule documents out without scoring them.
+
+## 9. Query execution and dynamic pruning
+
+Follow `redis failover` through one shard.
+
+The query goes through a search analyzer that must agree with the document analyzer closely enough that both sides speak the same terms. Then each term is looked up in the term index of every visible segment and its posting list opened.
+
+What happens next depends on which of two questions is being asked. A Boolean filter asks which documents match, and section 11 answers it with bitsets. Ranked retrieval asks which `k` documents match best. Product search is almost always the second, and that is where most designs go wrong.
+
+### Driving the intersection off the rarest term
+
+For a conjunction, intersect the sorted lists. The naive merge walks both from the left:
 
 ```text
-raw query: "redis failover"   ->   analyzed: ["redis", "failover"]
+redis    [17, 42, 88, 91, 500, ...]
+failover [17, 88, 500]
+
+match 17; 42 < 88 so advance redis; match 88; ... -> [17, 88, 500]
 ```
 
-Then the engine looks up each term in the term dictionary (Beat 3) for every visible segment and opens the posting lists (Beats 2, 4). What happens next depends on whether the query is a **Boolean filter** ("which docs match?", Beat 11) or a **ranked retrieval** ("which `k` docs match *best*?"). Real product search is almost always the second, and the difference is where most interview answers go wrong.
-
-### Conjunctive candidate generation with skip pointers
-
-For a pure `AND`, intersect the sorted lists. The naive merge walks both from the left:
+You never walk the long list. Drive the loop from the shortest list and use `next-GEQ` on the others:
 
 ```text
-redis    -> [17, 42, 88, 91, 500, ...]
-failover -> [17, 88, 500]
-
-walk: match 17, advance; 42<88 advance redis; match 88; ... -> [17, 88, 500]
-```
-
-But you never walk the long list linearly. You drive the intersection off the **rarest term** (smallest list) and use `next-GEQ` skips (Beat 4) on the others:
-
-```text
-for each docID d in failover (the short list):     # 3 entries
-    redis.advance(d)                                # skip, don't scan
+for each docID d in failover:        3 entries
+    redis.advance(d)                 a skip, not a scan
     if redis.current == d: emit d
 ```
 
-![Skip-pointer intersection: for each doc in the short list, advance the long list with next-GEQ jumps](assets/inverted-index-staff-interview-prep/skip-intersection.svg)
+![For each document in the short list, the long list is advanced by a next-GEQ jump rather than scanned](assets/inverted-index/06-skip-intersection.svg)
 
-`failover` has 3 postings; `redis` may have millions. Skipping turns the cost from "length of the long list" into "short list × log(long list)." This is why posting lists carry skip data, and why the IR-textbook note that *skips help AND, not OR* matters.
+`failover` has three postings and `redis` may have millions. Skipping turns the cost from the length of the long list into the length of the short list times the cost of a jump. This is what the skip structure in section 4 is for, and it is also why the textbooks note that skips help conjunctions and not disjunctions: an `OR` has to visit everything either list holds.
 
-### The trap: "intersect everything, then score everything"
+### Why scoring every candidate is the wrong shape
 
-A common (senior, not staff) mental model is:
+A common model of ranked retrieval is to collect every matching document, score them all, sort, and take the top `k`. For `redis OR failover OR cache` over a large corpus, the first step can produce millions of candidates and the second scores all of them.
 
-```text
-1. get ALL candidates that match
-2. score EVERY candidate with BM25
-3. sort, take top-k
-```
+Production engines do not do this. They use **dynamic pruning** to skip documents, and whole blocks of documents, that provably cannot reach the top `k`.
 
-For a query like `redis OR failover OR cache` over a large corpus, step 1 can be **millions of candidates** and step 2 scores all of them. Production engines do **not** do this for top-k ranked retrieval. They use **dynamic pruning** to skip candidates and whole blocks that *provably cannot* enter the top-k.
-
-### WAND and Block-Max WAND
-
-The key enabler from Beat 8: each term's BM25 contribution has a **maximum** (the `UB_t` upper bound), and Beat 4's blocks can each store a **per-block max score**. Maintain a min-heap of the current best `k` results; let `θ` = the score of the current k-th best (the threshold, starts at 0).
+The enabler is the bound from section 8. Each term has a maximum contribution `UB_t`, and each block from section 4 can store the maximum score of any document inside it. Keep a heap of the best `k` results so far and let `θ` be the score of the current `k`-th, starting at zero.
 
 ```text
-WAND (Weak-AND / Weighted-AND):
-  - sort the term cursors by their current docID
-  - walk down, summing term upper bounds (UB_t) until the running sum >= θ
-    -> that term is the "pivot"; the pivot's docID is the earliest doc that could
-       possibly reach θ
-  - skip all cursors forward to the pivot docID (next-GEQ) — every doc before it is
-    provably non-competitive, so it is never scored
-  - only fully score the pivot candidate; if it beats θ, push to heap and raise θ
+WAND
+  sort the term cursors by their current docID
+  walk down them accumulating UB_t until the running sum reaches θ
+    that cursor is the pivot, and its docID is the earliest document
+    that could possibly score θ or better
+  advance every cursor to the pivot docID with next-GEQ
+    every document before it is provably non-competitive and is never scored
+  fully score the pivot; if it beats θ, push it and raise θ
 ```
 
-As the heap fills, `θ` rises, the upper-bound sum needed to qualify gets harder to reach, and **more of the index gets skipped** — the query gets *faster* the deeper it runs. **Block-Max WAND** tightens this by using each block's stored max score instead of the global per-term `UB_t`, so it can skip entire 128-doc blocks; **MaxScore** is a related strategy that splits terms into "essential" and "non-essential" sets. All of them return the **exact** top-k — pruning skips only provably non-competitive documents.
+As the heap fills, `θ` rises, the bar for qualifying gets harder, and more of the index gets skipped. The query speeds up the longer it runs. **Block-Max WAND** tightens this by using each block's stored maximum instead of the term-wide bound, so it can skip a whole 128-document block at a time. **MaxScore** is a related strategy that splits terms into essential and non-essential sets.
 
-![Block-Max WAND skips any block whose stored max score is below the current top-k threshold](assets/inverted-index-staff-interview-prep/blockmax-wand.svg)
+![A block whose stored maximum score falls below the current top-k threshold is skipped without decoding](assets/inverted-index/07-blockmax-wand.svg)
 
-This is not academic trivia: Lucene's move from MAXSCORE to Block-Max WAND was a landmark, order-of-magnitude query-evaluation speedup ([overview](https://www.researchgate.net/publication/340573292_From_MAXSCORE_to_Block-Max_Wand_The_Story_of_How_Lucene_Significantly_Improved_Query_Evaluation_Performance); [Mallia et al., faster BMW](https://www.antoniomallia.it/uploads/ECIR19a.pdf)). Knowing it is the clearest signal that you understand how search actually runs.
+All of these return the exact top `k`. Pruning only ever skips documents that could not have made the list. Lucene's move from MaxScore to Block-Max WAND was an order-of-magnitude improvement in query evaluation ([the story](https://www.researchgate.net/publication/340573292_From_MAXSCORE_to_Block-Max_Wand_The_Story_of_How_Lucene_Significantly_Improved_Query_Evaluation_Performance), and [Mallia et al. on making it faster](https://www.antoniomallia.it/uploads/ECIR19a.pdf)).
 
-Two honest caveats to mention: dynamic pruning optimizes **top-k scoring**, so it interacts with features that need to touch every match — exact **total hit counts** (Lucene caps the counted total for this reason) and some aggregations bypass or limit pruning. And it applies to scored queries; pure Boolean `filter` clauses (Beat 11) are answered by intersection over **cached bitsets**, which are not scored at all.
+Two limits are worth volunteering before anyone asks. Pruning optimises top-`k` scoring, so anything needing every match works against it: exact total hit counts are the clearest case, and Lucene caps the counted total rather than give up pruning. And it applies to scored clauses only. A pure Boolean filter is answered by bitset intersection and never scored at all.
 
-### Filter, then rank, then fetch
-
-Putting it together for one shard:
+### One shard's query, end to end
 
 ```text
-analyze query
-  -> term lookups in the term index (FST, in RAM)        ~µs each
-  -> open posting lists from visible segments             (page cache)
-  -> apply FILTER clauses via cached bitsets              tenant=acme, time>30d, ACLs (Beat 11)
-  -> ranked retrieval with Block-Max WAND over BM25       skips most candidates
-  -> local top-k with evidence (tf, positions, fields)
-  -> fetch display fields for the k survivors             stored fields or doc store
+analyse the query
+  -> term lookups in the in-RAM term index              microseconds each
+  -> open posting lists from every visible segment      page cache
+  -> apply filters as cached bitsets                    tenant, time range, ACLs (section 11)
+  -> ranked retrieval with Block-Max WAND over BM25     most candidates never scored
+  -> local top-k, with the evidence behind each score
+  -> fetch display fields for the k survivors           stored fields
 ```
+
+On a warm index whose blocks are in page cache, query analysis runs in the low hundreds of microseconds, term lookups a few microseconds, posting decode and WAND traversal from hundreds of microseconds into the low milliseconds depending on term density and `k`, and fetching `k` stored documents a few hundred microseconds. The median lands in the low milliseconds. The tail is dominated by cold blocks, large disjunctions and garbage collection, and it is the tail that drives the sharding decisions in section 13.
+
+Phrase queries are the one case this pipeline cannot answer, because adjacency is not in the document-ID stream.
+
+## 10. Phrases and positions
+
+Section 9 found documents containing the terms. A phrase query is stricter: the terms must be adjacent and in order. `"redis failover"` should not match a document with `redis` in the title and `failover` three paragraphs down. The positions stream from section 2 exists for exactly this.
+
+Do the document-level intersection first. Then, for each surviving candidate, intersect the position lists: the phrase matches if there is a position `p` where the first term occurs at `p` and the second at `p + 1`.
 
 ```text
-candidate -> evidence -> BM25 (+boosts) -> score
-17        -> title match + phrase proximity + recent -> 12.8
-88        -> body match  + term frequency            ->  7.4
-9         -> body match  + older document            ->  4.1
+doc 42
+  redis    at [0, 5, 12]
+  failover at [6, 13]
+
+  5 + 1 = 6, so the phrase occurs at positions 5 to 6
 ```
 
-An illustrative single-shard latency budget for a warm (page-cache-resident) index: query analysis ~50–200 µs; term lookups a few µs; posting decode + WAND traversal ~hundreds of µs to low ms depending on term density and `k`; fetch of `k` stored docs ~hundreds of µs. So p50 in the low-millisecond range; p99 is dominated by cold blocks, large `OR` queries, and GC — which is why the tail, not the median, drives the sharding design in Beat 14.
+For an `n`-term phrase, walk all `n` position lists in lockstep. It is the same merge of sorted lists as the document intersection, one level further down.
 
-The unspoken truth: a search box is not "term lookup then score everything." Once permissions, freshness, ranking, and pagination are involved there are multiple correctness contracts, and the engine works hard (skip pointers, WAND/BMW) to *avoid* scoring the candidates it generates. The inverted index makes retrieval fast; dynamic pruning makes ranked retrieval fast.
+A proximity query relaxes adjacency. `"redis failover"~3` matches terms within three positions and possibly reordered, and closer matches score higher, as a signal layered on BM25.
 
-Staff-level phrasing:
+Positions are expensive in two ways that compound. The stream is frequently the largest single part of the index, which is what pushes a positional index toward the top of section 1's 20-to-50% range. And a phrase query must read it, so it touches more bytes than a term query and gives the pruning in section 9 less to work with.
+
+When the phrases that matter are known in advance, you can trade index size for query speed with **shingles**, which are word n-grams indexed as single terms. Indexing the bigram `redis failover` as one term turns the phrase into one dictionary lookup with no positional work at all.
 
 ```text
-I separate Boolean filtering from ranked retrieval. Filters intersect cached bitsets
-for correctness. Ranked retrieval drives the intersection off the rarest term with
-next-GEQ skips, and uses Block-Max WAND over BM25 upper bounds to skip any document
-or block that can't reach the current top-k threshold. That returns exact top-k
-without scoring most candidates.
+positional index   intersect .pos        large .pos stream    arbitrary phrases, slop
+shingles           one term lookup       larger dictionary    hot, known phrases
+character n-grams  one term lookup       much larger          substring, wildcard, autocomplete
 ```
 
----
+Because positions cost this much, they are a per-field decision. Enabling them on identifier and tag fields that will never carry a phrase query inflates the most expensive part of the index for queries nobody will run.
 
-## Beat 10: Phrase And Proximity Queries
+Phrases still rank. The other half of a real query does not.
 
-Beat 9 found documents that *contain* the terms. A phrase query asks for something stricter: the terms must be **adjacent and in order**. `"redis failover"` as a phrase should not match a document that says "redis" in the title and "failover" three paragraphs later. That extra constraint is exactly what the **positions** stream (Beat 2's `.pos`) exists to answer.
+## 11. Filters, doc-values, and caching
 
-### Positional intersection
+A filter asks a yes-or-no question. `tenant = acme`, `status = open`, `created_at > 30d ago`, `acl contains group-7`. There is no "how relevant", only in or out, and dropping relevance unlocks three things at once.
 
-First do the normal doc-level `AND` (Beat 9). Then, for each surviving candidate, intersect the **position lists**: the phrase matches iff there is a position `p` where `redis` occurs at `p` and `failover` occurs at `p + 1`.
+Nothing is scored, so the entire ranking machinery is skipped. The result is reusable, because the set of documents with `tenant = acme` is the same for every query this hour, so it can be computed once as a bitset. And because segments are immutable, a bitset cached per segment stays valid for as long as that segment exists, which is until a merge replaces it. Roaring bitmaps then make `tenant=acme AND status=open` a couple of cheap intersections.
 
 ```text
-doc 42:
-  redis    @ positions [0, 5, 12]
-  failover @ positions [6, 13]
-
-  check adjacency: 5 + 1 = 6  ✓  -> phrase "redis failover" matches at 5..6
+ranked clause "redis"  -> posting lists -> Block-Max WAND -> scored candidates
+                                                                  |  AND
+filter tenant=acme     -> cached bitset --------------------------+--> results
+filter status=open     -> cached bitset --------------------------/
 ```
 
-For an `n`-term phrase you walk all `n` position lists in lockstep, the same merge-of-sorted-lists move as doc intersection, one level down.
+### The forward column you also need
 
-### Slop and proximity
-
-A proximity query relaxes adjacency: `"redis failover"~3` matches if the terms are within 3 positions, possibly reordered, and scoring rewards *closer* matches (proximity is a ranking signal layered on BM25, Beat 8). Slop is, in effect, an edit distance over positions.
-
-### The cost, and the alternative
-
-Positions are expensive. The `.pos` stream is frequently the **largest part of the index** — for a phrase-enabled positional index, positions can rival or exceed the docID postings, pushing the index toward the high end of Beat 1's 20–50% range. And phrase queries **must** read `.pos`, so they touch more bytes than term queries and are harder for WAND to prune.
-
-When phrases are common and known ahead of time, trade index size for query speed with **shingles** (word n-grams): index the bigram `"redis failover"` as a *single term* at analysis time, so the phrase becomes one term lookup with no positional work.
-
-| Approach | Phrase query cost | Index cost | When |
-| --- | --- | --- | --- |
-| positional index | read + intersect `.pos` | large `.pos` stream | flexible, arbitrary phrases + slop |
-| shingles (word n-grams) | single term lookup | larger dictionary, fixed `n` | hot, known phrases; latency-critical |
-| character / edge n-grams | term lookup | large | substring, wildcard, autocomplete |
-
-The unspoken truth: a candidate who promises fast phrase search without storing positions has not thought about it — and one who stores positions on every field (including IDs and tags that are never phrase-queried) is wasting the most expensive part of the index. Positions are a per-field decision.
-
-Staff-level phrasing:
+The inverted index maps a term to documents. Sorting by price, counting documents per category, or filtering a numeric range all need the opposite direction, from a document to its value. That is **doc-values**: a columnar per-document store written alongside the inverted index, page-cached and read a column at a time.
 
 ```text
-Phrase queries do a doc-level intersection, then a positional intersection over the
-positions stream, requiring pos(t2) = pos(t1)+1; slop relaxes that into a proximity
-score. Positions are often the biggest part of the index, so I'd enable them only on
-fields that need phrases, and reach for shingles when hot phrases need single-term
-latency.
+inverted index   "redis" -> [17, 42, 88]              matching
+doc-values       price[17]=9.99, price[42]=14.50      sorting, aggregation, range filters
 ```
 
----
+Sorting, faceting and range filters read doc-values. Full-text matching reads the inverted index. A search design that names only one of the two is missing half the storage.
 
-## Beat 11: Filters, Facets, And Caching
+### What not to cache
 
-Beat 9 mentioned filters in passing. They deserve their own beat because the distinction between a **filter** and a **scored query** is one of the highest-leverage ideas in search performance, and it sets up why vector search (Beat 12) struggles where the inverted index shines.
+Cache the filters that are frequent and shared: tenant, status, language. Do not cache unique or per-user ones. A one-off `user_id = 12345` ACL or a unique time range will never be reused, and caching it evicts entries that would have been.
 
-### Membership, not relevance
+Filtering is also where lexical search outperforms its replacement. A `WHERE` clause here is a cached bitset intersection. The next section shows what the same clause costs in vector search.
 
-A filter is a yes/no question: `tenant = acme`, `status = open`, `created_at > 30d ago`, `acl contains group-7`. It does not need BM25 — there is no "how relevant," only "in or out." That single fact unlocks three optimizations:
+## 12. Vector and hybrid retrieval
 
-- **No scoring.** Skip the entire ranking machinery (Beat 8); just compute set membership.
-- **Cacheable.** The set of docs with `tenant = acme` is the same across every query this hour. Compute it once as a **bitset** and reuse it. Because segments are immutable (Beat 6), a per-segment cached bitset stays valid for the life of the segment.
-- **Composable.** Combine filters with fast bitset `AND`/`OR` — Roaring bitmaps (Beat 4) make `tenant=acme AND status=open` a couple of cheap intersections over compressed bitmaps.
+Everything so far matches terms, and that is also the wall. BM25 cannot connect `heart attack` to a document that only says `myocardial infarction`, or `how do I cancel` to `subscription termination process`. This is **vocabulary mismatch**, and a current search design has to say how it handles it. The inverted index does not go away; it becomes the lexical half of a larger system.
+
+### Dense retrieval and approximate nearest neighbours
+
+Embed queries and documents as vectors with a learned model and rank by nearest neighbour. This captures meaning, paraphrase and synonymy. The costs are real: you need an embedding model and the inference budget to run it, the vectors are opaque so there is no explaining why a document matched, and dense models are weak exactly where lexical ones are strong, on identifiers, SKUs, rare names, code symbols and typos. They are also only as good as the model is on your domain, which is not the domain it was trained on.
+
+Exact nearest neighbour over millions of vectors is linear, so production uses approximate search, most often **HNSW**, a layered proximity graph with roughly logarithmic search. Three parameters set the trade:
 
 ```text
-ranked query "redis"  -> posting list -> WAND -> scored candidates
-                                                      |  AND
-filter tenant=acme     -> cached Roaring bitset ------+--> visible, scored results
-filter status=open     -> cached Roaring bitset ------/
+M               graph connections per node     higher: better recall, more memory
+                                               M=32 against M=16 roughly doubles the graph
+efConstruction  candidate breadth when building higher: better graph, slower build
+efSearch        candidate breadth when querying the recall against latency dial
 ```
 
-### Doc-values: the forward column you also need
+On roughly ten million vectors, `efSearch = 500` might reach 98% recall at about 5 ms where `efSearch = 100` gives 85% at about 1 ms ([HNSW parameters](https://zilliz.com/ai-faq/what-are-the-key-configuration-parameters-for-an-hnsw-index-such-as-m-and-efconstructionefsearch-and-how-does-each-influence-the-tradeoff-between-index-size-build-time-query-speed-and-recall), [Pinecone on HNSW](https://www.pinecone.io/learn/series/faiss/hnsw/)). The graph and the raw vectors both live in RAM, so memory dominates the cost; quantisation and disk-based indexes such as DiskANN trade recall for it. One nice symmetry: the other classic ANN index, IVF, is an inverted file over vector clusters. The same inversion, applied to centroids.
 
-The inverted index maps **term -> docs**. But sorting by price, aggregating counts per category, or filtering on a numeric range needs the opposite: **doc -> value**. That is **doc-values** — a columnar, per-document forward store, written alongside the inverted index, page-cached and read column-wise. Sorting, faceting/aggregations, and range filters read doc-values; full-text matching reads the inverted index. They are complementary halves, and a staff answer names both.
+### Filters against approximate search
+
+Section 11's `WHERE` clause is a cached bitset intersection in a lexical index. In vector search the same clause is hard, and all three available answers are compromised.
+
+Filtering first and then searching the surviving subset is correct, and fast when the filter is selective. But HNSW navigates by following graph edges, and a small surviving subset can leave the graph disconnected, so the greedy descent loses the edges it needs and recall collapses exactly when the filter is most selective. Searching first and dropping non-matches afterwards can return fewer than `k`, and misses documents that would have matched but ranked just outside the unfiltered top `k`. Integrating the filter into graph traversal is what modern vector databases invest in, to get the correctness of the first with the speed of the second.
+
+This is a concrete reason heavily filtered, multi-tenant workloads stay on the inverted index. See [filters in vector search](https://yudhiesh.github.io/2025/05/09/the-achilles-heel-of-vector-search-filters/).
+
+### Three points on the sparse-to-dense range
 
 ```text
-inverted index (term -> docs):  "redis" -> [17, 42, 88]    # matching
-doc-values    (doc -> value):   price[17]=9.99, price[42]=14.50, ...   # sort/agg/filter
+lexical sparse (BM25)     exact terms, cheap, interpretable, works with no training
+                          fails on vocabulary mismatch
+                          lives in the index this note describes
+
+learned sparse (SPLADE)   a transformer predicts term weights and expansions,
+                          car -> vehicle, automobile, and the output is still terms
+                          needs a model, produces heavier postings
+                          lives in the same inverted index, reusing sections 2 to 9
+
+dense (bi-encoder)        meaning, paraphrase, cross-lingual
+                          opaque, model-dependent, weak on exact and rare terms
+                          lives in an ANN index
 ```
 
-### What to cache, and what not to
+The middle row is the one to notice. SPLADE buys semantic expansion while reusing every mechanism in this note: the postings, the skip lists, the pruning. On Amazon ESCI, nDCG@10 runs about 0.301 for BM25, 0.324 for off-the-shelf SPLADE and 0.388 fine-tuned ([comparison](https://zilliz.com/learn/comparing-splade-sparse-vectors-with-bm25)).
 
-Cache filters that are **frequent and reusable** (tenant, status, language). Do **not** cache **unique or per-user** filters (a one-off `user_id = 12345` ACL, a unique time range) — they churn the cache for no reuse and evict the hot entries. Filter caches are typically segment-scoped with LRU eviction.
+### Fusing and reranking
 
-The unspoken truth: filtering is where lexical search quietly beats vector search. In an inverted index a filter is a cheap, cacheable bitset `AND`. In vector search the same `WHERE` clause is the "Achilles heel" (Beat 12) — pre/post-filtering both degrade. If a workload is heavily filtered and multi-tenant, that is an argument *for* the inverted index, not an afterthought.
+Production rarely picks one retriever. Hybrid retrieval runs lexical and dense in parallel and fuses the results.
 
-Staff-level phrasing:
+**Reciprocal rank fusion** scores a document as the sum over result lists of `1 / (k + rank)`, with `k` around 60. It reads only ranks, which sidesteps the fact that BM25 scores and cosine similarities are on scales that cannot be compared. It is a few lines of code, and current benchmarks put BM25 fused with dense ahead of either alone, while BM25 still wins outright on a meaningful slice of exact and rare-term queries ([hybrid search](https://weaviate.io/blog/hybrid-search-explained)). Weighted score fusion normalises each score first and takes a combination, which tunes better and needs calibrating per corpus.
 
-```text
-I separate filters from scored clauses. Filters are membership, so I compute them as
-cached, segment-scoped Roaring bitsets and AND them in — no scoring, fully reusable.
-Sorting and aggregations read doc-values, the forward column, not the inverted index.
-I cache reusable filters like tenant and status, never per-user or unique ones.
-```
-
----
-
-## Beat 12: Vector And Hybrid Retrieval
-
-Everything so far matches **terms**. That is also the wall. BM25 cannot connect `"heart attack"` to a document that only says `"myocardial infarction"`, or `"how do I cancel"` to `"subscription termination process."` This is the **vocabulary-mismatch problem**, and in 2026 a staff search design has to say how it handles it. The inverted index does not disappear — it becomes the **lexical/sparse half** of a larger retrieval system.
-
-### Dense retrieval and ANN
-
-Embed query and documents into vectors with a learned model; rank by nearest neighbor (cosine/dot product). This captures meaning, synonyms, and paraphrase. The costs are real: you need an embedding model (and GPU/inference budget), the vectors are **opaque** (no "why did this match"), and dense models are **weak on exact matches** — IDs, SKUs, rare names, code symbols, typos — and only as good as the embedding model is *on your domain*.
-
-Exact nearest-neighbor over millions of vectors is O(N), so production uses **approximate nearest neighbor (ANN)**, most commonly **HNSW** (Hierarchical Navigable Small World) — a layered proximity graph giving roughly logarithmic search. Three parameters define the tradeoff:
-
-| HNSW param | Meaning | Effect |
-| --- | --- | --- |
-| `M` | max graph connections per node | higher M -> better recall, **more memory** (M=32 vs 16 ~doubles graph size) |
-| `efConstruction` | candidate breadth at build time | higher -> better graph, slower build |
-| `efSearch` | candidate breadth at query time | the recall/latency dial |
-
-Concretely, on ~10M vectors: `efSearch = 500` might hit ~98% recall at ~5 ms, while `efSearch = 100` drops to ~85% recall at ~1 ms ([Milvus/Zilliz HNSW reference](https://zilliz.com/ai-faq/what-are-the-key-configuration-parameters-for-an-hnsw-index-such-as-m-and-efconstructionefsearch-and-how-does-each-influence-the-tradeoff-between-index-size-build-time-query-speed-and-recall); [Pinecone HNSW](https://www.pinecone.io/learn/series/faiss/hnsw/)). The catch: the graph **and** the raw vectors live in RAM, so memory is the dominant cost; **quantization** (product/scalar quantization) and disk-based indexes (DiskANN) trade recall for memory/disk. A nice irony for this note: the classic alternative ANN index, **IVF**, is literally an *inverted file* over vector clusters — the same inversion, applied to centroids.
-
-### Filtered ANN — the Achilles heel
-
-Recall Beat 11: in a lexical index a `WHERE` filter is a cheap bitset `AND`. In vector search it is genuinely hard:
-
-- **pre-filter** (filter, then search the subset): correct, and fast *if* the filter is selective — but a small surviving subset can disconnect the HNSW graph, so greedy descent loses the edges it needs and recall collapses.
-- **post-filter** (search top-k, then drop non-matches): may return **fewer than k**, and misses matches that ranked just outside the unfiltered top-k.
-- **native/single-stage filtering** (filter integrated into graph traversal): what modern vector DBs invest in to get pre-filter correctness at post-filter speed.
-
-This is "[the Achilles heel of vector search](https://yudhiesh.github.io/2025/05/09/the-achilles-heel-of-vector-search-filters/)," and it is a concrete reason heavily-filtered, multi-tenant workloads still lean on the inverted index.
-
-### Three points on the sparse–dense spectrum
-
-| Retriever | Strength | Weakness | Lives in |
-| --- | --- | --- | --- |
-| **lexical sparse** (BM25) | exact terms, cheap, interpretable, zero-shot, great on IDs/code/SKUs | vocabulary mismatch | the inverted index in this doc |
-| **learned sparse** (SPLADE) | a transformer predicts term weights over the vocab and expands `car -> vehicle/automobile` — semantics that **still drop into an inverted index** | model + heavier postings | the same inverted index (reuses Beats 2–4, 9) |
-| **dense** (bi-encoder) | meaning, paraphrase, cross-lingual | opaque, model-dependent, weak on exact/rare terms | an ANN index (HNSW) |
-
-The learned-sparse row is the one to highlight: SPLADE buys semantic expansion while **reusing all the machinery in this note** — postings, skip lists, WAND. On Amazon ESCI, nDCG@10 runs roughly BM25 `0.301` < off-the-shelf SPLADE `0.324` < fine-tuned SPLADE `0.388` ([Zilliz: SPLADE vs BM25](https://zilliz.com/learn/comparing-splade-sparse-vectors-with-bm25)).
-
-### Hybrid retrieval and reranking
-
-Production rarely picks one. **Hybrid retrieval** runs lexical and dense in parallel and fuses the results:
-
-- **Reciprocal Rank Fusion (RRF):** `score(d) = Σ_lists 1/(k + rank_d)`, `k ≈ 60`. It uses only ranks, sidestepping the fact that BM25 scores and cosine similarities are on incompatible scales. Three lines of code, and in 2025–26 benchmarks BM25+dense via RRF beats either alone — while BM25 still wins on a meaningful slice of exact/rare-term queries ([Weaviate: hybrid search](https://weaviate.io/blog/hybrid-search-explained)).
-- **Weighted score fusion:** normalize each score (min-max / z-score) then take a convex combination — more tunable, but needs calibration per corpus.
-
-Then a **two-stage retrieve-then-rerank** pipeline adds precision: stage 1 (lexical / dense / hybrid) is tuned for **recall** and returns ~50–100 cheap candidates; stage 2 runs a **cross-encoder** that scores each *(query, document) pair jointly* for **precision**, reordering the shortlist. Cross-encoders add roughly +10–25% accuracy (more in RAG settings) but are expensive — they cannot precompute document vectors — so they only ever see the top-N ([Pinecone: rerankers & two-stage retrieval](https://www.pinecone.io/learn/series/rag/rerankers/)). Notice this is the *same two-stage shape* as the inverted index itself — cheap candidate generation, then precise ranking — just with a heavier model at the top.
+A second stage then buys precision. Retrieval is tuned for recall and returns 50 to 100 cheap candidates; a **cross-encoder** scores each query-document pair jointly and reorders the shortlist. Cross-encoders add roughly 10 to 25% accuracy, more in retrieval-augmented generation, and they cannot precompute document vectors, so they only ever see the shortlist ([rerankers](https://www.pinecone.io/learn/series/rag/rerankers/)).
 
 ```text
 query
-  ├─ lexical (BM25 / SPLADE over the inverted index) ─┐
-  │                                                   ├─ RRF fuse ─> top ~100 ─> cross-encoder rerank ─> top 10
-  └─ dense (HNSW ANN) ────────────────────────────────┘
+  |- lexical, BM25 or SPLADE over the inverted index -|
+  |                                                   |- RRF -> top ~100 -> cross-encoder -> top 10
+  |- dense, HNSW over embeddings --------------------|
 ```
 
-![Hybrid retrieval: lexical and dense candidates fused by Reciprocal Rank Fusion, then reranked by a cross-encoder](assets/inverted-index-staff-interview-prep/hybrid-retrieval.svg)
+![Lexical and dense candidates are fused by reciprocal rank fusion, then reordered by a cross-encoder](assets/inverted-index/08-hybrid-retrieval.svg)
 
-The unspoken truth: vectors are not a replacement for the inverted index; they are a complementary recall path with their own failure modes (filtered-ANN recall cliff, opacity, domain-dependence, and a vector analog of the reindex problem — **upgrading the embedding model means re-embedding the entire corpus**, exactly the Beat 15 rebuild story in a new costume). Know when *not* to add vectors: small corpora, exact-match domains, hard latency/cost budgets, or no evaluation harness to prove the embedding model helps on *your* data.
+Notice the shape repeating. Cheap candidate generation followed by precise ranking is what the inverted index already does internally; the hybrid pipeline is the same move with heavier models at each stage.
 
-Staff-level phrasing:
+Vectors bring their own version of this note's recurring problem, too. Upgrading the embedding model means re-embedding the whole corpus, which is section 14's reindex in different clothes. And there are workloads where they are the wrong answer: small corpora, exact-match domains, tight latency or cost budgets, and above all no evaluation harness to show the model helps on your queries rather than on a benchmark.
+
+Everything so far assumed one machine holds the index.
+
+## 13. Shards, replicas, and shard-local scoring
+
+When the index outgrows one machine, partition it. A shard owns a subset of the documents and every posting derived from them, and internally still holds many segments.
+
+![A shard is a distributed partition holding many local segments; segments merge within a shard and never across](assets/inverted-index/09-segment-vs-shard.svg)
+
+Shard count follows from a target shard size, commonly tens of GB, chosen so a shard can be merged, recovered and relocated in reasonable time. A hundred million documents whose index is about 150 GB, at 10 to 20 GB per shard, needs roughly 8 to 15 primary shards, each replicated. Corpus size to index size to shard size to shard count to replicas to machines is the arithmetic to be able to do on a whiteboard.
+
+Search systems almost always shard by document rather than by term. If document 42 lives on shard 1, every posting mentioning document 42 lives on shard 1.
 
 ```text
-I treat the inverted index as the lexical half of retrieval: BM25 or learned sparse
-(SPLADE) for exact and zero-shot, dense ANN (HNSW) for semantics, fused with RRF
-because their score scales don't compare, then a cross-encoder reranker on the top
-~100 for precision. I'd flag filtered-ANN recall and embedding-drift reindex cost,
-and I would not add vectors without an eval harness showing they beat BM25 on our
-queries.
+by document   a write touches one shard; every query fans out to all shards
+              the standard choice
+
+by term       a single-term query hits one shard; a write touches many
+              hot terms, multi-term joins and write fanout make it rare
 ```
 
----
+Document sharding keeps indexing simple and pays for it at query time with fanout:
 
-## Beat 13: The Freshness Contract
+![A coordinator scatters the query to one replica per shard, each returns a local top-k, and the coordinator merges a global top-k](assets/inverted-index/10-scatter-gather.svg)
 
-Because the inverted index is derived from the document store, every write creates a timing question:
+Each shard runs the entire section 9 pipeline on its own index and returns a local top `k`; the coordinator merges them. Replicas add availability and read capacity, and the coordinator picks one healthy replica per shard, may send a hedged copy to another when one is slow, and has to decide between failing the query, returning partial results, or degrading with a warning when a shard is unreachable.
 
-```text
-When should this document become searchable?
-```
+### Why scores stop being comparable
 
-There is no universal answer; the right contract depends on the product.
+Section 8 built IDF out of `N`, the number of documents, and `n(qi)`, the number containing the term. Both are corpus-wide quantities, and under document sharding no shard has either. Each one computes IDF from its own local counts.
 
-| Product shape | Likely freshness expectation |
-| --- | --- |
-| user edits a profile | read-your-writes may matter |
-| public web search | minutes of lag may be acceptable |
-| log search during an incident | seconds matter |
-| marketplace inventory | stale deletes can sell unavailable items |
-| permissioned documents | stale grants and stale revokes have different risk |
+Two consequences follow, and the second is the one that generates bug reports. Equally relevant documents on different shards receive different scores, because the shards disagree about how rare the term is. And the same query run twice can come back in a different order, because replica selection may land on copies holding different numbers of deleted-but-unmerged documents, which skews the local statistics differently.
 
-That last row is the sharp one. A stale permission *grant* may hide a newly allowed document — annoying. A stale permission *revoke* may expose a document after access was removed — a security incident. Freshness is not only a UX property.
-
-A common write path is async:
-
-```text
-write document store
-   -> emit change event (CDC / outbox)
-   -> indexing workers analyze document
-   -> flush or refresh queryable segment
-   -> search starts seeing the change
-```
-
-This keeps the user-facing write path fast and resilient: if the indexer is slow, the document store still accepts writes. The cost is lag.
-
-```text
-document committed at T0
-change event consumed at T1
-segment visible at T2
-query can find document at T3
-
-indexing lag = T3 - T0
-```
-
-The *mechanics* behind "segment visible" — refresh vs commit, the translog, Earlybird's active segment — are Beat 7. This beat puts **SLAs** on them. "Near real time" means a specific refresh interval and a specific durability mode, not a vibe.
-
-If the product needs read-your-writes, you have choices, each with a cost: synchronously index on the write path (raises write latency, couples document availability to search availability); route the author's next search through a real-time buffer plus the normal index; or show the just-written document from the source of truth in the UI while search catches up.
-
-Deletes deserve a separate contract from adds:
-
-```text
-add lag:    how long before a new document appears?
-update lag: how long before edits affect search and ranking?
-delete lag: how long before removed content disappears?
-revoke lag: how long before permission changes are enforced?
-```
-
-For many systems, delete and revoke lag should be *tighter* than add lag. It is usually better for search to briefly miss a new document than to show one that should no longer be visible.
-
-The unspoken truth: "near real time" is not a design — it is a marketing phrase until you attach a number, an SLO, a metric, and a failure behavior. And "eventually consistent" is not one budget but four (create / update / delete / revoke).
-
-Staff-level phrasing:
-
-```text
-I would not say "eventually consistent." I would set separate lag budgets for
-creates, updates, deletes, and permission revokes; make search freshness a function
-of refresh interval, not commit; and design fallbacks (real-time buffer or read from
-source of truth) for the read-your-writes cases that need them.
-```
-
----
-
-## Beat 14: Shards, Replicas, And Global Scoring
-
-Once the index no longer fits comfortably on one machine, partition it into shards. A shard owns a subset of documents and the inverted-index entries derived from them.
-
-```text
-shard 0: docs 0..9M
-shard 1: docs 10M..19M
-shard 2: docs 20M..29M
-```
-
-Inside each shard the storage engine still has many immutable segments (Beat 6). The shard is the distributed ownership boundary; the segment is the local storage/compaction boundary.
-
-![Segment versus shard](assets/inverted-index-staff-interview-prep/segment-vs-shard.svg)
-
-**Sizing intuition.** Shard count is driven by a target shard size (commonly tens of GB — small enough to merge, recover, and relocate in reasonable time). For a 100M-doc corpus whose index is, say, ~150 GB, ~10–20 GB shards imply roughly **8–15 primary shards**, each replicated for availability and read scale. That arithmetic — corpus -> index size -> shard size target -> shard count -> replicas -> machines — is exactly the back-of-envelope an interviewer wants to hear.
-
-Most search systems shard **by document, not by term**. If doc `42` is on shard 1, all postings derived from doc `42` live on shard 1.
-
-```text
-doc 42 (terms: redis, cache, eviction)
-shard 1 stores: redis -> [..,42,..], cache -> [..,42,..], eviction -> [..,42,..]
-```
-
-| Partitioning | Write cost | Query cost | Verdict |
-| --- | --- | --- | --- |
-| by document | one doc update touches one shard | every query fans out to all shards (scatter-gather) | the standard |
-| by term | a doc update touches many shards | a single-term query hits one shard | hot terms + multi-term joins + write fanout make it rare |
-
-Document sharding keeps indexing simple; the tradeoff is query-time fanout:
-
-```text
-client query: "redis failover"
-        |
-        v
-query coordinator
-   |          |          |
-   v          v          v
-shard 0    shard 1    shard 2
-top k      top k      top k
-   \          |          /
-        merge global top k
-```
-
-![Scatter-gather query execution](assets/inverted-index-staff-interview-prep/query-scatter-gather.svg)
-
-This is scatter-gather: the coordinator scatters the query, each shard runs the full Beat 9 pipeline on its local index and returns local top-k, and the coordinator merges a global top-k.
-
-Replicas add availability and read scale; the coordinator sends each shard's request to one healthy replica, may hedge to another if one is slow, and must decide between failing the query, returning partial results, or degrading with a warning if a shard is down.
-
-### The global-scoring trap (the staff-level gotcha)
-
-Here is the subtlety almost everyone misses, and it comes straight from Beat 8. BM25's `IDF` depends on `N` (total docs) and `n(qi)` (docs containing the term). **When you shard by document, each shard knows only its *local* `N` and *local* `n(qi)`.** Consequences:
-
-- Two equally relevant documents on different shards can receive **different scores**, because each shard computed IDF from different statistics.
-- The same query sent twice can **reorder**, because round-robin replica selection may hit copies with different deleted-doc counts (deleted-but-unmerged docs still skew local stats — Beat 15).
-
-The fix is a pre-round that gathers **global term statistics** before scoring — Elasticsearch exposes this as `dfs_query_then_fetch` (DFS = Distributed Frequency Search): one extra round trip to collect global `(N, n(qi))`, then score with consistent stats ([Elastic: query-then-fetch vs DFS query-then-fetch](https://www.elastic.co/blog/understanding-query-then-fetch-vs-dfs-query-then-fetch)). The default `query_then_fetch` skips that round trip for latency and relies on the law of large numbers: with enough documents per shard, local stats approximate global ones. Small indexes (where the approximation is worst) are often pinned to a **single shard** to sidestep the problem entirely.
+The fix is a round of collection before scoring. Elasticsearch exposes it as `dfs_query_then_fetch`: one extra round trip to gather global `N` and `n(qi)`, then score everywhere with consistent statistics ([query-then-fetch against DFS query-then-fetch](https://www.elastic.co/blog/understanding-query-then-fetch-vs-dfs-query-then-fetch)). The default skips that trip and relies on each shard holding enough documents for the local statistics to approximate the global ones. Small indexes, where that approximation is worst, are often pinned to a single shard to avoid the question entirely.
 
 The distributed risks, named:
 
-| Risk | Why it matters | Lever |
-| --- | --- | --- |
-| hot shard | one tenant/term-family/time-range overloads a partition | better partition key, salting (see `partitioning-and-sharding.md`) |
-| slow shard | global latency = slowest shard's latency (tail amplification) | hedged requests, timeouts, partial results |
-| replica skew | replicas at different refresh points / delete counts | consistency level, route consistently |
-| fanout cost | every query burns CPU across all shards | fewer/larger shards, routing by filter |
-| global scoring | per-shard IDF makes scores incomparable | `dfs_query_then_fetch`; enough docs/shard; single shard for small data |
-| global top-k | local top-k may miss a globally relevant doc if k is too small | request `k + margin` per shard |
-
-The unspoken truth: sharding does not make search free. It makes the **median** query parallel and the **tail** query more fragile, and — uniquely for search — it makes **relevance scores shard-local unless you pay for global statistics.** A staff answer names the coordinator, the fanout/timeout/partial-result policy, replica selection, *and* the global-IDF tradeoff.
-
-Staff-level phrasing:
-
 ```text
-I would shard by document so writes route to one shard, then scatter-gather queries
-to one replica per shard under a timeout budget, requesting k+margin per shard for a
-correct global top-k. I would call out that BM25 IDF is per-shard, so scores aren't
-comparable across shards; if relevance consistency matters I'd pay the extra DFS
-round trip for global term stats, otherwise rely on enough docs per shard.
+hot shard        one tenant or time range overloads a partition
+                 fix: better partition key, salting (see Partitioning and Sharding)
+slow shard       total latency is the slowest shard's latency
+                 fix: hedged requests, timeouts, partial results
+replica skew     replicas at different refresh points or delete counts
+                 fix: consistent routing
+fanout cost      every query burns CPU on every shard
+                 fix: fewer and larger shards, route by filter where possible
+shard-local IDF  scores are not comparable across shards
+                 fix: dfs_query_then_fetch, or enough documents per shard
+global top-k     a shard's local top-k can miss a globally relevant document
+                 fix: request k plus a margin from each shard
 ```
 
----
+Sharding makes the median query parallel and the tail more fragile, and uniquely for search, it makes relevance itself shard-local unless you pay for the extra round trip.
 
-## Beat 15: Deletes, Rebuilds, And Backfills
+That covers steady state. What remains is what happens when the derived copy is wrong.
 
-Beat 1 mattered because recovery depends on it. If the document store is the source of truth, the index can be rebuilt. If the index is treated as the only truth, every indexing bug becomes a data-loss incident.
+## 14. Freshness, deletes, and rebuilds
 
-Deletes are the simplest example. In an immutable-segment design, deleting means recording that a document is no longer live:
-
-```text
-delete doc 42
-   -> flip its bit in the live-docs bitmap
-   -> queries filter doc 42 out
-   -> later merge drops doc 42 physically
-```
-
-Fast deletes create operational debt. Too many dead docs waste disk and CPU (queries step around them) **and skew BM25 statistics** until compaction catches up (Beat 14's replica-skew row). A merge is not just space reclamation; it keeps both query cost and scoring honest.
-
-Rebuilds are the escape hatch for bigger changes:
+Because the index is derived, every write raises the question of when it should become searchable, and there is no universal answer.
 
 ```text
-source-of-truth documents
-   -> new analyzer or schema
-   -> build new index version in the background
-   -> validate counts and sample queries
-   -> switch reads to the new index (alias flip)
-   -> retire the old index
+user edits their profile      read-your-writes may matter
+public web search             minutes of lag are fine
+log search during an incident seconds matter
+marketplace inventory         a stale delete sells something unavailable
+permission change             a stale grant and a stale revoke are not the same risk
 ```
 
-You need this when tokenization changes, field boosts change, a new language analyzer arrives, stored fields are added, or an index is suspected corrupt. Some changes apply incrementally to new writes; **analyzer changes usually need a full reindex** because old postings were produced under old rules (Beat 5). The same is true of **embedding-model upgrades** for the vector half (Beat 12): a new model means re-embedding the entire corpus. Reindex is the universal escape hatch for derived data.
+That last row is the sharp one. A stale permission grant hides a document someone is now allowed to see, which is annoying. A stale revoke exposes a document after access was removed, which is a security incident. Freshness is not only a question of user experience.
 
-Backfills handle missing or delayed work. If the indexing pipeline was down for an hour, the repair path must not be "hope the queue still has everything":
+A typical write path is asynchronous:
 
 ```text
-repair options:
-replay change log from offset X        (durable log / CDC)
-scan documents updated after T         (by timestamp)
-rebuild shard from source of truth     (by primary-key range)
-compare index version vs document version (reconcile)
+write to the document store
+  -> emit a durable change event (outbox or CDC)
+  -> indexing workers analyse the document
+  -> refresh publishes a segment
+  -> search can find it
+
+indexing lag = the time from the committed write to the first query that finds it
 ```
 
-The common trap is dual writes:
+This keeps the user-facing write fast and keeps search availability from gating document availability. The cost is the lag, and "eventually consistent" is not a budget for it. There are four budgets, and they should not be equal:
 
 ```text
-write document store
-write search index      <- if this fails, the systems diverge
+add lag      how long before a new document appears
+update lag   how long before edits change ranking
+delete lag   how long before removed content stops appearing
+revoke lag   how long before a permission change is enforced
 ```
 
-If the document write succeeds and the index write fails, search misses real documents. If the index write succeeds and the document write fails, search exposes documents that do not exist. Retries alone do not define correctness. A durable change event — **outbox pattern** or log-based CDC — gives you a recoverable handoff and an offset you can replay from.
+Delete and revoke lag should usually be tighter than add lag. Briefly missing a new document is better than briefly showing one that should be gone.
 
-Staff-level phrasing:
+Where read-your-writes actually matters, the options each cost something. Indexing synchronously on the write path raises write latency and couples the two systems' availability. Routing the author's next search through a real-time buffer alongside the normal index adds a component. Showing the just-written document from the source of truth in the UI, while search catches up, avoids both and only works where the UI knows what was written.
+
+### Deletes accumulate
+
+Section 6 made deletes a bit flip. The debt is that dead documents stay physically present until a merge, and until then they waste disk, cost CPU as queries step around them, and skew the BM25 statistics in section 13. A merge is not only space reclamation; it is what keeps scoring honest.
+
+### Rebuilds are the escape hatch
 
 ```text
-I would not treat index writes as an untracked side effect. The source-of-truth
-write emits a durable change record (outbox/CDC). Indexers consume it, publish
-segments, and expose version + lag metrics. That makes backfill (replay from offset),
-analyzer changes (background reindex + alias flip), and corruption recovery routine
-instead of heroic.
+documents in the source of truth
+  -> build a new index version in the background under the new analyzer or schema
+  -> validate document counts and sample queries against the old index
+  -> flip the alias so reads go to the new index
+  -> retire the old one
 ```
 
-The unspoken truth: every search system eventually needs to rebuild. If the design has no safe reindex path, it has no safe path for analyzer fixes, schema changes, corruption recovery, or ranking experiments — and "ranking experiments" alone guarantee you will reindex often.
+You need this for analyzer changes, new language support, added stored fields, field-boost changes that affect what was written, and suspected corruption. Some changes apply incrementally to new writes; analyzer changes, as section 5 showed, do not. Embedding-model upgrades for the vector half are the same operation under a different name.
 
----
+### Backfills, and the handoff that loses writes
 
-## Beat 16: Trie And Autocomplete
-
-F12 pairs inverted indexes with tries because both answer lookup questions over text — but they serve different access patterns, and (the part Beat 3 set up) in production they often share the *same* structure.
+If the indexing pipeline was down for an hour, the repair cannot be hoping the queue retained everything:
 
 ```text
-inverted index:  term   -> documents containing that term
-trie / FST:       prefix -> terms that start with that prefix
+replay the change log from a stored offset         durable log or CDC
+scan documents updated after a timestamp
+rebuild a shard from the source of truth by key range
+compare index version against document version     reconcile
 ```
 
-![Trie versus inverted index](assets/inverted-index-staff-interview-prep/trie-vs-inverted-index.svg)
-
-The invariant of a trie: each path from the root spells a prefix. Typing `red` walks three edges:
+Underneath all of these is the handoff that loses writes in the first place, dual writes:
 
 ```text
-root
-  r
-   e
-    d   <- this node represents all terms under prefix "red":
-          redis, redshift, reduce, redundancy
+write the document store
+write the search index      and if this fails, the two have diverged
 ```
 
-That is why tries fit autocomplete: the user has given a prefix, not a full term, and the product wants likely completions.
+A failed index write leaves search missing real documents. A failed document write after a successful index write leaves search returning documents that do not exist. Retries narrow the window and do not define correctness, because the process can die between the two. A durable change event, through an outbox table or log-based CDC, replaces the second write with something replayable and gives you an offset to recover from.
 
-A common search stack uses both structures — and reuses the term dictionary's FST:
+## 15. Incidents
 
-```text
-user types "red"
-   -> FST (the same ordered structure as the term index, Beat 3)
-      suggests ["redis", "redshift", "redis cluster"]
-   -> user submits "redis"
-   -> inverted index finds documents for term "redis" (Beats 4, 9)
-```
+### Relevance changes between two runs of the same query
 
-This is the connection most candidates miss: a raw pointer-per-node interview trie is *not* what ships. Production uses a **compressed trie / Finite State Transducer** — the same FST family that backs the term dictionary in Beat 3 — because it encodes a sorted vocabulary compactly enough to keep prefix lookup in RAM over millions of terms.
+Signal: the same query, unchanged index, returns the same documents in a different order, and the difference follows which replica served it.
 
-Autocomplete has a different payload than full-text search:
+<details><summary>Cause and fix</summary><p>IDF is computed from each shard's local document counts, as section 13 explains, and replicas of the same shard hold different numbers of deleted-but-unmerged documents, so their local counts differ. Confirm by pinning the query to one replica and re-running. Either accept it and make sure each shard holds enough documents for local statistics to approximate global ones, or pay the extra round trip with <code>dfs_query_then_fetch</code>. A small index is better pinned to one shard than tuned.</p></details>
 
-| Structure | Key question | Typical payload |
-| --- | --- | --- |
-| trie / FST | what terms start with this prefix? | top completions, popularity, type, language, entity ID |
-| inverted index | what documents contain this term? | doc IDs, positions, frequency, field markers |
+### A document was indexed successfully and cannot be found
 
-Suggestion ranking is often driven by **behavior, not text**: if many users search `redis cluster`, suggest it before `redis cache` even though both share the prefix. The design choice is *where* the top-K suggestions live:
+Signal: the write was acknowledged, the document exists in the source of truth, and search returns nothing for about a second afterwards.
 
-```text
-option A: walk to prefix node, DFS the subtree, rank completions at query time
-option B: store precomputed top-K completions at each prefix node, return directly
-```
+<details><summary>Cause and fix</summary><p>Acknowledgement means the translog was fsynced, which is durability, and searchability waits for the next refresh, as section 7 separates them. At the default interval that is up to a second. If the gap is much longer than the configured interval, refresh is being delayed by merge pressure or the segment count is high enough that reopening a reader is slow. If the product needs read-your-writes, section 14 lists the three options and all of them cost something.</p></details>
 
-Option A is simple but too slow for popular prefixes like `a`, `re`, `new`. Option B is fast at read time but costs memory and update complexity. Most high-QPS autocomplete systems pay the build cost (Option B) to make reads predictable — the same "precompute to make the tail predictable" instinct as Block-Max WAND's per-block scores.
+### Query latency degrades steadily over days with no change in traffic
 
-The unspoken truth: autocomplete is not "just use a trie." A raw trie gives prefix matching. It does not solve ranking, typo tolerance, personalization, abuse filtering, language segmentation, or freshness of trending queries — and the trie you actually ship is an FST you may already have built for the term dictionary.
+Signal: p99 climbs, the segment count per shard climbs with it, and merge threads are busy or throttled.
 
-Staff-level phrasing:
+<details><summary>Cause and fix</summary><p>Segment sprawl from section 6. Every query opens every visible segment, so the per-query coordination grows with the count. Usually the refresh interval is too short for the write rate, or merge throttling is set low enough that compaction cannot keep up with segment creation. Raise the refresh interval, which costs freshness, or give merges more I/O budget, which costs foreground latency. Bulk loads should disable refresh entirely and refresh once at the end.</p></details>
 
-```text
-I would use an FST for prefix-to-suggestion lookup and the inverted index for
-term-to-document lookup — often the same FST family, since the term index is already
-an ordered automaton. Autocomplete returns likely queries/entities ranked by
-behavior; search returns ranked documents. Shared analyzers and vocabulary, two
-access patterns.
-```
+### Disk usage keeps growing although the document count is flat
 
----
+Signal: an index that replaces documents at a steady rate grows without bound, and the live document count stays level.
 
-## Beat 17: Interview Answer Skeleton
+<details><summary>Cause and fix</summary><p>Updates write a new version and mask the old one, and only a merge reclaims the masked version. If a force-merge was run on this index earlier, it created segments too large for the merge policy to ever select again, so the deleted documents inside them are permanently stranded. Check the deleted-document ratio per segment. Force-merge belongs only on indexes that will take no further writes; recovering from it on a live index means reindexing.</p></details>
 
-When an interviewer asks you to design search, do not start with "use Elasticsearch." Start with the contract.
+### Search misses documents that exist, and the gap does not close
 
-```text
-The document store is the source of truth. The inverted index is a derived,
-query-optimized view: a sorted term dictionary (FST term index) pointing to
-gap-compressed, skip-indexed posting lists of matching documents.
-```
+Signal: specific documents are absent from search indefinitely rather than briefly, and reindexing those documents fixes them.
 
-Then walk the design in this order:
+<details><summary>Cause and fix</summary><p>The handoff from the document store to the indexer lost them, which section 14 identifies as the dual-write failure. Retries do not close it, because the process can fail between the two writes. Establish the actual gap by comparing counts or versions between the two systems rather than sampling, repair by replaying from the change log or scanning by key range, and replace the second write with an outbox or CDC so the handoff is replayable.</p></details>
 
-| Step | What to say | Why it matters |
-| --- | --- | --- |
-| clarify | query types, corpus size, write rate, freshness, permissions, ranking needs, semantic vs exact | changes the design more than the storage-engine choice |
-| source of truth | documents live in the product store; index (~20–50% of corpus) can be rebuilt | prevents treating search as the database |
-| write path | document write emits a durable change event; indexers analyze fields and publish segments | avoids unsafe dual writes |
-| index shape | term dictionary (FST) -> posting lists with doc IDs, positions, fields, frequencies, gap-compressed + skip-indexed | explains why queries avoid scans *and* fit in page cache |
-| lifecycle | buffer + translog (durable) -> refresh (searchable, ~1s) -> commit -> merge | separates visibility from durability; defines "near real time" |
-| ranking | BM25: IDF, saturating TF (k1), length norm (b), plus boosts | replaces "tf-idf" hand-waving; enables pruning |
-| read path | analyze, filter via cached bitsets, rank with skip-intersection + Block-Max WAND, return top-k | separates candidate generation from scoring, and avoids scoring everything |
-| phrases & filters | positional intersection for phrases; filters are cached bitsets + doc-values, not scored | shows the cheap path vs the expensive path |
-| semantics | BM25/SPLADE (lexical) + dense ANN (HNSW), fused with RRF, cross-encoder rerank on top-N | modern hybrid retrieval; know when *not* to add vectors |
-| scaling | shard by document, scatter-gather via coordinator, replicas; pay DFS for global IDF if relevance must be consistent | names scatter-gather, tail latency, *and* the global-scoring trap |
-| freshness | separate budgets for create/update/delete/revoke; refresh != commit | replaces vague "eventual consistency" with a user-visible contract |
-| operations | live-docs bitmaps, merges (≈ LSM compaction), backfills, replay, full rebuilds, index versioning | proves the system can evolve and recover |
+### A query that matches nothing is slower than one that matches everything
 
-A compact interview narrative:
+Signal: a rare multi-term conjunction is slow, while common terms are fast.
 
-```text
-Documents live in the product source of truth; search is a derived index. Writes
-emit durable change events (outbox/CDC). Index workers analyze fields with
-field-specific analyzers, emit postings, and publish immutable segments — segments
-are SSTables and merges are compaction. The term dictionary is a sorted FST; posting
-lists are gap-compressed and skip-indexed, so the index lives in page cache and the
-dominant cost is decoding posting blocks. Writes are durable in a translog before a
-~1s refresh makes them searchable; commit fsyncs later.
+<details><summary>Cause and fix</summary><p>The intersection is being driven from the wrong list, scanning a long posting list instead of jumping through it, or the field has no skip data to jump with. Section 9 drives the loop from the shortest list and advances the others with <code>next-GEQ</code>. The other common cause is a query that looks conjunctive and is not: a disjunction cannot skip, as section 4 notes, so an <code>OR</code> over common terms genuinely has to visit everything and needs dynamic pruning rather than skipping to be affordable.</p></details>
 
-A query is analyzed the same way, filtered via cached bitsets for tenant and ACLs,
-then ranked with BM25 using skip-pointer intersection and Block-Max WAND, so we
-return exact top-k without scoring most candidates. Phrases add a positional
-intersection; sorting and facets read doc-values. For semantics I'd add dense ANN
-and fuse with BM25 via RRF, then cross-encoder rerank the top ~100. Queries scatter
-to one replica per shard and the coordinator merges a global top-k under a timeout;
-I'd flag that BM25 IDF is per-shard and pay the DFS round trip if relevance
-consistency matters.
+### Adding a filter made the vector half of a hybrid query miss results
 
-The contracts are freshness, permission safety, ranking quality, and recovery. I'd
-set separate lag budgets for creates, updates, deletes, and revokes; mask deletes
-fast and reclaim them in merges; and replay from the durable log or rebuild into a
-new index version (alias flip after validation) when an analyzer or embedding model
-changes or an index is corrupt.
-```
+Signal: an unfiltered semantic query returns good results, and adding a selective filter returns very few or obviously wrong ones.
 
-Use this tradeoff sentence when you need to sound senior:
+<details><summary>Cause and fix</summary><p>Section 12's filtered-ANN problem. Post-filtering drops matches that fell outside the unfiltered top <code>k</code> and can return fewer than <code>k</code>; pre-filtering down to a small subset disconnects the HNSW graph so the traversal cannot reach the nodes it needs. Measure recall against an exact nearest-neighbour baseline on the filtered set before tuning anything. Where the workload is mostly filtered and multi-tenant, the lexical half should carry it.</p></details>
 
-```text
-The inverted index makes candidate retrieval fast, but it introduces derived-data
-problems: freshness lag, rebuild cost, shard fanout, per-shard scoring, and
-permission correctness. Those — plus the compression, skip, and pruning machinery
-that keep latency flat — are the real system-design tradeoffs.
-```
+## 16. What this does not solve
 
-### Exit-criteria self-check (`../rubric.md`)
+**It is not a database.** The index holds what was indexed, under the analyzer in force at the time, with no transactions and no guarantee it reflects the current document. Anything needing the authoritative value reads the document store.
 
-- **Explain in 90 seconds with a drawing:** forward vs inverted (Beat 1), then "term dictionary -> compressed posting lists -> filter -> BM25 + WAND -> scatter-gather top-k -> optional hybrid + rerank."
-- **Justify with an access pattern:** "given a term, find the best documents" — every choice (sorting, gap encoding, skips, FST, BM25 upper bounds, doc-sharding) serves it; vectors serve the *adjacent* pattern "find documents that *mean* this."
-- **Two failure modes:** (1) indexing pipeline falls behind -> stale/missing results; repair by replay/backfill (Beat 15). (2) hot/slow shard -> tail-latency amplification and per-shard scoring skew (Beat 14).
-- **One mid-level mistake:** conflating segment (local storage/compaction unit) with shard (distributed ownership unit); or "intersect everything then score everything" instead of dynamic pruning; or conflating *searchable* (refresh) with *durable* (commit).
+**It does not understand language.** Terms match terms. Stemming and synonyms approximate meaning by rewriting at index time, and they cost precision to buy recall. Section 12 is the real answer, and it brings its own failure modes rather than removing this one.
 
-The unspoken truth: the data structure alone is never the staff-level answer. The staff-level answer is the data structure — *its physical layout, compression, lifecycle, ranking math, and pruning* — **plus** the contracts (freshness, scoring, recovery) that keep it honest under writes, failures, growth, and product-specific semantics.
+**It does not make relevance good.** BM25 ranks by term statistics, which is a reasonable prior and knows nothing about your product, your users, or what they clicked. Relevance work is an evaluation harness and a feedback loop, and the index is the substrate under it.
 
----
+**It does not enforce permissions by itself.** A filter clause is as correct as the data it filters on, which is a copy with its own lag. Section 14's revoke budget is a real exposure window, and a design that needs a hard guarantee has to check authorisation against the source of truth after retrieval.
 
-## Interview Drills — Questions, And The Shape Of A Good Answer
+The directions of failure are worth stating, because they are opposite.
 
-A staff interviewer probes three things: that you know the *physical* index (layout, compression, term dictionary), that you separate candidate generation from ranking (skips, BM25, dynamic pruning), and that you can name the contract that keeps it correct (freshness, global scoring, recovery).
+The index fails open on freshness. A lagging or partially built index returns fewer results than it should, which looks like a product that is missing content rather than a broken one. Nothing errors, which is why freshness needs a metric and an alert rather than a reassurance.
 
-| Question | What's being tested | Shape of a strong answer |
+The index fails closed on availability, as long as it is correctly treated as derived. Losing it entirely costs search until a rebuild finishes and costs no data at all. That is only true if the rebuild path is exercised; an untested reindex is a claim, not a capability, and the first time anyone runs it should not be during the incident that requires it.
+
+## 17. In an interview
+
+Open on the contract rather than the product name. The document store is the source of truth; the index is a derived, query-optimised view, costing 20 to 50% of the corpus and rebuildable from it. That sentence prevents most of the vague answers that follow from treating search as the database.
+
+Then walk the design in an order that earns each piece: what the queries and corpus look like, the write path and its durable handoff, the index shape, the lifecycle that separates searchable from durable, the ranking function, the read path that avoids using it on most candidates, and the contracts for freshness and recovery.
+
+| Question | A good answer | What a staff answer adds |
 |---|---|---|
-| Why are posting lists sorted by docID? | the read path's foundation | Three payoffs, not one: skip-walk intersection, gap (delta) encoding for compression, and next-GEQ skipping for top-k pruning. A hash set gives none of these. |
-| The posting list for `error` is 40 MB of raw 32-bit ints. Shrink it. | compression | Gap-encode, then bit-pack in 128-doc blocks (FOR / PForDelta) → ~1–2 bytes/posting. Denser terms have smaller gaps, so common terms compress best. Goal: keep the index in page cache. |
-| Find a posting list among 100M terms without a disk seek per term. | term dictionary | Sorted term dictionary + a compact in-RAM term index (an FST in Lucene) mapping term → on-disk offset; lookup is O(term length) in memory. Disk I/O is for the list, not for finding it. |
-| `redis OR error OR timeout` over a billion docs — don't score a billion candidates. | dynamic pruning | Keep a top-k heap with threshold θ; use per-term and per-block max scores (WAND / Block-Max WAND) to skip any doc or block that cannot reach θ. θ rises as the heap fills, so skipping grows. Exact top-k. |
-| Walk the phrase query `"redis failover"` end to end. | query + positions | Analyze; look up both terms; doc-level intersection driven off the rarer term with next-GEQ skips; positional intersection requiring pos(failover)=pos(redis)+1; score with BM25 + proximity; return top-k. |
-| tf-idf vs BM25 — why BM25? | ranking math | BM25 adds TF saturation (k1) so repetition has diminishing returns, and length normalization (b) so long docs don't win by accident; IDF still rewards rare terms. tf-idf is linear and length-naive. |
-| You shard by document and relevance flips between runs. Why, and fix it. | distributed scoring | IDF uses N and document-frequency computed per shard, so scores aren't comparable; round-robin replicas with different delete counts reorder results. Fix with `dfs_query_then_fetch` (global stats, +1 round trip) or a single shard for small data. |
-| "We index in near real time." Define it precisely. | indexing lifecycle | A write is durable in the fsynced translog before it is searchable. Refresh (~1s) publishes an in-memory segment so it becomes searchable in page cache; flush/commit fsyncs segments later. "Near" = refresh_interval. |
-| How does delete work in immutable segments, and what does it cost? | segments + recovery | A live-docs bitmap masks the doc immediately; a later merge drops it physically. Until merged, dead docs waste CPU and skew BM25 statistics — so merges keep both cost and scoring honest. |
-| The indexer was down for an hour. Recover without data loss. | recovery | Replay from a durable change log / CDC offset, or scan the source of truth by timestamp or primary-key range. Never rely on dual writes; use an outbox so the handoff is replayable. |
-| When do you add vector search — and when not? | modern retrieval | Add dense ANN (HNSW) + hybrid fusion (RRF) + a cross-encoder reranker when vocabulary mismatch hurts. Skip it for exact-match domains, small corpora, tight latency/cost, or with no eval harness; mind the filtered-ANN recall cliff and re-embed-on-model-change cost. |
-| A filter `tenant=acme AND status=open` runs on every query. Make it cheap. | filters | Filters are membership, not relevance: compute cached, segment-scoped Roaring bitsets and AND them in — no scoring. Sorting and facets read doc-values. Don't cache per-user or unique filters. |
-| Segment vs shard? | vocabulary | Segment = a local, immutable storage/compaction unit (≈ an SSTable); shard = a distributed ownership/partition unit. One shard holds many segments. Conflating them is the classic tell. |
-| Force-merge a live index to one segment for query speed — what breaks? | merge policy | It creates a segment so large it never merges again, so deleted docs inside are never reclaimed and it can't be rebalanced. Force-merge only read-only / cold indices. |
+| Why are posting lists sorted? | So two lists can be intersected by walking them together. | Two more reasons: adjacent IDs gap-encode to 1 to 2 bytes, and sorted order makes `next-GEQ` a jump, which is what pruning needs. A hash set gives none of the three. |
+| How do you find one list among 100M terms? | A sorted term dictionary with an in-memory index over it. | The in-RAM half is an FST, so lookup is in memory and proportional to term length, disk I/O is for the list only, and the same automaton serves autocomplete. |
+| Rank a billion candidates for `a OR b OR c`. | BM25 over the candidates, keep the top k. | Do not score them. Each term's contribution is bounded, so WAND and Block-Max WAND skip any document or block that cannot reach the current threshold. Exact top-k, and it speeds up as the heap fills. |
+| Why BM25 over TF-IDF? | It is the modern default. | TF is linear in TF-IDF, so stuffing pays; BM25 saturates at `k1 + 1` and normalises by length with `b`. Both are knobs with corpus-dependent values. |
+| Define "near real time". | Documents are searchable about a second after indexing. | Three events, not one: the translog fsync makes it durable, the refresh makes it searchable, the commit puts it on disk. The second is the one users feel. |
+| Relevance flips between runs. Why? | Probably caching or scoring differences. | IDF is computed per shard, and replicas differ in deleted-document counts. Fix with `dfs_query_then_fetch` and its round trip, or enough documents per shard, or one shard for a small index. |
+| Segment or shard? | Both are parts of the index. | A segment is a local immutable storage and compaction unit, essentially an SSTable; a shard is the distributed ownership unit and holds many segments. Conflating them is the usual tell. |
+| When do you add vectors? | When keyword search misses synonyms. | And when you have an eval harness proving it on your queries. Name the costs: filtered-ANN recall, opacity, and re-embedding the corpus when the model changes. |
 
-For the open-ended "design search" prompt, the Beat 17 skeleton is the talk track. Per `../rubric.md`, a full drill is timed to 45 minutes, narrated aloud, and written up afterward.
+The mistake that costs the most is describing retrieval as "find the matches, then score them". Nearly all the engineering in a search engine exists to avoid the second half of that sentence.
 
----
+## 18. Quick Reference
 
-## Glossary
+```text
+derived view      documents are the source of truth; the index is 20-50% of corpus, rebuildable
+posting list      sorted docIDs + payload; sorted for intersection, gap encoding, and next-GEQ
+payloads          docID · frequency · positions (largest, phrase-only) · field · offsets
+lucene files      .doc ids+freqs · .pos positions · .pay offsets · .tim/.tip term dictionary
+term dictionary   sorted on disk, compact FST in RAM; lookup O(term length), no seek to find
+autocomplete      the same ordered FST, walked to a prefix; precompute top completions per node
+gap encoding      store differences; denser terms have smaller gaps, so they compress best
+codecs            varint · FOR · PForDelta · Elias-Fano · Roaring · SIMD-BP128
+                  ratio against decode speed; block codecs win because skipping matters more
+size              4 bytes raw -> 1-2 bytes per posting; the point is fitting in page cache
+                  page cache ~100ns against cold SSD ~100µs
+skips             multi-level, per block; next-GEQ(d) decodes one 128-doc block
+                  skips help AND, not OR
+analyzer          per field; lowercase, punctuation, stop words, stemming, synonyms
+                  changing it invalidates every existing posting, so it forces a reindex
+segments          immutable mini-indexes; a segment is an SSTable, a merge is compaction
+                  tiered = low write amp, more segments · levelled = the reverse
+force-merge       read-only indexes only; makes segments too big to ever merge again,
+                  so their deleted docs are never reclaimed
+deletes           live-docs bitmap masks immediately; a merge reclaims and un-skews stats
+lifecycle         translog fsync = DURABLE · refresh ~1s = SEARCHABLE · commit = ON DISK
+                  "near real time" is the refresh interval, not the commit
+BM25              IDF · saturating TF (k1=1.2) · length norm (b=0.75)
+                  TF at f=1,2,5,20,inf -> 1.00, 1.38, 1.77, 2.08, 2.20
+                  length factor 0.625 at half avg, 1.75 at twice avg
+                  IDF: n=200k of 100M -> 6.21 · the at n=90M -> 0.11 · ~59x
+query path        analyse -> term lookup -> filters as bitsets -> BMW over BM25 -> top-k -> fetch
+intersection      drive off the shortest list, advance the rest with next-GEQ
+pruning           per-term and per-block score bounds; skip anything below threshold θ
+                  θ rises as the heap fills, so the query speeds up; exact top-k
+                  conflicts with exact total hit counts
+phrases           doc intersection, then positional: pos(t2) = pos(t1) + 1; slop relaxes it
+                  positions are per-field; shingles turn hot phrases into one term
+filters           membership, not relevance: cached per-segment Roaring bitsets, never scored
+                  cache tenant/status/language; never per-user or unique
+doc-values        the forward column (doc -> value) for sort, facets, range filters
+hybrid            BM25 or SPLADE (sparse, reuses this index) + HNSW (dense)
+                  fuse with RRF, 1/(60+rank), because the scales do not compare
+                  cross-encoder reranks the top ~100; +10-25% accuracy, shortlist only
+HNSW              M = memory/recall · efConstruction = build · efSearch = query recall dial
+filtered ANN      pre-filter disconnects the graph · post-filter returns < k · native is the fix
+sharding          by document (standard, query fans out) not by term (write fanout, hot terms)
+                  target tens of GB per shard; request k + margin per shard
+shard-local IDF   N and n(qi) are per shard, so scores do not compare and replicas reorder
+                  dfs_query_then_fetch buys global stats for one round trip
+freshness         four budgets, not one: add · update · delete · revoke
+                  revoke and delete should be tighter than add
+rebuild           background build -> validate -> alias flip -> retire; the escape hatch for
+                  analyzer changes, schema changes, corruption, embedding-model upgrades
+dual writes       the handoff that loses documents; replace with outbox or CDC and an offset
+```
 
-| Term | Definition |
-|---|---|
-| **Analyzer** | The per-field pipeline turning text into normalized terms (tokenize, lowercase, stem, synonyms). Changing it forces a reindex. |
-| **Posting** | One entry in a posting list: a docID plus payload (frequency, positions, field, offsets). |
-| **Posting list** | The sorted list of postings for a term — the unit of retrieval. |
-| **Term dictionary** | The sorted map from term to its posting-list location. |
-| **Term index** | The compact in-RAM structure (often an FST) that locates a term within the on-disk term dictionary. |
-| **FST** | Finite State Transducer; a minimized automaton mapping term → output, sharing prefixes and suffixes. Backs the term index and autocomplete. |
-| **Segment** | A self-contained, immutable mini-index; the local storage and compaction unit (≈ an SSTable). |
-| **Shard** | A partition of the index owned by a machine/replica set; the distributed ownership unit. Holds many segments. |
-| **Merge / Compaction** | Background folding of small segments into larger ones to bound query fanout; pays write amplification. |
-| **Live-docs bitmap** | A per-segment bitset of which docs are still live; how deletes are masked until a merge reclaims them. |
-| **Gap (delta) encoding** | Storing differences between sorted docIDs instead of the values, so numbers are small and compressible. |
-| **FOR / PForDelta** | Block codecs that bit-pack the small gaps at a fixed width (with exceptions for outliers). |
-| **Elias-Fano** | A succinct codec for monotone sequences with native next-GEQ support. |
-| **Roaring bitmap** | A compressed bitmap (array/bitmap/run containers) with fast AND/OR; used for cached filters and live-docs. |
-| **Skip list / skip pointer** | Multi-level shortcuts stored with a posting list so a reader can jump rather than scan. |
-| **next-GEQ** | "Advance to the first doc ≥ d" — the skip primitive behind intersection and pruning. |
-| **BM25** | The default lexical ranking function: IDF × saturating TF (k1) with length normalization (b). |
-| **IDF** | Inverse document frequency; rewards rare terms. Depends on corpus-wide N and document-frequency — the quantity that breaks under sharding. |
-| **Doc-values** | A columnar forward store (doc → value) for sorting, aggregations/facets, and range filters; complements the inverted index. |
-| **WAND / Block-Max WAND / MaxScore** | Dynamic-pruning algorithms that skip candidates/blocks that cannot reach the top-k threshold, using score upper bounds. Exact top-k. |
-| **Translog** | A write-ahead log of operations not yet committed to a segment; makes a write durable (replayable) before it is searchable. |
-| **Refresh** | Publishing a new in-memory segment so recent docs become searchable; does not fsync. |
-| **Flush / commit** | A Lucene commit: fsync segments to disk and truncate the translog. |
-| **dfs_query_then_fetch** | A search mode that pre-gathers global term statistics so scores compare across shards, at the cost of one extra round trip. |
-| **Scatter-gather** | Coordinator fans a query to one replica per shard, gathers local top-k, merges a global top-k. |
-| **Shingle / n-gram** | Indexing word or character n-grams (e.g., the bigram "redis failover") so phrases or substrings become single-term lookups. |
-| **Positions** | Per-occurrence token offsets in the posting list; required for phrase/proximity queries; often the largest part of the index. |
-| **HNSW / ANN** | Approximate nearest-neighbor search over embedding vectors via a navigable small-world graph (params M, efConstruction, efSearch). |
-| **SPLADE (learned sparse)** | A model that predicts term weights and expansions which still drop into an inverted index. |
-| **RRF** | Reciprocal Rank Fusion; merges ranked lists by Σ 1/(k+rank), sidestepping incompatible score scales. |
-| **Cross-encoder reranker** | A model that jointly scores (query, document) pairs for precision; run only on the retrieved shortlist. |
+## 19. Related Notes
 
----
-
-## References
-
-Core text and concepts:
-
-- Manning, Raghavan, Schütze — [*Introduction to Information Retrieval*](https://nlp.stanford.edu/IR-book/) (postings, [skip pointers](https://nlp.stanford.edu/IR-book/html/htmledition/faster-postings-list-intersection-via-skip-pointers-1.html), compression, scoring).
-- [Okapi BM25](https://en.wikipedia.org/wiki/Okapi_BM25); Robertson & Zaragoza, *The Probabilistic Relevance Framework: BM25 and Beyond*.
-
-Posting-list layout, compression, term dictionary, and merges:
-
-- Pibiri & Venturini — [*Techniques for Inverted Index Compression*](https://arxiv.org/pdf/1908.10598) (survey: varint, FOR, PForDelta, Elias-Fano, SIMD).
-- [Bitmap vs inverted-list compression (SIGMOD'17)](https://www.cs.purdue.edu/homes/csjgwang/pubs/SIGMOD17-Bitmap.pdf); [Roaring Bitmaps](https://roaringbitmap.org).
-- McCandless — [*Using Finite State Transducers in Lucene*](https://blog.mikemccandless.com/2010/12/using-finite-state-transducers-in.html), [*Visualizing Lucene's segment merges*](https://blog.mikemccandless.com/2011/02/visualizing-lucenes-segment-merges.html); Gallant — [*Index 1.6B Keys with Automata and Rust*](https://burntsushi.net/transducers/).
-
-Query execution and dynamic pruning:
-
-- [*From MAXSCORE to Block-Max WAND* (how Lucene sped up query evaluation)](https://www.researchgate.net/publication/340573292_From_MAXSCORE_to_Block-Max_Wand_The_Story_of_How_Lucene_Significantly_Improved_Query_Evaluation_Performance); Mallia et al. — [*Faster Block-Max WAND*](https://www.antoniomallia.it/uploads/ECIR19a.pdf). Originals: Broder et al. 2003 (WAND); Ding & Suel 2011 (Block-Max WAND).
-
-Indexing lifecycle, distributed scoring, real-time:
-
-- Elastic — [*Translog settings*](https://www.elastic.co/docs/reference/elasticsearch/index-settings/translog); [*Query-Then-Fetch vs DFS-Query-Then-Fetch*](https://www.elastic.co/blog/understanding-query-then-fetch-vs-dfs-query-then-fetch); [*Getting consistent scoring*](https://www.elastic.co/docs/solutions/search/full-text/search-relevance/consistent-scoring).
-- Busch et al. — [*Earlybird: Real-Time Search at Twitter*](https://notes.stephenholiday.com/Earlybird.pdf).
-
-Vector & hybrid retrieval:
-
-- [HNSW parameters (Milvus/Zilliz)](https://zilliz.com/ai-faq/what-are-the-key-configuration-parameters-for-an-hnsw-index-such-as-m-and-efconstructionefsearch-and-how-does-each-influence-the-tradeoff-between-index-size-build-time-query-speed-and-recall); [Pinecone — HNSW](https://www.pinecone.io/learn/series/faiss/hnsw/); [*The Achilles Heel of Vector Search: Filters*](https://yudhiesh.github.io/2025/05/09/the-achilles-heel-of-vector-search-filters/).
-- [SPLADE vs BM25 (Zilliz)](https://zilliz.com/learn/comparing-splade-sparse-vectors-with-bm25); [Weaviate — Hybrid Search Explained](https://weaviate.io/blog/hybrid-search-explained) (RRF); [Pinecone — Rerankers & Two-Stage Retrieval](https://www.pinecone.io/learn/series/rag/rerankers/).
-
-Related notes in this repo: `database-storage-engines.md` (LSM/SSTables ≈ segments/merges, WAL ≈ translog), `partitioning-and-sharding.md` (scatter-gather, hot shards, salting), `index-design.md` (B-tree vs specialized indexes).
-
-> This note now spans Tiers 1–3: production-depth mechanics, modern hybrid retrieval, interview drills, a glossary, and five custom diagrams (compression layout, skip-pointer intersection, Block-Max WAND, indexing lifecycle, hybrid retrieval). Natural next extensions: timed 45-minute drill write-ups per the `../rubric.md` drill standard, and per-language analyzer deep dives.
+- [Data Structures for Scale](00-overview.md): where the inverted index sits among the other specialised structures.
+- [LSM Trees](../04-storage/03-lsm-trees.md): segments are SSTables and merges are compaction, including the tiered-against-levelled choice in section 6.
+- [Database Storage Engines](../04-storage/02-database-storage-engines.md): the write-ahead log behind section 7's translog, and the page-cache-against-disk numbers in section 4.
+- [Partitioning and Sharding](../05-scaling-data/02-partitioning-and-sharding.md): the scatter-gather, hot-shard and salting mechanics section 13 applies to search.
+- [Bloom Filters](01-bloom-filters.md): the same move of trading exactness for a structure that fits in memory, and the Roaring bitmaps section 11 caches filters with.

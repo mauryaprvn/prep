@@ -20,7 +20,7 @@
   </defs>
 
   <rect class="bg" width="1120" height="540"/>
-  <text class="label" x="48" y="50">The indexing lifecycle — searchable &#8800; durable</text>
+  <text class="label" x="48" y="50">The indexing lifecycle: buffer, translog, refresh, commit</text>
 
   <!-- stages -->
   <g text-anchor="middle">
@@ -55,5 +55,5 @@
 
   <text class="small" x="48" y="420">The translog makes a write recoverable (replayed on crash) <tspan font-weight="700">before</tspan> a refresh makes it searchable; commit fsyncs segments later.</text>
   <text class="small" x="48" y="446">Knobs: <tspan font-weight="700">refresh_interval</tspan> trades freshness for indexing throughput; <tspan font-weight="700">translog.durability=async</tspan> trades safety for write latency.</text>
-  <text class="small" x="48" y="472">The "near" in near-real-time is the refresh interval — not the commit.</text>
+  <text class="small" x="48" y="472">A document is searchable one refresh interval after indexing, not at the commit.</text>
 </svg>

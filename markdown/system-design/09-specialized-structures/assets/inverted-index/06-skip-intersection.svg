@@ -22,7 +22,7 @@
   </defs>
 
   <rect class="bg" width="1120" height="520"/>
-  <text class="label" x="48" y="50">Skip-pointer intersection — drive off the rarest term</text>
+  <text class="label" x="48" y="50">Intersecting two posting lists with next-GEQ jumps</text>
 
   <!-- short list -->
   <text class="gut" x="48" y="132">failover (3 postings)</text>

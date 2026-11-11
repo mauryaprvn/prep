@@ -18,7 +18,7 @@
   </defs>
 
   <rect class="bg" width="1120" height="560"/>
-  <text class="label" x="52" y="58">Shard is distribution. Segment is local storage.</text>
+  <text class="label" x="52" y="58">Segments inside shards</text>
 
   <rect class="shard" x="70" y="110" width="430" height="320"/>
   <text class="label" x="100" y="150">Shard 0 primary</text>
