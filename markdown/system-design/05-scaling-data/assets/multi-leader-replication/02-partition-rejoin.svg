@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 478" width="1200" height="478"
+     font-family="ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
+  <defs>
+    <marker id="o1" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L7,3 z" fill="#c2410c"/>
+    </marker>
+    <style>
+      .title { fill:#101828; font-size:20px; font-weight:700; }
+      .lane  { fill:#101828; font-size:15px; font-weight:700; }
+      .phase { fill:#667085; font-size:15px; font-weight:600; letter-spacing:0.4px; }
+      .body  { fill:#475467; font-size:14px; }
+      .gloss { fill:#667085; font-size:14px; }
+      .mono  { fill:#1d4ed8; font-size:14px; font-weight:700; font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .warn  { fill:#9a3412; font-size:15px; font-weight:600; }
+      .warnb { fill:#9a3412; font-size:14px; }
+      .good  { fill:#15803d; font-size:15px; font-weight:600; }
+      .neut  { fill:#344054; font-size:15px; }
+    </style>
+  </defs>
+  <rect width="1200" height="478" rx="14" fill="#ffffff"/>
+  <text x="32" y="40" class="title">Both sides keep writing through a partition, and pay for it at the reconnect</text>
+
+  <rect x="372" y="70" width="428" height="268" rx="10" fill="#fff7ed" stroke="#fdba74" stroke-dasharray="6 4"/>
+  <text x="586" y="94" text-anchor="middle" class="phase">LINK DOWN, 40 MINUTES</text>
+  <text x="200" y="94" text-anchor="middle" class="phase">BEFORE</text>
+  <text x="975" y="94" text-anchor="middle" class="phase">RECONNECT</text>
+
+  <text x="32" y="150" class="lane">Sydney</text>
+  <line x1="120" y1="144" x2="1160" y2="144" stroke="#d0d5dd" stroke-width="2"/>
+  <circle cx="200" cy="144" r="8" fill="#2563eb"/>
+  <circle cx="300" cy="144" r="8" fill="#2563eb"/>
+  <circle cx="450" cy="144" r="8" fill="#c2410c"/>
+  <circle cx="560" cy="144" r="8" fill="#c2410c"/>
+  <circle cx="670" cy="144" r="8" fill="#c2410c"/>
+  <text x="586" y="124" text-anchor="middle" class="warn">1,200 writes accepted, all answered normally</text>
+
+  <text x="32" y="300" class="lane">Frankfurt</text>
+  <line x1="120" y1="294" x2="1160" y2="294" stroke="#d0d5dd" stroke-width="2"/>
+  <circle cx="200" cy="294" r="8" fill="#2563eb"/>
+  <circle cx="300" cy="294" r="8" fill="#2563eb"/>
+  <circle cx="430" cy="294" r="8" fill="#c2410c"/>
+  <circle cx="520" cy="294" r="8" fill="#c2410c"/>
+  <circle cx="610" cy="294" r="8" fill="#c2410c"/>
+  <circle cx="700" cy="294" r="8" fill="#c2410c"/>
+  <text x="586" y="322" text-anchor="middle" class="warn">3,400 writes accepted, all answered normally</text>
+
+  <line x1="250" y1="158" x2="250" y2="280" stroke="#98a2b3" stroke-width="2" stroke-dasharray="4 4"/>
+  <text x="262" y="224" class="gloss">streaming</text>
+
+  <line x1="564" y1="200" x2="608" y2="244" stroke="#c2410c" stroke-width="3.5" stroke-linecap="round"/>
+  <line x1="608" y1="200" x2="564" y2="244" stroke="#c2410c" stroke-width="3.5" stroke-linecap="round"/>
+  <text x="586" y="272" text-anchor="middle" class="warnb">link down</text>
+
+  <line x1="880" y1="158" x2="940" y2="278" stroke="#c2410c" stroke-width="2.5" marker-end="url(#o1)"/>
+  <line x1="1000" y1="278" x2="1060" y2="158" stroke="#c2410c" stroke-width="2.5" marker-end="url(#o1)"/>
+  <text x="868" y="224" text-anchor="end" class="warnb">1,200</text>
+  <text x="1072" y="224" class="warnb">3,400</text>
+
+  <text x="975" y="120" text-anchor="middle" class="mono">exchange by vector</text>
+  <text x="975" y="348" text-anchor="middle" class="gloss">no negotiation, no gap</text>
+
+  <rect x="32" y="366" width="368" height="86" rx="10" fill="#f9fafb" stroke="#e4e7ec"/>
+  <text x="56" y="396" class="neut">Conflicts come from overlap,</text>
+  <text x="56" y="418" class="body">not volume. Disjoint records</text>
+  <text x="56" y="438" class="body">reconcile with zero conflicts.</text>
+
+  <rect x="416" y="366" width="368" height="86" rx="10" fill="#fff7ed" stroke="#fdba74"/>
+  <text x="440" y="396" class="warn">4,600 changes land at once,</text>
+  <text x="440" y="418" class="warnb">on top of live traffic, each</text>
+  <text x="440" y="438" class="warnb">conflict costing more than a write.</text>
+
+  <rect x="800" y="366" width="368" height="86" rx="10" fill="#f9fafb" stroke="#e4e7ec"/>
+  <text x="824" y="396" class="neut">Nothing alerted during the 40</text>
+  <text x="824" y="418" class="body">minutes. Only a per-origin</text>
+  <text x="824" y="438" class="body">counter stops advancing.</text>
+</svg>
