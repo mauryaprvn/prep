@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Head First Style Samples</title>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Kalam:wght@400;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* One spread, four looks. Same content and layout; only the palette and paper change. */
+:root{--mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace;--hand:'Caveat','Bradley Hand',cursive;--kalam:'Kalam','Chalkboard SE',cursive;--serif:'Source Serif 4',Georgia,serif}
+*{box-sizing:border-box}
+body{margin:0;background:#dcdad4;font:16.5px/1.6 var(--serif)}
+code,pre{font-family:var(--mono);font-variant-ligatures:none}
+.switch{position:sticky;top:0;z-index:9;display:flex;gap:8px;flex-wrap:wrap;justify-content:center;padding:10px 16px;background:#22252b}
+.switch button{font:700 19px var(--hand);padding:2px 16px;border-radius:999px;border:1.5px solid #666b75;background:transparent;color:#e7e3d8;cursor:pointer}
+.switch button[aria-pressed=true]{background:#e7e3d8;color:#22252b}
+
+/* ── palettes ─────────────────────────────── */
+.spread{--paper:#fbfaf6;--dot:rgba(35,48,63,.11);--ink:#23303f;--soft:#6b7380;--acc:#4f7a63;--acc-t:#e6efe8;--warm:#c8654a;--warm-t:#f8e9e3;--hl:rgba(122,170,140,.35);--code:#f3f1ea;--add:#e3f0e6;--add-i:#2f6b45;--del:#f7e4df;--del-i:#a8432c;--card:#fff}
+.spread[data-look=b]{--paper:#fcfbf8;--dot:rgba(27,43,72,.10);--ink:#1b2b48;--soft:#68748a;--acc:#2f5d9e;--acc-t:#e7eef8;--warm:#d18a5a;--warm-t:#fbeee4;--hl:rgba(232,168,124,.38);--code:#f2f2ee;--add:#e4efe6;--add-i:#2e6b47;--del:#f8e6df;--del-i:#a2482d}
+.spread[data-look=c]{--paper:#fdfcfb;--dot:rgba(43,43,43,.09);--ink:#2b2a2e;--soft:#75717c;--acc:#7a4f8f;--acc-t:#f1eaf5;--warm:#b5677a;--warm-t:#f7e9ec;--hl:rgba(176,140,200,.33);--code:#f4f2f5;--add:#e6f0e8;--add-i:#33704a;--del:#f6e5e8;--del-i:#9c3f55}
+.spread[data-look=d]{--paper:#262b31;--dot:rgba(255,255,255,.06);--ink:#ece8de;--soft:#a3a9b2;--acc:#8fd1b4;--acc-t:#2f3a3a;--warm:#f2a98a;--warm-t:#3a3130;--hl:rgba(143,209,180,.25);--code:#1f2328;--add:#203329;--add-i:#9be0b8;--del:#3a2526;--del-i:#f5a8a0;--card:#2c3238}
+.spread[hidden]{display:none!important}
+
+/* ── the spread: a 12-column page that uses its width ── */
+.spread{max-width:1180px;margin:26px auto;padding:40px 48px 44px;color:var(--ink);border-radius:4px;
+  background:radial-gradient(var(--dot) 1.1px,transparent 1.3px) 0 0/22px 22px,var(--paper);
+  box-shadow:0 1px 0 rgba(0,0,0,.05),0 18px 40px -22px rgba(30,30,40,.45);
+  display:grid;grid-template-columns:repeat(12,minmax(0,1fr));column-gap:28px;row-gap:18px;align-items:start}
+.c12{grid-column:1/-1}.c7{grid-column:span 7}.c5{grid-column:span 5}.c4{grid-column:span 4}.c8{grid-column:span 8}.c6{grid-column:span 6}
+
+/* type */
+.kicker{font:700 20px/1 var(--hand);color:var(--acc);letter-spacing:.02em}
+h2{font:700 46px/1 var(--hand);margin:4px 0 0;letter-spacing:-.005em}
+h2 code{font:600 .62em var(--mono);color:var(--acc);background:var(--acc-t);padding:2px 8px;border-radius:6px;vertical-align:.12em}
+.swash{display:block;width:300px;height:12px;margin-top:2px;color:var(--warm)}
+h3{font:700 30px/1.1 var(--hand);margin:0 0 6px}
+p{margin:0 0 10px}
+p code,li code,dd code,.note code{font-size:.84em;background:var(--code);padding:1px 5px;border-radius:4px}
+.hl{background:linear-gradient(transparent 55%,var(--hl) 55%,var(--hl) 92%,transparent 92%);padding:0 2px}
+.hand{font-family:var(--hand)}
+
+/* ticket: an index card pinned with tape */
+.ticket{position:relative;background:var(--card);border:1px solid color-mix(in srgb,var(--ink) 14%,transparent);padding:16px 18px 12px;transform:rotate(1.2deg);box-shadow:0 8px 18px -12px rgba(0,0,0,.35);margin-top:6px}
+.ticket::before{content:"";position:absolute;top:-10px;left:42%;width:84px;height:20px;background:color-mix(in srgb,var(--warm) 30%,transparent);transform:rotate(-3deg)}
+.ticket .src{font:600 11px var(--mono);color:var(--soft);letter-spacing:.08em}
+.ticket .msg{font:400 21px/1.25 var(--kalam);margin-top:4px}
+
+/* annotated code: notes live in their own column, arrow points at the line */
+.acode{display:grid;grid-template-columns:minmax(0,1fr) 170px;background:var(--code);border-radius:8px;padding:10px 0;font-size:13px;line-height:1.7}
+.acode code{display:block;padding:0 14px;white-space:pre-wrap;overflow-wrap:anywhere;tab-size:4}
+.acode .n{font:700 17px/1.2 var(--hand);color:var(--acc);padding:2px 12px 0 4px;align-self:center}
+.acode .n::before{content:"⟵ "}
+.acode .add{background:var(--add);color:var(--add-i)} .acode .add::before{content:"+ ";font-weight:600}
+.acode .del{background:var(--del);color:var(--del-i)} .acode .del::before{content:"− ";font-weight:600}
+.acode .ctx::before{content:"  "}
+.acode .n.r{color:var(--warm)}
+.tally{font:700 18px var(--hand);color:var(--soft);display:flex;gap:14px;margin:0 0 4px}
+.tally .a{color:var(--add-i)} .tally .d{color:var(--del-i)}
+
+/* figure */
+.fig{width:100%;height:auto;display:block}
+.fig .node{fill:var(--card);stroke:var(--ink);stroke-width:1.8}
+.fig .root{fill:var(--acc-t);stroke:var(--acc);stroke-width:2.2}
+.fig .edge{marker-end:url(#ah);fill:none;stroke:var(--ink);stroke-width:1.8;opacity:.75}
+.fig .jump{marker-end:url(#ah);fill:none;stroke:var(--warm);stroke-width:2.4}
+.fig text{font:600 17px var(--mono);fill:var(--ink)}
+.fig .h{font:700 22px var(--hand);fill:var(--soft)}
+.fig .w{font:700 21px var(--hand);fill:var(--warm)}
+.fig .rough{filter:url(#rough)}
+.figcap{font:700 19px/1.2 var(--hand);color:var(--soft);margin-top:-4px}
+
+/* small cards row */
+.card{border-radius:10px;padding:12px 16px 10px;background:var(--acc-t);font-size:15.5px;line-height:1.5}
+.card .lab{font:700 23px/1 var(--hand);color:var(--acc);margin-bottom:6px;display:flex;align-items:center;gap:8px}
+.card .lab svg{width:22px;height:22px}
+.card.warn{background:var(--warm-t)} .card.warn .lab{color:var(--warm)}
+.card.plain{background:transparent;border:1.5px dashed color-mix(in srgb,var(--ink) 25%,transparent)}
+.card dt{font:400 18px/1.3 var(--kalam);margin-bottom:2px}
+.card dd{margin:0}
+
+/* problem block */
+.problem{border-left:3px solid var(--acc);padding:2px 0 2px 16px}
+.problem .src{font:700 21px var(--hand);color:var(--acc)} .problem .src a{color:inherit}
+.problem p{font-size:15.5px}
+.ex{font:13px/1.6 var(--mono);background:var(--code);border-radius:8px;padding:8px 12px;white-space:pre-wrap;margin:6px 0 0}
+
+/* character, small and only where it carries a wrong belief */
+.say{display:flex;gap:10px;align-items:flex-end;margin-top:10px}
+.say svg{width:44px;flex:none;color:var(--ink)}
+.say .b{font:400 17px/1.3 var(--kalam);background:var(--card);border:1.5px solid color-mix(in srgb,var(--ink) 30%,transparent);border-radius:18px 18px 18px 4px;padding:8px 12px}
+.say .b small{display:block;font:700 15px var(--hand);color:var(--warm)}
+
+/* two approaches side by side, no inner scroll */
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.duo h4{font:700 22px/1 var(--hand);margin:0 0 4px;color:var(--ink)} .duo h4 span{color:var(--soft);font-size:17px;font-weight:500}
+.duo pre{margin:0;font-size:12.5px;line-height:1.6;background:var(--code);border-radius:8px;padding:10px 12px;white-space:pre-wrap;overflow-wrap:anywhere;tab-size:3}
+.duo pre b{color:var(--acc);font-weight:600}
+.strip{display:flex;align-items:center;gap:6px;font:700 22px var(--hand);color:var(--soft);margin-top:8px;flex-wrap:wrap}
+.strip i{font-style:normal;font:600 15px var(--mono);border:1.6px solid var(--ink);color:var(--ink);border-radius:50%;width:34px;height:34px;display:inline-grid;place-items:center;background:var(--card)}
+.strip .x{color:var(--acc)}
+
+@media (max-width:900px){
+  .spread{display:block;padding:26px 18px;margin:10px 0}
+  .spread>*{margin-bottom:18px}
+  .acode{grid-template-columns:1fr}.acode .n{padding:0 14px 6px}
+  .duo{grid-template-columns:1fr}
+  h2{font-size:38px}
+}
+@media print{.switch{display:none}body{background:#fff}.spread{box-shadow:none;margin:0}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <filter id="rough"><feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="2.2"/></filter>
+  <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1.5L9 5L1 8.5" fill="none" stroke="context-stroke" stroke-width="1.8" stroke-linecap="round"/></marker>
+</defs></svg>
+
+<div class="switch" role="group" aria-label="Palette">
+  <button data-l="a" aria-pressed="true">Ink &amp; sage</button>
+  <button data-l="b">Navy &amp; apricot</button>
+  <button data-l="c">Graphite &amp; plum</button>
+  <button data-l="d">Chalkboard</button>
+</div>
+
+<template id="content">
+  <!-- row 1: title + ticket -->
+  <header class="c8">
+    <div class="kicker">Build · step 3 of 3</div>
+    <h2>Let <code>Find</code> repair the path</h2>
+    <svg class="swash" viewBox="0 0 300 12" aria-hidden="true"><path d="M3 8 C 70 2, 150 11, 297 4" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+  </header>
+  <div class="c4 ticket"><div class="src">TICKET #103 · ON-CALL</div><div class="msg">"Same <code>Find(7)</code>, same long walk, a thousand times a second."</div></div>
+
+  <!-- row 2: explanation + code | figure -->
+  <div class="c7">
+    <p><code>Find</code> walks to the root anyway. Once it gets there, it knows the answer for <span class="hl">every node it passed</span>. Path compression spends the return trip pointing each of them straight at the root.</p>
+    <div class="tally"><span>Find, recursive</span><span class="a">+3</span><span class="d">−3</span></div>
+    <div class="acode">
+      <code class="ctx">func (d *DSU) Find(node int) int {</code><span></span>
+      <code class="del">    for node != d.parent[node] {</code><span></span>
+      <code class="del">        node = d.parent[node]</code><span class="n r">walks, remembers nothing</span>
+      <code class="add">    if node != d.parent[node] {</code><span></span>
+      <code class="add">        d.parent[node] = d.Find(d.parent[node])</code><span class="n">this write is the speed-up</span>
+      <code class="ctx">    }</code><span></span>
+      <code class="del">    return node</code><span></span>
+      <code class="add">    return d.parent[node]</code><span></span>
+      <code class="ctx">}</code><span></span>
+    </div>
+  </div>
+  <div class="c5">
+    <svg class="fig" viewBox="0 0 420 300" role="img" aria-label="Path halving on the chain 0 to 4. Before, each node points to the next. After one Find(0), 0 and 1 point to 2, and 2 and 3 point to root 4.">
+      <text class="h" x="0" y="26">before</text>
+      <g class="rough"><path class="edge" d="M60 64H86"/><path class="edge" d="M128 64H154"/><path class="edge" d="M196 64H222"/><path class="edge" d="M264 64H290"/></g>
+      <g class="rough"><circle class="node" cx="40" cy="64" r="19"/><circle class="node" cx="108" cy="64" r="19"/><circle class="node" cx="176" cy="64" r="19"/><circle class="node" cx="244" cy="64" r="19"/><circle class="root" cx="312" cy="64" r="19"/></g>
+      <g text-anchor="middle"><text x="40" y="70">0</text><text x="108" y="70">1</text><text x="176" y="70">2</text><text x="244" y="70">3</text><text x="312" y="70">4</text></g>
+      <text class="h" x="340" y="70">root</text>
+      <text class="h" x="0" y="140">after one Find(0)</text>
+      <g class="rough"><path class="edge" d="M128 180H154"/><path class="edge" d="M264 180H290"/><path class="jump" d="M44 200 Q 110 250, 168 201"/><path class="jump" d="M180 200 Q 246 250, 304 201"/></g>
+      <g class="rough"><circle class="node" cx="40" cy="180" r="19"/><circle class="node" cx="108" cy="180" r="19"/><circle class="node" cx="176" cy="180" r="19"/><circle class="node" cx="244" cy="180" r="19"/><circle class="root" cx="312" cy="180" r="19"/></g>
+      <g text-anchor="middle"><text x="40" y="186">0</text><text x="108" y="186">1</text><text x="176" y="186">2</text><text x="244" y="186">3</text><text x="312" y="186">4</text></g>
+      <text class="w" x="72" y="270">0 → grandparent 2</text><text class="w" x="232" y="292">2 → grandparent 4</text>
+    </svg>
+    <div class="figcap">Halving points each node at its grandparent. Call <code>Find(0)</code> again and you get <code>0 → 4</code>.</div>
+  </div>
+
+  <!-- row 3: three short cards -->
+  <div class="c4 card"><div class="lab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M9.2 9a3 3 0 1 1 4 2.8c-.8.4-1.2 1-1.2 1.8V14M12 17.5v.2"/></svg>Fair question</div>
+    <dl><dt>Can I skip pointers like this in a linked list?</dt><dd>No: <code>next = next.next</code> drops an element. DSU only cares where the path ends.</dd></dl></div>
+  <div class="c4 card warn"><div class="lab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.2"/></svg>Watch it</div>
+    <p>Compression must not touch <code>size</code> or other root data. <code>Union</code> picks the root; <code>Find</code> only shortens the way to it.</p></div>
+  <div class="c4 card plain"><div class="lab">Cost, both rules on</div>
+    <p>Amortized <code>O(α(n))</code> per operation. <code>α</code> stays below 5 for any real input.</p></div>
+
+  <!-- row 4: problem | two approaches -->
+  <div class="c4">
+    <div class="problem">
+      <div class="src"><a href="https://leetcode.com/problems/number-of-connected-components-in-an-undirected-graph/">LC 323 · Connected Components</a></div>
+      <p>You have a graph of <code>n</code> nodes. You are given an integer <code>n</code> and an array <code>edges</code> where <code>edges[i] = [a<sub>i</sub>, b<sub>i</sub>]</code> indicates that there is an edge between <code>a<sub>i</sub></code> and <code>b<sub>i</sub></code> in the graph.</p>
+      <p>Return <i>the number of connected components in the graph</i>.</p>
+      <div class="ex">Input:  n = 5, edges = [[0,1],[1,2],[3,4]]
+Output: 2</div>
+    </div>
+    <div class="say"><svg viewBox="0 0 40 70" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="20" cy="12" r="9"/><path d="M20 21v24M20 29l-11 8M20 29l11 8M20 45l-8 20M20 45l8 20M16 10h.1M24 10h.1M16 16q4 2 8 0"/></g></svg>
+      <div class="b"><small>you, thinking</small>A fresh DFS after every edge?</div></div>
+  </div>
+  <div class="c8">
+    <div class="duo">
+      <div><h4>① Count as you go <span>· live answer</span></h4>
+<pre>func countComponents(n int, edges [][]int) int {
+	dsu := NewDSU(n)
+	components := n
+	for _, edge := range edges {
+		if dsu.Union(edge[0], edge[1]) {
+			<b>components--</b>
+		}
+	}
+	return components
+}</pre></div>
+      <div><h4>② Count roots at the end <span>· final answer only</span></h4>
+<pre>func countComponents(n int, edges [][]int) int {
+	dsu := NewDSU(n)
+	for _, edge := range edges {
+		dsu.Union(edge[0], edge[1])
+	}
+	roots := make(map[int]bool)
+	for node := 0; node &lt; n; node++ {
+		<b>roots[dsu.Find(node)] = true</b>
+	}
+	return len(roots)
+}</pre></div>
+    </div>
+    <div class="strip">components: <i>5</i> <span class="x">(0,1)</span> <i>4</i> <span class="x">(1,2)</span> <i>3</i> <span class="x">(3,4)</span> <i>2</i> <span>← only a successful union counts</span></div>
+  </div>
+</template>
+
+<section class="spread" data-look="a"></section>
+<section class="spread" data-look="b" hidden></section>
+<section class="spread" data-look="c" hidden></section>
+<section class="spread" data-look="d" hidden></section>
+
+<script>
+const tpl = document.getElementById("content").innerHTML;
+document.querySelectorAll(".spread").forEach((p) => { p.innerHTML = tpl; });
+document.querySelector(".switch").addEventListener("click", (e) => {
+  const l = e.target.dataset && e.target.dataset.l; if (!l) return;
+  document.querySelectorAll(".switch button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.l === l)));
+  document.querySelectorAll(".spread").forEach((p) => { p.hidden = p.dataset.look !== l; });
+});
+</script>
+</body>
+</html>

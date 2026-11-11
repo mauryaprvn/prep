@@ -1,0 +1,1171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- generated-by: scripts/build-head-first.py from cheatsheets/head-first/src/01-storage-families.html; edit the source, not this file -->
+<!-- reference note: markdown/system-design/04-storage/01-storage-families.md -->
+<title>Storage Families</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Permanent+Marker&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* Head First chapter kit. Shared by every chapter; scripts/build-head-first.py inlines it. */
+:root{
+  --paper:#fbf8f1; --desk:#e9e4d8; --ink:#1d1d1f; --soft:#5a5650; --faint:#a39e94; --rule:#e7e1d3;
+  --blue:#2350b8; --red:#c62828; --green:#2e7d32; --hl:#ffec6e; --sticky:#fff3a3; --sticky2:#dff0ff; --sticky3:#e3f4df;
+  --hand:'Caveat','Bradley Hand','Chalkboard SE','Comic Sans MS',cursive;
+  --marker:'Permanent Marker','Chalkboard SE','Marker Felt','Comic Sans MS',cursive;
+  --serif:'Source Serif 4',Georgia,'Times New Roman',serif;
+  --mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --sk:255px 15px 225px 15px/15px 225px 15px 255px;
+  --sk2:15px 255px 15px 225px/225px 15px 255px 15px;
+}
+*{box-sizing:border-box}
+html{background:var(--desk)}
+body{margin:0;color:var(--ink);font:18px/1.6 var(--serif);background:var(--desk);-webkit-font-smoothing:antialiased}
+a{color:var(--blue)}
+code,pre,.hf-code,.pk{font-variant-ligatures:none;font-feature-settings:"liga" 0,"calt" 0;tab-size:4}
+
+/* ── pages ─────────────────────────────────────────── */
+/* A page is three background layers: a margin line, a pattern, and a paper colour.
+   Each paper style below only changes these four variables. */
+.page{--mx:66px;--mline:#efb4b4;--pcolor:var(--paper);
+  --pattern:repeating-linear-gradient(0deg,transparent 0 31px,var(--rule) 31px 32px);
+  position:relative;max-width:1040px;margin:36px auto;padding:56px 64px 64px 92px;
+  background:linear-gradient(90deg,transparent var(--mx),var(--mline) var(--mx),var(--mline) calc(var(--mx) + 2px),transparent calc(var(--mx) + 2px)),var(--pattern),var(--pcolor);
+  box-shadow:0 1px 0 #d8d1c1,0 18px 40px -18px rgba(60,45,20,.35)}
+
+/* ── paper styles: <body data-paper="…">, or <!-- paper: … --> in the chapter source ── */
+/* lined (default): ruled notebook with a red margin */
+[data-paper=grid] .page{--mline:transparent;--pcolor:#fbfcfa;--pattern:
+  linear-gradient(rgba(60,120,170,.30) 1px,transparent 1px) 0 0/120px 120px,
+  linear-gradient(90deg,rgba(60,120,170,.30) 1px,transparent 1px) 0 0/120px 120px,
+  linear-gradient(rgba(60,120,170,.14) 1px,transparent 1px) 0 0/24px 24px,
+  linear-gradient(90deg,rgba(60,120,170,.14) 1px,transparent 1px) 0 0/24px 24px}
+[data-paper=dots] .page{--mline:transparent;--pcolor:#fdfcf8;--pattern:radial-gradient(circle,#c4bdae 1.3px,transparent 1.8px) 0 0/22px 22px}
+[data-paper=legal] .page{--mline:#e07a7a;--pcolor:#fcf4c0;--pattern:repeating-linear-gradient(0deg,transparent 0 31px,#a8c4e2 31px 32px)}
+[data-paper=kraft] .page{--mline:transparent;--pcolor:#dcc8a4;--pattern:
+  repeating-linear-gradient(37deg,rgba(255,255,255,.05) 0 2px,transparent 2px 6px),
+  repeating-linear-gradient(-53deg,rgba(90,60,20,.05) 0 1px,transparent 1px 5px)}
+[data-paper=kraft] .page::after{color:#7a6646}
+[data-paper=plain] .page{--mline:transparent;--pcolor:#fffdf9;--pattern:linear-gradient(transparent,transparent)}
+
+/* paper switcher (hf.js) */
+.hf-paper{position:fixed;right:14px;bottom:14px;z-index:10;display:flex;gap:4px;align-items:center;background:#fff;border:1.6px solid var(--ink);border-radius:var(--sk2);padding:4px 6px;box-shadow:2px 3px 0 rgba(0,0,0,.15);font:17px var(--hand)}
+.hf-paper button{font:17px var(--hand);background:none;border:1.4px solid transparent;border-radius:8px;padding:0 7px;cursor:pointer;color:var(--ink)}
+.hf-paper button[aria-pressed=true]{border-color:var(--red);color:var(--red)}
+.page::after{content:attr(data-page);position:absolute;bottom:18px;right:40px;font:22px var(--hand);color:var(--faint)}
+h1,h2,h3{font-family:var(--marker);font-weight:400;line-height:1.15;margin:0}
+h1{font-size:62px;letter-spacing:.5px}
+h2{font-size:40px;margin:6px 0 16px}
+h3{font-size:27px;margin:30px 0 10px}
+p{margin:10px 0}
+ul,ol{padding-left:24px} li{margin:5px 0}
+code{font:15px var(--mono);background:#efe9da;padding:1px 5px;border-radius:4px}
+pre{font:14.5px/1.55 var(--mono);background:#fffdf7;border:1.5px solid var(--ink);border-radius:var(--sk2);padding:16px 18px;overflow-x:auto;margin:14px 0}
+table{border-collapse:collapse;width:100%;margin:14px 0;font-size:16.5px;background:#fffdf8}
+th,td{border:1.6px solid var(--ink);padding:8px 10px;vertical-align:top;text-align:left}
+th{font:20px var(--marker);font-weight:400;background:#f3eedf}
+.kicker{font:28px var(--marker);color:var(--red)}
+
+/* ── handwriting and marks ─────────────────────────── */
+.hand{font-family:var(--hand);color:var(--blue);font-size:25px;line-height:1.25}
+.hand.red{color:var(--red)} .hand.ink{color:var(--ink)} .big{font-size:32px}
+.hl{background:linear-gradient(transparent 52%,var(--hl) 52%,var(--hl) 92%,transparent 92%);padding:0 2px}
+.circ{border:2.5px solid var(--red);border-radius:50% 45% 52% 48%/55% 50% 48% 50%;padding:0 8px}
+.under{text-decoration:underline wavy var(--red) 2px;text-underline-offset:5px}
+.cross{position:relative}
+.cross::after{content:"";position:absolute;left:-4px;right:-4px;top:50%;border-top:3px solid var(--red);transform:rotate(-4deg)}
+.center{text-align:center} .small{font-size:15.5px;color:var(--soft)}
+.row{display:flex;gap:26px;flex-wrap:wrap;align-items:flex-start}
+.row>*{flex:1 1 280px;min-width:0}
+.tl{transform:rotate(-1.3deg)} .tr{transform:rotate(1.1deg)} .tl2{transform:rotate(-2.4deg)} .tr2{transform:rotate(2.2deg)}
+.fig{margin:18px 0;display:block;width:100%;height:auto;overflow:visible}
+svg text{font-family:var(--hand)}
+.rough{filter:url(#hf-rough)}
+
+/* ── grid of small cards (mini diagrams, examples) ── */
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px;margin:14px 0}
+.cards>.card{border:2px solid var(--ink);border-radius:var(--sk2);background:#fff;padding:8px 6px 0}
+.cards>.card>.hand{padding-left:10px;color:var(--ink)}
+.cards>.card:nth-child(odd){transform:rotate(-.8deg)} .cards>.card:nth-child(even){transform:rotate(.7deg)}
+
+/* ── sticky notes ──────────────────────────────────── */
+.sticky{background:var(--sticky);padding:18px 20px 16px;box-shadow:2px 6px 10px -4px rgba(0,0,0,.28);font-family:var(--hand);font-size:24px;line-height:1.25;position:relative}
+.sticky::before{content:"";position:absolute;top:-12px;left:50%;width:90px;height:24px;margin-left:-45px;background:rgba(255,255,255,.55);border:1px solid rgba(0,0,0,.06);transform:rotate(-3deg)}
+.sticky b{font-family:var(--marker);font-weight:400;font-size:21px;display:block;margin-bottom:4px}
+.sticky.blue{background:var(--sticky2)} .sticky.green{background:var(--sticky3)}
+.sticky code{font-size:14px}
+
+/* ── boxes (hf.js adds the tag) ────────────────────── */
+.hf-box{border:2.2px solid var(--ink);border-radius:var(--sk);padding:18px 22px 14px;background:#fffdf8;margin:30px 0 22px;position:relative}
+.hf-box>.tag{position:absolute;top:-22px;left:18px;background:var(--ink);color:#fff;font:21px var(--marker);padding:2px 14px 3px;border-radius:var(--sk2);display:flex;align-items:center;gap:8px;white-space:nowrap}
+.hf-box>.tag svg{width:26px;height:26px}
+.hf-box[data-kind=brain]{border-style:dashed;background:#fff}
+.hf-box[data-kind=sharpen],.hf-box[data-kind=spotbug],.hf-box[data-kind=magnets],.hf-box[data-kind=whoami],.hf-box[data-kind=bethe]{background:#fff}
+.hf-box[data-kind=sharpen]>.tag,.hf-box[data-kind=spotbug]>.tag,.hf-box[data-kind=magnets]>.tag,.hf-box[data-kind=whoami]>.tag,.hf-box[data-kind=bethe]>.tag{background:#fff;color:var(--ink);border:2.2px solid var(--ink)}
+.hf-box[data-kind=watch]{border-color:var(--red);background:#fff7f6}
+.hf-box[data-kind=watch]>.tag{background:var(--red)}
+.hf-box[data-kind=relax]{background:var(--sticky2)}
+.hf-box[data-kind=relax]>.tag{background:var(--blue)}
+.hf-box[data-kind=remember]{border-width:3px}
+.hf-box[data-kind=remember] p{font:30px/1.25 var(--hand);margin:6px 0}
+.hf-box[data-kind=solution]>.tag{background:var(--green)}
+.hf-box[data-kind=bullets] ul{list-style:none;padding-left:4px}
+.hf-box[data-kind=bullets] li{padding-left:30px;position:relative}
+.hf-box[data-kind=bullets] li::before{content:"✔";position:absolute;left:0;color:var(--green);font-weight:700}
+.hf-box dl dt{font-weight:700;margin-top:14px}
+.hf-box dl dt::before{content:"Q: ";font-family:var(--marker);font-weight:400;color:var(--red)}
+.hf-box dl dd{margin:4px 0 0}
+.hf-box dl dd::before{content:"A: ";font-family:var(--marker);color:var(--green)}
+
+/* ── characters ────────────────────────────────────── */
+.hf-say{display:flex;gap:14px;align-items:flex-start;margin:16px 0}
+.hf-say>svg{flex:0 0 74px;height:116px}
+.hf-say>.bubble{position:relative;flex:1;border:2px solid var(--ink);border-radius:var(--sk);background:#fff;padding:12px 16px;font-family:var(--hand);font-size:24px;line-height:1.25}
+.hf-say>.bubble::after{content:"";position:absolute;left:-16px;top:24px;border:8px solid transparent;border-right:14px solid var(--ink)}
+.hf-say.think>.bubble{border-style:dotted;border-radius:40px}
+.hf-say.think>.bubble::after{display:none}
+.hf-say .who{font:17px var(--marker);display:block;margin-bottom:2px;color:var(--soft)}
+.hf-say code{font-size:15px}
+.hf-say.right{flex-direction:row-reverse}
+.hf-say.right>.bubble::after{left:auto;right:-16px;border-right:8px solid transparent;border-left:14px solid var(--ink)}
+
+/* ── story strip (complaint that opens a step) ─────── */
+.hf-ticket{display:flex;flex-wrap:wrap;gap:16px;align-items:stretch;background:#fff;border:2px solid var(--ink);border-left:10px solid var(--red);border-radius:6px 14px 10px 8px;padding:12px 18px;margin:8px 0 18px;box-shadow:3px 4px 0 rgba(0,0,0,.08)}
+.hf-ticket .src{font:15px var(--mono);color:var(--soft);white-space:nowrap}
+.hf-ticket .msg{font:26px/1.2 var(--hand);flex:1 1 260px;min-width:0;overflow-wrap:break-word}
+.hf-ticket .msg small{display:block;font:15px var(--serif);color:var(--soft);margin-top:4px}
+
+/* ── you-are-here map ──────────────────────────────── */
+.hf-here{margin:0 0 10px}
+.hf-here svg{width:100%;height:auto;display:block}
+
+/* ── annotated code ────────────────────────────────── */
+.hf-code{border:1.5px solid var(--ink);border-radius:var(--sk2);background:#fffdf7;padding:14px 0;margin:16px 0;overflow-x:auto;display:grid;grid-template-columns:max-content minmax(210px,1fr);align-items:center;white-space:normal}
+.hf-code>code{font:14px/1.62 var(--mono);background:none;padding:0 18px;white-space:pre;border-radius:0}
+.hf-code>code.full{grid-column:1/-1}
+.hf-code>span{font:22px/1.05 var(--hand);color:var(--blue);padding:0 14px 0 4px}
+.hf-code>span::before{content:"⟵ "}
+.hf-code>span.red{color:var(--red)}
+
+/* ── packet lanes ──────────────────────────────────── */
+.hf-lanes .lt{font:24px var(--hand);color:var(--blue);margin:10px 0 2px}
+.hf-lanes .lane{display:flex;align-items:center;flex-wrap:wrap;gap:4px}
+.hf-lanes .ln{font:22px var(--hand);width:84px;color:var(--soft)}
+.hf-lanes .note{font:22px var(--hand);color:var(--blue);margin-left:10px}
+.hf-lanes .note.red{color:var(--red)}
+.pk{display:inline-block;min-width:46px;text-align:center;border:1.8px solid var(--ink);border-radius:6px 9px 7px 10px;margin:3px 2px;font:600 13px/28px var(--mono);background:#fff;padding:0 4px}
+.pk.lost{border-color:var(--red);border-style:dashed;color:var(--red);background:#fff2f0}
+.pk.held{border-color:var(--faint);color:var(--faint);background:#f1ede4}
+
+/* ── fireside chat ─────────────────────────────────── */
+.fire{display:grid;grid-template-columns:190px 1fr;gap:8px 18px;align-items:start}
+.fire .sp{font:19px var(--marker);text-align:right;padding-top:3px;color:var(--blue)}
+.fire .sp.b{color:var(--red)}
+
+/* ── matching, magnets, who-am-I ───────────────────── */
+.match{display:grid;grid-template-columns:1fr 60px 1fr;gap:10px 0;align-items:center}
+.match>div{border:1.6px solid var(--ink);border-radius:var(--sk2);padding:6px 10px;background:#fff;font-size:16px}
+.match>i{text-align:center;font:24px var(--hand);color:var(--faint);font-style:normal}
+.hf-magnets{display:flex;flex-wrap:wrap;gap:12px;padding:6px 0}
+.hf-magnets span{background:#fff;border:2px solid var(--ink);border-radius:4px;padding:6px 12px;font:15px var(--mono);box-shadow:3px 3px 0 var(--ink)}
+.hf-magnets span:nth-child(3n){transform:rotate(-2deg);background:var(--sticky)}
+.hf-magnets span:nth-child(3n+1){transform:rotate(1.5deg);background:var(--sticky2)}
+.hf-magnets span:nth-child(3n+2){transform:rotate(-.8deg);background:var(--sticky3)}
+
+/* ── flip cards and pager cards (recall) ───────────── */
+.flips{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px;margin:14px 0}
+details.flip{background:#fff;border:2px solid var(--ink);border-radius:var(--sk2);padding:12px 16px;box-shadow:3px 3px 0 rgba(0,0,0,.12)}
+details.flip>summary{cursor:pointer;list-style:none;font:23px/1.2 var(--hand)}
+details.flip>summary::-webkit-details-marker{display:none}
+details.flip>summary::after{content:"  ↻ flip";font:15px var(--serif);color:var(--faint)}
+details.flip[open]{background:var(--sticky3)}
+details.flip[open]>summary::after{content:""}
+details.flip>div{margin-top:8px;font-size:16px}
+details.pager{background:#20232a;color:#f4f4f4;border-radius:16px;padding:12px 16px;margin:12px 0;box-shadow:0 6px 14px -6px rgba(0,0,0,.4)}
+details.pager>summary{cursor:pointer;list-style:none;font:16px var(--serif)}
+details.pager>summary::-webkit-details-marker{display:none}
+details.pager>summary::before{content:"🔔 PAGE · ";font:600 13px var(--mono);color:#ff8a80;letter-spacing:.5px}
+details.pager>summary::after{content:"  tap for the cause";font-size:13px;color:#9aa0a6}
+details.pager[open]>summary::after{content:""}
+details.pager>div{margin-top:10px;background:#fffdf8;color:var(--ink);border-radius:10px;padding:10px 14px;font-size:16px}
+details.pager code{background:#3a3f4b;color:#fff}
+details.pager>div code{background:#efe9da;color:var(--ink)}
+
+/* ── answers ───────────────────────────────────────── */
+.answer{color:var(--green);font-family:var(--hand);font-size:24px}
+
+/* ── responsive and print ──────────────────────────── */
+@media (max-width:760px){
+  body{font-size:17px}
+  .page{--mx:22px;margin:0;padding:34px 16px 48px 34px}
+  .hf-paper{right:8px;bottom:8px;flex-wrap:wrap;max-width:calc(100% - 16px)}
+  h1{font-size:40px} h2{font-size:31px} h3{font-size:24px}
+  .hf-code{grid-template-columns:minmax(0,1fr)}
+  .hf-code>code{white-space:pre-wrap;word-break:break-word;padding-left:2.2em;text-indent:-1.6em}
+  .hf-code>span{padding:0 18px 6px}
+  table{display:block;overflow-x:auto;font-size:15px}
+  th,td{padding:6px 7px}
+  .fire{grid-template-columns:1fr}.fire .sp{text-align:left}
+  .match{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}.match>i{display:none}.match>div{font-size:14px;padding:5px 7px;min-width:0;overflow-wrap:anywhere}.match code{font-size:12px;word-break:break-all}
+  .hf-box>.tag{font-size:17px;white-space:normal}
+  .tl,.tr,.tl2,.tr2{transform:none}
+  .hf-lanes .ln{width:60px}
+}
+@media print{html,body{background:#fff}.page{box-shadow:none;margin:0 auto;break-after:page}.hf-paper{display:none}}
+/* the font shorthand resets ligatures, so this rule must come last */
+code,pre,.hf-code>code,.pk,.hf-magnets span{font-variant-ligatures:none!important;font-feature-settings:"liga" 0,"calt" 0!important}
+</style>
+</head>
+<body data-paper="grid">
+<!-- title: Storage Families -->
+<!-- source: markdown/system-design/04-storage/01-storage-families.md -->
+<!-- paper: grid -->
+
+<!-- ═══════════════ OPENER ═══════════════ -->
+<section class="page">
+  <div class="kicker">chapter 4 · part 1</div>
+  <h1>Storage Families</h1>
+  <p class="small">Foundation node <b>F3</b> in the curriculum (<code>adr.md</code>). Depends on F1, data contracts. Feeds F5 storage internals, F6 replication and partitioning, F8 caching. This chapter is about <i>choosing</i>; the sister chapters are about mechanics.</p>
+  <p class="hand big tl" style="margin:8px 0 22px">"What database would you use here?" <span style="color:var(--red)">One noun. Three decisions. Zero reasons.</span></p>
+
+  <svg class="fig" viewBox="0 0 900 320" role="img" aria-label="A product name such as Cassandra hides three separate decisions: the data model, the storage engine, and the distribution model.">
+    <g class="rough">
+      <rect x="330" y="20" width="240" height="70" rx="12" fill="#fff2f0" stroke="#c62828" stroke-width="2.4"/>
+      <g fill="#fff" stroke="#1d1d1f" stroke-width="2.2">
+        <rect x="30" y="200" width="250" height="90" rx="12"/>
+        <rect x="325" y="200" width="250" height="90" rx="12"/>
+        <rect x="620" y="200" width="250" height="90" rx="12"/>
+      </g>
+      <g stroke="#1d1d1f" stroke-width="2" fill="none">
+        <path d="M380 92 C 300 130, 200 150, 160 196" marker-end="url(#hf-ak)"/>
+        <path d="M450 92 L 450 196" marker-end="url(#hf-ak)"/>
+        <path d="M520 92 C 600 130, 700 150, 740 196" marker-end="url(#hf-ak)"/>
+      </g>
+    </g>
+    <text x="450" y="64" font-size="28" text-anchor="middle" fill="#c62828">"I'd use Cassandra."</text>
+    <g font-size="23" text-anchor="middle">
+      <text x="155" y="236">1 · data model</text><text x="450" y="236">2 · storage engine</text><text x="745" y="236">3 · distribution</text>
+    </g>
+    <g font-size="19" text-anchor="middle" fill="#2350b8">
+      <text x="155" y="268">wide-column rows</text><text x="450" y="268">LSM tree</text><text x="745" y="268">leaderless, sharded</text>
+    </g>
+    <text x="450" y="150" font-size="20" text-anchor="middle" fill="#5a5650">picked silently, all at once</text>
+  </svg>
+
+  <div class="hf-box" data-kind="remember">
+    <p>A storage family is a bundle of three independent choices: data model, storage engine, distribution. Derive each one from the access pattern. Say the product name last, as a label on the conclusion.</p>
+  </div>
+
+  <div class="hf-box" data-kind="brain">
+    <p>Try these now, from what you already know. Come back at the end and compare.</p>
+    <ol style="columns:2;column-gap:36px;font-size:16.5px">
+      <li>"SQL or NoSQL for this?" What is wrong with the question?</li>
+      <li>Why not just use Postgres for everything?</li>
+      <li>This read path is too slow. Do you switch databases?</li>
+      <li>How do you keep a search index in sync with the database?</li>
+      <li>Are wide-column and columnar the same thing?</li>
+      <li>B-Tree or LSM? What decides it?</li>
+      <li>Where do you store user-uploaded videos?</li>
+    </ol>
+  </div>
+</section>
+
+<!-- ═══════════════ THE STORY ═══════════════ -->
+<section class="page">
+  <h2>Welcome to Hoopla</h2>
+  <p>You are the first backend hire at Hoopla, a small social app. Today it is one Postgres box. Over the next months the product team will ask for short links, a news feed, post search, dashboards, video uploads and "people you may know". Each request is a ticket. Each ticket forces one storage decision, and each decision reveals the next question.</p>
+  <div class="hf-here" data-steps="Three axes, OLTP/OLAP, Landscape, Families, Engine, Distribution, Decision tree, Polyglot" data-at="0"></div>
+  <div class="row">
+    <div class="hf-say" data-who="pm" data-name="PRODUCT MANAGER">The CTO from my last job said Cassandra scales. Can we just use Cassandra for everything?</div>
+    <div class="hf-say" data-who="you" data-name="YOU">Scales for what? Which reads, which writes, how many per second, and how much data?</div>
+  </div>
+  <p>That reply is the whole chapter. A product name answers a question nobody asked yet. The access pattern asks the question.</p>
+
+  <div class="hf-box" data-kind="sharpen">
+    <p>Before you read on, pick a database for each Hoopla feature using only your gut. Keep the list. You will redo it at the end with the procedure.</p>
+    <table>
+      <tr><th>Feature</th><th>Your gut pick</th></tr>
+      <tr><td>Short links: <code>code → long URL</code>, billions of reads</td><td class="hand">______</td></tr>
+      <tr><td>Users, posts, follows, and a home timeline</td><td class="hand">______</td></tr>
+      <tr><td>Metrics, logs, and traces for the ops team</td><td class="hand">______</td></tr>
+      <tr><td>"People you may know"</td><td class="hand">______</td></tr>
+    </table>
+  </div>
+
+  <h3>Why the gut fails</h3>
+  <div class="row">
+    <div class="hf-say think" data-who="you" data-name="YOU, BEFORE THIS CHAPTER">Cassandra is a NoSQL database, so it's fast. MongoDB is also NoSQL, so it's about the same.</div>
+    <div class="sticky tl"><b>"NoSQL" is not a family</b>It is a marketing negation that lumps key-value, document, wide-column, and graph together. They share almost nothing. "I'd use a NoSQL database" is as vague as "I'd use a non-Italian restaurant."</div>
+  </div>
+  <p>The weak interview answer is a noun. The strong answer is a derivation: name the access patterns, show which property dominates, and let the family fall out. This chapter is that derivation, not a database catalog.</p>
+</section>
+
+<!-- ═══════════════ STEP 1 THREE AXES ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="Three axes, OLTP/OLAP, Landscape, Families, Engine, Distribution, Decision tree, Polyglot" data-at="1"></div>
+  <div class="hf-ticket"><div class="src">TICKET #201</div><div class="msg">"Write up which database we use for what, and why."<small>Requested by: CTO · Due: before we add a second database</small></div></div>
+  <h2>"Pick a database" is three questions in one coat</h2>
+  <div class="cards">
+    <div class="card"><div class="hand">1 · Data model</div><p>How records are <b>shaped</b> and what query surface you get: relational rows, opaque key-value blobs, nested documents, wide partitioned rows, columnar tables, graph nodes and edges, search documents, time-series points.</p><p class="small">The axis interviewers think they are asking about.</p></div>
+    <div class="card"><div class="hand">2 · Storage engine</div><p>How bytes hit disk: a <b>B-Tree</b> (update pages in place, read-optimized), an <b>LSM tree</b> (append to a log, compact later, write-optimized), an in-memory structure, or a column-store.</p><p class="small">Cross-cutting: the same data model can ride any engine.</p></div>
+    <div class="card"><div class="hand">3 · Distribution</div><p>How the system scales and survives failure: single-node, single-leader replication, multi-leader, leaderless quorum, or sharded across all of these.</p></div>
+  </div>
+  <p>The axes are <span class="hl">independent</span>. The proof is two systems that share a data model and disagree on everything else:</p>
+  <svg class="fig" viewBox="0 0 900 230" role="img" aria-label="PostgreSQL and Snowflake share the relational SQL model but use a B-Tree versus a column-store engine and single-leader versus disaggregated distribution.">
+    <g class="rough" stroke-width="2.2">
+      <rect x="30" y="30" width="390" height="170" rx="12" fill="#fff" stroke="#1d1d1f"/>
+      <rect x="480" y="30" width="390" height="170" rx="12" fill="#fff" stroke="#1d1d1f"/>
+      <rect x="50" y="78" width="350" height="34" rx="6" fill="#fff3a3" stroke="#1d1d1f"/>
+      <rect x="500" y="78" width="350" height="34" rx="6" fill="#fff3a3" stroke="#1d1d1f"/>
+    </g>
+    <g font-size="25" text-anchor="middle"><text x="225" y="64">PostgreSQL</text><text x="675" y="64">Snowflake</text></g>
+    <g font-size="20" text-anchor="middle">
+      <text x="225" y="102">model: relational (SQL)</text><text x="675" y="102">model: relational (same SQL!)</text>
+      <text x="225" y="142" fill="#2350b8">engine: B-Tree</text><text x="675" y="142" fill="#2350b8">engine: column-store</text>
+      <text x="225" y="176" fill="#2350b8">single-leader</text><text x="675" y="176" fill="#2350b8">disaggregated / sharded</text>
+    </g>
+    <text x="450" y="224" font-size="21" text-anchor="middle" fill="#c62828">same model · opposite engines · opposite workloads</text>
+  </svg>
+  <div class="row">
+    <div class="sticky tl"><b>PostgreSQL</b>relational · B-Tree · single-leader. Joins and ACID, scale up first.</div>
+    <div class="sticky blue tr"><b>Snowflake</b>relational · column-store · disaggregated/sharded. Analytical scans over object storage.</div>
+    <div class="sticky green tl2"><b>MySQL, twice</b>InnoDB (a B-Tree engine) <i>and</i> MyRocks (an LSM engine) under byte-identical SQL. The model did not change; the write/read trade-off did.</div>
+  </div>
+  <div class="hf-say" data-who="interviewer" data-name="INTERVIEWER">So, what database?</div>
+  <div class="hf-say right" data-who="you" data-name="YOU, THE STAFF MOVE">"The model is X because the access pattern is Y. The engine leans B-Tree or LSM because the read/write ratio is Z. Distribution is single-leader or sharded because the scale is N." Three sentences, three axes.</div>
+</section>
+
+<!-- ═══════════════ STEP 2 OLTP / OLAP ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="Three axes, OLTP/OLAP, Landscape, Families, Engine, Distribution, Decision tree, Polyglot" data-at="2"></div>
+  <div class="hf-ticket"><div class="src">TICKET #214</div><div class="msg">"The revenue-by-region report makes the app slow every Monday at 9."<small>Reported by: on-call · Query: <code>SUM(amount)</code> over 40 M orders, on the primary</small></div></div>
+  <h2>The first fork: OLTP or OLAP?</h2>
+  <p>One question splits the whole landscape in half before any family is chosen. Get it wrong and every later decision is wrong.</p>
+  <div class="hf-box" data-kind="fireside" data-title="Fireside Chat: OLTP and OLAP">
+    <div class="fire">
+      <div class="sp">OLTP</div><div>Online transaction processing. I run many small concurrent operations. Each one touches <b>one row or a few</b>, but <b>all of that row's columns</b>. "Show me order 8412." "Decrement this inventory." I live in milliseconds, and p99 is my number.</div>
+      <div class="sp b">OLAP</div><div>Online analytical processing. I run few large queries. Each touches <b>millions of rows</b> but only <b>a handful of columns</b>. "Total revenue by region, last quarter." Throughput matters. Ten seconds is fine.</div>
+      <div class="sp">OLTP</div><div>Then why are you running on my primary every Monday?</div>
+      <div class="sp b">OLAP</div><div>Because someone forgot that a query pays for the bytes it drags off disk, and my layout is not yours.</div>
+    </div>
+  </div>
+  <svg class="fig" viewBox="0 0 900 300" role="img" aria-label="Row store: each block holds whole rows, so SUM of amount reads every block and wastes three quarters of the bytes. Column store: each block holds one column, so SUM of amount reads one block and uses every byte.">
+    <g class="rough" stroke-width="2">
+      <g fill="#fff" stroke="#1d1d1f">
+        <rect x="30" y="60" width="380" height="40" rx="4"/><rect x="30" y="110" width="380" height="40" rx="4"/><rect x="30" y="160" width="380" height="40" rx="4"/>
+      </g>
+      <g fill="#fff3a3" stroke="none"><rect x="315" y="62" width="93" height="36"/><rect x="315" y="112" width="93" height="36"/><rect x="315" y="162" width="93" height="36"/></g>
+      <g stroke="#1d1d1f" fill="none"><path d="M125 60V100M220 60V100M315 60V100M125 110V150M220 110V150M315 110V150M125 160V200M220 160V200M315 160V200"/></g>
+      <g fill="#fff" stroke="#1d1d1f"><rect x="490" y="60" width="90" height="140" rx="4"/><rect x="590" y="60" width="90" height="140" rx="4"/><rect x="690" y="60" width="90" height="140" rx="4"/></g>
+      <rect x="790" y="60" width="90" height="140" rx="4" fill="#fff3a3" stroke="#2350b8" stroke-width="2.6"/>
+    </g>
+    <g font-size="23"><text x="30" y="40">row-store: one block = one row</text><text x="490" y="40">column-store: one block = one column</text></g>
+    <g font-size="18" text-anchor="middle">
+      <text x="78" y="86">id</text><text x="172" y="86">user</text><text x="268" y="86">region</text><text x="362" y="86">amount</text>
+      <text x="78" y="136">id</text><text x="172" y="136">user</text><text x="268" y="136">region</text><text x="362" y="136">amount</text>
+      <text x="78" y="186">id</text><text x="172" y="186">user</text><text x="268" y="186">region</text><text x="362" y="186">amount</text>
+      <text x="535" y="134">id</text><text x="635" y="134">user</text><text x="735" y="134">region</text><text x="835" y="134">amount</text>
+    </g>
+    <text x="30" y="240" font-size="21" fill="#c62828">SUM(amount): read every block, use ¼</text>
+    <text x="30" y="268" font-size="21" fill="#2350b8">one whole row: 1 block ✔</text>
+    <text x="490" y="240" font-size="21" fill="#2350b8">SUM(amount): 1 block, every byte used ✔</text>
+    <text x="490" y="268" font-size="21" fill="#c62828">one whole row: touch every column file</text>
+  </svg>
+  <p>A column holds one data type, so run-length and dictionary encoding crush it <b>5–20×</b>. The price is symmetric: fetching one whole row means touching every column file and stitching the row back together.</p>
+  <div class="hf-box" data-kind="remember" data-title="The rule">
+    <p>OLTP touches <b>few rows, all columns</b> → row-store. OLAP touches <b>few columns, all rows</b> → column-store.</p>
+  </div>
+  <div class="hf-box" data-kind="nodumb">
+    <dl>
+      <dt>Can't I have one database that does both?</dt>
+      <dd>That is HTAP (hybrid transactional/analytical processing). It works at small-to-mid scale. At large scale most shops still split the two and connect them with a change-data pipeline, because the hardware, tuning, and failure profiles diverge.</dd>
+      <dt>Where are pages, heap files, and the B-Tree vs LSM write path?</dt>
+      <dd>In <a href="../../markdown/system-design/04-storage/02-database-storage-engines.md">Database Storage Engines</a>. This chapter stays at the selection layer.</dd>
+    </dl>
+  </div>
+</section>
+
+<!-- ═══════════════ STEP 3 LANDSCAPE ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="Three axes, OLTP/OLAP, Landscape, Families, Engine, Distribution, Decision tree, Polyglot" data-at="3"></div>
+  <h2>The landscape on one page</h2>
+  <svg class="fig" viewBox="0 0 900 360" role="img" aria-label="Five general-purpose families placed by query shape and write scale: relational, document, key-value, wide-column and columnar. Four shape-specialized families sit off the map: search, graph, time-series, object storage. Cache is a layer, not on the map.">
+    <g class="rough">
+      <path d="M60 300 H 560" stroke="#1d1d1f" stroke-width="2" marker-end="url(#hf-ak)"/>
+      <path d="M60 300 V 30" stroke="#1d1d1f" stroke-width="2" marker-end="url(#hf-ak)"/>
+      <g fill="#fff" stroke="#1d1d1f" stroke-width="2">
+        <ellipse cx="170" cy="230" rx="80" ry="30"/><ellipse cx="260" cy="160" rx="80" ry="30"/>
+        <ellipse cx="150" cy="80" rx="80" ry="30"/><ellipse cx="340" cy="80" rx="90" ry="30"/>
+      </g>
+      <ellipse cx="470" cy="230" rx="80" ry="30" fill="#dff0ff" stroke="#2350b8" stroke-width="2"/>
+      <g fill="#f3eedf" stroke="#1d1d1f" stroke-width="2">
+        <rect x="640" y="40" width="220" height="44" rx="8"/><rect x="640" y="96" width="220" height="44" rx="8"/>
+        <rect x="640" y="152" width="220" height="44" rx="8"/><rect x="640" y="208" width="220" height="44" rx="8"/>
+      </g>
+      <rect x="640" y="280" width="220" height="44" rx="8" fill="#fff" stroke="#a39e94" stroke-width="2" stroke-dasharray="7 5"/>
+    </g>
+    <g font-size="21" text-anchor="middle">
+      <text x="170" y="237">relational</text><text x="260" y="167">document</text><text x="150" y="87">key-value</text><text x="340" y="87">wide-column</text>
+      <text x="470" y="237" fill="#2350b8">columnar</text>
+      <text x="750" y="68">search</text><text x="750" y="124">graph</text><text x="750" y="180">time-series</text><text x="750" y="236">object / blob</text>
+      <text x="750" y="308" fill="#5a5650">cache = a layer</text>
+    </g>
+    <text x="310" y="332" font-size="19" text-anchor="middle" fill="#5a5650">query shape: point lookup → range → full-scan aggregate</text>
+    <text x="40" y="22" font-size="19" fill="#5a5650">write rate / horizontal scale ↑</text>
+    <text x="750" y="22" font-size="19" text-anchor="middle" fill="#5a5650">picked by data SHAPE, not position</text>
+  </svg>
+  <p>Five <b>general-purpose</b> families sit on a read/write map. Four <b>shape-specialized</b> families do not belong on it: you pick Search, Graph, Time-Series, or Object storage because your <i>data has that shape</i>.</p>
+  <p>Cache is missing on purpose. It is a layer you put in front of a family. It is never a source of truth and never a destination on this map.</p>
+  <div class="hf-box" data-kind="watch">
+    <p><b>"Wide-column" ≠ "columnar."</b> Wide-column (Cassandra) is a <i>row-oriented OLTP</i> family that scales horizontally. Columnar (Snowflake, ClickHouse) is a <i>column-oriented OLAP</i> family. The words look alike and mean opposite things. Interviewers probe this exact confusion.</p>
+  </div>
+</section>
+
+<!-- ═══════════════ STEP 4 FAMILIES ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="Three axes, OLTP/OLAP, Landscape, Families, Engine, Distribution, Decision tree, Polyglot" data-at="4"></div>
+  <div class="hf-ticket"><div class="src">TICKET #229</div><div class="msg">"Each team wants a different database. Give us a one-pager per family so we can say no."<small>Requested by: platform lead</small></div></div>
+  <h2>Ten families, ten cards</h2>
+  <p>Each card shows the model, the property it optimizes, its sweet spot, its <span class="cross">weak spot</span> anti-pattern, its default engine and distribution, and real systems. Read the anti-pattern lines as carefully as the sweet spots. Knowing when <i>not</i> to pick a family is the staff signal.</p>
+
+  <h3>Relational</h3>
+  <div class="cards">
+    <div class="card"><div class="hand">model · optimizes</div><p>Rows in typed, named tables. Data is <b>normalized</b> (facts live once) and <b>joined</b> at query time. SQL: declarative, ad hoc, optimizer-planned.</p><p>Optimizes referential integrity plus <b>ACID transactions spanning multiple rows and tables</b>. The database, not your app, guarantees that money debited from one row is credited to another.</p></div>
+    <div class="card"><div class="hand">sweet spot · anti-pattern</div><p>✔ Relationships matter; query shapes are unknown or evolving (an analyst will ask something tomorrow you cannot predict today); correctness outranks raw scale; the hot dataset is up to tens of TB.</p><p style="color:var(--red)">✘ Write throughput far beyond a single leader, when access is purely single-key. You <i>can</i> shard, but you then pay join and transaction complexity you no longer use; a key-value store would be simpler.</p></div>
+    <div class="card"><div class="hand">engine · distribution · systems</div><p>B-Tree by default (InnoDB, PostgreSQL heap + B-Tree indexes). Single-leader; scale <i>up</i> first, then read replicas, then manual sharding (Vitess, Citus).</p><p><b>NewSQL</b> (Spanner, CockroachDB, TiDB, YugabyteDB) keeps SQL and ACID but uses consensus-replicated shards to scale writes out.</p><p class="small">PostgreSQL, MySQL, SQL Server, Oracle; NewSQL: Spanner, CockroachDB, TiDB.</p></div>
+  </div>
+  <div class="hf-say" data-who="you" data-name="YOU">Relational is the <b>default</b>. A well-tuned PostgreSQL with read replicas serves most companies forever. The burden of proof is on leaving it: name the specific scale or shape that breaks it first.</div>
+
+  <h3>Key-Value</h3>
+  <div class="cards">
+    <div class="card"><div class="hand">model · optimizes</div><p>An opaque value addressed by exactly one key. The whole API is <code>get</code>, <code>put</code>, <code>delete</code>.</p><p>O(1) access by key with <b>predictable latency at any scale</b>. No cross-key operations, so the data partitions trivially.</p></div>
+    <div class="card"><div class="hand">sweet spot · anti-pattern</div><p>✔ Access is <i>always</i> by a known key: sessions, preference blobs, feature flags, carts, idempotency keys, high-throughput lookups.</p><p style="color:var(--red)">✘ Any query that is not "by this exact key". No joins, no ad hoc filters, no range scans (unless it is an <i>ordered</i> KV store). Bolt on secondary indexes and you have reinvented a worse database.</p></div>
+    <div class="card"><div class="hand">engine · distribution · systems</div><p>Hash, LSM, or B-Tree underneath; in-memory (Redis) or durable on disk (DynamoDB, RocksDB). Consistent hashing, leaderless or sharded. It scales out almost linearly <i>because</i> it refuses joins.</p><p class="small">DynamoDB, Redis (as a durable store), Riak, Aerospike, FoundationDB, etcd (small, consistent).</p></div>
+  </div>
+  <div class="sticky blue tl"><b>Two KVs, opposite contracts</b>In-memory KV is a cache. Durable KV (DynamoDB) is a system of record. They feel similar and have opposite durability contracts. A KV store scales precisely because it will not do the expensive things.</div>
+</section>
+
+<section class="page">
+  <h3 style="margin-top:0">Document</h3>
+  <div class="cards">
+    <div class="card"><div class="hand">model · optimizes</div><p>Self-describing nested records (JSON / BSON trees) keyed by an id. Flexible schema: two documents in one collection can differ in shape.</p><p>Optimizes <b>aggregate locality</b>: the whole object is stored, read, and written as one unit. "A user with addresses and settings" is one read, no joins.</p></div>
+    <div class="card"><div class="hand">sweet spot · anti-pattern</div><p>✔ Data that is naturally a tree and accessed <i>whole</i>: user profiles, catalog entries, CMS pages, event payloads. Schema that varies per record or evolves fast.</p><p style="color:var(--red)">✘ Heavily relational data with many cross-document queries. You embed and duplicate (update anomalies) or join in app code (N+1). Many-to-many and cross-document analytics are weak.</p></div>
+    <div class="card"><div class="hand">engine · distribution · systems</div><p>B-Tree or LSM with secondary indexes; sharded by document key.</p><p class="small">MongoDB, Couchbase, Amazon DocumentDB, Firestore.</p></div>
+  </div>
+  <div class="hf-box" data-kind="fireside" data-title="Fireside Chat: embed or normalize?">
+    <div class="fire">
+      <div class="sp">Document</div><div>If entity A is <i>always</i> read with its children, embed them in one document. One read.</div>
+      <div class="sp b">Relational</div><div>And if A's children are queried on their own, or shared across parents, normalize them into their own table or collection.</div>
+      <div class="sp">Document</div><div>I only <i>nudge</i> you toward embedding. The trade-off does not go away.</div>
+    </div>
+  </div>
+  <p class="small">More in <a href="../../markdown/system-design/03-data-modeling/02-normalization-and-denormalization.md">Normalization and Denormalization</a>.</p>
+
+  <h3>Wide-Column</h3>
+  <div class="cards">
+    <div class="card"><div class="hand">model · optimizes</div><p>Rows grouped under a <b>partition key</b>; inside a partition, rows are sorted by <b>clustering columns</b>; columns are sparse. A table is designed <i>per query</i>, not per entity.</p><p>Queries that match the partition key (and optionally a clustering range) are fast <b>at any scale</b>; it grows linearly by adding nodes.</p></div>
+    <div class="card"><div class="hand">sweet spot · anti-pattern</div><p>✔ Very high sustained write throughput; time-ordered or grouped data within a partition (a user's activity feed, a device's readings); query patterns <i>known up front</i>; petabyte-scale linear growth.</p><p style="color:var(--red)">✘ Ad hoc queries, joins, and any access the partition key did not anticipate: those are full-cluster scans. Changing the query pattern later means <i>rewriting the data</i>.</p></div>
+    <div class="card"><div class="hand">engine · distribution · systems</div><p><b>LSM</b> (write-optimized, see <a href="../../markdown/system-design/04-storage/03-lsm-trees.md">LSM Trees</a>). Partition key → consistent hashing → leaderless (Cassandra, ScyllaDB) or range-sharded (Bigtable, HBase).</p><p class="small">Cassandra, ScyllaDB, Bigtable, HBase. DynamoDB single-table design is wide-column thinking in disguise.</p></div>
+  </div>
+</section>
+
+<section class="page">
+  <h3 style="margin-top:0">Query-first modeling: you write the table FOR the query</h3>
+<pre class="hf-code">
+Query: "latest 20 messages in a chat room, newest first"
+
+CREATE TABLE messages_by_room (
+  room_id    uuid,        -- partition key  → which node //✎ the entire design
+  sent_at    timestamp,   -- clustering key → sorted on disk, DESC //✎ newest first, no sort at read
+  msg_id     uuid,
+  body       text,
+  PRIMARY KEY (room_id, sent_at)
+) WITH CLUSTERING ORDER BY (sent_at DESC);
+
+Need messages BY USER too?  There is no join. You create a //✗ write every message twice
+second table, messages_by_user, and write every message twice.
+</pre>
+  <div class="hf-box" data-kind="watch">
+    <p>The <b>partition key choice is the entire design</b>. It decides hot partitions, what is queryable, and what is a full scan. It is the key-design problem from <a href="../../markdown/system-design/03-data-modeling/03-index-design.md">Index Design</a>, and getting it wrong is the most common wide-column failure.</p>
+  </div>
+
+  <div class="hf-box" data-kind="sharpen" data-title="Design the table">
+    <p>Hoopla wants "a user's last 50 likes, newest first" on Cassandra. Fill in the key, then say what happens when product asks for "all likes on post P".</p>
+    <pre>PRIMARY KEY ( ________ , ________ )
+CLUSTERING ORDER BY ( ________ )
+"all likes on post P" → ______________________</pre>
+  </div>
+
+  <h3>Columnar / Analytical (OLAP)</h3>
+  <div class="cards">
+    <div class="card"><div class="hand">model · optimizes</div><p>Relational tables and SQL, stored <b>column by column</b>.</p><p>Scans a few columns across billions of rows cheaply: aggressive compression and vectorized, batch-at-a-time execution.</p></div>
+    <div class="card"><div class="hand">sweet spot · anti-pattern</div><p>✔ Aggregations, BI dashboards, ad hoc analytics, warehousing, large-scale reporting.</p><p style="color:var(--red)">✘ Point reads or updates of single rows (every column file is touched) and high-frequency small writes. Never your system of record.</p></div>
+    <div class="card"><div class="hand">engine · distribution · systems</div><p>Column-store, append-mostly. Modern warehouses <i>disaggregate</i> compute from storage: columnar files on object storage, compute spun up on demand.</p><p class="small">Snowflake, BigQuery, Redshift, ClickHouse (also low-latency analytics), Apache Druid, DuckDB (embedded).</p></div>
+  </div>
+  <div class="sticky tl"><b>Always derived</b>The warehouse is loaded from the OLTP source of truth by ETL or CDC. Writing user-facing transactions straight into a columnar warehouse is a category error.</div>
+</section>
+
+<section class="page">
+  <h3 style="margin-top:0">In-Memory / Cache</h3>
+  <div class="cards">
+    <div class="card"><div class="hand">model · optimizes</div><p>Mostly key-value, RAM-resident, often with rich structures (Redis: lists, sets, sorted sets, hashes, streams, HyperLogLog).</p><p>Microsecond access. The working set fits in RAM; durability is optional and best-effort.</p></div>
+    <div class="card"><div class="hand">sweet spot · anti-pattern</div><p>✔ Hot-read caching, rate-limiter counters, leaderboards (sorted sets), sessions, pub/sub, ephemeral coordination state.</p><p style="color:var(--red)">✘ Source of truth for data you cannot lose and cannot rebuild. Datasets larger than RAM (the cost-per-GB cliff is steep).</p></div>
+    <div class="card"><div class="hand">engine · distribution · systems</div><p>In-memory structures, optional snapshot / append-only-file persistence; sharded by consistent hashing (Redis Cluster).</p><p class="small">Redis, Memcached, Hazelcast.</p></div>
+  </div>
+  <div class="hf-say" data-who="ops" data-name="ON-CALL">A cache is a <b>layer, not a system of record</b>. Never let it be the only copy of something that matters. The hard parts are invalidation and stampede protection, in <a href="../../markdown/system-design/07-read-path/01-caching-and-read-scaling.md">Caching and Read Scaling</a>.</div>
+
+  <h3>Search</h3>
+  <div class="cards">
+    <div class="card"><div class="hand">model · optimizes</div><p>Documents indexed into an <b>inverted index</b> (term → list of documents containing it), queried by terms, ranked by relevance.</p><p>"Find documents that match X, ranked": fast over full text, with typo tolerance and faceting.</p></div>
+    <div class="card"><div class="hand">sweet spot · anti-pattern</div><p>✔ Full-text, fuzzy matching, faceted product search, autocomplete, log and observability search.</p><p style="color:var(--red)">✘ Source of truth. Near-real-time (not immediately consistent), no real multi-document transactions, update-costly. Treat it as a primary DB and you will lose data.</p></div>
+    <div class="card"><div class="hand">engine · distribution · systems</div><p>Immutable inverted-index segments (Lucene under Elasticsearch/Solr); sharded and replicated, scatter-gather across shards at query time.</p><p class="small">Elasticsearch, OpenSearch, Solr, Algolia, Vespa.</p></div>
+  </div>
+  <div class="sticky blue tr"><b>A derived index</b>Fed from the source of truth by CDC. Reindexing after a mapping change or a relevance pass is routine, not an emergency. Internals: <a href="../../markdown/system-design/09-specialized-structures/03-inverted-index.md">Inverted Index</a>.</div>
+</section>
+
+<section class="page">
+  <h3 style="margin-top:0">Time-Series</h3>
+  <div class="cards">
+    <div class="card"><div class="hand">model · optimizes</div><p>Measurements keyed by <b>(series identity, timestamp)</b>, append-mostly and effectively immutable once written.</p><p>Appends at "now"; time-range scans within a series; a built-in lifecycle that downsamples old data and expires it on a retention policy.</p></div>
+    <div class="card"><div class="hand">sweet spot · anti-pattern</div><p>✔ Metrics, app and infra monitoring, IoT sensors, financial ticks: a firehose of timestamped points queried by recent window.</p><p style="color:var(--red)">✘ Mutating historical points, joining across series, ad hoc queries by non-time dimensions.</p></div>
+    <div class="card"><div class="hand">engine · distribution · systems</div><p>LSM-like and time-partitioned, heavy time-aware compression (delta-of-delta on timestamps, columnar blocks on values). Sharded by series and time window.</p><p class="small">Prometheus, InfluxDB, TimescaleDB (a PostgreSQL extension), VictoriaMetrics; ClickHouse and Druid are common here too.</p></div>
+  </div>
+  <div class="sticky green tl"><b>An LSM with the lifecycle baked in</b>Retention and downsampling are first-class features, not bolt-ons. That is the reason to pick a TSDB over a generic LSM store.</div>
+
+  <h3>Graph</h3>
+  <div class="cards">
+    <div class="card"><div class="hand">model · optimizes</div><p>Nodes and edges with properties, queried by <b>traversal</b>, not lookup.</p><p>Following one relationship is about O(1) per hop ("index-free adjacency") <i>regardless of total graph size</i>. Depth, not size, is the cost.</p></div>
+    <div class="card"><div class="hand">sweet spot · anti-pattern</div><p>✔ Variable-depth, multi-hop questions: friends-of-friends, fraud rings, recommendation paths, data lineage, permission graphs.</p><p style="color:var(--red)">✘ Bulk analytic scans, very high write throughput, and <i>shallow, fixed-depth relationships</i>. Partitioning a giant graph across machines is a hard, often unsolved problem.</p></div>
+    <div class="card"><div class="hand">engine · distribution · systems</div><p>Adjacency storage; native engines (Neo4j) vs graph layers over another store (JanusGraph on Cassandra). Graph partitioning is the hard limit.</p><p class="small">Neo4j, Amazon Neptune, JanusGraph, TigerGraph, Dgraph.</p></div>
+  </div>
+  <div class="hf-say think" data-who="you" data-name="YOU, LAST WEEK">Users have many posts. That's a graph!</div>
+  <p>It is a foreign key. Reach for a dedicated graph database only when traversal depth is <b>variable and deep</b>, where a SQL recursive join would explode into an unknown number of self-joins. Many "graph-ish" needs fit an adjacency table inside PostgreSQL.</p>
+</section>
+
+<section class="page">
+  <h3 style="margin-top:0">Object / Blob Storage</h3>
+  <div class="cards">
+    <div class="card"><div class="hand">model · optimizes</div><p>Key → large opaque blob over an HTTP API. Metadata is stored separately.</p><p>Effectively unbounded capacity, extreme durability (<b>eleven nines</b>), very low cost per GB. Objects are immutable: you replace, you do not patch.</p></div>
+    <div class="card"><div class="hand">sweet spot · anti-pattern</div><p>✔ Media, backups and archives, data-lake files (Parquet), static web assets, build artifacts, the bytes behind a CDN.</p><p style="color:var(--red)">✘ Low-latency reads of many tiny objects (per-object overhead dominates), in-place partial updates, querying <i>inside</i> objects.</p></div>
+    <div class="card"><div class="hand">engine · distribution · systems</div><p>Distributed and erasure-coded across machines and racks. Not a "B-Tree vs LSM" question at all.</p><p class="small">Amazon S3, Google Cloud Storage, Azure Blob Storage, MinIO; Ceph on-prem.</p></div>
+  </div>
+  <div class="hf-box" data-kind="remember" data-title="The blob pattern">
+    <p>Blob in object storage. Its metadata and object key in a relational or KV database. Large blobs in the OLTP database bloat the buffer pool and wreck the cache hit rate for everything else.</p>
+  </div>
+
+  <h3>Specialized families (know they exist)</h3>
+  <div class="row">
+    <div class="sticky tl"><b>Ledger / immutable</b>Append-only, cryptographically verifiable history, for audit and compliance where "who changed what, when, provably" is the requirement. <i>Amazon QLDB.</i></div>
+    <div class="sticky blue tr"><b>Vector</b>Approximate-nearest-neighbor search over embeddings, for semantic similarity and RAG. Increasingly a derived index <i>alongside</i> a source of truth. <i>pgvector, Pinecone, Milvus, Weaviate.</i> Background: <a href="../../markdown/ai/word2vec.md">word2vec</a>.</div>
+    <div class="sticky green tl2"><b>The log as a store</b>A durable ordered log (Kafka) can <i>be</i> the system of record: event sourcing. Every other store is a materialized view. See <a href="../../markdown/system-design/08-async/01-messaging-and-streams.md">Messaging and Streams</a>.</div>
+  </div>
+
+  <div class="hf-box" data-kind="whoami">
+    <p>A family each gives a clue about itself. Name it. Answers on the Solutions page.</p>
+    <table>
+      <tr><th>Clue</th><th>Who am I?</th></tr>
+      <tr><td>"I scale because I refuse to join."</td><td class="hand">______</td></tr>
+      <tr><td>"One hop costs the same in a graph of ten or ten billion."</td><td class="hand">______</td></tr>
+      <tr><td>"I expire my own old data on a schedule."</td><td class="hand">______</td></tr>
+      <tr><td>"Same SQL as Postgres, but a point update makes me sad."</td><td class="hand">______</td></tr>
+      <tr><td>"Eleven nines, and I never patch, I replace."</td><td class="hand">______</td></tr>
+      <tr><td>"Change your query and you rewrite my data."</td><td class="hand">______</td></tr>
+      <tr><td>"Load the whole profile in one read, no joins."</td><td class="hand">______</td></tr>
+      <tr><td>"Near-real-time. Do not make me your primary."</td><td class="hand">______</td></tr>
+    </table>
+  </div>
+</section>
+
+<!-- ═══════════════ STEP 5 ENGINE ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="Three axes, OLTP/OLAP, Landscape, Families, Engine, Distribution, Decision tree, Polyglot" data-at="5"></div>
+  <div class="hf-ticket"><div class="src">TICKET #240</div><div class="msg">"Event ingestion writes are 30× the reads. Disk I/O is pegged on random writes."<small>Reported by: data team · Engine: InnoDB</small></div></div>
+  <h2>The engine axis: pick two of three</h2>
+  <svg class="fig" viewBox="0 0 900 350" role="img" aria-label="RUM triangle with corners Read, Update and Memory. B-Tree sits on the Read-Memory edge and pays in random writes. LSM sits on the Update-Memory edge and pays in read amplification. Hash or in-memory sits on the Read-Update edge and pays in memory.">
+    <g class="rough">
+      <path d="M450 30 L 150 290 L 750 290 Z" fill="#fffdf8" stroke="#1d1d1f" stroke-width="2.4"/>
+      <g fill="#fff3a3" stroke="#1d1d1f" stroke-width="2"><circle cx="450" cy="30" r="22"/><circle cx="150" cy="290" r="22"/><circle cx="750" cy="290" r="22"/></g>
+    </g>
+    <g font-size="24" text-anchor="middle"><text x="450" y="38">R</text><text x="150" y="298">U</text><text x="750" y="298">M</text></g>
+    <g font-size="19"><text x="480" y="24">Read</text><text x="120" y="270" text-anchor="end">Update</text><text x="780" y="270">Memory (space)</text></g>
+    <g font-size="21" fill="#2350b8">
+      <text x="640" y="150">B-Tree</text>
+      <text x="290" y="150" text-anchor="end">hash / in-memory</text>
+      <text x="450" y="318" text-anchor="middle">LSM tree</text>
+    </g>
+    <g font-size="17" fill="#c62828">
+      <text x="640" y="174">pays: random writes</text>
+      <text x="290" y="174" text-anchor="end">pays: memory, weak ranges</text>
+      <text x="450" y="340" text-anchor="middle">pays: read amplification</text>
+    </g>
+  </svg>
+  <p>The <b>RUM conjecture</b>: a storage structure carries three overheads (<b>R</b>ead, <b>U</b>pdate, <b>M</b>emory/space) and you can minimize at most <i>two</i>.</p>
+  <table>
+    <tr><th>Engine</th><th>Minimizes</th><th>Pays in</th><th>Who lives here</th></tr>
+    <tr><td>B-Tree</td><td>Read and space: few I/Os per lookup, tight footprint</td><td>Random-write cost</td><td>Relational OLTP, the read-optimized default</td></tr>
+    <tr><td>LSM tree</td><td>Update, with reasonable space: writes are cheap sequential appends</td><td>Read amplification: a read may probe several levels; bloom filters soften it</td><td>Wide-column, time-series</td></tr>
+    <tr><td>Hash / in-memory index</td><td>Read and update: fast both ways</td><td>Memory, and weak range scans</td><td>Caches</td></tr>
+  </table>
+  <div class="hf-say" data-who="you" data-name="YOU">So ticket #240 doesn't need a new data model. Same SQL, but MyRocks instead of InnoDB. The read/write ratio picks the engine, not the model.</div>
+  <div class="hf-box" data-kind="remember" data-title="Interview compression">
+    <p>Read-heavy → B-Tree. Write-heavy → LSM. Latency-critical and reconstructable → in-memory. Full mechanics: <a href="../../markdown/system-design/04-storage/02-database-storage-engines.md">Database Storage Engines</a> and <a href="../../markdown/system-design/04-storage/03-lsm-trees.md">LSM Trees</a>.</p>
+  </div>
+</section>
+
+<!-- ═══════════════ STEP 6 DISTRIBUTION ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="Three axes, OLTP/OLAP, Landscape, Families, Engine, Distribution, Decision tree, Polyglot" data-at="6"></div>
+  <div class="hf-ticket"><div class="src">TICKET #255</div><div class="msg">"We're launching in Europe. EU users want fast writes, and the primary just failed over and lost 2 s of posts."<small>Reported by: SRE</small></div></div>
+  <h2>The distribution axis: who may write?</h2>
+  <svg class="fig" viewBox="0 0 900 300" role="img" aria-label="Four distribution models. Single-leader: one leader sends writes to followers. Multi-leader: two leaders replicate to each other and can conflict. Leaderless: a client writes to a quorum of replicas. Sharding: data is split by key across shards, each shard using one of the other models.">
+    <g class="rough" stroke-width="2">
+      <g fill="#fff" stroke="#1d1d1f"><rect x="10" y="20" width="205" height="250" rx="10"/><rect x="235" y="20" width="205" height="250" rx="10"/><rect x="460" y="20" width="205" height="250" rx="10"/><rect x="685" y="20" width="205" height="250" rx="10"/></g>
+      <circle cx="112" cy="100" r="22" fill="#dff0ff" stroke="#2350b8"/><circle cx="60" cy="190" r="18" fill="#fff" stroke="#1d1d1f"/><circle cx="165" cy="190" r="18" fill="#fff" stroke="#1d1d1f"/>
+      <path d="M100 120 L 70 172M124 120 L 155 172" stroke="#2350b8" marker-end="url(#hf-ab)"/>
+      <circle cx="285" cy="130" r="22" fill="#dff0ff" stroke="#2350b8"/><circle cx="390" cy="130" r="22" fill="#dff0ff" stroke="#2350b8"/>
+      <path d="M309 122 H 366M366 140 H 309" stroke="#2350b8" marker-end="url(#hf-ab)"/>
+      <circle cx="510" cy="200" r="18" fill="#fff" stroke="#1d1d1f"/><circle cx="562" cy="200" r="18" fill="#fff" stroke="#1d1d1f"/><circle cx="614" cy="200" r="18" fill="#fff" stroke="#1d1d1f"/>
+      <rect x="532" y="74" width="60" height="34" rx="6" fill="#f3eedf" stroke="#1d1d1f"/>
+      <path d="M552 110 L 516 180M562 110 V 180M572 110 L 608 180" stroke="#1d1d1f" marker-end="url(#hf-ak)"/>
+      <g fill="#f3eedf" stroke="#1d1d1f"><rect x="705" y="80" width="165" height="40" rx="6"/><rect x="705" y="132" width="165" height="40" rx="6"/><rect x="705" y="184" width="165" height="40" rx="6"/></g>
+    </g>
+    <g font-size="20" text-anchor="middle"><text x="112" y="50">single-leader</text><text x="337" y="50">multi-leader</text><text x="562" y="50">leaderless</text><text x="787" y="50">sharding</text></g>
+    <g font-size="16" text-anchor="middle">
+      <text x="112" y="106">L</text><text x="285" y="136">L·US</text><text x="390" y="136">L·EU</text><text x="562" y="96">client</text>
+      <text x="787" y="106">shard A: keys a–h</text><text x="787" y="158">shard B: keys i–q</text><text x="787" y="210">shard C: keys r–z</text>
+    </g>
+    <g font-size="16" text-anchor="middle" fill="#c62828"><text x="112" y="250">failover loses the tail</text><text x="337" y="200">same key, two writes:</text><text x="337" y="222">resolve the conflict</text><text x="562" y="250">W + R &gt; N</text><text x="787" y="250">cross-shard = expensive</text></g>
+  </svg>
+  <ol>
+    <li><b>Single-leader.</b> All writes go to one leader; followers replicate asynchronously and serve (possibly stale) reads. Clean ordering, easy reasoning. Write throughput is capped by one machine, and failover risks losing the leader's unreplicated tail. <i>PostgreSQL, MySQL, MongoDB.</i></li>
+    <li><b>Multi-leader.</b> Several leaders, often one per region, each accepting writes and replicating asynchronously. Local writes are fast everywhere. Two regions can write the same key concurrently, so you <i>must</i> resolve conflicts (last-write-wins, or CRDTs). <i>Multi-region active-active.</i></li>
+    <li><b>Leaderless / quorum.</b> A client or coordinator writes to and reads from a quorum. When <code>W + R &gt; N</code>, the read set overlaps the write set, so reads see the latest acknowledged write. No failover step, tunable consistency, but it needs read-repair and anti-entropy. <i>DynamoDB, Cassandra, Riak.</i></li>
+    <li><b>Sharding / partitioning.</b> Orthogonal to the other three: split by key (hash or range) so capacity and write throughput grow with machine count. Each shard <i>still</i> runs model 1, 2, or 3. The cost is at the seams: cross-shard joins and transactions are expensive or unavailable.</li>
+  </ol>
+  <div class="hf-box" data-kind="sharpen" data-title="Quorum check">
+    <p><code>N = 3</code>. For each setting, does a read always see the latest acknowledged write?</p>
+    <pre>W = 2, R = 2   → ______
+W = 1, R = 1   → ______
+W = 3, R = 1   → ______</pre>
+  </div>
+</section>
+
+<section class="page">
+  <div class="sticky tl"><b>Typical defaults (say "typical")</b>Relational → single-leader, scale up then shard. KV / wide-column → consistent-hash sharding, leaderless. Document → sharded by document key. Columnar → disaggregated compute/storage. Search / time-series → sharded + replicated. Every default has an exception: NewSQL is the relational model with sharded-with-consensus distribution.</div>
+  <p>CAP and replication mechanics live in <a href="../../markdown/system-design/05-scaling-data/03-multi-region-and-disaster-recovery.md">Multi-Region Design and Disaster Recovery</a> and <a href="../../markdown/system-design/04-storage/05-redis-as-a-distributed-system.md">Redis as a Distributed System</a>.</p>
+
+<!-- ═══════════════ STEP 7 DECISION TREE ═══════════════ -->
+  <div class="hf-here" data-steps="Three axes, OLTP/OLAP, Landscape, Families, Engine, Distribution, Decision tree, Polyglot" data-at="7" style="margin-top:30px"></div>
+  <h2>The decision tree</h2>
+  <p>Walk it top-down. Every branch is an access-pattern question. No product is named until a leaf.</p>
+  <svg class="fig" viewBox="0 0 900 400" role="img" aria-label="Decision tree. Analytical? yes leads to columnar. Otherwise, multi-row transactions, joins, ad hoc SQL? yes leads to relational, the default. Otherwise, accessed only by one known key? Large blob leads to object storage, normal value to key-value. No dominant key: full-text to search, multi-hop to graph, time window to time-series, nested read whole to document, massive known key plus range to wide-column.">
+    <g class="rough" stroke-width="2.2">
+      <g fill="#fff" stroke="#1d1d1f"><rect x="300" y="10" width="300" height="44" rx="22"/><rect x="300" y="96" width="300" height="44" rx="22"/><rect x="300" y="182" width="300" height="44" rx="22"/></g>
+      <g fill="#dff0ff" stroke="#2350b8"><rect x="700" y="12" width="180" height="40" rx="8"/><rect x="700" y="98" width="180" height="40" rx="8"/><rect x="30" y="252" width="170" height="40" rx="8"/><rect x="30" y="306" width="170" height="40" rx="8"/></g>
+      <g fill="#f3eedf" stroke="#1d1d1f"><rect x="560" y="250" width="320" height="140" rx="10"/></g>
+      <g stroke="#1d1d1f" fill="none">
+        <path d="M602 32 H 696" marker-end="url(#hf-ak)"/><path d="M450 56 V 92" marker-end="url(#hf-ak)"/>
+        <path d="M602 118 H 696" marker-end="url(#hf-ak)"/><path d="M450 142 V 178" marker-end="url(#hf-ak)"/>
+        <path d="M330 228 C 260 250, 220 262, 204 270" marker-end="url(#hf-ak)"/><path d="M360 228 C 290 290, 230 320, 204 324" marker-end="url(#hf-ak)"/>
+        <path d="M560 228 C 600 240, 620 240, 640 246" marker-end="url(#hf-ak)"/>
+      </g>
+    </g>
+    <g font-size="19" text-anchor="middle"><text x="450" y="38">1 · analytical workload?</text><text x="450" y="124">2 · transactions, joins, ad hoc SQL?</text><text x="450" y="210">3 · only by one known key?</text></g>
+    <g font-size="19" text-anchor="middle" fill="#2350b8"><text x="790" y="38">columnar / OLAP</text><text x="790" y="124">relational (default)</text><text x="115" y="278">object / blob</text><text x="115" y="332">key-value</text></g>
+    <g font-size="16" fill="#5a5650"><text x="640" y="26">yes</text><text x="640" y="112">yes</text><text x="460" y="80">no → OLTP</text><text x="460" y="166">no</text><text x="30" y="244">yes, large blob</text><text x="30" y="366">yes, normal size</text><text x="650" y="240">no: match the shape</text></g>
+    <g font-size="17"><text x="574" y="276">full-text + relevance → search</text><text x="574" y="302">multi-hop, variable depth → graph</text><text x="574" y="328">points by time window → time-series</text><text x="574" y="354">nested, read whole by id → document</text><text x="574" y="380">massive, key + range → wide-column</text></g>
+  </svg>
+</section>
+
+<section class="page">
+  <h3 style="margin-top:0">Two rules that override the tree</h3>
+  <div class="row">
+    <div class="sticky tl"><b>Reads too hot?</b>Add a cache layer in front. Do <i>not</i> switch families. A hot-read problem is a caching problem.</div>
+    <div class="sticky blue tr"><b>Landed on several leaves?</b>Expected. That is polyglot persistence, not indecision. Next step.</div>
+  </div>
+  <h3>Ask these early, because each one flips the answer</h3>
+  <div class="hf-box" data-kind="sharpen" data-title="Who flips what?">
+    <p>Draw a line from each clarifying question to the decision it flips.</p>
+    <div class="match">
+      <div>Read/write ratio and absolute QPS?</div><i>• • •</i><div>Cache vs system of record</div>
+      <div>Total data size, and <i>hot</i> working-set size?</div><i>• • •</i><div>Scale-up-able vs must-be-sharded now</div>
+      <div>Query shapes: fixed and known, or ad hoc?</div><i>• • •</i><div>B-Tree vs LSM; single-node vs sharded</div>
+      <div>Consistency: strong, or is stale OK?</div><i>• • •</i><div>In-memory vs disk; replica reads</div>
+      <div>Latency target (p50 <i>and</i> p99)?</div><i>• • •</i><div>Wide-column/KV vs relational</div>
+      <div>Durability: can this data be rebuilt?</div><i>• • •</i><div>In-memory vs disk; cache sizing</div>
+      <div>Growth: 10× in a year, or flat?</div><i>• • •</i><div>Single-leader vs leaderless; cache safety</div>
+    </div>
+  </div>
+  <div class="hf-box" data-kind="magnets" data-title="Code Magnets: the procedure in five lines">
+    <p>The five lines fell off the fridge. Put them back in order.</p>
+    <div class="hf-magnets">
+      <span>Pick the engine from the read/write ratio, not the model</span>
+      <span>OLTP or OLAP?</span>
+      <span>Pick distribution from scale and failure needs; wire several families with CDC</span>
+      <span>For OLTP, start at relational; leave it only for a named reason</span>
+      <span>Match the data model to the dominant access pattern</span>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════ STEP 8 POLYGLOT ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="Three axes, OLTP/OLAP, Landscape, Families, Engine, Distribution, Decision tree, Polyglot" data-at="8"></div>
+  <div class="hf-ticket"><div class="src">TICKET #277</div><div class="msg">"I deleted my post an hour ago. It still shows up in search."<small>Reported by: a user · Code: the app writes Postgres, then calls Elasticsearch</small></div></div>
+  <h2>Polyglot persistence: many families, one truth</h2>
+  <p>Using several families on purpose is fine. Keeping them in sync is the danger.</p>
+  <div class="hf-box" data-kind="spotbug">
+    <p>Here is Hoopla's delete handler. Find the ways the two stores end up disagreeing.</p>
+<pre class="hf-code">
+func deletePost(ctx context.Context, id string) error {
+	if err := db.Exec(ctx, "DELETE FROM posts WHERE id = $1", id); err != nil { //✎ write #1 commits
+		return err
+	}
+	// process crashes here? //✗ the stores now disagree
+	return search.Delete(ctx, "posts", id) //✗ times out → drift forever
+}
+</pre>
+  </div>
+  <svg class="fig" viewBox="0 0 900 290" role="img" aria-label="Left: dual write, the app writes the database and the search index separately and they drift. Right: CDC, the app writes only the source of truth, its write-ahead log is streamed by Debezium into Kafka, and search, cache, warehouse and graph consume it.">
+    <g class="rough" stroke-width="2.2">
+      <rect x="30" y="40" width="120" height="56" rx="8" fill="#fff" stroke="#1d1d1f"/>
+      <rect x="30" y="180" width="120" height="56" rx="8" fill="#fff" stroke="#1d1d1f"/>
+      <rect x="230" y="110" width="140" height="56" rx="8" fill="#fff" stroke="#1d1d1f"/>
+      <path d="M228 128 C 190 110, 180 80, 154 72" fill="none" stroke="#1d1d1f" marker-end="url(#hf-ak)"/>
+      <path d="M228 150 C 190 170, 180 200, 154 206" fill="none" stroke="#c62828" stroke-dasharray="7 5" marker-end="url(#hf-ar)"/>
+      <rect x="460" y="110" width="110" height="56" rx="8" fill="#fff" stroke="#1d1d1f"/>
+      <rect x="600" y="110" width="120" height="56" rx="8" fill="#dff0ff" stroke="#2350b8"/>
+      <path d="M572 138 H 596" stroke="#1d1d1f" marker-end="url(#hf-ak)"/>
+      <path d="M722 138 H 742" stroke="#2350b8" marker-end="url(#hf-ab)"/>
+      <rect x="746" y="70" width="140" height="136" rx="8" fill="#f3eedf" stroke="#1d1d1f"/>
+      <rect x="600" y="210" width="120" height="44" rx="8" fill="#fff3a3" stroke="#1d1d1f"/>
+      <path d="M660 168 V 206" stroke="#2350b8" marker-end="url(#hf-ab)"/>
+    </g>
+    <g font-size="20" text-anchor="middle"><text x="90" y="74">Postgres</text><text x="90" y="214">search</text><text x="300" y="144">app</text><text x="515" y="144">app</text><text x="660" y="134">primary</text><text x="660" y="156" font-size="16">WAL</text><text x="660" y="230" font-size="16">Debezium →</text><text x="660" y="248" font-size="16">Kafka</text></g>
+    <g font-size="17" text-anchor="middle"><text x="816" y="98">search</text><text x="816" y="128">cache</text><text x="816" y="158">warehouse</text><text x="816" y="188">graph</text></g>
+    <text x="200" y="28" font-size="22" text-anchor="middle" fill="#c62828">dual write ✗</text>
+    <text x="670" y="28" font-size="22" text-anchor="middle" fill="#2350b8">one write + CDC ✔</text>
+    <text x="200" y="280" font-size="18" text-anchor="middle" fill="#c62828">no transaction, no ordering, silent drift</text>
+    <text x="670" y="280" font-size="18" text-anchor="middle" fill="#2350b8">derived stores consume the ordered log</text>
+  </svg>
+</section>
+
+<section class="page">
+  <h3 style="margin-top:0">The dual-write trap, four ways</h3>
+  <div class="row">
+    <div class="sticky tl">💥 The two writes are not in one transaction. A crash between them leaves the stores disagreeing.</div>
+    <div class="sticky blue tr">🔀 No ordering. Two concurrent updates can land in opposite orders in the two stores.</div>
+    <div class="sticky green tl2">⏱ Partial failure: write #1 commits, write #2 times out. The stores drift silently, and stay drifted forever.</div>
+    <div class="sticky tr2">🔁 Retrying is not safe without extra idempotency machinery.</div>
+  </div>
+  <h3>The fix: one write, one ordered log</h3>
+  <p>Pick exactly one <b>source of truth</b>: the family the tree gave you for the core entity. The app writes <i>only</i> there. That store already keeps an ordered, durable record of every change: its write-ahead log. <b>Change Data Capture</b> (Debezium → Kafka) turns that log into a stream. Search, cache, warehouse, and graph are consumers that derive their own view.</p>
+  <div class="cards">
+    <div class="card"><div class="hand">one write path</div><p>The WAL is already the system's ordered, durable truth. You reuse it; you do not invent a second one.</p></div>
+    <div class="card"><div class="hand">disposable derived stores</div><p>Drop the search index and rebuild it by replaying the log. Every non-primary store is a cache of the log.</p></div>
+    <div class="card"><div class="hand">failure stays local</div><p>A consumer that falls over <i>lags</i>, then catches up. It can never corrupt the source of truth.</p></div>
+  </div>
+  <div class="hf-say" data-who="you" data-name="YOU, IN THE INTERVIEW">"This store is the source of truth. These three are derived projections, kept current by CDC off the primary's log. I am not doing dual writes."</div>
+  <div class="hf-box" data-kind="relax">
+    <p>That one sentence tells the interviewer you have run this in production.</p>
+  </div>
+</section>
+
+<!-- ═══════════════ UNDER THE HOOD ═══════════════ -->
+<section class="page">
+  <h2>Under the hood: where each choice physically lives</h2>
+  <p class="small">The reference note has no separate Logical vs Physical, Failure Modes, Limits, or Numbers sections. Their content is spread through the steps above; the table collects the physical side.</p>
+  <table>
+    <tr><th>Logical choice</th><th>Physical form</th></tr>
+    <tr><td>Row-store</td><td>Each block holds whole rows; one row = one block read</td></tr>
+    <tr><td>Column-store</td><td>One file or block per column; run-length and dictionary encoding, 5–20× smaller</td></tr>
+    <tr><td>Wide-column partition</td><td>Partition key → node by consistent hashing; rows sorted on disk by clustering columns</td></tr>
+    <tr><td>Search index</td><td>Immutable Lucene segments: term → list of documents</td></tr>
+    <tr><td>Time-series</td><td>Time-partitioned LSM-like files; delta-of-delta timestamps, columnar value blocks</td></tr>
+    <tr><td>Object</td><td>Erasure-coded chunks across machines and racks behind an HTTP API</td></tr>
+    <tr><td>Source of truth → derived stores</td><td>The primary's write-ahead log, streamed by Debezium into Kafka</td></tr>
+  </table>
+
+  <h2>The casebook: four Hoopla features, derived</h2>
+  <p>Read the access patterns, say the families out loud, then open the card.</p>
+  <details class="pager"><summary>URL shortener: write <code>(short code → long URL)</code>, billions of reads by code, few writes, per-code click counts nice to have</summary><div>Not analytical → OLTP. No joins, no transactions, only one known key → <b>key-value</b> for the mapping. Reads are extreme and the value is tiny and immutable → a <b>cache</b> (or CDN) in front; hit rate approaches 100% because entries never change. Click analytics is another shape (high-volume counter aggregation): emit an event per redirect into a stream, aggregate into a <b>time-series or columnar</b> store. Two families, split by access pattern.</div></details>
+  <details class="pager"><summary>News feed: users, posts, follow graph; fast per-user timeline; "search posts"; engagement analytics</summary><div>Graph and posts are relational, transactional, ad hoc → <b>relational</b> source of truth. Timelines are read on every app open and expensive by join → precompute per user in a <b>cache or wide-column</b> store (push/fan-out, from <a href="../../markdown/system-design/07-read-path/01-caching-and-read-scaling.md">Caching and Read Scaling</a>). "Search posts" → <b>search</b>, derived by CDC. Engagement → <b>columnar warehouse</b>, also derived. One truth, three derived stores off the primary's log.</div></details>
+  <details class="pager"><summary>Metrics and observability: timestamped metrics firehose, high-cardinality logs, large traces, recent-window dashboards, strict retention</summary><div>Metrics: append-only points by time window with downsampling and retention → <b>time-series</b>. Logs: full-text and faceted → <b>search</b>. Traces: large, written then rarely read → <b>object storage</b>, metadata indexed in search. Three shape-specialized families, none a "default database" decision.</div></details>
+  <details class="pager"><summary>"People you may know": profiles by id; suggestions need friends-of-friends</summary><div>Profiles by id → <b>key-value</b> or <b>document</b>. Suggestions are multi-hop traversal: if depth is variable and deep, a <b>graph</b> database; if reliably two hops, an <b>adjacency table in the relational store</b> plus a batch job is simpler and cheaper. Say the depth assumption out loud; it is the hinge.</div></details>
+</section>
+
+<!-- ═══════════════ CHEAT CARDS ═══════════════ -->
+<section class="page">
+  <h2>The cheat card</h2>
+  <table>
+    <tr><th>Family</th><th>One-line model</th><th>Sweet spot</th><th>Anti-pattern</th><th>Examples</th></tr>
+    <tr><td><b>Relational</b></td><td>Normalized typed tables, joined in SQL</td><td>Relationships, transactions, ad hoc queries</td><td>Single-key writes beyond one leader</td><td>PostgreSQL, MySQL, Spanner</td></tr>
+    <tr><td><b>Key-Value</b></td><td>Opaque value by one key</td><td>Single-key lookups at massive scale</td><td>Any non-key query</td><td>DynamoDB, Redis, Riak</td></tr>
+    <tr><td><b>Document</b></td><td>Nested flexible-schema records by id</td><td>Tree-shaped data read as a whole</td><td>Cross-document joins, analytics</td><td>MongoDB, Couchbase, Firestore</td></tr>
+    <tr><td><b>Wide-Column</b></td><td>Partition key + clustering range</td><td>Write-heavy, known queries, linear scale</td><td>Ad hoc queries, joins</td><td>Cassandra, Bigtable, ScyllaDB</td></tr>
+    <tr><td><b>Columnar</b></td><td>Relational tables stored by column</td><td>OLAP aggregations over billions of rows</td><td>Point reads/updates, OLTP</td><td>Snowflake, BigQuery, ClickHouse</td></tr>
+    <tr><td><b>In-Memory</b></td><td>RAM-resident KV + structures</td><td>Caching, counters, leaderboards, sessions</td><td>Sole copy of unrebuildable data</td><td>Redis, Memcached</td></tr>
+    <tr><td><b>Search</b></td><td>Inverted index, ranked by relevance</td><td>Full-text, fuzzy, faceted search</td><td>Source of truth, heavy updates</td><td>Elasticsearch, Solr</td></tr>
+    <tr><td><b>Time-Series</b></td><td>Points by (series, time), append-only</td><td>Metrics, IoT, monitoring; retention</td><td>Mutating history, non-time queries</td><td>Prometheus, InfluxDB, Timescale</td></tr>
+    <tr><td><b>Graph</b></td><td>Nodes + edges, queried by traversal</td><td>Variable-depth multi-hop traversal</td><td>Shallow fixed relationships, scans</td><td>Neo4j, Neptune, JanusGraph</td></tr>
+    <tr><td><b>Object / Blob</b></td><td>Key → large opaque blob over HTTP</td><td>Media, backups, data-lake files</td><td>Many tiny low-latency objects</td><td>S3, GCS, Azure Blob</td></tr>
+  </table>
+  <h3>Which way does it fail?</h3>
+  <div class="flips">
+    <details class="flip"><summary>The cache is the only copy</summary><div>Data loss on eviction or restart. A cache holds only data you can rebuild or that is ephemeral.</div></details>
+    <details class="flip"><summary>Search treated as the primary</summary><div>Near-real-time, no multi-document transactions: you will lose data. Keep it derived.</div></details>
+    <details class="flip"><summary>Wide-column queried by an unplanned key</summary><div>Full-cluster scan. Add a second table and write twice.</div></details>
+    <details class="flip"><summary>Single-leader failover</summary><div>The leader's unreplicated tail can be lost.</div></details>
+    <details class="flip"><summary>Multi-leader, same key in two regions</summary><div>A conflict you must resolve: last-write-wins or CRDTs.</div></details>
+    <details class="flip"><summary>Dual write, write #2 times out</summary><div>The stores drift silently and stay drifted. Use CDC.</div></details>
+  </div>
+</section>
+
+<!-- ═══════════════ INTERVIEW ═══════════════ -->
+<section class="page">
+  <h2>In the interview room</h2>
+  <div class="hf-say" data-who="interviewer" data-name="INTERVIEWER">SQL or NoSQL for this?</div>
+  <div class="hf-say right" data-who="you" data-name="YOU">I'd reject the framing. NoSQL is four unrelated families. Tell me the access pattern and I'll pick relational, key-value, document, wide-column, or graph, and justify the engine and distribution separately.</div>
+  <div class="hf-say" data-who="interviewer" data-name="INTERVIEWER">Why not just Postgres for everything?</div>
+  <div class="hf-say right" data-who="you" data-name="YOU">Often you should. It stretches further than people think: JSONB, full-text, <code>pgvector</code>, time-partitioning, read replicas. I leave it for a named reason: write throughput beyond a single leader with single-key access, or a different data shape like deep graph traversal or petabyte log search.</div>
+  <div class="hf-say" data-who="interviewer" data-name="INTERVIEWER">This read path is too slow. Different database?</div>
+  <div class="hf-say right" data-who="you" data-name="YOU">A hot-read problem is a caching problem. I add a cache layer, fix invalidation and stampede, and keep the source of truth where it is. I'd change families only if the write path or the data shape were wrong.</div>
+  <div class="hf-say" data-who="interviewer" data-name="INTERVIEWER">How do you keep the search index in sync?</div>
+  <div class="hf-say right" data-who="you" data-name="YOU">Not with dual writes; they drift on partial failure. The database is the source of truth, CDC captures its change log, and the index consumes that stream. I can drop and rebuild it by replaying the log.</div>
+  <div class="hf-say" data-who="interviewer" data-name="INTERVIEWER">Wide-column and columnar: same thing?</div>
+  <div class="hf-say right" data-who="you" data-name="YOU">Opposite. Wide-column (Cassandra) is row-oriented OLTP that scales out: partition key plus clustering columns, query-first modeling. Columnar (Snowflake) is column-oriented OLAP: few columns over billions of rows, heavy compression.</div>
+  <div class="hf-say" data-who="interviewer" data-name="INTERVIEWER">B-Tree or LSM?</div>
+  <div class="hf-say right" data-who="you" data-name="YOU">The read/write ratio decides. Read-heavy OLTP with range scans → B-Tree: low read amplification, in-place updates. Write-heavy ingestion (events, logs, metrics) → LSM: cheap sequential appends, read amplification softened by bloom filters. RUM: you optimize two of read, update, memory.</div>
+  <div class="hf-say" data-who="interviewer" data-name="INTERVIEWER">Where do user-uploaded videos go?</div>
+  <div class="hf-say right" data-who="you" data-name="YOU">Bytes in object storage: cheap, durable, immutable, HTTP range reads, CDN-frontable. Metadata and object key in the relational or KV store. Large blobs would wreck the OLTP buffer pool.</div>
+  <h3>Mistakes that cost points</h3>
+  <ul style="list-style:none;padding-left:0">
+    <li>❌ Naming a product before naming the access pattern.</li>
+    <li>❌ Saying "NoSQL" as if it were one family.</li>
+    <li>❌ Switching families to fix a hot read.</li>
+    <li>❌ Dual writes to keep two stores in sync.</li>
+  </ul>
+</section>
+
+<!-- ═══════════════ BULLETS ═══════════════ -->
+<section class="page">
+  <div class="hf-box" data-kind="bullets">
+    <ul>
+      <li>A family = {data model, storage engine, distribution}. A product name fixes all three at once.</li>
+      <li>First fork: OLTP (few rows, all columns, row-store) vs OLAP (few columns, all rows, column-store).</li>
+      <li>Relational is the default. Leave it only for a named scale or shape.</li>
+      <li>"NoSQL" is not a family. Wide-column ≠ columnar.</li>
+      <li>RUM: minimize two of read, update, memory. Read-heavy → B-Tree, write-heavy → LSM.</li>
+      <li>Distribution: single-leader, multi-leader, leaderless (<code>W + R &gt; N</code>), and sharding on top.</li>
+      <li>Hot reads → add a cache, do not switch families.</li>
+      <li>One source of truth; every other store is derived by CDC. No dual writes.</li>
+      <li>Blobs in object storage, metadata in the database.</li>
+    </ul>
+  </div>
+  <h3>Terms, one line each</h3>
+  <div class="flips">
+    <details class="flip"><summary>Storage family</summary><div>A bundle of {data model, storage engine, distribution model}. Naming a product fixes all three at once.</div></details>
+    <details class="flip"><summary>Data model</summary><div>How records are shaped and what query surface you get (relational, KV, document, …).</div></details>
+    <details class="flip"><summary>Storage engine</summary><div>How bytes hit disk: B-Tree, LSM, in-memory, column-store. Orthogonal to the data model.</div></details>
+    <details class="flip"><summary>OLTP / OLAP</summary><div>Operational workload (few rows, all columns) vs analytical workload (few columns, all rows).</div></details>
+    <details class="flip"><summary>Row-store / column-store</summary><div>Physical layout co-locating a whole row, vs co-locating a whole column.</div></details>
+    <details class="flip"><summary>RUM conjecture</summary><div>A structure can minimize at most two of Read, Update, Memory overhead.</div></details>
+    <details class="flip"><summary>Write / read / space amplification</summary><div>Bytes (or I/Os) actually paid per logical byte written, read, or stored.</div></details>
+    <details class="flip"><summary>Partition key / clustering key</summary><div>The key that selects a node or shard, and the key that sorts rows within it.</div></details>
+    <details class="flip"><summary>Single-leader / multi-leader / leaderless</summary><div>Replication topologies: who may accept writes.</div></details>
+    <details class="flip"><summary>Quorum (W + R &gt; N)</summary><div>Read and write sets overlap, so a read sees the latest acknowledged write.</div></details>
+    <details class="flip"><summary>Sharding / partitioning</summary><div>Splitting data by key across machines; orthogonal to replication topology.</div></details>
+    <details class="flip"><summary>Source of truth</summary><div>The one authoritative store for an entity; all other copies derive from it.</div></details>
+    <details class="flip"><summary>Polyglot persistence</summary><div>Deliberately using multiple storage families in one system.</div></details>
+    <details class="flip"><summary>Change Data Capture (CDC)</summary><div>Streaming a database's change log so other stores can derive views from it.</div></details>
+    <details class="flip"><summary>Dual-write trap</summary><div>An application writing to two stores itself; drifts silently on partial failure.</div></details>
+    <details class="flip"><summary>HTAP</summary><div>Hybrid transactional/analytical processing: one system serving OLTP and OLAP.</div></details>
+    <details class="flip"><summary>NewSQL</summary><div>Relational model and ACID, with consensus-replicated sharding for horizontal write scale.</div></details>
+    <details class="flip"><summary>Index-free adjacency</summary><div>Graph property: traversing one edge is O(1) regardless of total graph size.</div></details>
+  </div>
+</section>
+
+<!-- ═══════════════ SOLUTIONS ═══════════════ -->
+<section class="page">
+  <h2>Solutions</h2>
+  <div class="hf-box" data-kind="solution" data-title="Your gut picks, redone">
+    <p>Short links: <span class="answer">key-value + a cache/CDN in front; clicks as events into time-series or columnar</span>. Users/posts/timeline: <span class="answer">relational source of truth; timelines in a cache or wide-column store; search and warehouse derived by CDC</span>. Metrics/logs/traces: <span class="answer">time-series, search, object storage</span>. People you may know: <span class="answer">KV or document for profiles; graph only if depth is variable and deep, otherwise an adjacency table in Postgres plus a batch job</span>.</p>
+  </div>
+  <div class="hf-box" data-kind="solution" data-title="Design the table">
+    <p><span class="answer"><code>PRIMARY KEY (user_id, liked_at)</code> with <code>CLUSTERING ORDER BY (liked_at DESC)</code></span>. "All likes on post P" does not match the partition key, so it is a <span class="answer">full-cluster scan</span>. Create <span class="answer">a second table, likes_by_post, and write every like twice</span>.</p>
+  </div>
+  <div class="hf-box" data-kind="solution" data-title="Who am I?">
+    <table>
+      <tr><td>Refuses to join</td><td class="answer">Key-value</td></tr>
+      <tr><td>One hop, any graph size</td><td class="answer">Graph (index-free adjacency)</td></tr>
+      <tr><td>Expires old data on a schedule</td><td class="answer">Time-series</td></tr>
+      <tr><td>Same SQL, sad on point updates</td><td class="answer">Columnar / OLAP</td></tr>
+      <tr><td>Eleven nines, replace not patch</td><td class="answer">Object / blob storage</td></tr>
+      <tr><td>Change the query, rewrite the data</td><td class="answer">Wide-column</td></tr>
+      <tr><td>Whole profile in one read</td><td class="answer">Document</td></tr>
+      <tr><td>Near-real-time, not a primary</td><td class="answer">Search</td></tr>
+    </table>
+  </div>
+  <div class="hf-box" data-kind="solution" data-title="Quorum check">
+    <p><code>W = 2, R = 2</code>: 4 &gt; 3, <span class="answer">yes</span>. <code>W = 1, R = 1</code>: 2 ≤ 3, <span class="answer">no</span>, the read can miss the write. <code>W = 3, R = 1</code>: 4 &gt; 3, <span class="answer">yes</span>, but one replica down blocks every write.</p>
+  </div>
+  <div class="hf-box" data-kind="solution" data-title="Who flips what?">
+    <table>
+      <tr><td>Read/write ratio and QPS</td><td class="answer">B-Tree vs LSM; single-node vs sharded</td></tr>
+      <tr><td>Total and hot working-set size</td><td class="answer">In-memory vs disk; cache sizing</td></tr>
+      <tr><td>Fixed or ad hoc query shapes</td><td class="answer">Wide-column/KV vs relational</td></tr>
+      <tr><td>Strong or stale-OK consistency</td><td class="answer">Single-leader vs leaderless; cache safety</td></tr>
+      <tr><td>Latency target, p50 and p99</td><td class="answer">In-memory vs disk; replica reads</td></tr>
+      <tr><td>Can the data be rebuilt?</td><td class="answer">Cache vs system of record</td></tr>
+      <tr><td>10× growth or flat</td><td class="answer">Scale-up-able vs must-be-sharded now</td></tr>
+    </table>
+  </div>
+  <div class="hf-box" data-kind="solution" data-title="Code Magnets">
+    <ol><li>OLTP or OLAP?</li><li>For OLTP, start at relational; leave it only for a named reason</li><li>Match the data model to the dominant access pattern</li><li>Pick the engine from the read/write ratio, not the model</li><li>Pick distribution from scale and failure needs; wire several families with CDC</li></ol>
+  </div>
+  <div class="hf-box" data-kind="solution" data-title="Spot the bug: the delete handler">
+    <p><span class="answer">1.</span> No shared transaction: a crash after the <code>DELETE</code> leaves the post in search. <span class="answer">2.</span> A timeout on <code>search.Delete</code> returns an error after the DB committed, so the stores drift forever. <span class="answer">3.</span> No ordering: a concurrent update can reach search after the delete. <span class="answer">4.</span> A retry is unsafe without idempotency. Fix: write only to Postgres and let a CDC consumer apply the delete to search.</p>
+  </div>
+  <h3>Where to go next</h3>
+  <ul>
+    <li><a href="../../markdown/system-design/04-storage/01-storage-families.md">Storage Families</a>: the reference note this chapter retells.</li>
+    <li><a href="../../markdown/system-design/04-storage/02-database-storage-engines.md">Database Storage Engines</a>: pages, heap files, B-Tree, LSM, WAL, buffer pool, MVCC.</li>
+    <li><a href="../../markdown/system-design/04-storage/03-lsm-trees.md">LSM Trees</a>: the write-optimized engine, end to end.</li>
+    <li><a href="../../markdown/system-design/03-data-modeling/03-index-design.md">Index Design</a>: key design, selectivity, composite and covering indexes.</li>
+    <li><a href="../../markdown/system-design/06-consistency/01-transaction-isolation-and-mvcc.md">Transaction Isolation and MVCC</a>: what "ACID" actually buys.</li>
+    <li><a href="../../markdown/system-design/07-read-path/01-caching-and-read-scaling.md">Caching and Read Scaling</a>: the cache layer, invalidation, stampede.</li>
+    <li><a href="../../markdown/system-design/09-specialized-structures/03-inverted-index.md">Inverted Index</a>: the search family's internals.</li>
+    <li><a href="../../markdown/system-design/08-async/01-messaging-and-streams.md">Messaging and Streams</a>: the log as a store; CDC plumbing.</li>
+    <li><a href="../../markdown/system-design/05-scaling-data/03-multi-region-and-disaster-recovery.md">Multi-Region Design and Disaster Recovery</a>: distribution and CAP in depth.</li>
+  </ul>
+</section>
+
+<script>
+/* Head First chapter kit: turns small text blocks into hand-drawn figures.
+   Components: .hf-box[data-kind], .hf-say[data-who], .hf-here, pre.hf-seq, pre.hf-code, pre.hf-lanes.
+   The authoring guide is cheatsheets/head-first/AGENTS.md. */
+(function () {
+  "use strict";
+  const C = { ink: "#1d1d1f", soft: "#5a5650", faint: "#a39e94", blue: "#2350b8", red: "#c62828", green: "#2e7d32", panel: "#f3eedf" };
+  const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+  // ── shared drawing parts ───────────────────────────
+  const strokeHead = 'fill="none" stroke="#1d1d1f" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"';
+  const body = '<circle cx="35" cy="22" r="14" fill="#fff"/><path d="M35 36v36M35 48l-18 12M35 48l18 12M35 72l-13 30M35 72l13 30"/>';
+  const eyes = '<path d="M30 20h.1M40 20h.1" stroke-width="3.6"/>';
+  const CHARS = {
+    you: `<g ${strokeHead}>${body}${eyes}<path d="M29 28q6 4 12 0"/><path d="M22 14l3-7 4 5 4-7 3 6 5-5 2 7 4-2"/></g>`,
+    ops: `<g ${strokeHead}>${body}${eyes}<path d="M30 29h10"/><path d="M19 22a16 16 0 0 1 32 0"/><rect x="16" y="19" width="5" height="9" rx="2" fill="#1d1d1f"/><path d="M19 28q2 8 11 7"/></g>`,
+    pm: `<g ${strokeHead}>${body}<circle cx="30" cy="20" r="4"/><circle cx="41" cy="20" r="4"/><path d="M34 20h3"/><path d="M29 28q6 4 12 0"/><rect x="47" y="52" width="16" height="20" rx="2" fill="#fff3a3"/><path d="M50 58h10M50 63h10M50 68h6" stroke-width="1.5"/></g>`,
+    user: `<g ${strokeHead}>${body}${eyes}<path d="M29 29q6-3 12 0"/><rect x="49" y="50" width="11" height="18" rx="2" fill="#dff0ff"/></g>`,
+    interviewer: `<g ${strokeHead}>${body}<circle cx="30" cy="20" r="4"/><circle cx="41" cy="20" r="4"/><path d="M34 20h3M30 29h10"/><path d="M35 36l-3 6 3 14 3-14z" fill="#c62828" stroke-width="1.5"/></g>`,
+    kernel: `<g ${strokeHead}><rect x="10" y="8" width="50" height="46" rx="8" fill="#f3eedf"/>${eyes.replace(/20/g, "26")}<path d="M28 38q7 5 14 0"/><path d="M18 8V2M30 8V2M42 8V2M54 8V2M18 54v6M30 54v6M42 54v6M54 54v6"/><path d="M35 60v14M35 66l-14 8M35 66l14 8M35 74l-10 28M35 74l10 28"/></g>`
+  };
+  const ICON = (p) => `<g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${p}</g>`;
+  const ICONS = {
+    bulb: ICON('<path d="M15 4a8 8 0 0 0-5 14v4h10v-4a8 8 0 0 0-5-14z"/><path d="M11 25h8M12 28h6"/>'),
+    pencil: ICON('<path d="M4 26l3-9 14-14 6 6-14 14z"/><path d="M7 17l6 6M18 6l6 6"/>'),
+    qm: ICON('<path d="M10 10a5 5 0 1 1 7 4.6c-1.4.7-2 1.6-2 3V20"/><path d="M15 25v.5"/>'),
+    warn: ICON('<path d="M15 3l13 24H2z"/><path d="M15 11v8M15 23v.5"/>'),
+    cup: ICON('<path d="M5 11h16v7a7 7 0 0 1-7 7h-2a7 7 0 0 1-7-7z"/><path d="M21 13h2a3 3 0 0 1 0 6h-2M10 3c-1 2 1 3 0 5M15 3c-1 2 1 3 0 5"/>'),
+    fire: ICON('<path d="M15 3c2 6 9 8 9 15a9 9 0 0 1-18 0c0-4 3-6 3-9 2 2 3 4 3 4 0-4 1-7 3-10z"/>'),
+    magnet: ICON('<path d="M6 4v10a9 9 0 0 0 18 0V4h-6v10a3 3 0 0 1-6 0V4z"/><path d="M6 9h6M18 9h6"/>'),
+    mask: ICON('<path d="M3 9c4-3 20-3 24 0 0 8-4 14-12 14S3 17 3 9z"/><path d="M8 13q3-2 5 0M17 13q3-2 5 0"/>'),
+    bug: ICON('<ellipse cx="15" cy="17" rx="7" ry="9"/><path d="M15 8v18M8 13H3M8 19H3M22 13h5M22 19h5M11 6l-2-3M19 6l2-3"/>'),
+    check: ICON('<path d="M4 16l7 7L26 6"/>'),
+    key: ICON('<circle cx="9" cy="15" r="5"/><path d="M14 15h13M22 15v5M26 15v4"/>'),
+    pin: ICON('<path d="M10 3h10l-2 8 5 5H7l5-5z"/><path d="M15 16v11"/>'),
+    eye: ICON('<path d="M2 15s5-9 13-9 13 9 13 9-5 9-13 9S2 15 2 15z"/><circle cx="15" cy="15" r="4"/>')
+  };
+  const KINDS = {
+    brain: ["BRAIN POWER", "bulb"], sharpen: ["Sharpen your pencil", "pencil"], nodumb: ["There are no Dumb Questions", "qm"],
+    watch: ["Watch it!", "warn"], relax: ["Relax", "cup"], fireside: ["Fireside Chat", "fire"], magnets: ["Code Magnets", "magnet"],
+    whoami: ["Who am I?", "mask"], spotbug: ["Spot the bug", "bug"], bethe: ["Be the …", "eye"], bullets: ["BULLET POINTS", "check"],
+    solution: ["Exercise Solution", "key"], remember: ["Remember this", "pin"]
+  };
+
+  const defs = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+    <filter id="hf-rough" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7"/><feDisplacementMap in="SourceGraphic" scale="2.6"/></filter>
+    ${[["k", C.ink], ["b", C.blue], ["r", C.red], ["g", C.faint]].map(([id, c]) =>
+      `<marker id="hf-a${id}" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M1,1.5 L10.5,6 L1,10.5" fill="none" stroke="${c}" stroke-width="1.8" stroke-linecap="round"/></marker>`).join("")}
+    ${Object.entries(CHARS).map(([k, v]) => `<symbol id="hf-${k}" viewBox="0 0 70 110">${v}</symbol>`).join("")}
+    ${Object.entries(ICONS).map(([k, v]) => `<symbol id="hf-i-${k}" viewBox="0 0 30 30">${v}</symbol>`).join("")}
+  </defs></svg>`;
+
+  // ── boxes ──────────────────────────────────────────
+  function boxes() {
+    document.querySelectorAll(".hf-box[data-kind]").forEach((el) => {
+      const [title, icon] = KINDS[el.dataset.kind] || [el.dataset.kind, "pin"];
+      const tag = document.createElement("div");
+      tag.className = "tag";
+      tag.innerHTML = `<svg style="color:currentColor"><use href="#hf-i-${icon}"/></svg>${esc(el.dataset.title || title)}`;
+      el.prepend(tag);
+    });
+  }
+
+  // ── characters ─────────────────────────────────────
+  function characters() {
+    document.querySelectorAll(".hf-say[data-who]").forEach((el) => {
+      const bubble = document.createElement("div");
+      bubble.className = "bubble";
+      if (el.dataset.name) bubble.innerHTML = `<span class="who">${esc(el.dataset.name)}</span>`;
+      while (el.firstChild) bubble.appendChild(el.firstChild);
+      el.innerHTML = `<svg viewBox="0 0 70 110" role="img" aria-label="${esc(el.dataset.name || el.dataset.who)}"><use href="#hf-${el.dataset.who}"/></svg>`;
+      el.appendChild(bubble);
+    });
+  }
+
+  // ── you-are-here map ───────────────────────────────
+  function here() {
+    document.querySelectorAll(".hf-here[data-steps]").forEach((el) => {
+      const steps = el.dataset.steps.split(",").map((s) => s.trim());
+      const at = +el.dataset.at || 0;
+      const W = 960, n = steps.length, x0 = 50, x1 = W - 50, gap = (x1 - x0) / (n - 1);
+      const xs = steps.map((_, i) => x0 + i * gap);
+      let d = `M${xs[0]} 46`;
+      for (let i = 1; i < n; i++) d += ` Q ${xs[i - 1] + gap / 2} ${i % 2 ? 30 : 62}, ${xs[i]} 46`;
+      let s = `<path class="rough" d="${d}" fill="none" stroke="${C.faint}" stroke-width="2.2" stroke-dasharray="7 6"/>`;
+      steps.forEach((label, i) => {
+        const cur = i + 1 === at, done = i + 1 < at;
+        s += `<circle class="rough" cx="${xs[i]}" cy="46" r="${cur ? 15 : 10}" fill="${cur ? "#ffec6e" : done ? C.ink : "#fff"}" stroke="${cur ? C.red : C.ink}" stroke-width="${cur ? 3 : 2}"/>`;
+        s += `<text x="${xs[i]}" y="${cur ? 92 : 88}" text-anchor="middle" font-size="${cur ? 22 : 18}" fill="${cur ? C.red : C.soft}">${esc(label)}</text>`;
+      });
+      if (at) {
+        const x = xs[at - 1];
+        s += `<text x="${x}" y="8" text-anchor="middle" font-size="20" fill="${C.red}">you are here</text><path d="M${x} 13 V 24" stroke="${C.red}" stroke-width="2" marker-end="url(#hf-ar)"/>`;
+      }
+      el.innerHTML = `<svg viewBox="0 -8 ${W} 108" role="img" aria-label="Chapter map, step ${at} of ${n}: ${esc(steps[at - 1] || "")}">${s}</svg>`;
+    });
+  }
+
+  // ── sequence diagrams ──────────────────────────────
+  // actors: Client | Server      >  label   (left to right, ink)     <  label  (right to left)
+  // add r, b or g after the arrow for red, blue or grey: >r GET   <b 200 OK   >g SYN
+  // -- text   band across both lifelines     [L] text / [R] text   state note beside the last arrow end
+  // ]3 text   bracket on the right over the last 3 arrows     #L text   thick blue bar on the left lifeline from here down
+  function seq() {
+    document.querySelectorAll("pre.hf-seq").forEach((el) => {
+      const lines = el.textContent.split("\n").map((l) => l.trim()).filter(Boolean);
+      const W = +el.dataset.width || 960, L = +el.dataset.l || 250, R = +el.dataset.r || 640, dy = 22;
+      let names = ["Client", "Server"], y = 64, lastL = y, lastR = y, out = [], spans = [], bar = null;
+      const colors = { "": C.ink, r: C.red, b: C.blue, g: C.faint }, mk = { "": "k", r: "r", b: "b", g: "g" };
+      for (const line of lines) {
+        let m;
+        if ((m = line.match(/^actors:\s*(.+?)\s*\|\s*(.+)$/))) { names = [m[1], m[2]]; continue; }
+        if ((m = line.match(/^([<>])([rbg]?)\s+(.*)$/))) {
+          y += 52;
+          const right = m[1] === ">", col = colors[m[2]], [x1, x2] = right ? [L + 2, R - 4] : [R - 2, L + 4];
+          out.push(`<path class="rough" d="M${x1} ${y} L ${x2} ${y + dy}" stroke="${col}" stroke-width="2.2" marker-end="url(#hf-a${mk[m[2]]})"/>`);
+          out.push(`<text x="${(L + R) / 2}" y="${y - 3}" text-anchor="middle" font-size="22" fill="${col}">${esc(m[3])}</text>`);
+          spans.push([y, y + dy]);
+          if (right) { lastL = y; lastR = y + dy; } else { lastR = y; lastL = y + dy; }
+          continue;
+        }
+        if ((m = line.match(/^--\s*(.*)$/))) {
+          y += 50;
+          out.push(`<rect class="rough" x="${L + 10}" y="${y - 14}" width="${R - L - 20}" height="36" rx="10" fill="${C.panel}" stroke="${C.faint}" stroke-width="1.5"/>`);
+          out.push(`<text x="${(L + R) / 2}" y="${y + 10}" text-anchor="middle" font-size="20" fill="${C.soft}">${esc(m[1])}</text>`);
+          lastL = lastR = y; continue;
+        }
+        if ((m = line.match(/^\[([LR])\]\s*(.*)$/))) {
+          const left = m[1] === "L", yy = (left ? lastL : lastR) + 6;
+          out.push(`<text x="${left ? L - 16 : R + 16}" y="${yy}" text-anchor="${left ? "end" : "start"}" font-size="19" fill="${C.soft}">${esc(m[2])}</text>`);
+          continue;
+        }
+        if ((m = line.match(/^\](\d+)\s*(.*)$/))) {
+          const k = Math.min(+m[1], spans.length), a = spans[spans.length - k][0], b = spans[spans.length - 1][1], bx = R + 150;
+          out.push(`<path class="rough" d="M${bx} ${a} q 12 0 12 12 V ${(a + b) / 2 - 8} q 0 8 9 8 q -9 0 -9 8 V ${b - 12} q 0 12 -12 12" fill="none" stroke="${C.red}" stroke-width="2"/>`);
+          m[2].split("/").forEach((t, i) => out.push(`<text x="${bx + 30}" y="${(a + b) / 2 - 8 + i * 24}" font-size="22" fill="${C.red}">${esc(t.trim())}</text>`));
+          continue;
+        }
+        if ((m = line.match(/^#L\s*(.*)$/))) { bar = { y: lastL, text: m[1] }; continue; }
+      }
+      const H = y + (bar ? 120 : 64);
+      if (bar) {
+        out.push(`<path d="M${L} ${bar.y} V ${H - 14}" stroke="${C.blue}" stroke-width="8" stroke-linecap="round"/>`);
+        bar.text.split("/").forEach((t, i) => out.push(`<text x="${L - 16}" y="${bar.y + 30 + i * 22}" text-anchor="end" font-size="${i ? 19 : 23}" fill="${C.blue}">${esc(t.trim())}</text>`));
+      }
+      const head = `<path class="rough" d="M${L} 46 V ${H - 10} M${R} 46 V ${H - 10}" stroke="${C.faint}" stroke-width="2.4"/>
+        <text x="${L}" y="34" text-anchor="middle" font-size="27">${esc(names[0])}</text><text x="${R}" y="34" text-anchor="middle" font-size="27">${esc(names[1])}</text>`;
+      const svg = document.createElement("div");
+      svg.innerHTML = `<svg class="fig" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(el.dataset.label || "sequence diagram")}">${head}${out.join("")}</svg>`;
+      el.replaceWith(svg.firstChild);
+    });
+  }
+
+  // ── annotated code: write //✎ note (blue) or //✗ note (red) at the end of a line ──
+  function code() {
+    document.querySelectorAll("pre.hf-code").forEach((el) => {
+      const lines = el.innerHTML.replace(/^\n+|\s+$/g, "").split("\n");
+      const box = document.createElement("div");
+      box.className = "hf-code";
+      for (const raw of lines) {
+        const m = raw.match(/^(.*?)\s*\/\/([✎✗])\s?(.*)$/);
+        if (m) box.insertAdjacentHTML("beforeend", `<code>${m[1] || " "}</code><span class="${m[2] === "✗" ? "red" : ""}">${m[3]}</span>`);
+        else box.insertAdjacentHTML("beforeend", `<code class="full">${raw || " "}</code>`);
+      }
+      el.replaceWith(box);
+    });
+  }
+
+  // ── packet lanes ───────────────────────────────────
+  // ## heading     name: A1 A2 !B2 ~B3 | note      (!x lost, ~x held, | note; |! red note)
+  function lanes() {
+    document.querySelectorAll("pre.hf-lanes").forEach((el) => {
+      const div = document.createElement("div");
+      div.className = "hf-lanes";
+      el.textContent.split("\n").map((l) => l.trim()).filter(Boolean).forEach((line) => {
+        if (line.startsWith("## ")) { div.insertAdjacentHTML("beforeend", `<div class="lt">${esc(line.slice(3))}</div>`); return; }
+        const [lhs, note] = line.split(/\s\|/);
+        const [name, toks] = lhs.split(":");
+        const pks = (toks || "").trim().split(/\s+/).filter(Boolean).map((t) =>
+          t[0] === "!" ? `<span class="pk lost">${esc(t.slice(1))}</span>` : t[0] === "~" ? `<span class="pk held">${esc(t.slice(1))}</span>` : `<span class="pk">${esc(t)}</span>`).join("");
+        const n = note ? (note[0] === "!" ? `<span class="note red">${esc(note.slice(1).trim())}</span>` : `<span class="note">${esc(note.trim())}</span>`) : "";
+        div.insertAdjacentHTML("beforeend", `<div class="lane"><span class="ln">${name.trim() === "note" ? "" : esc(name.trim())}</span>${pks}${n}</div>`);
+      });
+      el.replaceWith(div);
+    });
+  }
+
+  // ── paper switcher: lets the reader try each paper style; the choice is kept per browser ──
+  const PAPERS = ["lined", "grid", "dots", "legal", "kraft", "plain"];
+  function paper() {
+    const body = document.body;
+    if (body.dataset.switcher === "off") return;
+    let saved = null;
+    try { saved = localStorage.getItem("hf-paper"); } catch (e) { /* storage blocked */ }
+    if (PAPERS.includes(saved)) body.dataset.paper = saved;
+    const bar = document.createElement("div");
+    bar.className = "hf-paper";
+    bar.setAttribute("role", "group");
+    bar.setAttribute("aria-label", "Paper style");
+    bar.innerHTML = "paper:" + PAPERS.map((p) => `<button type="button" data-p="${p}">${p}</button>`).join("");
+    const mark = () => bar.querySelectorAll("button").forEach((b) =>
+      b.setAttribute("aria-pressed", String(b.dataset.p === (body.dataset.paper || "lined"))));
+    bar.addEventListener("click", (e) => {
+      const p = e.target.dataset && e.target.dataset.p;
+      if (!p) return;
+      body.dataset.paper = p;
+      try { localStorage.setItem("hf-paper", p); } catch (err) { /* storage blocked */ }
+      mark();
+    });
+    mark();
+    body.appendChild(bar);
+  }
+
+  function pages() { document.querySelectorAll(".page").forEach((p, i) => { p.dataset.page = i + 1; }); }
+
+  function init() {
+    document.body.insertAdjacentHTML("afterbegin", defs);
+    seq(); code(); lanes(); here(); boxes(); characters(); pages(); paper();
+    window.addEventListener("beforeprint", () => document.querySelectorAll("details").forEach((d) => { d.open = true; }));
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+  else init();
+})();
+</script>
+</body>
+</html>

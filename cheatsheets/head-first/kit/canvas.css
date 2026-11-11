@@ -1,0 +1,166 @@
+/* Canvas projection kit: landscape sheets that place a note's own words around drawings.
+   Used by scripts/build-canvas.py. Rules: cheatsheets/head-first/AGENTS.md, Canvas projections. */
+:root{--ink:#23303f;--soft:#6b7380;--sage:#4f7a63;--sage-t:rgba(79,122,99,.16);--terra:#c8654a;--terra-t:#f8e9e3;
+  --paper:#fbfaf6;--dot:rgba(35,48,63,.10);--code:#f1efe7;--peach:#fde9dc;--mint:#e4f0e8;
+  --hand:'Caveat','Bradley Hand',cursive;--kalam:'Kalam','Chalkboard SE',cursive;--serif:'Source Serif 4',Georgia,serif;--mono:'JetBrains Mono',ui-monospace,Menlo,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:#dcdad4;color:var(--ink)}
+code,pre{font-family:var(--mono);font-variant-ligatures:none;tab-size:4}
+
+/* a canvas is one landscape sheet, 1600 x 1000 units; everything on it is placed in those units
+   and scales with the sheet, so screen and print look the same */
+.canvas{position:relative;width:min(1600px,100% - 32px);margin:24px auto;aspect-ratio:1600/1118;container-type:inline-size;
+  background:radial-gradient(var(--dot) 1.1px,transparent 1.3px) 0 0/1.4cqw 1.4cqw,var(--paper);
+  box-shadow:0 1px 0 rgba(0,0,0,.05),0 18px 40px -22px rgba(30,30,40,.45);border-radius:4px;overflow:hidden;
+  font:1.42cqw/1.45 var(--serif)}
+.canvas>svg.ink{position:absolute;inset:0;width:100%;height:100%;overflow:visible;z-index:2;pointer-events:none}
+.at{position:absolute;margin:0}
+.at p{margin:0 0 .55em}
+.at p:last-child{margin-bottom:0}
+.at code{font-size:.84em;background:var(--code);padding:.05em .3em;border-radius:.25em}
+
+h2.at{font:700 3.4cqw/1 var(--hand);color:var(--ink)}
+h2 code{font:600 .6em var(--mono);color:var(--sage);background:var(--mint);padding:.05em .3em;border-radius:.2em}
+/* handwritten annotation: a note sentence written beside the drawing */
+.note{font:400 1.12cqw/1.38 var(--kalam);color:var(--ink)}
+.note b{color:var(--terra)}
+.note.sage b{color:var(--sage)}
+.note code{background:transparent;padding:0;font-size:.9em}
+/* formula / code on the sheet */
+pre.at{background:var(--code);border:1px solid #e2dfd6;border-radius:.5cqw;padding:.8cqw 1cqw;font-size:.95cqw;line-height:1.55;white-space:pre}
+/* sticky note and index card */
+.sticky{background:var(--peach);padding:1.1cqw 1.2cqw;font:400 1.12cqw/1.38 var(--kalam);box-shadow:0 .6cqw 1.2cqw -.8cqw rgba(0,0,0,.35);transform:rotate(-2deg)}
+.sticky b{font:700 1.5cqw var(--hand);color:var(--terra)}
+.card{background:#fff;border:1px solid #e2dfd6;padding:1cqw 1.2cqw;font:400 1.12cqw/1.38 var(--kalam);box-shadow:0 .6cqw 1.2cqw -.9cqw rgba(0,0,0,.35);transform:rotate(1deg)}
+.card::before{content:"";position:absolute;top:-.7cqw;left:40%;width:5.5cqw;height:1.3cqw;background:rgba(200,101,74,.28);transform:rotate(-3deg)}
+.recall{border:.12cqw dashed var(--sage);border-radius:.7cqw;padding:.8cqw 1cqw;background:#fff;font:400 1.3cqw/1.32 var(--kalam)}
+.recall .k{display:block;font:700 1.15cqw var(--hand);color:var(--soft)}
+.recall .a{display:block;margin-top:.4cqw;padding-top:.4cqw;border-top:1px solid #e2dfd6;font:700 1.5cqw/1.15 var(--hand);color:var(--sage)}
+/* speech bubble */
+.bubble{background:#fff;border:.12cqw solid #d9d5ca;border-radius:1.4cqw 1.4cqw 1.4cqw .3cqw;padding:.7cqw 1cqw;font:400 1.35cqw/1.3 var(--kalam)}
+
+/* svg drawing styles */
+.ink .rough{filter:url(#rough)}
+.ink text{font-family:var(--hand);font-weight:700;fill:var(--ink);font-variant-ligatures:none;font-feature-settings:"liga" 0,"calt" 0}
+.ink .lbl{font-size:24px;fill:var(--soft)}
+.ink .val{font-size:30px}
+.ink .tag{font-size:26px;fill:var(--terra)}
+.ink .tag.s{fill:var(--sage)}
+.ink .mono{font-family:var(--mono);font-weight:600;font-size:19px}
+.ink .bar{fill:#fff;stroke:var(--ink);stroke-width:2.4}
+.ink .wall{fill:var(--terra-t);stroke:var(--terra);stroke-width:2.8}
+.ink .pop{fill:#fff;stroke:var(--sage);stroke-width:3}
+.ink .area{fill:var(--sage-t);stroke:none}
+.ink .arr{fill:none;stroke:var(--ink);stroke-width:2;stroke-linecap:round}
+.ink .arr.t{stroke:var(--terra)} .ink .arr.s{stroke:var(--sage)}
+.ink .dash{stroke-dasharray:7 6}
+.ink .ground{stroke:var(--ink);stroke-width:2.4}
+.ink .frame{fill:#fff;stroke:#d9d5ca;stroke-width:1.6}
+.ink .gone{fill:none;stroke:var(--soft);stroke-width:2;stroke-dasharray:6 5}
+.ink .cross{stroke:var(--terra);stroke-width:2.4;fill:none}
+.ink .circ{fill:none;stroke:var(--terra);stroke-width:3}
+.ink .big{font-size:22px} .ink .op{fill:var(--terra);font-weight:700}
+
+@page{size:297mm 207.5mm;margin:0}
+@media print{body{background:#fff}.canvas{width:100%;margin:0;border-radius:0;box-shadow:none;break-after:page;background:var(--paper);-webkit-print-color-adjust:exact;print-color-adjust:exact}.theme-note{display:none}.sticky,.card{box-shadow:none;outline:1px solid #e6e1d5}}
+
+/* ── generated sheets: the same 1600 x 1000 page, filled by columns of note blocks ── */
+.sheet{position:relative;width:min(1600px,100% - 32px);margin:24px auto;aspect-ratio:1600/1118;container-type:inline-size;
+  background:radial-gradient(var(--dot) 1.1px,transparent 1.3px) 0 0/1.4cqw 1.4cqw,var(--paper);
+  box-shadow:0 1px 0 rgba(0,0,0,.05),0 18px 40px -22px rgba(30,30,40,.45);border-radius:4px;overflow:hidden;
+  font:1.05cqw/1.5 var(--serif);padding:2.6cqw 3.4cqw 2.4cqw;display:flex;flex-direction:column}
+.sheet h2.sh{font:700 3cqw/1.05 var(--hand);margin:0;color:var(--ink)}
+.sheet h2.sh.big{font-size:4.6cqw}
+.sheet h2.sh::after{content:"";display:block;width:22cqw;height:.32cqw;margin-top:.5cqw;background:var(--terra);border-radius:1cqw;transform:rotate(-.6deg)}
+.sheet h3.sh{font:700 2cqw/1.1 var(--hand);margin:.2cqw 0 0;color:var(--ink)}
+.sheet .body{flex:1;display:grid;gap:2.4cqw;min-height:0;margin-top:1.4cqw;align-items:start}
+.sheet .col{display:flex;flex-direction:column;gap:.9cqw;min-height:0;min-width:0}
+.sheet p{margin:0}
+.sheet ul{margin:0;padding-left:1.4cqw} .sheet li{margin:.25cqw 0}
+.sheet code{font-size:.86em;background:var(--code);padding:.05em .3em;border-radius:.25em}
+.sheet pre{margin:0;background:var(--code);border:1px solid #e2dfd6;border-radius:.5cqw;padding:.7cqw 0;font-size:.76cqw;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;font-family:var(--mono);font-variant-ligatures:none;tab-size:4}
+.sheet pre .l{display:block;padding:0 1cqw}
+.sheet pre.diff .add{background:#e3f0e6;color:#2f6b45} .sheet pre.diff .del{background:#f7e4df;color:#a8432c}
+.sheet pre.notes{display:grid;grid-template-columns:minmax(0,1fr) minmax(8cqw,30%)}
+.sheet pre.notes .n{font:700 1.15cqw/1.1 var(--hand);color:var(--sage);padding-right:.8cqw;align-self:center;white-space:normal}
+.sheet pre.notes .n:not(:empty)::before{content:"⟵ "}
+.sheet figure.paper{margin:0;align-self:center;width:100%;max-width:43.75cqw;background:#fff;padding:.4cqw;border-radius:3px;outline:1px solid #e6e1d5}
+.sheet figure.paper img{display:block;width:100%;height:auto}
+.sheet .quote{border-left:.25cqw solid var(--sage);padding:.1cqw 0 .1cqw 1cqw}
+.sheet .quote p+p{margin-top:.4cqw}
+.sheet table{border-collapse:collapse;width:100%;font-size:.9cqw;background:#fff;outline:1px solid #e2dfd6}
+.sheet th{font:700 1.25cqw/1.1 var(--hand);color:var(--sage);background:var(--mint);text-align:left;padding:.45cqw .7cqw}
+.sheet td{padding:.4cqw .7cqw;border-top:1px solid #e9e6dd;vertical-align:top}
+.sheet .ticket{position:relative;background:#fff;border:1px solid #e2dfd6;padding:1cqw 1.2cqw .8cqw;font:400 1.08cqw/1.38 var(--kalam);transform:rotate(.8deg);box-shadow:0 .6cqw 1.2cqw -.9cqw rgba(0,0,0,.35)}
+.sheet .ticket::before{content:"";position:absolute;top:-.7cqw;left:40%;width:5.5cqw;height:1.3cqw;background:rgba(200,101,74,.28);transform:rotate(-3deg)}
+.sheet .ticket b{color:var(--terra)} .sheet .ticket code{background:transparent}
+.sheet .sticky{transform:rotate(-1.2deg)}
+.sheet .sticky code{background:transparent}
+.sheet .box{background:var(--mint);border-radius:.7cqw;padding:.8cqw 1.1cqw}
+.sheet .box.warn{background:var(--terra-t)}
+.sheet .box li b{color:var(--sage)} .sheet .box.warn li b,.sheet .box.warn p b{color:var(--terra)}
+.sheet .note{font:400 1.12cqw/1.38 var(--kalam);border-left:.22cqw solid var(--sage);padding-left:1cqw}
+.sheet .note code{background:transparent;padding:0}
+.say{display:flex;gap:1cqw;align-items:flex-end;color:var(--ink)}
+.say>svg{width:2.6cqw;flex:none}
+.say.right{flex-direction:row-reverse}
+.say.think .bubble{border-style:dashed}
+@media print{.sheet{width:100%;margin:0;box-shadow:none;break-after:page;background:var(--paper);-webkit-print-color-adjust:exact;print-color-adjust:exact}.sheet .ticket,.sheet .sticky{box-shadow:none;outline:1px solid #e6e1d5}}
+.sheet.dense pre{font-size:.7cqw}
+
+/* ── placed blocks on a hand-laid sheet (build-canvas.py "place") ── */
+.canvas h2.sh{font:700 3.2cqw/1.05 var(--hand);margin:0;color:var(--ink)}
+.canvas h2.sh::after{content:"";display:block;width:22cqw;height:.32cqw;margin-top:.5cqw;background:var(--terra);border-radius:1cqw;transform:rotate(-.6deg)}
+.canvas h3.sh{font:700 2.1cqw/1.1 var(--hand);margin:0;color:var(--ink)}
+.canvas .blk>*+*{margin-top:.6cqw}
+.canvas .blk p{margin:0}
+.canvas .blk ul{margin:0;padding-left:1.4cqw} .canvas .blk li{margin:.25cqw 0}
+.canvas .blk pre{margin:0;background:var(--code);border:1px solid #e2dfd6;border-radius:.5cqw;padding:.7cqw 0;font-size:1.12cqw;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;font-family:var(--mono);font-variant-ligatures:none;tab-size:4}
+.canvas .blk pre .l{display:block;padding:0 1cqw}
+.canvas .blk pre.diff .add{background:#e3f0e6;color:#2f6b45} .canvas .blk pre.diff .del{background:#f7e4df;color:#a8432c}
+.canvas .blk pre.notes{display:grid;grid-template-columns:minmax(0,1fr) minmax(8cqw,32%)}
+.canvas .blk pre.notes .n{font:700 1.45cqw/1.1 var(--hand);color:var(--sage);padding-right:.8cqw;align-self:center;white-space:normal}
+.canvas .blk pre.notes .n:not(:empty)::before{content:"⟵ "}
+.canvas .blk.small pre{font-size:1.02cqw}
+.canvas .blk .quote{border-left:.25cqw solid var(--sage);padding:.1cqw 0 .1cqw 1cqw}
+.canvas .blk table{border-collapse:collapse;width:100%;font-size:1.25cqw;background:#fff;outline:1px solid #e2dfd6}
+.canvas .blk th{font:700 1.3cqw/1.1 var(--hand);color:var(--sage);background:var(--mint);text-align:left;padding:.45cqw .7cqw}
+.canvas .blk td{padding:.4cqw .7cqw;border-top:1px solid #e9e6dd;vertical-align:top}
+.canvas .blk figure.paper{margin:0;background:#fff;padding:.4cqw;outline:1px solid #e6e1d5}
+.canvas .blk figure.paper img{display:block;width:100%;height:auto}
+/* paper objects for placed blocks */
+.canvas .blk.note{font:400 1.4cqw/1.36 var(--kalam)}
+.canvas .blk.note code{background:transparent;padding:0}
+.canvas .blk.note b{color:var(--terra)}
+.canvas .blk.note.sage b{color:var(--sage)}
+.canvas .blk.box{background:var(--mint);border-radius:.7cqw;padding:.9cqw 1.2cqw}
+.canvas .blk.box.warn{background:var(--terra-t)}
+.canvas .blk.card{position:relative}
+.canvas .blk.card code,.canvas .blk.sticky code{background:transparent}
+.canvas .blk.card b{color:var(--terra)}
+.canvas .blk.alert{border-left:.3cqw solid var(--terra);background:var(--terra-t);border-radius:0 .6cqw .6cqw 0;padding:.7cqw 1cqw;font:400 1.12cqw/1.38 var(--kalam)}
+.canvas .blk.alert.tip{border-color:var(--sage);background:var(--mint)}
+.canvas .blk.alert code{background:transparent}
+.canvas .say>svg{width:2.8cqw}
+/* GitHub alerts from the note: warning/caution terracotta, note/tip/important sage */
+:is(.canvas,.sheet) .gh{border-left:.3cqw solid var(--sage);background:var(--mint);border-radius:0 .6cqw .6cqw 0;padding:.7cqw 1.1cqw;font:400 1.38cqw/1.36 var(--kalam)}
+:is(.canvas,.sheet) .gh.warning,:is(.canvas,.sheet) .gh.caution{border-color:var(--terra);background:var(--terra-t)}
+:is(.canvas,.sheet) .gh p{margin:0} :is(.canvas,.sheet) .gh code{background:transparent}
+:is(.canvas,.sheet) .gh::before{display:block;font:700 1.3cqw var(--hand);color:var(--sage)}
+:is(.canvas,.sheet) .gh.warning::before{content:"Warning";color:var(--terra)} :is(.canvas,.sheet) .gh.caution::before{content:"Caution";color:var(--terra)}
+:is(.canvas,.sheet) .gh.tip::before{content:"Tip"} :is(.canvas,.sheet) .gh.note::before{content:"Note"} :is(.canvas,.sheet) .gh.important::before{content:"Important"}
+.canvas .blk.small2 pre{font-size:.96cqw}
+/* a token circled on the board: the code text is unchanged, only ringed */
+.canvas .mk{border:.16cqw solid var(--terra);border-radius:50%;padding:.1em .35em;margin:-.1em -.35em}
+/* long code shown in two columns side by side; lines and order unchanged */
+.canvas .blk.cols2 pre{column-count:2;column-gap:2cqw;display:block}
+.canvas .blk.cols2 pre .l{break-inside:avoid}
+.canvas .blk.cols2 pre .l{padding:0 1cqw}
+.canvas .blk ol{margin:0;padding-left:1.8cqw} .canvas .blk ol li{margin:.2cqw 0}
+.canvas h4.sh{font:700 1.8cqw/1.1 var(--hand);margin:0;color:var(--terra)}
+/* the note's own figures, given a hand-drawn wobble */
+.canvas .blk figure.paper.hand img{filter:url(#rough)}
+.canvas .blk figure.paper{outline:none;padding:0;background:transparent}
+.canvas h2.sh a,.canvas h3.sh a{color:inherit;text-decoration:none}
+.canvas .blk.small table{font-size:1.05cqw} .canvas .blk.small th{font-size:1.15cqw} .canvas .blk.small td{padding:.25cqw .6cqw}
+@media print{.canvas .blk figure.paper.hand img{filter:none}}

@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Canvas Sample</title>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Kalam:wght@400;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<!-- Sample: one note section (Stack Variation 4) laid out as landscape canvases.
+     Every sentence is the note's own text; drawings and arrows only point at it. -->
+<style>
+:root{--ink:#23303f;--soft:#6b7380;--sage:#4f7a63;--sage-t:rgba(79,122,99,.16);--terra:#c8654a;--terra-t:#f8e9e3;
+  --paper:#fbfaf6;--dot:rgba(35,48,63,.10);--code:#f1efe7;--peach:#fde9dc;--mint:#e4f0e8;
+  --hand:'Caveat','Bradley Hand',cursive;--kalam:'Kalam','Chalkboard SE',cursive;--serif:'Source Serif 4',Georgia,serif;--mono:'JetBrains Mono',ui-monospace,Menlo,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:#dcdad4;color:var(--ink)}
+code,pre{font-family:var(--mono);font-variant-ligatures:none;tab-size:4}
+
+/* a canvas is one landscape sheet, 1600 x 1000 units; everything on it is placed in those units
+   and scales with the sheet, so screen and print look the same */
+.canvas{position:relative;width:min(1600px,100% - 32px);margin:24px auto;aspect-ratio:1600/1000;container-type:inline-size;
+  background:radial-gradient(var(--dot) 1.1px,transparent 1.3px) 0 0/1.4cqw 1.4cqw,var(--paper);
+  box-shadow:0 1px 0 rgba(0,0,0,.05),0 18px 40px -22px rgba(30,30,40,.45);border-radius:4px;overflow:hidden;
+  font:1.19cqw/1.5 var(--serif)}
+.canvas>svg.ink{position:absolute;inset:0;width:100%;height:100%;overflow:visible;z-index:2;pointer-events:none}
+.at{position:absolute;margin:0}
+.at p{margin:0 0 .55em}
+.at p:last-child{margin-bottom:0}
+.at code{font-size:.84em;background:var(--code);padding:.05em .3em;border-radius:.25em}
+
+h2.at{font:700 3.4cqw/1 var(--hand);color:var(--ink)}
+h2 code{font:600 .6em var(--mono);color:var(--sage);background:var(--mint);padding:.05em .3em;border-radius:.2em}
+/* handwritten annotation: a note sentence written beside the drawing */
+.note{font:400 1.12cqw/1.38 var(--kalam);color:var(--ink)}
+.note b{color:var(--terra)}
+.note.sage b{color:var(--sage)}
+.note code{background:transparent;padding:0;font-size:.9em}
+/* formula / code on the sheet */
+pre.at{background:var(--code);border:1px solid #e2dfd6;border-radius:.5cqw;padding:.8cqw 1cqw;font-size:.95cqw;line-height:1.55;white-space:pre}
+/* sticky note and index card */
+.sticky{background:var(--peach);padding:1.1cqw 1.2cqw;font:400 1.12cqw/1.38 var(--kalam);box-shadow:0 .6cqw 1.2cqw -.8cqw rgba(0,0,0,.35);transform:rotate(-2deg)}
+.sticky b{font:700 1.5cqw var(--hand);color:var(--terra)}
+.card{background:#fff;border:1px solid #e2dfd6;padding:1cqw 1.2cqw;font:400 1.12cqw/1.38 var(--kalam);box-shadow:0 .6cqw 1.2cqw -.9cqw rgba(0,0,0,.35);transform:rotate(1deg)}
+.card::before{content:"";position:absolute;top:-.7cqw;left:40%;width:5.5cqw;height:1.3cqw;background:rgba(200,101,74,.28);transform:rotate(-3deg)}
+.recall{border:.12cqw dashed var(--sage);border-radius:.7cqw;padding:.8cqw 1cqw;background:#fff;font:400 1.12cqw/1.35 var(--kalam)}
+.recall .k{display:block;font:700 1.15cqw var(--hand);color:var(--soft)}
+.recall .a{display:block;margin-top:.4cqw;padding-top:.4cqw;border-top:1px solid #e2dfd6;font:700 1.5cqw/1.15 var(--hand);color:var(--sage)}
+/* speech bubble */
+.bubble{background:#fff;border:.12cqw solid #d9d5ca;border-radius:1.4cqw 1.4cqw 1.4cqw .3cqw;padding:.7cqw 1cqw;font:400 1.15cqw/1.3 var(--kalam)}
+
+/* svg drawing styles */
+.ink .rough{filter:url(#rough)}
+.ink text{font-family:var(--hand);font-weight:700;fill:var(--ink);font-variant-ligatures:none;font-feature-settings:"liga" 0,"calt" 0}
+.ink .lbl{font-size:24px;fill:var(--soft)}
+.ink .val{font-size:30px}
+.ink .tag{font-size:26px;fill:var(--terra)}
+.ink .tag.s{fill:var(--sage)}
+.ink .mono{font-family:var(--mono);font-weight:600;font-size:19px}
+.ink .bar{fill:#fff;stroke:var(--ink);stroke-width:2.4}
+.ink .wall{fill:var(--terra-t);stroke:var(--terra);stroke-width:2.8}
+.ink .pop{fill:#fff;stroke:var(--sage);stroke-width:3}
+.ink .area{fill:var(--sage-t);stroke:none}
+.ink .arr{fill:none;stroke:var(--ink);stroke-width:2;stroke-linecap:round}
+.ink .arr.t{stroke:var(--terra)} .ink .arr.s{stroke:var(--sage)}
+.ink .dash{stroke-dasharray:7 6}
+.ink .ground{stroke:var(--ink);stroke-width:2.4}
+.ink .frame{fill:#fff;stroke:#d9d5ca;stroke-width:1.6}
+.ink .gone{fill:none;stroke:var(--soft);stroke-width:2;stroke-dasharray:6 5}
+.ink .cross{stroke:var(--terra);stroke-width:2.4;fill:none}
+.ink .circ{fill:none;stroke:var(--terra);stroke-width:3}
+.ink .big{font-size:22px} .ink .op{fill:var(--terra);font-weight:700}
+
+.theme-note{max-width:1600px;margin:0 auto;padding:0 16px;font:700 20px var(--hand);color:#55595f}
+@page{size:A4 landscape;margin:7mm}
+@media print{body{background:#fff}.canvas{width:100%;margin:0;box-shadow:none;break-after:page;background:var(--paper);-webkit-print-color-adjust:exact;print-color-adjust:exact}.theme-note{display:none}.sticky,.card{box-shadow:none;outline:1px solid #e6e1d5}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <filter id="rough" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="2" seed="5"/><feDisplacementMap in="SourceGraphic" scale="2.4"/></filter>
+  <marker id="ah" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path d="M1.5 1.5 L10.5 6 L1.5 10.5" fill="none" stroke="context-stroke" stroke-width="1.8" stroke-linecap="round"/></marker>
+</defs></svg>
+
+<p class="theme-note">Sample: Stack Variation 4 as two landscape sheets. Sentences are the note's; drawings point at them.</p>
+
+<!-- ═════════ SHEET 1: the pop, on the histogram ═════════ -->
+<section class="canvas" aria-label="Stack Variation 4, sheet 1">
+  <svg class="ink" viewBox="0 0 1600 1000" role="img" aria-label="Histogram 3, 6, 5, 2. The arriving bar 2 at index 3 pops the bar 5 at index 2. Bar 3 at index 0 is the previous smaller, the left boundary. Bar 2 is the next smaller, the right boundary. The height-5 rectangle runs under the 6, width 2, area 10. Below, the same event on the stack.">
+    <!-- swash under the title -->
+    <path d="M64 108 C 200 98, 380 112, 560 102" fill="none" stroke="var(--terra)" stroke-width="4" stroke-linecap="round"/>
+
+    <!-- histogram [3, 6, 5, 2], baseline 560, 55 units per step -->
+    <rect class="area" x="890" y="285" width="240" height="275"/>
+    <g class="rough">
+      <rect class="wall" x="760" y="395" width="110" height="165"/>
+      <rect class="bar"  x="890" y="230" width="110" height="330" style="fill:none"/>
+      <rect class="pop"  x="1020" y="285" width="110" height="275" style="fill:none"/>
+      <rect class="wall" x="1150" y="450" width="110" height="110"/>
+      <path class="ground" d="M730 560 H 1290"/>
+      <path class="arr s dash" d="M890 285 H 1130"/>
+    </g>
+    <g text-anchor="middle">
+      <text class="val" x="815" y="485">3</text><text class="val" x="945" y="270">6</text><text class="val" x="1075" y="325">5</text><text class="val" x="1205" y="515">2</text>
+      <text class="lbl" x="815" y="592">0</text><text class="lbl" x="945" y="592">1</text><text class="lbl" x="1075" y="592">2</text><text class="lbl" x="1205" y="592">3</text>
+      <text class="tag" x="815" y="382">left</text><text class="tag s" x="1075" y="272" dx="-2" dy="-0">top</text><text class="tag" x="1205" y="437">i</text>
+      <text class="tag s" x="945" y="440" style="font-size:25px">width 2,</text><text class="tag s" x="945" y="470" style="font-size:25px">area 10</text>
+    </g>
+    <!-- "strictly between them" bracket -->
+    <g class="rough"><path class="arr s" d="M892 612 q0 14 14 14 H 996 q14 0 14 12 q0 -12 14 -12 H 1114 q14 0 14 -14"/></g>
+    <text class="tag s" x="1010" y="672" text-anchor="middle" style="font-size:24px">strictly between them</text>
+
+    <!-- arrows from the two bullets to the walls -->
+    <g class="rough">
+      <path class="arr t" d="M1296 400 C 1270 410, 1250 425, 1232 446" marker-end="url(#ah)"/>
+      <path class="arr t" d="M668 452 C 700 455, 725 462, 752 470" marker-end="url(#ah)"/>
+      <path class="arr s" d="M872 170 C 885 210, 900 260, 915 330" marker-end="url(#ah)"/>
+    </g>
+    <text class="tag s" x="806" y="158" style="font-size:24px">can even run under taller bars</text>
+
+    <!-- the same event on the stack -->
+    <g class="rough">
+      <rect class="wall" x="760" y="760" width="130" height="86" rx="8"/>
+      <rect class="pop"  x="900" y="760" width="130" height="86" rx="8" style="fill:#fff"/>
+      <rect class="wall" x="1180" y="760" width="130" height="86" rx="8"/>
+      <path class="arr" d="M1170 803 H 1040" marker-end="url(#ah)"/>
+    </g>
+    <g text-anchor="middle">
+      <text class="mono" x="825" y="796">i = 0</text><text class="mono" x="825" y="826">h = 3</text>
+      <text class="mono" x="965" y="796">i = 2</text><text class="mono" x="965" y="826">h = 5</text>
+      <text class="mono" x="1245" y="796">i = 3</text><text class="mono" x="1245" y="826">h = 2</text>
+      <text class="lbl" x="895" y="748">stack</text>
+      <text class="tag" x="825" y="876">left wall</text><text class="tag s" x="965" y="876">pops</text>
+      <text class="lbl" x="1105" y="790">pops</text>
+      <text class="tag" x="1245" y="748">h[i] = 2 arrives</text>
+    </g>
+  </svg>
+
+  <h2 class="at" style="left:3.75%;top:3.6%;width:62%">Stack Variation 4: one pop, both boundaries</h2>
+
+  <div class="at" style="left:3.75%;top:13%;width:36.5%">
+    <p>A monotonic stack can hand you both the boundaries ( previous smaller , next smaller or previous greater/ next greater) from a single pop, and that is exactly what Largest Rectangle in Histogram needs.</p>
+    <p>Keep an increasing stack of bar indices: push while bars rise. When a shorter bar <code>h[i]</code> arrives, it pops the taller bars stacked above it. Watch what one pop reveals about the popped bar <code>top</code>:</p>
+  </div>
+
+  <p class="at note" style="left:21%;top:38.5%;width:20.5%">the bar left exposed underneath is the nearest shorter bar to its left, so it is <code>top</code>'s <b>previous smaller</b> (left boundary).</p>
+  <p class="at note" style="left:81%;top:28.5%;width:17%">the current bar <code>i</code> is the first shorter bar to its right, so it is <code>top</code>'s <b>next smaller</b> (right boundary).</p>
+
+  <div class="at" style="left:3.75%;top:58%;width:37%">
+    <p>Both walls, from one event. So <code>top</code> is the tallest a rectangle can stand across the strip strictly between them:</p>
+  </div>
+<pre class="at" style="left:3.75%;top:68%;width:37%">width = right - left - 1 = i - left - 1
+area  = h[top] * width</pre>
+
+  <p class="at note sage" style="left:47.5%;top:89%;width:48%">The same event on the stack: <code>h[i] = 2</code> arrives, the top (<code>i = 2, h = 5</code>) pops, and the entry underneath (<code>i = 0, h = 3</code>) surfaces as the popped bar's left wall.</p>
+
+  <div class="at" style="left:3.75%;top:82%;width:37%;display:flex;gap:1cqw;align-items:flex-end">
+    <svg viewBox="0 0 40 70" style="width:2.8cqw;flex:none" aria-hidden="true"><g fill="none" stroke="var(--ink)" stroke-width="2.2" stroke-linecap="round"><circle cx="20" cy="12" r="9"/><path d="M20 21v24M20 29l-11 8M20 29l11 8M20 45l-8 20M20 45l8 20M16 10h.1M24 10h.1M16 16q4 2.5 8 0"/></g></svg>
+    <div class="bubble">Both walls, from one event.</div>
+  </div>
+</section>
+
+<!-- ═════════ SHEET 2: the code, and the flush ═════════ -->
+<section class="canvas" aria-label="Stack Variation 4, sheet 2">
+  <svg class="ink" viewBox="0 0 1600 1000" role="img" aria-label="The Variation 4 code with its two comments written in the margin, a sketch of bars 2, 3, 4 followed by a dashed virtual bar of height 0 that pops every bar still standing, and the problems this variation solves.">
+    <!-- flush sketch: bars 2,3,4 then a virtual 0 -->
+    <g class="rough">
+      <rect class="bar" x="110" y="780" width="80" height="80"/>
+      <rect class="bar" x="210" y="740" width="80" height="120"/>
+      <rect class="bar" x="310" y="700" width="80" height="160"/>
+      <rect class="wall dash" x="410" y="854" width="80" height="6" style="fill:none"/>
+      <path class="ground" d="M90 860 H 520"/>
+      <path class="arr t" d="M450 846 C 440 760, 400 700, 352 692" marker-end="url(#ah)"/>
+      <path class="arr t" d="M440 846 C 420 790, 300 720, 252 732" marker-end="url(#ah)"/>
+      <path class="arr t" d="M430 848 C 400 820, 220 760, 152 772" marker-end="url(#ah)"/>
+    </g>
+    <g text-anchor="middle">
+      <text class="val" x="150" y="830">2</text><text class="val" x="250" y="810">3</text><text class="val" x="350" y="790">4</text>
+      <text class="tag" x="450" y="840">0</text>
+      <text class="lbl" x="150" y="892">0</text><text class="lbl" x="250" y="892">1</text><text class="lbl" x="350" y="892">2</text>
+      <text class="mono" x="460" y="892" style="fill:var(--terra)">i == len(h)</text>
+      <text class="mono" x="580" y="852" style="fill:var(--terra)">curr = 0</text>
+    </g>
+
+    <!-- teacher marks on the code -->
+    <g class="rough"><ellipse class="circ" cx="860" cy="97" rx="19" ry="14"/></g>
+    <text class="tag" x="1004" y="103" style="font-size:24px">&#10229; walk one extra step</text>
+    <!-- margin notes on the code -->
+    <g class="rough">
+      <path class="arr s dash" d="M1262 169 H 905" marker-end="url(#ah)"/>
+      <path class="arr s dash" d="M1262 287 H 900" marker-end="url(#ah)"/>
+    </g>
+  </svg>
+
+  <div class="at" style="left:3.75%;top:5%;width:38%">
+    <p>In the previous/next language from before: in an increasing stack, the current element is the popped bar's next-smaller, and the newly exposed top is its previous-smaller. That is the whole section. The rectangle can even run <i>under</i> taller bars: in <code>[3, 6, 5, 2]</code>, popping the 5 gives left wall 3 and right wall 2, so its height-5 rectangle spans the 6 as well, width 2, area 10.</p>
+  </div>
+
+  <div class="at sticky" style="left:5%;top:50%;width:26%"><b>Flush tip:</b> walk one extra step with a virtual height of <code>0</code>, so the last standing bars still get popped and bounded.</div>
+
+<pre class="at" style="left:43.75%;top:5%;width:34%">best := 0
+for i := 0; i &lt;= len(h); i++ {
+	curr := 0
+	if i &lt; len(h) {
+		curr = h[i]
+	}
+	for len(st) > 0 &amp;&amp; h[st[len(st)-1]] > curr {
+		top := st[len(st)-1]
+		st = st[:len(st)-1]
+		left := -1
+		if len(st) > 0 {
+			left = st[len(st)-1]
+		}
+		width := i - left - 1
+		best = max(best, h[top]*width)
+	}
+	st = append(st, i)
+}</pre>
+  <p class="at note sage" style="left:79.5%;top:15.2%;width:18%">// a virtual 0 past the end flushes the stack</p>
+  <p class="at note sage" style="left:79.5%;top:27.3%;width:18%">// no smaller bar to the left</p>
+
+  <div class="at card" style="left:43.75%;top:62%;width:33%"><b>Problems:</b> Largest Rectangle in Histogram, Maximal Rectangle (run this once per row), Subarray With Elements Greater Than Threshold.</div>
+
+  <div class="at recall" style="left:79.5%;top:62%;width:17%"><span class="k">If the variation says...</span>need previous and next boundary<span class="a"><span class="k">Think...</span>pop gives right boundary; new top gives left boundary</span></div>
+</section>
+
+<!-- ═════════ SHEET 3: the same pop, frame by frame (labels are the note's phrases) ═════════ -->
+<section class="canvas" aria-label="Stack Variation 4, frame by frame">
+  <svg class="ink" viewBox="0 0 1600 1000" role="img" aria-label="Variation 4 on 3, 6, 5, 2 in five frames: two pushes while bars rise; the 5 arrives and pops the 6; the 2 arrives and pops the 5, exposing the 3 underneath, width 2, area 10, then pops the 3; a virtual height of 0 pops the last standing bar.">
+    <g class="rough">
+    <rect class="frame" x="40" y="230" width="290" height="520" rx="10"/>
+    <text class="mono" x="56" y="264">i = 0   h[i] = 3</text>
+    <path class="ground" d="M52 530 H 318"/>
+    <rect class="wall" x="60" y="440" width="40" height="90"/>
+    <text class="val" x="80" y="432" text-anchor="middle" style="font-size:22px">3</text>
+    <text class="lbl" x="80" y="554" text-anchor="middle" style="font-size:18px">0</text>
+    <text class="lbl" x="132" y="554" text-anchor="middle" style="font-size:18px">1</text>
+    <text class="lbl" x="184" y="554" text-anchor="middle" style="font-size:18px">2</text>
+    <text class="lbl" x="236" y="554" text-anchor="middle" style="font-size:18px">3</text>
+    <text class="lbl" x="288" y="554" text-anchor="middle" style="font-size:18px">4</text>
+    <text class="lbl" x="56" y="594" style="font-size:20px">stack</text>
+    <rect class="bar" x="120" y="574" width="38" height="30" rx="5"/><text class="mono" x="139" y="595" text-anchor="middle">0</text>
+    <text class="tag" x="56" y="640" style="font-size:22px">push while bars rise</text>
+    <path class="arr" d="M332 470 H 344" marker-end="url(#ah)"/>
+    <rect class="frame" x="346" y="230" width="290" height="520" rx="10"/>
+    <text class="mono" x="362" y="264">i = 1   h[i] = 6</text>
+    <path class="ground" d="M358 530 H 624"/>
+    <rect class="bar" x="366" y="440" width="40" height="90"/>
+    <text class="val" x="386" y="432" text-anchor="middle" style="font-size:22px">3</text>
+    <rect class="wall" x="418" y="350" width="40" height="180"/>
+    <text class="val" x="438" y="342" text-anchor="middle" style="font-size:22px">6</text>
+    <text class="lbl" x="386" y="554" text-anchor="middle" style="font-size:18px">0</text>
+    <text class="lbl" x="438" y="554" text-anchor="middle" style="font-size:18px">1</text>
+    <text class="lbl" x="490" y="554" text-anchor="middle" style="font-size:18px">2</text>
+    <text class="lbl" x="542" y="554" text-anchor="middle" style="font-size:18px">3</text>
+    <text class="lbl" x="594" y="554" text-anchor="middle" style="font-size:18px">4</text>
+    <text class="lbl" x="362" y="594" style="font-size:20px">stack</text>
+    <rect class="bar" x="426" y="574" width="38" height="30" rx="5"/><text class="mono" x="445" y="595" text-anchor="middle">0</text>
+    <rect class="bar" x="470" y="574" width="38" height="30" rx="5"/><text class="mono" x="489" y="595" text-anchor="middle">1</text>
+    <text class="tag" x="362" y="640" style="font-size:22px">push while bars rise</text>
+    <path class="arr" d="M638 470 H 650" marker-end="url(#ah)"/>
+    <rect class="frame" x="652" y="230" width="290" height="520" rx="10"/>
+    <text class="mono" x="668" y="264">i = 2   h[i] = 5</text>
+    <path class="ground" d="M664 530 H 930"/>
+    <rect class="bar" x="672" y="440" width="40" height="90"/>
+    <text class="val" x="692" y="432" text-anchor="middle" style="font-size:22px">3</text>
+    <rect class="gone" x="724" y="350" width="40" height="180"/>
+    <path class="cross" d="M730 356 L 758 524 M758 356 L 730 524"/>
+    <text class="val" x="744" y="342" text-anchor="middle" style="font-size:22px">6</text>
+    <rect class="wall" x="776" y="380" width="40" height="150"/>
+    <text class="val" x="796" y="372" text-anchor="middle" style="font-size:22px">5</text>
+    <text class="lbl" x="692" y="554" text-anchor="middle" style="font-size:18px">0</text>
+    <text class="lbl" x="744" y="554" text-anchor="middle" style="font-size:18px">1</text>
+    <text class="lbl" x="796" y="554" text-anchor="middle" style="font-size:18px">2</text>
+    <text class="lbl" x="848" y="554" text-anchor="middle" style="font-size:18px">3</text>
+    <text class="lbl" x="900" y="554" text-anchor="middle" style="font-size:18px">4</text>
+    <text class="lbl" x="668" y="594" style="font-size:20px">stack</text>
+    <rect class="bar" x="732" y="574" width="38" height="30" rx="5"/><text class="mono" x="751" y="595" text-anchor="middle">0</text>
+    <rect class="bar" x="776" y="574" width="38" height="30" rx="5"/><text class="mono" x="795" y="595" text-anchor="middle">2</text>
+    <text class="tag" x="668" y="640" style="font-size:22px">a shorter bar h[i] arrives</text>
+    <text class="tag" x="668" y="668" style="font-size:22px">it pops the taller bars</text>
+    <text class="tag" x="668" y="696" style="font-size:22px">stacked above it</text>
+    <path class="arr" d="M944 470 H 956" marker-end="url(#ah)"/>
+    <rect class="frame" x="958" y="230" width="290" height="520" rx="10"/>
+    <text class="mono" x="974" y="264">i = 3   h[i] = 2</text>
+    <path class="ground" d="M970 530 H 1236"/>
+    <rect class="gone" x="978" y="440" width="40" height="90"/>
+    <path class="cross" d="M984 446 L 1012 524 M1012 446 L 984 524"/>
+    <text class="val" x="998" y="432" text-anchor="middle" style="font-size:22px">3</text>
+    <rect class="gone" x="1082" y="380" width="40" height="150"/>
+    <path class="cross" d="M1088 386 L 1116 524 M1116 386 L 1088 524"/>
+    <text class="val" x="1102" y="372" text-anchor="middle" style="font-size:22px">5</text>
+    <rect class="wall" x="1134" y="470" width="40" height="60"/>
+    <text class="val" x="1154" y="462" text-anchor="middle" style="font-size:22px">2</text>
+    <text class="lbl" x="998" y="554" text-anchor="middle" style="font-size:18px">0</text>
+    <text class="lbl" x="1050" y="554" text-anchor="middle" style="font-size:18px">1</text>
+    <text class="lbl" x="1102" y="554" text-anchor="middle" style="font-size:18px">2</text>
+    <text class="lbl" x="1154" y="554" text-anchor="middle" style="font-size:18px">3</text>
+    <text class="lbl" x="1206" y="554" text-anchor="middle" style="font-size:18px">4</text>
+    <text class="lbl" x="974" y="594" style="font-size:20px">stack</text>
+    <rect class="bar" x="1038" y="574" width="38" height="30" rx="5"/><text class="mono" x="1057" y="595" text-anchor="middle">3</text>
+    <text class="tag" x="974" y="640" style="font-size:22px">the bar left exposed</text>
+    <text class="tag" x="974" y="668" style="font-size:22px">underneath</text>
+    <text class="tag s" x="974" y="696" style="font-size:22px">width 2, area 10</text>
+    <path class="arr" d="M1250 470 H 1262" marker-end="url(#ah)"/>
+    <rect class="frame" x="1264" y="230" width="290" height="520" rx="10"/>
+    <text class="mono" x="1280" y="264">i = 4   h[i] = 0</text>
+    <path class="ground" d="M1276 530 H 1542"/>
+    <rect class="gone" x="1440" y="470" width="40" height="60"/>
+    <path class="cross" d="M1446 476 L 1474 524 M1474 476 L 1446 524"/>
+    <text class="val" x="1460" y="462" text-anchor="middle" style="font-size:22px">2</text>
+    <rect class="wall dash" x="1492" y="526" width="40" height="4" style="fill:none"/><text class="tag" x="1512" y="518" text-anchor="middle" style="font-size:22px">0</text>
+    <text class="lbl" x="1304" y="554" text-anchor="middle" style="font-size:18px">0</text>
+    <text class="lbl" x="1356" y="554" text-anchor="middle" style="font-size:18px">1</text>
+    <text class="lbl" x="1408" y="554" text-anchor="middle" style="font-size:18px">2</text>
+    <text class="lbl" x="1460" y="554" text-anchor="middle" style="font-size:18px">3</text>
+    <text class="lbl" x="1512" y="554" text-anchor="middle" style="font-size:18px">4</text>
+    <text class="lbl" x="1280" y="594" style="font-size:20px">stack</text>
+    <text class="lbl" x="1344" y="594" style="font-size:20px">[ ]</text>
+    <text class="tag" x="1280" y="640" style="font-size:22px">a virtual height of 0</text>
+    <text class="tag" x="1280" y="668" style="font-size:22px">the last standing bars still</text>
+    <text class="tag" x="1280" y="696" style="font-size:22px">get popped and bounded</text>
+    </g>
+  </svg>
+  <p class="at" style="left:3.75%;top:6%;width:70%">Keep an increasing stack of bar indices: push while bars rise. When a shorter bar <code>h[i]</code> arrives, it pops the taller bars stacked above it.</p>
+</section>
+</body>
+</html>

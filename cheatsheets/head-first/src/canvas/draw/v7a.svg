@@ -1,0 +1,24 @@
+
+<g class="rough">
+<rect class="bar" x="1000" y="470" width="170" height="60" rx="8" style=""/>
+</g>
+<text class="mono" x="1085.0" y="507.0" text-anchor="middle">(100, 1)</text>
+<g class="rough">
+<rect class="bar" x="1000" y="404" width="170" height="60" rx="8" style=""/>
+</g>
+<text class="mono" x="1085.0" y="441.0" text-anchor="middle">(75, 4)</text>
+<g class="rough">
+<rect class="gone" x="1000" y="338" width="170" height="60" rx="8" style=""/>
+</g>
+<text class="mono" x="1085.0" y="375.0" text-anchor="middle">(70, 2)</text>
+<g class="rough">
+<rect class="wall" x="1300" y="360" width="120" height="60" rx="8" style=""/>
+</g>
+<text class="mono" x="1360.0" y="397.0" text-anchor="middle">80</text>
+<g class="rough"><path class="arr t" d="M1296 390 C 1250 360, 1210 360, 1176 368" marker-end="url(#ah)"/></g>
+<text class="lbl" x="1085" y="320" text-anchor="middle" style="font-size:22px">stack</text>
+<text class="tag" x="1360" y="345" text-anchor="middle" style="font-size:22px">today's price</text>
+<g class="rough">
+<rect class="pop" x="1300" y="470" width="170" height="60" rx="8" style="fill:#fff"/>
+</g>
+<text class="mono" x="1385.0" y="507.0" text-anchor="middle">(80, 7)</text>

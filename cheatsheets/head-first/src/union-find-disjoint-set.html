@@ -1,0 +1,1833 @@
+<!-- title: Union-Find: Components that remember -->
+<!-- source: markdown/dsa/union-find-disjoint-set.md -->
+<!-- paper: grid -->
+
+<!-- ═══════════════ OPENER ═══════════════ -->
+<section class="page">
+  <div class="kicker">DSA · graphs · Go 1.22+ · senior and staff interviews</div>
+  <h1>Union-Find: Components that remember</h1>
+  <p class="hand big tl" style="margin:8px 0 22px">Five computers. Cables keep arriving. Someone keeps asking "can 0 reach 3?" <span style="color:var(--red)">after every single cable.</span></p>
+
+  <svg class="fig" viewBox="0 0 900 260" role="img" aria-label="Three panels. Five single computers form five groups. After cables 0-1 and 3-4 there are three groups named 0, 3 and 2. After cable 1-4 the groups named 0 and 3 merge into one group named 0, leaving two groups, so find(0) equals find(3).">
+    <g class="rough" stroke-width="2.2" fill="none">
+      <rect x="10" y="40" width="270" height="170" rx="14" stroke="#a39e94" stroke-dasharray="6 6"/>
+      <rect x="315" y="40" width="270" height="170" rx="14" stroke="#a39e94" stroke-dasharray="6 6"/>
+      <rect x="620" y="40" width="270" height="170" rx="14" stroke="#a39e94" stroke-dasharray="6 6"/>
+      <!-- panel 2 groups -->
+      <rect x="335" y="58" width="132" height="44" rx="20" stroke="#2350b8"/>
+      <rect x="335" y="148" width="132" height="44" rx="20" stroke="#2350b8"/>
+      <!-- panel 3 group -->
+      <rect x="640" y="58" width="132" height="134" rx="22" stroke="#2350b8"/>
+    </g>
+    <g class="rough" stroke="#1d1d1f" stroke-width="2.4">
+      <!-- panel 2 cables -->
+      <path d="M375 80 H427 M375 170 H427"/>
+      <!-- panel 3 cables -->
+      <path d="M680 80 H732 M680 170 H732"/>
+      <path d="M750 98 V152" stroke="#c62828"/>
+    </g>
+    <g class="rough" fill="#fff" stroke="#1d1d1f" stroke-width="2">
+      <circle cx="55" cy="80" r="18" fill="#ffec6e"/><circle cx="135" cy="80" r="18" fill="#ffec6e"/><circle cx="230" cy="80" r="18" fill="#ffec6e"/><circle cx="55" cy="170" r="18" fill="#ffec6e"/><circle cx="135" cy="170" r="18" fill="#ffec6e"/>
+      <circle cx="357" cy="80" r="18" fill="#ffec6e"/><circle cx="445" cy="80" r="18"/><circle cx="535" cy="80" r="18" fill="#ffec6e"/><circle cx="357" cy="170" r="18" fill="#ffec6e"/><circle cx="445" cy="170" r="18"/>
+      <circle cx="662" cy="80" r="18" fill="#ffec6e"/><circle cx="750" cy="80" r="18"/><circle cx="840" cy="80" r="18" fill="#ffec6e"/><circle cx="662" cy="170" r="18"/><circle cx="750" cy="170" r="18"/>
+    </g>
+    <g font-size="20" text-anchor="middle">
+      <text x="55" y="87">0</text><text x="135" y="87">1</text><text x="230" y="87">2</text><text x="55" y="177">3</text><text x="135" y="177">4</text>
+      <text x="357" y="87">0</text><text x="445" y="87">1</text><text x="535" y="87">2</text><text x="357" y="177">3</text><text x="445" y="177">4</text>
+      <text x="662" y="87">0</text><text x="750" y="87">1</text><text x="840" y="87">2</text><text x="662" y="177">3</text><text x="750" y="177">4</text>
+    </g>
+    <g font-size="20" text-anchor="middle" fill="#5a5650">
+      <text x="145" y="28">no cables</text><text x="450" y="28">+ (0,1), (3,4)</text><text x="755" y="28" fill="#c62828">+ (1,4)</text>
+      <text x="145" y="238">5 groups</text><text x="450" y="238">3 groups: names 0, 3, 2</text><text x="755" y="238">2 groups: find(0) == find(3)</text>
+    </g>
+    <text x="450" y="128" font-size="17" text-anchor="middle" fill="#5a5650">yellow = the group's name (its root)</text>
+  </svg>
+
+  <div class="hf-box" data-kind="remember">
+    <pre style="margin:6px 0">find(x)       = the current name of x's group
+union(a, b)  = give both groups one shared name
+
+a and b are connected exactly when find(a) == find(b)</pre>
+    <p>DSU remembers which items belong together after merges. Nothing else. It forgets every edge, and it can never tell you the route from <code>a</code> to <code>b</code>. That small promise is why it is fast.</p>
+  </div>
+
+  <div class="hf-box" data-kind="brain">
+    <p>Try these now, from what you already know. Come back at the end and compare.</p>
+    <ol style="columns:2;column-gap:36px;font-size:16.5px">
+      <li>Why not write a group number beside every node?</li>
+      <li>Why must <code>Union</code> attach a root, never <code>a</code> itself?</li>
+      <li>Why is a union-by-size tree at most <code>O(log n)</code> deep?</li>
+      <li>Which single line makes path compression work?</li>
+      <li>Why does a failed union prove a cycle?</li>
+      <li>Two ways to count components. When does each win?</li>
+      <li>Why is Kruskal's cheapest useful edge safe to take?</li>
+      <li>In Accounts Merge, what are the nodes? In Most Stones?</li>
+      <li>Why can't you check <code>a != c</code> as it arrives?</li>
+      <li>How does a DSU answer <code>a / c</code>?</li>
+      <li>How do you answer "connected with edges below a limit" without deleting anything?</li>
+      <li>DSU cannot split a group. How does Bricks Falling work anyway?</li>
+    </ol>
+  </div>
+</section>
+
+<!-- ═══════════════ THE STORY ═══════════════ -->
+<section class="page">
+  <h2>Meet the lab</h2>
+  <p>You run a small network lab. Five computers, labelled <code>0</code> to <code>4</code>, start with no cables. At that moment there are five networks, each holding one computer.</p>
+  <p>A technician plugs in <code>(0,1)</code>, then <code>(3,4)</code>. Three networks. Then <code>(1,4)</code>. That cable joins more than two computers: it joins the whole group holding <code>1</code> with the whole group holding <code>4</code>.</p>
+  <div class="hf-here" data-steps="Build, Read union, Model, Carry, Rearrange" data-at="0"></div>
+  <div class="hf-ticket"><div class="src">TICKET #100 · from the dashboard team</div><div class="msg">"Our status page asks <code>can 0 reach 3?</code> after every cable change. It's getting slow."<small>Cables arrive all day. The question is asked after each one.</small></div></div>
+  <div class="hf-say think" data-who="you" data-name="YOU, FIRST INSTINCT">Easy. Run a DFS from <code>0</code> and see whether it touches <code>3</code>.</div>
+  <p>A DFS walks the cables until it finds a route. That is fine once. Run it after every cable, and you rediscover the same groups again and again. You'd rather <span class="hl">remember the groups you already found</span>.</p>
+  <p>So give every group a name. At the start each node names its own one-node group. When an edge joins two groups, keep one name for the merged group and retire the other. Connectivity is now a comparison of two names.</p>
+  <div class="hf-say" data-who="pm" data-name="PM">So it's called…?</div>
+  <div class="hf-say right" data-who="you" data-name="YOU">Union-Find, also called Disjoint Set Union, DSU. It remembers a partition: which nodes currently belong together. Not the edges, not the routes.</div>
+
+  <div class="hf-box" data-kind="sharpen">
+    <p>Cables arrive in this order: <code>(0,1)</code>, <code>(3,4)</code>, <code>(1,4)</code>, <code>(2,2)</code>.</p>
+    <ol>
+      <li>How many groups after each cable?</li>
+      <li>After all four, is <code>find(2) == find(4)</code>?</li>
+      <li>Which cable changed nothing?</li>
+    </ol>
+  </div>
+</section>
+
+<section class="page">
+  <h2>The map of this chapter</h2>
+  <p>Everything grows out of one promise: DSU remembers which items belong together after merges. Each later problem earns its page by changing one answer in this table.</p>
+  <table>
+    <tr><th>Stage</th><th>Question it answers</th></tr>
+    <tr><td>Build the structure</td><td>How can roots, balancing, and path compression maintain groups cheaply?</td></tr>
+    <tr><td>Read union's result</td><td>Did an edge merge components, close a cycle, or reduce the group count?</td></tr>
+    <tr><td>Choose the right model</td><td>Should nodes represent accounts, grid cells, coordinates, positions, or something else?</td></tr>
+    <tr><td>Carry more information</td><td>Does each component need a size, payload, ratio, offset, or parity?</td></tr>
+    <tr><td>Rearrange the work</td><td>Can sorting or reversing time turn changing connectivity into monotone additions?</td></tr>
+  </table>
+  <p>Problems that use the same answer share a pattern instead of getting another full solution.</p>
+  <div class="row">
+    <div class="sticky tl"><b>Build</b>parent forest → union by size → path compression</div>
+    <div class="sticky blue tr"><b>Read union</b>cycle · count · Kruskal</div>
+    <div class="sticky green tl2"><b>Model</b>accounts · grid cells · equations · rows and columns · string positions</div>
+    <div class="sticky tr2"><b>Carry, Rearrange</b>weights · sorted thresholds · reversed time</div>
+  </div>
+</section>
+
+<!-- ═══════════════ BUILD 1: PARENT FOREST ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="Build, Read union, Model, Carry, Rearrange" data-at="1"></div>
+  <h2>Store the name as a parent forest</h2>
+  <div class="hf-ticket"><div class="src">TICKET #101 · code review</div><div class="msg">"Why not keep <code>group[node]</code> and compare two numbers?"<small>The reviewer has a point. Reads would be one array lookup.</small></div></div>
+  <p>The trouble arrives at merge time. Joining a group of ten thousand nodes to another group means finding and rewriting all ten thousand <code>group</code> entries.</p>
+  <p>Instead, let each node store <b>one parent</b>. A node that points to itself is a <b>root</b>, and that root is the component's representative. Every other node follows parent pointers until it hits a root. The components form a forest: one tree per component, arrows aimed at the root.</p>
+
+  <svg class="fig" viewBox="0 0 900 270" role="img" aria-label="Before union(1,4): node 1 points to root 0 and node 4 points to root 3. After: the only write is parent[3] = 0. Node 4 still points to 3, and its path now continues to 0.">
+    <g class="rough" fill="none" stroke-width="2.2">
+      <path d="M90 132 V82" stroke="#1d1d1f" marker-end="url(#hf-ak)"/>
+      <path d="M260 132 V82" stroke="#1d1d1f" marker-end="url(#hf-ak)"/>
+      <path d="M597 140 L 641 82" stroke="#1d1d1f" marker-end="url(#hf-ak)"/>
+      <path d="M743 140 L 699 82" stroke="#c62828" stroke-width="3" marker-end="url(#hf-ar)"/>
+      <path d="M760 218 V178" stroke="#1d1d1f" marker-end="url(#hf-ak)"/>
+      <path d="M420 135 H 500" stroke="#a39e94" marker-end="url(#hf-ag)"/>
+    </g>
+    <g class="rough" fill="#fff" stroke="#1d1d1f" stroke-width="2">
+      <circle cx="90" cy="62" r="18" fill="#ffec6e"/><circle cx="90" cy="152" r="18"/>
+      <circle cx="260" cy="62" r="18" fill="#ffec6e"/><circle cx="260" cy="152" r="18"/>
+      <circle cx="670" cy="62" r="18" fill="#ffec6e"/><circle cx="582" cy="160" r="18"/><circle cx="760" cy="160" r="18"/><circle cx="760" cy="238" r="18"/>
+    </g>
+    <g font-size="20" text-anchor="middle"><text x="90" y="69">0</text><text x="90" y="159">1</text><text x="260" y="69">3</text><text x="260" y="159">4</text>
+      <text x="670" y="69">0</text><text x="582" y="167">1</text><text x="760" y="167">3</text><text x="760" y="245">4</text></g>
+    <g font-size="18" fill="#5a5650">
+      <text x="175" y="24" text-anchor="middle">before</text><text x="670" y="24" text-anchor="middle">after union(1, 4)</text>
+      <text x="118" y="56">root: parent[0] = 0</text><text x="288" y="56">root</text>
+      <text x="460" y="125" text-anchor="middle">union(1,4)</text>
+      <text x="790" y="244">parent[4] still 3</text>
+    </g>
+    <g font-size="19" fill="#c62828"><text x="736" y="102">parent[3] = 0</text><text x="736" y="124">the only write</text></g>
+  </svg>
+
+  <p>Before <code>union(1,4)</code>, node <code>1</code> reaches root <code>0</code> and node <code>4</code> reaches root <code>3</code>. The merge changes only <code>parent[3]</code>. Node <code>4</code> keeps its old parent, but its path now goes on through <code>3</code> to <code>0</code>. The whole former component got the new name with one write.</p>
+  <div class="hf-say" data-who="you" data-name="YOU">First make it trustworthy. Then make it fast.</div>
+</section>
+
+<section class="page">
+  <h2>The simplest correct DSU</h2>
+  <p>Deliberately unoptimized. Every later page edits this code.</p>
+<pre class="hf-code">
+type DSU struct {
+	parent []int
+}
+
+func NewDSU(n int) *DSU {
+	d := &amp;DSU{parent: make([]int, n)}
+	for node := range d.parent {
+		d.parent[node] = node // every node begins as its own root
+	}
+	return d
+}
+
+func (d *DSU) Find(node int) int {
+	for node != d.parent[node] {           //✎ climb until a self-parent
+		node = d.parent[node]
+	}
+	return node
+}
+
+func (d *DSU) Union(a, b int) bool {
+	rootA, rootB := d.Find(a), d.Find(b)   //✎ names of the two groups
+	if rootA == rootB {
+		return false // one component already; this edge changes nothing
+	}
+	d.parent[rootB] = rootA // attach a root, so its whole tree moves with it
+	return true
+}
+</pre>
+  <div class="hf-box" data-kind="watch">
+    <p>Always attach <code>rootA</code> or <code>rootB</code>, never the original <code>a</code> or <code>b</code>. The roots name whole components; an arbitrary node names only a position inside one tree. Repointing an arbitrary node can detach its descendants from their old component instead of merging both components intact.</p>
+  </div>
+  <div class="hf-box" data-kind="spotbug">
+    <p>A teammate "simplified" <code>Union</code>:</p>
+<pre class="hf-code">
+func (d *DSU) Union(a, b int) bool {
+	if d.Find(a) == d.Find(b) {
+		return false
+	}
+	d.parent[b] = a
+	return true
+}
+</pre>
+    <p>Parents are <code>[0, 0, 2, 2]</code> (node <code>1</code> under <code>0</code>, node <code>3</code> under <code>2</code>). Call <code>Union(3, 1)</code>. Write the new parent array. Is <code>2</code> connected to <code>0</code> now? Should it be?</p>
+  </div>
+  <div class="sticky blue tr" style="max-width:520px">The <code>bool</code> from <code>Union</code> is evidence. <code>true</code>: two components became one. <code>false</code>: the endpoints already shared a root, so an undirected edge between them is redundant and closes a cycle. Keep that in your pocket for page "Read union".</div>
+  <p>The structure is correct, but its shape is uncontrolled. A careless order of unions can stretch the forest into a long chain, and then <code>Find</code> is almost as slow as scanning an array.</p>
+</section>
+
+<!-- ═══════════════ BUILD 2: UNION BY SIZE ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="Build, Read union, Model, Carry, Rearrange" data-at="1"></div>
+  <h2>Keep the forest shallow with union by size</h2>
+  <div class="hf-ticket"><div class="src">TICKET #102 · ON-CALL</div><div class="msg">"<code>Find(0)</code> is walking four pointers on a five-node lab. What happens at a million?"<small>The calls were: <code>union(1,0), union(2,1), union(3,2), union(4,3)</code></small></div></div>
+  <p>Our <code>Union</code> always puts <code>rootB</code> below <code>rootA</code>. Correct, but now the <b>caller</b> controls the tree's shape by accident. Each new one-node component becomes the parent of everything built so far.</p>
+
+  <svg class="fig" viewBox="0 0 900 260" role="img" aria-label="Left: unconditional attachment builds the chain 0 to 1 to 2 to 3 to 4, and Find(0) crosses four pointers. Right: union by size keeps root 1 on top with 0, 2, 3 and 4 directly below it, one hop each.">
+    <g class="rough" fill="none" stroke="#1d1d1f" stroke-width="2.2">
+      <path d="M68 130 H 112" marker-end="url(#hf-ak)"/><path d="M148 130 H 192" marker-end="url(#hf-ak)"/><path d="M228 130 H 272" marker-end="url(#hf-ak)"/><path d="M308 130 H 352" marker-end="url(#hf-ak)"/>
+      <path d="M572 168 L 664 92" stroke="#2350b8" marker-end="url(#hf-ab)"/><path d="M652 168 L 674 96" stroke="#2350b8" marker-end="url(#hf-ab)"/><path d="M728 168 L 706 96" stroke="#2350b8" marker-end="url(#hf-ab)"/><path d="M808 168 L 716 92" stroke="#2350b8" marker-end="url(#hf-ab)"/>
+      <path d="M50 160 Q 210 215, 370 160" stroke="#c62828" stroke-dasharray="6 5"/>
+    </g>
+    <g class="rough" fill="#fff" stroke="#1d1d1f" stroke-width="2">
+      <circle cx="50" cy="130" r="18"/><circle cx="130" cy="130" r="18"/><circle cx="210" cy="130" r="18"/><circle cx="290" cy="130" r="18"/><circle cx="370" cy="130" r="18" fill="#ffec6e"/>
+      <circle cx="690" cy="76" r="18" fill="#ffec6e"/><circle cx="560" cy="186" r="18"/><circle cx="645" cy="186" r="18"/><circle cx="735" cy="186" r="18"/><circle cx="820" cy="186" r="18"/>
+    </g>
+    <g font-size="20" text-anchor="middle"><text x="50" y="137">0</text><text x="130" y="137">1</text><text x="210" y="137">2</text><text x="290" y="137">3</text><text x="370" y="137">4</text>
+      <text x="690" y="83">1</text><text x="560" y="193">0</text><text x="645" y="193">2</text><text x="735" y="193">3</text><text x="820" y="193">4</text></g>
+    <g font-size="19" text-anchor="middle" fill="#5a5650"><text x="210" y="40">rootB under rootA, always</text><text x="690" y="30">union by size</text></g>
+    <text x="210" y="234" font-size="19" text-anchor="middle" fill="#c62828">Find(0): 4 hops</text>
+    <text x="690" y="236" font-size="19" text-anchor="middle" fill="#2350b8">every node: 1 hop</text>
+  </svg>
+
+  <p>Track a <code>size</code> only at each root. Before merging, compare the two root sizes and attach the smaller root below the larger one. Equal? Either way is safe. Only the surviving root gets the combined size.</p>
+  <div class="hf-box" data-kind="nodumb">
+    <dl>
+      <dt>Is the star on the right path compression?</dt>
+      <dd>No. It is built one union at a time: after <code>union(1,0)</code>, root <code>1</code> has size <code>2</code>; each later call first finds that larger root and attaches the new one-node component directly below it. Path compression comes next and changes parent pointers during <code>Find</code>; union by size chooses the parent during <code>Union</code>.</dd>
+      <dt>The representative is <code>1</code> now, not <code>4</code>. Did the answer change?</dt>
+      <dd>No. Representatives are internal names. Both shapes describe the same component; union by size only makes the name cheaper to reach.</dd>
+    </dl>
+  </div>
+</section>
+
+<section class="page">
+  <h2>The size patch</h2>
+<pre class="hf-code">
+ type DSU struct {
+     parent []int
++    size   []int // meaningful only at a root
+ }
+
+ func NewDSU(n int) *DSU {
+-    d := &amp;DSU{parent: make([]int, n)}
++    d := &amp;DSU{parent: make([]int, n), size: make([]int, n)}
+     for node := range d.parent {
+         d.parent[node] = node
++        d.size[node] = 1
+     }
+     return d
+ }
+
+ func (d *DSU) Union(a, b int) bool {
+     rootA, rootB := d.Find(a), d.Find(b)
+     if rootA == rootB {
+         return false
+     }
++    if d.size[rootA] &lt; d.size[rootB] {      //✎ make rootA the larger
++        rootA, rootB = rootB, rootA
++    }
+     d.parent[rootB] = rootA
++    d.size[rootA] += d.size[rootB]           //✎ only the survivor's size is updated
+     return true
+ }
+</pre>
+<pre>func (d *DSU) ComponentSize(node int) int {
+	return d.size[d.Find(node)]
+}</pre>
+  <div class="hf-box" data-kind="watch">
+    <p>Call <code>Find</code> before reading <code>size</code>. After a root goes below another root, its old <code>size</code> entry is stale bookkeeping; only <code>size[Find(node)]</code> describes the current component.</p>
+  </div>
+  <h3>Why the depth stays <code>O(log n)</code></h3>
+  <p>A node moves one level deeper only when its <b>entire component</b> is attached below a component at least as large. When that happens, the node's new component is at least <span class="hl">twice</span> the size of the old one. A component can double only <code>log₂ n</code> times before it holds all <code>n</code> nodes, so no node gets deeper more than <code>O(log n)</code> times.</p>
+  <pre>   depth +1   ⇒   component size ×2 (at least)
+   sizes:  1 → 2 → 4 → 8 → … → n        at most log₂ n doublings</pre>
+  <div class="hf-box" data-kind="sharpen">
+    <p>Run the same calls <code>union(1,0), union(2,1), union(3,2), union(4,3)</code> through the size version. After each call, write the <code>parent</code> array and the size of the surviving root.</p>
+  </div>
+</section>
+
+<section class="page">
+  <h2>Size and rank are alternative balancing rules</h2>
+  <p>Some code uses <code>rank</code> instead of <code>size</code>. Same problems, same asymptotic cost. They differ only in the hint used to pick the surviving root.</p>
+  <div class="hf-box" data-kind="fireside" data-title="Fireside Chat: Size vs Rank">
+    <div class="fire">
+      <div class="sp">Size</div><div>I store the number of nodes in the component. The larger component survives, and I add both sizes after a merge.</div>
+      <div class="sp b">Rank</div><div>I store an upper bound on the tree's height before compression. The higher-rank tree survives. I go up only when the ranks were equal.</div>
+      <div class="sp">Size</div><div>After path compression I'm still the true component size. You?</div>
+      <div class="sp b">Rank</div><div>I stay as historical balancing data. Nobody recomputes me.</div>
+      <div class="sp">Size</div><div>Do you unlock problems I can't solve?</div>
+      <div class="sp b">Rank</div><div>No. And you don't unlock any I can't. There is no rank-only class of DSU problems.</div>
+    </div>
+  </div>
+<pre class="hf-code">
+ type DSU struct {
+     parent []int
+-    size   []int
++    rank   []int // initialized to 0 for every node
+ }
+
+ func (d *DSU) Union(a, b int) bool {
+     rootA, rootB := d.Find(a), d.Find(b)
+     if rootA == rootB {
+         return false
+     }
+-    if d.size[rootA] &lt; d.size[rootB] {
++    if d.rank[rootA] &lt; d.rank[rootB] {
+         rootA, rootB = rootB, rootA
+     }
+     d.parent[rootB] = rootA
+-    d.size[rootA] += d.size[rootB]
++    if d.rank[rootA] == d.rank[rootB] {        //✎ equal ranks: the only case that adds a level
++        d.rank[rootA]++
++    }
+     return true
+ }
+</pre>
+  <p>Rank starts at <code>0</code> for every singleton. Putting a smaller-rank tree below a taller one cannot raise the maximum height. Equal ranks are the only case where joining adds a level, so only that case increments rank.</p>
+  <div class="hf-say" data-who="interviewer" data-name="INTERVIEWER">Which one do you use?</div>
+  <div class="hf-say right" data-who="you" data-name="YOU">Size, unless you or the codebase uses rank. Size is easier to inspect and answers component-size questions directly.</div>
+</section>
+
+<!-- ═══════════════ BUILD 3: PATH COMPRESSION ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="Build, Read union, Model, Carry, Rearrange" data-at="1"></div>
+  <h2>Let <code>Find</code> repair the path</h2>
+  <div class="hf-ticket"><div class="src">TICKET #103 · ON-CALL</div><div class="msg">"Same <code>Find(7)</code>, same long walk, a thousand times a second."<small>Union by size limits growth. The nodes below the root still carry indirect pointers.</small></div></div>
+  <p><code>Find</code> walks from a node to its root anyway. Once it reaches the root, it knows the answer for <b>every node it passed</b>. Path compression uses the return trip to point each visited node straight at the root. The first lookup pays for the walk; that part of the tree is cheaper afterward.</p>
+  <p>The recursive code mirrors the motion. Calls travel up to a self-parent root. As the recursion unwinds, the root is written into every <code>parent[node]</code> on the path.</p>
+<pre class="hf-code">
+ func (d *DSU) Find(node int) int {
+-    for node != d.parent[node] {
+-        node = d.parent[node]
++    if node != d.parent[node] {
++        d.parent[node] = d.Find(d.parent[node])   //✎ the assignment IS the optimization
+     }
+-    return node
++    return d.parent[node]
+ }
+</pre>
+  <div class="hf-box" data-kind="spotbug">
+<pre>func (d *DSU) Find(node int) int {
+	if node != d.parent[node] {
+		return d.Find(d.parent[node])
+	}
+	return node
+}</pre>
+    <p>It returns the right root every time. What is wrong with it?</p>
+  </div>
+  <h3>The iterative version: path halving</h3>
+  <p>Say the path holds <code>node → parent → grandparent</code>. Both <code>parent</code> and <code>grandparent</code> already lead to the same root, so pointing <code>node</code> at <code>grandparent</code> cannot change its component. It only removes one hop. Then the loop moves to that new parent and repeats farther up.</p>
+<pre class="hf-code">
+func (d *DSU) Find(node int) int {
+	for node != d.parent[node] {
+		d.parent[node] = d.parent[d.parent[node]] // point to grandparent
+		node = d.parent[node]                     //✎ jump to the new parent, skipping one node
+	}
+	return node
+}
+</pre>
+</section>
+
+<section class="page">
+  <h2>Path halving on a chain</h2>
+  <svg class="fig" viewBox="0 0 900 300" role="img" aria-label="Before: the chain 0 to 1 to 2 to 3 to 4. After one Find(0) with path halving: parent[0] = 2, parent[1] = 2, parent[2] = 4, parent[3] = 4. The paths are 0 to 2 to 4, 1 to 2 to 4, and 3 to 4.">
+    <g class="rough" fill="none" stroke-width="2.2">
+      <path d="M168 60 H 232" stroke="#1d1d1f" marker-end="url(#hf-ak)"/><path d="M288 60 H 352" stroke="#1d1d1f" marker-end="url(#hf-ak)"/><path d="M408 60 H 472" stroke="#1d1d1f" marker-end="url(#hf-ak)"/><path d="M528 60 H 592" stroke="#1d1d1f" marker-end="url(#hf-ak)"/>
+      <path d="M140 202 Q 200 262, 254 206" stroke="#2350b8" marker-end="url(#hf-ab)"/>
+      <path d="M288 180 H 352" stroke="#1d1d1f" marker-end="url(#hf-ak)"/>
+      <path d="M380 202 Q 440 262, 494 206" stroke="#2350b8" marker-end="url(#hf-ab)"/>
+      <path d="M528 180 H 592" stroke="#1d1d1f" marker-end="url(#hf-ak)"/>
+    </g>
+    <g class="rough" fill="#fff" stroke="#1d1d1f" stroke-width="2">
+      <circle cx="140" cy="60" r="20"/><circle cx="260" cy="60" r="20"/><circle cx="380" cy="60" r="20"/><circle cx="500" cy="60" r="20"/><circle cx="620" cy="60" r="20" fill="#ffec6e"/>
+      <circle cx="140" cy="180" r="20"/><circle cx="380" cy="180" r="20"/><circle cx="500" cy="180" r="20"/><circle cx="620" cy="180" r="20" fill="#ffec6e"/>
+    </g>
+    <g class="rough" fill="#fff" stroke="#1d1d1f" stroke-width="2"><circle cx="260" cy="180" r="20"/></g>
+    <g font-size="20" text-anchor="middle"><text x="140" y="67">0</text><text x="260" y="67">1</text><text x="380" y="67">2</text><text x="500" y="67">3</text><text x="620" y="67">4</text>
+      <text x="140" y="187">0</text><text x="260" y="187">1</text><text x="380" y="187">2</text><text x="500" y="187">3</text><text x="620" y="187">4</text></g>
+    <g font-size="19" fill="#5a5650"><text x="20" y="67">before</text><text x="20" y="187">after</text></g>
+    <g font-size="18" fill="#2350b8" text-anchor="middle"><text x="200" y="282">parent[0] = 2</text><text x="440" y="282">parent[2] = 4</text></g>
+    <g font-size="18" fill="#5a5650"><text x="672" y="60">Find(0)</text><text x="672" y="168">0 → 2 → 4,  1 → 2 → 4,</text><text x="672" y="192">3 → 4</text></g>
+  </svg>
+  <pre>before:     0 → 1 → 2 → 3 → 4
+
+at node 0: parent[0] = parent[1] = 2
+at node 2: parent[2] = parent[3] = 4
+
+after:      parent[0] = 2, parent[1] = 2
+            parent[2] = 4, parent[3] = 4
+
+shorter paths: 0 → 2 → 4,  1 → 2 → 4,  3 → 4</pre>
+  <p>It does not always point every visited node at the root in one call. That's why it's <i>halving</i>, not full compression. Another <code>Find(0)</code> shortens <code>0 → 2 → 4</code> to <code>0 → 4</code>.</p>
+  <div class="hf-box" data-kind="nodumb">
+    <dl>
+      <dt>Can I do this "skip a pointer" trick on any linked structure?</dt>
+      <dd>No. This is <b>pointer jumping</b>: replace a pointer with a farther pointer along the same proven route. It's safe when pointers form an acyclic structure aimed at a stable destination and the skipped nodes carry no relationship you must keep. In an ordinary linked list, changing <code>next</code> to <code>next.next</code> removes an element from the traversal order. It's safe here because DSU cares only about the final representative, not the intermediate parents.</dd>
+    </dl>
+  </div>
+</section>
+
+<section class="page">
+  <h2><code>Union</code> and <code>Find</code> do different jobs</h2>
+  <p>They meet inside an optimized <code>Union</code> because <code>Union</code> calls <code>Find</code>. But union by size controls only the <b>new</b> connection between two roots. It never revisits the children already hanging below them. A later <code>Find</code> shortens only the path it walks.</p>
+  <svg class="fig" viewBox="0 0 900 330" role="img" aria-label="Panel 1: two trees of size 4, root 0 with children 1, 2, 3, and root 4 with children 5 and 6 and node 7 under 6. Panel 2: union(0,4) changes only parent[4] to 0, leaving the path 7 to 6 to 4 to 0. Panel 3: Find(7) with path halving changes parent[7] from 6 to 4.">
+    <g class="rough" fill="none" stroke="#d6d0c2" stroke-width="2"><path d="M300 20 V 320 M600 20 V 320"/></g>
+    <!-- panel 1 -->
+    <g class="rough" fill="none" stroke="#1d1d1f" stroke-width="2">
+      <path d="M24 114 L 48 68"/><path d="M60 112 V 70"/><path d="M96 114 L 72 68"/>
+      <path d="M176 114 L 200 68"/><path d="M244 114 L 220 68"/><path d="M250 194 V 152"/>
+    </g>
+    <!-- panel 2 -->
+    <g class="rough" fill="none" stroke="#1d1d1f" stroke-width="2">
+      <path d="M324 114 L 348 68"/><path d="M360 112 V 70"/><path d="M396 114 L 372 68"/>
+      <path d="M440 196 L 462 148"/><path d="M490 196 L 476 148"/><path d="M560 266 L 502 224"/>
+      <path d="M458 116 L 376 62" stroke="#c62828" stroke-width="2.8"/>
+    </g>
+    <!-- panel 3 -->
+    <g class="rough" fill="none" stroke="#1d1d1f" stroke-width="2">
+      <path d="M624 114 L 648 68"/><path d="M660 112 V 70"/><path d="M696 114 L 672 68"/>
+      <path d="M740 196 L 762 148"/><path d="M790 196 L 776 148"/><path d="M758 116 L 676 62"/>
+      <path d="M860 264 L 784 146" stroke="#2350b8" stroke-width="2.8"/>
+    </g>
+    <g class="rough" fill="#fff" stroke="#1d1d1f" stroke-width="2">
+      <circle cx="60" cy="52" r="16" fill="#ffec6e"/><circle cx="20" cy="130" r="16"/><circle cx="60" cy="130" r="16"/><circle cx="100" cy="130" r="16"/>
+      <circle cx="210" cy="52" r="16" fill="#ffec6e"/><circle cx="170" cy="130" r="16"/><circle cx="250" cy="130" r="16"/><circle cx="250" cy="210" r="16"/>
+      <circle cx="360" cy="52" r="16" fill="#ffec6e"/><circle cx="320" cy="130" r="16"/><circle cx="360" cy="130" r="16"/><circle cx="400" cy="130" r="16"/>
+      <circle cx="470" cy="132" r="16"/><circle cx="430" cy="212" r="16"/><circle cx="495" cy="212" r="16"/><circle cx="570" cy="280" r="16"/>
+      <circle cx="660" cy="52" r="16" fill="#ffec6e"/><circle cx="620" cy="130" r="16"/><circle cx="660" cy="130" r="16"/><circle cx="700" cy="130" r="16"/>
+      <circle cx="770" cy="132" r="16"/><circle cx="730" cy="212" r="16"/><circle cx="795" cy="212" r="16"/><circle cx="870" cy="280" r="16"/>
+    </g>
+    <g font-size="18" text-anchor="middle">
+      <text x="60" y="58">0</text><text x="20" y="136">1</text><text x="60" y="136">2</text><text x="100" y="136">3</text><text x="210" y="58">4</text><text x="170" y="136">5</text><text x="250" y="136">6</text><text x="250" y="216">7</text>
+      <text x="360" y="58">0</text><text x="320" y="136">1</text><text x="360" y="136">2</text><text x="400" y="136">3</text><text x="470" y="138">4</text><text x="430" y="218">5</text><text x="495" y="218">6</text><text x="570" y="286">7</text>
+      <text x="660" y="58">0</text><text x="620" y="136">1</text><text x="660" y="136">2</text><text x="700" y="136">3</text><text x="770" y="138">4</text><text x="730" y="218">5</text><text x="795" y="218">6</text><text x="870" y="286">7</text>
+    </g>
+    <g font-size="17" fill="#5a5650" text-anchor="middle"><text x="150" y="24">two trees, size 4 each</text><text x="450" y="24">union(0, 4)</text><text x="750" y="24">then Find(7)</text>
+      <text x="150" y="300">all arrows point up</text></g>
+    <g font-size="17" fill="#c62828"><text x="482" y="100">parent[4] = 0</text></g>
+    <g font-size="16" fill="#5a5650"><text x="320" y="300">5, 6, 7 keep their parents</text></g>
+    <g font-size="17" fill="#2350b8"><text x="620" y="300">parent[7]: 6 → 4</text></g>
+  </svg>
+  <p>In the middle panel, <code>union(0,4)</code> changes only <code>parent[4]</code>; nodes <code>5</code>, <code>6</code>, and <code>7</code> keep their old parents. That leaves the path <code>7 → 6 → 4 → 0</code>. In the last panel, <code>Find(7)</code> runs path halving and changes <code>parent[7]</code> from <code>6</code> to <code>4</code>. Another lookup can shorten it again.</p>
+  <div class="row">
+    <div class="sticky tl"><b>Union by size</b>prevents careless growth. It picks which root survives.</div>
+    <div class="sticky blue tr"><b>Path compression</b>cleans up the paths that still remain. It only makes that root cheaper to reach.</div>
+  </div>
+  <div class="hf-box" data-kind="watch">
+    <p><code>Union</code> chooses which root survives; <code>Find</code> only makes that root cheaper to reach. Path compression must not change component sizes or other root-owned metadata.</p>
+  </div>
+  <div class="hf-box" data-kind="relax" data-title="Relax: how fast is it?">
+    <p>With both rules, a sequence of operations costs <code>O(α(n))</code> per operation on average, where <code>α</code> is the inverse Ackermann function. It stays below <code>5</code> for any interview-sized input. Saying "effectively constant" is fine in conversation. The precise claim is amortized <code>O(α(n))</code>, not worst-case <code>O(1)</code> for every single call.</p>
+  </div>
+</section>
+
+<!-- ═══════════════ READ UNION 1: CYCLE ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="Build, Read union, Model, Carry, Rearrange" data-at="2"></div>
+  <h2>A failed union proves a cycle</h2>
+  <div class="hf-ticket"><div class="src">TICKET #201 · lab switch down</div><div class="msg">"The lab was a tree. Someone plugged in one extra cable and made a loop. Which cable do I pull?"<small>If several would work, pull the one that appears last in the install log.</small></div></div>
+  <p>An undirected edge <code>(a,b)</code> can do one of two things when it arrives. If <code>a</code> and <code>b</code> are in different components, it joins them. If they already share a representative, earlier edges already hold a route from <code>a</code> to <code>b</code>; one more route closes a cycle. <span class="hl"><code>Union</code> returning <code>false</code> is a proof</span>, not a status code.</p>
+  <p><b>Problem (<a href="https://leetcode.com/problems/redundant-connection/">LC 684 Redundant Connection</a>):</b> an undirected graph began as a tree and got one extra edge. Return the removable edge that appears last in the input among all valid answers.</p>
+  <pre>Example 1
+Input:  edges = [[1,2], [1,3], [2,3]]
+Output: [2,3]
+
+Example 2
+Input:  edges = [[1,2], [2,3], [3,4], [1,4], [1,5]]
+Output: [1,4]</pre>
+  <p>Process the edges in their given order. Just before an edge is examined, the DSU describes connectivity built by <b>earlier</b> edges only.</p>
+  <table>
+    <tr><th>edge</th><th>before it: same root?</th><th><code>Union</code></th><th>what it means</th></tr>
+    <tr><td><code>[1,2]</code></td><td>no</td><td>true</td><td>joins {1} and {2}</td></tr>
+    <tr><td><code>[2,3]</code></td><td>no</td><td>true</td><td>joins {1,2} and {3}</td></tr>
+    <tr><td><code>[3,4]</code></td><td>no</td><td>true</td><td>joins {1,2,3} and {4}</td></tr>
+    <tr><td><code>[1,4]</code></td><td><span class="hand red">yes, via 1 → 2 → 3 → 4</span></td><td><span class="hand red">false</span></td><td><span class="hand red">closes the cycle: return it</span></td></tr>
+    <tr><td><code>[1,5]</code></td><td colspan="3" class="small">never examined</td></tr>
+  </table>
+<pre class="hf-code">
+func findRedundantConnection(edges [][]int) []int {
+	dsu := NewDSU(len(edges) + 1) // labels are 1..n
+
+	for _, edge := range edges {
+		a, b := edge[0], edge[1]
+		if !dsu.Union(a, b) {     //✎ a route existed before this edge
+			return edge
+		}
+	}
+	return nil
+}
+</pre>
+</section>
+
+<section class="page">
+  <h2>Why the first failure is the last answer</h2>
+  <p><code>rootA == rootB</code> means a route existed before the current edge. That earlier route plus the current edge <b>is</b> the cycle. No separate DFS needed: the roots summarize exactly the fact the cycle test asks about.</p>
+  <p>Why does the first failed union satisfy "last edge"? A tree plus one extra edge has one cycle. Every cycle edge is removable, but only the <b>last</b> cycle edge to arrive finds its endpoints already connected by the earlier cycle edges. It is the single failed union, and also the last valid answer in input order.</p>
+  <div class="hf-box" data-kind="watch">
+    <p>Do not build the complete graph first and then return whichever cycle edge a DFS happens to find. Once all edges are present, every edge on the cycle looks equally redundant. The tie-breaker comes from arrival order, and streaming the edges keeps it for free.</p>
+  </div>
+  <div class="hf-say" data-who="you" data-name="YOU">When additions arrive over time, let each operation ask what was true just before it. Success: it connected two separate groups. Failure: the relationship was already implied.</div>
+  <div class="hf-box" data-kind="sharpen">
+    <p>Run Example 1, <code>[[1,2], [1,3], [2,3]]</code>, through the table above. Which edge fails, and which route made it fail?</p>
+  </div>
+</section>
+
+<!-- ═══════════════ READ UNION 2: COUNT ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="Build, Read union, Model, Carry, Rearrange" data-at="2"></div>
+  <h2>Count components by counting real merges</h2>
+  <div class="hf-ticket"><div class="src">TICKET #202 · PM</div><div class="msg">"How many separate networks do we have right now?"<small>"And keep that number live on the dashboard, please."</small></div></div>
+  <p>Before any edge, <code>n</code> isolated nodes form <code>n</code> components. An edge can change the count in exactly one way: when it joins two different components, two groups become one, so the count drops by <b>exactly one</b>. An edge whose endpoints already share a root changes nothing.</p>
+  <pre>   n = 5        (0,1) ✓      (1,2) ✓      (3,4) ✓
+   5     ──▶      4     ──▶     3     ──▶     2
+   components = n − successfulUnions</pre>
+  <p><b>Problem (<a href="https://leetcode.com/problems/number-of-connected-components-in-an-undirected-graph/">LC 323 Number of Connected Components in an Undirected Graph</a>):</b> given <code>n</code> nodes labeled <code>0</code> through <code>n-1</code> and a list of undirected edges, return the number of connected components.</p>
+  <pre>Example 1
+Input:  n = 5, edges = [[0,1], [1,2], [3,4]]
+Output: 2
+
+Example 2
+Input:  n = 5, edges = [[0,1], [1,2], [2,3], [3,4]]
+Output: 1</pre>
+  <p>Two equivalent ways to get the count. <b>Maintain</b> it while building: start at <code>n</code>, subtract one whenever <code>Union</code> succeeds. Or <b>derive</b> it at the end: build the whole DSU, call <code>Find</code> on every node, count distinct representatives.</p>
+  <div class="cards">
+    <div class="card"><div class="hand">count during unions</div>
+<pre>func countComponents(n int, edges [][]int) int {
+	dsu := NewDSU(n)
+	components := n
+
+	for _, edge := range edges {
+		if dsu.Union(edge[0], edge[1]) {
+			components--
+		}
+	}
+	return components
+}</pre>
+      <p class="small">Cheaper when you need the answer during the stream.</p></div>
+    <div class="card"><div class="hand">count unique roots</div>
+<pre>func countComponents(n int, edges [][]int) int {
+	dsu := NewDSU(n)
+	for _, edge := range edges {
+		dsu.Union(edge[0], edge[1])
+	}
+
+	roots := make(map[int]bool)
+	for node := 0; node &lt; n; node++ {
+		roots[dsu.Find(node)] = true
+	}
+	return len(roots)
+}</pre>
+      <p class="small">Useful when you need only the final answer, or must gather other data by representative anyway.</p></div>
+  </div>
+</section>
+
+<section class="page">
+  <h2>Same invariant, different input shapes</h2>
+  <div class="cards">
+    <div class="card"><div class="hand">adjacency matrix</div>
+      <p><a href="https://leetcode.com/problems/number-of-provinces/">Number of Provinces (LC 547)</a>: connections come as a matrix, not an edge list. Process each undirected pair once and decrement on every successful union.</p>
+      <pre>Input:  isConnected = [[1,1,0], [1,1,0], [0,0,1]]
+Output: 2</pre></div>
+    <div class="card"><div class="hand">spare cables</div>
+      <p><a href="https://leetcode.com/problems/number-of-operations-to-make-network-connected/">Make Network Connected (LC 1319)</a>: the final count says <code>components - 1</code> links are still needed. Failed unions count redundant cables you can move. Repairable exactly when there are at least <code>components - 1</code> of them.</p>
+      <pre>Input:  n = 4, connections = [[0,1], [0,2], [1,2]]
+Output: 1</pre></div>
+  </div>
+  <div class="hf-box" data-kind="remember" data-title="The counting move">
+    <p>Initialize the answer from the state before any operation. Update it only when an operation causes the exact structural change you're counting. Here, <code>components = n - successfulUnions</code>; DSU makes "successful" precise.</p>
+  </div>
+  <div class="hf-box" data-kind="sharpen">
+    <p>For LC 1319's example, fill in: successful unions = ___, failed unions = ___, components = ___, cables needed = ___, cables available = ___. Answer?</p>
+  </div>
+</section>
+
+<!-- ═══════════════ READ UNION 3: KRUSKAL ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="Build, Read union, Model, Carry, Rearrange" data-at="2"></div>
+  <h2>Kruskal: buy the cheapest connectivity</h2>
+  <div class="hf-ticket"><div class="src">TICKET #203 · finance</div><div class="msg">"Connect all three offices. Here are the cable quotes. Spend as little as possible."<small>Each quote is <code>[cityA, cityB, cost]</code>.</small></div></div>
+  <p>A useful edge joins two components. An edge inside one component only adds another route between nodes that already reach each other; paying for it can't help a minimum spanning tree. So Kruskal tries edges from cheapest to most expensive and buys one only when <code>Union</code> succeeds.</p>
+  <div class="row">
+    <div class="sticky tl"><b>Sorting</b>supplies the greedy order: try the cheapest opportunity still available.</div>
+    <div class="sticky blue tr"><b>DSU</b>protects the solution: accept it only if it joins two pieces of the forest.</div>
+  </div>
+  <p><b>Problem (<a href="https://leetcode.com/problems/connecting-cities-with-minimum-cost/">LC 1135 Connecting Cities With Minimum Cost</a>):</b> cities are labeled <code>1</code> through <code>n</code>; each connection is <code>[cityA, cityB, cost]</code>. Return the minimum cost to connect every city, or <code>-1</code> if it is impossible.</p>
+  <pre>Example 1
+Input:  n = 3, connections = [[1,2,5], [1,3,6], [2,3,1]]
+Output: 6
+
+Example 2
+Input:  n = 4, connections = [[1,2,3], [3,4,4]]
+Output: -1</pre>
+  <svg class="fig" viewBox="0 0 900 250" role="img" aria-label="Example 1. Edge 2-3 costs 1 and is accepted first. Edge 1-2 costs 5 and is accepted second, total 6. Edge 1-3 costs 6 and would close a cycle, so it is skipped.">
+    <g class="rough" fill="none" stroke-width="2.6">
+      <path d="M176 64 L 92 186" stroke="#2350b8"/>
+      <path d="M110 205 H 290" stroke="#2350b8"/>
+      <path d="M224 64 L 308 186" stroke="#c62828" stroke-dasharray="8 7"/>
+    </g>
+    <g class="rough" fill="#fff" stroke="#1d1d1f" stroke-width="2"><circle cx="200" cy="46" r="22"/><circle cx="90" cy="205" r="22"/><circle cx="310" cy="205" r="22"/></g>
+    <g font-size="21" text-anchor="middle"><text x="200" y="53">1</text><text x="90" y="212">2</text><text x="310" y="212">3</text></g>
+    <g font-size="19"><text x="200" y="240" text-anchor="middle" fill="#2350b8">① cost 1 ✓</text><text x="40" y="120" fill="#2350b8">② 5 ✓</text><text x="290" y="120" fill="#c62828">③ 6 ✗</text></g>
+    <g font-size="19" fill="#5a5650">
+      <text x="440" y="60">sorted: (2,3,1) → (1,2,5) → (1,3,6)</text>
+      <text x="440" y="100" fill="#2350b8">(2,3) Union true: total 1, edgesUsed 1</text>
+      <text x="440" y="134" fill="#2350b8">(1,2) Union true: total 6, edgesUsed 2</text>
+      <text x="440" y="168">edgesUsed == n − 1 → return 6</text>
+      <text x="440" y="202" fill="#c62828">(1,3) would close a cycle</text>
+    </g>
+  </svg>
+  <p>The edge <code>(2,3)</code> costs <code>1</code>, so it's accepted first. <code>(1,2)</code> brings city <code>1</code> in for <code>5</code>. Every city is connected for <code>6</code>; paying another <code>6</code> for <code>(1,3)</code> would only create a cycle.</p>
+</section>
+
+<section class="page">
+  <h2>The Kruskal code</h2>
+<pre class="hf-code">
+import "sort"
+
+func minimumCost(n int, connections [][]int) int {
+	if n &lt;= 1 {
+		return 0
+	}
+
+	sort.Slice(connections, func(i, j int) bool {
+		return connections[i][2] &lt; connections[j][2]   //✎ cheapest first
+	})
+
+	dsu := NewDSU(n + 1) // city labels are 1..n
+	totalCost := 0
+	edgesUsed := 0
+
+	for _, edge := range connections {
+		cityA, cityB, cost := edge[0], edge[1], edge[2]
+		if !dsu.Union(cityA, cityB) {
+			continue                                    //✎ buys no new connectivity
+		}
+
+		totalCost += cost
+		edgesUsed++
+		if edgesUsed == n-1 {
+			return totalCost
+		}
+	}
+
+	return -1                                           //✗ fewer than n-1 unions: disconnected
+}
+</pre>
+  <h3>Why the cheapest useful edge is safe</h3>
+  <p>Look at the two components the edge is about to join. Any final spanning tree must place <b>some</b> edge across that split. Edges come in nondecreasing cost order, so this edge costs no more than any unprocessed alternative that could cross it. Taking it now can't force a more expensive solution. That's the <b>cut property</b> in working form: the cheapest edge that can connect two currently separate pieces is safe to add.</p>
+  <div class="hf-box" data-kind="watch">
+    <p>Add an edge's cost only when <code>Union</code> returns <code>true</code>. A failed union buys no new connectivity, however cheap.</p>
+    <p>Finishing the loop does not mean every node was reachable. If fewer than <code>n - 1</code> unions succeeded, the graph was disconnected and no spanning tree exists. And <code>sort.Slice</code> reorders <code>connections</code>; copy the slice first if the caller needs the original order.</p>
+  </div>
+  <div class="sticky green tl" style="max-width:560px"><code>edgesUsed</code> and the component count are the same progress in opposite directions. From <code>n</code> components, <code>edgesUsed</code> successful unions leave <code>n - edgesUsed</code>. A spanning tree is complete at <code>edgesUsed == n - 1</code>.</div>
+  <p>The larger pattern: order candidate relationships by desirability, then let DSU accept only the ones that change connectivity. Sorting makes the choice greedy; <code>Union</code> makes it valid.</p>
+</section>
+
+<!-- ═══════════════ MODEL 1: ACCOUNTS ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="Build, Read union, Model, Carry, Rearrange" data-at="3"></div>
+  <h2>Accounts Merge: let shared evidence reveal identity</h2>
+  <div class="hf-ticket"><div class="src">TICKET #301 · customer support</div><div class="msg">"John has three accounts. Or two Johns have two. Or… can you just merge them properly?"<small>Rows of a name plus emails. The same person may appear in several rows.</small></div></div>
+  <p>It doesn't look like a graph. The hidden graph shows up once you ask <i>what proves two rows belong together?</i> A <b>shared email</b>. Each account row is a node. Each repeated email is an edge between the row where it first appeared and the row where it appears again.</p>
+  <svg class="fig" viewBox="0 0 900 230" role="img" aria-label="Four account rows. Rows 0 and 1 share johnsmith@mail.com, so they are unioned. Rows 2 (Mary) and 3 (another John) share nothing and stay alone, even though row 3 has the name John.">
+    <g class="rough" fill="#fff" stroke="#1d1d1f" stroke-width="2">
+      <rect x="20" y="20" width="400" height="44" rx="8"/><rect x="20" y="96" width="400" height="44" rx="8"/>
+      <rect x="480" y="20" width="400" height="44" rx="8"/><rect x="480" y="96" width="400" height="44" rx="8"/>
+    </g>
+    <g class="rough" fill="none" stroke-width="2.6"><path d="M150 66 V 94" stroke="#2350b8"/></g>
+    <g font-size="17">
+      <text x="34" y="48">row 0  John · <tspan fill="#2350b8">johnsmith@</tspan> · john_newyork@</text>
+      <text x="34" y="124">row 1  John · <tspan fill="#2350b8">johnsmith@</tspan> · john00@</text>
+      <text x="494" y="48">row 2  Mary · mary@</text>
+      <text x="494" y="124">row 3  John · johnnybravo@</text>
+    </g>
+    <g font-size="18"><text x="162" y="86" fill="#2350b8">shared email → union(1, 0)</text></g>
+    <g font-size="18" fill="#c62828"><text x="494" y="176">same name as rows 0 and 1, no shared email:</text><text x="494" y="200">NOT merged</text></g>
+    <text x="34" y="190" font-size="18" fill="#5a5650">firstOwner[johnsmith@] = 0, but after the union Find(0) = 1</text>
+  </svg>
+  <p>The DSU still stores integer account IDs from <code>0</code> to <code>len(accounts)-1</code>; a map handles the real-world labels. For each email, remember the first account that claimed it. A later claim unions the current account with that remembered owner. If row A shares an email with row B, and B shares another with row C, all three end up one person, even when A and C share nothing directly.</p>
+  <p><b>Problem (<a href="https://leetcode.com/problems/accounts-merge/">LC 721 Accounts Merge</a>):</b> each account contains a name followed by email addresses. Merge accounts that belong to the same person, sort the emails in each merged account, and return the merged accounts in any order.</p>
+  <pre>Example 1
+Input:  accounts = [
+          ["John", "johnsmith@mail.com", "john_newyork@mail.com"],
+          ["John", "johnsmith@mail.com", "john00@mail.com"],
+          ["Mary", "mary@mail.com"],
+          ["John", "johnnybravo@mail.com"]
+        ]
+Output: [
+          ["John", "john00@mail.com", "john_newyork@mail.com", "johnsmith@mail.com"],
+          ["Mary", "mary@mail.com"],
+          ["John", "johnnybravo@mail.com"]
+        ]
+
+Example 2
+Input:  accounts = [
+          ["John", "a@mail.com"],
+          ["John", "b@mail.com"]
+        ]
+Output: [
+          ["John", "a@mail.com"],
+          ["John", "b@mail.com"]
+        ]</pre>
+  <div class="hf-say" data-who="user" data-name="THE OTHER JOHN">Example 2 is me. Equal names are not evidence of equal identity. Only a shared email permits a union.</div>
+</section>
+
+<section class="page">
+  <h2>The Accounts Merge code</h2>
+<pre class="hf-code">
+import "sort"
+
+func accountsMerge(accounts [][]string) [][]string {
+	dsu := NewDSU(len(accounts))
+	firstOwner := make(map[string]int)
+
+	// Repeated emails connect account rows.
+	for accountID, account := range accounts {
+		for _, email := range account[1:] {
+			if owner, seen := firstOwner[email]; seen {
+				dsu.Union(accountID, owner)       //✎ evidence: same email, same person
+			} else {
+				firstOwner[email] = accountID
+			}
+		}
+	}
+
+	// Each unique email goes to the representative of its first owner.
+	emailsByRoot := make(map[int][]string)
+	for email, accountID := range firstOwner {
+		root := dsu.Find(accountID)           //✎ resolve AFTER all unions
+		emailsByRoot[root] = append(emailsByRoot[root], email)
+	}
+
+	merged := make([][]string, 0, len(emailsByRoot))
+	for root, emails := range emailsByRoot {
+		sort.Strings(emails)
+		account := append([]string{accounts[root][0]}, emails...)
+		merged = append(merged, account)
+	}
+	return merged
+}
+</pre>
+  <p>Rebuilding walks through <code>firstOwner</code>, not the original rows. Its keys are the unique emails, so an address that appeared several times comes out once. For each address, <code>Find(firstOwner[email])</code> resolves the final person after all unions; the account ID stored earlier may no longer be a root.</p>
+  <div class="hf-box" data-kind="whoami">
+    <p>Two voices from the code above. Name each.</p>
+    <ol>
+      <li>"I tell you where an identifier was first seen. I never change after I'm written."</li>
+      <li>"I tell you which merged identity owns it <i>now</i>."</li>
+    </ol>
+  </div>
+</section>
+
+<section class="page">
+  <h2>Accounts Merge: traps and cost</h2>
+  <div class="hf-box" data-kind="watch">
+    <p>Do not group by name. Different people can share a name, while one person's rows are connected by shared emails. The problem guarantees that accounts belonging to the same person use the same name, so <code>accounts[root][0]</code> is safe only after email-based unions have built the group.</p>
+  </div>
+  <div class="hf-box" data-kind="nodumb">
+    <dl>
+      <dt>Could the emails be the DSU nodes instead?</dt>
+      <dd>Yes. Give every email an integer ID and union all emails within each row. Rows are handier here because their IDs already exist and their count is known. In an unfamiliar problem, pick whichever entity gives the cleanest fixed set of nodes, and use maps to turn everything else into relationships between them.</dd>
+      <dt>My output order changes between runs. Bug?</dt>
+      <dd>No. Go deliberately randomizes map iteration order, so the outer order of <code>merged</code> can vary. The problem allows any account order; only the emails inside each account must be sorted. Sort the outer result too if a caller or test harness needs deterministic output.</dd>
+    </dl>
+  </div>
+  <p>If <code>E</code> is the total number of email occurrences, union and grouping work is nearly linear at <code>O(E α(n))</code>. Sorting the unique emails within their groups costs at most <code>O(E log E)</code> overall and dominates. The DSU, ownership map, and output use <code>O(n + E)</code> space.</p>
+  <div class="hf-box" data-kind="remember" data-title="Domain identity vs DSU identity">
+    <p>Emails, usernames, coordinates, or database keys stay meaningful labels in a map. Compact integers are the nodes DSU merges. The lookup layer translates the problem; the parent forest never needs to know what its nodes represent.</p>
+  </div>
+</section>
+
+<!-- ═══════════════ MODEL 2: DYNAMIC ISLANDS ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="Build, Read union, Model, Carry, Rearrange" data-at="3"></div>
+  <h2>Dynamic islands: activate first, then merge</h2>
+  <div class="hf-ticket"><div class="src">TICKET #302 · maps team</div><div class="msg">"Land keeps appearing on our grid. After every new cell, show the island count."<small>Land cells connect vertically and horizontally.</small></div></div>
+  <p>In component counting, every node existed from the start, so the count began at <code>n</code> and fell. Here every cell starts as water: <b>no active nodes</b>, and the island count starts at <code>0</code>.</p>
+  <p>When land appears, first treat it as a new one-cell island and add one. Then look at its four neighbors. Every successful union with existing land joins two islands and subtracts one.</p>
+  <div class="hand big center" style="color:var(--blue)">activate: +1 &nbsp;·&nbsp; merge: −1 per successful union</div>
+  <p><b>Problem (<a href="https://leetcode.com/problems/number-of-islands-ii/">LC 305 Number of Islands II</a>):</b> an <code>m × n</code> grid begins as water. After each position is turned into land, return the current number of islands. <code>positions</code> is a stream of operations, and the same coordinate may appear more than once.</p>
+  <pre>Example 1
+Input:  m = 3, n = 3,
+        positions = [[0,0], [0,1], [1,2], [2,1], [1,1]]
+Output: [1, 1, 2, 3, 1]
+
+Example 2
+Input:  m = 1, n = 2,
+        positions = [[0,0], [0,0], [0,1]]
+Output: [1, 1, 1]</pre>
+  <svg class="fig" viewBox="0 0 900 220" role="img" aria-label="Example 1, five 3 by 3 grids. Add (0,0): 1 island. Add (0,1): +1 then one merge, 1 island. Add (1,2): 2 islands. Add (2,1): 3 islands. Add (1,1): +1 makes 4, then three successful unions with its up, right and down neighbours, 1 island.">
+    <defs>
+      <g id="uf-g"><g class="rough" fill="#fff" stroke="#a39e94" stroke-width="1.6"><rect x="0" y="0" width="36" height="36"/><rect x="36" y="0" width="36" height="36"/><rect x="72" y="0" width="36" height="36"/><rect x="0" y="36" width="36" height="36"/><rect x="36" y="36" width="36" height="36"/><rect x="72" y="36" width="36" height="36"/><rect x="0" y="72" width="36" height="36"/><rect x="36" y="72" width="36" height="36"/><rect x="72" y="72" width="36" height="36"/></g></g>
+    </defs>
+    <g transform="translate(20,50)"><use href="#uf-g"/><g class="rough" stroke="#1d1d1f" stroke-width="1.6"><rect x="0" y="0" width="36" height="36" fill="#ffec6e"/></g></g>
+    <g transform="translate(200,50)"><use href="#uf-g"/><g class="rough" stroke="#1d1d1f" stroke-width="1.6"><rect x="0" y="0" width="36" height="36" fill="#f3eedf"/><rect x="36" y="0" width="36" height="36" fill="#ffec6e"/></g></g>
+    <g transform="translate(380,50)"><use href="#uf-g"/><g class="rough" stroke="#1d1d1f" stroke-width="1.6"><rect x="0" y="0" width="36" height="36" fill="#f3eedf"/><rect x="36" y="0" width="36" height="36" fill="#f3eedf"/><rect x="72" y="36" width="36" height="36" fill="#ffec6e"/></g></g>
+    <g transform="translate(560,50)"><use href="#uf-g"/><g class="rough" stroke="#1d1d1f" stroke-width="1.6"><rect x="0" y="0" width="36" height="36" fill="#f3eedf"/><rect x="36" y="0" width="36" height="36" fill="#f3eedf"/><rect x="72" y="36" width="36" height="36" fill="#f3eedf"/><rect x="36" y="72" width="36" height="36" fill="#ffec6e"/></g></g>
+    <g transform="translate(740,50)"><use href="#uf-g"/><g class="rough" stroke="#1d1d1f" stroke-width="1.6"><rect x="0" y="0" width="36" height="36" fill="#f3eedf"/><rect x="36" y="0" width="36" height="36" fill="#f3eedf"/><rect x="72" y="36" width="36" height="36" fill="#f3eedf"/><rect x="36" y="72" width="36" height="36" fill="#f3eedf"/><rect x="36" y="36" width="36" height="36" fill="#ffec6e"/></g></g>
+    <g font-size="18" text-anchor="middle" fill="#5a5650"><text x="74" y="34">+ (0,0)</text><text x="254" y="34">+ (0,1)</text><text x="434" y="34">+ (1,2)</text><text x="614" y="34">+ (2,1)</text><text x="794" y="34">+ (1,1)</text></g>
+    <g font-size="18" text-anchor="middle" fill="#2350b8"><text x="74" y="186">0 + 1 = 1</text><text x="254" y="186">1 + 1 − 1 = 1</text><text x="434" y="186">1 + 1 = 2</text><text x="614" y="186">2 + 1 = 3</text><text x="794" y="186">3 + 1 − 3 = 1</text></g>
+    <g font-size="17" text-anchor="middle" fill="#5a5650"><text x="794" y="210">3 neighbours, 3 different islands</text></g>
+  </svg>
+</section>
+
+<section class="page">
+  <h2>Two ways to keep the island count</h2>
+  <p>A DSU works with one-dimensional integer IDs, so flatten <code>(row, col)</code> into <code>row*n + col</code>. That's only an address conversion: neighbors are still found with row and column arithmetic, and DSU sees flattened IDs only when a union is needed.</p>
+  <p>The two counting strategies from before still exist. The stream changes their cost.</p>
+  <h3>Maintain the count</h3>
+<pre class="hf-code">
+func numIslands2(m, n int, positions [][]int) []int {
+	dsu := NewDSU(m * n)
+	land := make([]bool, m*n)
+	answer := make([]int, 0, len(positions))
+	islands := 0
+	directions := [][2]int{{-1, 0}, {1, 0}, {0, -1}, {0, 1}}
+
+	for _, position := range positions {
+		row, col := position[0], position[1]
+		cell := row*n + col
+
+		if land[cell] { // adding the same land again changes nothing
+			answer = append(answer, islands)
+			continue
+		}
+
+		land[cell] = true
+		islands++ // the new cell begins as its own island
+
+		for _, direction := range directions {
+			neighborRow := row + direction[0]
+			neighborCol := col + direction[1]
+			if neighborRow &lt; 0 || neighborRow >= m ||
+				neighborCol &lt; 0 || neighborCol >= n {
+				continue
+			}
+
+			neighbor := neighborRow*n + neighborCol
+			if land[neighbor] &amp;&amp; dsu.Union(cell, neighbor) {   //✎ water never joins
+				islands--
+			}
+		}
+
+		answer = append(answer, islands)
+	}
+
+	return answer
+}
+</pre>
+</section>
+
+<section class="page">
+  <h3>Recount active roots</h3>
+<pre class="hf-code">
+func numIslands2(m, n int, positions [][]int) []int {
+	dsu := NewDSU(m * n)
+	land := make([]bool, m*n)
+	activeCells := make([]int, 0, len(positions))
+	answer := make([]int, 0, len(positions))
+	directions := [][2]int{{-1, 0}, {1, 0}, {0, -1}, {0, 1}}
+
+	for _, position := range positions {
+		row, col := position[0], position[1]
+		cell := row*n + col
+
+		if !land[cell] {
+			land[cell] = true
+			activeCells = append(activeCells, cell)
+
+			for _, direction := range directions {
+				neighborRow := row + direction[0]
+				neighborCol := col + direction[1]
+				if neighborRow &lt; 0 || neighborRow >= m ||
+					neighborCol &lt; 0 || neighborCol >= n {
+					continue
+				}
+
+				neighbor := neighborRow*n + neighborCol
+				if land[neighbor] {
+					dsu.Union(cell, neighbor)
+				}
+			}
+		}
+
+		roots := make(map[int]bool)
+		for _, activeCell := range activeCells {     //✗ rescans every active cell, every update
+			roots[dsu.Find(activeCell)] = true
+		}
+		answer = append(answer, len(roots))
+	}
+
+	return answer
+}
+</pre>
+  <div class="hf-box" data-kind="nodumb">
+    <dl>
+      <dt>A new cell touches 3 land neighbors. Is that always −3?</dt>
+      <dd>No. Two neighbors may already be in the same island. In the running counter, only a successful union lowers <code>islands</code>. In the root-set version, both neighbors produce the same map key. Either way, one existing island is counted once.</dd>
+      <dt>Water cells have parent entries. Do they count?</dt>
+      <dd>No. The <code>land</code> array says which allocated DSU nodes actually exist. Water has parents only because the array was allocated up front; it must not take part in unions. Duplicates follow the same rule: only the change from water to land creates a component. A repeated position still gets an output, but activates nothing.</dd>
+    </dl>
+  </div>
+  <p>With <code>k</code> updates, the running counter checks four neighbors per new cell and takes <code>O(k α(mn))</code> time. Recounting roots can take <code>O(k² α(mn))</code> because the active set is scanned after every operation. Both array-backed versions use <code>O(mn)</code> storage. For an enormous sparse grid, a map-backed DSU allocates parents only for active cells: <code>O(k)</code>.</p>
+  <div class="sticky blue tl" style="max-width:600px"><b>DSU with activation</b>Nodes enter over time: enable the node, count the new component, then merge it with already-active neighbors.</div>
+</section>
+
+<!-- ═══════════════ MODEL 3: EQUATIONS ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="Build, Read union, Model, Carry, Rearrange" data-at="3"></div>
+  <h2>Equality equations: build truth, then test contradictions</h2>
+  <div class="hf-ticket"><div class="src">TICKET #303 · config validator</div><div class="msg">"Users write rules like <code>a==b</code> and <code>b!=c</code>. Tell them when the rules contradict."</div></div>
+  <p>Equality behaves exactly like connectivity. If <code>a == b</code> and <code>b == c</code>, then <code>a</code>, <code>b</code>, and <code>c</code> are one equivalence class even though <code>a == c</code> was never written. Union every equality; two variables are equal precisely when they end at the same root.</p>
+  <p>Inequality plays a different role. <code>a != c</code> doesn't say which group either should join. It only says they must <b>not finish</b> in the same group. So build all equality classes first, then let every inequality challenge the finished picture.</p>
+  <div class="cards">
+    <div class="card"><div class="hand">pass 1: equalities build</div><pre>a==b   union(a, b)
+b==c   union(b, c)
+       → {a, b, c}</pre></div>
+    <div class="card"><div class="hand">pass 2: inequalities test</div><pre>a!=c   Find(a) == Find(c)?
+       yes → contradiction
+       → return false</pre></div>
+  </div>
+  <p><b>Problem (<a href="https://leetcode.com/problems/satisfiability-of-equality-equations/">LC 990 Satisfiability of Equality Equations</a>):</b> each equation contains two lowercase variables joined by <code>==</code> or <code>!=</code>. Return whether all equations can be true at the same time.</p>
+  <ul class="small">
+    <li><code>1 &lt;= equations.length &lt;= 500</code></li>
+    <li><code>equations[i].length == 4</code></li>
+    <li><code>equations[i][0]</code> is a lowercase letter.</li>
+    <li><code>equations[i][1]</code> is either <code>'='</code> or <code>'!'</code>.</li>
+    <li><code>equations[i][2]</code> is <code>'='</code>.</li>
+    <li><code>equations[i][3]</code> is a lowercase letter.</li>
+  </ul>
+  <pre>Example 1
+Input:  equations = ["a==b", "b!=c", "c==d"]
+Output: true
+
+Example 2
+Input:  equations = ["a!=c", "a==b", "b==c"]
+Output: false</pre>
+  <div class="hf-say think" data-who="you" data-name="YOU, IN A HURRY">I'll check <code>a!=c</code> right when I read it. They're separate at that moment, so it's fine.</div>
+  <p>Example 2 puts the inequality first on purpose. At that moment <code>a</code> and <code>c</code> look separate, but the later equalities force <code>a == b == c</code>. The answer depends on the <b>final</b> classes, not on what was known when each string appeared.</p>
+</section>
+
+<section class="page">
+  <h2>The two-pass code</h2>
+<pre class="hf-code">
+func equationsPossible(equations []string) bool {
+	dsu := NewDSU(26)
+
+	// Equalities construct the equivalence classes.
+	for _, equation := range equations {
+		if equation[1] == '=' {
+			left := int(equation[0] - 'a')
+			right := int(equation[3] - 'a')
+			dsu.Union(left, right)
+		}
+	}
+
+	// Inequalities must hold against the completed classes.
+	for _, equation := range equations {
+		if equation[1] == '!' {
+			left := int(equation[0] - 'a')
+			right := int(equation[3] - 'a')
+			if dsu.Find(left) == dsu.Find(right) {   //✎ a query, never a union
+				return false
+			}
+		}
+	}
+
+	return true
+}
+</pre>
+  <div class="hf-box" data-kind="watch">
+    <p>An inequality is a query, not a union. <code>a != b</code> says only that the final representatives must differ; it gives no parent relationship worth storing.</p>
+    <p>Do not check inequalities in one left-to-right pass while equalities are still arriving. DSU components only merge, so two variables that look separate now may become equal later. Use the two passes, or save every inequality until all equalities are in.</p>
+  </div>
+  <p>The fixed alphabet makes the index direct: <code>a</code> maps to <code>0</code>, <code>b</code> to <code>1</code>, and so on. For arbitrary variable names, use the Accounts Merge lookup layer: give each name an integer ID, then run the same two passes.</p>
+  <p>With <code>E</code> equations, the work is <code>O(E α(26))</code>, effectively <code>O(E)</code>, and the fixed 26-node DSU uses <code>O(1)</code> space.</p>
+  <div class="hf-box" data-kind="remember" data-title="Closure before exclusions">
+    <p>Positive constraints (equality) say what must be grouped, and they combine transitively. Negative constraints say which finished groups are forbidden. Build the implied groups first; only then can an exclusion be judged against everything the positives entail.</p>
+  </div>
+</section>
+
+<!-- ═══════════════ MODEL 4: STONES ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="Build, Read union, Model, Carry, Rearrange" data-at="3"></div>
+  <h2>Most Stones Removed</h2>
+  <div class="hf-ticket"><div class="src">TICKET #304 · games team</div><div class="msg">"Board game: you may remove a stone if another stone shares its row or column. What's the most we can remove?"<small>Coordinates go up to 10000.</small></div></div>
+  <p>In Dynamic Islands each cell was a node. That doesn't fit here. Two stones are linked by sharing a row number or a column number, not by being neighbors. And one node per cell would need <code>10001 × 10001</code> entries, almost all empty.</p>
+  <p>Make the <b>row numbers and column numbers</b> the nodes. A stone at <code>(2, 5)</code> is not a node. It's the link between row <code>2</code> and column <code>5</code>:</p>
+  <pre>stone (2, 5)  →  union(R2, C5)</pre>
+  <p>A row or column has one node however many stones use it. Stones <code>(1, 3)</code> and <code>(2, 3)</code> both touch column <code>3</code>. The first unions <code>R1</code> with <code>C3</code>, the second unions <code>R2</code> with <code>C3</code>, giving one component <code>{R1, C3, R2}</code>. Two stones, one group.</p>
+  <svg class="fig" viewBox="0 0 900 250" role="img" aria-label="Example 1 as a row-column graph. Row nodes R0, R1, R2 on the left, column nodes C0, C1, C2 on the right. The six stones are the six edges R0-C0, R0-C1, R1-C0, R1-C2, R2-C1, R2-C2. All six nodes form one component, so the answer is 6 minus 1 = 5.">
+    <g class="rough" fill="none" stroke="#2350b8" stroke-width="2.2">
+      <path d="M142 50 L 358 50"/><path d="M142 56 L 358 124"/><path d="M142 124 L 358 56"/><path d="M142 134 L 358 196"/><path d="M142 196 L 358 134"/><path d="M142 204 L 358 204"/>
+    </g>
+    <g class="rough" fill="#fff" stroke="#1d1d1f" stroke-width="2">
+      <rect x="90" y="30" width="52" height="40" rx="8"/><rect x="90" y="110" width="52" height="40" rx="8"/><rect x="90" y="184" width="52" height="40" rx="8"/>
+      <rect x="358" y="30" width="52" height="40" rx="8"/><rect x="358" y="110" width="52" height="40" rx="8"/><rect x="358" y="184" width="52" height="40" rx="8"/>
+    </g>
+    <g font-size="19" text-anchor="middle"><text x="116" y="57">R0</text><text x="116" y="137">R1</text><text x="116" y="211">R2</text><text x="384" y="57">C0</text><text x="384" y="137">C1</text><text x="384" y="211">C2</text></g>
+    <g font-size="17" fill="#5a5650"><text x="20" y="57">rows</text><text x="420" y="57">columns</text></g>
+    <g font-size="18" fill="#5a5650">
+      <text x="520" y="50">stones = edges:</text>
+      <text x="520" y="80">(0,0) (0,1) (1,0)</text>
+      <text x="520" y="106">(1,2) (2,1) (2,2)</text>
+      <text x="520" y="150" fill="#2350b8">1 component of row/column nodes</text>
+      <text x="520" y="190" fill="#1d1d1f">answer = 6 stones − 1 = 5</text>
+    </g>
+  </svg>
+  <p>Rows and columns need different IDs, or row <code>5</code> and column <code>5</code> would both be node <code>5</code>. Keep rows as <code>0…10000</code> and shift each column by <code>10001</code>:</p>
+  <pre>row 5     → 5
+column 5  → 10001 + 5 = 10006</pre>
+  <p>The DSU then has <code>20002</code> entries instead of <code>10001 × 10001</code>. Each root stands for the connected rows and columns that actually appear in the stones.</p>
+</section>
+
+<section class="page">
+  <h2>Why the answer is stones − components</h2>
+  <p><b>Problem (<a href="https://leetcode.com/problems/most-stones-removed-with-same-row-or-column/">LC 947 Most Stones Removed with Same Row or Column</a>):</b> a stone can be removed if another remaining stone shares its row or column. Return the greatest number of stones that can be removed.</p>
+  <pre>Example 1
+Input:  stones = [[0,0], [0,1], [1,0], [1,2], [2,1], [2,2]]
+Output: 5
+
+Example 2
+Input:  stones = [[0,0], [0,2], [1,1], [2,0], [2,2]]
+Output: 3</pre>
+  <p>In a group of <code>k</code> connected stones, <code>k − 1</code> can go. Take a spanning tree of the group and remove leaves first: each leaf's parent still shares a row or column with it, so the removal is legal. One stone, the root, stays. With <code>c</code> groups:</p>
+  <pre>answer = (size₁ − 1) + (size₂ − 1) + ... = stones − c</pre>
+  <p>So the task is counting components of the row-column graph. Both counting styles again:</p>
+  <h3>Count unique roots</h3>
+<pre class="hf-code">
+func removeStones(stones [][]int) int {
+	const coordinateLimit = 10001 // coordinates are in [0, 10000]
+	const columnOffset = coordinateLimit
+
+	dsu := NewDSU(2 * coordinateLimit)
+	usedNodes := make(map[int]bool)
+
+	for _, stone := range stones {
+		rowNode := stone[0]
+		columnNode := columnOffset + stone[1]
+
+		dsu.Union(rowNode, columnNode)
+		usedNodes[rowNode] = true
+		usedNodes[columnNode] = true
+	}
+
+	roots := make(map[int]bool)
+	for node := range usedNodes {                 //✎ only used IDs, not all 20002
+		roots[dsu.Find(node)] = true
+	}
+
+	return len(stones) - len(roots)
+}
+</pre>
+  <p>This version looks only at <code>usedNodes</code>. The DSU array also holds thousands of unused IDs. They are singleton roots, but not stone groups.</p>
+</section>
+
+<section class="page">
+  <h3>Maintain the count</h3>
+<pre class="hf-code">
+func removeStones(stones [][]int) int {
+	const coordinateLimit = 10001
+	const columnOffset = coordinateLimit
+
+	dsu := NewDSU(2 * coordinateLimit)
+	active := make(map[int]bool)
+	components := 0
+
+	for _, stone := range stones {
+		rowNode := stone[0]
+		columnNode := columnOffset + stone[1]
+
+		if !active[rowNode] {                     //✎ first sighting: a new component
+			active[rowNode] = true
+			components++
+		}
+		if !active[columnNode] {
+			active[columnNode] = true
+			components++
+		}
+
+		if dsu.Union(rowNode, columnNode) {
+			components--
+		}
+	}
+
+	return len(stones) - components
+}
+</pre>
+  <p>Add one component when a row or column appears for the first time; subtract one per successful union. For stones <code>(1,3)</code> and <code>(2,3)</code>:</p>
+  <pre>(1,3): activate R1, C3 → 2, union succeeds → 1
+(2,3): activate R2 → 2, C3 already active, union succeeds → 1</pre>
+  <div class="hf-box" data-kind="watch">
+    <p>The count cannot start at <code>len(stones)</code>. A stone is an edge here, not a node: the first stone activates two nodes and joins them, so the count goes <code>0 → 2 → 1</code>.</p>
+  </div>
+  <div class="hf-box" data-kind="nodumb">
+    <dl>
+      <dt>Is there a model where stones are nodes?</dt>
+      <dd>Yes. Make each stone a node (its input index), remember the first stone seen in every row and column, and union later stones with it. Then the count can start at <code>len(stones)</code>. Both models are efficient. The row-column model teaches the wider move: an input object can be an edge between two virtual nodes.</dd>
+    </dl>
+  </div>
+  <p>For <code>n</code> stones, either version takes <code>O(n α(C))</code> time, where <code>C</code> is the number of active coordinate nodes. The fixed-range DSU uses <code>O(20002)</code> storage, and <code>usedNodes</code> or <code>active</code> holds at most <code>2n</code> IDs. If bounds are unknown or much larger, map each used <code>(kind, coordinate)</code> pair to a compact integer ID; the DSU then needs only <code>O(n)</code> storage.</p>
+  <div class="hf-box" data-kind="sharpen">
+    <p>Run Example 2 through the "maintain the count" version. Write <code>components</code> after each stone. What is the final answer?</p>
+  </div>
+</section>
+
+<!-- ═══════════════ MODEL 5: SWAPS ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="Build, Read union, Model, Carry, Rearrange" data-at="3"></div>
+  <h2>Smallest String With Swaps</h2>
+  <div class="hf-ticket"><div class="src">TICKET #305 · search team</div><div class="msg">"We may swap letters at certain index pairs as often as we like. Give us the alphabetically smallest result."</div></div>
+  <p>The nodes are string <b>positions</b>. A pair <code>[a, b]</code> is an edge: the letters at <code>a</code> and <code>b</code> may swap, any number of times. Swaps chain along a path. With pairs <code>[0,2]</code> and <code>[2,3]</code>, the letter at <code>0</code> can reach <code>3</code> by swapping through <code>2</code>. Positions in one component can hold their letters in any order, and no letter ever leaves its component.</p>
+  <p>So the swap sequence is irrelevant. Each component is a set of positions plus the letters in them, and components don't affect each other. Inside one, an earlier index outweighs every later one, so the smallest letter goes to the smallest index, the next to the next, and so on.</p>
+  <p><b>Problem (<a href="https://leetcode.com/problems/smallest-string-with-swaps/">LC 1202 Smallest String With Swaps</a>):</b> given a string and pairs of indices that may be swapped any number of times, return the lexicographically smallest reachable string.</p>
+  <pre>Example 1
+Input:  s = "dcab", pairs = [[0,3], [1,2]]
+Output: "bacd"
+
+Example 2
+Input:  s = "dcab", pairs = [[0,3], [1,2], [0,2]]
+Output: "abcd"</pre>
+  <svg class="fig" viewBox="0 0 900 220" role="img" aria-label="Example 1. String dcab at positions 0 to 3. Pair 0-3 groups positions 0 and 3 with letters d and b; pair 1-2 groups positions 1 and 2 with letters c and a. Each pool is sorted, b d and a c, and written back to its positions in increasing order, giving bacd.">
+    <g class="rough" fill="#fff" stroke="#1d1d1f" stroke-width="2">
+      <rect x="60" y="40" width="60" height="50"/><rect x="120" y="40" width="60" height="50"/><rect x="180" y="40" width="60" height="50"/><rect x="240" y="40" width="60" height="50"/>
+      <rect x="600" y="40" width="60" height="50"/><rect x="660" y="40" width="60" height="50"/><rect x="720" y="40" width="60" height="50"/><rect x="780" y="40" width="60" height="50"/>
+    </g>
+    <g class="rough" fill="none" stroke-width="2.2">
+      <path d="M90 92 Q 180 150, 270 92" stroke="#2350b8"/>
+      <path d="M150 92 Q 180 118, 210 92" stroke="#1d1d1f"/>
+    </g>
+    <g font-size="26" text-anchor="middle"><text x="90" y="74">d</text><text x="150" y="74">c</text><text x="210" y="74">a</text><text x="270" y="74">b</text>
+      <text x="630" y="74" fill="#2350b8">b</text><text x="690" y="74">a</text><text x="750" y="74">c</text><text x="810" y="74" fill="#2350b8">d</text></g>
+    <g font-size="16" text-anchor="middle" fill="#5a5650"><text x="90" y="30">0</text><text x="150" y="30">1</text><text x="210" y="30">2</text><text x="270" y="30">3</text><text x="630" y="30">0</text><text x="690" y="30">1</text><text x="750" y="30">2</text><text x="810" y="30">3</text></g>
+    <g font-size="19">
+      <text x="180" y="168" text-anchor="middle" fill="#2350b8">{0,3}: pool {d,b} → sorted b, d</text>
+      <text x="180" y="196" text-anchor="middle">{1,2}: pool {c,a} → sorted a, c</text>
+      <text x="460" y="74" text-anchor="middle" fill="#5a5650">write back →</text>
+      <text x="720" y="140" text-anchor="middle">"bacd"</text>
+    </g>
+  </svg>
+  <p>In Example 1 the components are <code>{0,3}</code> and <code>{1,2}</code>, so the pools are <code>{d,b}</code> and <code>{c,a}</code>. Sorting each gives <code>b</code> at index <code>0</code>, <code>a</code> at <code>1</code>, <code>c</code> at <code>2</code>, <code>d</code> at <code>3</code>. The extra pair in Example 2 joins the two components, so every character can reach every position.</p>
+</section>
+
+<section class="page">
+  <h2>The swaps code</h2>
+<pre class="hf-code">
+import "sort"
+
+func smallestStringWithSwaps(s string, pairs [][]int) string {
+	dsu := NewDSU(len(s))
+	for _, pair := range pairs {
+		dsu.Union(pair[0], pair[1])
+	}
+
+	indicesByRoot := make(map[int][]int)
+	for index := 0; index &lt; len(s); index++ {
+		root := dsu.Find(index)                    //✎ Find, never raw parent[index]
+		indicesByRoot[root] = append(indicesByRoot[root], index)
+	}
+
+	result := []byte(s)
+	for _, indices := range indicesByRoot {
+		characters := make([]byte, len(indices))
+		for i, index := range indices {
+			characters[i] = s[index]
+		}
+
+		sort.Slice(characters, func(i, j int) bool {
+			return characters[i] &lt; characters[j]
+		})
+
+		// indices are already increasing because they were collected left to right.
+		for i, index := range indices {
+			result[index] = characters[i]
+		}
+	}
+
+	return string(result)
+}
+</pre>
+  <div class="hf-box" data-kind="watch">
+    <p>The pairs are <b>permissions</b>, not a list of swaps to perform once. Every swap may repeat, so indirect paths matter: positions with the same representative are one exchangeable pool.</p>
+    <p>Group positions by <code>Find(index)</code>, not by the raw value of <code>parent[index]</code>. A parent may be only the next step toward the representative, especially if that position hasn't been compressed lately.</p>
+  </div>
+  <p>The indices need no sort: the loop visits <code>0</code> to <code>len(s)-1</code>, and appending keeps that order inside each group. Only the characters are sorted. For lowercase letters a 26-element frequency array could replace each sort, but sorting is clearer and fits the required complexity.</p>
+  <p>With component sizes <code>k₁, k₂, ...</code>, sorting costs <code>O(k₁ log k₁ + k₂ log k₂ + ...)</code>, bounded by <code>O(n log n)</code>. The unions cost <code>O(p α(n))</code> for <code>p</code> pairs; grouping and result use <code>O(n)</code> space.</p>
+  <div class="hf-box" data-kind="remember" data-title="Mobility through connectivity">
+    <p>When operations let values move between linked positions repeatedly, a component becomes a shared pool. Swap "which sequence of operations?" for "what values belong to each pool, and how do I assign them inside it?"</p>
+  </div>
+</section>
+
+<!-- ═══════════════ CARRY: WEIGHTED ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="Build, Read union, Model, Carry, Rearrange" data-at="4"></div>
+  <h2>Weighted Union-Find: preserve relationships to the root</h2>
+  <div class="hf-ticket"><div class="src">TICKET #401 · pricing</div><div class="msg">"We know <code>a / b = 2</code> and <code>b / c = 3</code>. Product wants <code>a / c</code> without anyone typing it in."</div></div>
+  <p>Ordinary DSU answers whether two nodes share a component. Sometimes that's half the question: you also need <b>how</b> they relate. <code>a / b = 2</code> and <code>b / c = 3</code> say that <code>a</code>, <code>b</code>, <code>c</code> belong together <i>and</i> that <code>a / c = 6</code>.</p>
+  <p>Store one extra fact beside each parent pointer:</p>
+  <pre>weight[x] = x / parent[x]</pre>
+  <svg class="fig" viewBox="0 0 900 260" role="img" aria-label="Left: x points to p with weight 2, and p points to root with weight 3. Find multiplies them, so after compression x points directly to root with weight 6. Right: a is a root with weight 1, b points to a with weight 0.5, c points to a with weight 1/6. The query a / c is weight[a] / weight[c] = 1 / (1/6) = 6.">
+    <g class="rough" fill="none" stroke-width="2.2">
+      <path d="M80 200 V 152" stroke="#1d1d1f" marker-end="url(#hf-ak)"/><path d="M80 112 V 64" stroke="#1d1d1f" marker-end="url(#hf-ak)"/>
+      <path d="M100 206 Q 210 130, 102 54" stroke="#2350b8" stroke-dasharray="7 5" marker-end="url(#hf-ab)"/>
+      <path d="M560 160 L 636 76" stroke="#1d1d1f" marker-end="url(#hf-ak)"/><path d="M760 160 L 684 76" stroke="#1d1d1f" marker-end="url(#hf-ak)"/>
+      <path d="M430 20 V 240" stroke="#d6d0c2"/>
+    </g>
+    <g class="rough" fill="#fff" stroke="#1d1d1f" stroke-width="2">
+      <circle cx="80" cy="44" r="18" fill="#ffec6e"/><circle cx="80" cy="132" r="18"/><circle cx="80" cy="220" r="18"/>
+      <circle cx="660" cy="56" r="20" fill="#ffec6e"/><circle cx="550" cy="180" r="20"/><circle cx="770" cy="180" r="20"/>
+    </g>
+    <g font-size="19" text-anchor="middle"><text x="80" y="51">root</text><text x="80" y="139">p</text><text x="80" y="227">x</text><text x="660" y="63">a</text><text x="550" y="187">b</text><text x="770" y="187">c</text></g>
+    <g font-size="18"><text x="22" y="182">2</text><text x="22" y="94">3</text><text x="190" y="128" fill="#2350b8">after Find(x):</text><text x="190" y="152" fill="#2350b8">2 × 3 = 6</text></g>
+    <g font-size="17" fill="#5a5650"><text x="230" y="40">Find multiplies</text><text x="470" y="40">Query divides</text>
+      <text x="500" y="216">w[b] = 0.5</text><text x="730" y="216">w[c] = 1/6</text><text x="690" y="40">w[a] = 1 (root)</text></g>
+    <text x="660" y="250" font-size="19" text-anchor="middle" fill="#2350b8">a / c = w[a] / w[c] = 1 / (1/6) = 6</text>
+  </svg>
+  <p>Following a path multiplies the ratios. If <code>x / parent[x] = 2</code> and <code>parent[x] / root = 3</code>, then <code>x / root = 6</code>. After <code>Find(x)</code> compresses the path to the root, it also multiplies the old weights, so <code>weight[x]</code> becomes <code>x / root</code>. Once two variables share a root, the common reference cancels:</p>
+  <pre>x / y = (x / root) / (y / root) = weight[x] / weight[y]</pre>
+  <p><b>Problem (<a href="https://leetcode.com/problems/evaluate-division/">LC 399 Evaluate Division</a>):</b> equations such as <code>a / b = value</code> define ratios between variables. Answer each requested ratio, returning <code>-1.0</code> when either variable is unknown or no relationship connects them.</p>
+  <pre>Example 1
+Input:  equations = [["a","b"], ["b","c"]]
+        values    = [2.0, 3.0]
+        queries   = [["a","c"], ["b","a"], ["a","e"],
+                     ["a","a"], ["x","x"]]
+Output: [6.0, 0.5, -1.0, 1.0, -1.0]
+
+Example 2
+Input:  equations = [["a","b"]]
+        values    = [0.5]
+        queries   = [["a","b"], ["b","a"], ["a","a"], ["b","b"]]
+Output: [0.5, 2.0, 1.0, 1.0]</pre>
+</section>
+
+<section class="page">
+  <h2>Struct, constructor, and a <code>Find</code> that multiplies</h2>
+  <p><code>Find</code> is the path compression from before plus one line that multiplies in the old parent's weight.</p>
+<pre class="hf-code">
+type WeightedDSU struct {
+	parent []int
+	size   []int
+	weight []float64 // node / parent[node]
+}
+
+func NewWeightedDSU(n int) *WeightedDSU {
+	d := &amp;WeightedDSU{
+		parent: make([]int, n),
+		size:   make([]int, n),
+		weight: make([]float64, n),
+	}
+	for node := 0; node &lt; n; node++ {
+		d.parent[node] = node
+		d.size[node] = 1
+		d.weight[node] = 1.0 // node / itself
+	}
+	return d
+}
+
+func (d *WeightedDSU) Find(node int) int {
+	if node != d.parent[node] {
+		oldParent := d.parent[node]
+		d.parent[node] = d.Find(oldParent)          //✎ after this, weight[oldParent] = oldParent / root
+		d.weight[node] *= d.weight[oldParent]       //✎ (node/oldParent) × (oldParent/root)
+	}
+	return d.parent[node]
+}
+</pre>
+  <div class="hf-box" data-kind="watch">
+    <p>Path compression must update <b>both</b> arrays. Repointing <code>node</code> at the root without multiplying its accumulated weights keeps connectivity but destroys the ratio invariant.</p>
+  </div>
+  <h3>Which ratio does <code>Union</code> store?</h3>
+  <p><code>Union(a, b, value)</code> records <code>a / b = value</code>. After <code>Find(a)</code> and <code>Find(b)</code>, each weight is a ratio to the node's own root:</p>
+  <pre>weight[a] = a / rootA
+weight[b] = b / rootB</pre>
+  <p>Joining makes one root the child of the other, and that root needs a weight under the same rule: child over new parent. Which root goes on top decides the ratio:</p>
+  <pre>rootB under rootA:  weight[rootB] = rootB / rootA
+rootA under rootB:  weight[rootA] = rootA / rootB</pre>
+  <p>Both come from the equation. Substitute <code>a = weight[a] × rootA</code> and <code>b = weight[b] × rootB</code> into <code>value = a / b</code>:</p>
+  <pre>value = (weight[a] × rootA) / (weight[b] × rootB)
+
+rootB / rootA = weight[a] / (value × weight[b])
+rootA / rootB = value × weight[b] / weight[a]      (the reciprocal)</pre>
+</section>
+
+<section class="page">
+  <h2>Direction matters now</h2>
+  <div class="hf-say" data-who="you" data-name="YOU">In plain DSU, swapping <code>rootA</code> and <code>rootB</code> changed nothing. The edge stored no number.</div>
+  <div class="hf-say right" data-who="interviewer" data-name="INTERVIEWER">And here?</div>
+  <div class="hf-say" data-who="you" data-name="YOU">The edge stores child / parent. Flip the direction and the number flips to its reciprocal. Union by size picks the direction, so the code must store the weight that matches.</div>
+  <div class="cards">
+    <div class="card"><div class="hand">two branches</div>
+<pre>// Union records a / b = value.
+func (d *WeightedDSU) Union(a, b int, value float64) {
+	rootA := d.Find(a)
+	rootB := d.Find(b)
+	if rootA == rootB {
+		return
+	}
+
+	if d.size[rootA] &lt; d.size[rootB] {
+		// rootA goes under rootB: weight[rootA] = rootA / rootB
+		d.parent[rootA] = rootB
+		d.weight[rootA] = value * d.weight[b] / d.weight[a]
+		d.size[rootB] += d.size[rootA]
+	} else {
+		// rootB goes under rootA: weight[rootB] = rootB / rootA
+		d.parent[rootB] = rootA
+		d.weight[rootB] = d.weight[a] / (value * d.weight[b])
+		d.size[rootA] += d.size[rootB]
+	}
+}</pre></div>
+    <div class="card"><div class="hand">swap first</div>
+<pre>// Union records a / b = value.
+func (d *WeightedDSU) Union(a, b int, value float64) {
+	rootA := d.Find(a)
+	rootB := d.Find(b)
+	if rootA == rootB {
+		return
+	}
+
+	if d.size[rootA] &lt; d.size[rootB] {
+		// The same fact from the other end: b / a = 1 / value.
+		a, b = b, a
+		rootA, rootB = rootB, rootA
+		value = 1 / value
+	}
+
+	// rootB always goes under rootA: weight[rootB] = rootB / rootA
+	d.parent[rootB] = rootA
+	d.weight[rootB] = d.weight[a] / (value * d.weight[b])
+	d.size[rootA] += d.size[rootB]
+}</pre></div>
+  </div>
+  <p>The first writes one formula per direction. The second swaps the sides so <code>rootB</code> is always the child. Swapping <code>a</code> with <code>b</code> turns <code>a / b = value</code> into <code>b / a = 1 / value</code>, the same fact from the other end, so <code>value</code> is inverted too. Then one formula covers both cases.</p>
+  <div class="hf-box" data-kind="sharpen">
+    <p>After the two <code>Find</code> calls, <code>weight[a] = 2</code> and <code>weight[b] = 4</code>. You record <code>a / b = 3</code>, and <code>rootB</code> goes under <code>rootA</code>. What is <code>weight[rootB]</code>? What would <code>weight[rootA]</code> be if <code>rootA</code> went under <code>rootB</code> instead?</p>
+  </div>
+</section>
+
+<section class="page">
+  <h2>Queries and the driver</h2>
+  <p>A query needs no direction choice. With both nodes under one root, the root cancels and the answer is <code>weight[a] / weight[b]</code>. The driver assigns IDs to names and answers <code>-1.0</code> for unknown names or different roots. It's the same with either <code>Union</code>.</p>
+<pre class="hf-code">
+func (d *WeightedDSU) Ratio(a, b int) (float64, bool) {
+	if d.Find(a) != d.Find(b) {
+		return 0, false
+	}
+	return d.weight[a] / d.weight[b], true      //✎ root cancels out
+}
+
+func calcEquation(
+	equations [][]string,
+	values []float64,
+	queries [][]string,
+) []float64 {
+	ids := make(map[string]int)
+	for _, equation := range equations {
+		for _, variable := range equation {
+			if _, exists := ids[variable]; !exists {
+				ids[variable] = len(ids)
+			}
+		}
+	}
+
+	dsu := NewWeightedDSU(len(ids))
+	for i, equation := range equations {
+		dsu.Union(ids[equation[0]], ids[equation[1]], values[i])
+	}
+
+	answers := make([]float64, 0, len(queries))
+	for _, query := range queries {
+		left, leftKnown := ids[query[0]]
+		right, rightKnown := ids[query[1]]
+		if !leftKnown || !rightKnown {                //✎ x/x with unknown x lands here
+			answers = append(answers, -1.0)
+			continue
+		}
+
+		value, connected := dsu.Ratio(left, right)
+		if !connected {
+			answers = append(answers, -1.0)
+		} else {
+			answers = append(answers, value)
+		}
+	}
+	return answers
+}
+</pre>
+  <div class="hf-box" data-kind="watch">
+    <p>An unknown variable divided by itself is still unknown. Return <code>-1.0</code> for <code>x/x</code> unless <code>x</code> appeared in the equations; only a known variable is guaranteed ratio <code>1.0</code> with itself.</p>
+  </div>
+  <div class="sticky green tl" style="max-width:600px">Write down what <code>weight[x]</code> means <b>before</b> deriving a union formula. <code>x/parent[x]</code> or <code>parent[x]/x</code> are both valid, but every compression, union, and query formula must use the same orientation.</div>
+  <p>With <code>V</code> known variables, <code>E</code> equations, and <code>Q</code> queries: <code>O((E + Q) α(V))</code> after assigning IDs, with <code>O(V)</code> DSU and lookup storage.</p>
+  <div class="hf-box" data-kind="remember" data-title="DSU with potentials">
+    <p>A component can carry relative information (ratios, additive differences, parity, offsets) as long as relationships compose along parent paths and can be inverted when a tree attaches the other way. The representative answers "are these related?"; the accumulated weight answers "how?"</p>
+  </div>
+</section>
+
+<!-- ═══════════════ REARRANGE 1: OFFLINE SWEEP ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="Build, Read union, Model, Carry, Rearrange" data-at="5"></div>
+  <h2>Offline connectivity: sweep the threshold upward</h2>
+  <div class="hf-ticket"><div class="src">TICKET #501 · network capacity</div><div class="msg">"For each query: can <code>a</code> reach <code>b</code> using only links lighter than <code>limit</code>? Ten thousand queries, each with its own limit."</div></div>
+  <div class="hf-say think" data-who="you" data-name="YOU, FIRST INSTINCT">Filter the edges for each query and run a search. Or one DSU per query.</div>
+  <p>Each limit describes a different filtered graph, and rebuilding repeats most of the work. But the filtered graphs are <b>nested</b>. Raise the limit and allowed edges stay allowed while new ones enter. Nothing is ever removed.</p>
+  <div class="hf-box" data-kind="relax" data-title="The trick">
+    <p>Sort the edges by weight and the queries by limit, keep a <b>single</b> DSU, and grow it. Before answering a query, union every edge lighter than its limit. Small limits go first while the DSU is small. A larger limit only adds edges, so no union ever needs undoing, and each edge is unioned once however many queries there are.</p>
+  </div>
+  <svg class="fig" viewBox="0 0 900 220" role="img" aria-label="Example 1 on a weight axis. Edges of weight 2, 4, 8 and 16. The query with limit 2 sees no edges because 2 is not less than 2, so it answers false. The query with limit 5 sees edges 2 and 4, which form the path 0-1-2, so it answers true.">
+    <g class="rough" fill="none" stroke-width="2.2">
+      <path d="M40 120 H 860" stroke="#1d1d1f" marker-end="url(#hf-ak)"/>
+      <path d="M138 56 V 112" stroke="#c62828" stroke-dasharray="6 5"/>
+      <path d="M248 56 V 112" stroke="#2350b8" stroke-dasharray="6 5"/>
+    </g>
+    <g class="rough" fill="#ffec6e" stroke="#1d1d1f" stroke-width="2"><circle cx="140" cy="120" r="9"/><circle cx="200" cy="120" r="9"/><circle cx="320" cy="120" r="9"/><circle cx="560" cy="120" r="9"/></g>
+    <g font-size="17" text-anchor="middle"><text x="140" y="148">2</text><text x="200" y="150">4</text><text x="320" y="150">8</text><text x="560" y="150">16</text>
+      <text x="140" y="172" fill="#5a5650">0–1</text><text x="200" y="172" fill="#5a5650">1–2</text><text x="320" y="172" fill="#5a5650">2–0</text><text x="560" y="172" fill="#5a5650">1–0</text></g>
+    <text x="850" y="150" font-size="17" text-anchor="end" fill="#5a5650">weight</text><text x="20" y="172" font-size="16" fill="#5a5650">edge:</text>
+    <g font-size="18" fill="#c62828"><text x="20" y="44">limit 2: weight 2 is not &lt; 2</text><text x="20" y="208">[0,1,2] → no edges yet → false</text></g>
+    <g font-size="18" fill="#2350b8"><text x="380" y="44">limit 5: edges 2 and 4 are in</text><text x="380" y="208">[0,2,5] → 0 → 1 → 2 → true</text></g>
+  </svg>
+  <p><b>Problem (<a href="https://leetcode.com/problems/checking-existence-of-edge-length-limited-paths/">LC 1697 Checking Existence of Edge Length Limited Paths</a>):</b> for each query <code>[a, b, limit]</code>, determine whether a path connects <code>a</code> and <code>b</code> using only edges with weight strictly less than <code>limit</code>.</p>
+  <pre>Example 1
+Input:  n = 3
+        edgeList = [[0,1,2], [1,2,4], [2,0,8], [1,0,16]]
+        queries  = [[0,1,2], [0,2,5]]
+Output: [false, true]
+
+Example 2
+Input:  n = 5
+        edgeList = [[0,1,10], [1,2,5], [2,3,9], [3,4,13]]
+        queries  = [[0,4,14], [1,4,13]]
+Output: [true, false]</pre>
+  <p>In Example 1, the limit-<code>2</code> query can't use the weight-<code>2</code> edge, because the rule is strictly less than. By limit <code>5</code>, weights <code>2</code> and <code>4</code> are active, creating <code>0 → 1 → 2</code>.</p>
+</section>
+
+<section class="page">
+  <h2>The sweep code</h2>
+  <p>The queries are reordered for the sweep, but answers must come back in the original order. Carry each query's original index, write the result into that slot, and the processing order disappears from the output.</p>
+<pre class="hf-code">
+import "sort"
+
+type limitedPathQuery struct {
+	from          int
+	to            int
+	limit         int
+	originalIndex int
+}
+
+func distanceLimitedPathsExist(
+	n int,
+	edgeList [][]int,
+	queries [][]int,
+) []bool {
+	sort.Slice(edgeList, func(i, j int) bool {
+		return edgeList[i][2] &lt; edgeList[j][2]
+	})
+
+	orderedQueries := make([]limitedPathQuery, len(queries))
+	for index, query := range queries {
+		orderedQueries[index] = limitedPathQuery{
+			from:          query[0],
+			to:            query[1],
+			limit:         query[2],
+			originalIndex: index,                  //✎ remember where the answer goes
+		}
+	}
+	sort.Slice(orderedQueries, func(i, j int) bool {
+		return orderedQueries[i].limit &lt; orderedQueries[j].limit
+	})
+
+	dsu := NewDSU(n)
+	answers := make([]bool, len(queries))
+	edgeIndex := 0
+
+	for _, query := range orderedQueries {
+		for edgeIndex &lt; len(edgeList) &amp;&amp;
+			edgeList[edgeIndex][2] &lt; query.limit {   //✗ strictly less: not &lt;=
+			edge := edgeList[edgeIndex]
+			dsu.Union(edge[0], edge[1])
+			edgeIndex++
+		}
+
+		answers[query.originalIndex] =
+			dsu.Find(query.from) == dsu.Find(query.to)
+	}
+
+	return answers
+}
+</pre>
+  <div class="hf-box" data-kind="watch">
+    <p>Match the comparison to the statement. "Weight strictly less than <code>limit</code>" needs <code>&lt;</code>, not <code>&lt;=</code>. An edge whose weight equals the limit must still be outside the DSU when that query is answered.</p>
+  </div>
+  <div class="hf-box" data-kind="nodumb">
+    <dl>
+      <dt>Is this allowed in an online system?</dt>
+      <dd>No. This is an <b>offline</b> algorithm: it uses knowledge of all queries to reorder them. Also, <code>sort.Slice</code> rearranges <code>edgeList</code> in place, so copy it first if the caller needs the original order.</dd>
+    </dl>
+  </div>
+  <p>Sorting costs <code>O(E log E + Q log Q)</code>. Each edge is unioned at most once and each query does two finds: <code>O((E + Q) α(n))</code>. The DSU, reordered queries, and answers use <code>O(n + Q)</code> extra space.</p>
+  <div class="hf-box" data-kind="sharpen">
+    <p>Example 2: in what order are the two queries answered? Which edges are in the DSU when each is answered? Write both answers into their original slots.</p>
+  </div>
+  <div class="sticky blue tl" style="max-width:620px"><b>Sort by the condition that changes availability.</b> Edges below a weight, events before a time, items above a score: reorder the queries so the active set changes in one direction, keep that growing state once, answer at each stop, and restore order with saved indices.</div>
+</section>
+
+<!-- ═══════════════ REARRANGE 2: BRICKS ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="Build, Read union, Model, Carry, Rearrange" data-at="5"></div>
+  <h2>Bricks Falling When Hit</h2>
+  <div class="hf-ticket"><div class="src">TICKET #502 · demolition sim</div><div class="msg">"We knock out bricks one at a time. After each hit, how many other bricks fall?"<small>Bricks connected to the top row are stable.</small></div></div>
+  <div class="hf-say" data-who="ops" data-name="ON-CALL">DSU can't do that. It merges. It has no split.</div>
+  <p>Right. Removing a brick can split a component: bricks it held up lose their path to the top. The parent forest doesn't remember which edge held what, so it can't find the pieces.</p>
+  <p>Time offers a way out. If every hit is known in advance, <span class="hl">play the hits backward</span>. A deletion played backward is an addition. Apply all hits first, build the DSU for what remains, then restore bricks from the last hit to the first. Each restore adds one brick and unions it with its neighbors, which DSU can do.</p>
+  <p>The bricks that fell at a hit are exactly the bricks its restore reconnects to the top. So the answer for a hit is <b>how much the top's component grows</b> when that brick comes back.</p>
+  <svg class="fig" viewBox="0 0 900 250" role="img" aria-label="Example 1. Forward: hitting brick (1,0) removes it, and bricks (1,1) and (1,2) fall because they lose their path to the top. Reverse: start from the grid after the hit, where the roof component holds the roof and (0,0), size 2. Restoring (1,0) unions it with (0,0) and (1,1), and the roof component grows to size 5. 5 minus 2 minus 1 equals 2 bricks fell.">
+    <g class="rough" fill="none" stroke-width="3"><path d="M30 50 H 290" stroke="#1d1d1f"/><path d="M500 50 H 760" stroke="#2350b8"/></g>
+    <g class="rough" stroke="#1d1d1f" stroke-width="1.8">
+      <rect x="30" y="60" width="60" height="44" fill="#f3eedf"/><rect x="90" y="60" width="60" height="44" fill="#fff"/><rect x="150" y="60" width="60" height="44" fill="#fff"/><rect x="210" y="60" width="60" height="44" fill="#fff"/>
+      <rect x="30" y="104" width="60" height="44" fill="#fff"/><rect x="90" y="104" width="60" height="44" fill="#fff" stroke-dasharray="5 4"/><rect x="150" y="104" width="60" height="44" fill="#fff" stroke-dasharray="5 4"/><rect x="210" y="104" width="60" height="44" fill="#fff"/>
+      <rect x="500" y="60" width="60" height="44" fill="#f3eedf"/><rect x="560" y="60" width="60" height="44" fill="#fff"/><rect x="620" y="60" width="60" height="44" fill="#fff"/><rect x="680" y="60" width="60" height="44" fill="#fff"/>
+      <rect x="500" y="104" width="60" height="44" fill="#ffec6e"/><rect x="560" y="104" width="60" height="44" fill="#f3eedf"/><rect x="620" y="104" width="60" height="44" fill="#f3eedf"/><rect x="680" y="104" width="60" height="44" fill="#fff"/>
+    </g>
+    <g class="rough" fill="none" stroke="#c62828" stroke-width="3"><path d="M44 114 L 76 140 M76 114 L 44 140"/></g>
+    <g class="rough" fill="none" stroke="#a39e94" stroke-width="2"><path d="M120 152 V 186" marker-end="url(#hf-ag)"/><path d="M180 152 V 186" marker-end="url(#hf-ag)"/></g>
+    <g font-size="16" text-anchor="middle" fill="#5a5650"><text x="120" y="132">fall</text><text x="180" y="132">fall</text><text x="530" y="132">back</text></g>
+    <g font-size="18" fill="#5a5650"><text x="30" y="34">forward: hit (1,0)</text><text x="500" y="34" fill="#2350b8">reverse: restore (1,0), roof on top</text></g>
+    <g font-size="18" fill="#c62828"><text x="30" y="216">2 bricks fall</text></g>
+    <g font-size="18" fill="#2350b8"><text x="500" y="180">roof component: 2 → 5</text><text x="500" y="208">5 − 2 − 1 (the restored brick) = 2</text></g>
+  </svg>
+  <p><b>Problem (<a href="https://leetcode.com/problems/bricks-falling-when-hit/">LC 803 Bricks Falling When Hit</a>):</b> bricks connected to the top row are stable. After each requested brick is removed, report how many other bricks fall because they are no longer connected to the top.</p>
+  <pre>Example 1
+Input:  grid = [[1,0,0,0],
+                [1,1,1,0]],
+        hits = [[1,0]]
+Output: [2]
+
+Example 2
+Input:  grid = [[1,0,0,0],
+                [1,1,0,0]],
+        hits = [[1,1], [1,0]]
+Output: [0, 0]</pre>
+  <p>Add one virtual node, <code>roof</code>, and union it with every active brick in the top row. A brick is stable exactly when it shares the roof's representative. While restoring a hit in reverse, compare the roof component's size before and after the unions. Newly attached bricks are the ones that would have fallen after that hit in forward time. Subtract one, because the restored brick itself was removed on purpose; the question asks only for the <b>other</b> bricks.</p>
+</section>
+
+<section class="page">
+  <h2>The reverse-time code</h2>
+<pre class="hf-code">
+func hitBricks(grid [][]int, hits [][]int) []int {
+	rows, cols := len(grid), len(grid[0])
+	state := make([][]int, rows)
+	for row := 0; row &lt; rows; row++ {
+		state[row] = append([]int(nil), grid[row]...)
+	}
+
+	// Subtraction, rather than assignment to zero, preserves duplicate hits.
+	for _, hit := range hits {
+		state[hit[0]][hit[1]]--
+	}
+
+	roof := rows * cols                                  //✎ one virtual node for the top
+	dsu := NewDSU(roof + 1)
+	cellID := func(row, col int) int { return row*cols + col }
+	directions := [][2]int{{-1, 0}, {1, 0}, {0, -1}, {0, 1}}
+
+	// Build the stable state after every hit has already happened.
+	for row := 0; row &lt; rows; row++ {
+		for col := 0; col &lt; cols; col++ {
+			if state[row][col] != 1 {
+				continue
+			}
+			cell := cellID(row, col)
+			if row == 0 {
+				dsu.Union(cell, roof)
+			}
+			if row > 0 &amp;&amp; state[row-1][col] == 1 {
+				dsu.Union(cell, cellID(row-1, col))
+			}
+			if col > 0 &amp;&amp; state[row][col-1] == 1 {
+				dsu.Union(cell, cellID(row, col-1))
+			}
+		}
+	}
+
+	answer := make([]int, len(hits))
+	for index := len(hits) - 1; index >= 0; index-- {   //✎ last hit first
+		row, col := hits[index][0], hits[index][1]
+		state[row][col]++
+		if state[row][col] != 1 { // empty originally, or a duplicate hit
+			continue
+		}
+
+		stableBefore := dsu.ComponentSize(roof)
+		cell := cellID(row, col)
+		if row == 0 {
+			dsu.Union(cell, roof)
+		}
+
+		for _, direction := range directions {
+			neighborRow := row + direction[0]
+			neighborCol := col + direction[1]
+			if neighborRow &lt; 0 || neighborRow >= rows ||
+				neighborCol &lt; 0 || neighborCol >= cols ||
+				state[neighborRow][neighborCol] != 1 {
+				continue
+			}
+			dsu.Union(cell, cellID(neighborRow, neighborCol))
+		}
+
+		newlyStable := dsu.ComponentSize(roof) - stableBefore - 1   //✎ −1: not the restored brick
+		if newlyStable > 0 {
+			answer[index] = newlyStable
+		}
+	}
+
+	return answer
+}
+</pre>
+</section>
+
+<section class="page">
+  <h2>Bricks: what makes it legal</h2>
+  <div class="hf-box" data-kind="watch">
+    <p>Reverse processing works because the reversed updates are monotone additions. It does not give DSU a hidden deletion operation; it changes the order so deletion is no longer needed.</p>
+    <p>A hit may target empty space, and the same position may appear more than once. Decrementing the copied grid for every hit, and restoring only when the value returns to <code>1</code>, tells a real restoration from a no-op.</p>
+  </div>
+  <p>The grid build takes <code>O(rows × cols)</code>. The hits and neighbor unions take <code>O(h α(rows × cols))</code>, where <code>h</code> is the number of hits. The copied grid plus DSU use <code>O(rows × cols)</code> space.</p>
+  <div class="hf-box" data-kind="magnets" data-title="Code Magnets: reverse time">
+    <p>Put the steps of <code>hitBricks</code> in order.</p>
+    <div class="hf-magnets">
+      <span>restore hits from last to first, unioning each with its neighbors</span>
+      <span>copy the grid and subtract one at every hit</span>
+      <span>answer = roof size after − roof size before − 1</span>
+      <span>union surviving bricks with neighbors, and top-row bricks with roof</span>
+    </div>
+  </div>
+  <div class="hf-box" data-kind="nodumb">
+    <dl>
+      <dt>What if additions and deletions are mixed and can't be reordered one way?</dt>
+      <dd>Then ordinary DSU is not enough. An advanced offline solution may use a <b>rollback DSU</b>: union by size records each changed parent and size on a stack, path compression is turned off because it changes too many pointers, and checkpoints restore earlier states while a divide-and-conquer traversal moves through time.</dd>
+    </dl>
+  </div>
+</section>
+
+<!-- ═══════════════ CHEAT CARDS: CHOOSE BY INVARIANT ═══════════════ -->
+<section class="page">
+  <h2>Cheat cards: choose DSU by the invariant</h2>
+  <p>DSU fits when the answer depends on how items are partitioned after groups merge. It remembers membership and root-owned metadata; it does not remember the route that connected two nodes. Start there, then pick the smallest extension that matches.</p>
+  <table>
+    <tr><th>Problem signal</th><th>Invariant to maintain</th><th>Design move</th></tr>
+    <tr><td>Repeated connectivity checks</td><td>Same root means same component</td><td>Plain <code>Find</code> and <code>Union</code></td></tr>
+    <tr><td>An added undirected edge may be redundant</td><td>A failed union means a path already existed</td><td>Use the boolean result of <code>Union</code></td></tr>
+    <tr><td>Number of groups</td><td>Every successful union removes one component</td><td>Start from the active-node count and decrement</td></tr>
+    <tr><td>Cheapest way to connect everything</td><td>Accepted edges stay acyclic</td><td>Sort edges, then run Kruskal</td></tr>
+    <tr><td>Names, emails, coordinates, or sparse labels</td><td>Domain labels map to compact DSU IDs</td><td>Put a lookup layer in front of DSU</td></tr>
+    <tr><td>Nodes appear over time</td><td>Activation adds one component; successful unions remove one</td><td>Track active nodes separately</td></tr>
+    <tr><td>Equalities mixed with exclusions</td><td>Positive constraints build closure before negative checks</td><td>Union first, validate second</td></tr>
+    <tr><td>Pairwise comparison looks expensive</td><td>Another graph may preserve the same components</td><td>Change what counts as a node or edge</td></tr>
+    <tr><td>Values can move through repeated local operations</td><td>Every component is a shared value pool</td><td>Group payloads by final root</td></tr>
+    <tr><td>Connected nodes also have a relative value</td><td>Parent edges compose a potential</td><td>Store weights, offsets, or parity</td></tr>
+    <tr><td>Queries differ by a monotone threshold</td><td>The active edge set only grows in sorted order</td><td>Process queries offline</td></tr>
+    <tr><td>Known removals break connectivity</td><td>Reverse time turns removals into additions</td><td>Build the final state, then restore</td></tr>
+  </table>
+  <div class="sticky tl" style="max-width:640px"><b>Parity is weighted DSU with XOR.</b> Store one bit: same or opposite parity as the parent. Combine path weights with XOR, and reject a constraint when its required parity disagrees with the parity the component already implies. Same machinery as ratios; only the composition changes.</div>
+  <div class="hf-box" data-kind="sharpen" data-title="Match the signal">
+    <p>Match each problem to its design move.</p>
+    <div class="match">
+      <div>LC 721 Accounts Merge</div><i>• • •</i><div>Reverse time, then restore</div>
+      <div>LC 1697 Limited Paths</div><i>• • •</i><div>Lookup layer in front of DSU</div>
+      <div>LC 803 Bricks Falling</div><i>• • •</i><div>Union first, validate second</div>
+      <div>LC 990 Equations</div><i>• • •</i><div>Store weights</div>
+      <div>LC 399 Evaluate Division</div><i>• • •</i><div>Process queries offline, sorted by limit</div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════ CASEBOOK ═══════════════ -->
+<section class="page">
+  <h2>The pager casebook</h2>
+  <p>Read the symptom, say the cause out loud, then tap.</p>
+  <details class="pager"><summary>Two groups "merge" but some old members are now alone</summary><div><b>Cause:</b> <code>Union</code> repointed <code>a</code> or <code>b</code> instead of a root, detaching descendants.<br><b>Fix:</b> always <code>parent[rootB] = rootA</code>.</div></details>
+  <details class="pager"><summary><code>Find</code> is slow on a sorted input order</summary><div><b>Cause:</b> unconditional attachment built a chain.<br><b>Fix:</b> union by size (or rank), plus path compression.</div></details>
+  <details class="pager"><summary>Component size is wrong for a non-root node</summary><div><b>Cause:</b> read <code>size[node]</code>, which is stale once a root is attached below another.<br><b>Fix:</b> <code>size[Find(node)]</code>.</div></details>
+  <details class="pager"><summary>Compressed <code>Find</code> is just as slow on the second call</summary><div><b>Cause:</b> <code>return d.Find(d.parent[node])</code> without the assignment forgets the shortcut.<br><b>Fix:</b> <code>d.parent[node] = d.Find(d.parent[node])</code>.</div></details>
+  <details class="pager"><summary>Redundant Connection returns a cycle edge, but the wrong one</summary><div><b>Cause:</b> built the full graph and ran DFS; arrival order lost.<br><b>Fix:</b> stream the edges and return the first failed union.</div></details>
+  <details class="pager"><summary>Kruskal reports a cost for a disconnected graph</summary><div><b>Cause:</b> no check that <code>edgesUsed == n - 1</code>, or cost added on a failed union.<br><b>Fix:</b> add cost only on <code>true</code>; return <code>-1</code> after the loop.</div></details>
+  <details class="pager"><summary>Two different Johns got merged</summary><div><b>Cause:</b> grouped by name.<br><b>Fix:</b> union only on a shared email.</div></details>
+  <details class="pager"><summary>Island count jumps on a repeated position</summary><div><b>Cause:</b> no <code>land[cell]</code> duplicate check; the same cell was activated twice.<br><b>Fix:</b> only water → land creates a component.</div></details>
+  <details class="pager"><summary>Equations: <code>["a!=c", "a==b", "b==c"]</code> returns true</summary><div><b>Cause:</b> inequality checked in one pass, before later equalities arrived.<br><b>Fix:</b> two passes.</div></details>
+  <details class="pager"><summary>Stones answer is off by thousands</summary><div><b>Cause:</b> counted roots over all <code>20002</code> DSU entries, not just <code>usedNodes</code>; or started the count at <code>len(stones)</code>.<br><b>Fix:</b> count only active row and column nodes.</div></details>
+  <details class="pager"><summary>Smallest String: some positions grouped wrongly</summary><div><b>Cause:</b> grouped by raw <code>parent[index]</code>.<br><b>Fix:</b> group by <code>Find(index)</code>.</div></details>
+  <details class="pager"><summary>Evaluate Division gives wrong ratios after several queries</summary><div><b>Cause:</b> <code>Find</code> repointed to the root without multiplying weights, or a union stored the weight for the wrong direction.<br><b>Fix:</b> update both arrays; match the formula to the direction union by size picked.</div></details>
+  <details class="pager"><summary>Limited Paths: an edge equal to the limit counts</summary><div><b>Cause:</b> <code>&lt;=</code> instead of <code>&lt;</code>.<br><b>Fix:</b> strictly less than.</div></details>
+  <details class="pager"><summary>Bricks: a duplicate hit reports falling bricks</summary><div><b>Cause:</b> set hit cells to zero instead of subtracting.<br><b>Fix:</b> decrement per hit; restore only when the value returns to <code>1</code>.</div></details>
+</section>
+
+<!-- ═══════════════ LIMITS ═══════════════ -->
+<section class="page">
+  <h2>Limits: what ordinary DSU cannot answer</h2>
+  <p>Tap a question. If you said "DSU" out loud, check the back.</p>
+  <div class="flips">
+    <details class="flip"><summary>Give me the actual path, or the shortest one</summary><div>DSU can't. Use graph traversal or a shortest-path algorithm.</div></details>
+    <details class="flip"><summary>Can <code>a</code> reach <code>b</code> along one-way links?</summary><div>Not by unioning directed edges. Union is symmetric.</div></details>
+    <details class="flip"><summary>A cable was cut just now. Is the network split?</summary><div>DSU can't split a component after an online deletion. Reverse processing or rollback helps only when the update schedule allows offline work.</div></details>
+    <details class="flip"><summary>Which edges hold this component together?</summary><div>DSU can't keep the internal topology. Once nodes share a root, it forgets which edges made the connection, on purpose.</div></details>
+  </div>
+  <h2>Numbers</h2>
+  <table>
+    <tr><th>What</th><th>Cost</th></tr>
+    <tr><td>Union by size, depth bound</td><td><code>O(log n)</code></td></tr>
+    <tr><td>Size + compression, per operation</td><td>amortized <code>O(α(n))</code>, <code>α</code> below <code>5</code> in practice</td></tr>
+    <tr><td>Accounts Merge</td><td><code>O(E α(n))</code> unions, <code>O(E log E)</code> sorting, <code>O(n + E)</code> space</td></tr>
+    <tr><td>Islands II, running counter</td><td><code>O(k α(mn))</code>; recount: <code>O(k² α(mn))</code>; space <code>O(mn)</code> or map-backed <code>O(k)</code></td></tr>
+    <tr><td>Equations</td><td><code>O(E α(26))</code>, effectively <code>O(E)</code>, <code>O(1)</code> space</td></tr>
+    <tr><td>Most Stones</td><td><code>O(n α(C))</code>, <code>O(20002)</code> fixed storage, or <code>O(n)</code> with compact IDs</td></tr>
+    <tr><td>Smallest String With Swaps</td><td>sorting <code>O(n log n)</code>, unions <code>O(p α(n))</code>, <code>O(n)</code> space</td></tr>
+    <tr><td>Evaluate Division</td><td><code>O((E + Q) α(V))</code>, <code>O(V)</code> space</td></tr>
+    <tr><td>Limited Paths</td><td><code>O(E log E + Q log Q)</code> + <code>O((E + Q) α(n))</code>, <code>O(n + Q)</code> space</td></tr>
+    <tr><td>Bricks Falling</td><td><code>O(rows × cols)</code> build + <code>O(h α(rows × cols))</code></td></tr>
+  </table>
+</section>
+
+<!-- ═══════════════ INTERVIEW ═══════════════ -->
+<section class="page">
+  <h2>In the interview room</h2>
+  <div class="hf-say" data-who="interviewer" data-name="INTERVIEWER">Before you code: how do you set up a DSU for this problem?</div>
+  <div class="hf-say right" data-who="you" data-name="YOU, OUT LOUD">Four choices. What the DSU nodes represent. What event permits a union. What information belongs only at a root. And whether the updates can be arranged so components only merge.</div>
+  <div class="hf-say" data-who="interviewer" data-name="INTERVIEWER">Why say those first?</div>
+  <div class="hf-say right" data-who="you" data-name="YOU">Most DSU mistakes come from leaving one of them implicit. Grouping Johns by name is a wrong union event. Reading <code>size[node]</code> forgets root-only data. Checking <code>a != c</code> early forgets that components only merge.</div>
+  <div class="hf-say" data-who="interviewer" data-name="INTERVIEWER">What's the complexity?</div>
+  <div class="hf-say right" data-who="you" data-name="YOU">With union by size and path compression, amortized <code>O(α(n))</code> per operation. Effectively constant, but not worst-case <code>O(1)</code> for each call.</div>
+  <div class="hf-say" data-who="interviewer" data-name="INTERVIEWER">And if I start deleting edges?</div>
+  <div class="hf-say right" data-who="you" data-name="YOU">Plain DSU can't split. If the deletions are known in advance, I reverse time so they become additions, as in Bricks Falling. If not, a rollback DSU offline, or a different structure.</div>
+  <div class="hf-box" data-kind="remember" data-title="The whole chapter in four lines">
+    <p>The implementation is small because the abstraction is narrow. <code>Find</code> names a component. <code>Union</code> combines two components and reports whether anything changed. Size, weights, activation flags, sorted events, and reverse time are additions around that core; use one only when the problem gives it a job.</p>
+  </div>
+</section>
+
+<!-- ═══════════════ BULLETS ═══════════════ -->
+<section class="page">
+  <div class="hf-box" data-kind="bullets">
+    <ul>
+      <li>DSU remembers a partition: who belongs together. Not edges, not routes.</li>
+      <li>Parent forest: a self-parent is a root, the root is the name. A merge writes one pointer.</li>
+      <li>Always attach a root to a root.</li>
+      <li>Union by size: smaller root under larger; depth <code>O(log n)</code> because each level costs a doubling.</li>
+      <li>Rank is an equivalent balancing hint. No rank-only problems.</li>
+      <li>Path compression: the assignment in <code>Find</code> is the optimization. Halving points at the grandparent.</li>
+      <li>Both together: amortized <code>O(α(n))</code>.</li>
+      <li><code>Union</code> returning <code>false</code> proves a cycle. Stream edges to keep arrival order.</li>
+      <li><code>components = n - successfulUnions</code>.</li>
+      <li>Kruskal: sort, accept only successful unions, stop at <code>n - 1</code>.</li>
+      <li>Lookup layer: domain labels in a map, compact integers in the DSU.</li>
+      <li>Activation: +1 when a node appears, −1 per successful union.</li>
+      <li>Equalities first, inequalities as queries afterward.</li>
+      <li>An input object can be an edge between two virtual nodes (rows and columns).</li>
+      <li>A component can be a pool of values: group by <code>Find</code>, then assign.</li>
+      <li>Weighted DSU: <code>weight[x] = x / parent[x]</code>, multiply on compression, invert with direction.</li>
+      <li>Monotone thresholds: sort queries offline and grow one DSU.</li>
+      <li>Known deletions: reverse time so they become additions.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ═══════════════ SOLUTIONS ═══════════════ -->
+<section class="page">
+  <h2>Solutions</h2>
+  <div class="hf-box" data-kind="solution" data-title="Meet the lab">
+    <p>Groups: <span class="answer">4, 3, 2, 2</span>. <code>find(2) == find(4)</code>? <span class="answer">No</span>: <code>2</code> is still alone. <code>(2,2)</code> <span class="answer">changed nothing</span>: both ends already share a root (itself).</p>
+  </div>
+  <div class="hf-box" data-kind="solution" data-title="Spot the bug: attach a node">
+    <p><code>Union(3, 1)</code> sets <code>parent[1] = 3</code>, giving <span class="answer"><code>[0, 3, 2, 2]</code></span>. Now node <code>1</code> left <code>0</code>'s tree and joined <code>2</code>'s. <code>2</code> is <span class="answer">not</span> connected to <code>0</code>, but it should be. The fix attaches roots: <code>parent[Find(1)] = Find(3)</code>, i.e. <code>parent[0] = 2</code>.</p>
+  </div>
+  <div class="hf-box" data-kind="solution" data-title="Union by size trace">
+    <pre>union(1,0): sizes 1,1 → 0 under 1     parent [1 1 2 3 4]   size[1] = 2
+union(2,1): 2 (size 1) &lt; 1 (size 2) → swap, 2 under 1
+                                      parent [1 1 1 3 4]   size[1] = 3
+union(3,2): Find(2) = 1 → 3 under 1  parent [1 1 1 1 4]   size[1] = 4
+union(4,3): Find(3) = 1 → 4 under 1  parent [1 1 1 1 1]   size[1] = 5</pre>
+    <p>The <span class="answer">star with root 1</span> from the figure.</p>
+  </div>
+  <div class="hf-box" data-kind="solution" data-title="Spot the bug: Find without the write">
+    <p>It discovers the right root but <span class="answer">forgets the shortcut</span>: no <code>parent</code> entry changes, so the next call repeats the long walk. The fix is <code>d.parent[node] = d.Find(d.parent[node])</code>, then <code>return d.parent[node]</code>.</p>
+  </div>
+  <div class="hf-box" data-kind="solution" data-title="Redundant Connection, Example 1">
+    <p><code>[1,2]</code> true, <code>[1,3]</code> true, <code>[2,3]</code> <span class="answer">false</span>: <code>2</code> already reaches <code>3</code> through <code>2 → 1 → 3</code>. Return <span class="answer"><code>[2,3]</code></span>.</p>
+  </div>
+  <div class="hf-box" data-kind="solution" data-title="Make Network Connected">
+    <p>Successful <span class="answer">2</span> (<code>[0,1]</code>, <code>[0,2]</code>), failed <span class="answer">1</span> (<code>[1,2]</code>), components <span class="answer">4 − 2 = 2</span>, needed <span class="answer">1</span>, available <span class="answer">1</span>. Answer <span class="answer">1</span>.</p>
+  </div>
+  <div class="hf-box" data-kind="solution" data-title="Who am I?">
+    <p>1 is <span class="answer"><code>firstOwner[email]</code></span>. 2 is <span class="answer"><code>Find(accountID)</code></span>. Keeping those roles apart prevents stale-owner bugs. In Example 1, <code>firstOwner["johnsmith@mail.com"] = 0</code>, but <code>union(1,0)</code> made <code>1</code> the root, so <code>Find(0) = 1</code>.</p>
+  </div>
+</section>
+
+<section class="page">
+  <h2>Solutions, continued</h2>
+  <div class="hf-box" data-kind="solution" data-title="Most Stones, Example 2">
+    <pre>(0,0): activate R0, C0 → 2, union ✓ → 1
+(0,2): activate C2 → 2,        union ✓ → 1
+(1,1): activate R1, C1 → 3,    union ✓ → 2
+(2,0): activate R2 → 3,        union ✓ → 2
+(2,2): nothing new → 2,        union ✗ (R2 and C2 already joined) → 2</pre>
+    <p>Answer <span class="answer">5 − 2 = 3</span>.</p>
+  </div>
+  <div class="hf-box" data-kind="solution" data-title="Weighted union direction">
+    <p><code>a = 2·rootA</code>, <code>b = 4·rootB</code>, <code>a / b = 3</code> → <code>2·rootA = 12·rootB</code>. So <code>weight[rootB] = rootB / rootA = 2 / (3 × 4) =</code> <span class="answer">1/6</span>. The other direction stores the reciprocal: <code>weight[rootA] = 3 × 4 / 2 =</code> <span class="answer">6</span>.</p>
+  </div>
+  <div class="hf-box" data-kind="solution" data-title="Limited Paths, Example 2">
+    <p>Sorted edges: <code>5 (1–2)</code>, <code>9 (2–3)</code>, <code>10 (0–1)</code>, <code>13 (3–4)</code>. The limit-13 query <code>[1,4,13]</code> goes <span class="answer">first</span>: edges 5, 9, 10 are in, <code>4</code> is alone → <span class="answer">false</span>, written to slot 1. Then <code>[0,4,14]</code>: edge 13 joins → <span class="answer">true</span>, written to slot 0. Output <code>[true, false]</code>.</p>
+  </div>
+  <div class="hf-box" data-kind="solution" data-title="Code Magnets: reverse time">
+    <ol>
+      <li>copy the grid and subtract one at every hit</li>
+      <li>union surviving bricks with neighbors, and top-row bricks with roof</li>
+      <li>restore hits from last to first, unioning each with its neighbors</li>
+      <li>answer = roof size after − roof size before − 1</li>
+    </ol>
+  </div>
+  <div class="hf-box" data-kind="solution" data-title="Match the signal">
+    <p>LC 721 → <span class="answer">lookup layer</span> · LC 1697 → <span class="answer">offline, sorted by limit</span> · LC 803 → <span class="answer">reverse time</span> · LC 990 → <span class="answer">union first, validate second</span> · LC 399 → <span class="answer">store weights</span>.</p>
+  </div>
+  <h3>Where to go next</h3>
+  <ul>
+    <li><a href="../../markdown/dsa/union-find-disjoint-set.md">Union-Find: Components that remember</a>: the reference note this chapter retells.</li>
+    <li><a href="../../markdown/dsa/graphs/04-connectivity-mst.md">Graphs: connectivity and MST</a>: DSU next to BFS/DFS and the other MST algorithms.</li>
+    <li><a href="../../markdown/dsa/pitfall-patterns.md">Pitfall patterns</a>: more traps of the same kind.</li>
+  </ul>
+</section>

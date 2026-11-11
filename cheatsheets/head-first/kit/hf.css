@@ -1,0 +1,207 @@
+/* Head First chapter kit. Shared by every chapter; scripts/build-head-first.py inlines it. */
+:root{
+  --paper:#fbf8f1; --desk:#e9e4d8; --ink:#1d1d1f; --soft:#5a5650; --faint:#a39e94; --rule:#e7e1d3;
+  --blue:#2350b8; --red:#c62828; --green:#2e7d32; --hl:#ffec6e; --sticky:#fff3a3; --sticky2:#dff0ff; --sticky3:#e3f4df;
+  --hand:'Caveat','Bradley Hand','Chalkboard SE','Comic Sans MS',cursive;
+  --marker:'Permanent Marker','Chalkboard SE','Marker Felt','Comic Sans MS',cursive;
+  --serif:'Source Serif 4',Georgia,'Times New Roman',serif;
+  --mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --sk:255px 15px 225px 15px/15px 225px 15px 255px;
+  --sk2:15px 255px 15px 225px/225px 15px 255px 15px;
+}
+*{box-sizing:border-box}
+html{background:var(--desk)}
+body{margin:0;color:var(--ink);font:18px/1.6 var(--serif);background:var(--desk);-webkit-font-smoothing:antialiased}
+a{color:var(--blue)}
+code,pre,.hf-code,.pk{font-variant-ligatures:none;font-feature-settings:"liga" 0,"calt" 0;tab-size:4}
+
+/* ── pages ─────────────────────────────────────────── */
+/* A page is three background layers: a margin line, a pattern, and a paper colour.
+   Each paper style below only changes these four variables. */
+.page{--mx:66px;--mline:#efb4b4;--pcolor:var(--paper);
+  --pattern:repeating-linear-gradient(0deg,transparent 0 31px,var(--rule) 31px 32px);
+  position:relative;max-width:1040px;margin:36px auto;padding:56px 64px 64px 92px;
+  background:linear-gradient(90deg,transparent var(--mx),var(--mline) var(--mx),var(--mline) calc(var(--mx) + 2px),transparent calc(var(--mx) + 2px)),var(--pattern),var(--pcolor);
+  box-shadow:0 1px 0 #d8d1c1,0 18px 40px -18px rgba(60,45,20,.35)}
+
+/* ── paper styles: <body data-paper="…">, or <!-- paper: … --> in the chapter source ── */
+/* lined (default): ruled notebook with a red margin */
+[data-paper=grid] .page{--mline:transparent;--pcolor:#fbfcfa;--pattern:
+  linear-gradient(rgba(60,120,170,.30) 1px,transparent 1px) 0 0/120px 120px,
+  linear-gradient(90deg,rgba(60,120,170,.30) 1px,transparent 1px) 0 0/120px 120px,
+  linear-gradient(rgba(60,120,170,.14) 1px,transparent 1px) 0 0/24px 24px,
+  linear-gradient(90deg,rgba(60,120,170,.14) 1px,transparent 1px) 0 0/24px 24px}
+[data-paper=dots] .page{--mline:transparent;--pcolor:#fdfcf8;--pattern:radial-gradient(circle,#c4bdae 1.3px,transparent 1.8px) 0 0/22px 22px}
+[data-paper=legal] .page{--mline:#e07a7a;--pcolor:#fcf4c0;--pattern:repeating-linear-gradient(0deg,transparent 0 31px,#a8c4e2 31px 32px)}
+[data-paper=kraft] .page{--mline:transparent;--pcolor:#dcc8a4;--pattern:
+  repeating-linear-gradient(37deg,rgba(255,255,255,.05) 0 2px,transparent 2px 6px),
+  repeating-linear-gradient(-53deg,rgba(90,60,20,.05) 0 1px,transparent 1px 5px)}
+[data-paper=kraft] .page::after{color:#7a6646}
+[data-paper=plain] .page{--mline:transparent;--pcolor:#fffdf9;--pattern:linear-gradient(transparent,transparent)}
+
+/* paper switcher (hf.js) */
+.hf-paper{position:fixed;right:14px;bottom:14px;z-index:10;display:flex;gap:4px;align-items:center;background:#fff;border:1.6px solid var(--ink);border-radius:var(--sk2);padding:4px 6px;box-shadow:2px 3px 0 rgba(0,0,0,.15);font:17px var(--hand)}
+.hf-paper button{font:17px var(--hand);background:none;border:1.4px solid transparent;border-radius:8px;padding:0 7px;cursor:pointer;color:var(--ink)}
+.hf-paper button[aria-pressed=true]{border-color:var(--red);color:var(--red)}
+.page::after{content:attr(data-page);position:absolute;bottom:18px;right:40px;font:22px var(--hand);color:var(--faint)}
+h1,h2,h3{font-family:var(--marker);font-weight:400;line-height:1.15;margin:0}
+h1{font-size:62px;letter-spacing:.5px}
+h2{font-size:40px;margin:6px 0 16px}
+h3{font-size:27px;margin:30px 0 10px}
+p{margin:10px 0}
+ul,ol{padding-left:24px} li{margin:5px 0}
+code{font:15px var(--mono);background:#efe9da;padding:1px 5px;border-radius:4px}
+pre{font:14.5px/1.55 var(--mono);background:#fffdf7;border:1.5px solid var(--ink);border-radius:var(--sk2);padding:16px 18px;overflow-x:auto;margin:14px 0}
+table{border-collapse:collapse;width:100%;margin:14px 0;font-size:16.5px;background:#fffdf8}
+th,td{border:1.6px solid var(--ink);padding:8px 10px;vertical-align:top;text-align:left}
+th{font:20px var(--marker);font-weight:400;background:#f3eedf}
+.kicker{font:28px var(--marker);color:var(--red)}
+
+/* ── handwriting and marks ─────────────────────────── */
+.hand{font-family:var(--hand);color:var(--blue);font-size:25px;line-height:1.25}
+.hand.red{color:var(--red)} .hand.ink{color:var(--ink)} .big{font-size:32px}
+.hl{background:linear-gradient(transparent 52%,var(--hl) 52%,var(--hl) 92%,transparent 92%);padding:0 2px}
+.circ{border:2.5px solid var(--red);border-radius:50% 45% 52% 48%/55% 50% 48% 50%;padding:0 8px}
+.under{text-decoration:underline wavy var(--red) 2px;text-underline-offset:5px}
+.cross{position:relative}
+.cross::after{content:"";position:absolute;left:-4px;right:-4px;top:50%;border-top:3px solid var(--red);transform:rotate(-4deg)}
+.center{text-align:center} .small{font-size:15.5px;color:var(--soft)}
+.row{display:flex;gap:26px;flex-wrap:wrap;align-items:flex-start}
+.row>*{flex:1 1 280px;min-width:0}
+.tl{transform:rotate(-1.3deg)} .tr{transform:rotate(1.1deg)} .tl2{transform:rotate(-2.4deg)} .tr2{transform:rotate(2.2deg)}
+.fig{margin:18px 0;display:block;width:100%;height:auto;overflow:visible}
+svg text{font-family:var(--hand)}
+.rough{filter:url(#hf-rough)}
+
+/* ── grid of small cards (mini diagrams, examples) ── */
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px;margin:14px 0}
+.cards>.card{border:2px solid var(--ink);border-radius:var(--sk2);background:#fff;padding:8px 6px 0}
+.cards>.card>.hand{padding-left:10px;color:var(--ink)}
+.cards>.card:nth-child(odd){transform:rotate(-.8deg)} .cards>.card:nth-child(even){transform:rotate(.7deg)}
+
+/* ── sticky notes ──────────────────────────────────── */
+.sticky{background:var(--sticky);padding:18px 20px 16px;box-shadow:2px 6px 10px -4px rgba(0,0,0,.28);font-family:var(--hand);font-size:24px;line-height:1.25;position:relative}
+.sticky::before{content:"";position:absolute;top:-12px;left:50%;width:90px;height:24px;margin-left:-45px;background:rgba(255,255,255,.55);border:1px solid rgba(0,0,0,.06);transform:rotate(-3deg)}
+.sticky b{font-family:var(--marker);font-weight:400;font-size:21px;display:block;margin-bottom:4px}
+.sticky.blue{background:var(--sticky2)} .sticky.green{background:var(--sticky3)}
+.sticky code{font-size:14px}
+
+/* ── boxes (hf.js adds the tag) ────────────────────── */
+.hf-box{border:2.2px solid var(--ink);border-radius:var(--sk);padding:18px 22px 14px;background:#fffdf8;margin:30px 0 22px;position:relative}
+.hf-box>.tag{position:absolute;top:-22px;left:18px;background:var(--ink);color:#fff;font:21px var(--marker);padding:2px 14px 3px;border-radius:var(--sk2);display:flex;align-items:center;gap:8px;white-space:nowrap}
+.hf-box>.tag svg{width:26px;height:26px}
+.hf-box[data-kind=brain]{border-style:dashed;background:#fff}
+.hf-box[data-kind=sharpen],.hf-box[data-kind=spotbug],.hf-box[data-kind=magnets],.hf-box[data-kind=whoami],.hf-box[data-kind=bethe]{background:#fff}
+.hf-box[data-kind=sharpen]>.tag,.hf-box[data-kind=spotbug]>.tag,.hf-box[data-kind=magnets]>.tag,.hf-box[data-kind=whoami]>.tag,.hf-box[data-kind=bethe]>.tag{background:#fff;color:var(--ink);border:2.2px solid var(--ink)}
+.hf-box[data-kind=watch]{border-color:var(--red);background:#fff7f6}
+.hf-box[data-kind=watch]>.tag{background:var(--red)}
+.hf-box[data-kind=relax]{background:var(--sticky2)}
+.hf-box[data-kind=relax]>.tag{background:var(--blue)}
+.hf-box[data-kind=remember]{border-width:3px}
+.hf-box[data-kind=remember] p{font:30px/1.25 var(--hand);margin:6px 0}
+.hf-box[data-kind=solution]>.tag{background:var(--green)}
+.hf-box[data-kind=bullets] ul{list-style:none;padding-left:4px}
+.hf-box[data-kind=bullets] li{padding-left:30px;position:relative}
+.hf-box[data-kind=bullets] li::before{content:"✔";position:absolute;left:0;color:var(--green);font-weight:700}
+.hf-box dl dt{font-weight:700;margin-top:14px}
+.hf-box dl dt::before{content:"Q: ";font-family:var(--marker);font-weight:400;color:var(--red)}
+.hf-box dl dd{margin:4px 0 0}
+.hf-box dl dd::before{content:"A: ";font-family:var(--marker);color:var(--green)}
+
+/* ── characters ────────────────────────────────────── */
+.hf-say{display:flex;gap:14px;align-items:flex-start;margin:16px 0}
+.hf-say>svg{flex:0 0 74px;height:116px}
+.hf-say>.bubble{position:relative;flex:1;border:2px solid var(--ink);border-radius:var(--sk);background:#fff;padding:12px 16px;font-family:var(--hand);font-size:24px;line-height:1.25}
+.hf-say>.bubble::after{content:"";position:absolute;left:-16px;top:24px;border:8px solid transparent;border-right:14px solid var(--ink)}
+.hf-say.think>.bubble{border-style:dotted;border-radius:40px}
+.hf-say.think>.bubble::after{display:none}
+.hf-say .who{font:17px var(--marker);display:block;margin-bottom:2px;color:var(--soft)}
+.hf-say code{font-size:15px}
+.hf-say.right{flex-direction:row-reverse}
+.hf-say.right>.bubble::after{left:auto;right:-16px;border-right:8px solid transparent;border-left:14px solid var(--ink)}
+
+/* ── story strip (complaint that opens a step) ─────── */
+.hf-ticket{display:flex;flex-wrap:wrap;gap:16px;align-items:stretch;background:#fff;border:2px solid var(--ink);border-left:10px solid var(--red);border-radius:6px 14px 10px 8px;padding:12px 18px;margin:8px 0 18px;box-shadow:3px 4px 0 rgba(0,0,0,.08)}
+.hf-ticket .src{font:15px var(--mono);color:var(--soft);white-space:nowrap}
+.hf-ticket .msg{font:26px/1.2 var(--hand);flex:1 1 260px;min-width:0;overflow-wrap:break-word}
+.hf-ticket .msg small{display:block;font:15px var(--serif);color:var(--soft);margin-top:4px}
+
+/* ── you-are-here map ──────────────────────────────── */
+.hf-here{margin:0 0 10px}
+.hf-here svg{width:100%;height:auto;display:block}
+
+/* ── annotated code ────────────────────────────────── */
+.hf-code{border:1.5px solid var(--ink);border-radius:var(--sk2);background:#fffdf7;padding:14px 0;margin:16px 0;overflow-x:auto;display:grid;grid-template-columns:max-content minmax(210px,1fr);align-items:center;white-space:normal}
+.hf-code>code{font:14px/1.62 var(--mono);background:none;padding:0 18px;white-space:pre;border-radius:0}
+.hf-code>code.full{grid-column:1/-1}
+.hf-code>span{font:22px/1.05 var(--hand);color:var(--blue);padding:0 14px 0 4px}
+.hf-code>span::before{content:"⟵ "}
+.hf-code>span.red{color:var(--red)}
+
+/* ── packet lanes ──────────────────────────────────── */
+.hf-lanes .lt{font:24px var(--hand);color:var(--blue);margin:10px 0 2px}
+.hf-lanes .lane{display:flex;align-items:center;flex-wrap:wrap;gap:4px}
+.hf-lanes .ln{font:22px var(--hand);width:84px;color:var(--soft)}
+.hf-lanes .note{font:22px var(--hand);color:var(--blue);margin-left:10px}
+.hf-lanes .note.red{color:var(--red)}
+.pk{display:inline-block;min-width:46px;text-align:center;border:1.8px solid var(--ink);border-radius:6px 9px 7px 10px;margin:3px 2px;font:600 13px/28px var(--mono);background:#fff;padding:0 4px}
+.pk.lost{border-color:var(--red);border-style:dashed;color:var(--red);background:#fff2f0}
+.pk.held{border-color:var(--faint);color:var(--faint);background:#f1ede4}
+
+/* ── fireside chat ─────────────────────────────────── */
+.fire{display:grid;grid-template-columns:190px 1fr;gap:8px 18px;align-items:start}
+.fire .sp{font:19px var(--marker);text-align:right;padding-top:3px;color:var(--blue)}
+.fire .sp.b{color:var(--red)}
+
+/* ── matching, magnets, who-am-I ───────────────────── */
+.match{display:grid;grid-template-columns:1fr 60px 1fr;gap:10px 0;align-items:center}
+.match>div{border:1.6px solid var(--ink);border-radius:var(--sk2);padding:6px 10px;background:#fff;font-size:16px}
+.match>i{text-align:center;font:24px var(--hand);color:var(--faint);font-style:normal}
+.hf-magnets{display:flex;flex-wrap:wrap;gap:12px;padding:6px 0}
+.hf-magnets span{background:#fff;border:2px solid var(--ink);border-radius:4px;padding:6px 12px;font:15px var(--mono);box-shadow:3px 3px 0 var(--ink)}
+.hf-magnets span:nth-child(3n){transform:rotate(-2deg);background:var(--sticky)}
+.hf-magnets span:nth-child(3n+1){transform:rotate(1.5deg);background:var(--sticky2)}
+.hf-magnets span:nth-child(3n+2){transform:rotate(-.8deg);background:var(--sticky3)}
+
+/* ── flip cards and pager cards (recall) ───────────── */
+.flips{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px;margin:14px 0}
+details.flip{background:#fff;border:2px solid var(--ink);border-radius:var(--sk2);padding:12px 16px;box-shadow:3px 3px 0 rgba(0,0,0,.12)}
+details.flip>summary{cursor:pointer;list-style:none;font:23px/1.2 var(--hand)}
+details.flip>summary::-webkit-details-marker{display:none}
+details.flip>summary::after{content:"  ↻ flip";font:15px var(--serif);color:var(--faint)}
+details.flip[open]{background:var(--sticky3)}
+details.flip[open]>summary::after{content:""}
+details.flip>div{margin-top:8px;font-size:16px}
+details.pager{background:#20232a;color:#f4f4f4;border-radius:16px;padding:12px 16px;margin:12px 0;box-shadow:0 6px 14px -6px rgba(0,0,0,.4)}
+details.pager>summary{cursor:pointer;list-style:none;font:16px var(--serif)}
+details.pager>summary::-webkit-details-marker{display:none}
+details.pager>summary::before{content:"🔔 PAGE · ";font:600 13px var(--mono);color:#ff8a80;letter-spacing:.5px}
+details.pager>summary::after{content:"  tap for the cause";font-size:13px;color:#9aa0a6}
+details.pager[open]>summary::after{content:""}
+details.pager>div{margin-top:10px;background:#fffdf8;color:var(--ink);border-radius:10px;padding:10px 14px;font-size:16px}
+details.pager code{background:#3a3f4b;color:#fff}
+details.pager>div code{background:#efe9da;color:var(--ink)}
+
+/* ── answers ───────────────────────────────────────── */
+.answer{color:var(--green);font-family:var(--hand);font-size:24px}
+
+/* ── responsive and print ──────────────────────────── */
+@media (max-width:760px){
+  body{font-size:17px}
+  .page{--mx:22px;margin:0;padding:34px 16px 48px 34px}
+  .hf-paper{right:8px;bottom:8px;flex-wrap:wrap;max-width:calc(100% - 16px)}
+  h1{font-size:40px} h2{font-size:31px} h3{font-size:24px}
+  .hf-code{grid-template-columns:minmax(0,1fr)}
+  .hf-code>code{white-space:pre-wrap;word-break:break-word;padding-left:2.2em;text-indent:-1.6em}
+  .hf-code>span{padding:0 18px 6px}
+  table{display:block;overflow-x:auto;font-size:15px}
+  th,td{padding:6px 7px}
+  .fire{grid-template-columns:1fr}.fire .sp{text-align:left}
+  .match{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}.match>i{display:none}.match>div{font-size:14px;padding:5px 7px;min-width:0;overflow-wrap:anywhere}.match code{font-size:12px;word-break:break-all}
+  .hf-box>.tag{font-size:17px;white-space:normal}
+  .tl,.tr,.tl2,.tr2{transform:none}
+  .hf-lanes .ln{width:60px}
+}
+@media print{html,body{background:#fff}.page{box-shadow:none;margin:0 auto;break-after:page}.hf-paper{display:none}}
+/* the font shorthand resets ligatures, so this rule must come last */
+code,pre,.hf-code>code,.pk,.hf-magnets span{font-variant-ligatures:none!important;font-feature-settings:"liga" 0,"calt" 0!important}

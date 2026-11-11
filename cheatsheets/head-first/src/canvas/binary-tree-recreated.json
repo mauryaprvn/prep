@@ -1,0 +1,2977 @@
+{
+ "note": "markdown/dsa/binary-tree-recreated.md",
+ "out": "cheatsheets/head-first/binary-tree-recreated-canvas.html",
+ "title": "Binary Tree, Recreated From One Recursion (Go) · canvas",
+ "sections": {
+  "S0": "Binary Tree, Recreated From One Recursion (Go)",
+  "S1": "The One Mechanism",
+  "S2": "Go Baseline",
+  "S3": "Postorder Return: Pick What The Subtree Reports Upward",
+  "S4": "Variation 1: Flip the combining operator",
+  "S5": "Variation 2: Carry a failure flag next to the return",
+  "S6": "Variation 3: A path can bend at a node: return one side, record both",
+  "S7": "Variation 4: Heights become sums; a negative branch is dropped",
+  "S8": "Variation 5: Restrict which edges may extend",
+  "S9": "Variation 6: Return a tuple of competing states (tree DP)",
+  "S10": "Variation 7: Return a canonical fingerprint of the subtree",
+  "S11": "Preorder Pass-Down: Add One Parameter",
+  "S12": "Variation 1: Carry one scalar fact about the ancestors",
+  "S13": "Variation 2: Carry the path itself, with backtracking",
+  "S14": "Variation 3: Carry a prefix sum plus a backtracked map",
+  "S15": "Combine Both Directions: Two-Pass Rerooting",
+  "S16": "Break The Downward-Only Rule: Tree As A Graph",
+  "S17": "Variation 1: Bubble target evidence (LCA)",
+  "S18": "Variation 2: Add parent links, then BFS the undirected tree",
+  "S19": "When Queries Repeat: Preprocess The Tree",
+  "S20": "Flatten a subtree into an interval",
+  "S21": "Cache upward jumps in powers of two",
+  "S22": "BFS Level Wave: Change The Unit Of Work",
+  "S23": "Variation 1: Re-read the same wave",
+  "S24": "Variation 2: Carry a heap index alongside the node",
+  "S25": "Variation 3: Carry (row, col) and group by column",
+  "S26": "Make The Call Stack Explicit",
+  "S27": "Construction: Root Token + Boundary Range",
+  "S28": "Mutation: Traversal Order Protects Pointers",
+  "S29": "Identity & Canonical Forms (quick)",
+  "S30": "Break The Recursion Early: Use The Structural Guarantee",
+  "S31": "The Variation Ladder",
+  "S32": "Decision Summary",
+  "S33": "Complexity Notes",
+  "S34": "Common Pitfalls",
+  "S35": "Minimal Go Helpers",
+  "S36": "The Recollection Script"
+ },
+ "notes": [],
+ "recall_labels": [
+  "If the prompt says...",
+  "Change this"
+ ],
+ "sheets": [
+  {
+   "place": [
+    {
+     "h": "S0",
+     "x": 60,
+     "y": 30,
+     "w": 1480,
+     "style": "font-size:4cqw"
+    },
+    {
+     "h": "S1",
+     "x": 60,
+     "y": 110,
+     "w": 1480,
+     "level": 3
+    },
+    {
+     "b": "S1.0",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": 190
+    },
+    {
+     "b": "S1.1",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S1.2",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S1.3",
+     "x": 300,
+     "w": 1000,
+     "as": "",
+     "y": "max+22"
+    },
+    {
+     "b": "S1.4",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "max+22"
+    }
+   ],
+   "label": "The One Mechanism"
+  },
+  {
+   "place": [
+    {
+     "h": "S1",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S1.5",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": 130
+    },
+    {
+     "b": "S1.6",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S1.7",
+     "x": 300,
+     "w": 1000,
+     "as": "",
+     "y": "max+22"
+    },
+    {
+     "b": "S1.8",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "max+22"
+    }
+   ],
+   "label": "The One Mechanism"
+  },
+  {
+   "place": [
+    {
+     "h": "S1",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S1.9",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": 130
+    },
+    {
+     "b": "S1.10",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    }
+   ],
+   "label": "The One Mechanism"
+  },
+  {
+   "place": [
+    {
+     "h": "S2",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S2.0",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": 130
+    },
+    {
+     "b": "S2.2",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S2.1",
+     "x": 820,
+     "w": 720,
+     "as": "small",
+     "y": "row"
+    }
+   ],
+   "label": "Go Baseline"
+  },
+  {
+   "place": [
+    {
+     "h": "S3",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S3.0",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": 130
+    },
+    {
+     "b": "S3.1",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S3.2",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S3.3",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S3.4",
+     "x": 300,
+     "w": 1000,
+     "as": "",
+     "y": "max+22"
+    }
+   ],
+   "label": "Postorder Return: Pick What The Subtree Reports Upward"
+  },
+  {
+   "place": [
+    {
+     "h": "S3",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S3.5",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": 130
+    },
+    {
+     "b": "S3.6",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S3.7",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S3.8",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S3.9",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S3.10",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S3.11",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    }
+   ],
+   "label": "Postorder Return: Pick What The Subtree Reports Upward"
+  },
+  {
+   "place": [
+    {
+     "h": "S3",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S3.12",
+     "x": 300,
+     "w": 1000,
+     "as": "",
+     "y": 130
+    },
+    {
+     "b": "S3.13",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "max+22"
+    }
+   ],
+   "label": "Postorder Return: Pick What The Subtree Reports Upward"
+  },
+  {
+   "place": [
+    {
+     "h": "S4",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S4.0",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": 130
+    },
+    {
+     "b": "S4.1",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S4.2",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S4.3",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S4.4",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S4.5",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    }
+   ],
+   "label": "Variation 1: Flip the combining operator"
+  },
+  {
+   "place": [
+    {
+     "h": "S4",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S4.6",
+     "x": 300,
+     "w": 1000,
+     "as": "",
+     "y": 130
+    },
+    {
+     "b": "S4.7",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "max+22"
+    },
+    {
+     "b": "S4.8",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    }
+   ],
+   "label": "Variation 1: Flip the combining operator"
+  },
+  {
+   "place": [
+    {
+     "h": "S4",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S4.9",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": 130
+    },
+    {
+     "b": "S4.10",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    }
+   ],
+   "label": "Variation 1: Flip the combining operator"
+  },
+  {
+   "place": [
+    {
+     "h": "S5",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S5.0",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": 130
+    },
+    {
+     "b": "S5.1",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S5.2",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S5.3",
+     "x": 300,
+     "w": 1000,
+     "as": "",
+     "y": "max+22"
+    }
+   ],
+   "label": "Variation 2: Carry a failure flag next to the return"
+  },
+  {
+   "place": [
+    {
+     "h": "S5",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S5.5",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": 130
+    },
+    {
+     "b": "S5.6",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S5.7",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S5.4",
+     "x": 820,
+     "w": 720,
+     "as": "small",
+     "y": "row"
+    }
+   ],
+   "label": "Variation 2: Carry a failure flag next to the return"
+  },
+  {
+   "place": [
+    {
+     "h": "S6",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S6.0",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": 130
+    },
+    {
+     "b": "S6.1",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S6.2",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S6.3",
+     "x": 300,
+     "w": 1000,
+     "as": "",
+     "y": "max+22"
+    }
+   ],
+   "label": "Variation 3: A path can bend at a node: return one side, record both"
+  },
+  {
+   "place": [
+    {
+     "h": "S6",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S6.4",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": 130
+    },
+    {
+     "b": "S6.5",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S6.6",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S6.8",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S6.9",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S6.10",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S6.7",
+     "x": 820,
+     "w": 720,
+     "as": "",
+     "y": "row"
+    }
+   ],
+   "label": "Variation 3: A path can bend at a node: return one side, record both"
+  },
+  {
+   "place": [
+    {
+     "h": "S6",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S6.11",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": 130
+    },
+    {
+     "b": "S6.12",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    }
+   ],
+   "label": "Variation 3: A path can bend at a node: return one side, record both"
+  },
+  {
+   "place": [
+    {
+     "h": "S7",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S7.0",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": 130
+    },
+    {
+     "b": "S7.1",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S7.2",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    }
+   ],
+   "label": "Variation 4: Heights become sums; a negative branch is dropped"
+  },
+  {
+   "place": [
+    {
+     "h": "S7",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S7.3",
+     "x": 300,
+     "w": 1000,
+     "as": "",
+     "y": 130
+    }
+   ],
+   "label": "Variation 4: Heights become sums; a negative branch is dropped"
+  },
+  {
+   "place": [
+    {
+     "h": "S7",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S7.5",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": 130
+    },
+    {
+     "b": "S7.6",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S7.7",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S7.8",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S7.4",
+     "x": 820,
+     "w": 720,
+     "as": "",
+     "y": "row"
+    }
+   ],
+   "label": "Variation 4: Heights become sums; a negative branch is dropped"
+  },
+  {
+   "place": [
+    {
+     "h": "S8",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S8.0",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": 130
+    },
+    {
+     "b": "S8.1",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S8.2",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S8.3",
+     "x": 300,
+     "w": 1000,
+     "as": "",
+     "y": "max+22"
+    }
+   ],
+   "label": "Variation 5: Restrict which edges may extend"
+  },
+  {
+   "place": [
+    {
+     "h": "S8",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S8.5",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": 130
+    },
+    {
+     "b": "S8.6",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S8.7",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S8.4",
+     "x": 820,
+     "w": 720,
+     "as": "small",
+     "y": "row"
+    }
+   ],
+   "label": "Variation 5: Restrict which edges may extend"
+  },
+  {
+   "place": [
+    {
+     "h": "S9",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S9.0",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": 130
+    },
+    {
+     "b": "S9.1",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S9.2",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S9.3",
+     "x": 300,
+     "w": 1000,
+     "as": "",
+     "y": "max+22"
+    }
+   ],
+   "label": "Variation 6: Return a tuple of competing states (tree DP)"
+  },
+  {
+   "place": [
+    {
+     "h": "S9",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S9.5",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": 130
+    },
+    {
+     "b": "S9.6",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S9.7",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S9.4",
+     "x": 820,
+     "w": 720,
+     "as": "",
+     "y": "row"
+    },
+    {
+     "b": "S9.8",
+     "x": 60,
+     "w": 1480,
+     "as": "",
+     "y": "max+22"
+    },
+    {
+     "b": "S9.9",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "max+22"
+    }
+   ],
+   "label": "Variation 6: Return a tuple of competing states (tree DP)"
+  },
+  {
+   "place": [
+    {
+     "h": "S9",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S9.10",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": 130
+    },
+    {
+     "b": "S9.11",
+     "x": 300,
+     "w": 1000,
+     "as": "",
+     "y": "max+22"
+    },
+    {
+     "b": "S9.12",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "max+22"
+    },
+    {
+     "b": "S9.13",
+     "x": 820,
+     "w": 720,
+     "as": "",
+     "y": "row"
+    }
+   ],
+   "label": "Variation 6: Return a tuple of competing states (tree DP)"
+  },
+  {
+   "place": [
+    {
+     "h": "S9",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S9.14",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": 130
+    },
+    {
+     "b": "S9.15",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S9.16",
+     "x": 300,
+     "w": 1000,
+     "as": "",
+     "y": "max+22"
+    }
+   ],
+   "label": "Variation 6: Return a tuple of competing states (tree DP)"
+  },
+  {
+   "place": [
+    {
+     "h": "S9",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S9.18",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": 130
+    },
+    {
+     "b": "S9.19",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S9.20",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S9.17",
+     "x": 820,
+     "w": 720,
+     "as": "small",
+     "y": "row"
+    }
+   ],
+   "label": "Variation 6: Return a tuple of competing states (tree DP)"
+  },
+  {
+   "place": [
+    {
+     "h": "S10",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S10.0",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": 130
+    },
+    {
+     "b": "S10.1",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S10.2",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S10.3",
+     "x": 300,
+     "w": 1000,
+     "as": "",
+     "y": "max+22"
+    }
+   ],
+   "label": "Variation 7: Return a canonical fingerprint of the subtree"
+  },
+  {
+   "place": [
+    {
+     "h": "S10",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S10.4",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": 130
+    },
+    {
+     "b": "S10.6",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S10.7",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S10.8",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S10.9",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S10.5",
+     "x": 820,
+     "w": 720,
+     "as": "small",
+     "y": "row"
+    }
+   ],
+   "label": "Variation 7: Return a canonical fingerprint of the subtree"
+  },
+  {
+   "place": [
+    {
+     "h": "S10",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S10.10",
+     "x": 60,
+     "w": 1480,
+     "as": "",
+     "y": 130
+    }
+   ],
+   "label": "Variation 7: Return a canonical fingerprint of the subtree"
+  },
+  {
+   "place": [
+    {
+     "h": "S11",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S11.0",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": 130
+    }
+   ],
+   "label": "Preorder Pass-Down: Add One Parameter"
+  },
+  {
+   "place": [
+    {
+     "h": "S12",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S12.0",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": 130
+    },
+    {
+     "b": "S12.1",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S12.2",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S12.3",
+     "x": 300,
+     "w": 1000,
+     "as": "",
+     "y": "max+22"
+    }
+   ],
+   "label": "Variation 1: Carry one scalar fact about the ancestors"
+  },
+  {
+   "place": [
+    {
+     "h": "S12",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S12.5",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": 130
+    },
+    {
+     "b": "S12.6",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S12.7",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S12.4",
+     "x": 820,
+     "w": 720,
+     "as": "",
+     "y": "row"
+    },
+    {
+     "b": "S12.8",
+     "x": 60,
+     "w": 1480,
+     "as": "",
+     "y": "max+22"
+    },
+    {
+     "b": "S12.9",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "max+22"
+    }
+   ],
+   "label": "Variation 1: Carry one scalar fact about the ancestors"
+  },
+  {
+   "place": [
+    {
+     "h": "S12",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S12.10",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": 130
+    },
+    {
+     "b": "S12.11",
+     "x": 300,
+     "w": 1000,
+     "as": "",
+     "y": "max+22"
+    }
+   ],
+   "label": "Variation 1: Carry one scalar fact about the ancestors"
+  },
+  {
+   "place": [
+    {
+     "h": "S12",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S12.12",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": 130
+    },
+    {
+     "b": "S12.13",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    }
+   ],
+   "label": "Variation 1: Carry one scalar fact about the ancestors"
+  },
+  {
+   "place": [
+    {
+     "h": "S13",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S13.0",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": 130
+    },
+    {
+     "b": "S13.1",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S13.2",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S13.3",
+     "x": 300,
+     "w": 1000,
+     "as": "",
+     "y": "max+22"
+    }
+   ],
+   "label": "Variation 2: Carry the path itself, with backtracking"
+  },
+  {
+   "place": [
+    {
+     "h": "S13",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S13.5",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": 130
+    },
+    {
+     "b": "S13.6",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S13.7",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S13.4",
+     "x": 820,
+     "w": 720,
+     "as": "",
+     "y": "row"
+    }
+   ],
+   "label": "Variation 2: Carry the path itself, with backtracking"
+  },
+  {
+   "place": [
+    {
+     "h": "S14",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S14.0",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": 130
+    },
+    {
+     "b": "S14.1",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S14.2",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    }
+   ],
+   "label": "Variation 3: Carry a prefix sum plus a backtracked map"
+  },
+  {
+   "place": [
+    {
+     "h": "S14",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S14.3",
+     "x": 300,
+     "w": 1000,
+     "as": "",
+     "y": 130
+    }
+   ],
+   "label": "Variation 3: Carry a prefix sum plus a backtracked map"
+  },
+  {
+   "place": [
+    {
+     "h": "S14",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S14.5",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": 130
+    },
+    {
+     "b": "S14.6",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S14.7",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S14.8",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S14.4",
+     "x": 820,
+     "w": 720,
+     "as": "",
+     "y": "row"
+    }
+   ],
+   "label": "Variation 3: Carry a prefix sum plus a backtracked map"
+  },
+  {
+   "place": [
+    {
+     "h": "S15",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S15.0",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": 130
+    },
+    {
+     "b": "S15.1",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S15.2",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    }
+   ],
+   "label": "Combine Both Directions: Two-Pass Rerooting"
+  },
+  {
+   "place": [
+    {
+     "h": "S15",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S15.3",
+     "x": 300,
+     "w": 1000,
+     "as": "",
+     "y": 130
+    }
+   ],
+   "label": "Combine Both Directions: Two-Pass Rerooting"
+  },
+  {
+   "place": [
+    {
+     "h": "S15",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S15.4",
+     "x": 60,
+     "w": 1480,
+     "as": "small cols2",
+     "y": 130
+    }
+   ],
+   "label": "Combine Both Directions: Two-Pass Rerooting"
+  },
+  {
+   "place": [
+    {
+     "h": "S15",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S15.5",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": 130
+    }
+   ],
+   "label": "Combine Both Directions: Two-Pass Rerooting"
+  },
+  {
+   "place": [
+    {
+     "h": "S16",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S16.0",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": 130
+    }
+   ],
+   "label": "Break The Downward-Only Rule: Tree As A Graph"
+  },
+  {
+   "place": [
+    {
+     "h": "S17",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S17.0",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": 130
+    },
+    {
+     "b": "S17.1",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S17.2",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    }
+   ],
+   "label": "Variation 1: Bubble target evidence (LCA)"
+  },
+  {
+   "place": [
+    {
+     "h": "S17",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S17.3",
+     "x": 300,
+     "w": 1000,
+     "as": "",
+     "y": 130
+    }
+   ],
+   "label": "Variation 1: Bubble target evidence (LCA)"
+  },
+  {
+   "place": [
+    {
+     "h": "S17",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S17.5",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": 130
+    },
+    {
+     "b": "S17.6",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S17.7",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S17.4",
+     "x": 820,
+     "w": 720,
+     "as": "",
+     "y": "row"
+    }
+   ],
+   "label": "Variation 1: Bubble target evidence (LCA)"
+  },
+  {
+   "place": [
+    {
+     "h": "S17",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S17.9",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": 130
+    },
+    {
+     "b": "S17.10",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S17.11",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S17.12",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S17.8",
+     "x": 820,
+     "w": 720,
+     "as": "small",
+     "y": "row"
+    }
+   ],
+   "label": "Variation 1: Bubble target evidence (LCA)"
+  },
+  {
+   "place": [
+    {
+     "h": "S18",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S18.0",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": 130
+    },
+    {
+     "b": "S18.1",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S18.2",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    }
+   ],
+   "label": "Variation 2: Add parent links, then BFS the undirected tree"
+  },
+  {
+   "place": [
+    {
+     "h": "S18",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S18.3",
+     "x": 300,
+     "w": 1000,
+     "as": "",
+     "y": 130
+    }
+   ],
+   "label": "Variation 2: Add parent links, then BFS the undirected tree"
+  },
+  {
+   "place": [
+    {
+     "h": "S18",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S18.4",
+     "x": 60,
+     "w": 1480,
+     "as": "small cols2",
+     "y": 130
+    }
+   ],
+   "label": "Variation 2: Add parent links, then BFS the undirected tree"
+  },
+  {
+   "place": [
+    {
+     "h": "S18",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S18.5",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": 130
+    },
+    {
+     "b": "S18.6",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S18.7",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    }
+   ],
+   "label": "Variation 2: Add parent links, then BFS the undirected tree"
+  },
+  {
+   "place": [
+    {
+     "h": "S19",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S19.0",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": 130
+    }
+   ],
+   "label": "When Queries Repeat: Preprocess The Tree"
+  },
+  {
+   "place": [
+    {
+     "h": "S20",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S20.0",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": 130
+    },
+    {
+     "b": "S20.2",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S20.1",
+     "x": 820,
+     "w": 720,
+     "as": "small",
+     "y": "row"
+    }
+   ],
+   "label": "Flatten a subtree into an interval"
+  },
+  {
+   "place": [
+    {
+     "h": "S20",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S20.3",
+     "x": 300,
+     "w": 1000,
+     "as": "",
+     "y": 130
+    },
+    {
+     "b": "S20.4",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "max+22"
+    }
+   ],
+   "label": "Flatten a subtree into an interval"
+  },
+  {
+   "place": [
+    {
+     "h": "S21",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S21.0",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": 130
+    },
+    {
+     "b": "S21.1",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S21.2",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S21.3",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    }
+   ],
+   "label": "Cache upward jumps in powers of two"
+  },
+  {
+   "place": [
+    {
+     "h": "S21",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S21.4",
+     "x": 300,
+     "w": 1000,
+     "as": "",
+     "y": 130
+    }
+   ],
+   "label": "Cache upward jumps in powers of two"
+  },
+  {
+   "place": [
+    {
+     "h": "S21",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S21.5@0-70",
+     "x": 60,
+     "w": 1480,
+     "as": "small cols2",
+     "y": 130
+    }
+   ],
+   "label": "Cache upward jumps in powers of two"
+  },
+  {
+   "place": [
+    {
+     "h": "S21",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S21.5@70-140",
+     "x": 60,
+     "w": 1480,
+     "as": "small cols2",
+     "y": 130
+    }
+   ],
+   "label": "Cache upward jumps in powers of two"
+  },
+  {
+   "place": [
+    {
+     "h": "S21",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S21.6",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": 130
+    }
+   ],
+   "label": "Cache upward jumps in powers of two"
+  },
+  {
+   "place": [
+    {
+     "h": "S22",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S22.0",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": 130
+    },
+    {
+     "b": "S22.1",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S22.2",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S22.3",
+     "x": 300,
+     "w": 1000,
+     "as": "",
+     "y": "max+22"
+    }
+   ],
+   "label": "BFS Level Wave: Change The Unit Of Work"
+  },
+  {
+   "place": [
+    {
+     "h": "S22",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S22.4",
+     "x": 820,
+     "w": 720,
+     "as": "small",
+     "y": 130
+    }
+   ],
+   "label": "BFS Level Wave: Change The Unit Of Work"
+  },
+  {
+   "place": [
+    {
+     "h": "S23",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S23.0",
+     "x": 60,
+     "w": 1480,
+     "as": "",
+     "y": 130
+    },
+    {
+     "b": "S23.1",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "max+22"
+    },
+    {
+     "b": "S23.2",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    }
+   ],
+   "label": "Variation 1: Re-read the same wave"
+  },
+  {
+   "place": [
+    {
+     "h": "S24",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S24.0",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": 130
+    },
+    {
+     "b": "S24.1",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S24.2",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S24.3",
+     "x": 300,
+     "w": 1000,
+     "as": "",
+     "y": "max+22"
+    }
+   ],
+   "label": "Variation 2: Carry a heap index alongside the node"
+  },
+  {
+   "place": [
+    {
+     "h": "S24",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S24.4",
+     "x": 60,
+     "w": 1480,
+     "as": "small cols2",
+     "y": 130
+    }
+   ],
+   "label": "Variation 2: Carry a heap index alongside the node"
+  },
+  {
+   "place": [
+    {
+     "h": "S24",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S24.5",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": 130
+    },
+    {
+     "b": "S24.6",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    }
+   ],
+   "label": "Variation 2: Carry a heap index alongside the node"
+  },
+  {
+   "place": [
+    {
+     "h": "S25",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S25.0",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": 130
+    },
+    {
+     "b": "S25.1",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S25.2",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    }
+   ],
+   "label": "Variation 3: Carry (row, col) and group by column"
+  },
+  {
+   "place": [
+    {
+     "h": "S25",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S25.3",
+     "x": 300,
+     "w": 1000,
+     "as": "",
+     "y": 130
+    }
+   ],
+   "label": "Variation 3: Carry (row, col) and group by column"
+  },
+  {
+   "place": [
+    {
+     "h": "S25",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S25.4",
+     "x": 60,
+     "w": 1480,
+     "as": "small cols2",
+     "y": 130
+    }
+   ],
+   "label": "Variation 3: Carry (row, col) and group by column"
+  },
+  {
+   "place": [
+    {
+     "h": "S25",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S25.5",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": 130
+    },
+    {
+     "b": "S25.6",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S25.7",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    }
+   ],
+   "label": "Variation 3: Carry (row, col) and group by column"
+  },
+  {
+   "place": [
+    {
+     "h": "S26",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S26.0",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": 130
+    }
+   ],
+   "label": "Make The Call Stack Explicit"
+  },
+  {
+   "place": [
+    {
+     "h": "S26",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S26.1",
+     "x": 60,
+     "w": 1480,
+     "as": "small cols2",
+     "y": 130
+    }
+   ],
+   "label": "Make The Call Stack Explicit"
+  },
+  {
+   "place": [
+    {
+     "h": "S26",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S26.2",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": 130
+    },
+    {
+     "b": "S26.3",
+     "x": 300,
+     "w": 1000,
+     "as": "",
+     "y": "max+22"
+    },
+    {
+     "b": "S26.4",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "max+22"
+    },
+    {
+     "b": "S26.5",
+     "x": 820,
+     "w": 720,
+     "as": "",
+     "y": "row"
+    }
+   ],
+   "label": "Make The Call Stack Explicit"
+  },
+  {
+   "place": [
+    {
+     "h": "S26",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S26.6",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": 130
+    },
+    {
+     "b": "S26.7",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    }
+   ],
+   "label": "Make The Call Stack Explicit"
+  },
+  {
+   "place": [
+    {
+     "h": "S27",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S27.0",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": 130
+    },
+    {
+     "b": "S27.1",
+     "x": 60,
+     "w": 1480,
+     "as": "",
+     "y": "max+22"
+    },
+    {
+     "b": "S27.2",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "max+22"
+    },
+    {
+     "b": "S27.3",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    }
+   ],
+   "label": "Construction: Root Token + Boundary Range"
+  },
+  {
+   "place": [
+    {
+     "h": "S27",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S27.4",
+     "x": 300,
+     "w": 1000,
+     "as": "",
+     "y": 130
+    }
+   ],
+   "label": "Construction: Root Token + Boundary Range"
+  },
+  {
+   "place": [
+    {
+     "h": "S27",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S27.6",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": 130
+    },
+    {
+     "b": "S27.7",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S27.8",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S27.5",
+     "x": 820,
+     "w": 720,
+     "as": "small",
+     "y": "row"
+    }
+   ],
+   "label": "Construction: Root Token + Boundary Range"
+  },
+  {
+   "place": [
+    {
+     "h": "S27",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S27.9",
+     "x": 300,
+     "w": 1000,
+     "as": "",
+     "y": 130
+    },
+    {
+     "b": "S27.10",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "max+22"
+    }
+   ],
+   "label": "Construction: Root Token + Boundary Range"
+  },
+  {
+   "place": [
+    {
+     "h": "S27",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S27.12",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": 130
+    },
+    {
+     "b": "S27.13",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S27.14",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S27.11",
+     "x": 820,
+     "w": 720,
+     "as": "small",
+     "y": "row"
+    }
+   ],
+   "label": "Construction: Root Token + Boundary Range"
+  },
+  {
+   "place": [
+    {
+     "h": "S28",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S28.0",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": 130
+    },
+    {
+     "b": "S28.1",
+     "x": 60,
+     "w": 1480,
+     "as": "",
+     "y": "max+22"
+    },
+    {
+     "b": "S28.2",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "max+22"
+    },
+    {
+     "b": "S28.3",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    }
+   ],
+   "label": "Mutation: Traversal Order Protects Pointers"
+  },
+  {
+   "place": [
+    {
+     "h": "S28",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S28.4",
+     "x": 300,
+     "w": 1000,
+     "as": "",
+     "y": 130
+    }
+   ],
+   "label": "Mutation: Traversal Order Protects Pointers"
+  },
+  {
+   "place": [
+    {
+     "h": "S28",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S28.6",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": 130
+    },
+    {
+     "b": "S28.7",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S28.5",
+     "x": 820,
+     "w": 720,
+     "as": "",
+     "y": "row"
+    }
+   ],
+   "label": "Mutation: Traversal Order Protects Pointers"
+  },
+  {
+   "place": [
+    {
+     "h": "S28",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S28.8",
+     "x": 300,
+     "w": 1000,
+     "as": "",
+     "y": 130
+    }
+   ],
+   "label": "Mutation: Traversal Order Protects Pointers"
+  },
+  {
+   "place": [
+    {
+     "h": "S28",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S28.10",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": 130
+    },
+    {
+     "b": "S28.11",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    },
+    {
+     "b": "S28.9",
+     "x": 820,
+     "w": 720,
+     "as": "small",
+     "y": "row"
+    }
+   ],
+   "label": "Mutation: Traversal Order Protects Pointers"
+  },
+  {
+   "place": [
+    {
+     "h": "S29",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S29.0",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": 130
+    },
+    {
+     "b": "S29.1",
+     "x": 60,
+     "w": 1480,
+     "as": "",
+     "y": "max+22"
+    },
+    {
+     "b": "S29.2",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "max+22"
+    },
+    {
+     "b": "S29.3",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    }
+   ],
+   "label": "Identity & Canonical Forms (quick)"
+  },
+  {
+   "place": [
+    {
+     "h": "S29",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S29.4",
+     "x": 300,
+     "w": 1000,
+     "as": "",
+     "y": 130
+    },
+    {
+     "b": "S29.5",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "max+22"
+    }
+   ],
+   "label": "Identity & Canonical Forms (quick)"
+  },
+  {
+   "place": [
+    {
+     "h": "S30",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S30.0",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": 130
+    },
+    {
+     "b": "S30.1",
+     "x": 60,
+     "w": 1480,
+     "as": "",
+     "y": "max+22"
+    },
+    {
+     "b": "S30.2",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "max+22"
+    },
+    {
+     "b": "S30.3",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    }
+   ],
+   "label": "Break The Recursion Early: Use The Structural Guarantee"
+  },
+  {
+   "place": [
+    {
+     "h": "S30",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S30.4",
+     "x": 300,
+     "w": 1000,
+     "as": "",
+     "y": 130
+    }
+   ],
+   "label": "Break The Recursion Early: Use The Structural Guarantee"
+  },
+  {
+   "place": [
+    {
+     "h": "S30",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S30.6",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": 130
+    },
+    {
+     "b": "S30.5",
+     "x": 820,
+     "w": 720,
+     "as": "",
+     "y": "row"
+    }
+   ],
+   "label": "Break The Recursion Early: Use The Structural Guarantee"
+  },
+  {
+   "place": [
+    {
+     "h": "S31",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S31.0",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": 130
+    },
+    {
+     "b": "S31.1",
+     "x": 300,
+     "w": 1000,
+     "as": "",
+     "y": "max+22"
+    },
+    {
+     "b": "S31.2",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "max+22"
+    }
+   ],
+   "label": "The Variation Ladder"
+  },
+  {
+   "place": [
+    {
+     "h": "S31",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S31.3",
+     "x": 60,
+     "w": 1480,
+     "as": "small",
+     "y": 130
+    }
+   ],
+   "label": "The Variation Ladder"
+  },
+  {
+   "place": [
+    {
+     "h": "S32",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S32.0",
+     "x": 60,
+     "w": 1480,
+     "as": "",
+     "y": 130
+    }
+   ],
+   "label": "Decision Summary"
+  },
+  {
+   "place": [
+    {
+     "h": "S33",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S33.0",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": 130
+    },
+    {
+     "b": "S33.1",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    }
+   ],
+   "label": "Complexity Notes"
+  },
+  {
+   "place": [
+    {
+     "h": "S34",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    }
+   ],
+   "label": "Common Pitfalls"
+  },
+  {
+   "place": [
+    {
+     "h": "S34",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S34.0",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": 130
+    }
+   ],
+   "label": "Common Pitfalls"
+  },
+  {
+   "place": [
+    {
+     "h": "S35",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S35.0",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": 130
+    },
+    {
+     "b": "S35.1",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    }
+   ],
+   "label": "Minimal Go Helpers"
+  },
+  {
+   "place": [
+    {
+     "h": "S36",
+     "x": 60,
+     "y": 36,
+     "w": 1480
+    },
+    {
+     "b": "S36.0",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": 130
+    },
+    {
+     "b": "S36.1",
+     "x": 60,
+     "w": 700,
+     "as": "",
+     "y": "+16"
+    }
+   ],
+   "label": "The Recollection Script"
+  }
+ ]
+}

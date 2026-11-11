@@ -1,0 +1,1439 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- generated-by: scripts/build-head-first.py from cheatsheets/head-first/src/03-lsm-trees.html; edit the source, not this file -->
+<!-- reference note: markdown/system-design/04-storage/03-lsm-trees.md -->
+<title>LSM Trees</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Permanent+Marker&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* Head First chapter kit. Shared by every chapter; scripts/build-head-first.py inlines it. */
+:root{
+  --paper:#fbf8f1; --desk:#e9e4d8; --ink:#1d1d1f; --soft:#5a5650; --faint:#a39e94; --rule:#e7e1d3;
+  --blue:#2350b8; --red:#c62828; --green:#2e7d32; --hl:#ffec6e; --sticky:#fff3a3; --sticky2:#dff0ff; --sticky3:#e3f4df;
+  --hand:'Caveat','Bradley Hand','Chalkboard SE','Comic Sans MS',cursive;
+  --marker:'Permanent Marker','Chalkboard SE','Marker Felt','Comic Sans MS',cursive;
+  --serif:'Source Serif 4',Georgia,'Times New Roman',serif;
+  --mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --sk:255px 15px 225px 15px/15px 225px 15px 255px;
+  --sk2:15px 255px 15px 225px/225px 15px 255px 15px;
+}
+*{box-sizing:border-box}
+html{background:var(--desk)}
+body{margin:0;color:var(--ink);font:18px/1.6 var(--serif);background:var(--desk);-webkit-font-smoothing:antialiased}
+a{color:var(--blue)}
+code,pre,.hf-code,.pk{font-variant-ligatures:none;font-feature-settings:"liga" 0,"calt" 0;tab-size:4}
+
+/* ── pages ─────────────────────────────────────────── */
+/* A page is three background layers: a margin line, a pattern, and a paper colour.
+   Each paper style below only changes these four variables. */
+.page{--mx:66px;--mline:#efb4b4;--pcolor:var(--paper);
+  --pattern:repeating-linear-gradient(0deg,transparent 0 31px,var(--rule) 31px 32px);
+  position:relative;max-width:1040px;margin:36px auto;padding:56px 64px 64px 92px;
+  background:linear-gradient(90deg,transparent var(--mx),var(--mline) var(--mx),var(--mline) calc(var(--mx) + 2px),transparent calc(var(--mx) + 2px)),var(--pattern),var(--pcolor);
+  box-shadow:0 1px 0 #d8d1c1,0 18px 40px -18px rgba(60,45,20,.35)}
+
+/* ── paper styles: <body data-paper="…">, or <!-- paper: … --> in the chapter source ── */
+/* lined (default): ruled notebook with a red margin */
+[data-paper=grid] .page{--mline:transparent;--pcolor:#fbfcfa;--pattern:
+  linear-gradient(rgba(60,120,170,.30) 1px,transparent 1px) 0 0/120px 120px,
+  linear-gradient(90deg,rgba(60,120,170,.30) 1px,transparent 1px) 0 0/120px 120px,
+  linear-gradient(rgba(60,120,170,.14) 1px,transparent 1px) 0 0/24px 24px,
+  linear-gradient(90deg,rgba(60,120,170,.14) 1px,transparent 1px) 0 0/24px 24px}
+[data-paper=dots] .page{--mline:transparent;--pcolor:#fdfcf8;--pattern:radial-gradient(circle,#c4bdae 1.3px,transparent 1.8px) 0 0/22px 22px}
+[data-paper=legal] .page{--mline:#e07a7a;--pcolor:#fcf4c0;--pattern:repeating-linear-gradient(0deg,transparent 0 31px,#a8c4e2 31px 32px)}
+[data-paper=kraft] .page{--mline:transparent;--pcolor:#dcc8a4;--pattern:
+  repeating-linear-gradient(37deg,rgba(255,255,255,.05) 0 2px,transparent 2px 6px),
+  repeating-linear-gradient(-53deg,rgba(90,60,20,.05) 0 1px,transparent 1px 5px)}
+[data-paper=kraft] .page::after{color:#7a6646}
+[data-paper=plain] .page{--mline:transparent;--pcolor:#fffdf9;--pattern:linear-gradient(transparent,transparent)}
+
+/* paper switcher (hf.js) */
+.hf-paper{position:fixed;right:14px;bottom:14px;z-index:10;display:flex;gap:4px;align-items:center;background:#fff;border:1.6px solid var(--ink);border-radius:var(--sk2);padding:4px 6px;box-shadow:2px 3px 0 rgba(0,0,0,.15);font:17px var(--hand)}
+.hf-paper button{font:17px var(--hand);background:none;border:1.4px solid transparent;border-radius:8px;padding:0 7px;cursor:pointer;color:var(--ink)}
+.hf-paper button[aria-pressed=true]{border-color:var(--red);color:var(--red)}
+.page::after{content:attr(data-page);position:absolute;bottom:18px;right:40px;font:22px var(--hand);color:var(--faint)}
+h1,h2,h3{font-family:var(--marker);font-weight:400;line-height:1.15;margin:0}
+h1{font-size:62px;letter-spacing:.5px}
+h2{font-size:40px;margin:6px 0 16px}
+h3{font-size:27px;margin:30px 0 10px}
+p{margin:10px 0}
+ul,ol{padding-left:24px} li{margin:5px 0}
+code{font:15px var(--mono);background:#efe9da;padding:1px 5px;border-radius:4px}
+pre{font:14.5px/1.55 var(--mono);background:#fffdf7;border:1.5px solid var(--ink);border-radius:var(--sk2);padding:16px 18px;overflow-x:auto;margin:14px 0}
+table{border-collapse:collapse;width:100%;margin:14px 0;font-size:16.5px;background:#fffdf8}
+th,td{border:1.6px solid var(--ink);padding:8px 10px;vertical-align:top;text-align:left}
+th{font:20px var(--marker);font-weight:400;background:#f3eedf}
+.kicker{font:28px var(--marker);color:var(--red)}
+
+/* ── handwriting and marks ─────────────────────────── */
+.hand{font-family:var(--hand);color:var(--blue);font-size:25px;line-height:1.25}
+.hand.red{color:var(--red)} .hand.ink{color:var(--ink)} .big{font-size:32px}
+.hl{background:linear-gradient(transparent 52%,var(--hl) 52%,var(--hl) 92%,transparent 92%);padding:0 2px}
+.circ{border:2.5px solid var(--red);border-radius:50% 45% 52% 48%/55% 50% 48% 50%;padding:0 8px}
+.under{text-decoration:underline wavy var(--red) 2px;text-underline-offset:5px}
+.cross{position:relative}
+.cross::after{content:"";position:absolute;left:-4px;right:-4px;top:50%;border-top:3px solid var(--red);transform:rotate(-4deg)}
+.center{text-align:center} .small{font-size:15.5px;color:var(--soft)}
+.row{display:flex;gap:26px;flex-wrap:wrap;align-items:flex-start}
+.row>*{flex:1 1 280px;min-width:0}
+.tl{transform:rotate(-1.3deg)} .tr{transform:rotate(1.1deg)} .tl2{transform:rotate(-2.4deg)} .tr2{transform:rotate(2.2deg)}
+.fig{margin:18px 0;display:block;width:100%;height:auto;overflow:visible}
+svg text{font-family:var(--hand)}
+.rough{filter:url(#hf-rough)}
+
+/* ── grid of small cards (mini diagrams, examples) ── */
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px;margin:14px 0}
+.cards>.card{border:2px solid var(--ink);border-radius:var(--sk2);background:#fff;padding:8px 6px 0}
+.cards>.card>.hand{padding-left:10px;color:var(--ink)}
+.cards>.card:nth-child(odd){transform:rotate(-.8deg)} .cards>.card:nth-child(even){transform:rotate(.7deg)}
+
+/* ── sticky notes ──────────────────────────────────── */
+.sticky{background:var(--sticky);padding:18px 20px 16px;box-shadow:2px 6px 10px -4px rgba(0,0,0,.28);font-family:var(--hand);font-size:24px;line-height:1.25;position:relative}
+.sticky::before{content:"";position:absolute;top:-12px;left:50%;width:90px;height:24px;margin-left:-45px;background:rgba(255,255,255,.55);border:1px solid rgba(0,0,0,.06);transform:rotate(-3deg)}
+.sticky b{font-family:var(--marker);font-weight:400;font-size:21px;display:block;margin-bottom:4px}
+.sticky.blue{background:var(--sticky2)} .sticky.green{background:var(--sticky3)}
+.sticky code{font-size:14px}
+
+/* ── boxes (hf.js adds the tag) ────────────────────── */
+.hf-box{border:2.2px solid var(--ink);border-radius:var(--sk);padding:18px 22px 14px;background:#fffdf8;margin:30px 0 22px;position:relative}
+.hf-box>.tag{position:absolute;top:-22px;left:18px;background:var(--ink);color:#fff;font:21px var(--marker);padding:2px 14px 3px;border-radius:var(--sk2);display:flex;align-items:center;gap:8px;white-space:nowrap}
+.hf-box>.tag svg{width:26px;height:26px}
+.hf-box[data-kind=brain]{border-style:dashed;background:#fff}
+.hf-box[data-kind=sharpen],.hf-box[data-kind=spotbug],.hf-box[data-kind=magnets],.hf-box[data-kind=whoami],.hf-box[data-kind=bethe]{background:#fff}
+.hf-box[data-kind=sharpen]>.tag,.hf-box[data-kind=spotbug]>.tag,.hf-box[data-kind=magnets]>.tag,.hf-box[data-kind=whoami]>.tag,.hf-box[data-kind=bethe]>.tag{background:#fff;color:var(--ink);border:2.2px solid var(--ink)}
+.hf-box[data-kind=watch]{border-color:var(--red);background:#fff7f6}
+.hf-box[data-kind=watch]>.tag{background:var(--red)}
+.hf-box[data-kind=relax]{background:var(--sticky2)}
+.hf-box[data-kind=relax]>.tag{background:var(--blue)}
+.hf-box[data-kind=remember]{border-width:3px}
+.hf-box[data-kind=remember] p{font:30px/1.25 var(--hand);margin:6px 0}
+.hf-box[data-kind=solution]>.tag{background:var(--green)}
+.hf-box[data-kind=bullets] ul{list-style:none;padding-left:4px}
+.hf-box[data-kind=bullets] li{padding-left:30px;position:relative}
+.hf-box[data-kind=bullets] li::before{content:"✔";position:absolute;left:0;color:var(--green);font-weight:700}
+.hf-box dl dt{font-weight:700;margin-top:14px}
+.hf-box dl dt::before{content:"Q: ";font-family:var(--marker);font-weight:400;color:var(--red)}
+.hf-box dl dd{margin:4px 0 0}
+.hf-box dl dd::before{content:"A: ";font-family:var(--marker);color:var(--green)}
+
+/* ── characters ────────────────────────────────────── */
+.hf-say{display:flex;gap:14px;align-items:flex-start;margin:16px 0}
+.hf-say>svg{flex:0 0 74px;height:116px}
+.hf-say>.bubble{position:relative;flex:1;border:2px solid var(--ink);border-radius:var(--sk);background:#fff;padding:12px 16px;font-family:var(--hand);font-size:24px;line-height:1.25}
+.hf-say>.bubble::after{content:"";position:absolute;left:-16px;top:24px;border:8px solid transparent;border-right:14px solid var(--ink)}
+.hf-say.think>.bubble{border-style:dotted;border-radius:40px}
+.hf-say.think>.bubble::after{display:none}
+.hf-say .who{font:17px var(--marker);display:block;margin-bottom:2px;color:var(--soft)}
+.hf-say code{font-size:15px}
+.hf-say.right{flex-direction:row-reverse}
+.hf-say.right>.bubble::after{left:auto;right:-16px;border-right:8px solid transparent;border-left:14px solid var(--ink)}
+
+/* ── story strip (complaint that opens a step) ─────── */
+.hf-ticket{display:flex;flex-wrap:wrap;gap:16px;align-items:stretch;background:#fff;border:2px solid var(--ink);border-left:10px solid var(--red);border-radius:6px 14px 10px 8px;padding:12px 18px;margin:8px 0 18px;box-shadow:3px 4px 0 rgba(0,0,0,.08)}
+.hf-ticket .src{font:15px var(--mono);color:var(--soft);white-space:nowrap}
+.hf-ticket .msg{font:26px/1.2 var(--hand);flex:1 1 260px;min-width:0;overflow-wrap:break-word}
+.hf-ticket .msg small{display:block;font:15px var(--serif);color:var(--soft);margin-top:4px}
+
+/* ── you-are-here map ──────────────────────────────── */
+.hf-here{margin:0 0 10px}
+.hf-here svg{width:100%;height:auto;display:block}
+
+/* ── annotated code ────────────────────────────────── */
+.hf-code{border:1.5px solid var(--ink);border-radius:var(--sk2);background:#fffdf7;padding:14px 0;margin:16px 0;overflow-x:auto;display:grid;grid-template-columns:max-content minmax(210px,1fr);align-items:center;white-space:normal}
+.hf-code>code{font:14px/1.62 var(--mono);background:none;padding:0 18px;white-space:pre;border-radius:0}
+.hf-code>code.full{grid-column:1/-1}
+.hf-code>span{font:22px/1.05 var(--hand);color:var(--blue);padding:0 14px 0 4px}
+.hf-code>span::before{content:"⟵ "}
+.hf-code>span.red{color:var(--red)}
+
+/* ── packet lanes ──────────────────────────────────── */
+.hf-lanes .lt{font:24px var(--hand);color:var(--blue);margin:10px 0 2px}
+.hf-lanes .lane{display:flex;align-items:center;flex-wrap:wrap;gap:4px}
+.hf-lanes .ln{font:22px var(--hand);width:84px;color:var(--soft)}
+.hf-lanes .note{font:22px var(--hand);color:var(--blue);margin-left:10px}
+.hf-lanes .note.red{color:var(--red)}
+.pk{display:inline-block;min-width:46px;text-align:center;border:1.8px solid var(--ink);border-radius:6px 9px 7px 10px;margin:3px 2px;font:600 13px/28px var(--mono);background:#fff;padding:0 4px}
+.pk.lost{border-color:var(--red);border-style:dashed;color:var(--red);background:#fff2f0}
+.pk.held{border-color:var(--faint);color:var(--faint);background:#f1ede4}
+
+/* ── fireside chat ─────────────────────────────────── */
+.fire{display:grid;grid-template-columns:190px 1fr;gap:8px 18px;align-items:start}
+.fire .sp{font:19px var(--marker);text-align:right;padding-top:3px;color:var(--blue)}
+.fire .sp.b{color:var(--red)}
+
+/* ── matching, magnets, who-am-I ───────────────────── */
+.match{display:grid;grid-template-columns:1fr 60px 1fr;gap:10px 0;align-items:center}
+.match>div{border:1.6px solid var(--ink);border-radius:var(--sk2);padding:6px 10px;background:#fff;font-size:16px}
+.match>i{text-align:center;font:24px var(--hand);color:var(--faint);font-style:normal}
+.hf-magnets{display:flex;flex-wrap:wrap;gap:12px;padding:6px 0}
+.hf-magnets span{background:#fff;border:2px solid var(--ink);border-radius:4px;padding:6px 12px;font:15px var(--mono);box-shadow:3px 3px 0 var(--ink)}
+.hf-magnets span:nth-child(3n){transform:rotate(-2deg);background:var(--sticky)}
+.hf-magnets span:nth-child(3n+1){transform:rotate(1.5deg);background:var(--sticky2)}
+.hf-magnets span:nth-child(3n+2){transform:rotate(-.8deg);background:var(--sticky3)}
+
+/* ── flip cards and pager cards (recall) ───────────── */
+.flips{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px;margin:14px 0}
+details.flip{background:#fff;border:2px solid var(--ink);border-radius:var(--sk2);padding:12px 16px;box-shadow:3px 3px 0 rgba(0,0,0,.12)}
+details.flip>summary{cursor:pointer;list-style:none;font:23px/1.2 var(--hand)}
+details.flip>summary::-webkit-details-marker{display:none}
+details.flip>summary::after{content:"  ↻ flip";font:15px var(--serif);color:var(--faint)}
+details.flip[open]{background:var(--sticky3)}
+details.flip[open]>summary::after{content:""}
+details.flip>div{margin-top:8px;font-size:16px}
+details.pager{background:#20232a;color:#f4f4f4;border-radius:16px;padding:12px 16px;margin:12px 0;box-shadow:0 6px 14px -6px rgba(0,0,0,.4)}
+details.pager>summary{cursor:pointer;list-style:none;font:16px var(--serif)}
+details.pager>summary::-webkit-details-marker{display:none}
+details.pager>summary::before{content:"🔔 PAGE · ";font:600 13px var(--mono);color:#ff8a80;letter-spacing:.5px}
+details.pager>summary::after{content:"  tap for the cause";font-size:13px;color:#9aa0a6}
+details.pager[open]>summary::after{content:""}
+details.pager>div{margin-top:10px;background:#fffdf8;color:var(--ink);border-radius:10px;padding:10px 14px;font-size:16px}
+details.pager code{background:#3a3f4b;color:#fff}
+details.pager>div code{background:#efe9da;color:var(--ink)}
+
+/* ── answers ───────────────────────────────────────── */
+.answer{color:var(--green);font-family:var(--hand);font-size:24px}
+
+/* ── responsive and print ──────────────────────────── */
+@media (max-width:760px){
+  body{font-size:17px}
+  .page{--mx:22px;margin:0;padding:34px 16px 48px 34px}
+  .hf-paper{right:8px;bottom:8px;flex-wrap:wrap;max-width:calc(100% - 16px)}
+  h1{font-size:40px} h2{font-size:31px} h3{font-size:24px}
+  .hf-code{grid-template-columns:minmax(0,1fr)}
+  .hf-code>code{white-space:pre-wrap;word-break:break-word;padding-left:2.2em;text-indent:-1.6em}
+  .hf-code>span{padding:0 18px 6px}
+  table{display:block;overflow-x:auto;font-size:15px}
+  th,td{padding:6px 7px}
+  .fire{grid-template-columns:1fr}.fire .sp{text-align:left}
+  .match{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}.match>i{display:none}.match>div{font-size:14px;padding:5px 7px;min-width:0;overflow-wrap:anywhere}.match code{font-size:12px;word-break:break-all}
+  .hf-box>.tag{font-size:17px;white-space:normal}
+  .tl,.tr,.tl2,.tr2{transform:none}
+  .hf-lanes .ln{width:60px}
+}
+@media print{html,body{background:#fff}.page{box-shadow:none;margin:0 auto;break-after:page}.hf-paper{display:none}}
+/* the font shorthand resets ligatures, so this rule must come last */
+code,pre,.hf-code>code,.pk,.hf-magnets span{font-variant-ligatures:none!important;font-feature-settings:"liga" 0,"calt" 0!important}
+</style>
+</head>
+<body data-paper="dots">
+<!-- title: LSM Trees -->
+<!-- source: markdown/system-design/04-storage/03-lsm-trees.md -->
+<!-- paper: dots -->
+
+<!-- ═══════════════ OPENER ═══════════════ -->
+<section class="page">
+  <div class="kicker">chapter 4 · part 3</div>
+  <h1>LSM Trees</h1>
+  <p class="hand big tl" style="margin:8px 0 22px">One key. Thirty minutes. Written, read, overwritten, deleted, crashed, merged, <span style="color:var(--red)">and forgotten.</span></p>
+
+  <svg class="fig" viewBox="0 0 900 300" role="img" aria-label="The life of one key in an LSM tree: it enters through the WAL and memtable in RAM, is flushed to an L0 SSTable, compacted down to L1 and lower levels, overwritten, deleted with a tombstone, and finally dropped at the bottom level.">
+    <g class="rough" stroke-width="2.2">
+      <rect x="20" y="30" width="860" height="90" rx="12" fill="#dff0ff" stroke="#2350b8"/>
+      <rect x="20" y="150" width="860" height="130" rx="12" fill="#fffdf8" stroke="#1d1d1f"/>
+      <g fill="#fff" stroke="#1d1d1f"><rect x="60" y="56" width="150" height="44" rx="8"/><rect x="260" y="56" width="180" height="44" rx="8"/></g>
+      <g fill="#f3eedf" stroke="#1d1d1f"><rect x="60" y="176" width="70" height="30" rx="4"/><rect x="140" y="176" width="70" height="30" rx="4"/><rect x="60" y="216" width="300" height="30" rx="4"/></g>
+      <rect x="60" y="252" width="560" height="22" rx="4" fill="#f3eedf" stroke="#1d1d1f"/>
+      <path d="M335 102 C 335 140, 120 140, 100 172" fill="none" stroke="#2350b8" marker-end="url(#hf-ab)"/>
+      <path d="M100 208 V 212" stroke="#1d1d1f" marker-end="url(#hf-ak)"/>
+    </g>
+    <g font-size="20" text-anchor="middle"><text x="135" y="84">WAL</text><text x="350" y="84">memtable</text></g>
+    <text x="860" y="52" font-size="18" text-anchor="end" fill="#2350b8">RAM</text>
+    <text x="860" y="172" font-size="18" text-anchor="end">disk</text>
+    <g font-size="15" text-anchor="middle"><text x="95" y="196">SST</text><text x="175" y="196">SST</text><text x="210" y="236">L1</text><text x="340" y="268">L2 … L6</text></g>
+    <g font-size="18" fill="#5a5650"><text x="480" y="70">PUT 09:14 · GET 09:34</text><text x="480" y="96">overwrite 09:44 · DELETE 10:14</text></g>
+    <g font-size="18" fill="#c62828"><text x="400" y="196">tombstone meets old versions</text><text x="640" y="268">forgotten at the bottom</text></g>
+  </svg>
+
+  <div class="hf-box" data-kind="remember">
+    <p>Writes only move right and down: RAM → flush → L0 → compact → L1 → … Nothing is updated in place. Reads fan out, and bloom filters plus the level layout keep that fan-out cheap. Every cheap foreground write has a matching background compaction cost.</p>
+  </div>
+
+  <div class="hf-box" data-kind="brain">
+    <p>Try these now, from what you already know. Come back at the end and compare.</p>
+    <ol style="columns:2;column-gap:36px;font-size:16.5px">
+      <li>Why does an LSM write to a log first, not a tree?</li>
+      <li>What exactly is the durability contract of a <code>PUT</code>?</li>
+      <li>Why is the memtable a skiplist?</li>
+      <li>Why do writers never block on a flush?</li>
+      <li>How many places can one <code>GET</code> look, and what keeps that cheap?</li>
+      <li>Why can L0 files overlap when no other level can?</li>
+      <li>Size-tiered or leveled compaction?</li>
+      <li>When does deleted data actually free disk space?</li>
+      <li>How does the engine know which SSTables are alive after a crash?</li>
+      <li>When is an LSM the wrong tool?</li>
+    </ol>
+  </div>
+</section>
+
+<!-- ═══════════════ THE STORY ═══════════════ -->
+<section class="page">
+  <h2>Meet the key</h2>
+  <p>It's 09:14:02 UTC at Ledgerly. A user logs in. Somewhere in a Go service, a line runs:</p>
+  <pre>db.Put("user:42:session", "tok_9f3a…  exp=09:44:02Z")</pre>
+  <p>It returns in under a millisecond. The key <code>user:42:session</code> is now our protagonist. Over the next thirty minutes it will be <b>written</b>, <b>read</b>, <b>overwritten</b>, <b>deleted</b>, <b>resurrected from a crash</b>, <b>merged with its older selves</b>, and finally <b>forgotten</b>. Each move forces us to build one gear of the LSM machine.</p>
+  <pre>                      our key lives here
+                            │
+                            ▼
+   ┌─────────────────────────────────────────────────────┐
+   │  client  →  [ LSM-backed key/value store ]  → disk  │
+   └─────────────────────────────────────────────────────┘
+                            │
+              the same shape powers:
+              RocksDB · LevelDB · Cassandra · ScyllaDB
+              HBase · BigTable · DynamoDB's storage layer
+              CockroachDB · TiKV · InfluxDB · Kafka's compacted log</pre>
+  <div class="hf-here" data-steps="WAL, Memtable, Flush, SSTable, Read path, Bloom, Levels, Compaction, Tombstones, MANIFEST" data-at="0"></div>
+  <div class="hf-say" data-who="you" data-name="YOU">If you've run any of those at scale, you've paid an LSM's tax and enjoyed its discounts. Let's watch one key go through it frame by frame.</div>
+</section>
+
+<section class="page">
+  <h2>The whole machine on one page</h2>
+  <p>Pin this. Every later page opens one box.</p>
+  <pre style="font-size:13px">                                CLIENT
+                                  │
+                  ┌───────────────┼───────────────┐
+                  │               │               │
+               PUT k,v          GET k          DELETE k
+                  │               │               │
+                  ▼               │               ▼
+   ┌──────────────────────────────┼──────────────────────────────┐
+   │                       IN-MEMORY (RAM)                       │
+   │                                                             │
+   │     ┌──────────────────────┐                                │
+   │     │   WAL  (append-only) │── fsync ──▶ disk     §3        │  durability
+   │     └──────────┬───────────┘                                │
+   │                │                                            │
+   │                ▼                                            │
+   │     ┌──────────────────────┐                                │
+   │     │   Active Memtable    │  sorted skiplist     §4        │  hot writes
+   │     │   (mutable)          │  ◀──────────────── GET reads   │
+   │     └──────────┬───────────┘                  here first    │
+   │                │ size threshold → seal                      │
+   │                ▼                                            │
+   │     ┌──────────────────────┐                                │
+   │     │ Immutable Memtable   │  being flushed       §5        │  bridge
+   │     └──────────┬───────────┘                                │
+   └────────────────┼────────────────────────────────────────────┘
+                    │ flush  (one big sequential write)
+                    ▼
+   ┌─────────────────────────────────────────────────────────────┐
+   │                         ON-DISK                             │
+   │                                                             │
+   │   L0:   [SST] [SST] [SST]            (may overlap)   §6     │  fresh
+   │            │     │     │                                    │
+   │            └─────┴─────┴── compaction ──┐           §8      │
+   │                                         ▼                   │
+   │   L1:   [SST][SST][SST][SST]         (non-overlapping)      │
+   │   L2:   [SST][SST][SST][SST][SST][SST][SST][SST]            │  10×
+   │   L3:   [SST] × ~80 …                                       │  100×
+   │   ⋮                                                         │  1000×
+   │                                                             │
+   │   Every SSTable on disk carries:                            │
+   │     ├─ data blocks      (sorted k → v, compressed)   §6     │
+   │     ├─ sparse index     (block-level, in RAM)        §7     │
+   │     ├─ bloom filter     "definitely not in this SST" §9     │
+   │     └─ tombstones       (k → ⌀, for deletes)         §10    │
+   │                                                             │
+   │   MANIFEST: which SSTs exist, which level, key ranges §11   │
+   └─────────────────────────────────────────────────────────────┘
+
+   READ PATH (GET k):
+       memtable → immutable → L0 (every file) → L1 → L2 → … → Ln
+                  first hit wins · bloom filters skip whole SSTs
+
+   WRITE PATH (PUT k,v):
+       WAL.append(k,v)  ──fsync──▶   memtable.insert(k,v)   ──ack──▶  client
+                                          (everything else is background)</pre>
+  <p class="small">This map is your <code>you are here</code> for the chapter. The § numbers in this map are the reference note's; they do not line up with its section numbers either.</p>
+  <div class="row">
+    <div class="sticky tl"><b>1 · Right and down only</b>RAM → flush → L0 → compact → L1 → L2 → … Nothing is updated in place. That rule is why LSM trees exist.</div>
+    <div class="sticky blue tr"><b>2 · Reads fan out</b>The read path's whole game is making that fan-out cheap: bloom filters, sparse indexes, level layout.</div>
+    <div class="sticky green tl2"><b>3 · The pyramid widens by ~10×</b>L1 ≈ 10× L0, L2 ≈ 10× L1. That bounds total levels to a handful even at petabyte scale.</div>
+  </div>
+</section>
+
+<section class="page">
+  <h2>The 1000× cliff: why the key hits a log, not a tree</h2>
+  <div class="hf-say" data-who="pm" data-name="PRODUCT MANAGER">If we have to write to disk eventually, what's the cheapest way to do it?</div>
+  <pre>                      one 4 KB write, measured on real hardware
+                      ─────────────────────────────────────────
+
+  HDD                    random                  sequential
+  (7200 RPM)        ~10 ms per write       part of a 200 MB/s stream
+                    ≈ 100 writes/sec       ≈ 50,000 writes/sec
+                                                         ▲
+                                         ┌───────────────┘
+                                         │   ~500× faster
+                                         ▼
+
+  SSD                    random                  sequential
+  (NVMe, mixed)     ~50–200 k IOPS         3–7 GB/s = ~1 M IOPS
+                    + write amplification  + minimal amplification
+                    from FTL/GC                        ▲
+                                         ┌─────────────┘
+                                         │   ~10–100× faster, and
+                                         │   wears the drive far less
+                                         ▼</pre>
+  <p>Numbers shift by hardware generation; the shape does not. On SSDs, random small writes force the Flash Translation Layer to read, erase, and rewrite whole erase blocks, multiplying each logical write into several physical ones.</p>
+  <div class="row">
+<pre class="hf-code" style="flex:1 1 380px">
+   1. Walk the tree to find the right leaf page   (random read)
+   2. Modify that page in place                   (random write) //✗ scattered poke
+   3. If full, split the page into two            (more random writes)
+   4. Update the parent pointer                   (yet another random write)
+</pre>
+    <div class="hf-say think" data-who="you" data-name="A B-TREE, ON A PUT">Every write I do is a small, scattered, in-place poke. Telemetry, logs, feeds… they push me off the cliff.</div>
+  </div>
+  <pre>   N small random writes      ──▶   buffer them, sorted, in RAM
+                                            │
+                                            ▼
+                                  1 large sequential write
+                                  (when the buffer is full)</pre>
+  <div class="hf-box" data-kind="remember" data-title="The LSM thesis">
+    <p>Don't fight random I/O; refuse to do it. The cost moves elsewhere (reads look in more places, the background merges files) and you pay it later, in bulk, sequentially. The WAL, memtable, SSTables, levels, and compaction are bookkeeping for that one decision.</p>
+  </div>
+</section>
+
+<!-- ═══════════════ STEP 1 WAL ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="WAL, Memtable, Flush, SSTable, Read path, Bloom, Levels, Compaction, Tombstones, MANIFEST" data-at="1"></div>
+  <h2>First stop: the Write-Ahead Log</h2>
+  <p>09:14:02.000 UTC. The key knocks. Behind <code>db.Put</code>, the database does almost nothing:</p>
+<pre class="hf-code">
+   1.  encode record = {seqno, op=PUT, key, value, crc32}
+   2.  wal.append(record)        ── write to OS page cache
+   3.  wal.fsync()               ── force to durable storage //✗ the only slow line
+   4.  memtable.insert(k, v)     ── sorted skiplist, in RAM
+   5.  return ACK to client
+</pre>
+  <p>Five lines, two touch disk, one is slow, and that one is <b>sequential</b>: the WAL is one file we only append to.</p>
+  <pre class="hf-seq" data-label="PUT timeline: append to the WAL, fsync about 50 to 500 microseconds, then a 1 microsecond memtable insert, then ACK">
+actors: client | WAL file
+> append record
+[R] fsync: 50–500 μs on NVMe
+< durable
+[L] memtable insert ≈ 1 μs, then ACK
+  </pre>
+  <p>The client waits almost entirely for the fsync. That's why RocksDB, LevelDB, Cassandra and ScyllaDB obsess over it.</p>
+  <div class="hf-box" data-kind="remember" data-title="The durability contract">
+    <p>A write is <b>acknowledged</b> only after its record is <code>fsync</code>'d in the WAL. After acknowledgement, it survives a process crash or a power loss. The only thing a crash can lose is in-memory state already captured in the WAL.</p>
+  </div>
+  <h3>Group commit: one fsync for many writers</h3>
+  <div class="hf-box" data-kind="sharpen">
+    <p>One fsync per <code>PUT</code>, 200 μs each, 5,000 clients/sec. How busy is the disk with fsyncs alone? <span class="hand">________ ms of fsync per second</span></p>
+  </div>
+  <pre>   client A ─► append ─┐
+   client B ─► append  ├─►  one fsync  ─►  ACK A, ACK B, ACK C
+   client C ─► append ─┘</pre>
+  <p>Each writer waits a few hundred microseconds longer; the system completes thousands of writes per fsync. RocksDB calls it <b>group commit</b>, Postgres <b>commit_delay</b>, Kafka <b>linger</b>. Same trick, first knob to reach for when write throughput stalls.</p>
+</section>
+
+<section class="page">
+  <div class="hf-ticket"><div class="src">TICKET #401</div><div class="msg">"Process OOM-killed at 09:14:02.001, right after the ACK. Is the session gone?"<small>Reported by: on-call</small></div></div>
+<pre class="hf-code">
+   1.  open the latest WAL file(s)
+   2.  for each record in order:  memtable.insert(record.k, record.v) //✎ rebuild RAM from the log
+   3.  open for business
+</pre>
+  <p>Back exactly where we were. The WAL is the <b>redo log of the memtable</b>. Once a memtable is safely flushed to an SSTable, the WAL segment that fed it can be deleted.</p>
+  <pre>   on disk:   WAL  ──► [ … , {seqno=9001, PUT, "user:42:session", "tok_9f3a…"} ]
+   in RAM:    memtable (skiplist):   …
+                                     "user:42:session" → "tok_9f3a…"
+                                     …</pre>
+  <p>Two copies of one fact: one for durability, one for serving.</p>
+
+<!-- ═══════════════ STEP 2 MEMTABLE ═══════════════ -->
+  <div class="hf-here" data-steps="WAL, Memtable, Flush, SSTable, Read path, Bloom, Levels, Compaction, Tombstones, MANIFEST" data-at="2" style="margin-top:28px"></div>
+  <h2>The memtable: why a skiplist</h2>
+  <div class="cards">
+    <div class="card"><div class="hand">C1 · stay sorted</div><p>A flush must emit a sorted SSTable in one streaming pass, with no re-sort.</p></div>
+    <div class="card"><div class="hand">C2 · cheap concurrent insert</div><p>Every write lands here first. Lock contention here is the throughput ceiling.</p></div>
+    <div class="card"><div class="hand">C3 · cheap ordered iteration</div><p>Flush (full scan) and range reads (GET, scan, prefix) walk it in key order.</p></div>
+  </div>
+  <div class="hf-box" data-kind="sharpen" data-title="Audit the candidates">
+    <p>Mark each candidate ✓ or ✗ for C1, C2, C3 before you look at the table on the next page.</p>
+    <p class="hand">hash map ___ ___ ___ · red-black BST ___ ___ ___ · in-RAM B-tree ___ ___ ___ · sorted array ___ ___ ___ · skiplist ___ ___ ___</p>
+  </div>
+</section>
+
+<section class="page">
+  <table>
+    <tr><th>Candidate</th><th>C1 sorted</th><th>C2 concurrent insert</th><th>C3 ordered scan</th><th>Verdict</th></tr>
+    <tr><td>Hash map</td><td>✗</td><td>excellent</td><td>impossible</td><td>fails C1</td></tr>
+    <tr><td>Self-balancing BST (RB)</td><td>✓</td><td>rotations need locks</td><td>good</td><td>C2 bottleneck</td></tr>
+    <tr><td>B-tree (in-RAM)</td><td>✓</td><td>split/merge under writes</td><td>good</td><td>overkill, hot pages</td></tr>
+    <tr><td>Sorted array</td><td>✓</td><td>O(n) insert</td><td>great</td><td>fails C2</td></tr>
+    <tr><td><b>Skiplist</b></td><td><b>✓</b></td><td><b>lock-free CAS variants</b></td><td><b>great</b></td><td><b>wins</b></td></tr>
+  </table>
+  <p>A balanced BST has tighter constants. The skiplist wins because it meets all three constraints <b>without a contention point</b>: no rotations, no whole-page locks, just per-node CAS at each level.</p>
+  <h3>Build one in three moves</h3>
+  <p><b>Move 1.</b> A sorted linked list meets C1 and C3, but searching <code>t:1</code> walks every node: <code>O(n)</code>.</p>
+  <pre>   L0:   HEAD ─► a:1 ─► c:3 ─► k:7 ─► l:8 ─► m:9 ─► t:1 ─► u:42 ─► z:99 ─► NIL</pre>
+  <p><b>Move 2.</b> Add an express lane linking every other node. Ride it until you'd overshoot, then drop.</p>
+  <pre>   L1:   HEAD ─────────► c:3 ─────────► l:8 ─────────► t:1 ─────────► z:99 ─► NIL
+                          │              │              │              │
+   L0:   HEAD ─► a:1 ─► c:3 ─► k:7 ─► l:8 ─► m:9 ─► t:1 ─► u:42 ─► z:99 ─► NIL
+
+   L1:   HEAD ──► c:3 ──► l:8 ──► t:1   ✓                three hops
+                                        ▲
+                                   found at L1</pre>
+  <p><b>Move 3.</b> Keep stacking lanes, each skipping twice as far. With <code>log₂(n)</code> lanes, search is <code>O(log n)</code>.</p>
+  <pre>   L2:   HEAD ───────────────► l:8 ───────────────────► z:99 ─► NIL
+   L1:   HEAD ─────────► c:3 ─────► l:8 ─────► t:1 ─────────► z:99 ─► NIL
+   L0:   HEAD ─► a:1 ─► c:3 ─► k:7 ─► l:8 ─► m:9 ─► t:1 ─► u:42 ─► z:99 ─► NIL</pre>
+  <div class="hf-box" data-kind="watch">
+    <p>Strict "every other node" lanes break on every insert: each insert shifts which nodes belong to which lane, so you'd rebuild the upper levels each write. Back to <code>O(n)</code>.</p>
+  </div>
+</section>
+
+<section class="page">
+  <h3 style="margin-top:0">The randomization trick</h3>
+  <p>Each new node flips coins for its height:</p>
+  <pre>   - With probability ½, the node lives on L1 (one lane above L0).
+   - If yes, flip again — with probability ½ it also reaches L2.
+   - Keep flipping until a coin comes up tails.
+
+   on average:   1/2  of all nodes reach L1
+                 1/4  reach L2
+                 1/8  reach L3
+                 ...</pre>
+  <p>Same shape, same <code>O(log n)</code>, but each node picks its height alone. An insert never disturbs anyone else. <span class="hl">Zero rebalancing.</span></p>
+  <pre>   L3:   HEAD ───────────────────────────────────► u:42 ──────────────► NIL
+   L2:   HEAD ───────────────► k:7 ───────────────► u:42 ──────────────► NIL
+   L1:   HEAD ─► a:1 ─────────► k:7 ─────► m:9 ───► u:42 ─► z:99 ──────► NIL
+   L0:   HEAD ─► a:1 ─► c:3 ─► k:7 ─► l:8 ─► m:9 ─► t:1 ─► u:42 ─► z:99 ─► NIL</pre>
+  <p>Each node is a <b>tower</b> with a <code>next</code> pointer per level it reaches. <code>u:42</code> rolled height 3; <code>c:3</code> came up tails at once.</p>
+  <div class="hf-box" data-kind="bethe" data-title="Be the search">
+    <p>Start top-left. Walk <b>right</b> when the next key is not past the target, <b>down</b> when it is. Trace the search for <code>t:1</code> before reading the answer.</p>
+<pre class="hf-code">
+   start ─► L3 HEAD              compare HEAD.next = u:42.   u:42 > t:1 → drop
+            │
+            ▼ drop
+            L2 HEAD              HEAD.next = k:7.   k:7 &lt; t:1 → walk right
+                  │
+                  ▼ walk
+            L2 k:7               k:7.next = u:42.   u:42 > t:1 → drop
+            │
+            ▼ drop
+            L1 k:7               k:7.next = m:9.   m:9 &lt; t:1 → walk right
+                  │
+                  ▼ walk
+            L1 m:9               m:9.next = u:42.   u:42 > t:1 → drop
+            │
+            ▼ drop
+            L0 m:9               m:9.next = t:1.   t:1 == target → FOUND ✓ //✎ five comparisons
+</pre>
+  </div>
+  <p>For 1 million keys it would still take ~20 steps instead of 500,000.</p>
+</section>
+
+<section class="page">
+  <h3 style="margin-top:0">Inserting <code>user:42:session</code>: search top-down, splice bottom-up</h3>
+  <p>Reuse the search, but remember the last node on each level before you drop. Those are the predecessors.</p>
+  <pre>   predecessors discovered during the search:
+       L3: HEAD     (no L3 node ≤ "user:42:session" except HEAD; u:42 is next)
+       L2: u:42
+       L1: u:42
+       L0: u:42</pre>
+  <div class="hf-box" data-kind="nodumb">
+    <dl>
+      <dt>The L3 line says HEAD, but u:42 sorts before "user:42:session". Which is right?</dt>
+      <dd>The reference note lists HEAD for L3 and explains it as "u:42 is next". Since <code>"u:42" &lt; "user:42:session"</code>, the search walks right to <code>u:42</code> on L3 too, so the L3 predecessor is <code>u:42</code>. It does not change the splice, because the new node only reaches L0 and L1.</dd>
+    </dl>
+  </div>
+  <p>Coins give height 2, so splice into L0 and L1:</p>
+  <pre>   L3:   HEAD ─────────────────────────────────► u:42 ──────────────────────► NIL
+   L2:   HEAD ───────────► k:7 ─────────────────► u:42 ──────────────────────► NIL
+   L1:   HEAD ─► a:1 ─────► k:7 ─────► m:9 ─────► u:42 ─► user:42 ─► z:99 ───► NIL
+   L0:   HEAD ─► a:1 ► c:3 ► k:7 ► l:8 ► m:9 ► t:1 ► u:42 ─► user:42 ─► z:99 ─► NIL
+                                                              ▲
+                                                       two pointer swings
+                                                       (one per touched level)</pre>
+  <div class="hf-say" data-who="you" data-name="YOU">A writer touching <code>a:1</code> and a writer touching <code>z:99</code> CAS disjoint pointer slots. That's C2.</div>
+  <h3>Why it matters at flush time</h3>
+  <p>When the memtable hits its threshold (typically 64 MB in RocksDB), the flusher walks <b>level 0, left to right</b>, and streams into an SSTable:</p>
+  <pre>   level 0:   HEAD ──► a:1 ──► c:3 ──► k:7 ──► l:8 ──► m:9 ──► t:1 ──► u:42 ──► user:42 ──► z:99 ──► NIL
+                                              │
+                                              │ one in-order pass, O(n)
+                                              ▼
+                                    SSTable on disk (sorted)</pre>
+  <p>The sort is already paid for: no quicksort, no external merge, no scratch space.</p>
+  <div class="row">
+    <div class="sticky tl"><b>RocksDB</b>Arena-allocated, lock-free <code>InlineSkipList</code>. Keys live in a bump-allocated buffer, so a flush throws away the whole arena at once instead of <code>free()</code>-ing every node.</div>
+    <div class="sticky blue tr"><b>LevelDB</b>A simpler single-writer skiplist: inserts serialized, reads lock-free.</div>
+    <div class="sticky green tl2"><b>Cassandra</b>On-heap memtable wraps Java's <code>ConcurrentSkipListMap</code>.</div>
+  </div>
+</section>
+
+<!-- ═══════════════ STEP 3 FLUSH ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="WAL, Memtable, Flush, SSTable, Read path, Bloom, Levels, Compaction, Tombstones, MANIFEST" data-at="3"></div>
+  <h2>The memtable fills up: seal, flush, fresh start</h2>
+  <p>Twenty minutes later the memtable has crept to its limit (RocksDB default 64 MB; Cassandra tunes it by heap size).</p>
+  <pre>                 BEFORE                                   AFTER
+   ┌─────────────────────────┐              ┌─────────────────────────┐
+   │  active memtable (full) │              │  active memtable (NEW,  │
+   │     ~64 MB, mutable     │   ──seal──►  │     empty, mutable)     │
+   └─────────────────────────┘              └─────────────────────────┘
+                                            ┌─────────────────────────┐
+                                            │ immutable memtable      │
+                                            │   = old active, frozen  │
+                                            └─────────────────────────┘</pre>
+  <p>Two pointer swaps under a brief lock. The full memtable is <b>sealed</b>; a fresh one takes its place, and the WAL rolls to a new segment.</p>
+  <div class="hf-say think" data-who="you" data-name="YOU, BEFORE THIS PAGE">Why not one memtable? Just flush it and keep going.</div>
+  <p>Then every incoming <code>PUT</code> waits for the flush, possibly hundreds of milliseconds while 64 MB streams to disk. The two-memtable trick exists so <b>writers never block on flush</b>.</p>
+  <pre>   GET k :
+       1. check active memtable     (newest writes)
+       2. check immutable memtable  (sealed, still in RAM)
+       3. fall through to disk      (next section)
+       first hit wins</pre>
+  <div class="hf-box" data-kind="magnets" data-title="Code Magnets: the flush">
+    <p>The note calls it "the flush, in three steps" and then lists four. Put the four back in order.</p>
+    <div class="hf-magnets">
+      <span>fsync the SSTable, then atomically update MANIFEST</span>
+      <span>discard the immutable memtable AND its WAL segment</span>
+      <span>iterate sealed memtable, level 0, left to right</span>
+      <span>stream every (k, v) into a new SSTable file in L0</span>
+    </div>
+  </div>
+  <p>Streaming is the moment our key <b>first touches disk as data</b>: one sequential write of maybe 64 MB. Discarding the WAL segment is the elegant part: once the SSTable is durable, the WAL copy is redundant. That is why an LSM can log every write and still run forever on a finite disk.</p>
+</section>
+
+<section class="page">
+  <pre>        active memtable        immutable memtable           disk
+   ──────────────────────────────────────────────────────────────────▶  t
+   …writes accumulating…│
+                        │ SEAL  (~µs)
+                        │─────► immutable ────┐
+                        │                     │  flush starts
+   new active accepting │                     │  (background)
+   writes here ────────►│                     │■■■■■■■■■■■■
+                        │                     │      │ writing SSTable
+                        │                     │      │ to L0  (sequential)
+                        │                     │      │
+                        │                     │      ▼
+                        │                     │  SSTable durable + MANIFEST swap
+                        │                     │      │
+                        │           ◄─────────┘      │ discard immutable
+                        │           ◄────────────────┘ discard WAL segment</pre>
+  <div class="hf-ticket"><div class="src">TICKET #418</div><div class="msg">"PUT p99 jumped from 2 ms to 900 ms. Log is full of <code>db.write_stall</code>."<small>Reported by: on-call · Ingest doubled at 09:00</small></div></div>
+  <pre>   active  →  immutable #3  →  immutable #2  →  immutable #1  →  flushing…
+                                      (memory pressure building)</pre>
+  <p>Writes arrive faster than the flusher drains. RocksDB's <code>max_write_buffer_number</code> caps how many memtables stack up. At the cap, the engine <b>throttles or stalls foreground writes</b>: it adds latency to <code>PUT</code>s so the flusher can catch up, rather than run out of RAM.</p>
+  <div class="hf-box" data-kind="watch">
+    <p>Watching <code>db.write_stall</code> is one of the first signs that compaction is lagging.</p>
+  </div>
+  <pre>   in RAM:    active memtable      (new session writes from other users)
+              immutable memtable   (empty — just flushed)
+
+   on disk:   L0  ──► [ SST_001 ]
+                          │
+                          └── contains  "user:42:session" → "tok_9f3a…"
+                              plus every other key from the sealed memtable,
+                              all sorted.</pre>
+</section>
+
+<!-- ═══════════════ STEP 4 SSTABLE ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="WAL, Memtable, Flush, SSTable, Read path, Bloom, Levels, Compaction, Tombstones, MANIFEST" data-at="4"></div>
+  <h2>Inside an SSTable</h2>
+  <p><b>Sorted String Table</b>: <i>sorted</i> (keys ascend) and <i>table</i> (one self-contained file). Popularised by Google's Bigtable paper; now the on-disk shape of every production LSM.</p>
+  <pre>   ┌─────────────────────────────────────────────────────────┐  offset 0
+   │  Data block 1     "a:1"  "c:3"  "k:7"   …               │   ~4–64 KB,
+   │  ─────────────────────────────────────                  │   compressed
+   │  Data block 2     "l:8"  "m:9"  "t:1"   …               │   (snappy/zstd/lz4)
+   │  ─────────────────────────────────────                  │
+   │  Data block 3     "u:42" "user:42:session" "z:99" …     │  ◀── our key
+   │  ─────────────────────────────────────                  │      lives here
+   │  …                                                      │
+   │  Data block N                                           │
+   ├─────────────────────────────────────────────────────────┤
+   │  Filter block    bloom filter for every key in file     │   §9
+   ├─────────────────────────────────────────────────────────┤
+   │  Index block     (first_key_of_block_i → offset_i)      │   sparse:
+   │                  one entry per data block, not per key  │   1 per block
+   ├─────────────────────────────────────────────────────────┤
+   │  Metadata        compression codec, key count,          │
+   │                  min/max key, creation time, …          │
+   ├─────────────────────────────────────────────────────────┤
+   │  Footer          fixed-size, magic number,              │   end of file
+   │                  pointers to index + filter blocks      │
+   └─────────────────────────────────────────────────────────┘  EOF</pre>
+  <div class="flips">
+    <details class="flip"><summary>Where do you start reading?</summary><div><b>From the back.</b> The footer sits at a fixed offset from EOF and says where everything else is. One small read bootstraps the file.</div></details>
+    <details class="flip"><summary>How big is the index?</summary><div><b>Sparse:</b> the first key of each data block, not every key. Kilobytes for millions of keys with 4 KB blocks, cached in RAM for the file's life.</div></details>
+    <details class="flip"><summary>What is the unit of I/O?</summary><div><b>A block</b> (typically 4–64 KB), even for one key. One sequential access, and neighbors help range scans.</div></details>
+  </div>
+<pre class="hf-code">
+   step 1   already in RAM:  footer + index block + filter block
+                              (loaded once, cached forever)
+
+   step 2   filter.probe("user:42:session")
+             ├─ "definitely not here" → return MISS, done       (§9)
+             └─ "possibly here"       → continue
+
+   step 3   binary-search the index
+             └─ find: "u:42" starts block 3, "z:99" starts block 4
+                so the key, if present, is in block 3.
+
+   step 4   read block 3 from disk (one sequential ~16 KB read) //✎ the only disk read
+             linear-scan block 3 for the key.
+             return value (or MISS if not found).
+</pre>
+  <p>Steady state: <b>one disk read per point lookup</b>, regardless of file size, and often that block is in the OS page cache.</p>
+</section>
+
+<section class="page">
+  <h3 style="margin-top:0">Immutability is a feature</h3>
+  <div class="row">
+    <div class="sticky tl"><b>No locking on reads</b>Readers stream through any block at any offset without coordinating.</div>
+    <div class="sticky blue tr"><b>Cheap caching</b>A block at offset X today is the same block at offset X tomorrow.</div>
+    <div class="sticky green tl2"><b>Safe concurrent compaction</b>A background thread reads the file while merging it; no torn-write risk.</div>
+    <div class="sticky tr2"><b>Trivial replication</b>Copy the file once; done forever.</div>
+  </div>
+  <p>The bill: an update cannot change this file. It must live in a <i>newer</i> SSTable that shadows this one, and compaction pays later.</p>
+  <pre>   L0/SST_001.sst
+       │
+       └─ block 3 contains:  …  "u:42" → …  "user:42:session" → "tok_9f3a…"  …
+   index block         (in RAM):    "a:1" → blk1, "l:8" → blk2, "u:42" → blk3, …
+   filter block        (in RAM):    bloom over every key in SST_001
+   footer              (cached):    points to the above</pre>
+
+<!-- ═══════════════ STEP 5 READ PATH ═══════════════ -->
+  <div class="hf-here" data-steps="WAL, Memtable, Flush, SSTable, Read path, Bloom, Levels, Compaction, Tombstones, MANIFEST" data-at="5" style="margin-top:28px"></div>
+  <h2>The read path: a GET fires</h2>
+  <p>09:34:11 UTC. The user reloads the dashboard:</p>
+  <pre>val := db.Get("user:42:session")</pre>
+  <p>A write always lands in one place. A read could be in <i>any</i> tier, so the engine searches in age order, <b>newest first, first hit wins</b>.</p>
+</section>
+
+<section class="page">
+  <pre>   GET("user:42:session")
+
+   ┌─────────────────────────────────────────────────────────────┐
+   │  1.  Active memtable           skiplist lookup, O(log n)    │  RAM
+   │      hit? → return value                                    │
+   ├─────────────────────────────────────────────────────────────┤
+   │  2.  Immutable memtable(s)     skiplist lookup              │  RAM
+   │      hit? → return value                                    │
+   ├─────────────────────────────────────────────────────────────┤
+   │  3.  L0 SSTables               check EVERY file in L0       │  disk
+   │      (overlapping ranges)      newest-first by file_id      │
+   │      hit? → return value                                    │
+   ├─────────────────────────────────────────────────────────────┤
+   │  4.  L1 SSTables               at most ONE file can contain │  disk
+   │      (non-overlapping)         our key (binary search on    │
+   │      hit? → return value       per-level key ranges)        │
+   ├─────────────────────────────────────────────────────────────┤
+   │  5.  L2, L3, … Ln              same: one file per level     │  disk
+   │      hit? → return value                                    │
+   ├─────────────────────────────────────────────────────────────┤
+   │  miss → return NOT_FOUND                                    │
+   └─────────────────────────────────────────────────────────────┘</pre>
+  <p>Below L0, each level's files never overlap, so at most one file per level can hold the key, and the per-level key ranges in memory make finding it a binary search.</p>
+  <div class="hf-box" data-kind="sharpen" data-title="Count the places">
+    <p>A steady-state RocksDB config: 1 active memtable, 0–1 immutable, up to 4 L0 SSTables, then one SSTable each in L1 to L6. How many SSTables might claim "the key could be in me"? <span class="hand">≈ ________</span></p>
+  </div>
+  <p>That count is <b>read amplification</b>, and it grows with the database. If every one cost a real block read, a single <code>GET</code> would do ~10 random I/Os, right back over the cliff.</p>
+  <pre>   1.  active memtable        ──  no, never written here again
+   2.  immutable memtable     ──  empty / absent
+   3.  L0/SST_001.sst         ──  YES — written by the flush in §6
+       L0/SST_002.sst              (newer, doesn't contain our key)
+       …
+   4–6  L1, L2, L3 …          ──  no (not compacted yet)</pre>
+  <p>Our key is in L0/SST_001. To know that without opening every file, we need a cheap way to <b>rule files out</b>.</p>
+</section>
+
+<!-- ═══════════════ STEP 6 BLOOM ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="WAL, Memtable, Flush, SSTable, Read path, Bloom, Levels, Compaction, Tombstones, MANIFEST" data-at="6"></div>
+  <h2>Bloom filters: skipping SSTables in nanoseconds</h2>
+  <div class="hf-say" data-who="kernel" data-name="THE BLOOM FILTER">I don't answer "is it here?" I answer "is it <b>definitely not</b> here?" If I say yes, skip the file. If I say maybe, go look. I can waste a read; I never lie the other way.</div>
+  <p>A bit array of <code>m</code> bits and <code>k</code> hash functions. Insert: hash <code>k</code> ways, set those bits. Probe: hash <code>k</code> ways, check that <b>all</b> are 1.</p>
+  <svg class="fig" viewBox="0 0 900 220" role="img" aria-label="A 16-bit bloom filter. Inserting user:42:session with three hashes sets bits 2, 7 and 13. Probing cart:99 hits bit 5, which is 0, so cart:99 was definitely never inserted.">
+    <g class="rough" stroke-width="2">
+      <g fill="#fff" stroke="#1d1d1f">
+        <rect x="60" y="90" width="48" height="44"/><rect x="108" y="90" width="48" height="44"/><rect x="156" y="90" width="48" height="44" fill="#fff3a3"/><rect x="204" y="90" width="48" height="44"/>
+        <rect x="252" y="90" width="48" height="44"/><rect x="300" y="90" width="48" height="44" fill="#fff2f0" stroke="#c62828"/><rect x="348" y="90" width="48" height="44"/><rect x="396" y="90" width="48" height="44" fill="#fff3a3"/>
+        <rect x="444" y="90" width="48" height="44"/><rect x="492" y="90" width="48" height="44"/><rect x="540" y="90" width="48" height="44"/><rect x="588" y="90" width="48" height="44"/>
+        <rect x="636" y="90" width="48" height="44"/><rect x="684" y="90" width="48" height="44" fill="#fff3a3"/><rect x="732" y="90" width="48" height="44"/><rect x="780" y="90" width="48" height="44"/>
+      </g>
+      <g stroke="#2350b8" fill="none"><path d="M180 50 V 86" marker-end="url(#hf-ab)"/><path d="M420 50 V 86" marker-end="url(#hf-ab)"/><path d="M708 50 V 86" marker-end="url(#hf-ab)"/></g>
+      <path d="M324 178 V 138" stroke="#c62828" marker-end="url(#hf-ar)"/>
+    </g>
+    <g font-size="20" text-anchor="middle">
+      <text x="84" y="119">0</text><text x="132" y="119">0</text><text x="180" y="119">1</text><text x="228" y="119">0</text><text x="276" y="119">0</text><text x="324" y="119">0</text><text x="372" y="119">0</text><text x="420" y="119">1</text>
+      <text x="468" y="119">0</text><text x="516" y="119">0</text><text x="564" y="119">0</text><text x="612" y="119">0</text><text x="660" y="119">0</text><text x="708" y="119">1</text><text x="756" y="119">0</text><text x="804" y="119">0</text>
+    </g>
+    <g font-size="14" text-anchor="middle" fill="#5a5650"><text x="84" y="150">0</text><text x="180" y="150">2</text><text x="420" y="150">7</text><text x="708" y="150">13</text><text x="804" y="150">15</text></g>
+    <text x="450" y="34" font-size="19" text-anchor="middle" fill="#2350b8">insert "user:42:session": h1 = 2, h2 = 7, h3 = 13</text>
+    <text x="340" y="200" font-size="19" fill="#c62828">probe "cart:99": h2 = 5 → bit 5 is 0 → definitely not here</text>
+  </svg>
+  <pre>   Insert "user:42:session"  with  k = 3 hash functions, m = 16 bits
+
+      h1("user:42:session") = 2
+      h2("user:42:session") = 7
+      h3("user:42:session") = 13</pre>
+  <p>Probe <code>"cart:99"</code>: if <code>h2("cart:99") = 5</code> and bit 5 is 0, the key was never inserted. Nanoseconds, no disk.</p>
+  <p>Every SSTable carries a bloom over <b>all its keys</b>, built at flush time, stored in the filter block. Typically <b>~10 bits per key → ~1% false positives</b>. A 64 MB SSTable with a million keys spends ~1.25 MB on its filter, small enough to pin all live filters in RAM.</p>
+  <table>
+    <tr><th>Bits per key</th><th>False-positive rate</th><th>Memory per 1M keys</th></tr>
+    <tr><td>6</td><td>~6%</td><td>~750 KB</td></tr>
+    <tr><td>10</td><td>~1%</td><td>~1.25 MB ◀ default</td></tr>
+    <tr><td>16</td><td>~0.05%</td><td>~2 MB</td></tr>
+    <tr><td>20</td><td>~0.005%</td><td>~2.5 MB</td></tr>
+  </table>
+</section>
+
+<section class="page">
+  <h3 style="margin-top:0">What it does to the read path</h3>
+  <pre>   GET("cart:99")        ← a key that DOES NOT exist anywhere
+
+   without bloom filters                 with bloom filters
+   ─────────────────────                 ──────────────────────────────
+   active memtable    miss               active memtable      miss
+   L0 SST_004         disk read, miss    L0 SST_004  bloom →  "no"
+   L0 SST_003         disk read, miss    L0 SST_003  bloom →  "no"
+   L0 SST_002         disk read, miss    L0 SST_002  bloom →  "no"
+   L0 SST_001         disk read, miss    L0 SST_001  bloom →  "no"
+   L1 SST             disk read, miss    L1 SST      bloom →  "no"
+   L2 SST             disk read, miss    L2 SST      bloom →  "no"
+   …                  …                  …                    …
+   L6 SST             disk read, miss    L6 SST      bloom →  "no"
+   ─────────────────────                 ──────────────────────────────
+   ≈ 10 disk reads                       0 disk reads, ~10 ns of hashing</pre>
+  <div class="row">
+    <div class="sticky tl"><b>Missing keys</b>~10 disk I/Os → ~0. The difference between 1,000 negative lookups/s and a million.</div>
+    <div class="sticky blue tr"><b>Present keys</b>Every other level says "no", so a hit costs <b>one bloom hit + one disk read</b>, however deep the data.</div>
+  </div>
+  <div class="hf-box" data-kind="watch" data-title="Watch it! Two limits">
+    <p><b>1. Point lookups only.</b> A range scan (<code>SCAN("user:42:*")</code>) must walk every file whose range overlaps. Prefix bloom filters help some workloads; the rule stands.</p>
+    <p><b>2. They cost RAM.</b> At 10 bits/key, a 1 TB database with 1 KB average keys holds 10⁹ keys → ~1.25 GB of filter. A quiet reason LSMs feel "RAM-hungry".</p>
+  </div>
+  <p>Our <code>GET</code> finds the key in L0/SST_001 after one positive bloom probe and one block read, well under a millisecond.</p>
+
+<!-- ═══════════════ STEP 7 LEVELS ═══════════════ -->
+  <div class="hf-here" data-steps="WAL, Memtable, Flush, SSTable, Read path, Bloom, Levels, Compaction, Tombstones, MANIFEST" data-at="7" style="margin-top:28px"></div>
+  <h2>Levels and the L0 overlap problem</h2>
+  <p>Real workloads make dozens of SSTables a minute. A flat directory would be a haystack. The fix is a <b>leveled pyramid</b>.</p>
+</section>
+
+<section class="page">
+  <pre>                 ┌──────────────┐
+   L0    new ──▶ │ SST SST SST  │   may overlap in key range
+                 │ SST SST      │   small (~64 MB each, ~4 files)
+                 └──────────────┘
+                        │ compaction
+                        ▼
+                 ┌────────────────────────────┐
+   L1            │ SST | SST | SST | SST      │   ~256 MB total
+                 └────────────────────────────┘   NON-overlapping
+                        │
+                        ▼
+                 ┌────────────────────────────────────────────┐
+   L2            │ SST|SST|SST|SST|SST|SST|SST|SST|SST|SST    │   ~2.5 GB total
+                 └────────────────────────────────────────────┘   NON-overlapping
+                        │
+                        ▼
+
+   L3            ~25 GB,  ~80 files, non-overlapping
+   L4            ~250 GB, ~800 files
+   L5            ~2.5 TB
+   L6            ~25 TB     ← bottom level, oldest data</pre>
+  <div class="row">
+    <div class="sticky tl"><b>Rule 1 · ~10× per level</b>The <code>level multiplier T</code> (RocksDB default 10). Even at 25 TB, 7 levels.</div>
+    <div class="sticky blue tr"><b>Rule 2 · no overlap below L0</b>L1's files tile the keyspace: <code>[a, e]</code>, <code>[e, k]</code>, <code>[k, q]</code>… No key appears in two files at one level. This rule makes "one file per level" possible.</div>
+  </div>
+  <h3>Why L0 breaks the rule</h3>
+  <pre>   memtable_1 flushed at t=0    →   L0/SST_001  keys: { a:1, k:7, u:42, user:42:session, z:99 }
+   memtable_2 flushed at t=60s  →   L0/SST_002  keys: { b:2, k:7,  user:42:session, w:5 }
+   memtable_3 flushed at t=120s →   L0/SST_003  keys: { c:3, p:1, user:42:session, y:8 }</pre>
+  <div class="hf-box" data-kind="sharpen">
+    <p>In which L0 files does <code>k:7</code> appear? <span class="hand">______</span> And <code>user:42:session</code>? <span class="hand">______</span> So how many L0 files must a read of either key check? <span class="hand">______</span></p>
+  </div>
+  <p>L0 files come straight from memtable flushes, and consecutive memtables overlap. We accept the mess because <b>flushes must be cheap, with no extra work</b>. If a flush had to merge with existing files, it would block the memtable handoff and write-stall the database. L0 absorbs the chaos; compaction pushes it down into tidy tiles.</p>
+</section>
+
+<!-- ═══════════════ STEP 8 COMPACTION ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="WAL, Memtable, Flush, SSTable, Read path, Bloom, Levels, Compaction, Tombstones, MANIFEST" data-at="8"></div>
+  <h2>Compaction: paying back the debt</h2>
+  <p>Appending to the WAL, dumping the memtable, leaving old versions lying around: all on credit. <b>Compaction is where the bill comes due.</b></p>
+  <pre>   pick a set of SSTables that have grown to a threshold
+        ↓
+   merge-sort them by key, keep only the newest version of each key,
+   drop tombstones whose target is below them
+        ↓
+   write the result as a new set of SSTables in the next level down
+        ↓
+   atomically update MANIFEST to swap old files out, new files in
+        ↓
+   delete the old files</pre>
+  <p>A streaming external merge-sort, running 24/7, on every server in the fleet.</p>
+  <div class="cards">
+    <div class="card"><div class="hand">A · Size-tiered (Cassandra default)</div>
+<pre>   L0:  [16M] [16M] [16M] [16M]   ── 4 files of similar size accumulate
+                  │
+                  │  merge all of them
+                  ▼
+   L1:  [64M]                      ── one bigger file
+        … wait for 3 more like it …
+   L1:  [64M] [64M] [64M] [64M]
+                  │
+                  ▼
+   L2:  [256M]</pre>
+      <p>Wait for <code>T</code> similar-size SSTables, merge them all into one at the next level.</p>
+      <p>✔ Few rewrites per byte: low <b>write amp</b>.<br><span style="color:var(--red)">✘ Stale copies linger in several files: higher <b>space</b> and <b>read amp</b>.</span></p></div>
+    <div class="card"><div class="hand">B · Leveled (LevelDB / RocksDB default)</div>
+<pre>   L1:    [a–e] [e–k] [k–q] [q–z]      ── overflowing
+            │
+            │  pick [e–k], find overlapping files in L2
+            ▼
+   L2:    [a–c] [c–e] [e–h] [h–k] [k–m] [m–p] [p–s] [s–v] [v–z]
+                            ▲     ▲
+                            └──┬──┘  these overlap with [e–k]
+                               │
+                               ▼  merge [e–k] from L1 with [e–h] + [h–k] from L2
+                               ▼
+   L2':   [a–c] [c–e] [e–g] [g–j] [j–k] [k–m] [m–p] [p–s] [s–v] [v–z]
+                       ↑    ↑    ↑
+                       new partitioning of the merged range</pre>
+      <p>When <code>L_i</code> exceeds its budget, merge one of its files with every overlapping file in <code>L_{i+1}</code>.</p>
+      <p>✔ One live copy per key per level: tight <b>space</b>, low <b>read amp</b>.<br><span style="color:var(--red)">✘ Each byte rewritten ~once per level: with ~7 levels and multiplier 10, <b>write amp ~10×</b>.</span></p></div>
+  </div>
+</section>
+
+<section class="page">
+  <h3 style="margin-top:0">The RUM trade-off</h3>
+  <p>Read, Update, Memory: optimize two, the third pays.</p>
+  <table>
+    <tr><th>Axis</th><th>What it counts</th></tr>
+    <tr><td><b>Read amplification</b></td><td># SSTables consulted per <code>GET</code> (or per range scan)</td></tr>
+    <tr><td><b>Write amplification</b></td><td>bytes physically written / bytes user wrote</td></tr>
+    <tr><td><b>Space amplification</b></td><td>bytes on disk / bytes of live data</td></tr>
+  </table>
+  <div class="hf-box" data-kind="sharpen" data-title="Who wins?">
+    <p>Fill each cell with "size-tiered" or "leveled".</p>
+    <div class="match">
+      <div>Lower write amplification</div><i>• • •</i><div class="hand">______</div>
+      <div>Lower read amplification</div><i>• • •</i><div class="hand">______</div>
+      <div>Lower space amplification</div><i>• • •</i><div class="hand">______</div>
+      <div>Smoother compaction CPU/IO</div><i>• • •</i><div class="hand">______</div>
+    </div>
+  </div>
+  <div class="row">
+    <div class="sticky tl"><b>Write-heavy ingest, read rarely</b>(time series, logs) → size-tiered.</div>
+    <div class="sticky blue tr"><b>Point lookups, low-latency reads</b>(KV cache, OLTP-ish) → leveled.</div>
+    <div class="sticky green tl2"><b>Mixed, with tail latency limits</b>Hybrid. RocksDB can run L0→L1 leveled and the bottom tiered, or the reverse. <b>Universal compaction</b> is a tiered-leaning hybrid with a configurable space-amp cap.</div>
+  </div>
+  <h3>What our key sees</h3>
+  <pre>   inputs:   L0/SST_001        ◀── contains our "user:42:session" → "tok_9f3a…"
+             L0/SST_004
+             L1/SST_017        (overlap)
+             L1/SST_018        (overlap)
+
+   merge sort by key, take newest version of each:
+             …
+             "user:42:session" → "tok_9f3a…"   ◀── still the only version, survives
+             …
+
+   outputs:  L1/SST_201
+             L1/SST_202
+             L1/SST_203        ◀── our key now lives here, in L1
+
+   then:     MANIFEST swaps old files out, new files in (§13)
+             delete L0/SST_001, L0/SST_004, L1/SST_017, L1/SST_018</pre>
+  <p>~256 MB of sequential I/O on a background thread; no user request slowed. Cheap foreground, expensive background, and you pick the background strategy.</p>
+  <div class="hf-box" data-kind="watch" data-title="Watch it! The note disagrees with itself">
+    <p>This output puts the key in <code>L1/SST_203</code>, but the next section says the old value sits in <code>L1/SST_202</code>, and the full-journey trace also says <code>SST_202</code>. Either file name works for the story; the note should pick one.</p>
+  </div>
+</section>
+
+<!-- ═══════════════ STEP 9 TOMBSTONES ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="WAL, Memtable, Flush, SSTable, Read path, Bloom, Levels, Compaction, Tombstones, MANIFEST" data-at="9"></div>
+  <h2>Overwrites, versions, deletes, tombstones</h2>
+  <p>LSM's answer to change and disappearance is the same: don't modify anything, <b>write something newer</b>.</p>
+  <p>09:44:02 UTC. The session refreshes:</p>
+  <pre>db.Put("user:42:session", "tok_b8c2…  exp=10:14:02Z")</pre>
+  <pre>   memtable :   "user:42:session" → "tok_b8c2…"    seqno = 12,481  (newer)
+   L1 SST   :   "user:42:session" → "tok_9f3a…"    seqno =  9,001  (older)</pre>
+  <div class="row">
+    <div class="sticky tl"><b>Sequence numbers</b>Every write gets a monotonic 64-bit <code>seqno</code> at commit. Records are stored as <code>(key, seqno, value)</code>, not <code>(key, value)</code>.</div>
+    <div class="sticky blue tr"><b>Newest-first reads</b>The waterfall already searches by age. Inside an SSTable, versions sort by <code>(key ASC, seqno DESC)</code>, so the newest is first.</div>
+  </div>
+  <p>The <code>GET</code> finds seqno 12,481 in the memtable and never looks at L1. The old version is <b>shadowed</b>: on disk, invisible.</p>
+  <h3>Snapshots fall out for free</h3>
+  <pre>   snapshot_at_seqno = 10,000
+
+   GET("user:42:session") under snapshot
+        → return the newest version with seqno ≤ 10,000
+        → that's the seqno 9,001 record:  "tok_9f3a…"</pre>
+  <p>A snapshot is one remembered integer: "ignore anything newer than me." No copy-on-write, no extra file. MVCC and point-in-time reads in RocksDB, Cassandra, CockroachDB, and TiKV all use it.</p>
+  <h3>Delete: the token expires</h3>
+  <p>10:14:02 UTC. A sweeper runs <code>db.Delete("user:42:session")</code>. The file is immutable, so we write a <b>tombstone</b>:</p>
+  <pre>   memtable :   "user:42:session" → TOMBSTONE      seqno = 14,902  (newest)
+   L1 SST   :   "user:42:session" → "tok_b8c2…"    seqno = 12,481  (overwrite)
+   L1 SST   :   "user:42:session" → "tok_9f3a…"    seqno =  9,001  (original)
+
+   wire format of a tombstone record:
+        { key, seqno, type=DELETE }      ← no value, just metadata</pre>
+  <p>A <code>GET</code> hits the tombstone first and returns <code>NOT_FOUND</code>. To the user the key is gone; three records still live on disk.</p>
+</section>
+
+<section class="page">
+  <div class="hf-box" data-kind="nodumb">
+    <dl>
+      <dt>How do I delete "user:42:*" or all telemetry older than 30 days without millions of tombstones?</dt>
+      <dd>A <b>range tombstone</b> (RocksDB and friends): one record saying "every key in <code>[start, end)</code> is deleted as of seqno N". Stored apart from data blocks and consulted on every read of that range. Cheap to write and read; expensive only when the data is finally compacted away.</dd>
+      <dt>When does the space actually come back?</dt>
+      <dd>Only when a compaction sees the tombstone <i>and</i> every older version it shadows, and no older snapshot can still need them. The tombstone itself survives until compaction reaches the <b>bottom level</b>, because an older copy might still sit in a level not in this compaction.</dd>
+    </dl>
+  </div>
+  <pre>   compaction sees:
+       "user:42:session" → TOMBSTONE        seqno 14,902
+       "user:42:session" → "tok_b8c2…"      seqno 12,481
+       "user:42:session" → "tok_9f3a…"      seqno  9,001
+
+   the compactor emits:
+       "user:42:session" → TOMBSTONE        seqno 14,902     (only — older versions dropped)</pre>
+  <div class="hf-ticket"><div class="src">TICKET #433</div><div class="msg">"We deleted 1 TB of old events yesterday. Disk usage hasn't moved. And the job queue scan is now 40× slower."<small>Reported by: storage SRE · Queue is built on the KV store</small></div></div>
+  <div class="row">
+    <div class="sticky tl"><b>Deletes are not immediate</b>A TB of deletes can take hours or days of compaction to return space. That is why <code>compaction_pri</code> and manual compaction APIs exist.</div>
+    <div class="sticky blue tr"><b>Tombstone scans are slow</b>A range scan pays for every tombstone it walks past. Deletes followed by scans (queues on KV) degrade badly: the "phantom queue" problem. Fix: a major compaction, or a key design that drops the whole range.</div>
+  </div>
+
+<!-- ═══════════════ STEP 10 MANIFEST ═══════════════ -->
+  <div class="hf-here" data-steps="WAL, Memtable, Flush, SSTable, Read path, Bloom, Levels, Compaction, Tombstones, MANIFEST" data-at="10" style="margin-top:28px"></div>
+  <div class="hf-ticket"><div class="src">TICKET #447</div><div class="msg">"After the crash there are 600 .sst files in /db. Which ones are real?"<small>Reported by: you, at the console</small></div></div>
+  <h2>The MANIFEST: who's alive, who's gone</h2>
+  <p>Not "ask the filesystem": half-finished compactions leave orphans. Not "scan every file": that is the slow boot you are avoiding. A dedicated log of every structural change: the <b>MANIFEST</b>.</p>
+</section>
+
+<section class="page">
+  <pre>   /db/
+   ├── 000123.log              ← active WAL
+   ├── 000118.sst   L0
+   ├── 000119.sst   L0
+   ├── 000111.sst   L1
+   ├── 000112.sst   L1
+   ├── 000098.sst   L2
+   ├── …
+   ├── MANIFEST-000045         ← the source of truth
+   └── CURRENT                 ← a tiny file: contains "MANIFEST-000045\n"</pre>
+  <p><code>CURRENT</code> holds one filename. <code>MANIFEST-000045</code> logs every structural change (flushes, compactions, level multiplier changes) as a <b>VersionEdit</b>:</p>
+<pre class="hf-code">
+   VersionEdit {
+       new_files:     [ (level=1, file=120, range="m..p", smallest_seqno=…, largest_seqno=…), … ]
+       deleted_files: [ (level=0, file=98),  (level=1, file=99), … ]
+       log_number:    123        ← the WAL segment that supersedes prior WALs //✎ older WALs are dead
+       next_file:     124
+       last_sequence: 15001
+   }
+</pre>
+  <p>Startup reads <code>CURRENT</code>, opens the named MANIFEST, and <b>replays</b> every VersionEdit into a <code>Version</code>: the live SSTables per level, with key ranges and sequence numbers. That <code>Version</code> is what the read path consults.</p>
+  <div class="cards">
+    <div class="card"><div class="hand">atomic change</div><p>A compaction that swaps three inputs for two outputs is one VersionEdit: one append + one fsync. Readers see the old set or the new one, never a torn middle.</p></div>
+    <div class="card"><div class="hand">one mutable pointer</div><p>Rolling MANIFEST-45 to MANIFEST-46 is one atomic rename of <code>CURRENT</code>. Filesystems guarantee rename atomicity.</p></div>
+    <div class="card"><div class="hand">bounded recovery</div><p>Replay one MANIFEST (megabytes) and one WAL segment (tens of MB), not the whole tree. A 25 TB database boots in seconds.</p></div>
+  </div>
+  <div class="hf-box" data-kind="magnets" data-title="Code Magnets: crash recovery">
+    <p>Put the startup steps in order.</p>
+    <div class="hf-magnets">
+      <span>open every live SSTable in V: cache footer + index + filter</span>
+      <span>open for business: accept reads and writes</span>
+      <span>read CURRENT, open MANIFEST-XXX, replay VersionEdits → Version V</span>
+      <span>replay each unflushed WAL segment in V into a fresh memtable</span>
+    </div>
+  </div>
+  <p>Hundreds of SSTables could be in any state (half-compacted leftovers, obsolete files, fresh flushes) and it doesn't matter. The MANIFEST is the truth; everything else is data.</p>
+</section>
+
+<!-- ═══════════════ UNDER THE HOOD ═══════════════ -->
+<section class="page">
+  <h2>Under the hood: the key's whole life</h2>
+  <pre>   t = 0       PUT(k, v1)
+                 → WAL.append; fsync                              §4
+                 → memtable.insert(k, v1)        seqno=9001       §5
+                 → ACK to client
+
+   t = 20m     memtable hits 64 MB
+                 → seal, swap, fresh active memtable               §6
+                 → background flush
+                 → L0/SST_001 written sequentially                 §6, §7
+                 → WAL segment discarded
+
+   t = 20m     GET(k)
+                 → memtable miss
+                 → bloom probes across L0 files                    §9
+                 → SST_001 bloom hits
+                 → block read, value returned                      §7, §8
+
+   t = 40m     compaction L0+L1 → L1
+                 → SST_001 merged into L1/SST_202                  §11
+
+   t = 30m     PUT(k, v2)     [overwrite — session refresh]
+                 → memtable.insert(k, v2)        seqno=12,481      §12
+                 → v1 in L1 now shadowed but still on disk
+
+   t = 1h      DELETE(k)
+                 → memtable.insert(k, TOMBSTONE) seqno=14,902      §12
+                 → reads now return NOT_FOUND
+
+   t = 1h 30m  more flushes, more compactions
+                 → tombstone meets v2 and v1 in a compaction       §12
+                 → compactor emits: tombstone only
+
+   t = ~6h     compaction reaches the bottom level
+                 → no older shadow can exist
+                 → tombstone itself dropped
+                 → key forgotten, disk reclaimed                   §11, §12</pre>
+  <div class="hf-box" data-kind="spotbug">
+    <p>This trace is copied from the reference note, and two lines are out of order. Find them.</p>
+  </div>
+  <p>Every move was a sequential write or a cached read. No in-place modification, no random poke into a tree.</p>
+</section>
+
+<!-- ═══════════════ CHEAT CARDS / CASEBOOK ═══════════════ -->
+<section class="page">
+  <h2>The pager casebook: tuning knobs</h2>
+  <p>Read the symptom, say the knob out loud, then tap.</p>
+  <details class="pager"><summary>Write throughput too low</summary><div><b>Knob:</b> larger memtable, more <code>max_write_buffer_number</code>.<br><b>Why:</b> flushes happen less often, more group-commit per fsync.</div></details>
+  <details class="pager"><summary><code>write stall</code> warnings</summary><div><b>Knob:</b> speed up compaction (more threads), or accept lower ingest.<br><b>Why:</b> the flusher is falling behind; back-pressure is engaging.</div></details>
+  <details class="pager"><summary>Point-read latency too high</summary><div><b>Knob:</b> more bloom bits/key, leveled compaction.<br><b>Why:</b> fewer false positives and fewer SSTables per key.</div></details>
+  <details class="pager"><summary>Range-scan latency too high</summary><div><b>Knob:</b> larger block size, prefix bloom filters.<br><b>Why:</b> fewer block reads per scan.</div></details>
+  <details class="pager"><summary>Space amplification too high</summary><div><b>Knob:</b> leveled compaction; smaller level multiplier.<br><b>Why:</b> one live copy per key per level.</div></details>
+  <details class="pager"><summary>Write amplification too high</summary><div><b>Knob:</b> tiered (or universal) compaction; larger L0.<br><b>Why:</b> each byte rewritten fewer times.</div></details>
+  <details class="pager"><summary>Slow recovery on restart</summary><div><b>Knob:</b> smaller WAL segments, periodic checkpoints.<br><b>Why:</b> less WAL to replay.</div></details>
+  <details class="pager"><summary>RAM usage too high</summary><div><b>Knob:</b> fewer bloom bits/key, smaller block cache, partitioned filters.<br><b>Why:</b> bloom blocks and index blocks are the usual culprits.</div></details>
+
+  <h2>Limits: when the answer is not an LSM</h2>
+  <div class="flips">
+    <details class="flip"><summary>Reads dominate writes by orders of magnitude, keys random</summary><div>A B-tree's in-place updates are cheaper to read; read amp is dead weight. (PostgreSQL, MySQL InnoDB.)</div></details>
+    <details class="flip"><summary>Strict P99/P99.9 write latency</summary><div>Compaction is bursty. A write that must finish within 1 ms at 4-nines is hard to bound against write stalls. A B-tree, or an in-memory store with async durability.</div></details>
+    <details class="flip"><summary>Tiny working set, no growth</summary><div>WAL + memtable + tiers + filters + manifest is not worth it for a 50 MB config store. A <code>bolt</code> / <code>lmdb</code> style single-file B-tree.</div></details>
+    <details class="flip"><summary>Long scans over fresh data</summary><div>A copy-on-write B-tree (like LMDB) gives better locality; data is not spread over N levels.</div></details>
+  </div>
+  <p>LSM trees buy cheap, durable, append-shaped writes at scale and charge you in background CPU/IO and design complexity.</p>
+</section>
+
+<!-- ═══════════════ INTERVIEW ═══════════════ -->
+<section class="page">
+  <h2>In the interview room</h2>
+  <div class="hf-say" data-who="interviewer" data-name="INTERVIEWER">Explain an LSM tree in one breath.</div>
+  <div class="hf-say right" data-who="you" data-name="YOU, OUT LOUD">Buffer writes in RAM (memtable, skiplist) behind a WAL. Flush sealed memtables sequentially as immutable SSTables. Compact SSTables down a leveled pyramid, merging duplicates and dropping shadowed records. Reads search newest-first, bloom filters short-circuit misses, sparse block indexes find hits with one disk read. Overwrites and deletes are newer writes. A MANIFEST tracks live SSTables; recovery replays the MANIFEST and the tail of the WAL.</div>
+  <div class="hf-say" data-who="interviewer" data-name="INTERVIEWER">Our ingest stalls every afternoon. What do you look at?</div>
+  <div class="hf-say right" data-who="you" data-name="YOU">Write stalls mean flush or compaction is behind. I check L0 file count and memtables stacked against <code>max_write_buffer_number</code>, then add compaction threads, grow the memtable, or move toward tiered compaction if write amp is the limit.</div>
+  <pre>   LSM tree, in one breath:
+     Buffer writes in RAM (memtable, skiplist) behind a WAL.
+     Flush sealed memtables sequentially as immutable SSTables.
+     Background-compact SSTables down a leveled pyramid (L0..Ln),
+       merging duplicates and dropping shadowed records.
+     Reads search newest-first across memtable + every level,
+       bloom filters short-circuit misses,
+       sparse per-block indexes locate hits with one disk read.
+     Overwrites and deletes are just newer writes (tombstones for delete).
+     A MANIFEST log atomically tracks the live set of SSTables;
+       crash recovery = replay MANIFEST + replay tail of WAL.
+
+   Three invariants you can recite under pressure:
+     1.  Writes only move RIGHT and DOWN; nothing is ever updated in place.
+     2.  Reads fan out; bloom filters and level layout make the fan-out cheap.
+     3.  Every cheap foreground write has a matching background compaction cost,
+         and you choose where that cost lands by picking a compaction strategy.</pre>
+</section>
+
+<!-- ═══════════════ BULLETS ═══════════════ -->
+<section class="page">
+  <div class="hf-box" data-kind="bullets">
+    <ul>
+      <li>Sequential beats random: HDD ~500×, SSD ~10–100× and far less wear.</li>
+      <li>PUT = WAL append + fsync + memtable insert + ACK. Ack only after fsync.</li>
+      <li>Group commit (RocksDB), commit_delay (Postgres), linger (Kafka): one fsync, many writers.</li>
+      <li>Memtable = skiplist: sorted, CAS inserts, in-order flush. Random heights, zero rebalancing.</li>
+      <li>Seal + swap: writers never wait for a flush; <code>max_write_buffer_number</code> caps the stack, then stalls.</li>
+      <li>SSTable: data blocks, filter, sparse index, metadata, footer read first; one disk read per lookup.</li>
+      <li>Read path: memtable → immutable → every L0 file → one file per level.</li>
+      <li>Bloom: ~10 bits/key ≈ 1%; point lookups only; costs RAM.</li>
+      <li>Levels ~10× each; below L0 no overlap.</li>
+      <li>Size-tiered: low write amp. Leveled: low read and space amp, ~10× write amp.</li>
+      <li>Overwrite = newer seqno; delete = tombstone; snapshot = a seqno.</li>
+      <li>Tombstones drop only at the bottom level; deletes free space late.</li>
+      <li>MANIFEST + CURRENT: atomic VersionEdits, fast recovery.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ═══════════════ SOLUTIONS ═══════════════ -->
+<section class="page">
+  <h2>Solutions</h2>
+  <div class="hf-box" data-kind="solution" data-title="Group commit">
+    <p>200 μs × 5,000/s = <span class="answer">1,000 ms of fsync per second</span>: the disk is the bottleneck before any other work starts.</p>
+  </div>
+  <div class="hf-box" data-kind="solution" data-title="Audit the candidates">
+    <p>Hash map <span class="answer">✗ ✓ ✗</span> · RB BST <span class="answer">✓ ✗ ✓</span> (rotations need locks) · in-RAM B-tree <span class="answer">✓ ✗ ✓</span> (split/merge under writes) · sorted array <span class="answer">✓ ✗ ✓</span> (O(n) insert) · skiplist <span class="answer">✓ ✓ ✓</span>.</p>
+  </div>
+  <div class="hf-box" data-kind="solution" data-title="Code Magnets: the flush">
+    <ol><li>iterate sealed memtable, level 0, left to right (sorted)</li><li>stream every (k, v) into a new SSTable file in L0 (sequential write)</li><li>fsync the SSTable, then atomically update MANIFEST</li><li>discard the immutable memtable AND its WAL segment</li></ol>
+  </div>
+  <div class="hf-box" data-kind="solution" data-title="Count the places">
+    <pre>   1  active memtable                  +  1 RAM lookup
+   0–1  immutable memtable(s)          +  0–1 RAM lookups
+   up to 4  L0 SSTables                +  up to 4 disk-tier probes
+   1  L1 SSTable                       +  1 disk-tier probe
+   1  L2 SSTable                       +  1 disk-tier probe
+   …                                   …
+   1  L6 SSTable                       +  1 disk-tier probe
+   ────────────────────────────────────────────────────────────
+   ≈ 10 distinct SSTables might claim "the key could be in me"</pre>
+  </div>
+  <div class="hf-box" data-kind="solution" data-title="L0 overlap">
+    <p><code>k:7</code>: <span class="answer">SST_001 and SST_002</span>. <code>user:42:session</code>: <span class="answer">all three</span>. A read must check <span class="answer">every L0 file</span> (bloom-gated).</p>
+  </div>
+  <div class="hf-box" data-kind="solution" data-title="Who wins?">
+    <p>Write amp: <span class="answer">size-tiered</span>. Read amp: <span class="answer">leveled</span>. Space amp: <span class="answer">leveled</span> (single live copy). Smoother CPU/IO: <span class="answer">leveled</span>; size-tiered is spiky, with thundering herds.</p>
+  </div>
+  <div class="hf-box" data-kind="solution" data-title="Code Magnets: crash recovery">
+    <ol><li>read CURRENT, open MANIFEST-XXX, replay VersionEdits → Version V</li><li>replay each unflushed WAL segment in V into a fresh memtable</li><li>open every live SSTable in V: mmap or buffer-cache its footer + index + filter blocks</li><li>open for business: accept reads and writes</li></ol>
+  </div>
+  <div class="hf-box" data-kind="solution" data-title="Spot the bug: the trace">
+    <p>The <span class="answer"><code>t = 40m</code> compaction is listed before the <code>t = 30m</code> overwrite</span>. The compaction section also says it ran "twenty minutes after we wrote it", which is <span class="answer">t ≈ 20m, not 40m</span>. Swap the two blocks, or fix the timestamps, in the reference note.</p>
+  </div>
+  <h3>Where to go next</h3>
+  <ul>
+    <li><a href="../../markdown/system-design/04-storage/03-lsm-trees.md">LSM Trees</a>: the reference note this chapter retells.</li>
+    <li><a href="../../markdown/system-design/04-storage/02-database-storage-engines.md">Database Storage Engines</a>: the B-Tree side and the full comparison.</li>
+    <li><a href="../../markdown/system-design/04-storage/01-storage-families.md">Storage Families</a>: which families ride an LSM.</li>
+  </ul>
+</section>
+
+<script>
+/* Head First chapter kit: turns small text blocks into hand-drawn figures.
+   Components: .hf-box[data-kind], .hf-say[data-who], .hf-here, pre.hf-seq, pre.hf-code, pre.hf-lanes.
+   The authoring guide is cheatsheets/head-first/AGENTS.md. */
+(function () {
+  "use strict";
+  const C = { ink: "#1d1d1f", soft: "#5a5650", faint: "#a39e94", blue: "#2350b8", red: "#c62828", green: "#2e7d32", panel: "#f3eedf" };
+  const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+  // ── shared drawing parts ───────────────────────────
+  const strokeHead = 'fill="none" stroke="#1d1d1f" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"';
+  const body = '<circle cx="35" cy="22" r="14" fill="#fff"/><path d="M35 36v36M35 48l-18 12M35 48l18 12M35 72l-13 30M35 72l13 30"/>';
+  const eyes = '<path d="M30 20h.1M40 20h.1" stroke-width="3.6"/>';
+  const CHARS = {
+    you: `<g ${strokeHead}>${body}${eyes}<path d="M29 28q6 4 12 0"/><path d="M22 14l3-7 4 5 4-7 3 6 5-5 2 7 4-2"/></g>`,
+    ops: `<g ${strokeHead}>${body}${eyes}<path d="M30 29h10"/><path d="M19 22a16 16 0 0 1 32 0"/><rect x="16" y="19" width="5" height="9" rx="2" fill="#1d1d1f"/><path d="M19 28q2 8 11 7"/></g>`,
+    pm: `<g ${strokeHead}>${body}<circle cx="30" cy="20" r="4"/><circle cx="41" cy="20" r="4"/><path d="M34 20h3"/><path d="M29 28q6 4 12 0"/><rect x="47" y="52" width="16" height="20" rx="2" fill="#fff3a3"/><path d="M50 58h10M50 63h10M50 68h6" stroke-width="1.5"/></g>`,
+    user: `<g ${strokeHead}>${body}${eyes}<path d="M29 29q6-3 12 0"/><rect x="49" y="50" width="11" height="18" rx="2" fill="#dff0ff"/></g>`,
+    interviewer: `<g ${strokeHead}>${body}<circle cx="30" cy="20" r="4"/><circle cx="41" cy="20" r="4"/><path d="M34 20h3M30 29h10"/><path d="M35 36l-3 6 3 14 3-14z" fill="#c62828" stroke-width="1.5"/></g>`,
+    kernel: `<g ${strokeHead}><rect x="10" y="8" width="50" height="46" rx="8" fill="#f3eedf"/>${eyes.replace(/20/g, "26")}<path d="M28 38q7 5 14 0"/><path d="M18 8V2M30 8V2M42 8V2M54 8V2M18 54v6M30 54v6M42 54v6M54 54v6"/><path d="M35 60v14M35 66l-14 8M35 66l14 8M35 74l-10 28M35 74l10 28"/></g>`
+  };
+  const ICON = (p) => `<g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${p}</g>`;
+  const ICONS = {
+    bulb: ICON('<path d="M15 4a8 8 0 0 0-5 14v4h10v-4a8 8 0 0 0-5-14z"/><path d="M11 25h8M12 28h6"/>'),
+    pencil: ICON('<path d="M4 26l3-9 14-14 6 6-14 14z"/><path d="M7 17l6 6M18 6l6 6"/>'),
+    qm: ICON('<path d="M10 10a5 5 0 1 1 7 4.6c-1.4.7-2 1.6-2 3V20"/><path d="M15 25v.5"/>'),
+    warn: ICON('<path d="M15 3l13 24H2z"/><path d="M15 11v8M15 23v.5"/>'),
+    cup: ICON('<path d="M5 11h16v7a7 7 0 0 1-7 7h-2a7 7 0 0 1-7-7z"/><path d="M21 13h2a3 3 0 0 1 0 6h-2M10 3c-1 2 1 3 0 5M15 3c-1 2 1 3 0 5"/>'),
+    fire: ICON('<path d="M15 3c2 6 9 8 9 15a9 9 0 0 1-18 0c0-4 3-6 3-9 2 2 3 4 3 4 0-4 1-7 3-10z"/>'),
+    magnet: ICON('<path d="M6 4v10a9 9 0 0 0 18 0V4h-6v10a3 3 0 0 1-6 0V4z"/><path d="M6 9h6M18 9h6"/>'),
+    mask: ICON('<path d="M3 9c4-3 20-3 24 0 0 8-4 14-12 14S3 17 3 9z"/><path d="M8 13q3-2 5 0M17 13q3-2 5 0"/>'),
+    bug: ICON('<ellipse cx="15" cy="17" rx="7" ry="9"/><path d="M15 8v18M8 13H3M8 19H3M22 13h5M22 19h5M11 6l-2-3M19 6l2-3"/>'),
+    check: ICON('<path d="M4 16l7 7L26 6"/>'),
+    key: ICON('<circle cx="9" cy="15" r="5"/><path d="M14 15h13M22 15v5M26 15v4"/>'),
+    pin: ICON('<path d="M10 3h10l-2 8 5 5H7l5-5z"/><path d="M15 16v11"/>'),
+    eye: ICON('<path d="M2 15s5-9 13-9 13 9 13 9-5 9-13 9S2 15 2 15z"/><circle cx="15" cy="15" r="4"/>')
+  };
+  const KINDS = {
+    brain: ["BRAIN POWER", "bulb"], sharpen: ["Sharpen your pencil", "pencil"], nodumb: ["There are no Dumb Questions", "qm"],
+    watch: ["Watch it!", "warn"], relax: ["Relax", "cup"], fireside: ["Fireside Chat", "fire"], magnets: ["Code Magnets", "magnet"],
+    whoami: ["Who am I?", "mask"], spotbug: ["Spot the bug", "bug"], bethe: ["Be the …", "eye"], bullets: ["BULLET POINTS", "check"],
+    solution: ["Exercise Solution", "key"], remember: ["Remember this", "pin"]
+  };
+
+  const defs = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+    <filter id="hf-rough" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7"/><feDisplacementMap in="SourceGraphic" scale="2.6"/></filter>
+    ${[["k", C.ink], ["b", C.blue], ["r", C.red], ["g", C.faint]].map(([id, c]) =>
+      `<marker id="hf-a${id}" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M1,1.5 L10.5,6 L1,10.5" fill="none" stroke="${c}" stroke-width="1.8" stroke-linecap="round"/></marker>`).join("")}
+    ${Object.entries(CHARS).map(([k, v]) => `<symbol id="hf-${k}" viewBox="0 0 70 110">${v}</symbol>`).join("")}
+    ${Object.entries(ICONS).map(([k, v]) => `<symbol id="hf-i-${k}" viewBox="0 0 30 30">${v}</symbol>`).join("")}
+  </defs></svg>`;
+
+  // ── boxes ──────────────────────────────────────────
+  function boxes() {
+    document.querySelectorAll(".hf-box[data-kind]").forEach((el) => {
+      const [title, icon] = KINDS[el.dataset.kind] || [el.dataset.kind, "pin"];
+      const tag = document.createElement("div");
+      tag.className = "tag";
+      tag.innerHTML = `<svg style="color:currentColor"><use href="#hf-i-${icon}"/></svg>${esc(el.dataset.title || title)}`;
+      el.prepend(tag);
+    });
+  }
+
+  // ── characters ─────────────────────────────────────
+  function characters() {
+    document.querySelectorAll(".hf-say[data-who]").forEach((el) => {
+      const bubble = document.createElement("div");
+      bubble.className = "bubble";
+      if (el.dataset.name) bubble.innerHTML = `<span class="who">${esc(el.dataset.name)}</span>`;
+      while (el.firstChild) bubble.appendChild(el.firstChild);
+      el.innerHTML = `<svg viewBox="0 0 70 110" role="img" aria-label="${esc(el.dataset.name || el.dataset.who)}"><use href="#hf-${el.dataset.who}"/></svg>`;
+      el.appendChild(bubble);
+    });
+  }
+
+  // ── you-are-here map ───────────────────────────────
+  function here() {
+    document.querySelectorAll(".hf-here[data-steps]").forEach((el) => {
+      const steps = el.dataset.steps.split(",").map((s) => s.trim());
+      const at = +el.dataset.at || 0;
+      const W = 960, n = steps.length, x0 = 50, x1 = W - 50, gap = (x1 - x0) / (n - 1);
+      const xs = steps.map((_, i) => x0 + i * gap);
+      let d = `M${xs[0]} 46`;
+      for (let i = 1; i < n; i++) d += ` Q ${xs[i - 1] + gap / 2} ${i % 2 ? 30 : 62}, ${xs[i]} 46`;
+      let s = `<path class="rough" d="${d}" fill="none" stroke="${C.faint}" stroke-width="2.2" stroke-dasharray="7 6"/>`;
+      steps.forEach((label, i) => {
+        const cur = i + 1 === at, done = i + 1 < at;
+        s += `<circle class="rough" cx="${xs[i]}" cy="46" r="${cur ? 15 : 10}" fill="${cur ? "#ffec6e" : done ? C.ink : "#fff"}" stroke="${cur ? C.red : C.ink}" stroke-width="${cur ? 3 : 2}"/>`;
+        s += `<text x="${xs[i]}" y="${cur ? 92 : 88}" text-anchor="middle" font-size="${cur ? 22 : 18}" fill="${cur ? C.red : C.soft}">${esc(label)}</text>`;
+      });
+      if (at) {
+        const x = xs[at - 1];
+        s += `<text x="${x}" y="8" text-anchor="middle" font-size="20" fill="${C.red}">you are here</text><path d="M${x} 13 V 24" stroke="${C.red}" stroke-width="2" marker-end="url(#hf-ar)"/>`;
+      }
+      el.innerHTML = `<svg viewBox="0 -8 ${W} 108" role="img" aria-label="Chapter map, step ${at} of ${n}: ${esc(steps[at - 1] || "")}">${s}</svg>`;
+    });
+  }
+
+  // ── sequence diagrams ──────────────────────────────
+  // actors: Client | Server      >  label   (left to right, ink)     <  label  (right to left)
+  // add r, b or g after the arrow for red, blue or grey: >r GET   <b 200 OK   >g SYN
+  // -- text   band across both lifelines     [L] text / [R] text   state note beside the last arrow end
+  // ]3 text   bracket on the right over the last 3 arrows     #L text   thick blue bar on the left lifeline from here down
+  function seq() {
+    document.querySelectorAll("pre.hf-seq").forEach((el) => {
+      const lines = el.textContent.split("\n").map((l) => l.trim()).filter(Boolean);
+      const W = +el.dataset.width || 960, L = +el.dataset.l || 250, R = +el.dataset.r || 640, dy = 22;
+      let names = ["Client", "Server"], y = 64, lastL = y, lastR = y, out = [], spans = [], bar = null;
+      const colors = { "": C.ink, r: C.red, b: C.blue, g: C.faint }, mk = { "": "k", r: "r", b: "b", g: "g" };
+      for (const line of lines) {
+        let m;
+        if ((m = line.match(/^actors:\s*(.+?)\s*\|\s*(.+)$/))) { names = [m[1], m[2]]; continue; }
+        if ((m = line.match(/^([<>])([rbg]?)\s+(.*)$/))) {
+          y += 52;
+          const right = m[1] === ">", col = colors[m[2]], [x1, x2] = right ? [L + 2, R - 4] : [R - 2, L + 4];
+          out.push(`<path class="rough" d="M${x1} ${y} L ${x2} ${y + dy}" stroke="${col}" stroke-width="2.2" marker-end="url(#hf-a${mk[m[2]]})"/>`);
+          out.push(`<text x="${(L + R) / 2}" y="${y - 3}" text-anchor="middle" font-size="22" fill="${col}">${esc(m[3])}</text>`);
+          spans.push([y, y + dy]);
+          if (right) { lastL = y; lastR = y + dy; } else { lastR = y; lastL = y + dy; }
+          continue;
+        }
+        if ((m = line.match(/^--\s*(.*)$/))) {
+          y += 50;
+          out.push(`<rect class="rough" x="${L + 10}" y="${y - 14}" width="${R - L - 20}" height="36" rx="10" fill="${C.panel}" stroke="${C.faint}" stroke-width="1.5"/>`);
+          out.push(`<text x="${(L + R) / 2}" y="${y + 10}" text-anchor="middle" font-size="20" fill="${C.soft}">${esc(m[1])}</text>`);
+          lastL = lastR = y; continue;
+        }
+        if ((m = line.match(/^\[([LR])\]\s*(.*)$/))) {
+          const left = m[1] === "L", yy = (left ? lastL : lastR) + 6;
+          out.push(`<text x="${left ? L - 16 : R + 16}" y="${yy}" text-anchor="${left ? "end" : "start"}" font-size="19" fill="${C.soft}">${esc(m[2])}</text>`);
+          continue;
+        }
+        if ((m = line.match(/^\](\d+)\s*(.*)$/))) {
+          const k = Math.min(+m[1], spans.length), a = spans[spans.length - k][0], b = spans[spans.length - 1][1], bx = R + 150;
+          out.push(`<path class="rough" d="M${bx} ${a} q 12 0 12 12 V ${(a + b) / 2 - 8} q 0 8 9 8 q -9 0 -9 8 V ${b - 12} q 0 12 -12 12" fill="none" stroke="${C.red}" stroke-width="2"/>`);
+          m[2].split("/").forEach((t, i) => out.push(`<text x="${bx + 30}" y="${(a + b) / 2 - 8 + i * 24}" font-size="22" fill="${C.red}">${esc(t.trim())}</text>`));
+          continue;
+        }
+        if ((m = line.match(/^#L\s*(.*)$/))) { bar = { y: lastL, text: m[1] }; continue; }
+      }
+      const H = y + (bar ? 120 : 64);
+      if (bar) {
+        out.push(`<path d="M${L} ${bar.y} V ${H - 14}" stroke="${C.blue}" stroke-width="8" stroke-linecap="round"/>`);
+        bar.text.split("/").forEach((t, i) => out.push(`<text x="${L - 16}" y="${bar.y + 30 + i * 22}" text-anchor="end" font-size="${i ? 19 : 23}" fill="${C.blue}">${esc(t.trim())}</text>`));
+      }
+      const head = `<path class="rough" d="M${L} 46 V ${H - 10} M${R} 46 V ${H - 10}" stroke="${C.faint}" stroke-width="2.4"/>
+        <text x="${L}" y="34" text-anchor="middle" font-size="27">${esc(names[0])}</text><text x="${R}" y="34" text-anchor="middle" font-size="27">${esc(names[1])}</text>`;
+      const svg = document.createElement("div");
+      svg.innerHTML = `<svg class="fig" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(el.dataset.label || "sequence diagram")}">${head}${out.join("")}</svg>`;
+      el.replaceWith(svg.firstChild);
+    });
+  }
+
+  // ── annotated code: write //✎ note (blue) or //✗ note (red) at the end of a line ──
+  function code() {
+    document.querySelectorAll("pre.hf-code").forEach((el) => {
+      const lines = el.innerHTML.replace(/^\n+|\s+$/g, "").split("\n");
+      const box = document.createElement("div");
+      box.className = "hf-code";
+      for (const raw of lines) {
+        const m = raw.match(/^(.*?)\s*\/\/([✎✗])\s?(.*)$/);
+        if (m) box.insertAdjacentHTML("beforeend", `<code>${m[1] || " "}</code><span class="${m[2] === "✗" ? "red" : ""}">${m[3]}</span>`);
+        else box.insertAdjacentHTML("beforeend", `<code class="full">${raw || " "}</code>`);
+      }
+      el.replaceWith(box);
+    });
+  }
+
+  // ── packet lanes ───────────────────────────────────
+  // ## heading     name: A1 A2 !B2 ~B3 | note      (!x lost, ~x held, | note; |! red note)
+  function lanes() {
+    document.querySelectorAll("pre.hf-lanes").forEach((el) => {
+      const div = document.createElement("div");
+      div.className = "hf-lanes";
+      el.textContent.split("\n").map((l) => l.trim()).filter(Boolean).forEach((line) => {
+        if (line.startsWith("## ")) { div.insertAdjacentHTML("beforeend", `<div class="lt">${esc(line.slice(3))}</div>`); return; }
+        const [lhs, note] = line.split(/\s\|/);
+        const [name, toks] = lhs.split(":");
+        const pks = (toks || "").trim().split(/\s+/).filter(Boolean).map((t) =>
+          t[0] === "!" ? `<span class="pk lost">${esc(t.slice(1))}</span>` : t[0] === "~" ? `<span class="pk held">${esc(t.slice(1))}</span>` : `<span class="pk">${esc(t)}</span>`).join("");
+        const n = note ? (note[0] === "!" ? `<span class="note red">${esc(note.slice(1).trim())}</span>` : `<span class="note">${esc(note.trim())}</span>`) : "";
+        div.insertAdjacentHTML("beforeend", `<div class="lane"><span class="ln">${name.trim() === "note" ? "" : esc(name.trim())}</span>${pks}${n}</div>`);
+      });
+      el.replaceWith(div);
+    });
+  }
+
+  // ── paper switcher: lets the reader try each paper style; the choice is kept per browser ──
+  const PAPERS = ["lined", "grid", "dots", "legal", "kraft", "plain"];
+  function paper() {
+    const body = document.body;
+    if (body.dataset.switcher === "off") return;
+    let saved = null;
+    try { saved = localStorage.getItem("hf-paper"); } catch (e) { /* storage blocked */ }
+    if (PAPERS.includes(saved)) body.dataset.paper = saved;
+    const bar = document.createElement("div");
+    bar.className = "hf-paper";
+    bar.setAttribute("role", "group");
+    bar.setAttribute("aria-label", "Paper style");
+    bar.innerHTML = "paper:" + PAPERS.map((p) => `<button type="button" data-p="${p}">${p}</button>`).join("");
+    const mark = () => bar.querySelectorAll("button").forEach((b) =>
+      b.setAttribute("aria-pressed", String(b.dataset.p === (body.dataset.paper || "lined"))));
+    bar.addEventListener("click", (e) => {
+      const p = e.target.dataset && e.target.dataset.p;
+      if (!p) return;
+      body.dataset.paper = p;
+      try { localStorage.setItem("hf-paper", p); } catch (err) { /* storage blocked */ }
+      mark();
+    });
+    mark();
+    body.appendChild(bar);
+  }
+
+  function pages() { document.querySelectorAll(".page").forEach((p, i) => { p.dataset.page = i + 1; }); }
+
+  function init() {
+    document.body.insertAdjacentHTML("afterbegin", defs);
+    seq(); code(); lanes(); here(); boxes(); characters(); pages(); paper();
+    window.addEventListener("beforeprint", () => document.querySelectorAll("details").forEach((d) => { d.open = true; }));
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+  else init();
+})();
+</script>
+</body>
+</html>

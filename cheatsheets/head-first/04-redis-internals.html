@@ -1,0 +1,1371 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- generated-by: scripts/build-head-first.py from cheatsheets/head-first/src/04-redis-internals.html; edit the source, not this file -->
+<!-- reference note: markdown/system-design/04-storage/04-redis-internals.md -->
+<title>Redis Internals</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Permanent+Marker&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* Head First chapter kit. Shared by every chapter; scripts/build-head-first.py inlines it. */
+:root{
+  --paper:#fbf8f1; --desk:#e9e4d8; --ink:#1d1d1f; --soft:#5a5650; --faint:#a39e94; --rule:#e7e1d3;
+  --blue:#2350b8; --red:#c62828; --green:#2e7d32; --hl:#ffec6e; --sticky:#fff3a3; --sticky2:#dff0ff; --sticky3:#e3f4df;
+  --hand:'Caveat','Bradley Hand','Chalkboard SE','Comic Sans MS',cursive;
+  --marker:'Permanent Marker','Chalkboard SE','Marker Felt','Comic Sans MS',cursive;
+  --serif:'Source Serif 4',Georgia,'Times New Roman',serif;
+  --mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --sk:255px 15px 225px 15px/15px 225px 15px 255px;
+  --sk2:15px 255px 15px 225px/225px 15px 255px 15px;
+}
+*{box-sizing:border-box}
+html{background:var(--desk)}
+body{margin:0;color:var(--ink);font:18px/1.6 var(--serif);background:var(--desk);-webkit-font-smoothing:antialiased}
+a{color:var(--blue)}
+code,pre,.hf-code,.pk{font-variant-ligatures:none;font-feature-settings:"liga" 0,"calt" 0;tab-size:4}
+
+/* ── pages ─────────────────────────────────────────── */
+/* A page is three background layers: a margin line, a pattern, and a paper colour.
+   Each paper style below only changes these four variables. */
+.page{--mx:66px;--mline:#efb4b4;--pcolor:var(--paper);
+  --pattern:repeating-linear-gradient(0deg,transparent 0 31px,var(--rule) 31px 32px);
+  position:relative;max-width:1040px;margin:36px auto;padding:56px 64px 64px 92px;
+  background:linear-gradient(90deg,transparent var(--mx),var(--mline) var(--mx),var(--mline) calc(var(--mx) + 2px),transparent calc(var(--mx) + 2px)),var(--pattern),var(--pcolor);
+  box-shadow:0 1px 0 #d8d1c1,0 18px 40px -18px rgba(60,45,20,.35)}
+
+/* ── paper styles: <body data-paper="…">, or <!-- paper: … --> in the chapter source ── */
+/* lined (default): ruled notebook with a red margin */
+[data-paper=grid] .page{--mline:transparent;--pcolor:#fbfcfa;--pattern:
+  linear-gradient(rgba(60,120,170,.30) 1px,transparent 1px) 0 0/120px 120px,
+  linear-gradient(90deg,rgba(60,120,170,.30) 1px,transparent 1px) 0 0/120px 120px,
+  linear-gradient(rgba(60,120,170,.14) 1px,transparent 1px) 0 0/24px 24px,
+  linear-gradient(90deg,rgba(60,120,170,.14) 1px,transparent 1px) 0 0/24px 24px}
+[data-paper=dots] .page{--mline:transparent;--pcolor:#fdfcf8;--pattern:radial-gradient(circle,#c4bdae 1.3px,transparent 1.8px) 0 0/22px 22px}
+[data-paper=legal] .page{--mline:#e07a7a;--pcolor:#fcf4c0;--pattern:repeating-linear-gradient(0deg,transparent 0 31px,#a8c4e2 31px 32px)}
+[data-paper=kraft] .page{--mline:transparent;--pcolor:#dcc8a4;--pattern:
+  repeating-linear-gradient(37deg,rgba(255,255,255,.05) 0 2px,transparent 2px 6px),
+  repeating-linear-gradient(-53deg,rgba(90,60,20,.05) 0 1px,transparent 1px 5px)}
+[data-paper=kraft] .page::after{color:#7a6646}
+[data-paper=plain] .page{--mline:transparent;--pcolor:#fffdf9;--pattern:linear-gradient(transparent,transparent)}
+
+/* paper switcher (hf.js) */
+.hf-paper{position:fixed;right:14px;bottom:14px;z-index:10;display:flex;gap:4px;align-items:center;background:#fff;border:1.6px solid var(--ink);border-radius:var(--sk2);padding:4px 6px;box-shadow:2px 3px 0 rgba(0,0,0,.15);font:17px var(--hand)}
+.hf-paper button{font:17px var(--hand);background:none;border:1.4px solid transparent;border-radius:8px;padding:0 7px;cursor:pointer;color:var(--ink)}
+.hf-paper button[aria-pressed=true]{border-color:var(--red);color:var(--red)}
+.page::after{content:attr(data-page);position:absolute;bottom:18px;right:40px;font:22px var(--hand);color:var(--faint)}
+h1,h2,h3{font-family:var(--marker);font-weight:400;line-height:1.15;margin:0}
+h1{font-size:62px;letter-spacing:.5px}
+h2{font-size:40px;margin:6px 0 16px}
+h3{font-size:27px;margin:30px 0 10px}
+p{margin:10px 0}
+ul,ol{padding-left:24px} li{margin:5px 0}
+code{font:15px var(--mono);background:#efe9da;padding:1px 5px;border-radius:4px}
+pre{font:14.5px/1.55 var(--mono);background:#fffdf7;border:1.5px solid var(--ink);border-radius:var(--sk2);padding:16px 18px;overflow-x:auto;margin:14px 0}
+table{border-collapse:collapse;width:100%;margin:14px 0;font-size:16.5px;background:#fffdf8}
+th,td{border:1.6px solid var(--ink);padding:8px 10px;vertical-align:top;text-align:left}
+th{font:20px var(--marker);font-weight:400;background:#f3eedf}
+.kicker{font:28px var(--marker);color:var(--red)}
+
+/* ── handwriting and marks ─────────────────────────── */
+.hand{font-family:var(--hand);color:var(--blue);font-size:25px;line-height:1.25}
+.hand.red{color:var(--red)} .hand.ink{color:var(--ink)} .big{font-size:32px}
+.hl{background:linear-gradient(transparent 52%,var(--hl) 52%,var(--hl) 92%,transparent 92%);padding:0 2px}
+.circ{border:2.5px solid var(--red);border-radius:50% 45% 52% 48%/55% 50% 48% 50%;padding:0 8px}
+.under{text-decoration:underline wavy var(--red) 2px;text-underline-offset:5px}
+.cross{position:relative}
+.cross::after{content:"";position:absolute;left:-4px;right:-4px;top:50%;border-top:3px solid var(--red);transform:rotate(-4deg)}
+.center{text-align:center} .small{font-size:15.5px;color:var(--soft)}
+.row{display:flex;gap:26px;flex-wrap:wrap;align-items:flex-start}
+.row>*{flex:1 1 280px;min-width:0}
+.tl{transform:rotate(-1.3deg)} .tr{transform:rotate(1.1deg)} .tl2{transform:rotate(-2.4deg)} .tr2{transform:rotate(2.2deg)}
+.fig{margin:18px 0;display:block;width:100%;height:auto;overflow:visible}
+svg text{font-family:var(--hand)}
+.rough{filter:url(#hf-rough)}
+
+/* ── grid of small cards (mini diagrams, examples) ── */
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px;margin:14px 0}
+.cards>.card{border:2px solid var(--ink);border-radius:var(--sk2);background:#fff;padding:8px 6px 0}
+.cards>.card>.hand{padding-left:10px;color:var(--ink)}
+.cards>.card:nth-child(odd){transform:rotate(-.8deg)} .cards>.card:nth-child(even){transform:rotate(.7deg)}
+
+/* ── sticky notes ──────────────────────────────────── */
+.sticky{background:var(--sticky);padding:18px 20px 16px;box-shadow:2px 6px 10px -4px rgba(0,0,0,.28);font-family:var(--hand);font-size:24px;line-height:1.25;position:relative}
+.sticky::before{content:"";position:absolute;top:-12px;left:50%;width:90px;height:24px;margin-left:-45px;background:rgba(255,255,255,.55);border:1px solid rgba(0,0,0,.06);transform:rotate(-3deg)}
+.sticky b{font-family:var(--marker);font-weight:400;font-size:21px;display:block;margin-bottom:4px}
+.sticky.blue{background:var(--sticky2)} .sticky.green{background:var(--sticky3)}
+.sticky code{font-size:14px}
+
+/* ── boxes (hf.js adds the tag) ────────────────────── */
+.hf-box{border:2.2px solid var(--ink);border-radius:var(--sk);padding:18px 22px 14px;background:#fffdf8;margin:30px 0 22px;position:relative}
+.hf-box>.tag{position:absolute;top:-22px;left:18px;background:var(--ink);color:#fff;font:21px var(--marker);padding:2px 14px 3px;border-radius:var(--sk2);display:flex;align-items:center;gap:8px;white-space:nowrap}
+.hf-box>.tag svg{width:26px;height:26px}
+.hf-box[data-kind=brain]{border-style:dashed;background:#fff}
+.hf-box[data-kind=sharpen],.hf-box[data-kind=spotbug],.hf-box[data-kind=magnets],.hf-box[data-kind=whoami],.hf-box[data-kind=bethe]{background:#fff}
+.hf-box[data-kind=sharpen]>.tag,.hf-box[data-kind=spotbug]>.tag,.hf-box[data-kind=magnets]>.tag,.hf-box[data-kind=whoami]>.tag,.hf-box[data-kind=bethe]>.tag{background:#fff;color:var(--ink);border:2.2px solid var(--ink)}
+.hf-box[data-kind=watch]{border-color:var(--red);background:#fff7f6}
+.hf-box[data-kind=watch]>.tag{background:var(--red)}
+.hf-box[data-kind=relax]{background:var(--sticky2)}
+.hf-box[data-kind=relax]>.tag{background:var(--blue)}
+.hf-box[data-kind=remember]{border-width:3px}
+.hf-box[data-kind=remember] p{font:30px/1.25 var(--hand);margin:6px 0}
+.hf-box[data-kind=solution]>.tag{background:var(--green)}
+.hf-box[data-kind=bullets] ul{list-style:none;padding-left:4px}
+.hf-box[data-kind=bullets] li{padding-left:30px;position:relative}
+.hf-box[data-kind=bullets] li::before{content:"✔";position:absolute;left:0;color:var(--green);font-weight:700}
+.hf-box dl dt{font-weight:700;margin-top:14px}
+.hf-box dl dt::before{content:"Q: ";font-family:var(--marker);font-weight:400;color:var(--red)}
+.hf-box dl dd{margin:4px 0 0}
+.hf-box dl dd::before{content:"A: ";font-family:var(--marker);color:var(--green)}
+
+/* ── characters ────────────────────────────────────── */
+.hf-say{display:flex;gap:14px;align-items:flex-start;margin:16px 0}
+.hf-say>svg{flex:0 0 74px;height:116px}
+.hf-say>.bubble{position:relative;flex:1;border:2px solid var(--ink);border-radius:var(--sk);background:#fff;padding:12px 16px;font-family:var(--hand);font-size:24px;line-height:1.25}
+.hf-say>.bubble::after{content:"";position:absolute;left:-16px;top:24px;border:8px solid transparent;border-right:14px solid var(--ink)}
+.hf-say.think>.bubble{border-style:dotted;border-radius:40px}
+.hf-say.think>.bubble::after{display:none}
+.hf-say .who{font:17px var(--marker);display:block;margin-bottom:2px;color:var(--soft)}
+.hf-say code{font-size:15px}
+.hf-say.right{flex-direction:row-reverse}
+.hf-say.right>.bubble::after{left:auto;right:-16px;border-right:8px solid transparent;border-left:14px solid var(--ink)}
+
+/* ── story strip (complaint that opens a step) ─────── */
+.hf-ticket{display:flex;flex-wrap:wrap;gap:16px;align-items:stretch;background:#fff;border:2px solid var(--ink);border-left:10px solid var(--red);border-radius:6px 14px 10px 8px;padding:12px 18px;margin:8px 0 18px;box-shadow:3px 4px 0 rgba(0,0,0,.08)}
+.hf-ticket .src{font:15px var(--mono);color:var(--soft);white-space:nowrap}
+.hf-ticket .msg{font:26px/1.2 var(--hand);flex:1 1 260px;min-width:0;overflow-wrap:break-word}
+.hf-ticket .msg small{display:block;font:15px var(--serif);color:var(--soft);margin-top:4px}
+
+/* ── you-are-here map ──────────────────────────────── */
+.hf-here{margin:0 0 10px}
+.hf-here svg{width:100%;height:auto;display:block}
+
+/* ── annotated code ────────────────────────────────── */
+.hf-code{border:1.5px solid var(--ink);border-radius:var(--sk2);background:#fffdf7;padding:14px 0;margin:16px 0;overflow-x:auto;display:grid;grid-template-columns:max-content minmax(210px,1fr);align-items:center;white-space:normal}
+.hf-code>code{font:14px/1.62 var(--mono);background:none;padding:0 18px;white-space:pre;border-radius:0}
+.hf-code>code.full{grid-column:1/-1}
+.hf-code>span{font:22px/1.05 var(--hand);color:var(--blue);padding:0 14px 0 4px}
+.hf-code>span::before{content:"⟵ "}
+.hf-code>span.red{color:var(--red)}
+
+/* ── packet lanes ──────────────────────────────────── */
+.hf-lanes .lt{font:24px var(--hand);color:var(--blue);margin:10px 0 2px}
+.hf-lanes .lane{display:flex;align-items:center;flex-wrap:wrap;gap:4px}
+.hf-lanes .ln{font:22px var(--hand);width:84px;color:var(--soft)}
+.hf-lanes .note{font:22px var(--hand);color:var(--blue);margin-left:10px}
+.hf-lanes .note.red{color:var(--red)}
+.pk{display:inline-block;min-width:46px;text-align:center;border:1.8px solid var(--ink);border-radius:6px 9px 7px 10px;margin:3px 2px;font:600 13px/28px var(--mono);background:#fff;padding:0 4px}
+.pk.lost{border-color:var(--red);border-style:dashed;color:var(--red);background:#fff2f0}
+.pk.held{border-color:var(--faint);color:var(--faint);background:#f1ede4}
+
+/* ── fireside chat ─────────────────────────────────── */
+.fire{display:grid;grid-template-columns:190px 1fr;gap:8px 18px;align-items:start}
+.fire .sp{font:19px var(--marker);text-align:right;padding-top:3px;color:var(--blue)}
+.fire .sp.b{color:var(--red)}
+
+/* ── matching, magnets, who-am-I ───────────────────── */
+.match{display:grid;grid-template-columns:1fr 60px 1fr;gap:10px 0;align-items:center}
+.match>div{border:1.6px solid var(--ink);border-radius:var(--sk2);padding:6px 10px;background:#fff;font-size:16px}
+.match>i{text-align:center;font:24px var(--hand);color:var(--faint);font-style:normal}
+.hf-magnets{display:flex;flex-wrap:wrap;gap:12px;padding:6px 0}
+.hf-magnets span{background:#fff;border:2px solid var(--ink);border-radius:4px;padding:6px 12px;font:15px var(--mono);box-shadow:3px 3px 0 var(--ink)}
+.hf-magnets span:nth-child(3n){transform:rotate(-2deg);background:var(--sticky)}
+.hf-magnets span:nth-child(3n+1){transform:rotate(1.5deg);background:var(--sticky2)}
+.hf-magnets span:nth-child(3n+2){transform:rotate(-.8deg);background:var(--sticky3)}
+
+/* ── flip cards and pager cards (recall) ───────────── */
+.flips{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px;margin:14px 0}
+details.flip{background:#fff;border:2px solid var(--ink);border-radius:var(--sk2);padding:12px 16px;box-shadow:3px 3px 0 rgba(0,0,0,.12)}
+details.flip>summary{cursor:pointer;list-style:none;font:23px/1.2 var(--hand)}
+details.flip>summary::-webkit-details-marker{display:none}
+details.flip>summary::after{content:"  ↻ flip";font:15px var(--serif);color:var(--faint)}
+details.flip[open]{background:var(--sticky3)}
+details.flip[open]>summary::after{content:""}
+details.flip>div{margin-top:8px;font-size:16px}
+details.pager{background:#20232a;color:#f4f4f4;border-radius:16px;padding:12px 16px;margin:12px 0;box-shadow:0 6px 14px -6px rgba(0,0,0,.4)}
+details.pager>summary{cursor:pointer;list-style:none;font:16px var(--serif)}
+details.pager>summary::-webkit-details-marker{display:none}
+details.pager>summary::before{content:"🔔 PAGE · ";font:600 13px var(--mono);color:#ff8a80;letter-spacing:.5px}
+details.pager>summary::after{content:"  tap for the cause";font-size:13px;color:#9aa0a6}
+details.pager[open]>summary::after{content:""}
+details.pager>div{margin-top:10px;background:#fffdf8;color:var(--ink);border-radius:10px;padding:10px 14px;font-size:16px}
+details.pager code{background:#3a3f4b;color:#fff}
+details.pager>div code{background:#efe9da;color:var(--ink)}
+
+/* ── answers ───────────────────────────────────────── */
+.answer{color:var(--green);font-family:var(--hand);font-size:24px}
+
+/* ── responsive and print ──────────────────────────── */
+@media (max-width:760px){
+  body{font-size:17px}
+  .page{--mx:22px;margin:0;padding:34px 16px 48px 34px}
+  .hf-paper{right:8px;bottom:8px;flex-wrap:wrap;max-width:calc(100% - 16px)}
+  h1{font-size:40px} h2{font-size:31px} h3{font-size:24px}
+  .hf-code{grid-template-columns:minmax(0,1fr)}
+  .hf-code>code{white-space:pre-wrap;word-break:break-word;padding-left:2.2em;text-indent:-1.6em}
+  .hf-code>span{padding:0 18px 6px}
+  table{display:block;overflow-x:auto;font-size:15px}
+  th,td{padding:6px 7px}
+  .fire{grid-template-columns:1fr}.fire .sp{text-align:left}
+  .match{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}.match>i{display:none}.match>div{font-size:14px;padding:5px 7px;min-width:0;overflow-wrap:anywhere}.match code{font-size:12px;word-break:break-all}
+  .hf-box>.tag{font-size:17px;white-space:normal}
+  .tl,.tr,.tl2,.tr2{transform:none}
+  .hf-lanes .ln{width:60px}
+}
+@media print{html,body{background:#fff}.page{box-shadow:none;margin:0 auto;break-after:page}.hf-paper{display:none}}
+/* the font shorthand resets ligatures, so this rule must come last */
+code,pre,.hf-code>code,.pk,.hf-magnets span{font-variant-ligatures:none!important;font-feature-settings:"liga" 0,"calt" 0!important}
+</style>
+</head>
+<body data-paper="grid">
+<!-- title: Redis Internals -->
+<!-- source: markdown/system-design/04-storage/04-redis-internals.md -->
+<!-- paper: grid -->
+
+<!-- ═══════════════ OPENER ═══════════════ -->
+<section class="page">
+  <div class="kicker">chapter 4 · part 4</div>
+  <h1>Redis Internals</h1>
+  <p class="hand big tl" style="margin:8px 0 22px">"Just put it in Redis." <span style="color:var(--red)">As a cache? A lock? A queue? The only copy?</span></p>
+
+  <svg class="fig" viewBox="0 0 900 300" role="img" aria-label="One Redis shard: client commands arrive at a single event loop, which dispatches into the keyspace dictionary, then into object encodings. Background threads handle disk and lazy free. The shard optionally writes AOF or RDB and streams to an async replica.">
+    <g class="rough" stroke-width="2.2">
+      <g fill="#fff" stroke="#1d1d1f"><rect x="20" y="40" width="100" height="40" rx="6"/><rect x="20" y="100" width="100" height="40" rx="6"/><rect x="20" y="160" width="100" height="40" rx="6"/></g>
+      <circle cx="260" cy="120" r="62" fill="#dff0ff" stroke="#2350b8"/>
+      <rect x="400" y="70" width="180" height="100" rx="10" fill="#fff3a3" stroke="#1d1d1f"/>
+      <rect x="620" y="70" width="250" height="100" rx="10" fill="#fff" stroke="#1d1d1f"/>
+      <g stroke="#1d1d1f" fill="none"><path d="M122 60 C 160 70, 180 90, 200 100" marker-end="url(#hf-ak)"/><path d="M122 120 H 194" marker-end="url(#hf-ak)"/><path d="M122 180 C 160 170, 180 150, 200 140" marker-end="url(#hf-ak)"/><path d="M324 120 H 396" marker-end="url(#hf-ak)"/><path d="M582 120 H 616" marker-end="url(#hf-ak)"/></g>
+      <rect x="400" y="220" width="180" height="50" rx="8" fill="#f3eedf" stroke="#1d1d1f" stroke-dasharray="7 5"/>
+      <rect x="640" y="220" width="210" height="50" rx="8" fill="#f3eedf" stroke="#1d1d1f" stroke-dasharray="7 5"/>
+      <path d="M290 178 C 320 240, 360 245, 396 245" fill="none" stroke="#a39e94" stroke-dasharray="6 5" marker-end="url(#hf-ag)"/>
+      <path d="M745 172 V 216" stroke="#a39e94" stroke-dasharray="6 5" marker-end="url(#hf-ag)"/>
+    </g>
+    <g font-size="17" text-anchor="middle"><text x="70" y="66">client A</text><text x="70" y="126">client B</text><text x="70" y="186">client C</text></g>
+    <text x="260" y="114" font-size="20" text-anchor="middle" fill="#2350b8">event loop</text>
+    <text x="260" y="138" font-size="16" text-anchor="middle" fill="#2350b8">one at a time</text>
+    <text x="490" y="112" font-size="20" text-anchor="middle">keyspace dict</text>
+    <text x="490" y="138" font-size="16" text-anchor="middle" fill="#5a5650">key → object header</text>
+    <text x="745" y="112" font-size="20" text-anchor="middle">encoding</text>
+    <text x="745" y="138" font-size="16" text-anchor="middle" fill="#5a5650">listpack · hashtable · skiplist</text>
+    <text x="490" y="250" font-size="17" text-anchor="middle">AOF / RDB (optional)</text>
+    <text x="745" y="250" font-size="17" text-anchor="middle">async replica</text>
+    <text x="20" y="290" font-size="19" fill="#c62828">fast when commands are short and bounded; one slow command stalls everyone on the shard</text>
+  </svg>
+
+  <div class="hf-box" data-kind="remember">
+    <p>Redis is a single-threaded, in-memory data structure server whose production behavior is determined by command shape, object encodings, memory policy, persistence mode, replication lag, shard ownership, and client fallback behavior.</p>
+  </div>
+
+  <div class="hf-box" data-kind="brain">
+    <p>The note's practice prompts. Try them now; compare at the end.</p>
+    <ol style="columns:2;column-gap:36px;font-size:16.5px">
+      <li>Design a rate limiter for 50 million users and 2 million requests per second. Which keys are hot? What happens if Redis fails?</li>
+      <li>A product page cache has 98 percent hit rate but p99 spikes every 10 minutes. Diagnose likely causes and fixes.</li>
+      <li>A leaderboard has 500 million score updates per day. How do you partition writes and still serve global top 100?</li>
+      <li>A session store on Redis starts evicting keys. What do users see, and what architecture change prevents it?</li>
+      <li>A stream consumer group has growing pending entries. What metrics and commands do you inspect?</li>
+      <li>A Redis Cluster migration caused cross-slot errors. Explain hash tags, slot maps, and the key-design fix.</li>
+      <li>A lock built on Redis caused duplicate workers after failover. Explain the failure and redesign with fencing.</li>
+    </ol>
+  </div>
+</section>
+
+<!-- ═══════════════ THE STORY ═══════════════ -->
+<section class="page">
+  <h2>Welcome back to Ledgerly</h2>
+  <p>Ledgerly just added Redis. Within a month, six teams use the same cluster for six different jobs: a profile cache, sessions, a rate limiter, a leaderboard, a job queue, and a lock. Every ticket in this chapter comes from that one cluster. This is the inside-out view of one shard; <a href="../../markdown/system-design/04-storage/05-redis-as-a-distributed-system.md">Redis As A Distributed System</a> is the HLD view.</p>
+  <div class="hf-here" data-steps="Engine, Keyspace, Strings/Hashes/Lists, Zsets/Streams, Command cost, Expire/Evict, Persistence, Replication, Cluster, Contracts" data-at="0"></div>
+  <div class="row">
+    <div class="hf-say think" data-who="you" data-name="YOU, BEFORE THIS CHAPTER">Redis is an in-memory cache.</div>
+    <div class="hf-say" data-who="ops" data-name="ON-CALL">True the way "Postgres stores rows" is true. It names the surface, not the system.</div>
+  </div>
+  <h3>Speak in contracts, not encodings</h3>
+  <p>Redis evolves. Encoding names, thresholds, and newer types differ by version and between Redis OSS, Redis Stack, and managed offerings. The interview-safe core: strings, hashes, lists, sets, sorted sets, streams, bitmaps, HyperLogLog, geospatial indexes, expiration, eviction, persistence, replication, Sentinel, and Cluster.</p>
+  <table>
+    <tr><th>Contract</th><th>Stable idea</th><th>Version-sensitive detail</th></tr>
+    <tr><td>String</td><td>Binary-safe value, counter, bitmap backing</td><td><code>int</code>, <code>embstr</code>, <code>raw</code> encoding thresholds</td></tr>
+    <tr><td>Hash</td><td>Field-value map under one key</td><td>Compact listpack versus hashtable promotion</td></tr>
+    <tr><td>List</td><td>Ordered sequence with fast edge ops</td><td>Quicklist and listpack layout</td></tr>
+    <tr><td>Set</td><td>Unique membership</td><td>Integer compact set versus hashtable</td></tr>
+    <tr><td>Sorted set</td><td>Member uniqueness plus score order</td><td>Compact listpack versus dict plus skiplist</td></tr>
+    <tr><td>Stream</td><td>Append-only-ish log with consumer group state</td><td>Radix-tree and listpack internals</td></tr>
+    <tr><td>Persistence</td><td>Restart and recovery contract</td><td>RDB/AOF rewrite mechanics and fsync policy</td></tr>
+    <tr><td>Cluster</td><td>16,384 slot ownership</td><td>Client, proxy, and managed-service behavior</td></tr>
+  </table>
+  <div class="hf-box" data-kind="watch">
+    <p>"Put it in Redis" without naming the contract is an unfinished answer. Cache, derived view, ephemeral state, rate-limit ledger, stream, coordination helper: each fails differently.</p>
+  </div>
+</section>
+
+<section class="page">
+  <h3 style="margin-top:0">The path of one command</h3>
+  <pre>client command
+  -> event loop
+  -> command dispatch
+  -> keyspace dictionary
+  -> Redis object
+  -> internal encoding
+  -> memory policy
+  -> optional persistence
+  -> optional replication
+  -> optional cluster routing
+  -> production pattern</pre>
+  <div class="cards">
+    <div class="card"><div class="hand">What is the access pattern?</div><p>Redis is fast when the command shape matches the data structure.</p></div>
+    <div class="card"><div class="hand">What is the correctness contract?</div><p>Cache, lock, session, queue, and counter do not fail the same way.</p></div>
+    <div class="card"><div class="hand">What under pressure?</div><p>Memory pressure, failover, hot keys. Production Redis failures are often design failures, not Redis failures.</p></div>
+  </div>
+
+<!-- ═══════════════ STEP 1 ENGINE ═══════════════ -->
+  <div class="hf-here" data-steps="Engine, Keyspace, Strings/Hashes/Lists, Zsets/Streams, Command cost, Expire/Evict, Persistence, Replication, Cluster, Contracts" data-at="1" style="margin-top:28px"></div>
+  <h2>The product surface is not the engine</h2>
+  <p>The usual diagram draws Redis as a box between app and database. It hides the point: Redis is a server that exposes <b>data structure operations</b> over the network. <code>GET user:42</code> is a string lookup. <code>ZRANGE leaderboard 0 10 WITHSCORES</code> is an ordered traversal. Different structures, different memory, different latency tails.</p>
+  <div class="hf-say" data-who="kernel" data-name="THE EVENT LOOP">I wake on socket readiness, parse RESP frames, check command metadata, run the command on the in-memory keyspace, and queue the reply. Background threads help with disk I/O, lazy freeing, closes, and persistence. But every command on my shard goes through me, in order.</div>
+</section>
+
+<section class="page">
+  <table>
+    <tr><th>Design consequence</th><th>What it means in production</th></tr>
+    <tr><td>Single-shard command execution is serialized</td><td>A single command observes a clean before and after state.</td></tr>
+    <tr><td>Commands should be short</td><td>One huge command can delay unrelated clients on the same shard.</td></tr>
+    <tr><td>Network round trips matter</td><td>Pipelining can be as important as raw server speed.</td></tr>
+    <tr><td>Background work is not infinite</td><td>Forks, rewrites, lazy free, and replicas still consume CPU, memory, and I/O.</td></tr>
+  </table>
+  <div class="hf-box" data-kind="remember">
+    <p>Redis gives low latency by keeping the working set in memory and serializing each shard's commands. It gives useful semantics by making common data-structure mutations atomic inside the shard. It does <b>not</b> make bad access patterns cheap. Not "Redis is O(1)": "the common command path is short, bounded, and moves few bytes."</p>
+  </div>
+  <h3>One shard, one ordered mutation stream</h3>
+  <p>Client A sends <code>INCR counter</code>, client B sends <code>EXPIRE counter 60</code>. Redis runs one, then the other.</p>
+  <div class="hf-say" data-who="you" data-name="YOU">For one key on one primary, Redis can make small state transitions atomic without a distributed transaction. That's why counters, rate limiters, leaderboards, locks, queues, idempotency markers, and sessions love it.</div>
+  <div class="hf-box" data-kind="sharpen" data-title="Where does the invariant stop?">
+    <p>Match each boundary to its practical effect.</p>
+    <div class="match">
+      <div>Same shard</div><i>• • •</i><div>Memory overhead and eviction policy are part of correctness</div>
+      <div>Main thread</div><i>• • •</i><div>Failover can lose recently acknowledged writes</div>
+      <div>Primary-local acknowledgment</div><i>• • •</i><div>Cross-slot ops in Cluster are restricted unless keys share a hash tag</div>
+      <div>Memory resident data</div><i>• • •</i><div>Long commands, large values, or slow scripts block the shard</div>
+    </div>
+  </div>
+  <p>State the invariant out loud. This beats "use Redis for rate limiting" because it names key shape, scope, time boundary, and failure behavior:</p>
+  <pre>For key rate:{user_id}:{minute}, Redis is allowed to be the short-window
+counter because the rate-limit decision is per user, per window, and can
+fail closed during Redis outage.</pre>
+</section>
+
+<!-- ═══════════════ STEP 2 KEYSPACE ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="Engine, Keyspace, Strings/Hashes/Lists, Zsets/Streams, Command cost, Expire/Evict, Persistence, Replication, Cluster, Contracts" data-at="2"></div>
+  <div class="hf-ticket"><div class="src">TICKET #501</div><div class="msg">"Capacity plan said 10 GB for sessions. The node is at 31 GB and climbing."<small>Reported by: platform · Plan: 10 million sessions × 1 KB</small></div></div>
+  <h2>The keyspace is a dictionary of object headers</h2>
+  <svg class="fig" viewBox="0 0 900 260" role="img" aria-label="The keyspace dictionary maps a binary-safe key to an object header holding type, encoding, a payload pointer, LRU or LFU metadata, and flags. A small hash uses a compact listpack; once it grows it is promoted to a hashtable.">
+    <g class="rough" stroke-width="2.2">
+      <rect x="20" y="40" width="200" height="180" rx="10" fill="#fff" stroke="#1d1d1f"/>
+      <rect x="290" y="40" width="250" height="180" rx="10" fill="#fff3a3" stroke="#1d1d1f"/>
+      <rect x="620" y="40" width="250" height="60" rx="8" fill="#e3f4df" stroke="#2e7d32"/>
+      <rect x="620" y="150" width="250" height="70" rx="8" fill="#dff0ff" stroke="#2350b8"/>
+      <path d="M222 110 H 286" stroke="#1d1d1f" marker-end="url(#hf-ak)"/>
+      <path d="M542 100 C 580 80, 590 72, 616 70" fill="none" stroke="#1d1d1f" marker-end="url(#hf-ak)"/>
+      <path d="M745 102 V 146" stroke="#c62828" stroke-dasharray="7 5" marker-end="url(#hf-ar)"/>
+    </g>
+    <text x="120" y="30" font-size="19" text-anchor="middle">keyspace dict</text>
+    <g font-size="17"><text x="34" y="80">"user:42"</text><text x="34" y="110">"session:…"</text><text x="34" y="140">"rate:{u42}:…"</text><text x="34" y="170">…</text></g>
+    <text x="415" y="30" font-size="19" text-anchor="middle">object header</text>
+    <g font-size="17"><text x="306" y="78">type: hash</text><text x="306" y="106">encoding: listpack</text><text x="306" y="134">ptr → payload</text><text x="306" y="162">LRU/LFU bits</text><text x="306" y="190">refcount / flags</text></g>
+    <text x="745" y="76" font-size="18" text-anchor="middle">listpack (compact)</text>
+    <text x="745" y="182" font-size="18" text-anchor="middle" fill="#2350b8">hashtable (expanded)</text>
+    <text x="745" y="206" font-size="15" text-anchor="middle" fill="#5a5650">per-field overhead</text>
+    <text x="760" y="130" font-size="16" fill="#c62828">grows → promote</text>
+  </svg>
+  <table>
+    <tr><th>Header field</th><th>Why it exists</th></tr>
+    <tr><td>Type</td><td>String, list, hash, set, sorted set, stream, and so on.</td></tr>
+    <tr><td>Encoding</td><td>The chosen internal representation.</td></tr>
+    <tr><td>Pointer</td><td>Where the actual payload lives.</td></tr>
+    <tr><td>LRU/LFU metadata</td><td>Used by approximate eviction policies.</td></tr>
+    <tr><td>Reference/flags metadata</td><td>Used for object lifecycle and optimization.</td></tr>
+  </table>
+  <p>The key point is <b>promotion</b>. Small objects are stored compactly for memory and locality. When they grow, Redis promotes them to a representation with better asymptotic behavior. Two hashes with the same commands can behave differently once one crosses a threshold.</p>
+</section>
+
+<section class="page">
+  <table>
+    <tr><th>Public type</th><th>Compact path</th><th>Expanded path</th><th>Design implication</th></tr>
+    <tr><td>String</td><td>Integer or embedded string</td><td>Raw SDS allocation</td><td>Tiny counters are extremely cheap. Huge values still hurt.</td></tr>
+    <tr><td>Hash</td><td>Listpack</td><td>Hashtable</td><td>Small object maps are memory efficient. Large maps need per-field overhead.</td></tr>
+    <tr><td>Set</td><td>Integer set</td><td>Hashtable</td><td>Numeric membership can be compact. Mixed strings promote.</td></tr>
+    <tr><td>Sorted set</td><td>Listpack</td><td>Dict plus skiplist</td><td>Small leaderboards are compact. Big ranked sets pay for two indexes.</td></tr>
+    <tr><td>List</td><td>Quicklist nodes with listpacks</td><td>More quicklist nodes</td><td>Edge ops stay good; wide scans are still wide scans.</td></tr>
+    <tr><td>Stream</td><td>Radix tree plus listpack entries</td><td>More tree/listpack nodes plus group state</td><td>Consumer groups add delivery metadata.</td></tr>
+  </table>
+  <div class="hf-box" data-kind="watch">
+    <p>The memory bill is not payload bytes. It is key bytes, object headers, allocator overhead, data structure nodes, replication buffers, client buffers, and copy-on-write during fork. "10 million sessions × 1 KB = 10 GB" is missing overhead, fragmentation, replica memory, headroom, and fork headroom. That is ticket #501.</p>
+  </div>
+
+<!-- ═══════════════ STEP 3 STRINGS / HASHES / LISTS ═══════════════ -->
+  <div class="hf-here" data-steps="Engine, Keyspace, Strings/Hashes/Lists, Zsets/Streams, Command cost, Expire/Evict, Persistence, Replication, Cluster, Contracts" data-at="3" style="margin-top:28px"></div>
+  <h2>Strings: the universal primitive</h2>
+  <p>Binary-safe byte arrays, stored as SDS (a dynamic string with length metadata). Redis does not care if the value is UTF-8, JSON, MessagePack, a protobuf blob, or a bitmap.</p>
+  <table>
+    <tr><th>Shape</th><th>Example key</th><th>Commands</th><th>Risk</th></tr>
+    <tr><td>Object cache</td><td><code>user:v3:42</code></td><td><code>GET</code>, <code>SETEX</code>, <code>MGET</code></td><td>Stale data, oversized serialized blobs</td></tr>
+    <tr><td>Counter</td><td><code>views:{video_id}</code></td><td><code>INCRBY</code></td><td>Hot key on celebrity content</td></tr>
+    <tr><td>Idempotency marker</td><td><code>idem:{request_id}</code></td><td><code>SET NX PX</code></td><td>TTL too short or retry after expiry</td></tr>
+    <tr><td>Bitmap</td><td><code>active:2026-05-26</code></td><td><code>SETBIT</code>, <code>BITCOUNT</code></td><td>Large sparse offset can allocate surprising memory</td></tr>
+    <tr><td>Lock token</td><td><code>lock:{resource}</code></td><td><code>SET token NX PX</code></td><td>No fencing token, unsafe under pauses/failover</td></tr>
+  </table>
+</section>
+
+<section class="page">
+  <p>The question is not "can Redis store this value?" It can. It is "will this value stay small, bounded, and cheap to move?"</p>
+  <div class="row">
+    <div class="sticky tl"><b>Multi-MB values</b>Block command execution, replication, persistence rewrite, and network output.</div>
+    <div class="sticky blue tr"><b>Whole-object rewrite</b><code>SET user_blob</code> rewrites the full blob to change one field.</div>
+    <div class="sticky green tl2"><b>No schema version</b>Migrations become read-time guesswork.</div>
+    <div class="sticky tr2"><b>Key misses tenant or auth scope</b>Cross-tenant or permission leaks become possible.</div>
+  </div>
+  <p>Strings for simple bounded values. Hashes when partial field access matters. Streams for ordered event consumption. A real database for durable queries over many attributes.</p>
+
+  <h2>Hashes: object caches with a trap door</h2>
+  <pre>HSET user:42 name "Asha" plan "pro" region "iad"
+HGET user:42 plan</pre>
+  <div class="cards">
+    <div class="card"><div class="hand">good</div><ul>
+      <li><code>HGET user:42 plan</code>: bounded field read</li>
+      <li><code>HMGET user:42 plan region status</code>: bounded multi-field read</li>
+      <li><code>HINCRBY quota:{tenant} used 1</code>: atomic field counter under one key</li>
+      <li>Small hash with TTL: efficient object-shaped cache</li></ul></div>
+    <div class="card"><div class="hand" style="color:var(--red)">risky</div><ul>
+      <li>Giant hash per tenant: one hot, unshardable object</li>
+      <li><code>HGETALL</code> in request path: latency grows with field count and bytes</li>
+      <li>User-controlled field cardinality: memory without a natural cap</li>
+      <li>Hash as a table: no secondary indexes, no planner, no constraints</li></ul></div>
+  </div>
+  <div class="hf-say" data-who="ops" data-name="ON-CALL"><code>HGETALL</code> feels harmless in dev. Then the hash grows.</div>
+  <pre>How many fields can this key contain at p99?
+Who deletes fields?
+Does the whole hash expire, or do fields need separate lifetimes?
+Can this key become hot for one tenant or one celebrity object?</pre>
+  <div class="hf-box" data-kind="nodumb">
+    <dl>
+      <dt>Can each field have its own TTL?</dt>
+      <dd>The reference note says the core hash abstraction has no per-field TTL: use separate keys, accept cleanup logic, or choose another store. Redis 7.4 added per-field expiry (<code>HEXPIRE</code> and related commands), so check your version. The note should mention it.</dd>
+    </dl>
+  </div>
+</section>
+
+<section class="page">
+  <h2 style="margin-top:0">Lists: edge-optimized, not a queue platform</h2>
+  <pre>LPUSH work:queue job1
+BRPOP work:queue 5</pre>
+  <svg class="fig" viewBox="0 0 900 170" role="img" aria-label="A quicklist: a doubly linked sequence of nodes, each node holding a compact listpack of several elements. Push and pop happen at the head and tail.">
+    <g class="rough" stroke-width="2.2">
+      <g fill="#fff3a3" stroke="#1d1d1f"><rect x="120" y="50" width="180" height="60" rx="8"/><rect x="360" y="50" width="180" height="60" rx="8"/><rect x="600" y="50" width="180" height="60" rx="8"/></g>
+      <g stroke="#1d1d1f"><path d="M302 74 H 356" marker-end="url(#hf-ak)"/><path d="M356 88 H 302" marker-end="url(#hf-ak)"/><path d="M542 74 H 596" marker-end="url(#hf-ak)"/><path d="M596 88 H 542" marker-end="url(#hf-ak)"/></g>
+      <g stroke="#2350b8" stroke-width="2.6"><path d="M30 80 H 114" marker-end="url(#hf-ab)"/><path d="M786 80 H 870" marker-end="url(#hf-ab)"/></g>
+    </g>
+    <g font-size="17" text-anchor="middle"><text x="210" y="86">listpack [j9 j8 j7]</text><text x="450" y="86">listpack [j6 j5 j4]</text><text x="690" y="86">listpack [j3 j2 j1]</text></g>
+    <text x="40" y="66" font-size="17" fill="#2350b8">LPUSH</text><text x="800" y="66" font-size="17" fill="#2350b8">BRPOP</text>
+    <text x="450" y="146" font-size="18" text-anchor="middle" fill="#5a5650">quicklist: locality inside each pack, no allocation per element</text>
+  </svg>
+  <table>
+    <tr><th>Operation shape</th><th>Fit</th></tr>
+    <tr><td>Push/pop at head or tail</td><td>Good</td></tr>
+    <tr><td>Blocking pop for simple workers</td><td>Useful</td></tr>
+    <tr><td>Keep a short recent-items list</td><td>Good</td></tr>
+    <tr><td>Scan large ranges repeatedly</td><td>Poor</td></tr>
+    <tr><td>Track ack/retry/dead-letter state</td><td>Streams or a broker fit better</td></tr>
+  </table>
+  <p>Lists are fine for simple queues when loss and retry semantics are acceptable. They are not Kafka: no partition assignment, replay policy, retention semantics, or consumer offsets. The older <code>BRPOPLPUSH</code> pattern moves a job from a ready list to a processing list so a watchdog can requeue abandoned work. For most modern designs, Streams are better: consumer groups make pending delivery state explicit.</p>
+</section>
+
+<!-- ═══════════════ STEP 4 ZSETS / STREAMS ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="Engine, Keyspace, Strings/Hashes/Lists, Zsets/Streams, Command cost, Expire/Evict, Persistence, Replication, Cluster, Contracts" data-at="4"></div>
+  <div class="hf-ticket"><div class="src">TICKET #522</div><div class="msg">"Global leaderboard: one Redis node at 100% CPU. The other 11 are bored."<small>Reported by: games team · 500 M score updates/day to one key</small></div></div>
+  <h2>Sorted sets: two indexes wearing one API</h2>
+  <pre>ZADD leaderboard:daily 9130 alice
+ZRANGE leaderboard:daily 0 9 REV WITHSCORES
+ZRANK leaderboard:daily alice</pre>
+  <svg class="fig" viewBox="0 0 900 230" role="img" aria-label="A large sorted set keeps a dictionary from member to score and a skiplist ordered by score. ZSCORE uses the dictionary; ZRANGE and ZRANK walk the skiplist.">
+    <g class="rough" stroke-width="2.2">
+      <rect x="20" y="40" width="300" height="160" rx="10" fill="#fff3a3" stroke="#1d1d1f"/>
+      <rect x="380" y="40" width="500" height="160" rx="10" fill="#dff0ff" stroke="#2350b8"/>
+      <g stroke="#2350b8"><path d="M400 96 H 860" marker-end="url(#hf-ab)"/><path d="M400 136 H 860" marker-end="url(#hf-ab)"/><path d="M400 176 H 860" marker-end="url(#hf-ab)"/></g>
+    </g>
+    <text x="170" y="30" font-size="19" text-anchor="middle">dictionary</text>
+    <g font-size="18"><text x="40" y="84">alice → 9130</text><text x="40" y="118">bob → 8800</text><text x="40" y="152">carol → 9900</text><text x="40" y="186" fill="#5a5650">"what is Alice's score?"</text></g>
+    <text x="630" y="30" font-size="19" text-anchor="middle" fill="#2350b8">skiplist by score</text>
+    <g font-size="17"><text x="420" y="84">L2: 8800 ──────────── 9900</text><text x="420" y="124">L1: 8800 ──── 9130 ── 9900</text><text x="420" y="164">L0: 8800 · 9130 · 9900</text></g>
+    <text x="630" y="216" font-size="16" text-anchor="middle" fill="#5a5650">"who are the top 10?" · rank</text>
+  </svg>
+  <p>A leaderboard needs "Alice's score?" and "top 10?". A delay queue needs "insert at due time" and "earliest due items". Two structures, one API.</p>
+  <table>
+    <tr><th>Pattern</th><th>Key shape</th><th>Core commands</th><th>Risk</th></tr>
+    <tr><td>Leaderboard</td><td><code>z:rank:{game}:{day}</code></td><td><code>ZADD</code>, <code>ZREVRANGE</code>, <code>ZRANK</code></td><td>Huge hot global board</td></tr>
+    <tr><td>Delay queue</td><td><code>z:due:{shard}</code></td><td><code>ZADD</code>, <code>ZRANGEBYSCORE</code>, <code>ZREM</code></td><td>Claim race without atomic script</td></tr>
+    <tr><td>Recency feed</td><td><code>z:seen:{user}</code></td><td><code>ZADD</code>, <code>ZREMRANGEBYRANK</code></td><td>Per-user memory growth</td></tr>
+    <tr><td>Top-K candidates</td><td><code>z:candidates:{tenant}</code></td><td><code>ZINCRBY</code>, trim by rank</td><td>Write hot tenant</td></tr>
+  </table>
+</section>
+
+<section class="page">
+  <div class="hf-say" data-who="you" data-name="YOU, FIXING #522">A single sorted set lives on one shard. Cluster can't split one key. Shard the board by natural partition, then materialize global top-K periodically.</div>
+  <pre>z:rank:{game}:{region}:{day}
+z:rank:global:{game}:{day}     # derived, not updated on every write</pre>
+
+  <h2>Streams: logs plus delivery metadata</h2>
+  <svg class="fig" viewBox="0 0 900 250" role="img" aria-label="A stream of entries with increasing IDs. A consumer group has a last-delivered-ID cursor. Delivered but unacknowledged entries sit in the Pending Entries List, owned by consumers c1 and c2. Old pending entries can be claimed by another consumer; XACK removes them.">
+    <g class="rough" stroke-width="2">
+      <g fill="#fff" stroke="#1d1d1f"><rect x="20" y="40" width="110" height="44" rx="4"/><rect x="130" y="40" width="110" height="44" rx="4"/><rect x="240" y="40" width="110" height="44" rx="4"/><rect x="350" y="40" width="110" height="44" rx="4"/></g>
+      <g fill="#dff0ff" stroke="#2350b8"><rect x="460" y="40" width="110" height="44" rx="4"/><rect x="570" y="40" width="110" height="44" rx="4"/></g>
+      <rect x="680" y="40" width="110" height="44" rx="4" fill="#fffdf8" stroke="#a39e94" stroke-dasharray="6 5"/>
+      <path d="M460 96 V 120" stroke="#c62828" stroke-width="2.6"/>
+      <rect x="250" y="150" width="400" height="80" rx="10" fill="#fff3a3" stroke="#1d1d1f"/>
+      <path d="M515 86 C 515 120, 460 130, 450 146" fill="none" stroke="#2350b8" marker-end="url(#hf-ab)"/>
+      <path d="M625 86 C 625 120, 560 130, 550 146" fill="none" stroke="#2350b8" marker-end="url(#hf-ab)"/>
+    </g>
+    <g font-size="16" text-anchor="middle"><text x="75" y="67">1710-0</text><text x="185" y="67">1711-0</text><text x="295" y="67">1712-0</text><text x="405" y="67">1713-0</text><text x="515" y="67">1714-0</text><text x="625" y="67">1715-0</text><text x="735" y="67" fill="#a39e94">XADD →</text></g>
+    <text x="452" y="118" font-size="16" text-anchor="end" fill="#c62828">last delivered ID</text>
+    <text x="450" y="178" font-size="18" text-anchor="middle">PEL: 1714-0 → c1 · 1715-0 → c2</text>
+    <text x="450" y="206" font-size="16" text-anchor="middle" fill="#5a5650">XACK removes · claim moves idle ones to another consumer</text>
+    <text x="20" y="30" font-size="17" fill="#5a5650">stream (trim it!)</text>
+  </svg>
+  <div class="flips">
+    <details class="flip"><summary>Stream entry</summary><div>An ID plus field-value pairs.</div></details>
+    <details class="flip"><summary>Consumer group</summary><div>A named consumption view over the stream.</div></details>
+    <details class="flip"><summary>Last delivered ID</summary><div>The group's progress cursor for new messages.</div></details>
+    <details class="flip"><summary>PEL</summary><div>Pending Entries List: delivered but not acknowledged.</div></details>
+    <details class="flip"><summary>Claiming</summary><div>Moving old pending messages to another consumer for retry.</div></details>
+    <details class="flip"><summary>Trimming</summary><div>Bounding stream length or approximate length.</div></details>
+  </div>
+</section>
+
+<section class="page">
+  <table>
+    <tr><th>Use case</th><th>Fit</th></tr>
+    <tr><td>Small event pipelines</td><td>Good when Redis is already in the stack and retention is bounded.</td></tr>
+    <tr><td>Async task dispatch</td><td>Good when retry and pending state are needed.</td></tr>
+    <tr><td>Audit-grade event log</td><td>Usually wrong if Redis is the only durable store.</td></tr>
+    <tr><td>High-volume multi-day replay</td><td>Kafka, Pulsar, Kinesis, or durable log systems usually fit better.</td></tr>
+  </table>
+  <div class="hf-box" data-kind="watch">
+    <p><code>XADD</code> is easy. Forgetting to trim is also easy. Every stream design needs:</p>
+    <pre>retention policy
+max stream length or age
+dead-letter behavior
+consumer idle timeout
+idempotent handler
+backpressure policy
+observability for pending count and lag</pre>
+    <p>Streams make retry state visible. They do not remove the need for idempotent consumers.</p>
+  </div>
+  <h3>Sets, bitmaps, HyperLogLog, geo: small answers to specific questions</h3>
+  <table>
+    <tr><th>Type</th><th>Question</th><th>Example</th><th>Watch out</th></tr>
+    <tr><td>Set</td><td>"Is this member present?"</td><td><code>SISMEMBER banned:{tenant} user42</code></td><td>Big sets are memory-heavy.</td></tr>
+    <tr><td>Bitmap</td><td>"Did ID N do X?"</td><td>daily active users by numeric ID</td><td>Sparse high offsets allocate memory.</td></tr>
+    <tr><td>HyperLogLog</td><td>"Approximately how many unique items?"</td><td>unique visitors per day</td><td>Approximate only, not membership.</td></tr>
+    <tr><td>Geo</td><td>"Which points are near this point?"</td><td>nearby drivers or stores</td><td>Not a full routing or geospatial engine.</td></tr>
+    <tr><td>Bloom/Cuckoo filters in Redis Stack</td><td>"Probably present?"</td><td>cache penetration defense</td><td>False positives and module dependency.</td></tr>
+  </table>
+  <div class="hf-box" data-kind="sharpen" data-title="Cheapest correct structure">
+    <p>Pick the type. Answers on the Solutions page.</p>
+    <table>
+      <tr><td>Count unique visitors per day, ±1% is fine</td><td class="hand">______</td></tr>
+      <tr><td>Is user 42 banned in tenant T?</td><td class="hand">______</td></tr>
+      <tr><td>Which of 10 M numeric user IDs logged in today?</td><td class="hand">______</td></tr>
+      <tr><td>Stores within 2 km</td><td class="hand">______</td></tr>
+      <tr><td>Top players by score</td><td class="hand">______</td></tr>
+    </table>
+  </div>
+  <p>Don't use a sorted set when a set is enough. Don't use a set when a HyperLogLog estimate is enough. Redis cost is mostly memory.</p>
+</section>
+
+<!-- ═══════════════ STEP 5 COMMAND COST ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="Engine, Keyspace, Strings/Hashes/Lists, Zsets/Streams, Command cost, Expire/Evict, Persistence, Replication, Cluster, Contracts" data-at="5"></div>
+  <div class="hf-ticket"><div class="src">TICKET #537</div><div class="msg">"Feed endpoint p99 = 1.8 s. Redis CPU is 12%. Redis is slow, right?"<small>Reported by: feed team · Code: fetch 10,000 IDs, then GET each one</small></div></div>
+  <h2>Command complexity is a latency budget</h2>
+  <p>Docs list time complexity. Production latency also depends on byte volume, allocation, reply size, networking, persistence, replication, and contention.</p>
+  <table>
+    <tr><th>Cost</th><th>Example</th><th>Why it matters</th></tr>
+    <tr><td>Lookup</td><td><code>GET k</code>, <code>HGET h f</code></td><td>Usually small if key and field are bounded.</td></tr>
+    <tr><td>Traversal</td><td><code>LRANGE</code>, <code>SMEMBERS</code>, <code>ZRANGE</code></td><td>Moves many elements through one event loop.</td></tr>
+    <tr><td>Mutation</td><td><code>ZADD</code>, <code>HSET</code>, <code>XADD</code></td><td>Allocates memory and may update multiple structures.</td></tr>
+    <tr><td>Output</td><td>Returning MBs of data</td><td>Blocks reply generation and client output buffers.</td></tr>
+  </table>
+  <div class="hf-box" data-kind="remember">
+    <p>Redis is low latency when each command has a bounded CPU path and bounded reply size. The danger commands hide an unbounded loop behind a friendly name.</p>
+  </div>
+  <div class="hf-box" data-kind="sharpen" data-title="Rule, meet reason">
+    <div class="match">
+      <div>Avoid <code>KEYS</code> in request paths</div><i>• • •</i><div>They are atomic because they block other commands</div>
+      <div>Use <code>SCAN</code> carefully</div><i>• • •</i><div>One key can dominate the shard</div>
+      <div>Bound <code>LRANGE</code>, <code>ZRANGE</code>, <code>HSCAN</code>, <code>SSCAN</code></div><i>• • •</i><div>It scans the full keyspace</div>
+      <div>Keep Lua/scripts/functions short</div><i>• • •</i><div>One RTT per key kills p99</div>
+      <div>Prefer <code>MGET</code> or pipelining over chatty loops</div><i>• • •</i><div>Spreads work over calls but still consumes server work</div>
+      <div>Separate hot, mutable, and large values</div><i>• • •</i><div>Pagination is a correctness feature for latency</div>
+    </div>
+  </div>
+  <div class="hf-say" data-who="you" data-name="YOU, ON #537">10,000 IDs, then 10,000 GETs one at a time. Redis isn't the bottleneck. Our command shape is.</div>
+</section>
+
+<!-- ═══════════════ STEP 6 EXPIRE / EVICT ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="Engine, Keyspace, Strings/Hashes/Lists, Zsets/Streams, Command cost, Expire/Evict, Persistence, Replication, Cluster, Contracts" data-at="6"></div>
+  <div class="hf-ticket"><div class="src">TICKET #548</div><div class="msg">"Users randomly logged out during the flash sale."<small>Reported by: support · Same cluster holds the product cache and sessions · policy: allkeys-lru</small></div></div>
+  <h2>Expiration is not eviction</h2>
+  <div class="hf-box" data-kind="fireside" data-title="Fireside Chat: Expiration and Eviction">
+    <div class="fire">
+      <div class="sp">Expiration</div><div>I am time-based. Expire times live apart from the keyspace. I delete expired keys <b>passively</b> when they are touched, and <b>actively</b> by sampling keys with TTLs, so nobody scans every key every millisecond.</div>
+      <div class="sp b">Eviction</div><div>I am memory-based. When <code>maxmemory</code> is reached, I apply the configured policy, TTL or not.</div>
+      <div class="sp">Expiration</div><div>So I delete what the app said was done.</div>
+      <div class="sp b">Eviction</div><div>And I delete what memory pressure says must go. Sessions included, if you let me.</div>
+    </div>
+  </div>
+  <table>
+    <tr><th>Policy family</th><th>Meaning</th><th>Typical use</th></tr>
+    <tr><td><code>noeviction</code></td><td>Return errors on writes after memory limit</td><td>Critical state where loss is worse than failure</td></tr>
+    <tr><td><code>allkeys-lru</code> / <code>allkeys-lfu</code></td><td>Evict from all keys by approximate recency/frequency</td><td>General cache</td></tr>
+    <tr><td><code>volatile-lru</code> / <code>volatile-lfu</code></td><td>Evict only keys with TTL</td><td>Mixed keyspace where persistent keys must survive</td></tr>
+    <tr><td><code>allkeys-random</code> / <code>volatile-random</code></td><td>Random candidates</td><td>Simple workloads with uniform value</td></tr>
+    <tr><td><code>volatile-ttl</code></td><td>Prefer keys near expiry</td><td>TTL-driven caches</td></tr>
+  </table>
+  <div class="hf-box" data-kind="remember" data-title="Staff-level rule">
+    <p>Eviction policy is part of the data contract. If sessions and cache entries share an instance, the eviction policy becomes a security and availability decision.</p>
+  </div>
+  <div class="hf-box" data-kind="sharpen" data-title="Pick the safer policy">
+    <table>
+      <tr><td>Pure cache</td><td class="hand">______</td></tr>
+      <tr><td>Session store where losing a session logs the user out</td><td class="hand">______</td></tr>
+      <tr><td>Rate limiter counters</td><td class="hand">______</td></tr>
+      <tr><td>Feature flags / config cache</td><td class="hand">______</td></tr>
+    </table>
+  </div>
+  <p>Separate instances or deployments by correctness class when possible. A cache tier and a lock/session tier should not casually share memory pressure.</p>
+</section>
+
+<!-- ═══════════════ STEP 7 PERSISTENCE ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="Engine, Keyspace, Strings/Hashes/Lists, Zsets/Streams, Command cost, Expire/Evict, Persistence, Replication, Cluster, Contracts" data-at="7"></div>
+  <h2>Persistence is a recovery contract</h2>
+  <p>It answers: "If this process restarts, how much can I recover, and how long will it take?" It does <b>not</b> answer: "Can I never lose an acknowledged write under failover?" That is a replication and consensus question.</p>
+  <svg class="fig" viewBox="0 0 900 230" role="img" aria-label="Two persistence paths. RDB: the parent forks a child that writes a point-in-time snapshot while the parent keeps serving; copy-on-write duplicates changed pages. AOF: each write command is appended to a file and fsynced by policy always, everysec, or no.">
+    <g class="rough" stroke-width="2.2">
+      <rect x="20" y="80" width="150" height="70" rx="10" fill="#dff0ff" stroke="#2350b8"/>
+      <rect x="260" y="20" width="170" height="60" rx="10" fill="#fff" stroke="#1d1d1f"/>
+      <rect x="500" y="20" width="160" height="60" rx="8" fill="#f3eedf" stroke="#1d1d1f"/>
+      <rect x="260" y="150" width="170" height="60" rx="10" fill="#fff" stroke="#1d1d1f"/>
+      <rect x="500" y="150" width="160" height="60" rx="8" fill="#f3eedf" stroke="#1d1d1f"/>
+      <g stroke="#1d1d1f" fill="none"><path d="M172 100 C 210 80, 230 60, 256 52" marker-end="url(#hf-ak)"/><path d="M432 50 H 496" marker-end="url(#hf-ak)"/><path d="M172 130 C 210 150, 230 170, 256 178" marker-end="url(#hf-ak)"/><path d="M432 180 H 496" marker-end="url(#hf-ak)"/></g>
+    </g>
+    <text x="95" y="112" font-size="19" text-anchor="middle" fill="#2350b8">parent</text><text x="95" y="136" font-size="15" text-anchor="middle" fill="#2350b8">keeps serving</text>
+    <text x="345" y="56" font-size="18" text-anchor="middle">fork() child</text>
+    <text x="580" y="56" font-size="18" text-anchor="middle">RDB snapshot</text>
+    <text x="345" y="186" font-size="18" text-anchor="middle">append command</text>
+    <text x="580" y="186" font-size="18" text-anchor="middle">AOF file</text>
+    <text x="690" y="44" font-size="16" fill="#c62828">copy-on-write:</text><text x="690" y="64" font-size="16" fill="#c62828">changed pages copied</text>
+    <text x="690" y="174" font-size="16">fsync: always /</text><text x="690" y="194" font-size="16">everysec / no</text>
+  </svg>
+  <table>
+    <tr><th>Mode</th><th>What happens</th><th>Strength</th><th>Cost</th></tr>
+    <tr><td>RDB snapshot</td><td>A child process writes a point-in-time snapshot</td><td>Compact, fast restart, good backups</td><td>Can lose changes since last snapshot</td></tr>
+    <tr><td>AOF</td><td>Append write commands to append-only files</td><td>Better recovery point objective</td><td>More disk I/O, fsync trade-offs, rewrite complexity</td></tr>
+    <tr><td>RDB + AOF</td><td>Use both</td><td>Common durable Redis mode</td><td>More operational moving parts</td></tr>
+    <tr><td>No persistence</td><td>Memory only</td><td>Best for disposable cache</td><td>Full data loss on restart</td></tr>
+  </table>
+  <div class="row">
+    <div class="sticky tl"><b><code>always</code></b>fsync every write. Stronger local durability, higher latency.</div>
+    <div class="sticky blue tr"><b><code>everysec</code></b>fsync roughly every second. The common compromise.</div>
+    <div class="sticky green tl2"><b><code>no</code></b>Let the OS flush. Fast, weaker recovery bound.</div>
+  </div>
+</section>
+
+<section class="page">
+  <div class="hf-box" data-kind="watch">
+    <p>RDB snapshots and AOF rewrites fork a child. The child sees a consistent memory view while the parent keeps writing. Copy-on-write copies every changed page, so a write-heavy workload during a fork can temporarily balloon memory.</p>
+  </div>
+  <pre>dataset memory
++ allocator fragmentation
++ replication backlog
++ client output buffers
++ fork copy-on-write headroom
++ failover/rewrite overhead
++ reserved OS memory</pre>
+  <p>Just a cache? No persistence may be correct. Session store? Persistence reduces restart pain but still needs replication and product behavior for lost sessions. The only store for money, orders, or inventory? You are carrying a risk Redis was not chosen to carry.</p>
+
+<!-- ═══════════════ STEP 8 REPLICATION ═══════════════ -->
+  <div class="hf-here" data-steps="Engine, Keyspace, Strings/Hashes/Lists, Zsets/Streams, Command cost, Expire/Evict, Persistence, Replication, Cluster, Contracts" data-at="8" style="margin-top:28px"></div>
+  <div class="hf-ticket"><div class="src">TICKET #561</div><div class="msg">"After last night's failover, two workers both held the payout lock and both paid."<small>Reported by: finance · Lock: <code>SET lock:payout token NX PX 30000</code></small></div></div>
+  <h2>Replication is asynchronous unless you prove otherwise</h2>
+  <p>Leader-follower. The primary executes writes and streams them to replicas, which acknowledge offsets, may serve reads, and can be promoted.</p>
+  <pre class="hf-seq" data-label="Async replication loss: the client gets OK from the primary, the primary dies before the replica has the write, the replica is promoted, and the write is gone">
+actors: Primary | Replica
+[L] client sees OK, primary has the write
+>g replication stream (lagging)
+[L] primary dies
+[R] promoted, never got the write
+-- the acknowledged write may disappear
+  </pre>
+  <pre>client sees OK
+primary has the write
+replica may not have it yet
+primary dies
+replica promoted
+write may disappear</pre>
+</section>
+
+<section class="page">
+  <table>
+    <tr><th>Workload</th><th>Replication loss impact</th></tr>
+    <tr><td>Cache entry</td><td>Usually fine; source of truth can refill.</td></tr>
+    <tr><td>Rate limiter counter</td><td>Usually tolerable if the design can fail closed or absorb tiny drift.</td></tr>
+    <tr><td>Session</td><td>User may be logged out or lose recent session changes.</td></tr>
+    <tr><td>Lock</td><td>Dangerous if clients assume strong ownership.</td></tr>
+    <tr><td>Payment ledger</td><td>Not acceptable as sole source of truth.</td></tr>
+  </table>
+  <div class="hf-box" data-kind="nodumb">
+    <dl>
+      <dt>Doesn't <code>WAIT</code> fix it?</dt>
+      <dd><code>WAIT</code> blocks until N replicas acknowledge, shrinking the window. It is still not a consensus commit with a majority log and fencing. Speak precisely.</dd>
+    </dl>
+  </div>
+  <table>
+    <tr><th>Read pattern</th><th>Risk</th></tr>
+    <tr><td>Read from primary</td><td>Lower staleness, less read scale.</td></tr>
+    <tr><td>Read from replica</td><td>More read scale, possible stale reads.</td></tr>
+    <tr><td>Read-your-writes required</td><td>Need primary reads, session stickiness, version checks, or another design.</td></tr>
+  </table>
+  <p>Replication lag is not a metric to glance at. It is part of the correctness envelope.</p>
+
+<!-- ═══════════════ STEP 9 CLUSTER ═══════════════ -->
+  <div class="hf-here" data-steps="Engine, Keyspace, Strings/Hashes/Lists, Zsets/Streams, Command cost, Expire/Evict, Persistence, Replication, Cluster, Contracts" data-at="9" style="margin-top:28px"></div>
+  <div class="hf-ticket"><div class="src">TICKET #574</div><div class="msg">"Moved carts to Redis Cluster. Checkout now fails with CROSSSLOT."<small>Reported by: commerce team · Script touches <code>cart:42:items</code> and <code>cart:42:total</code></small></div></div>
+  <h2>Cluster shards the keyspace, not your mental model</h2>
+  <p>16,384 hash slots. A key maps to a slot, a primary owns slots, replicas follow primaries, clients learn the slot map and route directly.</p>
+  <pre>slot = CRC16(key) % 16384</pre>
+</section>
+
+<section class="page">
+  <svg class="fig" viewBox="0 0 900 220" role="img" aria-label="Three primaries own slot ranges 0 to 5460, 5461 to 10922, and 10923 to 16383. Keys cart:{user42}:items, total and coupon hash only user42, so all three land in the same slot on the same primary.">
+    <g class="rough" stroke-width="2.2">
+      <g fill="#fff" stroke="#1d1d1f"><rect x="20" y="130" width="270" height="60" rx="8"/><rect x="600" y="130" width="280" height="60" rx="8"/></g>
+      <rect x="310" y="130" width="270" height="60" rx="8" fill="#dff0ff" stroke="#2350b8"/>
+      <rect x="250" y="10" width="400" height="80" rx="8" fill="#fff3a3" stroke="#1d1d1f"/>
+      <path d="M450 92 V 126" stroke="#2350b8" stroke-width="2.6" marker-end="url(#hf-ab)"/>
+    </g>
+    <g font-size="16"><text x="270" y="36">cart:{user42}:items</text><text x="270" y="58">cart:{user42}:total</text><text x="270" y="80">cart:{user42}:coupon</text></g>
+    <text x="520" y="58" font-size="16" fill="#2350b8">hash only "user42"</text>
+    <g font-size="17" text-anchor="middle"><text x="155" y="158">primary A</text><text x="445" y="158" fill="#2350b8">primary B</text><text x="740" y="158">primary C</text></g>
+    <g font-size="15" text-anchor="middle" fill="#5a5650"><text x="155" y="180">slots 0–5460</text><text x="445" y="180">slots 5461–10922</text><text x="740" y="180">slots 10923–16383</text></g>
+    <text x="450" y="212" font-size="17" text-anchor="middle" fill="#2350b8">same slot → multi-key ops allowed</text>
+  </svg>
+  <p class="small">Slot ranges are an illustration of an even 3-way split.</p>
+  <pre>cart:{user42}:items
+cart:{user42}:total
+cart:{user42}:coupon</pre>
+  <p>Only the text inside <code>{...}</code> is hashed, so these keys can join same-slot multi-key operations. Use hash tags for <b>small</b> transactional groups, not as a comfort blanket.</p>
+  <table>
+    <tr><th>Good hash tag</th><th>Bad hash tag</th></tr>
+    <tr><td><code>{user42}</code> for one user's cart keys</td><td><code>{global}</code> for all carts</td></tr>
+    <tr><td><code>{tenant123}</code> for bounded tenant state</td><td><code>{all}</code> to make cross-key ops easy</td></tr>
+    <tr><td><code>{order987}</code> for one order workflow</td><td><code>{leaderboard}</code> for every score</td></tr>
+  </table>
+  <div class="row">
+    <div class="sticky tl"><b>Stale slot cache</b>Server replies <code>MOVED</code> or <code>ASK</code>; client updates routing.</div>
+    <div class="sticky blue tr"><b>Resharding</b>Keys move; latency can spike if done carelessly.</div>
+    <div class="sticky green tl2"><b>Hot key</b>One slot and one primary get hammered. Cluster cannot split one key.</div>
+    <div class="sticky tr2"><b>Cross-slot multi-key</b>Rejected unless keys share a hash tag.</div>
+    <div class="sticky tl"><b>Primary failure</b>Replica promotion can lose writes not replicated.</div>
+  </div>
+  <p>Cluster scales many independent keys. It is not a cure for bad cardinality, global counters, giant hashes, or one celebrity key.</p>
+</section>
+
+<!-- ═══════════════ STEP 10 CONTRACTS ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="Engine, Keyspace, Strings/Hashes/Lists, Zsets/Streams, Command cost, Expire/Evict, Persistence, Replication, Cluster, Contracts" data-at="10"></div>
+  <h2>Production Redis is one of five contracts</h2>
+  <p>When a team says "we use Redis", ask which contract it owns.</p>
+  <table>
+    <tr><th>Contract</th><th>Redis role</th><th>Source of truth</th><th>Failure posture</th></tr>
+    <tr><td>Cache</td><td>Lossy derived copy</td><td>Database, object store, service API</td><td>Miss, refill, degrade, or serve stale</td></tr>
+    <tr><td>Derived view</td><td>Fast precomputed state</td><td>Event log or database</td><td>Rebuild from source if corrupt</td></tr>
+    <tr><td>Small ephemeral state</td><td>Session, presence, idempotency marker</td><td>Sometimes Redis itself</td><td>Product decision for loss</td></tr>
+    <tr><td>Atomic counter/rate limit</td><td>Short-window ledger</td><td>Redis or event log</td><td>Fail open or fail closed explicitly</td></tr>
+    <tr><td>Coordination helper</td><td>Lock, lease, dedupe gate</td><td>Usually another durable system</td><td>Requires fencing and expiry discipline</td></tr>
+  </table>
+  <div class="hf-say" data-who="you" data-name="YOU, TO THE SIX TEAMS">A cache can evict. A lock key can't be evicted without breaking coordination. A stream with pending work needs its own monitoring. Same cluster, different contracts: that was every ticket this month.</div>
+  <h3>Cache-aside</h3>
+  <div class="row">
+<pre class="hf-code" style="flex:1 1 360px">
+v = redis.get(key)
+if v exists:
+    return v
+
+v = db.get(id)
+redis.set(key, serialize(v), ttl + jitter) //✎ jitter: no synchronized expiry
+return v
+</pre>
+<pre class="hf-code" style="flex:1 1 300px">
+db.update(id, patch)
+redis.delete(key) //✎ next read refills
+</pre>
+  </div>
+  <div class="flips">
+    <details class="flip"><summary>TTL jitter</summary><div>Avoid synchronized expiry waves.</div></details>
+    <details class="flip"><summary>Singleflight / coalescing</summary><div>Avoid a stampede on a hot miss.</div></details>
+    <details class="flip"><summary>Negative caching</summary><div>Avoid repeated misses for absent IDs.</div></details>
+    <details class="flip"><summary>Versioned keys</summary><div>Avoid delete races and schema migration pain.</div></details>
+    <details class="flip"><summary>Stale fallback</summary><div>Keep serving if origin is briefly down, when business allows.</div></details>
+  </div>
+</section>
+
+<section class="page">
+  <h3 style="margin-top:0">Sessions</h3>
+  <pre>session:{token_hash} -> user_id, scopes, expiry, auth_version</pre>
+  <table>
+    <tr><th>Question</th><th>Why it changes the design</th></tr>
+    <tr><td>Is Redis the source of truth for sessions?</td><td>If yes, persistence and eviction policy matter.</td></tr>
+    <tr><td>Is logout/revocation strict?</td><td>Permission caches must fail closed or version-check.</td></tr>
+    <tr><td>Can users be logged out on failover?</td><td>Product may accept this, but say it.</td></tr>
+    <tr><td>Are tokens hashed in keys?</td><td>Raw tokens in Redis keys and logs are a security smell.</td></tr>
+  </table>
+  <h3>Rate limiters</h3>
+<pre class="hf-code">
+key = rate:{user_id}:{epoch_minute}
+count = INCR key
+if count == 1:
+    EXPIRE key 120 //✗ a crash between INCR and EXPIRE leaves a key with no TTL
+allow if count &lt;= limit
+</pre>
+  <p>Better versions use Lua/functions to make increment, TTL, and decision atomic. Sliding-window counters or token buckets reduce boundary spikes. The staff signal is handling hot keys, failover drift, and fail-open vs fail-closed, not the algorithm name.</p>
+  <table>
+    <tr><th>Design choice</th><th>Consequence</th></tr>
+    <tr><td>Per-user key</td><td>Scales by user cardinality.</td></tr>
+    <tr><td>Global key</td><td>Hot key risk.</td></tr>
+    <tr><td>Fail open</td><td>Protects availability, weakens abuse control.</td></tr>
+    <tr><td>Fail closed</td><td>Protects backend, can block good users.</td></tr>
+    <tr><td>Local pre-limit plus Redis global limit</td><td>Reduces Redis QPS, adds approximation.</td></tr>
+  </table>
+  <h3>Leaderboards</h3>
+  <pre>z:rank:{game}:{region}:{day}
+z:rank:{game}:global:{day}       # derived periodically</pre>
+  <p>Regional or bucketed boards for write scale; materialize global top-K asynchronously; store authoritative scoring events elsewhere if scores matter.</p>
+  <div class="hf-box" data-kind="nodumb">
+    <dl>
+      <dt>Is the global key <code>z:rank:global:{game}:{day}</code> or <code>z:rank:{game}:global:{day}</code>?</dt>
+      <dd>The note uses both forms in two sections. Either works; pick one so the key pattern is greppable.</dd>
+    </dl>
+  </div>
+</section>
+
+<section class="page">
+  <h3 style="margin-top:0">Streams and background work</h3>
+  <pre>XADD jobs:{shard} * type email user_id 42
+XREADGROUP GROUP workers c1 COUNT 10 BLOCK 5000 STREAMS jobs:{shard} >
+XACK jobs:{shard} workers 1710-0</pre>
+  <div class="row">
+    <div class="sticky tl"><b>Trim policy</b>Prevent unbounded memory.</div>
+    <div class="sticky blue tr"><b>Pending count alert</b>Detect stuck consumers.</div>
+    <div class="sticky green tl2"><b>Idle claim policy</b>Retry abandoned work.</div>
+    <div class="sticky tr2"><b>Idempotent handler</b>At-least-once delivery can duplicate.</div>
+    <div class="sticky tl"><b>Dead-letter stream</b>Avoid infinite poison-message loops.</div>
+  </div>
+  <h3>Locks</h3>
+  <pre>SET lock:{resource} random_token NX PX 30000</pre>
+  <p>Release only if the token matches: a Lua compare-and-delete.</p>
+  <svg class="fig" viewBox="0 0 900 230" role="img" aria-label="Fencing: worker A takes the lock with token 33, then pauses. The lock expires and worker B takes it with token 34 and writes to storage. Worker A wakes and writes with token 33; storage rejects it because 33 is less than the highest token seen, 34.">
+    <g class="rough" stroke-width="2">
+      <path d="M150 40 V 210M450 40 V 210M750 40 V 210" stroke="#a39e94"/>
+      <path d="M152 70 H 446" stroke="#1d1d1f" marker-end="url(#hf-ak)"/>
+      <rect x="120" y="86" width="60" height="50" fill="#f3eedf" stroke="#a39e94" stroke-dasharray="5 4"/>
+      <path d="M452 110 H 746" stroke="#2350b8" marker-end="url(#hf-ab)"/>
+      <path d="M152 170 H 746" stroke="#c62828" stroke-dasharray="7 5" marker-end="url(#hf-ar)"/>
+    </g>
+    <g font-size="18" text-anchor="middle"><text x="150" y="30">worker A</text><text x="450" y="30">Redis lock</text><text x="750" y="30">storage</text></g>
+    <text x="300" y="62" font-size="16" text-anchor="middle">lock, token 33</text>
+    <text x="196" y="118" font-size="15" fill="#5a5650">GC pause</text>
+    <text x="600" y="102" font-size="16" text-anchor="middle" fill="#2350b8">worker B: write, token 34</text>
+    <text x="300" y="162" font-size="16" text-anchor="middle" fill="#c62828">A wakes: write, token 33</text>
+    <text x="770" y="196" font-size="16" fill="#c62828">33 &lt; 34 → reject</text>
+  </svg>
+  <div class="hf-say" data-who="you" data-name="YOU, CLOSING #561">A lock without a fencing token doesn't protect an external resource from a paused or partitioned client. The downstream system must reject stale owners using a monotonically increasing fencing token.</div>
+  <div class="hf-box" data-kind="remember">
+    <p>Redis can coordinate short-lived best-effort work. For correctness-critical ownership, I need expiry, unique tokens, fencing, and a clear story for failover and process pauses.</p>
+  </div>
+</section>
+
+<!-- ═══════════════ UNDER THE HOOD: CLIENTS, KEYS, MEMORY ═══════════════ -->
+<section class="page">
+  <h2>Under the hood: the client is part of the system</h2>
+  <p>Redis is often fast enough that client mistakes dominate.</p>
+  <table>
+    <tr><th>Client choice</th><th>Production consequence</th></tr>
+    <tr><td>One command per network round trip</td><td>Latency explodes under loops.</td></tr>
+    <tr><td>No timeout</td><td>Threads pile up during Redis stalls.</td></tr>
+    <tr><td>Infinite retry</td><td>Turns a blip into a storm.</td></tr>
+    <tr><td>No circuit breaker</td><td>App keeps hammering a sick cache.</td></tr>
+    <tr><td>Shared connection for blocking command</td><td>Blocks unrelated traffic.</td></tr>
+    <tr><td>Giant pipeline</td><td>Improves throughput but can inflate tail latency and buffers.</td></tr>
+  </table>
+  <div class="cards">
+    <div class="card"><div class="hand">request path pool</div><p>Tight timeout, low latency.</p></div>
+    <div class="card"><div class="hand">blocking consumers</div><p>Stream/list waits without starving request traffic.</p></div>
+    <div class="card"><div class="hand">admin and maintenance</div><p>Scans must not share the p99-critical pool.</p></div>
+    <div class="card"><div class="hand">Pub/Sub</div><p>Dedicated long-lived behavior.</p></div>
+  </div>
+  <p>Timeouts shorter than the user-facing budget. Retries bounded, jittered, and aware of whether the command is idempotent.</p>
+<pre class="hf-code">
+bad:
+  for id in ids:
+      redis.get("user:" + id)     # one RTT each //✗ 10,000 round trips
+
+better:
+  pipeline GET user:1, GET user:2, ...
+
+often better:
+  MGET user:1 user:2 ... //✎ one command, one reply
+</pre>
+  <p>Pipelining is a throughput tool, not a correctness tool. The best client code is boring: explicit timeouts, bounded retries, bounded payloads, separate pools, metrics per command family.</p>
+</section>
+
+<section class="page">
+  <h2>Key design is the system design</h2>
+  <pre>&lt;domain&gt;:&lt;schema_version&gt;:&lt;scope&gt;:&lt;id&gt;:&lt;purpose&gt;
+
+user:v3:profile:42
+rate:v1:{user42}:2026-05-26T10:05
+cart:v2:{user42}:items
+feed:v5:{user42}:home:page:0
+session:v1:sha256:&lt;token_digest&gt;</pre>
+  <table>
+    <tr><th>Question</th><th>Example answer</th></tr>
+    <tr><td>Who owns this namespace?</td><td>Identity service owns <code>session:*</code>.</td></tr>
+    <tr><td>What is the schema version?</td><td><code>user:v3:*</code> can coexist with <code>user:v2:*</code>.</td></tr>
+    <tr><td>What is the TTL contract?</td><td>Profile cache 10 minutes plus jitter.</td></tr>
+    <tr><td>What is the shard unit?</td><td><code>{user42}</code> co-locates one user's cart.</td></tr>
+    <tr><td>What is max cardinality?</td><td>At most one active session per device token.</td></tr>
+    <tr><td>How do we delete or migrate it?</td><td>Versioned keys plus async cleanup.</td></tr>
+  </table>
+  <div class="hf-box" data-kind="spotbug" data-title="Spot the bad keys">
+    <p>Each key has one smell. Name it. Answers on the Solutions page.</p>
+    <pre>1. user:profile:42
+2. search:{q=red shoes size 9}
+3. counter:global:signups
+4. cart:items:42            (multi-tenant app)
+5. presence:42              (set with no TTL)
+6. {all}:cart:42</pre>
+  </div>
+  <h2>Memory modeling beats hope</h2>
+  <pre>number_of_keys
+average key length
+average value size
+data structure overhead
+ttl metadata for expiring keys
+replication backlog
+client buffers
+allocator fragmentation
+copy-on-write headroom
+replica factor
+growth headroom</pre>
+</section>
+
+<section class="page">
+  <p>Example: 50 million session keys.</p>
+  <table>
+    <tr><th>Component</th><th>Rough reasoning</th></tr>
+    <tr><td>Key bytes</td><td>Long prefixes and token digests add up.</td></tr>
+    <tr><td>Value bytes</td><td>Serialized session payload, not just user ID.</td></tr>
+    <tr><td>Object/key overhead</td><td>Dict entries, object headers, SDS headers.</td></tr>
+    <tr><td>TTL metadata</td><td>Session keys almost always expire.</td></tr>
+    <tr><td>Fragmentation</td><td>Allocator behavior under churn.</td></tr>
+    <tr><td>Replica factor</td><td>One replica roughly doubles dataset memory.</td></tr>
+    <tr><td>Fork headroom</td><td>Persistence rewrite can require extra memory.</td></tr>
+  </table>
+  <div class="row">
+    <div class="sticky tl"><b>Short but readable prefixes</b>Save memory without destroying operability.</div>
+    <div class="sticky blue tr"><b>Compact values</b>Less memory and network output.</div>
+    <div class="sticky green tl2"><b>Split hot mutable fields</b>Avoid whole-object rewrites.</div>
+    <div class="sticky tr2"><b>Cap per-user lists</b>Prevent unbounded growth.</div>
+    <div class="sticky tl"><b>Approximate where valid</b>HyperLogLog can replace huge exact sets for counts.</div>
+    <div class="sticky blue tr"><b>Separate workloads</b>Cache churn must not evict sessions or locks.</div>
+  </div>
+  <p>In Redis, memory pressure becomes latency, evictions, failed writes, fork pain, and failover risk.</p>
+</section>
+
+<!-- ═══════════════ CASEBOOK ═══════════════ -->
+<section class="page">
+  <h2>The pager casebook: observability starts with the command</h2>
+  <p>CPU and memory are necessary, not sufficient. If the dashboard can't answer "which key pattern and command caused this?", it is a node dashboard.</p>
+  <details class="pager"><summary>Latency spike</summary><div><b>Ask:</b> Which command spiked? Big reply? Fork? AOF fsync? CPU saturation?<br><b>Look at:</b> p50/p95/p99 command latency, <code>SLOWLOG</code>, <code>LATENCY DOCTOR</code>, fork time.</div></details>
+  <details class="pager"><summary>Memory spike</summary><div><b>Ask:</b> New key cardinality? Big values? Fragmentation? Replica/client buffers?<br><b>Look at:</b> used memory and fragmentation, <code>MEMORY USAGE</code>, <code>MEMORY DOCTOR</code>, <code>redis-cli --bigkeys</code>, client output buffers.</div></details>
+  <details class="pager"><summary>Evictions climbing</summary><div><b>Ask:</b> Which namespace? Expected cache churn or a correctness bug?<br><b>Look at:</b> evicted keys (memory policy is actively changing data), expired keys.</div></details>
+  <details class="pager"><summary>Replica lag</summary><div><b>Ask:</b> Network, disk, huge commands, slow replica, or backlog too small?<br><b>Look at:</b> replication lag in <code>INFO</code>; staleness and failover risk.</div></details>
+  <details class="pager"><summary>Hot key</summary><div><b>Ask:</b> Read hot or write hot? Can it be local-cached, sharded, or precomputed?<br><b>Look at:</b> <code>redis-cli --hotkeys</code> (when an LFU policy supports sampling), commandstats.</div></details>
+  <details class="pager"><summary>Hit rate fine, but misses stampede the DB</summary><div><b>Look at:</b> keyspace hits/misses; add TTL jitter and singleflight.</div></details>
+  <details class="pager"><summary>Connections rejected, clients blocked</summary><div><b>Cause:</b> saturation or bad client behavior.<br><b>Look at:</b> rejected connections / blocked clients, client pools.</div></details>
+  <table>
+    <tr><th>Tool</th><th>Use</th></tr>
+    <tr><td><code>INFO</code></td><td>Broad server, memory, replication, commandstats, keyspace metrics.</td></tr>
+    <tr><td><code>SLOWLOG</code></td><td>Find commands crossing latency threshold.</td></tr>
+    <tr><td><code>LATENCY DOCTOR</code> / latency monitoring</td><td>Diagnose latency events.</td></tr>
+    <tr><td><code>MEMORY USAGE</code></td><td>Inspect per-key memory cost.</td></tr>
+    <tr><td><code>MEMORY DOCTOR</code></td><td>Coarse memory-health hints.</td></tr>
+    <tr><td><code>redis-cli --bigkeys</code></td><td>Sample large keys.</td></tr>
+    <tr><td><code>redis-cli --hotkeys</code></td><td>Find hot keys when LFU policy supports sampling.</td></tr>
+    <tr><td><code>SCAN</code> family</td><td>Incremental keyspace inspection, not a free operation.</td></tr>
+  </table>
+</section>
+
+<!-- ═══════════════ CHEAT CARD / LIMITS ═══════════════ -->
+<section class="page">
+  <h2>The cheat card: a staff-level checklist</h2>
+  <table>
+    <tr><th>Check</th><th>Staff-level answer</th></tr>
+    <tr><td>Role</td><td>Cache, derived view, small state store, stream, or coordination helper?</td></tr>
+    <tr><td>Source of truth</td><td>Can Redis lose this data? If yes, how is it rebuilt?</td></tr>
+    <tr><td>Key shape</td><td>Namespace, version, tenant, shard unit, TTL?</td></tr>
+    <tr><td>Data type</td><td>Why string/hash/zset/stream/etc. instead of another type?</td></tr>
+    <tr><td>Command path</td><td>Are request-path commands bounded in CPU and reply size?</td></tr>
+    <tr><td>Hot keys</td><td>What if one user, tenant, product, or celebrity object gets 100x traffic?</td></tr>
+    <tr><td>Memory</td><td>Max cardinality, value size, overhead, eviction policy?</td></tr>
+    <tr><td>Expiration</td><td>Who sets TTL, how is jitter applied, what if cleanup lags?</td></tr>
+    <tr><td>Persistence</td><td>Is restart recovery needed? Acceptable RPO/RTO?</td></tr>
+    <tr><td>Replication</td><td>Can acknowledged writes be lost on failover? Does that matter?</td></tr>
+    <tr><td>Cluster</td><td>Are multi-key operations same-slot? Are hash tags too broad?</td></tr>
+    <tr><td>Client behavior</td><td>Timeouts, retries, pooling, pipelining, circuit breakers?</td></tr>
+    <tr><td>Degraded mode</td><td>If Redis is slow or down: fail open, fail closed, serve stale, or bypass?</td></tr>
+    <tr><td>Observability</td><td>Which metrics prove correctness, not just node health?</td></tr>
+  </table>
+  <h3>What Redis does not solve</h3>
+  <div class="flips">
+    <details class="flip"><summary>Durable transactional storage?</summary><div>Not a replacement.</div></details>
+    <details class="flip"><summary>One hot key?</summary><div>It cannot split it.</div></details>
+    <details class="flip"><summary>Unbounded reads?</summary><div>Not made safe.</div></details>
+    <details class="flip"><summary>Idempotency?</summary><div>Still your job.</div></details>
+    <details class="flip"><summary>Async replication?</summary><div>Not consensus.</div></details>
+  </div>
+  <p class="hand">That honesty is the difference between a senior answer and a staff answer.</p>
+</section>
+
+<!-- ═══════════════ INTERVIEW ═══════════════ -->
+<section class="page">
+  <h2>In the interview room: 90 seconds at the whiteboard</h2>
+  <pre>app
+  -> cluster-aware Redis client
+  -> slot owner primary
+  -> event loop
+  -> keyspace dict
+  -> object encoding
+  -> reply
+        |
+        +-> async replica
+        +-> AOF/RDB depending on persistence</pre>
+  <div class="hf-say right" data-who="you" data-name="YOU, OUT LOUD">I use Redis when my access pattern is key-based, the working set fits in memory, commands are bounded, and the correctness contract tolerates Redis's replication and persistence model. Within one shard, Redis gives atomic data-structure operations. Across shards and failover, I need explicit design for hash tags, replication lag, lost writes, and degraded mode.</div>
+  <table>
+    <tr><th>Prompt</th><th>Redis answer</th></tr>
+    <tr><td>URL shortener</td><td>Cache <code>short_code -&gt; long_url</code> with TTL or write-through invalidation. Source of truth remains DB.</td></tr>
+    <tr><td>Rate limiter</td><td>Per-identity counters or token buckets with TTL, Lua for atomic decision, fail-open/closed policy.</td></tr>
+    <tr><td>News feed</td><td>Cache feed pages or per-user sorted sets; source events live elsewhere. Handle fanout and hot users.</td></tr>
+    <tr><td>Leaderboard</td><td>Sorted sets by partition, derived global top-K, authoritative score events elsewhere.</td></tr>
+    <tr><td>Presence</td><td>Short TTL heartbeats, tolerate false offline/online windows.</td></tr>
+    <tr><td>Job queue</td><td>Streams with consumer groups only if retention and throughput fit. Otherwise a durable broker.</td></tr>
+    <tr><td>Distributed lock</td><td><code>SET NX PX</code> only for short best-effort locks; fencing for correctness-critical resources.</td></tr>
+  </table>
+  <div class="hf-say right" data-who="you" data-name="YOU, CLOSING">My biggest Redis risks are hot keys, big keys, unbounded commands, memory pressure, stale replica reads, and ambiguous source-of-truth ownership.</div>
+</section>
+
+<!-- ═══════════════ BULLETS ═══════════════ -->
+<section class="page">
+  <div class="hf-box" data-kind="bullets">
+    <ul>
+      <li>One shard = one ordered mutation stream: atomic small changes, and one slow command stalls everyone.</li>
+      <li>Keyspace dict → object header (type, encoding, ptr, LRU/LFU, flags); small objects promote when they grow.</li>
+      <li>Memory bill = keys + headers + allocator + nodes + replication/client buffers + fork CoW.</li>
+      <li>Strings bounded; hashes for partial fields (beware <code>HGETALL</code>); lists for edges only.</li>
+      <li>Sorted set = dict + skiplist; one key lives on one shard.</li>
+      <li>Streams = log + PEL; trim, claim, dead-letter, idempotent consumers.</li>
+      <li>Cost = lookup + traversal + mutation + output; no <code>KEYS</code>, bound ranges, <code>MGET</code>/pipeline.</li>
+      <li>Expiration is time; eviction is memory. Eviction policy is a data contract.</li>
+      <li>RDB/AOF answer restart, not failover. <code>everysec</code> is the common compromise.</li>
+      <li>Replication is async; <code>WAIT</code> narrows, does not close, the loss window.</li>
+      <li>Cluster: 16,384 slots, <code>CRC16(key) % 16384</code>, hash tags for small groups only.</li>
+      <li>Five contracts: cache, derived view, ephemeral state, counter/limit, coordination helper.</li>
+      <li>Locks need fencing tokens.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ═══════════════ SOLUTIONS ═══════════════ -->
+<section class="page">
+  <h2>Solutions</h2>
+  <div class="hf-box" data-kind="solution" data-title="Where does the invariant stop?">
+    <table>
+      <tr><td>Same shard</td><td class="answer">Cross-slot ops in Cluster are restricted unless keys share a hash tag</td></tr>
+      <tr><td>Main thread</td><td class="answer">Long commands, large values, or slow scripts block the shard</td></tr>
+      <tr><td>Primary-local acknowledgment</td><td class="answer">Failover can lose recently acknowledged writes</td></tr>
+      <tr><td>Memory resident data</td><td class="answer">Memory overhead and eviction policy are part of correctness</td></tr>
+    </table>
+  </div>
+  <div class="hf-box" data-kind="solution" data-title="Cheapest correct structure">
+    <p>Unique visitors: <span class="answer">HyperLogLog</span>. Banned check: <span class="answer">Set</span>. Logged-in today by numeric ID: <span class="answer">Bitmap</span>. Within 2 km: <span class="answer">Geo</span>. Top players: <span class="answer">Sorted set</span>.</p>
+    <pre>Need exact membership? Set.
+Need dense numeric flags? Bitmap.
+Need approximate cardinality? HyperLogLog.
+Need radius lookup? Geo.
+Need ordered score? Sorted set.</pre>
+  </div>
+  <div class="hf-box" data-kind="solution" data-title="Rule, meet reason">
+    <table>
+      <tr><td><code>KEYS</code></td><td class="answer">It scans the full keyspace</td></tr>
+      <tr><td><code>SCAN</code></td><td class="answer">Spreads work over calls but still consumes server work</td></tr>
+      <tr><td>Bound ranges</td><td class="answer">Pagination is a correctness feature for latency</td></tr>
+      <tr><td>Short scripts</td><td class="answer">They are atomic because they block other commands</td></tr>
+      <tr><td><code>MGET</code> / pipelining</td><td class="answer">One RTT per key kills p99</td></tr>
+      <tr><td>Separate hot/mutable/large</td><td class="answer">One key can dominate the shard</td></tr>
+    </table>
+  </div>
+  <div class="hf-box" data-kind="solution" data-title="Pick the safer policy">
+    <p>Pure cache: <span class="answer"><code>allkeys-lfu</code> or <code>allkeys-lru</code> with TTLs and jitter</span>. Sessions: <span class="answer"><code>noeviction</code>, capacity alarms, explicit TTL cleanup</span>. Rate limiter: <span class="answer">TTL on every key, separate instance or strict namespace</span>. Feature flags/config: <span class="answer">local fallback plus short TTL; avoid eviction sharing with noisy keys</span>.</p>
+  </div>
+  <div class="hf-box" data-kind="solution" data-title="Spot the bad keys">
+    <p><span class="answer">1.</span> No version. <span class="answer">2.</span> Raw user input in key: cardinality, privacy, injection-like naming. <span class="answer">3.</span> Global key for global state: hot key, single-shard limit. <span class="answer">4.</span> Tenant omitted: isolation and deletion are hard. <span class="answer">5.</span> TTL missing on ephemeral key: memory leak. <span class="answer">6.</span> Hash tag too broad: hot slot in Cluster.</p>
+  </div>
+  <h3>Where to go next</h3>
+  <ul>
+    <li><a href="../../markdown/system-design/04-storage/04-redis-internals.md">Redis Internals</a>: the reference note this chapter retells.</li>
+    <li><a href="../../markdown/system-design/04-storage/05-redis-as-a-distributed-system.md">Redis As A Distributed System</a>: the HLD view.</li>
+    <li>Redis docs: <a href="https://redis.io/docs/latest/develop/data-types/">Data types</a>, <a href="https://redis.io/docs/latest/commands/object-encoding/">OBJECT ENCODING</a>, <a href="https://redis.io/docs/latest/develop/using-commands/pipelining/">Pipelining</a>, <a href="https://redis.io/docs/latest/develop/using-commands/transactions/">Transactions</a>, <a href="https://redis.io/docs/latest/develop/programmability/eval-intro/">Lua scripting</a>, <a href="https://redis.io/docs/latest/develop/data-types/streams/">Streams</a>.</li>
+    <li>Redis operations docs: <a href="https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/">Persistence</a>, <a href="https://redis.io/docs/latest/operate/oss_and_stack/management/replication/">Replication</a>, <a href="https://redis.io/docs/latest/operate/oss_and_stack/management/sentinel/">Sentinel</a>, <a href="https://redis.io/docs/latest/operate/oss_and_stack/reference/cluster-spec/">Cluster specification</a>, <a href="https://redis.io/docs/latest/develop/reference/eviction/">Eviction</a>, <a href="https://redis.io/docs/latest/operate/oss_and_stack/management/optimization/latency/">Latency diagnosis</a>.</li>
+    <li>Source map: <a href="https://github.com/redis/redis/blob/unstable/src/server.h"><code>src/server.h</code></a>, <a href="https://github.com/redis/redis/blob/unstable/src/ae.c"><code>src/ae.c</code></a>, <a href="https://github.com/redis/redis/blob/unstable/src/networking.c"><code>src/networking.c</code></a>, <a href="https://github.com/redis/redis/blob/unstable/src/dict.c"><code>src/dict.c</code></a>, <a href="https://github.com/redis/redis/blob/unstable/src/sds.c"><code>src/sds.c</code></a>, <a href="https://github.com/redis/redis/blob/unstable/src/listpack.c"><code>src/listpack.c</code></a>, <a href="https://github.com/redis/redis/blob/unstable/src/quicklist.c"><code>src/quicklist.c</code></a>, <a href="https://github.com/redis/redis/blob/unstable/src/t_hash.c"><code>src/t_hash.c</code></a>, <a href="https://github.com/redis/redis/blob/unstable/src/t_zset.c"><code>src/t_zset.c</code></a>, <a href="https://github.com/redis/redis/blob/unstable/src/t_stream.c"><code>src/t_stream.c</code></a>.</li>
+  </ul>
+</section>
+
+<script>
+/* Head First chapter kit: turns small text blocks into hand-drawn figures.
+   Components: .hf-box[data-kind], .hf-say[data-who], .hf-here, pre.hf-seq, pre.hf-code, pre.hf-lanes.
+   The authoring guide is cheatsheets/head-first/AGENTS.md. */
+(function () {
+  "use strict";
+  const C = { ink: "#1d1d1f", soft: "#5a5650", faint: "#a39e94", blue: "#2350b8", red: "#c62828", green: "#2e7d32", panel: "#f3eedf" };
+  const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+  // ── shared drawing parts ───────────────────────────
+  const strokeHead = 'fill="none" stroke="#1d1d1f" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"';
+  const body = '<circle cx="35" cy="22" r="14" fill="#fff"/><path d="M35 36v36M35 48l-18 12M35 48l18 12M35 72l-13 30M35 72l13 30"/>';
+  const eyes = '<path d="M30 20h.1M40 20h.1" stroke-width="3.6"/>';
+  const CHARS = {
+    you: `<g ${strokeHead}>${body}${eyes}<path d="M29 28q6 4 12 0"/><path d="M22 14l3-7 4 5 4-7 3 6 5-5 2 7 4-2"/></g>`,
+    ops: `<g ${strokeHead}>${body}${eyes}<path d="M30 29h10"/><path d="M19 22a16 16 0 0 1 32 0"/><rect x="16" y="19" width="5" height="9" rx="2" fill="#1d1d1f"/><path d="M19 28q2 8 11 7"/></g>`,
+    pm: `<g ${strokeHead}>${body}<circle cx="30" cy="20" r="4"/><circle cx="41" cy="20" r="4"/><path d="M34 20h3"/><path d="M29 28q6 4 12 0"/><rect x="47" y="52" width="16" height="20" rx="2" fill="#fff3a3"/><path d="M50 58h10M50 63h10M50 68h6" stroke-width="1.5"/></g>`,
+    user: `<g ${strokeHead}>${body}${eyes}<path d="M29 29q6-3 12 0"/><rect x="49" y="50" width="11" height="18" rx="2" fill="#dff0ff"/></g>`,
+    interviewer: `<g ${strokeHead}>${body}<circle cx="30" cy="20" r="4"/><circle cx="41" cy="20" r="4"/><path d="M34 20h3M30 29h10"/><path d="M35 36l-3 6 3 14 3-14z" fill="#c62828" stroke-width="1.5"/></g>`,
+    kernel: `<g ${strokeHead}><rect x="10" y="8" width="50" height="46" rx="8" fill="#f3eedf"/>${eyes.replace(/20/g, "26")}<path d="M28 38q7 5 14 0"/><path d="M18 8V2M30 8V2M42 8V2M54 8V2M18 54v6M30 54v6M42 54v6M54 54v6"/><path d="M35 60v14M35 66l-14 8M35 66l14 8M35 74l-10 28M35 74l10 28"/></g>`
+  };
+  const ICON = (p) => `<g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${p}</g>`;
+  const ICONS = {
+    bulb: ICON('<path d="M15 4a8 8 0 0 0-5 14v4h10v-4a8 8 0 0 0-5-14z"/><path d="M11 25h8M12 28h6"/>'),
+    pencil: ICON('<path d="M4 26l3-9 14-14 6 6-14 14z"/><path d="M7 17l6 6M18 6l6 6"/>'),
+    qm: ICON('<path d="M10 10a5 5 0 1 1 7 4.6c-1.4.7-2 1.6-2 3V20"/><path d="M15 25v.5"/>'),
+    warn: ICON('<path d="M15 3l13 24H2z"/><path d="M15 11v8M15 23v.5"/>'),
+    cup: ICON('<path d="M5 11h16v7a7 7 0 0 1-7 7h-2a7 7 0 0 1-7-7z"/><path d="M21 13h2a3 3 0 0 1 0 6h-2M10 3c-1 2 1 3 0 5M15 3c-1 2 1 3 0 5"/>'),
+    fire: ICON('<path d="M15 3c2 6 9 8 9 15a9 9 0 0 1-18 0c0-4 3-6 3-9 2 2 3 4 3 4 0-4 1-7 3-10z"/>'),
+    magnet: ICON('<path d="M6 4v10a9 9 0 0 0 18 0V4h-6v10a3 3 0 0 1-6 0V4z"/><path d="M6 9h6M18 9h6"/>'),
+    mask: ICON('<path d="M3 9c4-3 20-3 24 0 0 8-4 14-12 14S3 17 3 9z"/><path d="M8 13q3-2 5 0M17 13q3-2 5 0"/>'),
+    bug: ICON('<ellipse cx="15" cy="17" rx="7" ry="9"/><path d="M15 8v18M8 13H3M8 19H3M22 13h5M22 19h5M11 6l-2-3M19 6l2-3"/>'),
+    check: ICON('<path d="M4 16l7 7L26 6"/>'),
+    key: ICON('<circle cx="9" cy="15" r="5"/><path d="M14 15h13M22 15v5M26 15v4"/>'),
+    pin: ICON('<path d="M10 3h10l-2 8 5 5H7l5-5z"/><path d="M15 16v11"/>'),
+    eye: ICON('<path d="M2 15s5-9 13-9 13 9 13 9-5 9-13 9S2 15 2 15z"/><circle cx="15" cy="15" r="4"/>')
+  };
+  const KINDS = {
+    brain: ["BRAIN POWER", "bulb"], sharpen: ["Sharpen your pencil", "pencil"], nodumb: ["There are no Dumb Questions", "qm"],
+    watch: ["Watch it!", "warn"], relax: ["Relax", "cup"], fireside: ["Fireside Chat", "fire"], magnets: ["Code Magnets", "magnet"],
+    whoami: ["Who am I?", "mask"], spotbug: ["Spot the bug", "bug"], bethe: ["Be the …", "eye"], bullets: ["BULLET POINTS", "check"],
+    solution: ["Exercise Solution", "key"], remember: ["Remember this", "pin"]
+  };
+
+  const defs = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+    <filter id="hf-rough" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7"/><feDisplacementMap in="SourceGraphic" scale="2.6"/></filter>
+    ${[["k", C.ink], ["b", C.blue], ["r", C.red], ["g", C.faint]].map(([id, c]) =>
+      `<marker id="hf-a${id}" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M1,1.5 L10.5,6 L1,10.5" fill="none" stroke="${c}" stroke-width="1.8" stroke-linecap="round"/></marker>`).join("")}
+    ${Object.entries(CHARS).map(([k, v]) => `<symbol id="hf-${k}" viewBox="0 0 70 110">${v}</symbol>`).join("")}
+    ${Object.entries(ICONS).map(([k, v]) => `<symbol id="hf-i-${k}" viewBox="0 0 30 30">${v}</symbol>`).join("")}
+  </defs></svg>`;
+
+  // ── boxes ──────────────────────────────────────────
+  function boxes() {
+    document.querySelectorAll(".hf-box[data-kind]").forEach((el) => {
+      const [title, icon] = KINDS[el.dataset.kind] || [el.dataset.kind, "pin"];
+      const tag = document.createElement("div");
+      tag.className = "tag";
+      tag.innerHTML = `<svg style="color:currentColor"><use href="#hf-i-${icon}"/></svg>${esc(el.dataset.title || title)}`;
+      el.prepend(tag);
+    });
+  }
+
+  // ── characters ─────────────────────────────────────
+  function characters() {
+    document.querySelectorAll(".hf-say[data-who]").forEach((el) => {
+      const bubble = document.createElement("div");
+      bubble.className = "bubble";
+      if (el.dataset.name) bubble.innerHTML = `<span class="who">${esc(el.dataset.name)}</span>`;
+      while (el.firstChild) bubble.appendChild(el.firstChild);
+      el.innerHTML = `<svg viewBox="0 0 70 110" role="img" aria-label="${esc(el.dataset.name || el.dataset.who)}"><use href="#hf-${el.dataset.who}"/></svg>`;
+      el.appendChild(bubble);
+    });
+  }
+
+  // ── you-are-here map ───────────────────────────────
+  function here() {
+    document.querySelectorAll(".hf-here[data-steps]").forEach((el) => {
+      const steps = el.dataset.steps.split(",").map((s) => s.trim());
+      const at = +el.dataset.at || 0;
+      const W = 960, n = steps.length, x0 = 50, x1 = W - 50, gap = (x1 - x0) / (n - 1);
+      const xs = steps.map((_, i) => x0 + i * gap);
+      let d = `M${xs[0]} 46`;
+      for (let i = 1; i < n; i++) d += ` Q ${xs[i - 1] + gap / 2} ${i % 2 ? 30 : 62}, ${xs[i]} 46`;
+      let s = `<path class="rough" d="${d}" fill="none" stroke="${C.faint}" stroke-width="2.2" stroke-dasharray="7 6"/>`;
+      steps.forEach((label, i) => {
+        const cur = i + 1 === at, done = i + 1 < at;
+        s += `<circle class="rough" cx="${xs[i]}" cy="46" r="${cur ? 15 : 10}" fill="${cur ? "#ffec6e" : done ? C.ink : "#fff"}" stroke="${cur ? C.red : C.ink}" stroke-width="${cur ? 3 : 2}"/>`;
+        s += `<text x="${xs[i]}" y="${cur ? 92 : 88}" text-anchor="middle" font-size="${cur ? 22 : 18}" fill="${cur ? C.red : C.soft}">${esc(label)}</text>`;
+      });
+      if (at) {
+        const x = xs[at - 1];
+        s += `<text x="${x}" y="8" text-anchor="middle" font-size="20" fill="${C.red}">you are here</text><path d="M${x} 13 V 24" stroke="${C.red}" stroke-width="2" marker-end="url(#hf-ar)"/>`;
+      }
+      el.innerHTML = `<svg viewBox="0 -8 ${W} 108" role="img" aria-label="Chapter map, step ${at} of ${n}: ${esc(steps[at - 1] || "")}">${s}</svg>`;
+    });
+  }
+
+  // ── sequence diagrams ──────────────────────────────
+  // actors: Client | Server      >  label   (left to right, ink)     <  label  (right to left)
+  // add r, b or g after the arrow for red, blue or grey: >r GET   <b 200 OK   >g SYN
+  // -- text   band across both lifelines     [L] text / [R] text   state note beside the last arrow end
+  // ]3 text   bracket on the right over the last 3 arrows     #L text   thick blue bar on the left lifeline from here down
+  function seq() {
+    document.querySelectorAll("pre.hf-seq").forEach((el) => {
+      const lines = el.textContent.split("\n").map((l) => l.trim()).filter(Boolean);
+      const W = +el.dataset.width || 960, L = +el.dataset.l || 250, R = +el.dataset.r || 640, dy = 22;
+      let names = ["Client", "Server"], y = 64, lastL = y, lastR = y, out = [], spans = [], bar = null;
+      const colors = { "": C.ink, r: C.red, b: C.blue, g: C.faint }, mk = { "": "k", r: "r", b: "b", g: "g" };
+      for (const line of lines) {
+        let m;
+        if ((m = line.match(/^actors:\s*(.+?)\s*\|\s*(.+)$/))) { names = [m[1], m[2]]; continue; }
+        if ((m = line.match(/^([<>])([rbg]?)\s+(.*)$/))) {
+          y += 52;
+          const right = m[1] === ">", col = colors[m[2]], [x1, x2] = right ? [L + 2, R - 4] : [R - 2, L + 4];
+          out.push(`<path class="rough" d="M${x1} ${y} L ${x2} ${y + dy}" stroke="${col}" stroke-width="2.2" marker-end="url(#hf-a${mk[m[2]]})"/>`);
+          out.push(`<text x="${(L + R) / 2}" y="${y - 3}" text-anchor="middle" font-size="22" fill="${col}">${esc(m[3])}</text>`);
+          spans.push([y, y + dy]);
+          if (right) { lastL = y; lastR = y + dy; } else { lastR = y; lastL = y + dy; }
+          continue;
+        }
+        if ((m = line.match(/^--\s*(.*)$/))) {
+          y += 50;
+          out.push(`<rect class="rough" x="${L + 10}" y="${y - 14}" width="${R - L - 20}" height="36" rx="10" fill="${C.panel}" stroke="${C.faint}" stroke-width="1.5"/>`);
+          out.push(`<text x="${(L + R) / 2}" y="${y + 10}" text-anchor="middle" font-size="20" fill="${C.soft}">${esc(m[1])}</text>`);
+          lastL = lastR = y; continue;
+        }
+        if ((m = line.match(/^\[([LR])\]\s*(.*)$/))) {
+          const left = m[1] === "L", yy = (left ? lastL : lastR) + 6;
+          out.push(`<text x="${left ? L - 16 : R + 16}" y="${yy}" text-anchor="${left ? "end" : "start"}" font-size="19" fill="${C.soft}">${esc(m[2])}</text>`);
+          continue;
+        }
+        if ((m = line.match(/^\](\d+)\s*(.*)$/))) {
+          const k = Math.min(+m[1], spans.length), a = spans[spans.length - k][0], b = spans[spans.length - 1][1], bx = R + 150;
+          out.push(`<path class="rough" d="M${bx} ${a} q 12 0 12 12 V ${(a + b) / 2 - 8} q 0 8 9 8 q -9 0 -9 8 V ${b - 12} q 0 12 -12 12" fill="none" stroke="${C.red}" stroke-width="2"/>`);
+          m[2].split("/").forEach((t, i) => out.push(`<text x="${bx + 30}" y="${(a + b) / 2 - 8 + i * 24}" font-size="22" fill="${C.red}">${esc(t.trim())}</text>`));
+          continue;
+        }
+        if ((m = line.match(/^#L\s*(.*)$/))) { bar = { y: lastL, text: m[1] }; continue; }
+      }
+      const H = y + (bar ? 120 : 64);
+      if (bar) {
+        out.push(`<path d="M${L} ${bar.y} V ${H - 14}" stroke="${C.blue}" stroke-width="8" stroke-linecap="round"/>`);
+        bar.text.split("/").forEach((t, i) => out.push(`<text x="${L - 16}" y="${bar.y + 30 + i * 22}" text-anchor="end" font-size="${i ? 19 : 23}" fill="${C.blue}">${esc(t.trim())}</text>`));
+      }
+      const head = `<path class="rough" d="M${L} 46 V ${H - 10} M${R} 46 V ${H - 10}" stroke="${C.faint}" stroke-width="2.4"/>
+        <text x="${L}" y="34" text-anchor="middle" font-size="27">${esc(names[0])}</text><text x="${R}" y="34" text-anchor="middle" font-size="27">${esc(names[1])}</text>`;
+      const svg = document.createElement("div");
+      svg.innerHTML = `<svg class="fig" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(el.dataset.label || "sequence diagram")}">${head}${out.join("")}</svg>`;
+      el.replaceWith(svg.firstChild);
+    });
+  }
+
+  // ── annotated code: write //✎ note (blue) or //✗ note (red) at the end of a line ──
+  function code() {
+    document.querySelectorAll("pre.hf-code").forEach((el) => {
+      const lines = el.innerHTML.replace(/^\n+|\s+$/g, "").split("\n");
+      const box = document.createElement("div");
+      box.className = "hf-code";
+      for (const raw of lines) {
+        const m = raw.match(/^(.*?)\s*\/\/([✎✗])\s?(.*)$/);
+        if (m) box.insertAdjacentHTML("beforeend", `<code>${m[1] || " "}</code><span class="${m[2] === "✗" ? "red" : ""}">${m[3]}</span>`);
+        else box.insertAdjacentHTML("beforeend", `<code class="full">${raw || " "}</code>`);
+      }
+      el.replaceWith(box);
+    });
+  }
+
+  // ── packet lanes ───────────────────────────────────
+  // ## heading     name: A1 A2 !B2 ~B3 | note      (!x lost, ~x held, | note; |! red note)
+  function lanes() {
+    document.querySelectorAll("pre.hf-lanes").forEach((el) => {
+      const div = document.createElement("div");
+      div.className = "hf-lanes";
+      el.textContent.split("\n").map((l) => l.trim()).filter(Boolean).forEach((line) => {
+        if (line.startsWith("## ")) { div.insertAdjacentHTML("beforeend", `<div class="lt">${esc(line.slice(3))}</div>`); return; }
+        const [lhs, note] = line.split(/\s\|/);
+        const [name, toks] = lhs.split(":");
+        const pks = (toks || "").trim().split(/\s+/).filter(Boolean).map((t) =>
+          t[0] === "!" ? `<span class="pk lost">${esc(t.slice(1))}</span>` : t[0] === "~" ? `<span class="pk held">${esc(t.slice(1))}</span>` : `<span class="pk">${esc(t)}</span>`).join("");
+        const n = note ? (note[0] === "!" ? `<span class="note red">${esc(note.slice(1).trim())}</span>` : `<span class="note">${esc(note.trim())}</span>`) : "";
+        div.insertAdjacentHTML("beforeend", `<div class="lane"><span class="ln">${name.trim() === "note" ? "" : esc(name.trim())}</span>${pks}${n}</div>`);
+      });
+      el.replaceWith(div);
+    });
+  }
+
+  // ── paper switcher: lets the reader try each paper style; the choice is kept per browser ──
+  const PAPERS = ["lined", "grid", "dots", "legal", "kraft", "plain"];
+  function paper() {
+    const body = document.body;
+    if (body.dataset.switcher === "off") return;
+    let saved = null;
+    try { saved = localStorage.getItem("hf-paper"); } catch (e) { /* storage blocked */ }
+    if (PAPERS.includes(saved)) body.dataset.paper = saved;
+    const bar = document.createElement("div");
+    bar.className = "hf-paper";
+    bar.setAttribute("role", "group");
+    bar.setAttribute("aria-label", "Paper style");
+    bar.innerHTML = "paper:" + PAPERS.map((p) => `<button type="button" data-p="${p}">${p}</button>`).join("");
+    const mark = () => bar.querySelectorAll("button").forEach((b) =>
+      b.setAttribute("aria-pressed", String(b.dataset.p === (body.dataset.paper || "lined"))));
+    bar.addEventListener("click", (e) => {
+      const p = e.target.dataset && e.target.dataset.p;
+      if (!p) return;
+      body.dataset.paper = p;
+      try { localStorage.setItem("hf-paper", p); } catch (err) { /* storage blocked */ }
+      mark();
+    });
+    mark();
+    body.appendChild(bar);
+  }
+
+  function pages() { document.querySelectorAll(".page").forEach((p, i) => { p.dataset.page = i + 1; }); }
+
+  function init() {
+    document.body.insertAdjacentHTML("afterbegin", defs);
+    seq(); code(); lanes(); here(); boxes(); characters(); pages(); paper();
+    window.addEventListener("beforeprint", () => document.querySelectorAll("details").forEach((d) => { d.open = true; }));
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+  else init();
+})();
+</script>
+</body>
+</html>

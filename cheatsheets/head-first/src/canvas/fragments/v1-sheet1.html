@@ -1,0 +1,56 @@
+<section class="canvas" aria-label="Stack Variation 1">
+  <svg class="ink" viewBox="0 0 1600 1000" role="img" aria-label="Bars 5, 3, 4, 7 at indexes 0 to 3. The current bar 7 at index 3 is to the right of the bar 5 at index 0 and bigger, so it is its next greater. The code line ans[j] = a[i] is circled as the moment the answer is written.">
+    <path d="M64 108 C 200 98, 380 112, 560 102" fill="none" stroke="var(--terra)" stroke-width="4" stroke-linecap="round"/>
+
+    <!-- the note's example: 5, 3, 4, 7 -->
+    <g class="rough">
+      <rect class="pop"  x="820"  y="245" width="100" height="225" style="fill:var(--mint)"/>
+      <rect class="bar"  x="960"  y="335" width="100" height="135" style="stroke:var(--soft)"/>
+      <rect class="bar"  x="1100" y="290" width="100" height="180" style="stroke:var(--soft)"/>
+      <rect class="wall" x="1240" y="155" width="100" height="315"/>
+      <path class="ground" d="M790 470 H 1370"/>
+      <path class="arr s" d="M1250 162 C 1120 120, 960 140, 878 236" marker-end="url(#ah)"/>
+      <path class="arr t" d="M1380 250 C 1365 252, 1355 256, 1346 262" marker-end="url(#ah)"/>
+    </g>
+    <g text-anchor="middle">
+      <text class="val" x="870" y="365">5</text><text class="val" x="1010" y="410">3</text><text class="val" x="1150" y="388">4</text><text class="val" x="1290" y="320">7</text>
+      <text class="lbl" x="870" y="498">0</text><text class="lbl" x="1010" y="498">1</text><text class="lbl" x="1150" y="498">2</text><text class="lbl" x="1290" y="498">3</text>
+      <text class="tag s" x="1000" y="250" style="font-size:28px">next greater</text>
+      <text class="tag" x="1290" y="140">i</text>
+    </g>
+
+    <!-- teacher marks on the code -->
+    <g class="rough">
+      <ellipse class="circ" cx="210" cy="704" rx="84" ry="13"/>
+      <path class="arr s dash" d="M716 702 H 304" marker-end="url(#ah)"/>
+    </g>
+  </svg>
+
+  <h2 class="at" style="left:3.75%;top:3.6%;width:62%">Stack Variation 1: the current resolves the stack</h2>
+
+  <p class="at" style="left:3.75%;top:13%;width:37.5%">Start with the simplest use of the engine, walking left to right. When the current value pops the shorter bars under it, it is sitting to their right and it is bigger, so it is exactly their <b>next greater</b>. Write the answer the moment you pop.</p>
+
+  <p class="at note" style="left:86.5%;top:21.5%;width:12%">it is sitting to their right and it is bigger</p>
+
+  <div class="at card" style="left:3.75%;top:31%;width:35%"><b>Problems:</b> Next Greater Element, Next Smaller Element (flip to <code>&gt;</code>), Daily Temperatures.</div>
+
+<pre class="at" style="left:3.75%;top:56%;width:40%">// current resolves the stack -&gt; next greater, written on the pop
+for i := 0; i &lt; n; i++ {
+	for len(st) &gt; 0 &amp;&amp; a[st[len(st)-1]] &lt; a[i] {
+		j := st[len(st)-1]
+		st = st[:len(st)-1]
+		ans[j] = a[i]
+	}
+	st = append(st, i)
+}</pre>
+  <p class="at note sage" style="left:45%;top:68.6%;width:16%">// a[i] is j's next-greater</p>
+
+  <div class="at" style="left:3.75%;top:84%;width:56%;display:flex;gap:1.2cqw">
+    <div class="recall" style="flex:1"><span class="k">If the variation says...</span>nearest greater or smaller<span class="a"><span class="k">Think...</span>monotonic stack</span></div>
+    <div class="recall" style="flex:1"><span class="k">If the variation says...</span>answer appears when current resolves older indexes<span class="a"><span class="k">Think...</span>pop-to-answer</span></div>
+  </div>
+
+  <p class="at" style="left:63%;top:56%;width:33.5%">What you write is a free choice. Daily Temperatures keeps this loop untouched and writes the distance instead of the value:</p>
+<pre class="at" style="left:63%;top:66%;width:33.5%"><span style="background:#f7e4df;color:#a8432c;display:block">- ans[j] = a[i]     // next greater value</span><span style="background:#e3f0e6;color:#2f6b45;display:block">+ ans[j] = i - j    // days until warmer</span></pre>
+  <div class="at sticky" style="left:64%;top:78%;width:31%">Whatever is still on the stack at the end never met a bigger value, so give those the default (<code>-1</code>, or <code>0</code> for Daily Temperatures).</div>
+</section>

@@ -1,0 +1,190 @@
+/* Head First "sage" kit: Ink & sage on paper, Chalkboard in dark mode.
+   Shared by chapters whose source starts with <!-- kit: sage -->; scripts/build-head-first.py inlines it.
+   The authoring guide is cheatsheets/head-first/AGENTS.md. */
+:root{
+  --hand:'Caveat','Bradley Hand','Chalkboard SE',cursive;
+  --kalam:'Kalam','Chalkboard SE','Comic Sans MS',cursive;
+  --serif:'Source Serif 4',Georgia,'Times New Roman',serif;
+  --mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+/* Ink & sage (light) */
+body{--desk:#dcdad4;--paper:#fbfaf6;--dot:rgba(35,48,63,.11);--ink:#23303f;--soft:#6b7380;--rule:#e2dfd6;
+  --acc:#4f7a63;--acc-t:#e6efe8;--warm:#c8654a;--warm-t:#f8e9e3;--code:#f3f1ea;--card:#fff;
+  --add:#e3f0e6;--add-i:#2f6b45;--del:#f7e4df;--del-i:#a8432c;--tape:rgba(200,101,74,.28);--shadow:rgba(30,30,40,.45)}
+/* Chalkboard (dark) */
+body[data-theme=dark]{--desk:#15181c;--paper:#262b31;--dot:rgba(255,255,255,.06);--ink:#ece8de;--soft:#a3a9b2;--rule:#3a4048;
+  --acc:#8fd1b4;--acc-t:#2f3a3a;--warm:#f2a98a;--warm-t:#3a3130;--code:#1f2328;--card:#2c3238;
+  --add:#203329;--add-i:#9be0b8;--del:#3a2526;--del-i:#f5a8a0;--tape:rgba(242,169,138,.35);--shadow:rgba(0,0,0,.6)}
+
+*{box-sizing:border-box}
+html{background:var(--desk)}
+body{margin:0;overflow-x:clip;background:var(--desk);color:var(--ink);font:16.5px/1.62 var(--serif);-webkit-font-smoothing:antialiased}
+a{color:var(--acc)}
+code,pre{font-family:var(--mono);font-variant-ligatures:none;font-feature-settings:"liga" 0,"calt" 0;tab-size:4}
+
+/* ── spread: one landscape page. Content flows freely: big figures take the centre or the full width
+   at their own size, smaller pieces (short code, cards, notes) float beside the text. ── */
+.spread{position:relative;display:flow-root;max-width:1180px;margin:28px auto;padding:42px 50px 46px;border-radius:4px;
+  background:radial-gradient(var(--dot) 1.1px,transparent 1.3px) 0 0/22px 22px,var(--paper);
+  box-shadow:0 1px 0 rgba(0,0,0,.05),0 18px 40px -22px var(--shadow)}
+.spread::after{content:attr(data-page);position:absolute;right:22px;bottom:12px;font:700 18px var(--hand);color:var(--soft)}
+.spread>*{margin-bottom:14px}
+.spread>*:last-child{margin-bottom:0}
+/* keep prose lines readable: about 80 characters unless something sits beside them */
+.spread>p,.spread>ul{max-width:80ch}
+/* float a piece beside the text; the text wraps around it */
+.fr{float:right;clear:right;width:48%;margin:4px 0 14px 28px}
+.fl{float:left;clear:left;width:48%;margin:4px 28px 14px 0}
+.fr.w40,.fl.w40{width:40%} .fr.w55,.fl.w55{width:55%} .fr.w33,.fl.w33{width:33%}
+.clear{clear:both}
+/* anything with a box sits beside a float instead of running under it */
+pre,.card,.ticket,.say,.problem,details.try,.tbl,.side,.figrow,.row{display:flow-root}
+.say{display:flex}
+/* a row of small things that share the width */
+.row{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}
+.row>*{flex:1 1 280px;min-width:0;margin:0}
+/* a big figure at its real size, centred, with notes using the space left beside it */
+.figrow{display:flex;flex-wrap:wrap;gap:18px 28px;align-items:center;justify-content:center;clear:both;margin:8px 0 18px}
+.figrow>figure{flex:0 0 auto;width:min(var(--fw,700px),100%)}
+.figrow>.aside{flex:1 1 260px;max-width:420px;min-width:0}
+.figrow>.aside>*+*{margin-top:12px}
+.figrow.solo>figure{margin:0 auto}
+.stack>*+*{margin-top:12px}
+
+/* ── type ── */
+.kicker{font:700 20px/1 var(--hand);color:var(--acc);letter-spacing:.02em}
+h1{font:700 64px/1 var(--hand);margin:6px 0 4px}
+h2{font:700 44px/1.02 var(--hand);margin:2px 0 0}
+h1 code,h2 code,h3 code{font:600 .6em var(--mono);color:var(--acc);background:var(--acc-t);padding:2px 8px;border-radius:6px;vertical-align:.12em}
+.swash{display:block;width:min(320px,70%);height:12px;margin-top:2px;color:var(--warm)}
+h3{font:700 30px/1.1 var(--hand);margin:6px 0 2px}
+h4{font:700 23px/1.1 var(--hand);margin:0 0 4px}
+p{margin:0 0 10px}
+p:last-child{margin-bottom:0}
+ul,ol{margin:0 0 10px;padding-left:22px} li{margin:3px 0}
+p code,li code,td code,dd code,dt code,.side code,.card code,.problem code,blockquote code,.cap code{font-size:.84em;background:var(--code);padding:1px 5px;border-radius:4px}
+.meta{font:400 17px/1.4 var(--kalam);color:var(--soft)}
+.hand{font-family:var(--hand)}
+.small{font-size:14.5px;color:var(--soft)}
+
+/* ── code: wraps, never scrolls, so a printed page shows every line ── */
+pre{margin:0;background:var(--code);border:1px solid var(--rule);border-radius:8px;padding:10px 0;font-size:13px;line-height:1.62;white-space:pre-wrap;overflow-wrap:anywhere}
+pre .l{display:block;padding:0 14px;min-height:1.62em}
+pre.diff .add{background:var(--add);color:var(--add-i)}
+pre.diff .del{background:var(--del);color:var(--del-i)}
+pre .cm{color:var(--soft)}
+.tally{font:700 18px var(--hand);color:var(--soft);display:flex;gap:14px;margin:0 0 4px}
+.tally .a{color:var(--add-i)} .tally .d{color:var(--del-i)}
+/* annotated: trailing // comments move into a handwritten margin with an arrow */
+pre.notes{display:grid;grid-template-columns:minmax(0,1fr) minmax(130px,34%);padding:10px 0}
+pre.notes .l{grid-column:1}
+pre.notes .n{grid-column:2;font:700 17px/1.15 var(--hand);color:var(--acc);padding:1px 12px 0 2px;white-space:normal;align-self:center}
+pre.notes .n::before{content:"⟵ "}
+pre.notes .n:empty::before{content:""}
+.codehead{font:700 20px var(--hand);color:var(--soft);margin:0 0 4px}
+
+/* ── tables ── */
+table{border-collapse:collapse;width:100%;font-size:15px;background:var(--card);border-radius:8px;overflow:hidden;box-shadow:0 0 0 1px var(--rule)}
+th,td{padding:7px 12px;text-align:left;vertical-align:top;border-bottom:1px solid var(--rule)}
+th{font:700 19px/1.1 var(--hand);color:var(--acc);background:var(--acc-t)}
+tr:last-child td{border-bottom:0}
+
+/* ── figure pasted on the page ── */
+figure.paper{position:relative;margin:4px 0 0;background:#fff;padding:8px;border-radius:3px;box-shadow:0 8px 20px -12px var(--shadow)}
+figure.paper::before{content:"";position:absolute;top:-9px;left:calc(50% - 44px);width:88px;height:18px;background:var(--tape);transform:rotate(-2deg)}
+figure.paper.tl{transform:rotate(-.5deg)} figure.paper.tr{transform:rotate(.5deg)}
+figure.paper img{display:block;width:100%;height:auto}
+.cap{font:700 19px/1.2 var(--hand);color:var(--soft);margin-top:8px}
+
+/* ── ticket: index card with tape ── */
+.ticket{position:relative;background:var(--card);border:1px solid var(--rule);padding:16px 18px 12px;transform:rotate(1deg);box-shadow:0 8px 18px -12px var(--shadow)}
+.ticket::before{content:"";position:absolute;top:-10px;left:42%;width:84px;height:20px;background:var(--tape);transform:rotate(-3deg)}
+.ticket .src{font:600 11px var(--mono);color:var(--soft);letter-spacing:.08em;text-transform:uppercase}
+.ticket .msg{font:400 19px/1.3 var(--kalam);margin-top:4px}
+.ticket ul{font:400 18px/1.35 var(--kalam);margin:4px 0 0;padding-left:20px}
+
+/* ── cards ── */
+.card{border-radius:10px;padding:12px 16px 12px;background:var(--acc-t);font-size:15.5px;line-height:1.55}
+.card>.lab{font:700 23px/1 var(--hand);color:var(--acc);margin-bottom:6px;display:flex;align-items:center;gap:8px}
+.card>.lab svg{width:22px;height:22px;flex:none}
+.card.warn{background:var(--warm-t)} .card.warn>.lab{color:var(--warm)}
+.card.plain{background:transparent;border:1.5px dashed var(--rule)}
+.card dt{font:400 18px/1.3 var(--kalam);margin-top:6px} .card dd{margin:2px 0 0}
+
+/* ── side note: handwritten, in the margin column ── */
+.side{font:700 20px/1.25 var(--hand);color:var(--acc);border-left:2px solid var(--acc);padding:2px 0 2px 12px}
+.side.warm{color:var(--warm);border-color:var(--warm)}
+.side code{font-weight:400}
+
+/* ── stick figure with a bubble ── */
+.say{display:flex;gap:10px;align-items:flex-end}
+.say>svg{width:46px;flex:none;color:var(--ink)}
+.say .b{font:400 17px/1.35 var(--kalam);background:var(--card);border:1.5px solid var(--rule);border-radius:18px 18px 18px 4px;padding:8px 13px}
+.say .b .who{display:block;font:700 16px var(--hand);color:var(--warm)}
+.say.right{flex-direction:row-reverse} .say.right .b{border-radius:18px 18px 4px 18px}
+.say.think .b{border-style:dashed}
+
+/* ── problem statement, verbatim ── */
+.problem{border-left:3px solid var(--acc);padding:2px 0 2px 16px}
+.problem .src{font:700 22px var(--hand);color:var(--acc)}
+.problem p{font-size:16px}
+
+/* ── try it: predict, then open ── */
+details.try{border:1.5px dashed var(--rule);border-radius:10px;padding:10px 14px;background:var(--card)}
+details.try>summary{cursor:pointer;list-style:none;font:400 18px/1.35 var(--kalam)}
+details.try>summary::-webkit-details-marker{display:none}
+details.try>summary::before{content:"Try it · ";font:700 21px var(--hand);color:var(--warm)}
+details.try>summary::after{content:" (tap to check)";font:700 16px var(--hand);color:var(--soft)}
+details.try[open]>summary::after{content:""}
+details.try>div{margin-top:8px}
+
+/* ── theme switch ── */
+.theme{position:fixed;right:14px;bottom:14px;z-index:20;display:flex;gap:4px;padding:4px;border-radius:999px;background:var(--card);box-shadow:0 4px 14px -6px var(--shadow);border:1px solid var(--rule)}
+.theme button{font:700 17px var(--hand);border:0;border-radius:999px;padding:2px 12px;background:transparent;color:var(--soft);cursor:pointer}
+.theme button[aria-pressed=true]{background:var(--acc);color:var(--paper)}
+
+@media screen and (max-width:900px){
+  .spread{padding:28px 18px 40px;margin:10px 0;border-radius:0}
+  .fr,.fl,.fr.w40,.fl.w40,.fr.w55,.fl.w55,.fr.w33,.fl.w33{float:none;width:auto;margin:0 0 14px}
+  .figrow>.aside{max-width:none}
+  h1{font-size:48px} h2{font-size:38px}
+  pre.notes{grid-template-columns:1fr} pre.notes .n{grid-column:1;padding:0 14px 4px}
+  pre.notes .n:empty{display:none}
+  figure.paper.tl,figure.paper.tr,.ticket{transform:none}
+}
+/* print: A4 landscape, the desktop layout, sections run on without forced page breaks */
+@page{size:A4 landscape;margin:8mm}
+@media print{
+  html,body{background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .theme{display:none}
+  .spread{box-shadow:none;margin:0 auto 10px;max-width:none;padding:24px 34px 28px;border-radius:0}
+  .spread::after{display:none}
+  body{zoom:.8}
+  h1,h2,h3,.swash,.spread>p:has(+pre),.spread>p:has(+.row){break-after:avoid}
+  .recalls{break-before:avoid}
+  figure,.card,.ticket,.say,.problem,.tbl,details,tr,pre .l{break-inside:avoid}
+  pre{orphans:4;widows:4}
+  figure.paper,figure.paper.tl,figure.paper.tr,.ticket{transform:none;box-shadow:0 0 0 1px var(--rule)}
+  figure.paper::before,.ticket::before{display:none}
+  .figrow>.aside{flex-basis:220px}
+}
+
+/* ── full-size figure on click ── */
+figure.paper img{cursor:zoom-in}
+.zoom{position:fixed;inset:0;z-index:30;display:grid;place-items:center;padding:24px;background:rgba(15,18,22,.78);cursor:zoom-out}
+.zoom[hidden]{display:none}
+.zoom img{max-width:min(1100px,96vw);max-height:92vh;width:100%;height:auto;background:#fff;border-radius:6px;padding:10px}
+@media print{.zoom{display:none}}
+
+/* aligned traces: smaller type so columns stay on one line in a wide column */
+pre.trace{font-size:12px}
+
+/* ── recall card: the Decision Summary row for this section, question on the front ── */
+.recalls{display:flex;flex-wrap:wrap;gap:12px;clear:both;margin-top:6px}
+details.recall{flex:0 1 330px;background:var(--card);border:1.5px dashed var(--acc);border-radius:10px;padding:10px 14px}
+details.recall>summary{cursor:pointer;list-style:none;font:400 18px/1.3 var(--kalam)}
+details.recall>summary::-webkit-details-marker{display:none}
+details.recall .k{display:block;font:700 17px/1.1 var(--hand);color:var(--soft)}
+details.recall>div{margin-top:8px;padding-top:8px;border-top:1px solid var(--rule);font:700 22px/1.2 var(--hand);color:var(--acc)}
+details.recall>div .k{font-weight:700}
+details.recall:not([open])>summary::after{content:" ↻";font:700 18px var(--hand);color:var(--warm)}

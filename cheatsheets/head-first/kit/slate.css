@@ -1,0 +1,50 @@
+/* Head First "slate" theme: white paper, slate ink, indigo accent, no handwriting fonts.
+   Applied on top of hf.css when a chapter source has <!-- theme: slate -->.
+   scripts/build-head-first.py also swaps the hf colour values for the slate ones in the kit, the
+   kit script, and the chapter's own SVGs, so drawings keep their shapes and change only colour.
+   kit/slate.js scales SVG lettering, which was sized for Caveat, to the sans font.
+   Lines are drawn clean: the kit's wobble filter, sketched corners, and tilts are switched off. */
+:root{
+  --paper:#ffffff; --desk:#f1f5f9; --ink:#1f2937; --soft:#6b7280; --faint:#9ca3af; --rule:#e5e7eb;
+  --blue:#4338ca; --red:#b91c1c; --green:#047857; --hl:#fef3c7; --sticky:#eef2ff; --sticky2:#e0f2fe; --sticky3:#ecfdf5;
+  --sans:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  --hand:var(--sans); --marker:var(--sans);
+}
+.page{--mline:transparent;box-shadow:0 1px 0 #e5e7eb,0 18px 40px -22px rgba(15,23,42,.25)}
+[data-paper=plain] .page{--pcolor:#ffffff}
+code{background:#f3f4f6}
+pre{background:#f9fafb}
+table{background:#ffffff}
+th{background:#f3f4f6}
+
+h1,h2,h3{font-weight:650;letter-spacing:-.01em}
+h1{font-size:46px}
+h2{font-size:30px}
+h3{font-size:21px}
+.kicker{font-size:14px;font-weight:650;letter-spacing:.08em;text-transform:uppercase}
+.page::after{font-size:13px}
+.hf-paper button{font-size:13px}
+
+.hand{font-size:19px;line-height:1.45}
+.sticky{font-size:16.5px;line-height:1.45}
+.sticky b{font-size:15px;font-weight:650}
+.hf-box>.tag{font-size:13px;font-weight:650;letter-spacing:.04em;text-transform:uppercase}
+.hf-box[data-kind=remember] p{font-size:20px;line-height:1.45}
+.hf-box dl dt::before,.hf-box dl dd::before{font-weight:650}
+.hf-say>.bubble{font-size:16.5px;line-height:1.45}
+.hf-say .who{font-size:11.5px;font-weight:650;letter-spacing:.06em}
+.hf-ticket .msg{font-size:18px;line-height:1.4}
+.hf-code>span{font-size:14px;line-height:1.3}
+.hf-lanes .lt{font-size:16px;font-weight:600}
+.hf-lanes .ln,.hf-lanes .note{font-size:14.5px}
+.fire .sp{font-size:14px;font-weight:650}
+.match>i{font-size:16px}
+details.flip>summary{font-size:16.5px;line-height:1.35}
+.answer{font-size:16.5px;font-weight:600}
+
+/* clean lines: no wobble filter, even corners, no tilted notes or cards */
+:root{--sk:10px;--sk2:8px}
+.rough{filter:none}
+.tl,.tr,.tl2,.tr2,.cards>.card:nth-child(odd),.cards>.card:nth-child(even){transform:none}
+.sticky{box-shadow:0 1px 2px rgba(15,23,42,.08);border:1px solid #e0e7ff;border-radius:8px}
+.sticky::before{display:none}
