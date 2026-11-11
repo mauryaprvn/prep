@@ -29,3 +29,6 @@ markdown/**/lab/first-model-call
 
 # prototype reader build output
 reader-next/site/
+
+# python bytecode
+__pycache__/
