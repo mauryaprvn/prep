@@ -1,0 +1,1895 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- generated-by: scripts/build-head-first.py from cheatsheets/head-first/src/01-caching-and-read-scaling.html; edit the source, not this file -->
+<!-- reference note: markdown/system-design/07-read-path/01-caching-and-read-scaling.md -->
+<title>Caching and Read Scaling</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Permanent+Marker&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* Head First chapter kit. Shared by every chapter; scripts/build-head-first.py inlines it. */
+:root{
+  --paper:#fbf8f1; --desk:#e9e4d8; --ink:#1d1d1f; --soft:#5a5650; --faint:#a39e94; --rule:#e7e1d3;
+  --blue:#2350b8; --red:#c62828; --green:#2e7d32; --hl:#ffec6e; --sticky:#fff3a3; --sticky2:#dff0ff; --sticky3:#e3f4df;
+  --hand:'Caveat','Bradley Hand','Chalkboard SE','Comic Sans MS',cursive;
+  --marker:'Permanent Marker','Chalkboard SE','Marker Felt','Comic Sans MS',cursive;
+  --serif:'Source Serif 4',Georgia,'Times New Roman',serif;
+  --mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --sk:255px 15px 225px 15px/15px 225px 15px 255px;
+  --sk2:15px 255px 15px 225px/225px 15px 255px 15px;
+}
+*{box-sizing:border-box}
+html{background:var(--desk)}
+body{margin:0;color:var(--ink);font:18px/1.6 var(--serif);background:var(--desk);-webkit-font-smoothing:antialiased}
+a{color:var(--blue)}
+code,pre,.hf-code,.pk{font-variant-ligatures:none;font-feature-settings:"liga" 0,"calt" 0;tab-size:4}
+
+/* ── pages ─────────────────────────────────────────── */
+/* A page is three background layers: a margin line, a pattern, and a paper colour.
+   Each paper style below only changes these four variables. */
+.page{--mx:66px;--mline:#efb4b4;--pcolor:var(--paper);
+  --pattern:repeating-linear-gradient(0deg,transparent 0 31px,var(--rule) 31px 32px);
+  position:relative;max-width:1040px;margin:36px auto;padding:56px 64px 64px 92px;
+  background:linear-gradient(90deg,transparent var(--mx),var(--mline) var(--mx),var(--mline) calc(var(--mx) + 2px),transparent calc(var(--mx) + 2px)),var(--pattern),var(--pcolor);
+  box-shadow:0 1px 0 #d8d1c1,0 18px 40px -18px rgba(60,45,20,.35)}
+
+/* ── paper styles: <body data-paper="…">, or <!-- paper: … --> in the chapter source ── */
+/* lined (default): ruled notebook with a red margin */
+[data-paper=grid] .page{--mline:transparent;--pcolor:#fbfcfa;--pattern:
+  linear-gradient(rgba(60,120,170,.30) 1px,transparent 1px) 0 0/120px 120px,
+  linear-gradient(90deg,rgba(60,120,170,.30) 1px,transparent 1px) 0 0/120px 120px,
+  linear-gradient(rgba(60,120,170,.14) 1px,transparent 1px) 0 0/24px 24px,
+  linear-gradient(90deg,rgba(60,120,170,.14) 1px,transparent 1px) 0 0/24px 24px}
+[data-paper=dots] .page{--mline:transparent;--pcolor:#fdfcf8;--pattern:radial-gradient(circle,#c4bdae 1.3px,transparent 1.8px) 0 0/22px 22px}
+[data-paper=legal] .page{--mline:#e07a7a;--pcolor:#fcf4c0;--pattern:repeating-linear-gradient(0deg,transparent 0 31px,#a8c4e2 31px 32px)}
+[data-paper=kraft] .page{--mline:transparent;--pcolor:#dcc8a4;--pattern:
+  repeating-linear-gradient(37deg,rgba(255,255,255,.05) 0 2px,transparent 2px 6px),
+  repeating-linear-gradient(-53deg,rgba(90,60,20,.05) 0 1px,transparent 1px 5px)}
+[data-paper=kraft] .page::after{color:#7a6646}
+[data-paper=plain] .page{--mline:transparent;--pcolor:#fffdf9;--pattern:linear-gradient(transparent,transparent)}
+
+/* paper switcher (hf.js) */
+.hf-paper{position:fixed;right:14px;bottom:14px;z-index:10;display:flex;gap:4px;align-items:center;background:#fff;border:1.6px solid var(--ink);border-radius:var(--sk2);padding:4px 6px;box-shadow:2px 3px 0 rgba(0,0,0,.15);font:17px var(--hand)}
+.hf-paper button{font:17px var(--hand);background:none;border:1.4px solid transparent;border-radius:8px;padding:0 7px;cursor:pointer;color:var(--ink)}
+.hf-paper button[aria-pressed=true]{border-color:var(--red);color:var(--red)}
+.page::after{content:attr(data-page);position:absolute;bottom:18px;right:40px;font:22px var(--hand);color:var(--faint)}
+h1,h2,h3{font-family:var(--marker);font-weight:400;line-height:1.15;margin:0}
+h1{font-size:62px;letter-spacing:.5px}
+h2{font-size:40px;margin:6px 0 16px}
+h3{font-size:27px;margin:30px 0 10px}
+p{margin:10px 0}
+ul,ol{padding-left:24px} li{margin:5px 0}
+code{font:15px var(--mono);background:#efe9da;padding:1px 5px;border-radius:4px}
+pre{font:14.5px/1.55 var(--mono);background:#fffdf7;border:1.5px solid var(--ink);border-radius:var(--sk2);padding:16px 18px;overflow-x:auto;margin:14px 0}
+table{border-collapse:collapse;width:100%;margin:14px 0;font-size:16.5px;background:#fffdf8}
+th,td{border:1.6px solid var(--ink);padding:8px 10px;vertical-align:top;text-align:left}
+th{font:20px var(--marker);font-weight:400;background:#f3eedf}
+.kicker{font:28px var(--marker);color:var(--red)}
+
+/* ── handwriting and marks ─────────────────────────── */
+.hand{font-family:var(--hand);color:var(--blue);font-size:25px;line-height:1.25}
+.hand.red{color:var(--red)} .hand.ink{color:var(--ink)} .big{font-size:32px}
+.hl{background:linear-gradient(transparent 52%,var(--hl) 52%,var(--hl) 92%,transparent 92%);padding:0 2px}
+.circ{border:2.5px solid var(--red);border-radius:50% 45% 52% 48%/55% 50% 48% 50%;padding:0 8px}
+.under{text-decoration:underline wavy var(--red) 2px;text-underline-offset:5px}
+.cross{position:relative}
+.cross::after{content:"";position:absolute;left:-4px;right:-4px;top:50%;border-top:3px solid var(--red);transform:rotate(-4deg)}
+.center{text-align:center} .small{font-size:15.5px;color:var(--soft)}
+.row{display:flex;gap:26px;flex-wrap:wrap;align-items:flex-start}
+.row>*{flex:1 1 280px;min-width:0}
+.tl{transform:rotate(-1.3deg)} .tr{transform:rotate(1.1deg)} .tl2{transform:rotate(-2.4deg)} .tr2{transform:rotate(2.2deg)}
+.fig{margin:18px 0;display:block;width:100%;height:auto;overflow:visible}
+svg text{font-family:var(--hand)}
+.rough{filter:url(#hf-rough)}
+
+/* ── grid of small cards (mini diagrams, examples) ── */
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px;margin:14px 0}
+.cards>.card{border:2px solid var(--ink);border-radius:var(--sk2);background:#fff;padding:8px 6px 0}
+.cards>.card>.hand{padding-left:10px;color:var(--ink)}
+.cards>.card:nth-child(odd){transform:rotate(-.8deg)} .cards>.card:nth-child(even){transform:rotate(.7deg)}
+
+/* ── sticky notes ──────────────────────────────────── */
+.sticky{background:var(--sticky);padding:18px 20px 16px;box-shadow:2px 6px 10px -4px rgba(0,0,0,.28);font-family:var(--hand);font-size:24px;line-height:1.25;position:relative}
+.sticky::before{content:"";position:absolute;top:-12px;left:50%;width:90px;height:24px;margin-left:-45px;background:rgba(255,255,255,.55);border:1px solid rgba(0,0,0,.06);transform:rotate(-3deg)}
+.sticky b{font-family:var(--marker);font-weight:400;font-size:21px;display:block;margin-bottom:4px}
+.sticky.blue{background:var(--sticky2)} .sticky.green{background:var(--sticky3)}
+.sticky code{font-size:14px}
+
+/* ── boxes (hf.js adds the tag) ────────────────────── */
+.hf-box{border:2.2px solid var(--ink);border-radius:var(--sk);padding:18px 22px 14px;background:#fffdf8;margin:30px 0 22px;position:relative}
+.hf-box>.tag{position:absolute;top:-22px;left:18px;background:var(--ink);color:#fff;font:21px var(--marker);padding:2px 14px 3px;border-radius:var(--sk2);display:flex;align-items:center;gap:8px;white-space:nowrap}
+.hf-box>.tag svg{width:26px;height:26px}
+.hf-box[data-kind=brain]{border-style:dashed;background:#fff}
+.hf-box[data-kind=sharpen],.hf-box[data-kind=spotbug],.hf-box[data-kind=magnets],.hf-box[data-kind=whoami],.hf-box[data-kind=bethe]{background:#fff}
+.hf-box[data-kind=sharpen]>.tag,.hf-box[data-kind=spotbug]>.tag,.hf-box[data-kind=magnets]>.tag,.hf-box[data-kind=whoami]>.tag,.hf-box[data-kind=bethe]>.tag{background:#fff;color:var(--ink);border:2.2px solid var(--ink)}
+.hf-box[data-kind=watch]{border-color:var(--red);background:#fff7f6}
+.hf-box[data-kind=watch]>.tag{background:var(--red)}
+.hf-box[data-kind=relax]{background:var(--sticky2)}
+.hf-box[data-kind=relax]>.tag{background:var(--blue)}
+.hf-box[data-kind=remember]{border-width:3px}
+.hf-box[data-kind=remember] p{font:30px/1.25 var(--hand);margin:6px 0}
+.hf-box[data-kind=solution]>.tag{background:var(--green)}
+.hf-box[data-kind=bullets] ul{list-style:none;padding-left:4px}
+.hf-box[data-kind=bullets] li{padding-left:30px;position:relative}
+.hf-box[data-kind=bullets] li::before{content:"✔";position:absolute;left:0;color:var(--green);font-weight:700}
+.hf-box dl dt{font-weight:700;margin-top:14px}
+.hf-box dl dt::before{content:"Q: ";font-family:var(--marker);font-weight:400;color:var(--red)}
+.hf-box dl dd{margin:4px 0 0}
+.hf-box dl dd::before{content:"A: ";font-family:var(--marker);color:var(--green)}
+
+/* ── characters ────────────────────────────────────── */
+.hf-say{display:flex;gap:14px;align-items:flex-start;margin:16px 0}
+.hf-say>svg{flex:0 0 74px;height:116px}
+.hf-say>.bubble{position:relative;flex:1;border:2px solid var(--ink);border-radius:var(--sk);background:#fff;padding:12px 16px;font-family:var(--hand);font-size:24px;line-height:1.25}
+.hf-say>.bubble::after{content:"";position:absolute;left:-16px;top:24px;border:8px solid transparent;border-right:14px solid var(--ink)}
+.hf-say.think>.bubble{border-style:dotted;border-radius:40px}
+.hf-say.think>.bubble::after{display:none}
+.hf-say .who{font:17px var(--marker);display:block;margin-bottom:2px;color:var(--soft)}
+.hf-say code{font-size:15px}
+.hf-say.right{flex-direction:row-reverse}
+.hf-say.right>.bubble::after{left:auto;right:-16px;border-right:8px solid transparent;border-left:14px solid var(--ink)}
+
+/* ── story strip (complaint that opens a step) ─────── */
+.hf-ticket{display:flex;flex-wrap:wrap;gap:16px;align-items:stretch;background:#fff;border:2px solid var(--ink);border-left:10px solid var(--red);border-radius:6px 14px 10px 8px;padding:12px 18px;margin:8px 0 18px;box-shadow:3px 4px 0 rgba(0,0,0,.08)}
+.hf-ticket .src{font:15px var(--mono);color:var(--soft);white-space:nowrap}
+.hf-ticket .msg{font:26px/1.2 var(--hand);flex:1 1 260px;min-width:0;overflow-wrap:break-word}
+.hf-ticket .msg small{display:block;font:15px var(--serif);color:var(--soft);margin-top:4px}
+
+/* ── you-are-here map ──────────────────────────────── */
+.hf-here{margin:0 0 10px}
+.hf-here svg{width:100%;height:auto;display:block}
+
+/* ── annotated code ────────────────────────────────── */
+.hf-code{border:1.5px solid var(--ink);border-radius:var(--sk2);background:#fffdf7;padding:14px 0;margin:16px 0;overflow-x:auto;display:grid;grid-template-columns:max-content minmax(210px,1fr);align-items:center;white-space:normal}
+.hf-code>code{font:14px/1.62 var(--mono);background:none;padding:0 18px;white-space:pre;border-radius:0}
+.hf-code>code.full{grid-column:1/-1}
+.hf-code>span{font:22px/1.05 var(--hand);color:var(--blue);padding:0 14px 0 4px}
+.hf-code>span::before{content:"⟵ "}
+.hf-code>span.red{color:var(--red)}
+
+/* ── packet lanes ──────────────────────────────────── */
+.hf-lanes .lt{font:24px var(--hand);color:var(--blue);margin:10px 0 2px}
+.hf-lanes .lane{display:flex;align-items:center;flex-wrap:wrap;gap:4px}
+.hf-lanes .ln{font:22px var(--hand);width:84px;color:var(--soft)}
+.hf-lanes .note{font:22px var(--hand);color:var(--blue);margin-left:10px}
+.hf-lanes .note.red{color:var(--red)}
+.pk{display:inline-block;min-width:46px;text-align:center;border:1.8px solid var(--ink);border-radius:6px 9px 7px 10px;margin:3px 2px;font:600 13px/28px var(--mono);background:#fff;padding:0 4px}
+.pk.lost{border-color:var(--red);border-style:dashed;color:var(--red);background:#fff2f0}
+.pk.held{border-color:var(--faint);color:var(--faint);background:#f1ede4}
+
+/* ── fireside chat ─────────────────────────────────── */
+.fire{display:grid;grid-template-columns:190px 1fr;gap:8px 18px;align-items:start}
+.fire .sp{font:19px var(--marker);text-align:right;padding-top:3px;color:var(--blue)}
+.fire .sp.b{color:var(--red)}
+
+/* ── matching, magnets, who-am-I ───────────────────── */
+.match{display:grid;grid-template-columns:1fr 60px 1fr;gap:10px 0;align-items:center}
+.match>div{border:1.6px solid var(--ink);border-radius:var(--sk2);padding:6px 10px;background:#fff;font-size:16px}
+.match>i{text-align:center;font:24px var(--hand);color:var(--faint);font-style:normal}
+.hf-magnets{display:flex;flex-wrap:wrap;gap:12px;padding:6px 0}
+.hf-magnets span{background:#fff;border:2px solid var(--ink);border-radius:4px;padding:6px 12px;font:15px var(--mono);box-shadow:3px 3px 0 var(--ink)}
+.hf-magnets span:nth-child(3n){transform:rotate(-2deg);background:var(--sticky)}
+.hf-magnets span:nth-child(3n+1){transform:rotate(1.5deg);background:var(--sticky2)}
+.hf-magnets span:nth-child(3n+2){transform:rotate(-.8deg);background:var(--sticky3)}
+
+/* ── flip cards and pager cards (recall) ───────────── */
+.flips{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px;margin:14px 0}
+details.flip{background:#fff;border:2px solid var(--ink);border-radius:var(--sk2);padding:12px 16px;box-shadow:3px 3px 0 rgba(0,0,0,.12)}
+details.flip>summary{cursor:pointer;list-style:none;font:23px/1.2 var(--hand)}
+details.flip>summary::-webkit-details-marker{display:none}
+details.flip>summary::after{content:"  ↻ flip";font:15px var(--serif);color:var(--faint)}
+details.flip[open]{background:var(--sticky3)}
+details.flip[open]>summary::after{content:""}
+details.flip>div{margin-top:8px;font-size:16px}
+details.pager{background:#20232a;color:#f4f4f4;border-radius:16px;padding:12px 16px;margin:12px 0;box-shadow:0 6px 14px -6px rgba(0,0,0,.4)}
+details.pager>summary{cursor:pointer;list-style:none;font:16px var(--serif)}
+details.pager>summary::-webkit-details-marker{display:none}
+details.pager>summary::before{content:"🔔 PAGE · ";font:600 13px var(--mono);color:#ff8a80;letter-spacing:.5px}
+details.pager>summary::after{content:"  tap for the cause";font-size:13px;color:#9aa0a6}
+details.pager[open]>summary::after{content:""}
+details.pager>div{margin-top:10px;background:#fffdf8;color:var(--ink);border-radius:10px;padding:10px 14px;font-size:16px}
+details.pager code{background:#3a3f4b;color:#fff}
+details.pager>div code{background:#efe9da;color:var(--ink)}
+
+/* ── answers ───────────────────────────────────────── */
+.answer{color:var(--green);font-family:var(--hand);font-size:24px}
+
+/* ── responsive and print ──────────────────────────── */
+@media (max-width:760px){
+  body{font-size:17px}
+  .page{--mx:22px;margin:0;padding:34px 16px 48px 34px}
+  .hf-paper{right:8px;bottom:8px;flex-wrap:wrap;max-width:calc(100% - 16px)}
+  h1{font-size:40px} h2{font-size:31px} h3{font-size:24px}
+  .hf-code{grid-template-columns:minmax(0,1fr)}
+  .hf-code>code{white-space:pre-wrap;word-break:break-word;padding-left:2.2em;text-indent:-1.6em}
+  .hf-code>span{padding:0 18px 6px}
+  table{display:block;overflow-x:auto;font-size:15px}
+  th,td{padding:6px 7px}
+  .fire{grid-template-columns:1fr}.fire .sp{text-align:left}
+  .match{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}.match>i{display:none}.match>div{font-size:14px;padding:5px 7px;min-width:0;overflow-wrap:anywhere}.match code{font-size:12px;word-break:break-all}
+  .hf-box>.tag{font-size:17px;white-space:normal}
+  .tl,.tr,.tl2,.tr2{transform:none}
+  .hf-lanes .ln{width:60px}
+}
+@media print{html,body{background:#fff}.page{box-shadow:none;margin:0 auto;break-after:page}.hf-paper{display:none}}
+/* the font shorthand resets ligatures, so this rule must come last */
+code,pre,.hf-code>code,.pk,.hf-magnets span{font-variant-ligatures:none!important;font-feature-settings:"liga" 0,"calt" 0!important}
+</style>
+</head>
+<body data-paper="grid">
+<!-- title: Caching and Read Scaling -->
+<!-- source: markdown/system-design/07-read-path/01-caching-and-read-scaling.md -->
+<!-- paper: grid -->
+
+<!-- ═══════════════ OPENER ═══════════════ -->
+<section class="page">
+  <div class="kicker">chapter 7</div>
+  <h1>Caching and<br>Read Scaling</h1>
+  <p class="hand big tl" style="margin:8px 0 22px">The cache says <b>$19</b>. The database says <b>$24</b>. <span style="color:var(--red)">Which one does the customer pay?</span></p>
+
+  <svg class="fig" viewBox="0 0 900 330" role="img" aria-label="The source of truth in the middle holds the correct price. Around it, a replica, a cache, a materialized view, a CDN and a phone each hold a copy, and some copies are old.">
+    <g class="rough">
+      <rect x="350" y="120" width="200" height="96" rx="12" fill="#dff0ff" stroke="#2350b8" stroke-width="2.6"/>
+      <g fill="#fff" stroke="#1d1d1f" stroke-width="2.2">
+        <rect x="40" y="28" width="170" height="70" rx="10"/><rect x="40" y="238" width="170" height="70" rx="10"/>
+        <rect x="690" y="28" width="170" height="70" rx="10"/><rect x="690" y="238" width="170" height="70" rx="10"/>
+        <rect x="365" y="254" width="170" height="62" rx="10"/>
+      </g>
+      <rect x="365" y="10" width="170" height="62" rx="10" fill="#fff2f0" stroke="#c62828" stroke-width="2.2"/>
+      <g stroke="#2350b8" stroke-width="2" fill="none" stroke-dasharray="7 6">
+        <path d="M350 150 C 280 120, 250 90, 214 70" marker-end="url(#hf-ab)"/><path d="M350 190 C 280 220, 250 250, 214 270" marker-end="url(#hf-ab)"/>
+        <path d="M550 150 C 620 120, 650 90, 686 70" marker-end="url(#hf-ab)"/><path d="M550 190 C 620 220, 650 250, 686 270" marker-end="url(#hf-ab)"/>
+        <path d="M450 120 L450 76" marker-end="url(#hf-ab)"/><path d="M450 216 L450 250" marker-end="url(#hf-ab)"/>
+      </g>
+    </g>
+    <text x="450" y="160" font-size="26" text-anchor="middle" fill="#2350b8">source of truth</text>
+    <text x="450" y="194" font-size="30" text-anchor="middle">$24</text>
+    <text x="125" y="58" font-size="22" text-anchor="middle">read replica</text><text x="125" y="86" font-size="22" text-anchor="middle">$24 (lag 40 ms)</text>
+    <text x="450" y="36" font-size="22" text-anchor="middle" fill="#c62828">Redis cache</text><text x="450" y="62" font-size="22" text-anchor="middle" fill="#c62828">$19 (TTL 4 min left)</text>
+    <text x="775" y="58" font-size="22" text-anchor="middle">CDN edge</text><text x="775" y="86" font-size="22" text-anchor="middle">page with $19</text>
+    <text x="125" y="268" font-size="22" text-anchor="middle">search index</text><text x="125" y="296" font-size="22" text-anchor="middle">$24</text>
+    <text x="450" y="280" font-size="22" text-anchor="middle">materialized view</text><text x="450" y="304" font-size="22" text-anchor="middle">$24</text>
+    <text x="775" y="268" font-size="22" text-anchor="middle">phone cache</text><text x="775" y="296" font-size="22" text-anchor="middle">$19, since Tuesday</text>
+  </svg>
+
+  <div class="hf-box" data-kind="remember">
+    <p>The source of truth (SoT) is the only correct copy. Every other layer (replica, cache, view, index, CDN, client) is a derived copy that can be stale, evicted, or wrong. Design each layer for the moment it is wrong.</p>
+  </div>
+
+  <div class="hf-box" data-kind="brain">
+    <p>Try these now, from what you already know. Come back at the end and compare.</p>
+    <ol style="columns:2;column-gap:36px;font-size:16.5px">
+      <li>Which read layer does each access pattern need: index, replica, cache, materialized view, search index, or CDN?</li>
+      <li>How fresh must each read be, and which reads must never come from a cache?</li>
+      <li>What does a cache key contain, and how does a schema change reach the cache without a flush?</li>
+      <li>Why does cache-aside delete the key after the DB write, and which race is still left?</li>
+      <li>What happens when a hot key expires at 50,000 reads per second, and how do you limit the origin to one rebuild?</li>
+      <li>Why does a hot key overload one cache shard, and how do you spread it?</li>
+      <li>When does a durable materialized view replace a cache?</li>
+      <li>Which <code>Cache-Control</code> directives make a CDN safe for public data and unsafe for personalized data?</li>
+      <li>How long can a revoked permission stay allowed in a cache?</li>
+      <li>What happens to each endpoint when Redis is down, slow, or wrong?</li>
+    </ol>
+  </div>
+</section>
+
+<!-- ═══════════════ THE STORY ═══════════════ -->
+<section class="page">
+  <h2>Welcome to Shelfie</h2>
+  <p>You just joined Shelfie, an online shop. It sells everything from socks to sofas, and it is about to run its first flash sale. The database is fine today. Over the next weeks, ten tickets will land on your desk. Each fix you ship causes or reveals the next ticket. By the end you will have built the read path that every large site has.</p>
+  <div class="hf-here" data-steps="Index, Replicas, Cache-aside, Keys, Invalidation, Stampede, Hot keys, Views, CDN, Permissions" data-at="0"></div>
+  <div class="row">
+    <div class="hf-say" data-who="ops" data-name="ON-CALL">The profile endpoint, <code>GET /users/{id}</code>, does 200,000 reads per second now. Each response is 2 KB. Every single read is a query on the primary.</div>
+    <div class="hf-say" data-who="you" data-name="YOU" >200,000 × 2 KB is 400 MB/s, about 3.2 Gbit/s. So we put a cache in front of it, and the database is safe?</div>
+  </div>
+  <p>A cache takes most of the load. The <span class="hl">hit rate</span> decides what is left for the database.</p>
+
+  <div class="hf-box" data-kind="sharpen">
+    <p>Fill in the reads per second that still reach the database (200,000/s total).</p>
+    <pre>hit rate   reads that reach the DB
+99 %       ________ /s
+95 %       ________ /s     ____ x more than at 99 %
+90 %       ________ /s</pre>
+    <p>The dashboard shows the hit rate drop from 99 % to 95 %. Is that a small change? <span class="hand">________________________</span></p>
+  </div>
+
+  <div class="row">
+    <div class="sticky tl"><b>Sized for hits</b>The database is sized for cache-hit traffic. It fails before the hit-rate graph looks wrong.</div>
+    <div class="sticky blue tr"><b>New ways to fail</b>A cache can return an old value after a write. It can return another tenant's value if the key has no tenant. It can lose a hot key, and then thousands of readers query the database at the same time.</div>
+  </div>
+
+  <h3>Six "obvious" fixes, and why none is enough alone</h3>
+  <table>
+    <tr><th>Approach</th><th>What it fixes</th><th>Why it is not enough on its own</th></tr>
+    <tr><td>Larger primary database</td><td>More CPU and memory for every query</td><td>Cost grows faster than load; one machine has a ceiling</td></tr>
+    <tr><td>Add an index</td><td>Removes full scans; often the fix</td><td>Does not reduce the number of queries; no help at 100,000+ reads/s of the same row</td></tr>
+    <tr><td>Read replicas</td><td>More machines for the same SQL</td><td>Replication lag breaks read-after-write; every replica stores the full data set</td></tr>
+    <tr><td>Cache every query</td><td>Fast hits for repeated queries</td><td>High-cardinality queries give a near-zero hit rate; the tier costs RAM and a network hop for nothing</td></tr>
+    <tr><td>CDN for everything</td><td>Edge hits with no origin load</td><td>Only for public, cacheable HTTP responses; personalized data leaks if cached as public</td></tr>
+    <tr><td>Long TTLs with no invalidation</td><td>Simple; high hit rate</td><td>Stale for the full TTL; a revoked permission stays allowed for the full TTL</td></tr>
+  </table>
+</section>
+
+<!-- ═══════════════ THE READ PATH MAP ═══════════════ -->
+<section class="page">
+  <h2>The map: a read goes right until someone answers</h2>
+  <svg class="fig" viewBox="0 0 960 330" role="img" aria-label="Layered read path: client cache about 0 ms, CDN edge 5 to 30 ms, API gateway about 1 ms, local cache microseconds, distributed cache 1 to 5 ms, read replica 5 to 50 ms, source of truth. Events from the source of truth feed materialized views and search indexes. Invalidations go back to the earlier layers.">
+    <g class="rough">
+      <g fill="#fff" stroke="#1d1d1f" stroke-width="2.2">
+        <rect x="10" y="60" width="112" height="70" rx="8"/><rect x="142" y="60" width="112" height="70" rx="8"/><rect x="274" y="60" width="112" height="70" rx="8"/>
+        <rect x="406" y="60" width="112" height="70" rx="8"/><rect x="538" y="60" width="112" height="70" rx="8"/><rect x="670" y="60" width="112" height="70" rx="8"/>
+      </g>
+      <rect x="802" y="54" width="148" height="82" rx="10" fill="#dff0ff" stroke="#2350b8" stroke-width="2.6"/>
+      <rect x="640" y="236" width="300" height="62" rx="10" fill="#f3eedf" stroke="#1d1d1f" stroke-width="2"/>
+      <g stroke="#1d1d1f" stroke-width="2"><path d="M122 95h18" marker-end="url(#hf-ak)"/><path d="M254 95h18" marker-end="url(#hf-ak)"/><path d="M386 95h18" marker-end="url(#hf-ak)"/><path d="M518 95h18" marker-end="url(#hf-ak)"/><path d="M650 95h18" marker-end="url(#hf-ak)"/><path d="M782 95h18" marker-end="url(#hf-ak)"/></g>
+      <path d="M876 138 L876 232" stroke="#2350b8" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#hf-ab)"/>
+      <path d="M830 138 C 760 230, 330 240, 260 140" fill="none" stroke="#2350b8" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#hf-ab)"/>
+    </g>
+    <g font-size="21" text-anchor="middle">
+      <text x="66" y="92">client</text><text x="66" y="116">cache</text>
+      <text x="198" y="92">CDN</text><text x="198" y="116">edge</text>
+      <text x="330" y="92">API</text><text x="330" y="116">gateway</text>
+      <text x="462" y="92">local</text><text x="462" y="116">cache</text>
+      <text x="594" y="92">Redis /</text><text x="594" y="116">Memcached</text>
+      <text x="726" y="92">read</text><text x="726" y="116">replica</text>
+      <text x="876" y="90" fill="#2350b8">source</text><text x="876" y="116" fill="#2350b8">of truth</text>
+    </g>
+    <g font-size="20" text-anchor="middle" fill="#2350b8"><text x="66" y="156">~0 ms</text><text x="198" y="156">5–30 ms</text><text x="330" y="156">~1 ms</text><text x="462" y="156">µs</text><text x="594" y="156">1–5 ms</text><text x="726" y="156">5–50 ms</text></g>
+    <text x="10" y="36" font-size="22">read on a miss →</text>
+    <text x="790" y="272" font-size="21" text-anchor="middle">materialized view, search index</text>
+    <text x="886" y="196" font-size="19" fill="#2350b8">CDC, events</text>
+    <text x="330" y="252" font-size="21" fill="#2350b8">invalidations and purges</text>
+    <text x="10" y="322" font-size="22" fill="#c62828">Deeper = slower. Most reads must stop in the first three or four boxes.</text>
+  </svg>
+  <p>A read goes left to right until a layer can answer it. Writes go to the SoT first. Invalidations and events go out from the SoT to the other layers.</p>
+  <div class="row">
+    <div class="hf-say" data-who="you" data-name="YOU">So for every box I add, I owe six answers.</div>
+    <div class="sticky tl"><b>The six questions</b>1. What does it store? 2. Under which key? 3. Who writes it? 4. Who invalidates it? 5. What happens on a miss? 6. What happens when the layer fails?</div>
+  </div>
+  <table>
+    <tr><th>Layer</th><th>What it is</th><th>Freshness</th><th>Failure when it is wrong</th></tr>
+    <tr><td>Source of truth</td><td>The authoritative store: relational DB, document store, or event log. Writes go here first.</td><td>Correct by definition.</td><td>Not applicable.</td></tr>
+    <tr><td>Read replica</td><td>An asynchronous copy of the SoT with the same schema.</td><td>Replication lag, usually milliseconds to seconds.</td><td>Read-after-write failures; stale reads.</td></tr>
+    <tr><td>Cache</td><td>A lossy, evictable copy of values, keyed for fast lookup, usually in RAM.</td><td>Stale until TTL or invalidation.</td><td>Wrong answers; permission leaks; stampede on a miss.</td></tr>
+    <tr><td>Materialized view</td><td>A durable, precomputed read model, often built from events.</td><td>Projection lag, usually seconds.</td><td>Drift from the SoT; a rebuild is necessary.</td></tr>
+    <tr><td>CDN</td><td>A distributed cache of HTTP responses at edge locations (POPs).</td><td><code>Cache-Control</code> and purges.</td><td>Old responses everywhere; a long invalidation tail.</td></tr>
+    <tr><td>Search index</td><td>A read model for text, keyword, geo, and range queries.</td><td>Index pipeline lag.</td><td>Wrong results; missing or duplicate documents.</td></tr>
+    <tr><td>Client cache</td><td>A copy on the device: browser cache, app database, memory.</td><td>Whatever the headers or app allow.</td><td>Old data on clients that never ask again.</td></tr>
+  </table>
+  <table>
+    <tr><th>Layer</th><th>What it adds</th><th>New risk</th></tr>
+    <tr><td>Index</td><td>Sublinear lookup in the SoT</td><td>Write cost; index pages compete for memory</td></tr>
+    <tr><td>Read replica</td><td>More machines for the same queries</td><td>Lag; read-after-write failures</td></tr>
+    <tr><td>Cache</td><td>Sub-millisecond reads of copied values</td><td>Stale values; stampedes; hot keys</td></tr>
+    <tr><td>Materialized view</td><td>A durable read model in the shape of the read</td><td>Projection lag; rebuild cost</td></tr>
+    <tr><td>CDN and client cache</td><td>Reads that never reach your servers</td><td>Slow or impossible invalidation</td></tr>
+  </table>
+</section>
+
+<!-- ═══════════════ STEP 1 INDEX ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="Index, Replicas, Cache-aside, Keys, Invalidation, Stampede, Hot keys, Views, CDN, Permissions" data-at="1"></div>
+  <div class="hf-ticket"><div class="src">TICKET #201</div><div class="msg">"Order history takes 3 seconds. Can we add Redis?"<small>Reported by: product manager · Assigned: you</small></div></div>
+  <h2>Fix the query before you cache it</h2>
+  <div class="row">
+    <div class="hf-say think" data-who="pm" data-name="PRODUCT MANAGER">Slow page? Cache it. Done.</div>
+    <div class="hf-say right" data-who="you" data-name="YOU">First the query plan. Many read problems are a missing index, and a cache only hides the slow query until the first miss storm.</div>
+  </div>
+  <p>An <b>index</b> is a separate structure on one or more columns that gives sublinear lookup. It is <span class="hl">strongly consistent</span>, because the database updates it in the same transaction as the row.</p>
+  <table>
+    <tr><th>Structure</th><th>Good at</th><th>Bad at</th><th>Cost</th></tr>
+    <tr><td>Index</td><td>Point lookups, range scans, <code>ORDER BY ... LIMIT</code></td><td>Lookups where the index itself does not fit in memory; huge QPS on a small data set</td><td>Write amplification; index bloat; hot index pages</td></tr>
+    <tr><td>Covering index</td><td>Index-only scans: the query reads only index pages, never the row</td><td>Wide projections; queries with many joins</td><td>Each extra column makes writes and the index larger</td></tr>
+  </table>
+  <div class="hf-box" data-kind="watch">
+    <p>Check the query plan before you add a cache. A missing index costs less to fix than a cache tier costs to operate.</p>
+  </div>
+  <p class="hand">Ticket #201 closed with one <code>CREATE INDEX</code>. Order history: 3 s → 4 ms. But the profile endpoint still does 200,000 reads/s of rows that are already indexed. An index does not reduce the number of queries...</p>
+</section>
+
+<!-- ═══════════════ STEP 2 REPLICAS ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="Index, Replicas, Cache-aside, Keys, Invalidation, Stampede, Hot keys, Views, CDN, Permissions" data-at="2"></div>
+  <div class="hf-ticket"><div class="src">TICKET #214</div><div class="msg">"I changed my name. The page still shows the old one. I refreshed 3 times!"<small>Reported by: a customer · Happened right after: you added two read replicas</small></div></div>
+  <h2>Read replicas: more machines, same SQL</h2>
+  <p>A <b>read replica</b> is an asynchronous copy of the primary that serves reads. Use replicas when the primary runs out of CPU or IO, and the queries need the SQL engine: joins, ranges, ad hoc filters.</p>
+  <pre class="hf-seq" data-label="A user writes to the primary, then reads from a replica that has not received the write yet">
+actors: User | Primary
+> UPDATE name = 'Asha'
+&lt; ok
+-- the next read goes to a replica, 300 ms behind
+> SELECT name   (routed to replica)
+&lt;r 'Ash'  (old value)
+]2 replication lag / = read-after-write / failure
+  </pre>
+  <div class="row">
+    <div class="hf-say think" data-who="you" data-name="YOU">Replicas can't help a hot row anyway. A hot row is hot on every replica.</div>
+    <div class="hf-say right" data-who="ops" data-name="ON-CALL">Wrong. Every replica holds every row, so four replicas serve about four times the reads, hot row included. You're thinking of a cache shard.</div>
+  </div>
+  <p>Replicas add capacity linearly. The limits are elsewhere:</p>
+  <div class="cards">
+    <div class="card"><div class="hand">lag</div><p>Milliseconds behind, or seconds under load. A user who writes and then reads from a replica can see the old value.</p></div>
+    <div class="card"><div class="hand">cost</div><p>Each replica stores the full data set. You pay for the whole database to scale one hot table.</p></div>
+    <div class="card"><div class="hand">writes</div><p>Replicas do not help a row that is hot for writes. Lock contention stays on the primary.</p></div>
+    <div class="card"><div class="hand">latency</div><p>A network hop plus SQL execution, often 5 to 50 ms. It cannot meet a sub-millisecond target.</p></div>
+  </div>
+  <h3>Routing rules that fix ticket #214</h3>
+  <table>
+    <tr><th>Routing rule</th><th>Trade-off</th></tr>
+    <tr><td>Sticky session: route a user to the primary after a write</td><td>Read-your-writes for that user; complicates load balancing</td></tr>
+    <tr><td>Send reads that follow a write to the primary</td><td>Simple and correct; uses primary CPU</td></tr>
+    <tr><td>Lag-aware routing: check replica lag, fall back to the primary</td><td>More logic; adapts to lag spikes</td></tr>
+    <tr><td>Position check: read only from a replica at or past the write's LSN (log sequence number)</td><td>Correct read-your-writes; needs database support, such as <code>pg_last_wal_replay_lsn()</code> in PostgreSQL or <code>WAIT_FOR_EXECUTED_GTID_SET</code> in MySQL</td></tr>
+  </table>
+  <div class="hf-box" data-kind="nodumb">
+    <dl>
+      <dt>What happens to replica reads during a failover?</dt>
+      <dd>A replica becomes the new primary. Other replicas can be ahead of it or behind it, so reads can go back in time for a short period. If the application caches the primary's address, it needs fast DNS or service-discovery refresh.</dd>
+    </dl>
+  </div>
+  <div class="hf-box" data-kind="sharpen" data-title="Replica, cache, or primary?">
+    <p>Write the better choice for each situation.</p>
+    <table>
+      <tr><th>Situation</th><th>Choice</th></tr>
+      <tr><td>Many different ad hoc analytical queries</td><td class="hand">______</td></tr>
+      <tr><td>One query pattern at 100K QPS</td><td class="hand">______</td></tr>
+      <tr><td>A known set of small, hot entities</td><td class="hand">______</td></tr>
+      <tr><td>Many joins</td><td class="hand">______</td></tr>
+      <tr><td>Sub-millisecond latency target</td><td class="hand">______</td></tr>
+      <tr><td>Read-after-write is critical</td><td class="hand">______</td></tr>
+    </table>
+  </div>
+</section>
+
+<!-- ═══════════════ STEP 3 CACHE-ASIDE ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="Index, Replicas, Cache-aside, Keys, Invalidation, Stampede, Hot keys, Views, CDN, Permissions" data-at="3"></div>
+  <div class="hf-ticket"><div class="src">TICKET #230</div><div class="msg">"Primary CPU at 90 % every lunch hour. Profile reads."<small>Reported by: on-call · 200,000 reads/s, a few seconds of staleness is fine</small></div></div>
+  <h2>Cache-aside: the app asks the cache first</h2>
+  <p><b>Cache-aside</b> (also called lazy loading) is the default cache. The application checks the cache, reads the database on a miss, and fills the cache. Its first use is an <b>object cache</b>: a key-value map (Redis, Memcached) from an entity ID to its serialized value, such as <code>user:123</code> or <code>product:abc</code>.</p>
+  <div class="row">
+    <div><div class="hand">read</div>
+<pre class="hf-seq" data-width="480" data-l="70" data-r="410" data-label="Cache-aside read: get, miss, read DB, set">
+actors: App | Cache
+> GET k
+&lt;g miss
+-- App reads the DB (SoT)
+> SET k, ttl
+</pre></div>
+    <div><div class="hand">write</div>
+<pre class="hf-seq" data-width="480" data-l="70" data-r="410" data-label="Cache-aside write: update DB, then delete the key">
+actors: App | DB
+> UPDATE row
+&lt;b ok
+-- then the App deletes the key
+-- DEL k (cache)
+</pre></div>
+  </div>
+<pre class="hf-code">
+func GetUser(ctx context.Context, id int64) (*User, error) {
+	key := fmt.Sprintf("user:v3:%d", id) //✎ v3 = schema version of the struct
+	if b, err := rdb.Get(ctx, key).Bytes(); err == nil {
+		var u User
+		if err := msgpack.Unmarshal(b, &amp;u); err == nil {
+			return &amp;u, nil //✎ hit
+		}
+		// corrupt or unreadable value: treat as a miss and overwrite it
+	}
+	u, err := db.LoadUser(ctx, id) //✎ miss: read the source of truth
+	if err != nil {
+		return nil, err
+	}
+	b, _ := msgpack.Marshal(u)
+	rdb.Set(ctx, key, b, 10*time.Minute) //✎ TTL limits staleness; it is not the freshness plan
+	return u, nil
+}
+
+func UpdateUser(ctx context.Context, u *User) error {
+	if err := db.SaveUser(ctx, u); err != nil { //✎ 1. write the DB first
+		return err
+	}
+	return rdb.Del(ctx, fmt.Sprintf("user:v3:%d", u.ID)).Err() //✎ 2. then DELETE (not set); retry on failure
+}
+</pre>
+  <div class="row">
+    <div class="sticky tl"><b>Why a version in the key?</b>A decoder often reads an old shape into a new struct with no error and fills the new fields with zero values. Do not depend on decode errors. Bump <code>user:v3</code> → <code>user:v4</code> when the struct changes, and new code never reads an old value.</div>
+    <div class="sticky blue tr"><b>Format</b>JSON is easy to debug but large and slow to parse. <code>msgpack</code> keeps field names, so text-heavy values shrink only a little. Protobuf drops field names and is smaller. Measure with your own payload.</div>
+  </div>
+  <div class="hf-box" data-kind="nodumb">
+    <dl>
+      <dt>Why delete the key? Setting the new value is one round trip fewer.</dt>
+      <dd>A set from two concurrent writers can store the older value last. A delete makes the next reader load the current value.</dd>
+      <dt>Why the DB first? Deleting the cache first feels safer.</dt>
+      <dd><code>delete cache → write DB</code> fails often: a reader can miss in the gap, read the old row, and fill the cache with it before the write lands.</dd>
+    </dl>
+  </div>
+</section>
+
+<section class="page">
+  <h3 style="margin-top:0">The race that is still left</h3>
+  <p><code>write DB → delete cache</code> is the right order. It still has one race. Watch reader R:</p>
+  <svg class="fig" viewBox="0 0 960 420" role="img" aria-label="Stale-fill race. Reader R misses and reads v1 from the DB. Writer W writes v2 and deletes the key. R, which was slow, then sets the key to v1. Every reader gets v1 until the TTL.">
+    <g class="rough">
+      <g stroke="#1d1d1f" stroke-width="2" stroke-dasharray="4 6"><path d="M120 60 V400"/><path d="M380 60 V400"/><path d="M620 60 V400"/><path d="M860 60 V400"/></g>
+      <g stroke-width="2.2" fill="none">
+        <path d="M120 90 L376 102" stroke="#1d1d1f" marker-end="url(#hf-ak)"/>
+        <path d="M120 140 L616 152" stroke="#1d1d1f" marker-end="url(#hf-ak)"/>
+        <path d="M620 186 L124 198" stroke="#2350b8" marker-end="url(#hf-ab)"/>
+        <path d="M860 232 L624 244" stroke="#1d1d1f" marker-end="url(#hf-ak)"/>
+        <path d="M860 280 L384 292" stroke="#1d1d1f" marker-end="url(#hf-ak)"/>
+        <path d="M120 326 L376 338" stroke="#c62828" stroke-width="3" marker-end="url(#hf-ar)"/>
+      </g>
+      <path d="M120 204 V316" stroke="#c62828" stroke-width="6"/>
+      <rect x="400" y="350" width="440" height="56" rx="8" fill="#fff2f0" stroke="#c62828" stroke-width="2"/>
+    </g>
+    <g font-size="24" text-anchor="middle"><text x="120" y="48">Reader R</text><text x="380" y="48">Cache</text><text x="620" y="48">DB</text><text x="860" y="48">Writer W</text></g>
+    <g font-size="21">
+      <text x="134" y="84">① GET k → miss</text><text x="134" y="134">② SELECT</text><text x="440" y="172" fill="#2350b8">③ v1</text>
+      <text x="680" y="220">④ UPDATE → v2</text><text x="600" y="264">⑤ DEL k</text><text x="134" y="320" fill="#c62828">⑥ SET k = v1</text>
+      <text x="20" y="266" fill="#c62828">R is slow</text>
+    </g>
+    <text x="620" y="376" font-size="22" text-anchor="middle" fill="#c62828">every reader gets v1 until the TTL</text>
+    <text x="620" y="398" font-size="19" text-anchor="middle" fill="#5a5650">while the DB holds v2</text>
+  </svg>
+  <p>The window is small, because R must read before W's write and set after W's delete. It happens under load, and the TTL is the only thing that ends it.</p>
+  <div class="cards">
+    <div class="card"><div class="hand">lease</div><p>On a miss, the cache gives the reader a lease token. A delete cancels the token. The cache rejects a set with a cancelled token. Memcache at Facebook uses this (<a href="https://www.usenix.org/conference/nsdi13/technical-sessions/presentation/nishtala">Nishtala et al., NSDI 2013</a>).</p></div>
+    <div class="card"><div class="hand">versioned set</div><p>Store the row version with the value. A Lua script sets the key only if the new version is greater.</p></div>
+    <div class="card"><div class="hand">delayed 2nd delete</div><p>Delete again after a short delay longer than a typical read. Cheap; it narrows the window but does not close it.</p></div>
+    <div class="card"><div class="hand">short TTL</div><p>Limits how long the stale value lives. Always keep it as the safety net.</p></div>
+  </div>
+  <div class="hf-box" data-kind="watch">
+    <p>Do not fill the cache from a lagging replica after a write. The replica can return the old row, and the cache then keeps that old row for the full TTL. <b>A longer TTL makes this worse.</b> Fill from the primary for keys that were just written, or use a versioned set.</p>
+  </div>
+  <div class="hf-box" data-kind="spotbug">
+    <p>A teammate "simplified" the write path. Find <b>three</b> bugs.</p>
+<pre>func UpdateUser(ctx context.Context, u *User) error {
+	rdb.Set(ctx, key(u.ID), encode(u), 0)          // A
+	if err := db.SaveUser(ctx, u); err != nil {
+		return err
+	}
+	fresh, _ := replica.LoadUser(ctx, u.ID)         // B
+	rdb.Set(ctx, key(u.ID), encode(fresh), 0)      // C
+	return nil
+}</pre>
+  </div>
+</section>
+
+<!-- ═══════════════ PATTERNS ═══════════════ -->
+<section class="page">
+  <h2>Name the pattern: the suffix tells you</h2>
+  <div class="flips">
+    <details class="flip"><summary><code>-aside</code></summary><div>The cache is beside the path. The application loads the database on a miss.</div></details>
+    <details class="flip"><summary><code>-through</code></summary><div>The cache is in the path. It loads the database on a read miss (read-through), or writes the database before it returns (write-through).</div></details>
+    <details class="flip"><summary><code>-around</code></summary><div>The write goes around the cache, to the database. The cache fills on the next read.</div></details>
+    <details class="flip"><summary><code>-behind</code> or <code>-back</code></summary><div>The cache acknowledges the write first and writes the database later. A crash before the flush loses the write.</div></details>
+  </div>
+  <div class="row">
+    <div class="hf-say" data-who="interviewer" data-name="INTERVIEWER">Read-through or cache-aside? Which one did you draw?</div>
+    <div class="sticky tl"><b>Two questions identify every pattern</b>1. On a read miss, who loads the database: the application (<code>-aside</code>) or the cache (<code>-through</code>)?<br>2. On a write, does the value go through the cache, around it, or into the cache only, with a later flush (<code>-behind</code>)?</div>
+  </div>
+  <p class="small">Topology (local, distributed, CDN) is a separate decision. Make it after you choose the strategy.</p>
+  <table>
+    <tr><th>Pattern</th><th>Read path</th><th>Write path</th><th>Stale window</th><th>Use when</th><th>Do not use when</th></tr>
+    <tr><td>Cache-aside</td><td>App reads cache; miss → DB → fill</td><td>App writes DB, then deletes the key</td><td>Small race, plus the TTL tail</td><td>Most reads; the default</td><td>No stale read is acceptable</td></tr>
+    <tr><td>Read-through</td><td>App reads cache; the cache loads on a miss</td><td>Same as cache-aside</td><td>Same as cache-aside</td><td>A cache library or service with loader functions</td><td>The loader cannot reach the SoT</td></tr>
+    <tr><td>Write-through</td><td>Same as read-through</td><td>App writes cache; cache writes DB synchronously; success only after both</td><td>Near zero after a write</td><td>Read-heavy, rare writes, fresh-after-write reads</td><td>A cache outage must not stop writes</td></tr>
+    <tr><td>Write-around</td><td>Cache fills only on a read</td><td>App writes DB only</td><td>Until the next miss or TTL</td><td>Write-heavy data that is rarely read soon after a write</td><td>Readers need the new value at once</td></tr>
+    <tr><td>Write-behind (write-back)</td><td>App reads cache</td><td>App writes cache; a background flusher writes DB later</td><td>The DB is behind the cache</td><td>Counters, low-value writes, or with a durable queue between cache and DB</td><td>Money, audit logs, anything you cannot rebuild</td></tr>
+    <tr><td>Refresh-ahead</td><td>Cache returns; a refresher reloads hot keys before the TTL ends</td><td>Same as the base pattern</td><td>Small</td><td>Hot keys with a predictable access rate</td><td>Most keys are not read again (wasted origin load)</td></tr>
+    <tr><td>Stale-while-revalidate (SWR)</td><td>Return the stale value at once; refresh in the background</td><td>Same as the base pattern</td><td>The grace window</td><td>User-facing reads where latency matters more than seconds of staleness</td><td>Strict freshness</td></tr>
+  </table>
+  <div class="hf-box" data-kind="watch">
+    <p>Write-through makes the cache a write dependency: a cache outage is a write outage. Every write pays for two systems, so write latency increases.</p>
+  </div>
+  <div class="hf-box" data-kind="whoami">
+    <p>Five patterns, five clues. Name each one.</p>
+    <table>
+      <tr><th>Clue</th><th>Who am I?</th></tr>
+      <tr><td>"I say OK before the database knows anything."</td><td class="hand">______</td></tr>
+      <tr><td>"The app never talks to the database. I do, on a miss."</td><td class="hand">______</td></tr>
+      <tr><td>"I give you the old value now and fetch the new one behind your back."</td><td class="hand">______</td></tr>
+      <tr><td>"If I am down, nobody can write."</td><td class="hand">______</td></tr>
+      <tr><td>"I write straight to the database and let the cache catch up on the next read."</td><td class="hand">______</td></tr>
+    </table>
+  </div>
+</section>
+
+<!-- ═══════════════ STEP 4 KEYS ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="Index, Replicas, Cache-aside, Keys, Invalidation, Stampede, Hot keys, Views, CDN, Permissions" data-at="4"></div>
+  <div class="hf-ticket"><div class="src">TICKET #245 · SEV-1</div><div class="msg">"A customer at Acme Corp saw a document from Globex."<small>Reported by: security team · Root cause: a cache key</small></div></div>
+  <h2>Design the key: say its scope out loud</h2>
+  <p>A key states its scope: namespace, schema version, tenant, variant, and ID. The general shape is <code>entity:vN:{tenant}:{variant}:{id}</code>.</p>
+  <svg class="fig" viewBox="0 0 900 150" role="img" aria-label="Anatomy of a cache key: tenant acme, namespace doc, version v5, id abc.">
+    <g class="rough" stroke-width="2.2">
+      <rect x="40" y="30" width="250" height="56" rx="6" fill="#fff3a3" stroke="#1d1d1f"/>
+      <rect x="290" y="30" width="120" height="56" rx="6" fill="#fff" stroke="#1d1d1f"/>
+      <rect x="410" y="30" width="110" height="56" rx="6" fill="#dff0ff" stroke="#2350b8"/>
+      <rect x="520" y="30" width="110" height="56" rx="6" fill="#fff" stroke="#1d1d1f"/>
+    </g>
+    <g font-size="30" text-anchor="middle" font-family="JetBrains Mono, monospace"><text x="165" y="68">tenant:acme:</text><text x="350" y="68">doc:</text><text x="465" y="68" fill="#2350b8">v5:</text><text x="575" y="68">abc</text></g>
+    <g font-size="21" text-anchor="middle" fill="#5a5650"><text x="165" y="116">no tenant = data leak</text><text x="350" y="116">namespace</text><text x="465" y="116">schema version</text><text x="575" y="116">ID</text></g>
+    <text x="660" y="66" font-size="22" fill="#c62828">ticket #245 had no</text><text x="660" y="92" font-size="22" fill="#c62828">yellow box</text>
+  </svg>
+  <ol>
+    <li>Namespace prefix for the entity type: <code>user:</code>, <code>doc:</code>, <code>feed:</code>, <code>search:</code>, <code>acl:</code>.</li>
+    <li>Schema version, to ship a new value shape with no flush: <code>user:v3:123</code>.</li>
+    <li>Tenant or region scope in multi-tenant systems: <code>tenant:acme:doc:v5:abc</code>.</li>
+    <li>Variant axes when the value changes by locale, device, or experiment: <code>product:v2:locale=en-US:device=mobile:abc</code>.</li>
+    <li>No PII in plain text, because keys appear in logs and metrics.</li>
+    <li>Stable serialization for derived parts: sort query parameters before you hash them.</li>
+  </ol>
+<pre class="hf-code">
+user:v3:{user_id}                                   //✎ object cache
+tenant:{tenant_id}:doc:v5:{doc_id}
+feed:v2:user:{user_id}:page:{cursor}                //✎ list cache (paginated)
+post:{post_id}:comments:v1:page:{cursor}
+search:v7:{sha1(query_norm + filters_norm + sort_norm)} //✎ query-result cache
+neg:user:{user_id}                                  //✎ negative cache: "not found"
+acl:v4:{tenant_id}:{subject}:{relation}:{object}    //✎ one permission decision
+flag:v9:{flag_name}:{user_segment_hash}             //✎ small, read by every instance
+product:v2:region=us-east:locale=en-US:device=mobile:{product_id}
+user:v3:gen:{generation_id}:{user_id}               //✎ bump the generation: drop a whole class
+</pre>
+  <div class="hf-box" data-kind="spotbug" data-title="Spot the bad key">
+    <p>Each key below breaks a rule. Say why before you check the Solutions page.</p>
+    <table>
+      <tr><th>Key</th><th>What breaks?</th></tr>
+      <tr><td><code>user_123</code></td><td class="hand">______</td></tr>
+      <tr><td><code>q={raw user query string}</code></td><td class="hand">______</td></tr>
+      <tr><td><code>feed:user:42:2026-10-24T09:14:03Z</code></td><td class="hand">______</td></tr>
+      <tr><td><code>user:42:everything</code></td><td class="hand">______</td></tr>
+      <tr><td><code>doc:v5:abc</code> in a multi-tenant app</td><td class="hand">______</td></tr>
+    </table>
+  </div>
+</section>
+
+<section class="page">
+  <h2>Every access pattern has a cache shape</h2>
+  <p>Four properties of the pattern choose the shape:</p>
+  <div class="cards">
+    <div class="card"><div class="hand">1. shape match</div><p>Does the read shape (point, range, ranked, text, aggregate) match what the structure does well? A <code>GET</code> is fast for a point lookup and useless for "ranked top 100".</p></div>
+    <div class="card"><div class="hand">2. reuse</div><p>How many distinct keys exist, and is each key read often enough to earn its memory? A key that is read once gives no benefit.</p></div>
+    <div class="card"><div class="hand">3. change cost</div><p>How often does the value change, and how much of the cached form does one change rewrite?</p></div>
+    <div class="card"><div class="hand">4. risk and size</div><p>A security-sensitive value or a large value changes the answer, whatever the latency.</p></div>
+  </div>
+  <table>
+    <tr><th>Pattern</th><th>Example</th><th>Cache shape</th><th>Bad fit, and why</th></tr>
+    <tr><td>Point lookup by ID</td><td><code>getUser(123)</code></td><td>Object cache, <code>user:v3:123</code>. One key, one value, read constantly.</td><td>Materialized view: a pipeline that reproduces one <code>GET</code></td></tr>
+    <tr><td>List by owner</td><td><code>listOrdersByUser(123, limit=20)</code></td><td>List of IDs plus per-ID hydration from the object cache</td><td>One serialized blob: each insert rewrites the whole list</td></tr>
+    <tr><td>Timeline or feed</td><td><code>homeFeed(user, cursor)</code></td><td>Precomputed feed (push), or per-source caches merged at read (pull)</td><td>Query cache: every viewer at every cursor is a new key</td></tr>
+    <tr><td>Search query</td><td><code>search("blue running shoes", filter, sort)</code></td><td>Search index (Elasticsearch, OpenSearch, Vespa); a result cache for the popular queries only</td><td>Object cache: a key-value <code>GET</code> cannot express ranking or tokenization</td></tr>
+    <tr><td>Aggregate</td><td><code>viewCount(video)</code>, <code>revenueToday(tenant)</code></td><td>Counter store, sharded counters, periodic materialization</td><td>Live <code>SUM()</code> on the transactions table for each request</td></tr>
+    <tr><td>Blob or media</td><td><code>videoSegment(id, range)</code>, <code>image(id, size)</code></td><td>CDN with a long TTL and versioned URLs</td><td>Redis: wrong size (RAM per MB) and wrong shape (a byte stream)</td></tr>
+    <tr><td>Permission check</td><td><code>canUserReadDoc(user, doc)</code></td><td>Short-TTL ACL cache with invalidation on revoke</td><td>Long-TTL cache: a revoke stays open for hours</td></tr>
+    <tr><td>Configuration</td><td><code>featureFlag(user, flag)</code></td><td>Local in-process cache with push or a short poll</td><td>A database read on every request for data that rarely changes</td></tr>
+    <tr><td>Leaderboard or top-K</td><td><code>topPlayersToday()</code></td><td>Redis sorted set, periodic materialization</td><td>Full scan and sort for each request: O(n log n) for a result that rarely moves</td></tr>
+    <tr><td>Session or profile</td><td><code>session(token)</code>, <code>me()</code></td><td>Distributed cache keyed by the session token</td><td>Read replica: SQL latency on the hottest path in the system</td></tr>
+  </table>
+</section>
+
+<section class="page">
+  <h3 style="margin-top:0">List cache: IDs, not the rendered list</h3>
+  <p>A list cache serves reads such as <code>getCommentsForPost(post_id)</code> and <code>getFollowers(user_id)</code>. Store a list of IDs in a structure that allows cheap edits of one element, and keep the bodies in the object cache.</p>
+  <table>
+    <tr><th>Structure</th><th>Order</th><th>Page by</th><th>Cost of one write</th><th>Use when</th></tr>
+    <tr><td>Redis LIST (<code>LPUSH</code>/<code>LRANGE</code>)</td><td>Insertion</td><td>Index range</td><td>O(1) prepend</td><td>Append-only tail (chat, activity)</td></tr>
+    <tr><td>Redis ZSET (<code>ZADD</code>/<code>ZRANGE ... BYSCORE REV</code>)</td><td>A score (time, rank)</td><td>Cursor = last score</td><td>O(log n)</td><td>Timelines, deduplication, cursor pages</td></tr>
+    <tr><td>JSON array of IDs under one key</td><td>Any</td><td>In the client</td><td>O(n) rewrite</td><td>Small lists that rarely change</td></tr>
+  </table>
+<pre class="hf-code">
+SET post:42:comments  &lt;JSON of all 5,000 comments&gt;       //✗ one blob
+new comment ⇒ GET (decode 5,000) → append → SET (encode 5,000) //✗ write amplification grows with length
+
+SET   comment:v1:{c.id}  &lt;body&gt;                           //✎ body stored once
+ZADD  post:42:comments:ids  {c.ts}  {c.id}                //✎ O(log n): changes ONE element
+ZREMRANGEBYRANK post:42:comments:ids 0 -(N+1)             //✎ keep only the newest N
+
+ids    = ZRANGE post:42:comments:ids  cursor  -inf  BYSCORE REV LIMIT 0 n //✎ inclusive cursor
+ids    = ids minus the IDs already returned at score == cursor
+bodies = MGET comment:v1:{id1} comment:v1:{id2} ...       //✎ one round trip for the page
+</pre>
+  <div class="hf-box" data-kind="watch">
+    <p>An exclusive cursor, <code>(cursor</code>, skips every comment with the same timestamp as the last one on the page. Use an inclusive cursor and drop the IDs you already returned at that score.</p>
+  </div>
+  <div class="row">
+    <div class="sticky tl"><b>Deprecated, still works</b><code>ZREVRANGE</code> and <code>ZREVRANGEBYSCORE</code> are deprecated since Redis 6.2. New code uses <code>ZRANGE</code> with <code>REV</code> and <code>BYSCORE</code> (<a href="https://redis.io/docs/latest/commands/zrange/">Redis <code>ZRANGE</code></a>). A sorted-set range read is O(log n + k).</div>
+    <div class="sticky blue tr"><b>Cap and drop</b>Cap the list (<code>ZREMRANGEBYRANK</code> or <code>LTRIM</code>) so a hot list cannot grow without limit. Deep pages go to a database index scan. To invalidate the whole list in one step, bump a generation key such as <code>post:42:comments:gen</code>.</div>
+  </div>
+
+  <h3>Query-result cache: normalize, or the hit rate is zero</h3>
+  <p>The key is a deterministic hash of the normalized query and its parameters. The value is best stored as row IDs that you hydrate from the object cache.</p>
+<pre class="hf-code">
+func queryKey(sql string, params map[string]any) string {
+	h := sha1.New()
+	io.WriteString(h, normalizeSQL(sql))     //✎ lowercase + collapse whitespace
+	io.WriteString(h, "|")
+	io.WriteString(h, canonicalJSON(params)) //✎ SORTED keys + sorted array values
+	return "q:v7:" + hex.EncodeToString(h.Sum(nil))
+}
+// filters={color:[red,blue]}  ==  filters={color:[blue,red]}
+// "SELECT *  FROM p"          ==  "select * from p"
+</pre>
+  <p><code>hitRate ≈ repeatedQueries / totalQueries</code>. If <code>search?q=…&amp;filters=…</code> is different for each user, the hit rate is near 0, and the cache costs RAM and a network hop for nothing. <span class="hl">Cache only the head.</span> Count query frequency with a counter or a Count-Min sketch. Cache the top-K queries with a short TTL (30 to 60 s). Send the long tail to the search index or a replica.</p>
+  <div class="hf-box" data-kind="watch"><p>A query cache for every query often ends with a 2 % hit rate. That is a full cache tier that saves 2 % of the load.</p></div>
+
+  <h3>Local in-process cache</h3>
+  <p>A bounded map inside the application process, usually LRU (least recently used): a hash map for O(1) lookup plus a doubly linked list for recency, so eviction removes the tail in O(1). Use <code>hashicorp/golang-lru</code> in Go or Caffeine on the JVM, and add a per-entry TTL.</p>
+  <div class="hf-say" data-who="ops" data-name="ON-CALL">Each instance holds its own copy, so N instances can return N different values. Local cache only for values that are the same everywhere (configuration, flags, decoded JWTs), or where a few seconds of drift is acceptable.</div>
+</section>
+
+<!-- ═══════════════ STEP 5 INVALIDATION ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="Index, Replicas, Cache-aside, Keys, Invalidation, Stampede, Hot keys, Views, CDN, Permissions" data-at="5"></div>
+  <div class="hf-ticket"><div class="src">TICKET #259</div><div class="msg">"Price changed at 10:00. Some customers saw the old price until 10:10."<small>Reported by: merchandising · TTL on <code>product:</code> keys: 10 min</small></div></div>
+  <h2>Invalidation: one of the two hard things</h2>
+  <p class="hand big center">"There are only two hard things in Computer Science: cache invalidation and naming things." <span class="small">(Phil Karlton)</span></p>
+  <table>
+    <tr><th>Method</th><th>How it works</th><th>Correctness risk</th><th>Operations cost</th><th>Read cost</th><th>Failure mode</th></tr>
+    <tr><td>TTL only</td><td>The entry expires after N seconds</td><td>Stale for up to the TTL</td><td>Trivial</td><td>None</td><td>A hot key expires: stampede</td></tr>
+    <tr><td>Delete on write</td><td>The writer deletes the key after the DB write</td><td>The stale-fill race</td><td>Low</td><td>None</td><td>A lost delete: stale until the TTL</td></tr>
+    <tr><td>Write-through update</td><td>The writer sets the new value in the cache</td><td>Stale if one of the two writes fails</td><td>Medium</td><td>None; writes are slower</td><td>A cache outage stops writes</td></tr>
+    <tr><td>Event-driven</td><td>CDC or an application event goes to a consumer that deletes keys</td><td>Correct if event delivery is reliable</td><td>High</td><td>None</td><td>Consumer lag: a stale window</td></tr>
+    <tr><td>Versioned key</td><td>The key contains the entity version; a write bumps it</td><td>Readers that use an old version number read old data</td><td>Low</td><td>The reader must learn the current version (from the parent object or one extra read)</td><td>Old entries stay in memory until eviction</td></tr>
+    <tr><td>Generational key</td><td>A generation token for a class; bump it to drop the whole class</td><td>None for the class</td><td>Low</td><td>One extra read per access</td><td>A bump causes a mass miss</td></tr>
+    <tr><td>Tag-based</td><td>The cache stores tags; purge all keys with a tag</td><td>Only as good as tag coverage</td><td>High; not every cache supports tags</td><td>None</td><td>A missing tag: silent staleness</td></tr>
+    <tr><td>CDN purge</td><td>An API call purges a URL or surrogate key on all POPs</td><td>Purge propagation, seconds to minutes</td><td>High</td><td>None</td><td>A failed purge: the world serves old content</td></tr>
+    <tr><td>Negative-cache TTL</td><td>Cache "not found" for a short TTL</td><td>A new object is invisible for the TTL</td><td>Low</td><td>None</td><td>A created object stays missing for the TTL</td></tr>
+  </table>
+  <div class="row">
+    <div class="sticky tl"><b>Rules of thumb</b>Default: cache-aside, delete on write, TTL as the safety net.<br>Many regions or caches: an event-driven invalidation bus, so writers do not need to know every reader.<br>Schema change: bump the version in the key.<br>Shared lists, many writers: generational keys beat targeted deletes.</div>
+    <div class="sticky blue tr"><b>Traps</b>A lost delete: stale until the TTL. Retry the delete (it is idempotent), or publish it on an event bus.<br>A mass invalidation: millions of deletes after a deploy send millions of misses to the origin. Use generational keys or spread the TTLs.</div>
+  </div>
+  <p class="hand">Ticket #259 fix: a price-change event deletes the <code>product:</code> price keys and purges the CDN. The 10-minute TTL stays as the safety net.</p>
+
+  <h3>"Not found" is a value too: negative caching</h3>
+  <p>A negative cache stores the fact that a key does not exist, so repeated lookups for it do not reach the origin. Use it for deleted users, scanned IDs, password resets for unknown email addresses, public 404s, and enumeration probes (<code>/user/1</code>, <code>/user/2</code>, ...).</p>
+<pre class="hf-code">
+on miss:
+  v = db.get(k)
+  if v is None:
+    cache.set("neg:" + k, "MISS", ttl=30s) //✎ remember the miss, briefly
+    return None
+  cache.set(k, v, ttl=300s)
+  return v
+</pre>
+  <div class="hf-box" data-kind="watch">
+    <ul>
+      <li>A new object is invisible for the negative TTL. Keep the TTL short (10 to 60 s), or delete the negative entry on create.</li>
+      <li>Do not show existence through timing or headers. A 403 must look the same whether the resource exists or not.</li>
+      <li>A scanner that asks for 10M keys that do not exist fills the cache with junk and evicts hot entries. Cap the negative cache size, scope it by client IP, or put a <a href="../../markdown/system-design/09-specialized-structures/01-bloom-filters.md">Bloom filter</a> in front.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ═══════════════ STEP 6 STAMPEDE ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="Index, Replicas, Cache-aside, Keys, Invalidation, Stampede, Hot keys, Views, CDN, Permissions" data-at="6"></div>
+  <div class="hf-ticket"><div class="src">PAGE · 12:00:00 · FLASH SALE</div><div class="msg">"DB CPU 100 %. p99 = 4 s. Product page down."<small><code>cache["product:v2:p_42"]</code> · 50,000 reads/s on ONE key · the key expired at <code>t=0</code></small></div></div>
+  <h2>Stampede: everyone misses at once</h2>
+  <p>A <b>cache stampede</b> (thundering herd) happens when a hot key expires or is deleted, and many concurrent readers miss at the same time. Each one queries the origin and rebuilds the same value.</p>
+  <div class="row">
+    <div class="hf-say think" data-who="you" data-name="YOU">50,000 reads/s, so 50,000 queries hit the database at once.</div>
+    <div class="hf-say right" data-who="ops" data-name="ON-CALL">Not quite. Only the readers that arrive before the refill lands. That is rate × refill time. And it gets worse...</div>
+  </div>
+  <div class="hf-box" data-kind="sharpen" data-title="Size the herd">
+    <pre>herd = read rate × refill time
+50,000 reads/s × 20 ms  = ________ concurrent origin queries
+the DB slows to 200 ms:
+50,000 reads/s × 200 ms = ________</pre>
+    <p>Why does the second line make the stampede get worse with time? <span class="hand">________________________</span></p>
+  </div>
+  <svg class="fig" viewBox="0 0 960 300" role="img" aria-label="Origin queries after the hot key expires: no protection rises from 1,000 to 10,000; singleflight per process gives about 200 for 200 servers; a fleet lock with soft TTL gives 1.">
+    <g class="rough" fill="none" stroke-width="2.2">
+      <path d="M40 250 H920 M40 250 V30" stroke="#1d1d1f"/>
+      <path d="M40 248 H220 C 260 230, 290 120, 330 60 H480 C 520 70, 540 90, 560 90" stroke="#c62828" stroke-width="3"/>
+      <path d="M40 248 H220 L230 228 H330 L340 248 H560" stroke="#1d1d1f"/>
+      <path d="M40 248 H220 L224 244 H300 L304 248 H560" stroke="#2350b8" stroke-width="3"/>
+      <path d="M220 30 V250" stroke="#5a5650" stroke-dasharray="6 6"/>
+    </g>
+    <g font-size="21"><text x="228" y="26" fill="#5a5650">key expires</text><text x="340" y="52" fill="#c62828">no protection: 1,000 → 10,000+</text>
+      <text x="350" y="222">singleflight per process: 200 (one per server)</text><text x="320" y="282" fill="#2350b8">fleet lock + soft TTL: 1 query</text><text x="860" y="276" fill="#5a5650">time →</text></g>
+    <g font-size="19" fill="#5a5650" text-anchor="end"><text x="34" y="40">10k</text><text x="34" y="254">0</text></g>
+    <text x="600" y="120" font-size="22" fill="#c62828">slower DB → longer refill → bigger herd</text>
+  </svg>
+  <table>
+    <tr><th>Technique</th><th>How it works</th></tr>
+    <tr><td>Singleflight (request coalescing)</td><td>One goroutine per key per process queries the origin; the others wait for its result.</td></tr>
+    <tr><td>Per-key rebuild lock</td><td>A short distributed lock on <code>lock:{k}</code> gives one rebuilder for the fleet. Other readers wait or return the last good value.</td></tr>
+    <tr><td>Soft TTL and hard TTL</td><td>Past the soft TTL, return the cached value and start one background refresh. The hard TTL is the eviction limit. Soft TTL needs a lock or singleflight; alone, every reader past the soft TTL starts a refresh.</td></tr>
+    <tr><td>Probabilistic early refresh (XFetch)</td><td>Each reader refreshes early with a probability that rises as expiry gets near.</td></tr>
+    <tr><td>TTL jitter</td><td>Random TTL spread, so keys set together do not expire together.</td></tr>
+    <tr><td>Refresh-ahead</td><td>A background job refreshes hot keys before they expire.</td></tr>
+    <tr><td><code>stale-if-error</code></td><td>Return the stale value when the origin fails.</td></tr>
+    <tr><td>Negative cache with a short TTL</td><td>Stops a miss storm for keys that do not exist.</td></tr>
+  </table>
+</section>
+
+<section class="page">
+  <h3 style="margin-top:0">Replay the flash sale with protection</h3>
+  <p>Now <code>product:v2:p_42</code> has a soft TTL of 60 s and a hard TTL of 300 s. At <code>t=0</code> the soft TTL passes.</p>
+  <pre class="hf-lanes">
+## No protection (hard TTL expires)
+DB: !Q1 !Q2 !Q3 !Q4 !Q5 !Q6 !Q7 !Q8 | every reader in the refill window misses → 1,000+ queries
+note: |! DB CPU → 100 %, latency → seconds, app pools fill up, failure spreads
+## Singleflight in each process
+DB: S1 S2 S3 S4 S5 S6 ~… | one query per app server → 200 servers = 200 DB queries
+## Fleet lock + soft TTL
+DB: R1 | reader 1 takes lock:product:v2:p_42 (5 s lease) and rebuilds; everyone else gets the soft-expired value
+  </pre>
+<pre class="hf-code">
+var g singleflight.Group // golang.org/x/sync/singleflight
+
+func GetProduct(ctx context.Context, id string) (*Product, error) {
+	key := "product:v2:" + id
+	if b, err := rdb.Get(ctx, key).Bytes(); err == nil {
+		return decode(b), nil
+	}
+	v, err, _ := g.Do(key, func() (any, error) { //✎ one loader per key per PROCESS
+		lctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second) //✗ never the first caller's ctx: if it cancels, every waiter fails
+		defer cancel()
+		p, err := db.LoadProduct(lctx, id)
+		if err != nil {
+			return nil, err
+		}
+		rdb.Set(lctx, key, encode(p), ttlJitter(5*time.Minute))
+		return p, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return v.(*Product), nil
+}
+</pre>
+  <p>Singleflight works inside one process. With N application servers, up to N queries reach the origin. For one query across the fleet, you need a shared lock:</p>
+<pre class="hf-code">
+func rebuildOnce(ctx context.Context, key string, load func() ([]byte, error)) ([]byte, error) {
+	lockKey, token := "lock:"+key, randToken()
+	ok, _ := rdb.SetNX(ctx, lockKey, token, 5*time.Second).Result() //✎ SET NX PX 5000: lock + lease
+	if !ok {
+		if b, err := rdb.Get(ctx, key).Bytes(); err == nil { //✎ someone else rebuilds: serve stale
+			return b, nil
+		}
+		time.Sleep(50 * time.Millisecond) //✎ no stale value: retry once
+		return rdb.Get(ctx, key).Bytes()
+	}
+	defer releaseLock(ctx, lockKey, token) //✎ Lua: DEL only if GET == token
+	b, err := load()
+	if err != nil {
+		return nil, err
+	}
+	rdb.Set(ctx, key, b, ttlJitter(5*time.Minute))
+	return b, nil
+}
+</pre>
+  <div class="row">
+    <div class="sticky tl"><b>The <code>PX</code> lease</b>Frees the lock if the holder crashes during the rebuild. <code>SET NX PX</code> takes the lock and the lease in one command.</div>
+    <div class="sticky blue tr"><b>Compare-and-delete</b>The release deletes the lock only if it still holds this reader's token. Without it, a slow holder whose lease expired can delete the lock of the next holder.</div>
+  </div>
+</section>
+
+<section class="page">
+  <div class="hf-box" data-kind="fireside" data-title="Fireside Chat: soft TTL and XFetch">
+    <div class="fire">
+      <div class="sp">Soft TTL</div><div>I am a timestamp inside the value, shorter than the Redis TTL. Redis knows only the hard TTL. Past my deadline, the reader returns the old value at once and starts one guarded refresh.</div>
+      <div class="sp b">XFetch</div><div>"Guarded." So you need a lock or singleflight. Alone, every reader past your deadline starts a refresh.</div>
+      <div class="sp">Soft TTL</div><div>True. And you need nothing?</div>
+      <div class="sp b">XFetch</div><div>No lock, no coordination. Each reader decides on its own to refresh early. I store <code>delta</code> (the time the last rebuild took) and the absolute <code>expiry</code>. A reader refreshes when <code>now − delta·β·ln(rand) ≥ expiry</code>. The chance rises as expiry gets near, so one reader usually refreshes before the herd arrives.</div>
+      <div class="sp">Soft TTL</div><div>And <code>β</code>?</div>
+      <div class="sp b">XFetch</div><div><code>β ≈ 1</code>. Above 1 refreshes earlier. A large <code>delta</code> makes a slow-to-rebuild key refresh earlier too. (<a href="https://www.vldb.org/pvldb/vol8/p886-vattani.pdf">Vattani, Chierichetti, Lowenstein, VLDB 2015</a>)</div>
+    </div>
+  </div>
+  <svg class="fig" viewBox="0 0 960 170" role="img" aria-label="Soft TTL timeline: fresh until 60 s, then stale with one background refresh until the hard TTL at 300 s, then expired and blocking.">
+    <g class="rough" stroke-width="2.2">
+      <rect x="40" y="40" width="160" height="60" rx="6" fill="#dff0ff" stroke="#2350b8"/>
+      <rect x="200" y="40" width="560" height="60" rx="6" fill="#f3eedf" stroke="#1d1d1f"/>
+      <rect x="760" y="40" width="160" height="60" rx="6" fill="#fff2f0" stroke="#c62828"/>
+    </g>
+    <g font-size="22" text-anchor="middle"><text x="120" y="78" fill="#2350b8">fresh</text><text x="480" y="66">stale: return it at once</text><text x="480" y="90" font-size="19" fill="#5a5650">ONE guarded refresh in the background</text><text x="840" y="66" fill="#c62828">expired</text><text x="840" y="90" font-size="19" fill="#5a5650">block, fetch</text></g>
+    <g font-size="19" fill="#5a5650" text-anchor="middle"><text x="40" y="128">t = 0</text><text x="200" y="128">soft TTL 60 s</text><text x="760" y="128">hard TTL 300 s</text></g>
+    <text x="40" y="160" font-size="19" fill="#5a5650">past the hard TTL, stale-if-error can still return the old value if the origin fails</text>
+  </svg>
+<pre class="hf-code">
+type Entry struct {
+	Val     []byte
+	SoftTTL time.Time //✎ e.g. now+60s; the key's hard TTL is longer
+}
+
+func Get(ctx context.Context, key string) []byte {
+	e := load(key) //✎ hard TTL >> soft TTL: the key is still there
+	if time.Now().Before(e.SoftTTL) {
+		return e.Val //✎ fresh
+	}
+	go refreshAsync(ctx, key) //✎ takes lock:{key} first, so only ONE refresh runs
+	return e.Val
+}
+
+func shouldRefresh(delta time.Duration, expiry time.Time, beta float64) bool {
+	gap := time.Duration(float64(delta) * beta * -math.Log(rand.Float64())) //✎ random, > 0, does NOT depend on now
+	return time.Now().Add(gap).After(expiry) //✎ time left shrinks, so P(gap > time left) rises
+}
+
+func ttlJitter(base time.Duration) time.Duration {
+	return base + time.Duration(rand.Int63n(int64(base/5))) - base/10 //✎ ±10 %: a window of 20 % of the TTL
+}
+</pre>
+  <div class="hf-box" data-kind="sharpen" data-title="Jitter window">
+    <p>A deploy warms a million keys at once, each with a 300 s TTL and <code>ttlJitter</code>. When does the first key expire, and when does the last? <span class="hand">from ______ s to ______ s</span></p>
+    <p>Without jitter? <span class="hand">________________</span></p>
+  </div>
+  <div class="hf-box" data-kind="relax">
+    <p>In an interview, do not wait to be asked. Name stampede protection for any hot read: singleflight first (cheapest), a distributed lock when N processes each miss, and soft TTL plus jitter so the key never expires in lockstep across the fleet.</p>
+  </div>
+</section>
+
+<!-- ═══════════════ STEP 7 HOT KEYS ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="Index, Replicas, Cache-aside, Keys, Invalidation, Stampede, Hot keys, Views, CDN, Permissions" data-at="7"></div>
+  <div class="hf-ticket"><div class="src">PAGE · 12:03</div><div class="msg">"Redis shard 1 at 100 % CPU. Shards 0, 2–11 at 20 %. Adding shards did nothing."<small>Dashboard: top-1 key = <code>product:v2:p_42</code></small></div></div>
+  <h2>Hot keys: one key, one shard</h2>
+  <p>Traffic is not uniform. A few keys get a large share of reads, and a long tail of keys gets few reads each.</p>
+  <svg class="fig" viewBox="0 0 960 300" role="img" aria-label="Left: read traffic per key, a few hot keys and a long tail. Middle: a cache cluster where one shard owns the hot key at 100 % CPU. Right: a replica set where every replica holds the hot row and takes a third of its reads.">
+    <g class="rough" stroke-width="2">
+      <path d="M30 260 H330 M30 260 V40" stroke="#1d1d1f" fill="none"/>
+      <g fill="#fff2f0" stroke="#c62828"><rect x="40" y="50" width="16" height="210"/><rect x="60" y="150" width="16" height="110"/><rect x="80" y="190" width="16" height="70"/></g>
+      <g fill="#fff" stroke="#5a5650"><rect x="100" y="210" width="16" height="50"/><rect x="120" y="222" width="16" height="38"/><rect x="140" y="230" width="16" height="30"/><rect x="160" y="236" width="16" height="24"/><rect x="180" y="240" width="16" height="20"/><rect x="200" y="243" width="16" height="17"/><rect x="220" y="246" width="16" height="14"/><rect x="240" y="248" width="16" height="12"/><rect x="260" y="250" width="16" height="10"/><rect x="280" y="251" width="16" height="9"/><rect x="300" y="252" width="16" height="8"/></g>
+      <g fill="#fff" stroke="#1d1d1f"><rect x="380" y="60" width="80" height="60" rx="6"/><rect x="580" y="60" width="80" height="60" rx="6"/></g>
+      <rect x="480" y="60" width="80" height="60" rx="6" fill="#fff2f0" stroke="#c62828" stroke-width="2.6"/>
+      <g fill="#dff0ff" stroke="#2350b8"><rect x="380" y="190" width="80" height="50" rx="6"/><rect x="480" y="190" width="80" height="50" rx="6"/><rect x="580" y="190" width="80" height="50" rx="6"/></g>
+      <g fill="#fff" stroke="#1d1d1f"><rect x="720" y="50" width="220" height="50" rx="6"/><rect x="720" y="120" width="220" height="50" rx="6"/><rect x="720" y="190" width="220" height="50" rx="6"/></g>
+    </g>
+    <g font-size="20"><text x="104" y="70" fill="#c62828">hot keys</text><text x="150" y="200" fill="#5a5650">long tail</text>
+      <text x="420" y="96" text-anchor="middle">20 %</text><text x="520" y="96" text-anchor="middle" fill="#c62828">100 %</text><text x="620" y="96" text-anchor="middle">20 %</text>
+      <text x="520" y="146" text-anchor="middle" fill="#c62828">owns k</text><text x="380" y="40">cache cluster</text>
+      <text x="380" y="180">key copies</text><text x="420" y="222" text-anchor="middle" fill="#2350b8">k#0</text><text x="520" y="222" text-anchor="middle" fill="#2350b8">k#1</text><text x="620" y="222" text-anchor="middle" fill="#2350b8">k#2</text>
+      <text x="380" y="270" fill="#5a5650">readers pick a copy at random</text>
+      <text x="720" y="36">replica set</text><text x="830" y="82" text-anchor="middle">replica 0: ⅓ of reads</text><text x="830" y="152" text-anchor="middle">replica 1: ⅓ of reads</text><text x="830" y="222" text-anchor="middle">replica 2: ⅓ of reads</text>
+      <text x="720" y="270" fill="#2350b8">every replica has every row</text></g>
+  </svg>
+  <p>A cache cluster places each key on one shard. More shards do not help a single key: the shard that owns it takes all its reads and spends all its CPU on it. A database replica set is different: every replica has every row, so replicas share the reads of a hot row.</p>
+  <div class="cards">
+    <div class="card"><div class="hand">where they come from</div><ul class="small"><li>A celebrity profile, for example 1 user in 100M that gets 1 % of profile reads</li><li>Metadata of a viral video</li><li>A popular short URL (<code>bit.ly/&lt;viral&gt;</code>)</li><li>Global configuration or a feature flag</li><li>The top entries of today's leaderboard</li><li>The top product during a launch or Black Friday</li><li>The login route at 9 AM on Monday</li></ul></div>
+  </div>
+  <table>
+    <tr><th>Mitigation</th><th>How it works</th><th>Trade-off</th></tr>
+    <tr><td>CDN or edge cache</td><td>Hot public reads stop at the edge; the origin sees a small fraction</td><td>Only for public, cacheable responses</td></tr>
+    <tr><td>Key replication</td><td>Copy the hot key to N keys (<code>k#0..k#N-1</code>) on different shards; each reader picks one at random</td><td>You must invalidate all N copies</td></tr>
+    <tr><td>Replica reads</td><td>Redis Cluster replicas serve reads after <code>READONLY</code></td><td>Replica reads can lag</td></tr>
+    <tr><td>Local in-process cache</td><td>Each app instance holds the value for a short TTL, for example 1 s</td><td>N stale copies, but the staleness has a limit</td></tr>
+    <tr><td>Sharded list</td><td>Split a hot list into parts (<code>feed:user:X:shard:0..N</code>) so one update does not invalidate all of it</td><td>Reads must merge the parts</td></tr>
+    <tr><td>Pre-warming</td><td>Load the hot keys into the cache before a launch</td><td>You must predict which keys will be hot</td></tr>
+    <tr><td>Read coalescing</td><td>The cache library merges concurrent misses into one origin fetch</td><td>Waiters get extra latency</td></tr>
+    <tr><td>Dedicated capacity</td><td>Move the hot key to its own cache instance or service</td><td>More operations work</td></tr>
+    <tr><td>Split immutable from mutable</td><td>A video title changes rarely (long TTL); its view count changes all the time (counter store)</td><td>More parts to compose</td></tr>
+  </table>
+</section>
+
+<section class="page">
+  <h3 style="margin-top:0">Split the hot object by how often each part changes</h3>
+  <svg class="fig" viewBox="0 0 960 250" role="img" aria-label="Bad: one blob video:42 with title and view_count, invalidated on every view. Good: video:meta:v2:42 cached for 24 hours and video:counter:42 in a sharded counter, composed at read.">
+    <g class="rough" stroke-width="2.2">
+      <rect x="20" y="40" width="300" height="150" rx="10" fill="#fff2f0" stroke="#c62828"/>
+      <rect x="420" y="20" width="270" height="90" rx="10" fill="#dff0ff" stroke="#2350b8"/>
+      <rect x="420" y="140" width="270" height="90" rx="10" fill="#fff" stroke="#1d1d1f"/>
+      <rect x="760" y="85" width="180" height="80" rx="10" fill="#f3eedf" stroke="#1d1d1f"/>
+      <path d="M690 65 L756 110" stroke="#1d1d1f" marker-end="url(#hf-ak)"/><path d="M690 185 L756 140" stroke="#1d1d1f" marker-end="url(#hf-ak)"/>
+    </g>
+    <g font-size="21"><text x="40" y="72" fill="#c62828">video:42</text><text x="40" y="100">title, thumb, duration,</text><text x="40" y="124">view_count, like_count…</text><text x="40" y="180">ttl = 60 s</text>
+      <text x="40" y="226" fill="#c62828">rewritten 100 times/s</text>
+      <text x="440" y="52" fill="#2350b8">video:meta:v2:42</text><text x="440" y="78">title, thumb, duration</text><text x="440" y="100" fill="#5a5650">ttl = 24 h, edge-cacheable</text>
+      <text x="440" y="172">video:counter:42</text><text x="440" y="198">sharded counter</text><text x="440" y="220" fill="#5a5650">eventual merge</text>
+      <text x="780" y="120">read endpoint</text><text x="780" y="146" fill="#5a5650">composes both</text></g>
+  </svg>
+  <p>A blob that holds both the title and the view count changes on every view, so the whole blob is invalidated 100 times per second. Split it. The metadata stays cached for a day. The counter lives in its own store with its own consistency model, and the read endpoint composes the two.</p>
+  <h3>Counters and aggregates</h3>
+  <p>A counter changes much more often than the entity it belongs to. A counter inside an entity cache invalidates the entity on every increment.</p>
+  <table>
+    <tr><th>Pattern</th><th>How it works</th><th>Use</th></tr>
+    <tr><td>Sharded counter</td><td>N shards per logical counter; a writer picks a shard; a reader sums them</td><td>View counts, likes</td></tr>
+    <tr><td>Periodic merge</td><td>Increment in process memory; flush to a central store every N seconds</td><td>High-QPS counters where the exact value at each millisecond does not matter</td></tr>
+    <tr><td>Approximate counter</td><td>HyperLogLog (unique counts), Count-Min sketch (frequencies)</td><td>Unique visitors; top-K with limited memory</td></tr>
+    <tr><td>Top-K materialization</td><td>A periodic job rebuilds the top-K from the SoT</td><td>Leaderboards, trending lists</td></tr>
+    <tr><td>Leaderboard cache</td><td>Redis sorted set, with a periodic snapshot for cold start</td><td>Top players today</td></tr>
+  </table>
+  <p class="hand">Cache the entity (title, image) for hours. Store the counter separately; it can be approximate. Compose them at read time.</p>
+</section>
+
+<!-- ═══════════════ STEP 8 VIEWS ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="Index, Replicas, Cache-aside, Keys, Invalidation, Stampede, Hot keys, Views, CDN, Permissions" data-at="8"></div>
+  <div class="hf-ticket"><div class="src">TICKET #288</div><div class="msg">"Redis restarted. The 'Following' feed took 9 minutes to come back."<small>Reported by: on-call · The feed was built from a cache only</small></div></div>
+  <h2>Materialized views: a durable read model</h2>
+  <p>A <b>materialized view</b> is a durable read model, precomputed from the SoT. The read path depends on it, so it must be durable and rebuildable. Use one when the read shape does not match the write shape, for example a timeline or a leaderboard.</p>
+  <table>
+    <tr><th>Aspect</th><th>Cache</th><th>Materialized view</th></tr>
+    <tr><td>Durability</td><td>Lossy; it can disappear</td><td>Durable, persisted</td></tr>
+    <tr><td>Rebuild cost</td><td>Low; it refills on misses</td><td>Can be very high</td></tr>
+    <tr><td>On a miss</td><td>Falls back to the origin</td><td>No origin: the view is the read path</td></tr>
+    <tr><td>Freshness</td><td>TTL and invalidation</td><td>Projection lag</td></tr>
+    <tr><td>Complexity</td><td>Lower; key-value</td><td>Higher; pipeline, idempotency, schema changes</td></tr>
+  </table>
+  <svg class="fig" viewBox="0 0 960 250" role="img" aria-label="Event-driven projections: writer to source of truth, CDC to event bus, then feed, search and rollup projections, each writing a durable store that readers use.">
+    <g class="rough" stroke-width="2.2">
+      <rect x="10" y="100" width="110" height="56" rx="8" fill="#fff" stroke="#1d1d1f"/>
+      <rect x="160" y="100" width="130" height="56" rx="8" fill="#dff0ff" stroke="#2350b8"/>
+      <rect x="330" y="100" width="130" height="56" rx="8" fill="#fff" stroke="#1d1d1f"/>
+      <g fill="#fff" stroke="#1d1d1f"><rect x="520" y="20" width="170" height="52" rx="8"/><rect x="520" y="102" width="170" height="52" rx="8"/><rect x="520" y="184" width="170" height="52" rx="8"/></g>
+      <g fill="#f3eedf" stroke="#1d1d1f"><rect x="730" y="20" width="140" height="52" rx="8"/><rect x="730" y="102" width="140" height="52" rx="8"/><rect x="730" y="184" width="140" height="52" rx="8"/></g>
+      <g stroke="#1d1d1f" fill="none"><path d="M120 128h36" marker-end="url(#hf-ak)"/><path d="M460 128 C 490 128, 490 46, 516 46" marker-end="url(#hf-ak)"/><path d="M460 128h56" marker-end="url(#hf-ak)"/><path d="M460 128 C 490 128, 490 210, 516 210" marker-end="url(#hf-ak)"/><path d="M690 46h36" marker-end="url(#hf-ak)"/><path d="M690 128h36" marker-end="url(#hf-ak)"/><path d="M690 210h36" marker-end="url(#hf-ak)"/></g>
+      <path d="M290 128h36" stroke="#2350b8" marker-end="url(#hf-ab)"/>
+    </g>
+    <g font-size="20" text-anchor="middle"><text x="65" y="134">Writer</text><text x="225" y="134" fill="#2350b8">SoT</text><text x="395" y="134">event bus</text><text x="308" y="116" font-size="17" fill="#2350b8">CDC</text>
+      <text x="605" y="52">feed: fanout</text><text x="605" y="134">search: indexer</text><text x="605" y="216">rollup: hourly</text>
+      <text x="800" y="52">feed store</text><text x="800" y="134">ES / OpenSearch</text><text x="800" y="216">OLAP table</text></g>
+    <text x="880" y="140" font-size="20">← reader</text>
+  </svg>
+  <div class="cards">
+    <div class="card"><div class="hand">CQRS read model</div><p>Write-side events build read tables.</p></div>
+    <div class="card"><div class="hand">event-driven projection</div><p>A CDC stream feeds an indexer or a denormalized table.</p></div>
+    <div class="card"><div class="hand">precomputed feed</div><p>A fanout job builds each user's timeline (Twitter, Instagram).</p></div>
+    <div class="card"><div class="hand">aggregate table</div><p>Hourly or daily rollups for dashboards.</p></div>
+    <div class="card"><div class="hand">search index</div><p>Elasticsearch, built from CDC.</p></div>
+  </div>
+  <p class="hand">The projections are durable, so the reads they serve still work when the SoT is down.</p>
+</section>
+
+<section class="page">
+  <h3 style="margin-top:0">A projection consumer</h3>
+<pre class="hf-code">
+func (p *TimelineProjection) Run(ctx context.Context) error {
+	for {
+		batch := p.consumer.Poll(ctx, 500)             //✎ ordered within a partition
+		for _, ev := range batch.Events {
+			if err := p.apply(ctx, ev); err != nil {   //✎ idempotent (version check)
+				return err                             //✎ crash → reprocess from the last commit
+			}
+		}
+		p.consumer.Commit(batch.LastOffset())          //✎ commit AFTER apply (at-least-once)
+	}
+}
+</pre>
+  <div class="row">
+    <div class="sticky tl"><b>Rule 1</b>Commit the offset only after the write succeeds. Commit-then-apply loses events on a crash. Apply-then-commit processes the last batch again after a crash, which is safe because <code>apply</code> is idempotent.</div>
+    <div class="sticky blue tr"><b>Rule 2</b>Make <code>apply</code> idempotent and tolerant of duplicate and out-of-order events. At-least-once delivery and partition rebalances can deliver an event twice. Every event carries a monotonic <code>version</code> (a log offset, an <code>updated_at</code>, or a per-aggregate sequence); the write applies only if it is newer.</div>
+  </div>
+  <p>The read model has the shape of the read. A home timeline read is "the newest N tweets for user U, paged by cursor", so the projection writes one row per <code>(follower, tweet)</code>. One tweet-created event becomes thousands of follower rows, and each read is one indexed range scan.</p>
+  <div class="hf-box" data-kind="spotbug" data-title="Spot the bug: this schema does not even run">
+    <p>An older version of these notes had this schema. PostgreSQL rejects it. Find <b>two</b> problems.</p>
+<pre>CREATE TABLE timeline (
+  user_id BIGINT, tweet_id BIGINT, author BIGINT, ts TIMESTAMPTZ, version BIGINT,
+  PRIMARY KEY (user_id, ts DESC, tweet_id)
+);
+INSERT INTO timeline (...) VALUES (...)
+ON CONFLICT (user_id, tweet_id) DO UPDATE ...;</pre>
+  </div>
+<pre class="hf-code">
+CREATE TABLE timeline (
+  user_id  BIGINT      NOT NULL,   -- the follower; every read is "by user_id"
+  tweet_id BIGINT      NOT NULL,
+  author   BIGINT      NOT NULL,
+  ts       TIMESTAMPTZ NOT NULL,
+  version  BIGINT      NOT NULL,
+  PRIMARY KEY (user_id, tweet_id)  //✎ row identity = the ON CONFLICT target
+);
+-- read: WHERE user_id = $1 AND (ts, tweet_id) &lt; ($2, $3) ORDER BY ts DESC, tweet_id DESC LIMIT $4
+CREATE INDEX timeline_by_time ON timeline (user_id, ts DESC, tweet_id DESC); //✎ time order lives here
+
+INSERT INTO timeline (user_id, tweet_id, author, ts, version)
+VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (user_id, tweet_id) DO UPDATE
+  SET author = EXCLUDED.author, ts = EXCLUDED.ts, version = EXCLUDED.version
+  WHERE timeline.version &lt; EXCLUDED.version; //✎ older or duplicate events do nothing: replays are safe
+</pre>
+  <p class="small">The row-value cursor <code>(ts, tweet_id)</code> does not skip rows with the same timestamp. For a ZSET timeline in Redis, keep the applied <code>version</code> in a hash beside the ZSET, and let a Lua script do the check and the <code>ZADD</code> as one atomic step.</p>
+  <p>Writes are expensive (fanout), and reads are simple and predictable. For celebrities, the fanout is too large, so the system merges their tweets at read time. See the timeline drawing in the interview section.</p>
+</section>
+
+<section class="page">
+  <h3 style="margin-top:0">Backfill, rebuild, and schema changes</h3>
+  <p>A view is derived, so you must be able to build it from zero: for a new view, a projection bug fix, or a schema change.</p>
+  <div class="row">
+    <div class="sticky tl"><b>Replay from the log</b>If the log keeps the full history, reset the consumer to offset 0 and apply every event again. Idempotent applies make this safe while the live view serves reads.</div>
+    <div class="sticky blue tr"><b>Snapshot and catch up</b>If the log does not keep the full history, copy a consistent snapshot of the SoT into the new view. Record the log offset at the snapshot, and replay events from that offset.</div>
+  </div>
+  <div class="hf-box" data-kind="magnets">
+    <p>You cannot change a live multi-terabyte view in place. The steps to move from <code>timeline_v4</code> to <code>timeline_v5</code> fell off the fridge. Put them back in order.</p>
+    <div class="hf-magnets">
+      <span>Switch reads from v4 to v5: bump the version in the key or table name</span>
+      <span>Start timeline_v5 (new schema) as a second projection of the same event stream</span>
+      <span>Keep v4 for a rollback window, then drop it</span>
+      <span>Wait until the v5 consumer lag is about 0</span>
+      <span>Backfill v5 (replay, or snapshot and catch up) while timeline_v4 serves reads</span>
+    </div>
+  </div>
+  <p>The version segment in keys and table names lets two read models run at the same time and lets you switch in one step.</p>
+  <div class="hf-box" data-kind="watch">
+    <p>A projection usually fails because it gets behind the log. Measure consumer lag as <code>latest log offset − committed offset</code>, and also in seconds (event time against now). Show a per-view watermark ("data as of T") so the UI can render <code>last_updated</code>. Alert when lag exceeds the freshness target. Partition the consumer by <code>user_id</code> when one partition cannot keep up.</p>
+  </div>
+  <div class="hf-say" data-who="you" data-name="YOU">So ticket #288: build the feed as a durable view and keep Redis in front of it. A Redis restart now costs latency, not 9 minutes.</div>
+  <p>Use a durable view instead of a cache when the read path must stay up when the cache is cold, when the SoT cannot answer this query shape at all (a miss has no fallback), or when a rebuild after cache loss is too slow. A cache can still sit in front of the view for sub-millisecond reads.</p>
+</section>
+
+<!-- ═══════════════ STEP 9 CDN ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="Index, Replicas, Cache-aside, Keys, Invalidation, Stampede, Hot keys, Views, CDN, Permissions" data-at="9"></div>
+  <div class="hf-ticket"><div class="src">TICKET #301 · SEV-1</div><div class="msg">"I opened My Account and saw someone else's address."<small>Reported by: a customer · Response header: <code>Cache-Control: public</code></small></div></div>
+  <h2>CDN: a cache that speaks HTTP</h2>
+  <p>A CDN is a cache near the user. HTTP headers control it, and its key is the URL plus the <code>Vary</code> headers (<a href="https://www.rfc-editor.org/rfc/rfc9111">RFC 9111</a>).</p>
+  <table>
+    <tr><th>Header</th><th>Meaning</th></tr>
+    <tr><td><code>Cache-Control: public, max-age=3600</code></td><td>Any cache can store it for 1 hour</td></tr>
+    <tr><td><code>Cache-Control: private, max-age=60</code></td><td>Only the user's browser can store it</td></tr>
+    <tr><td><code>Cache-Control: no-store</code></td><td>No cache stores it (sensitive responses)</td></tr>
+    <tr><td><code>Cache-Control: stale-while-revalidate=60</code></td><td>After <code>max-age</code> ends, serve the stale copy for up to 60 s while it revalidates in the background (<a href="https://www.rfc-editor.org/rfc/rfc5861">RFC 5861</a>)</td></tr>
+    <tr><td><code>Cache-Control: stale-if-error=86400</code></td><td>Serve the stale copy for up to 24 h if the origin returns an error</td></tr>
+    <tr><td><code>Cache-Control: max-age=31536000, immutable</code></td><td>Cache for 1 year and do not revalidate (<a href="https://www.rfc-editor.org/rfc/rfc8246">RFC 8246</a>); only for versioned URLs</td></tr>
+    <tr><td><code>ETag: "v-42"</code></td><td>Strong validator; the client sends <code>If-None-Match</code>, and the server returns 304 if nothing changed</td></tr>
+    <tr><td><code>Vary: Accept-Language, Accept-Encoding</code></td><td>The cache key includes these request headers</td></tr>
+    <tr><td><code>Surrogate-Key: doc-42 tenant-acme</code></td><td>Tags for group purges (Fastly)</td></tr>
+  </table>
+  <div class="hf-box" data-kind="watch">
+    <p>Ticket #301 is the largest CDN mistake: a personalized response with <code>Cache-Control: public</code>. The next user gets your account page. Send <code>Cache-Control: private</code> (or <code>no-store</code>) on every response that depends on who asks.</p>
+  </div>
+  <div class="cards">
+    <div class="card"><div class="hand">public, same for all</div><p>Cache with a long TTL.</p></div>
+    <div class="card"><div class="hand">personalized</div><p>Do not cache at the edge, or partition the key by user (rare and expensive).</p></div>
+    <div class="card"><div class="hand">authenticated</div><p>A shared cache does not reuse a response to a request with an <code>Authorization</code> header unless the response says <code>public</code>, <code>s-maxage</code>, or <code>must-revalidate</code> (RFC 9111, section 3.5). Add <code>Vary: Authorization</code> only if you want one edge entry per user.</p></div>
+    <div class="card"><div class="hand">changes over time</div><p>Versioned URLs (<code>/static/app.7f3a2c.js</code>) with <code>Cache-Control: max-age=31536000, immutable</code>.</p></div>
+    <div class="card"><div class="hand">Set-Cookie</div><p>Never cache a response with <code>Set-Cookie</code> at a shared cache.</p></div>
+  </div>
+</section>
+
+<section class="page">
+  <h3 style="margin-top:0">Purge methods, cheapest first</h3>
+  <div class="flips">
+    <details class="flip"><summary>Versioned URLs</summary><div>Publish a new URL and stop the links to the old one. No purge is needed.</div></details>
+    <details class="flip"><summary>Purge by URL</summary><div>Targeted; propagates in seconds.</div></details>
+    <details class="flip"><summary>Purge by surrogate key</summary><div>Purges a group of related objects, for example <code>tenant-acme</code>.</div></details>
+    <details class="flip"><summary>Soft purge</summary><div>Marks the object stale but keeps it, so <code>stale-if-error</code> can still serve it.</div></details>
+  </div>
+  <table>
+    <tr><th>System</th><th>What the edge caches</th><th>Key</th><th>Invalidation</th></tr>
+    <tr><td>Video segments</td><td>DASH or HLS segments</td><td>Versioned URL per segment</td><td>Immutable; a new encode gets new URLs</td></tr>
+    <tr><td>Profile images</td><td>JPEG or WebP</td><td>URL contains a content hash</td><td>Immutable; a new upload gets a new hash</td></tr>
+    <tr><td>Product page HTML (mostly static)</td><td>Public HTML</td><td>URL plus <code>Vary: locale</code></td><td>Purge on price change; short TTL as fallback</td></tr>
+    <tr><td>URL shortener redirect</td><td>301 or 302 with a <code>Location</code></td><td>Short code in the URL</td><td>Explicit <code>max-age</code>; surrogate key per code; purge on delete</td></tr>
+    <tr><td>Public API listings</td><td>JSON list</td><td>URL plus filter parameters</td><td><code>Cache-Control: max-age=30, stale-while-revalidate=60</code></td></tr>
+  </table>
+  <div class="hf-box" data-kind="watch">
+    <p>Browsers cache a 301 with no <code>Cache-Control</code> for a long time, because 301 is cacheable by default. A CDN purge does not reach those browsers. If a deleted short URL must stop within minutes, send an explicit <code>max-age</code> with the 301, or use 302 or 307.</p>
+  </div>
+  <div class="hf-box" data-kind="sharpen" data-title="Match the header to the job">
+    <div class="match">
+      <div><code>private, max-age=60</code></div><i>• • •</i><div>Keep serving yesterday's page while the origin is down</div>
+      <div><code>stale-if-error=86400</code></div><i>• • •</i><div>A hashed JS bundle that never changes</div>
+      <div><code>max-age=31536000, immutable</code></div><i>• • •</i><div>The "My Account" page</div>
+      <div><code>no-store</code></div><i>• • •</i><div>Purge every object for one tenant at once</div>
+      <div><code>Surrogate-Key</code></div><i>• • •</i><div>A one-time password response</div>
+      <div><code>ETag</code> + <code>If-None-Match</code></div><i>• • •</i><div>Answer 304 and send no body</div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════ STEP 10 PERMISSIONS ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="Index, Replicas, Cache-aside, Keys, Invalidation, Stampede, Hot keys, Views, CDN, Permissions" data-at="10"></div>
+  <div class="hf-ticket"><div class="src">TICKET #317 · SECURITY</div><div class="msg">"We removed a contractor at 14:00. They read the pricing doc at 14:40."<small>ACL cache TTL: 1 hour · no revoke event</small></div></div>
+  <h2>Permission caches: allow is the dangerous direction</h2>
+  <p>A stale permission decision can be a security incident. A permission check on every request is expensive at scale. The cache design must handle both facts.</p>
+  <div class="hf-box" data-kind="fireside" data-title="Fireside Chat: stale allow and stale deny">
+    <div class="fire">
+      <div class="sp" style="color:var(--red)">Stale allow</div><div>I am a cached "yes" after a revoke. The user keeps access you removed. That is ticket #317.</div>
+      <div class="sp b">Stale deny</div><div>I am a cached "no" after a grant. The user waits a few seconds and complains. I am an inconvenience. I am not unsafe.</div>
+      <div class="sp" style="color:var(--red)">Stale allow</div><div>So they should treat us differently.</div>
+      <div class="sp b">Stale deny</div><div>Asymmetrically: keep allows short, invalidate allows on revoke, and let denies live longer if that helps.</div>
+    </div>
+  </div>
+  <table>
+    <tr><th>Pattern</th><th>Use</th></tr>
+    <tr><td>Short-TTL ACL cache (10 to 60 s)</td><td>Read-heavy systems where seconds of staleness are acceptable</td></tr>
+    <tr><td>Event-driven invalidation on revoke</td><td>A pub/sub or invalidation bus sends deletes to the caches in every region</td></tr>
+    <tr><td>Policy version in the key</td><td>Bump the version to invalidate every decision</td></tr>
+    <tr><td>Recheck the SoT for privileged actions</td><td>Destructive or financial actions skip the cache</td></tr>
+    <tr><td>Tenant in every key</td><td>Never cache a decision across tenants</td></tr>
+    <tr><td>Subject, relation, object key</td><td><code>acl:v4:{tenant}:{user}:read:{doc}</code></td></tr>
+  </table>
+  <pre class="hf-seq" data-width="960" data-l="200" data-r="760" data-label="Permission check: the app asks the ACL cache; on a miss the authz service answers; a revoke event deletes the key in every region">
+actors: App | ACL cache
+> GET acl:v4:acme:u_77:read:abc
+&lt;g miss → call the authz service (SoT)
+> SET decision, TTL=30s
+-- later: event "revoke u_77 read abc"
+&lt;r DEL acl:v4:acme:u_77:read:abc (all regions)
+-- delete, share-with-public: skip the cache, check the SoT
+  </pre>
+  <div class="hf-box" data-kind="watch">
+    <ul>
+      <li>A 1-hour TTL on permission decisions. A revoke then takes 1 hour.</li>
+      <li>A local copy of the whole policy bundle with no push invalidation.</li>
+      <li>A key with no tenant prefix. A user in tenant B gets a cached allow from tenant A.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ═══════════════ FRESHNESS ═══════════════ -->
+<section class="page">
+  <h2>How fresh does each read need to be?</h2>
+  <p>Set freshness per access pattern.</p>
+  <svg class="fig" viewBox="0 0 960 170" role="img" aria-label="Freshness tiers from tight to loose: strong, read-your-writes, bounded staleness, eventual, approximate. Tighter tiers cost more.">
+    <g class="rough" stroke-width="2.2">
+      <rect x="20" y="40" width="170" height="64" rx="8" fill="#fff2f0" stroke="#c62828"/>
+      <rect x="205" y="40" width="170" height="64" rx="8" fill="#fff" stroke="#1d1d1f"/>
+      <rect x="390" y="40" width="170" height="64" rx="8" fill="#fff" stroke="#1d1d1f"/>
+      <rect x="575" y="40" width="170" height="64" rx="8" fill="#fff" stroke="#1d1d1f"/>
+      <rect x="760" y="40" width="170" height="64" rx="8" fill="#dff0ff" stroke="#2350b8"/>
+      <path d="M930 140 H30" stroke="#5a5650" marker-end="url(#hf-ag)"/>
+    </g>
+    <g font-size="22" text-anchor="middle"><text x="105" y="78" fill="#c62828">strong</text><text x="290" y="78">read-your-writes</text><text x="475" y="78">bounded</text><text x="660" y="78">eventual</text><text x="845" y="78" fill="#2350b8">approximate</text></g>
+    <text x="300" y="164" font-size="20" fill="#5a5650">cost and effort grow this way ←</text>
+  </svg>
+  <table>
+    <tr><th>Tier</th><th>Meaning</th><th>Examples</th></tr>
+    <tr><td>Strong read-after-write</td><td>After a write returns, every reader sees it</td><td>Payment status, account balance, "did my comment post"</td></tr>
+    <tr><td>Read-your-writes</td><td>The writer sees the write at once; others can lag</td><td>The editor's own profile update, a draft document</td></tr>
+    <tr><td>Bounded staleness</td><td>Readers can be stale up to a known limit, for example 5 s</td><td>Feed timeline, search results, product price</td></tr>
+    <tr><td>Eventual</td><td>Readers converge, with no time limit</td><td>Follower count, "trending"</td></tr>
+    <tr><td>Approximate</td><td>The value is an estimate by design</td><td>View count, like count, rounded follower count</td></tr>
+  </table>
+  <div class="hf-box" data-kind="sharpen" data-title="Assign the tier, then the design">
+    <table>
+      <tr><th>Read</th><th>Tier</th><th>Design</th></tr>
+      <tr><td>Payment status after checkout</td><td class="hand">______</td><td class="hand">______</td></tr>
+      <tr><td>Profile edit "did it save"</td><td class="hand">______</td><td class="hand">______</td></tr>
+      <tr><td>Home feed</td><td class="hand">______</td><td class="hand">______</td></tr>
+      <tr><td>Video view count</td><td class="hand">______</td><td class="hand">______</td></tr>
+      <tr><td>Product price</td><td class="hand">______</td><td class="hand">______</td></tr>
+      <tr><td>Permission revoke</td><td class="hand">______</td><td class="hand">______</td></tr>
+      <tr><td>Feature flag change</td><td class="hand">______</td><td class="hand">______</td></tr>
+    </table>
+  </div>
+  <div class="hf-box" data-kind="watch">
+    <p>Strong consistency for every read costs too much, and most reads do not need it. Eventual consistency for every read is worse: money and permissions cannot be eventual.</p>
+  </div>
+</section>
+
+<!-- ═══════════════ UNDER THE HOOD ═══════════════ -->
+<section class="page">
+  <h2>Under the hood: where each idea physically lives</h2>
+  <table>
+    <tr><th>Logical idea</th><th>Physical form</th></tr>
+    <tr><td>Object cache entry</td><td>One Redis string key, <code>user:v3:123</code>, that holds <code>msgpack</code> bytes, with a TTL</td></tr>
+    <tr><td>Schema version</td><td>A segment in the key name (<code>v3</code>); old keys stay until eviction or TTL</td></tr>
+    <tr><td>List cache</td><td>A Redis ZSET of IDs (<code>post:42:comments:ids</code>) plus one string key per body</td></tr>
+    <tr><td>Generation</td><td>A small Redis key whose value is part of every key in the class</td></tr>
+    <tr><td>Soft TTL</td><td>A timestamp field inside the cached value; Redis knows only the hard TTL</td></tr>
+    <tr><td>Rebuild lock</td><td>A Redis key <code>lock:{k}</code> set with <code>SET NX PX</code>, released by a Lua compare-and-delete</td></tr>
+    <tr><td>Lease (memcache)</td><td>A token the cache returns on a miss; the cache rejects a set with an old token</td></tr>
+    <tr><td>Local cache</td><td>A hash map and a linked list in each process's heap</td></tr>
+    <tr><td>Negative entry</td><td>A key such as <code>neg:user:{user_id}</code> with the value <code>MISS</code> and a short TTL</td></tr>
+    <tr><td>Permission decision</td><td>One key per (subject, relation, object), value <code>ALLOW</code> or <code>DENY</code></td></tr>
+    <tr><td>Materialized view</td><td>Database rows (<code>timeline</code>) plus a committed consumer offset</td></tr>
+    <tr><td>CDN object</td><td>An HTTP response stored at each POP, keyed by URL and the <code>Vary</code> headers, tagged with surrogate keys</td></tr>
+    <tr><td>Client cache</td><td>The browser HTTP cache or an app database on the device</td></tr>
+  </table>
+  <h2>The cheat cards: settings</h2>
+  <table>
+    <tr><th>Setting</th><th>Typical value</th><th>Trade-off</th></tr>
+    <tr><td>Object TTL</td><td>5 to 60 min</td><td>Longer: higher hit rate, longer stale tail after a lost delete</td></tr>
+    <tr><td>Price or stock TTL</td><td>5 to 30 s</td><td>Shorter: fresher, more origin load</td></tr>
+    <tr><td>Permission TTL</td><td>10 to 60 s for allows</td><td>Shorter: faster revoke, more authz calls</td></tr>
+    <tr><td>Negative TTL</td><td>10 to 60 s</td><td>Longer: fewer origin hits for missing keys, longer invisibility after create</td></tr>
+    <tr><td>Local cache TTL for hot keys</td><td>1 to 5 s</td><td>Longer: less load on the shared cache, more drift between instances</td></tr>
+    <tr><td>Soft TTL / hard TTL</td><td>For example 60 s / 300 s</td><td>A larger gap allows stale reads for longer during an origin outage</td></tr>
+    <tr><td>Rebuild lock lease</td><td>5 s</td><td>Must exceed a normal rebuild; too long blocks rebuilds after a crash</td></tr>
+    <tr><td>TTL jitter</td><td>±10 %</td><td>More jitter spreads expiry more and makes TTLs less predictable</td></tr>
+    <tr><td>XFetch <code>β</code></td><td>1</td><td>Above 1 refreshes earlier and adds origin load</td></tr>
+    <tr><td>Cache client timeout</td><td>About 5 ms</td><td>Too long: a slow cache slows every request; too short: false misses</td></tr>
+    <tr><td>Query cache scope</td><td>Top-K queries, TTL 30 to 60 s</td><td>A larger K uses more memory for a lower hit rate on each extra key</td></tr>
+    <tr><td>CDN <code>max-age</code> / <code>stale-while-revalidate</code></td><td>30 s / 60 to 300 s for public lists</td><td>Longer: less origin load, older content</td></tr>
+  </table>
+</section>
+
+<!-- ═══════════════ CASEBOOK ═══════════════ -->
+<section class="page">
+  <h2>The pager casebook</h2>
+  <p class="small">Read the symptom. Say the cause and the fix out loud. Then open the card.</p>
+  <details class="pager"><summary>Latency high during warm-up after a deploy</summary><div><b>Cause:</b> cold cache (deploy, restart, new region).<br><b>Fix:</b> pre-warm the top-N keys; gradual rollout; SWR from the old cache.<br><b>Catch it with:</b> hit rate; origin QPS during deploys.</div></details>
+  <details class="pager"><summary>Errors everywhere, Redis cluster unreachable</summary><div><b>Cause:</b> cache down; the origin cannot take the load.<br><b>Fix:</b> circuit breaker on the cache; local cache; origin fallback with a concurrency cap.<br><b>Catch it with:</b> cache error rate; origin QPS.</div></details>
+  <details class="pager"><summary>Every request waits; Redis latency spiked to 200 ms</summary><div><b>Cause:</b> cache slow, often worse than a cache that is down.<br><b>Fix:</b> hard timeout on the cache (about 5 ms), then the origin or a stale value.<br><b>Catch it with:</b> cache p99 above 5 ms.</div></details>
+  <details class="pager"><summary>Old data after a write, until the TTL</summary><div><b>Cause:</b> lost delete; the stale-fill race.<br><b>Fix:</b> TTL as a safety net; retried deletes; leases or versioned sets.<br><b>Catch it with:</b> stale age p99.</div></details>
+  <details class="pager"><summary>Old data for the FULL TTL, right after writes</summary><div><b>Cause:</b> the cache was filled from a lagging replica after a write.<br><b>Fix:</b> fill from the primary after writes; versioned set.<br><b>Catch it with:</b> replica lag p99; stale age.</div></details>
+  <details class="pager"><summary>Old data until the TTL, invalidation bus quiet</summary><div><b>Cause:</b> invalidation event lost (bus or consumer failure).<br><b>Fix:</b> idempotent retries; periodic sweep; versioned keys.<br><b>Catch it with:</b> consumer lag; dead letters.</div></details>
+  <details class="pager"><summary>Users do not see their own writes for 30 s</summary><div><b>Cause:</b> replica lag spike (load or a long transaction on the replica).<br><b>Fix:</b> lag-aware routing; send critical reads to the primary.<br><b>Catch it with:</b> replica lag above N seconds.</div></details>
+  <details class="pager"><summary>Old content worldwide after a fix</summary><div><b>Cause:</b> CDN purge failed or slow.<br><b>Fix:</b> versioned URLs; purge; emergency cache bust.<br><b>Catch it with:</b> CDN purge latency; CDN hit ratio.</div></details>
+  <details class="pager"><summary>Origin overloaded at the same second every 5 minutes</summary><div><b>Cause:</b> hot key expires on a fixed TTL.<br><b>Fix:</b> singleflight, lock, soft TTL, jitter.<br><b>Catch it with:</b> origin QPS spike; miss-rate spike.</div></details>
+  <details class="pager"><summary>One Redis shard slow, the others idle</summary><div><b>Cause:</b> hot shard: one key gets a large share of reads.<br><b>Fix:</b> key replication, local cache, edge cache.<br><b>Catch it with:</b> per-shard CPU; top-1 key share of QPS.</div></details>
+  <details class="pager"><summary>The feed shows posts from an hour ago</summary><div><b>Cause:</b> projection falls behind (write volume above consumer throughput).<br><b>Fix:</b> parallelize the consumer; backpressure; alert on lag.<br><b>Catch it with:</b> projection lag above the freshness target.</div></details>
+  <details class="pager"><summary>Latency spikes and some errors during maintenance</summary><div><b>Cause:</b> Redis resharding (slot migration).<br><b>Fix:</b> client retries with backoff; slot-map refresh; no migrations at peak.<br><b>Catch it with:</b> <code>MOVED</code>/<code>ASK</code> rate; cache errors.</div></details>
+  <details class="pager"><summary>A removed user still reads documents</summary><div><b>Cause:</b> stale permission allow (long TTL; missed revoke event).<br><b>Fix:</b> short TTL; revoke invalidation; SoT check for privileged actions.<br><b>Catch it with:</b> time from revoke to delete.</div></details>
+  <details class="pager"><summary>A customer sees another company's data</summary><div><b>Cause:</b> cross-tenant value: a key without a tenant.<br><b>Fix:</b> tenant prefix in every key; a CI test that rejects keys with no prefix.<br><b>Catch it with:</b> key-format check failures.</div></details>
+  <h3>Name the category before you name the fix</h3>
+  <div class="cards">
+    <div class="card"><div class="hand red">wrong data</div><p>Stale, wrong tenant, leaked permission: a <b>correctness</b> incident.</p></div>
+    <div class="card"><div class="hand">no data</div><p>Cache down, miss storm: an <b>availability</b> incident.</p></div>
+    <div class="card"><div class="hand">slow data</div><p>Slow cache, replica lag: a <b>latency</b> incident.</p></div>
+  </div>
+</section>
+
+<section class="page">
+  <h2>What to watch</h2>
+  <table>
+    <tr><th>Metric</th><th>Why it matters</th><th>Typical alert</th></tr>
+    <tr><td>Hit rate</td><td>Main efficiency signal</td><td>Drop of more than 10 % from baseline</td></tr>
+    <tr><td>Hit rate per key class</td><td>The total hides a regression in one class</td><td>Anomaly per class</td></tr>
+    <tr><td>Miss rate</td><td>Tracks origin load</td><td>Spike: probable stampede</td></tr>
+    <tr><td>Origin QPS and DB fallback QPS</td><td>The load that still reaches the origin</td><td>Spike, whatever the hit rate</td></tr>
+    <tr><td>Cache latency p50 and p99</td><td>A slow cache is worse than no cache</td><td>p99 above 5 ms for a distributed cache</td></tr>
+    <tr><td>Cache error rate</td><td>Network, cluster, timeouts</td><td>Above 0.1 %</td></tr>
+    <tr><td>Hot-key distribution</td><td>Finds skew before users do</td><td>Top-1 key above X % of QPS</td></tr>
+    <tr><td>Eviction rate</td><td>Cache too small, or junk entries</td><td>High for a sustained period</td></tr>
+    <tr><td>Memory use and fragmentation</td><td>Sizing</td><td>Above 80 % for a sustained period</td></tr>
+    <tr><td>Stale age p99</td><td>Age of the oldest value served</td><td>Above the business limit</td></tr>
+    <tr><td>Replica lag p99</td><td>Read-after-write failures</td><td>Above N seconds</td></tr>
+    <tr><td>Projection lag</td><td>View drift</td><td>Above N seconds</td></tr>
+    <tr><td>CDN hit ratio</td><td>Edge effectiveness</td><td>Drop from baseline</td></tr>
+    <tr><td>Rebuild duration</td><td>Time to refill a key; sets the herd size</td><td>Tail anomaly</td></tr>
+  </table>
+  <table>
+    <tr><th>Dashboard</th><th>Panels</th></tr>
+    <tr><td>Cache overview</td><td>Hit rate, misses, evictions, memory, errors, per region</td></tr>
+    <tr><td>Per key class</td><td><code>user:</code>, <code>feed:</code>, <code>acl:</code></td></tr>
+    <tr><td>Hot keys</td><td>Top-N by QPS and by latency</td></tr>
+    <tr><td>Origin pressure</td><td>DB QPS, p99, queue depth</td></tr>
+    <tr><td>Lag</td><td>Replica, projection, CDN purge</td></tr>
+  </table>
+</section>
+
+<!-- ═══════════════ LIMITS + NUMBERS ═══════════════ -->
+<section class="page">
+  <h2>What this chapter can't do for you</h2>
+  <ul>
+    <li>A cache does not make a slow query fast. It hides the query until the first miss storm. Fix the index first.</li>
+    <li>A cache does not give strong consistency. Cache-aside with delete-on-write still has the stale-fill race. Reads that must be strong go to the SoT.</li>
+    <li>Replicas do not give read-your-writes. You need routing or a position check.</li>
+    <li>More cache shards do not fix one hot key. You need key replication, a local cache, or the edge.</li>
+    <li>A materialized view does not give read-after-write. It lags by the projection lag.</li>
+    <li>A CDN purge does not reach browsers that already hold a cacheable response.</li>
+    <li>A cache is not a system of record. Sessions are the usual exception. Redis with AOF or replication holds them, the lookup is by token, and a miss falls back to an identity check.</li>
+  </ul>
+  <h3>Fail open, or fail closed?</h3>
+  <div class="flips">
+    <details class="flip"><summary>Cache down, public read</summary><div>Fail open to the origin, with a concurrency cap.</div></details>
+    <details class="flip"><summary>Authz down, read-only action</summary><div>Serve the cached decision until the TTL (fail open, limited).</div></details>
+    <details class="flip"><summary>Authz down, privileged action</summary><div>Fail closed.</div></details>
+    <details class="flip"><summary>Config or flag service down</summary><div>Keep the last known values; new processes use compiled defaults.</div></details>
+    <details class="flip"><summary>Payment status SoT down</summary><div>Show "processing"; never invent a status.</div></details>
+    <details class="flip"><summary>Counter service down</summary><div>Show an approximate value ("many views").</div></details>
+  </div>
+  <h2 style="margin-top:30px">Numbers worth knowing by heart</h2>
+  <table>
+    <tr><th>Quantity</th><th>Value</th></tr>
+    <tr><td>Local in-process cache read</td><td>Microseconds</td></tr>
+    <tr><td>Distributed cache read (Redis, Memcached)</td><td>1 to 5 ms with the network hop; alert at p99 above 5 ms</td></tr>
+    <tr><td>Read replica query</td><td>5 to 50 ms</td></tr>
+    <tr><td>CDN edge hit</td><td>5 to 30 ms</td></tr>
+    <tr><td>Replica lag</td><td>Under 1 ms to seconds; 30 s during spikes</td></tr>
+    <tr><td>Projection lag</td><td>Seconds</td></tr>
+    <tr><td>CDN purge propagation</td><td>Seconds to minutes</td></tr>
+    <tr><td>Object cache effect on the primary</td><td>10x to 1000x less load</td></tr>
+  </table>
+  <pre>origin load      = total reads × (1 − hit rate)
+                   200,000/s × (1 − 0.99) = 2,000/s
+                   200,000/s × (1 − 0.95) = 10,000/s
+
+stampede herd    = read rate × refill time
+                   50,000/s × 20 ms  = 1,000 concurrent origin queries
+                   50,000/s × 200 ms = 10,000
+
+bandwidth        = 200,000/s × 2 KB = 400 MB/s ≈ 3.2 Gbit/s
+
+jitter window    = 300 s ± 10 % → 270 s to 330 s</pre>
+</section>
+
+<!-- ═══════════════ INTERVIEW ═══════════════ -->
+<section class="page">
+  <h2>In the interview room</h2>
+  <p>Introduce caching after you list the read patterns and their freshness tiers.</p>
+  <div class="hf-say" data-who="interviewer" data-name="INTERVIEWER">The profile page is slow at peak. What do you do?</div>
+  <div class="hf-say right" data-who="you" data-name="YOU">"This read is a point lookup at 200K QPS, and a few seconds of staleness is fine. The SoT is the users table. I use cache-aside with <code>user:v3:{id}</code> and a 10-minute TTL. A write updates the DB and then deletes the key. Singleflight and a soft TTL protect the hot keys. If Redis is down, I fall back to the DB with a concurrency cap."</div>
+  <h3>The 14-step read-scaling loop</h3>
+  <svg class="fig" viewBox="0 0 960 230" role="img" aria-label="Fourteen steps in two rows. Steps 5 (index enough?) and 6 (replica enough?) are exits: if yes, stop.">
+    <g class="rough" stroke-width="2">
+      <g fill="#fff" stroke="#1d1d1f"><rect x="10" y="30" width="118" height="52" rx="8"/><rect x="146" y="30" width="118" height="52" rx="8"/><rect x="282" y="30" width="118" height="52" rx="8"/><rect x="418" y="30" width="118" height="52" rx="8"/><rect x="826" y="30" width="118" height="52" rx="8"/>
+        <rect x="10" y="160" width="118" height="52" rx="8"/><rect x="146" y="160" width="118" height="52" rx="8"/><rect x="282" y="160" width="118" height="52" rx="8"/><rect x="418" y="160" width="118" height="52" rx="8"/><rect x="554" y="160" width="118" height="52" rx="8"/><rect x="690" y="160" width="118" height="52" rx="8"/><rect x="826" y="160" width="118" height="52" rx="8"/></g>
+      <g fill="#fff3a3" stroke="#1d1d1f"><rect x="554" y="30" width="118" height="52" rx="8"/><rect x="690" y="30" width="118" height="52" rx="8"/></g>
+      <g stroke="#1d1d1f" fill="none"><path d="M128 56h16M264 56h16M400 56h16M536 56h16M672 56h16M808 56h16M128 186h16M264 186h16M400 186h16M536 186h16M672 186h16M808 186h16"/><path d="M885 82 V120 H69 V156" marker-end="url(#hf-ak)"/></g>
+      <g stroke="#2350b8"><path d="M613 82 L613 104" marker-end="url(#hf-ab)"/><path d="M749 82 L749 104" marker-end="url(#hf-ab)"/></g>
+    </g>
+    <g font-size="18" text-anchor="middle">
+      <text x="69" y="62">1 read patterns</text><text x="205" y="62">2 QPS, latency</text><text x="341" y="62">3 freshness</text><text x="477" y="62">4 SoT</text><text x="613" y="62">5 index?</text><text x="749" y="62">6 replica?</text><text x="885" y="62">7 what to cache</text>
+      <text x="69" y="192">8 key design</text><text x="205" y="192">9 TTL, invalid.</text><text x="341" y="192">10 miss path</text><text x="477" y="192">11 stampede</text><text x="613" y="192">12 hot keys</text><text x="749" y="192">13 failure</text><text x="885" y="192">14 metrics</text>
+    </g>
+    <g font-size="18" fill="#2350b8" text-anchor="middle"><text x="613" y="20">yes → stop</text><text x="749" y="20">yes → stop</text></g>
+  </svg>
+  <ol style="columns:2;column-gap:36px;font-size:16px">
+    <li>List the read access patterns: <code>getUserById</code>, <code>listOrdersByUser</code>, <code>searchProducts(q)</code>, <code>getFeed(user, cursor)</code>.</li>
+    <li>Give QPS and latency targets per pattern. Give p50 and p99 separately.</li>
+    <li>Give the freshness tier per pattern. Payment status is not feed metadata.</li>
+    <li>Name the SoT: which store owns the write.</li>
+    <li>Decide if an index is enough.</li>
+    <li>Decide if read replicas are enough. If the primary runs out of CPU on varied queries, replicas can beat a cache.</li>
+    <li>Decide what to cache: object, list, query result, aggregate, rendered HTML, or a permission decision.</li>
+    <li>Design the key: namespace, version, tenant, locale, variant.</li>
+    <li>Choose TTL and invalidation: TTL, explicit delete, events, versioned keys.</li>
+    <li>Design the miss path: coalesce, fall back, rebuild, fail open or closed.</li>
+    <li>Add stampede protection: singleflight, soft TTL, jitter, refresh-ahead.</li>
+    <li>Handle hot keys: edge, local cache, replication, split hot-mutable from hot-immutable.</li>
+    <li>Define cache failure: what does "Redis down" mean for this endpoint?</li>
+    <li>Define observability and SLOs: hit rate, miss rate, origin QPS, stale age, lag.</li>
+  </ol>
+</section>
+
+<section class="page">
+  <h3 style="margin-top:0">Decision rules</h3>
+  <table>
+    <tr><th>Question</th><th>Yes</th><th>No</th></tr>
+    <tr><td>Is the query slow because of the plan or IO?</td><td>Add or fix an index</td><td>Same small set of answers read again and again? Yes: cache. No: another store (search index, view)</td></tr>
+    <tr><td>Does the primary run out of CPU on varied queries?</td><td>Read replica</td><td>One query shape is 80 %+ of reads? Yes: cache that shape. No: consider both</td></tr>
+    <tr><td>Can the origin survive a cold cache?</td><td>Cache</td><td>The origin cannot answer this shape: materialized view</td></tr>
+    <tr><td>Is the response public and the same for all users?</td><td>CDN</td><td>Clean partition by tenant, region, or locale? Yes: CDN with <code>Vary</code> or a per-tenant key. No: origin cache</td></tr>
+    <tr><td>Is staleness of minutes acceptable?</td><td>TTL only</td><td>Can you observe writes (CDC, events)? Yes: events plus a TTL. No: short TTL and targeted purge</td></tr>
+    <tr><td>Rare writes, and reads need fresh-after-write?</td><td>Write-through</td><td>Cache-aside</td></tr>
+    <tr><td>Is the read user-facing and latency-critical?</td><td>SWR with a limited grace window</td><td>Block on refresh</td></tr>
+    <tr><td>Is the value the same on every instance, and rarely changed?</td><td>Local in-process cache</td><td>Per-entity and shared? Yes: distributed cache. No: both, with local as L1</td></tr>
+    <tr><td>Is the result set fixed by the query shape, with high reuse?</td><td>Query-result cache</td><td>Cache the entities (object cache)</td></tr>
+  </table>
+  <h3>Worked examples</h3>
+  <table>
+    <tr><th>System</th><th>Pattern and freshness</th><th>Layers and keys</th><th>Invalidation</th><th>Stampede and hot keys</th><th>Failure behavior</th></tr>
+    <tr><td>URL shortener redirect (<code>bit.ly/abc</code>)</td><td>Point lookup by code; >100K QPS; viral spikes; a deleted code stops within minutes. SoT: <code>(short_code, long_url, owner, deleted_at)</code></td><td>CDN caches the redirect with a surrogate key per code; Redis <code>short:v1:{code}</code> → <code>{url, owner, status}</code> TTL 1 h; <code>neg:short:v1:{code}</code> TTL 30 s; DB primary key on the code</td><td>On delete or edit: delete the key and purge the surrogate key; explicit <code>max-age</code> on the 301</td><td>Singleflight on <code>lock:short:v1:{code}</code>; soft TTL; CDN takes about 95 % of reads (example); local cache TTL 1 s in the redirect service</td><td>Redis down: DB with a rate limit. DB down: CDN <code>stale-if-error</code></td></tr>
+    <tr><td>Product detail page</td><td>Object by ID; price in seconds, stock near real time, name and images in minutes. SoT: product DB, inventory service, pricing service</td><td>CDN <code>max-age=30, stale-while-revalidate=120</code>; <code>product:meta:v3:{id}</code> TTL 1 h; <code>product:price:v2:{id}:{region}</code> TTL 30 s; <code>product:stock:v2:{id}:{region}</code> TTL 5 s; replica for less-hot products</td><td>Price event: delete price keys and purge the CDN. Meta change: delete the meta key. Stock: write-through</td><td>Refresh-ahead on the top 1 % of products; jitter; singleflight; pre-warm launch products</td><td>Pricing down: SWR returns the last price during grace. Stock down: "limited availability". Never block the page on the slowest dependency</td></tr>
+    <tr><td>Twitter home timeline</td><td>Per-user paged read, very high QPS, seconds of staleness. SoT: tweet store and follow graph</td><td>Push: materialized timeline per user for normal authors. Pull: celebrity tweets merged at read. Cache <code>timeline:v4:user:{user_id}:page:{cursor}</code> TTL 60 s</td><td>A new tweet: fanout appends to follower timelines and bumps <code>gen:user:{user_id}</code></td><td>Per-user keys are not globally hot. The hot spot is the write fanout for celebrities</td><td>Cache down: read the view. Consumer lag: slightly stale feed, shown as <code>last_updated</code></td></tr>
+    <tr><td>YouTube metadata and playback</td><td>Metadata in minutes; view count approximate; segments immutable. SoT: video DB, counter store, object storage</td><td>CDN segments with versioned URLs (<code>segment-007.v3.mp4</code>) and <code>immutable</code>; <code>video:meta:v2:{id}</code> TTL 1 h; <code>video:counter:{id}</code> sharded</td><td>Metadata change: delete the meta key. New encode: new URLs, no purge</td><td>Singleflight on the meta key; replicate the #1 trending video's key to several shards</td><td>Counter down: "many views". Meta down: SWR or the view</td></tr>
+    <tr><td>Slack channel history</td><td>Paged, newest first, bursty on channel open. SoT: append-only message store</td><td><code>channel:v2:{cid}:page:{cursor}</code> TTL 60 s for the tail, longer for old pages; local cache for very hot channels</td><td>New message: delete the latest page, or bump a generational cursor</td><td><code>#general</code> in a 50K-employee tenant: replicate the tail across shards; short TTL plus push on new message</td><td>Cache down: read the store with a rate limit. Store slow: partial history with a retry banner. Miss: index on <code>(cid, ts &lt; cursor)</code></td></tr>
+    <tr><td>API gateway route config</td><td>Lookup per request; very high QPS; small data set. SoT: etcd, Consul, or a config service</td><td>Full config snapshot in each gateway process</td><td>Watch or pub/sub push; periodic full reload as a safety net</td><td>Reload events: serialize fetches with jitter</td><td>Config service down: keep the last config; fail closed only if explicit</td></tr>
+    <tr><td>Feature flags</td><td>Per-request evaluation; 10 to 60 s staleness</td><td>SDK in-process cache, streaming updates; optional regional cache</td><td>Streaming or short poll</td><td>Kill-switch flip: streaming plus jitter</td><td>Flag service down: last known values; new processes use compiled defaults</td></tr>
+    <tr><td>Document permission check</td><td><code>(subject, relation, object)</code>; revoke within seconds. SoT: Zanzibar-style or RBAC store</td><td><code>acl:v4:{tenant}:{subject}:{relation}:{object}</code> TTL 30 s; optional local cache TTL 5 s</td><td>Revoke event: delete in every region; high-risk actions skip the cache</td><td>Public-share toggle on a popular doc: singleflight per key</td><td>Authz down: fail closed for privileged actions; stale reads for read-only</td></tr>
+    <tr><td>Leaderboard (top 100)</td><td>Minute-level freshness; near real time during contests. SoT: score events</td><td>Redis sorted set; periodic snapshot to a durable store; CDN with a very short TTL</td><td>Score writes update the sorted set</td><td>The board is one hot key: replicate it, or serve it from the CDN and local caches. Sharding by board ID does not split one board</td><td>Redis down: rebuild from the snapshot; pause updates briefly</td></tr>
+    <tr><td>Payment status</td><td>Read for <code>tx_id</code>; strong. SoT: transaction store</td><td>No general cache. Cache terminal states only, short TTL, never <code>pending</code></td><td>Terminal transition: write-through or explicit set</td><td>Client polling: server-side rate limit; prefer webhooks. Hot per merchant at checkout peaks</td><td>SoT down: "processing"; never invent a status</td></tr>
+  </table>
+</section>
+
+<section class="page">
+  <h3 style="margin-top:0">The timeline, drawn</h3>
+  <svg class="fig" viewBox="0 0 960 260" role="img" aria-label="A new tweet goes to a celebrity check. Normal authors fan out on write into per-user timelines. Celebrities store on their own feed only. Reads merge the user timeline with followed celebrities.">
+    <g class="rough" stroke-width="2.2">
+      <rect x="10" y="100" width="120" height="56" rx="8" fill="#fff" stroke="#1d1d1f"/>
+      <path d="M170 128 L230 88 L290 128 L230 168 Z" fill="#fff3a3" stroke="#1d1d1f"/>
+      <rect x="340" y="20" width="210" height="60" rx="8" fill="#fff" stroke="#1d1d1f"/>
+      <rect x="340" y="176" width="210" height="60" rx="8" fill="#fff" stroke="#1d1d1f"/>
+      <rect x="590" y="20" width="170" height="60" rx="8" fill="#dff0ff" stroke="#2350b8"/>
+      <rect x="590" y="176" width="170" height="60" rx="8" fill="#f3eedf" stroke="#1d1d1f"/>
+      <rect x="800" y="98" width="150" height="60" rx="8" fill="#fff" stroke="#1d1d1f"/>
+      <g stroke="#1d1d1f" fill="none"><path d="M130 128h36" marker-end="url(#hf-ak)"/><path d="M230 88 V50 H336" marker-end="url(#hf-ak)"/><path d="M230 168 V206 H336" marker-end="url(#hf-ak)"/><path d="M550 50h36" marker-end="url(#hf-ak)"/><path d="M550 206h36" marker-end="url(#hf-ak)"/><path d="M760 50 C 790 50, 790 118, 796 118" marker-end="url(#hf-ak)"/><path d="M760 206 C 790 206, 790 140, 796 140" marker-end="url(#hf-ak)"/></g>
+    </g>
+    <g font-size="19" text-anchor="middle"><text x="70" y="134">new tweet</text><text x="230" y="134">celebrity?</text>
+      <text x="445" y="46">fanout on write (push)</text><text x="445" y="68" fill="#5a5650">append to each follower</text>
+      <text x="445" y="202">pull</text><text x="445" y="224" fill="#5a5650">author's feed only</text>
+      <text x="675" y="46" fill="#2350b8">per-user timeline</text><text x="675" y="68" fill="#5a5650">durable</text>
+      <text x="675" y="202">celebrity feeds</text><text x="675" y="224" fill="#5a5650">merged at read</text>
+      <text x="875" y="124">merge</text><text x="875" y="146" fill="#5a5650">at read</text></g>
+    <g font-size="18"><text x="240" y="76">no</text><text x="240" y="194">yes</text></g>
+    <text x="10" y="254" font-size="19" fill="#c62828">The hot spot is the celebrity WRITE fanout. Pull fixes it; more cache shards do not.</text>
+  </svg>
+  <h3>Follow-up questions</h3>
+  <div class="flips">
+    <details class="flip"><summary>What happens when this hot key expires?</summary><div>Singleflight and a soft TTL give one rebuild; readers get the stale value during it; jitter stops neighbor keys from expiring at the same time.</div></details>
+    <details class="flip"><summary>What if Redis is unavailable?</summary><div>A 5 ms timeout and a circuit breaker on the cache; fall back to the origin with a concurrency cap; a local cache takes the hottest reads.</div></details>
+    <details class="flip"><summary>How stale can this value be?</summary><div>The TTL plus the invalidation lag. 5 s for this read. 30 s for permissions, with revoke events to cut the tail.</div></details>
+    <details class="flip"><summary>Who invalidates this key?</summary><div>The writer on the SoT side, plus an event consumer for other regions. The TTL or a version bump recovers lost invalidations.</div></details>
+    <details class="flip"><summary>Can this cache serve stale permissions?</summary><div>Stale deny, yes. Stale allow after a revoke, no: the revoke event deletes the key, and destructive actions skip the cache.</div></details>
+    <details class="flip"><summary>What is the warm-up plan?</summary><div>Pre-warm the top-N keys from analytics; gradual rollout behind the load balancer; SWR serves last-good values.</div></details>
+    <details class="flip"><summary>A deploy changes the cached schema. Then what?</summary><div>Bump the key version (<code>user:v3</code> → <code>user:v4</code>). Old entries are unreachable and expire. Origin load rises briefly.</div></details>
+    <details class="flip"><summary>How do you know the cache helps?</summary><div>Hit rate per key class, origin QPS, p99, stale age, eviction rate. Alert on hit-rate drops and origin spikes.</div></details>
+    <details class="flip"><summary>What if replica lag is 30 s?</summary><div>Route read-your-writes to the primary; position check on critical reads; never fill the cache from a replica right after a write. A long TTL does not help: it keeps a stale fill longer.</div></details>
+    <details class="flip"><summary>Does the cache scale with users or with data?</summary><div>With the hot key class. Hot classes need replication or the edge; cold classes stay in the SoT.</div></details>
+    <details class="flip"><summary>What if the cache returns bad bytes?</summary><div>The key carries the serializer version. A new serializer gets a new version, so new code never reads old bytes.</div></details>
+    <details class="flip"><summary>How do tenants stay apart in the cache?</summary><div>A tenant prefix on every key, the tenant ID in the signed token, and a CI test that rejects keys without a prefix.</div></details>
+    <details class="flip"><summary>What if a CDN purge fails?</summary><div>Versioned URLs are the main mechanism; purge is best-effort. For a critical change, publish a new URL.</div></details>
+    <details class="flip"><summary>Is the cache a system of record for anything?</summary><div>Only sessions, with AOF or replication, and an identity check on a miss.</div></details>
+  </div>
+</section>
+
+<section class="page">
+  <h2>Drills: 20 read paths, 5 to 10 minutes each</h2>
+  <p class="small">Design only the read path. Cover the answer, say yours out loud, then tap.</p>
+  <div class="flips">
+    <details class="flip"><summary>1 · <code>GET /users/{id}</code>, 200K QPS, 2 KB, user-initiated edits</summary><div>Cache-aside <code>user:v3:{id}</code> TTL 10 min; write DB then delete; singleflight; replica as fallback; p99 &lt; 5 ms.</div></details>
+    <details class="flip"><summary>2 · <code>GET /users/{id}/friends</code> (IDs), 50K QPS, changes over weeks</summary><div>List cache <code>friends:v2:user:{id}</code> TTL 5 min; delete on add or remove, or generational key <code>friends:v2:gen:{user}:list</code>.</div></details>
+    <details class="flip"><summary>3 · <code>GET /search?q=&amp;filters=&amp;sort=</code>, 30K QPS, long tail</summary><div>Search index; result cache only for the top 1 % of queries (Zipfian), <code>search:v7:{hash(query_norm + filters + sort)}</code> TTL 60 s; singleflight; long tail skips the cache.</div></details>
+    <details class="flip"><summary>4 · One short code suddenly gets &gt;100K QPS</summary><div>CDN takes about 95 %; local cache TTL 1 s; <code>short:v1:{code}</code> TTL 1 h; singleflight; soft TTL; <code>stale-if-error</code>.</div></details>
+    <details class="flip"><summary>5 · 10 flags per request, 10K QPS per pod</summary><div>SDK in-process snapshot; streaming or short poll; no network call in the request path; jitter and backoff on a flip; last known values on outage.</div></details>
+    <details class="flip"><summary>6 · <code>GET /users/{id}/orders?cursor=</code>, 5K QPS, fresh after checkout</summary><div>Replica with lag-aware routing; cache page 1 only, <code>orders:v2:user:{id}:page:1</code> TTL 30 s, delete on order create; deep pages skip the cache.</div></details>
+    <details class="flip"><summary>7 · <code>canRead(user, doc)</code>, 20K QPS</summary><div><code>acl:v4:{tenant}:{user}:read:{doc}</code> TTL 30 s; revoke events; skip for destructive actions; shorter TTL for allow than deny.</div></details>
+    <details class="flip"><summary>8 · News homepage HTML, public, 100K QPS at peak</summary><div>CDN <code>max-age=30, stale-while-revalidate=300, stale-if-error=86400</code>; one cacheable page; purge on editorial update.</div></details>
+    <details class="flip"><summary>9 · Near-real-time DAU for an admin panel</summary><div>HyperLogLog in Redis, read every 30 s; aggregate table snapshot for cold start; no DB scan per read.</div></details>
+    <details class="flip"><summary>10 · <code>GET /recs/{user}</code>, 50K QPS, personalized</summary><div>ML pipeline writes a materialized view; <code>recs:v3:user:{id}</code> TTL 5 min; cold users get a popular list; SWR.</div></details>
+    <details class="flip"><summary>11 · Stock ticker, prices fresh in seconds</summary><div>WebSocket push; HTTP fallback <code>price:v2:{symbol}</code> TTL 1 s; CDN <code>max-age=1, stale-while-revalidate=5</code>; last known on origin failure.</div></details>
+    <details class="flip"><summary>12 · Slack: 100 newest messages, high churn</summary><div><code>channel:v2:{cid}:tail</code> updated by the message-write fanout; local cache TTL 5 s for very hot channels; older pages from the DB index.</div></details>
+    <details class="flip"><summary>13 · <code>GET /mentions/{user}</code>, fresh in seconds</summary><div>Materialized view of mentions per user; cache page 1 TTL 30 s; a new mention bumps the generation key.</div></details>
+    <details class="flip"><summary>14 · Top 100 players by score</summary><div>Redis ZSET updated by score events; read with <code>ZRANGE ... REV</code> (<code>ZREVRANGE</code> before Redis 6.2); CDN TTL 30 s; snapshot to S3 for cold start.</div></details>
+    <details class="flip"><summary>15 · Mobile bootstrap config, about 50 KB per launch</summary><div>CDN <code>Cache-Control: public, max-age=300</code>; ETag conditional GET; bundled defaults offline.</div></details>
+    <details class="flip"><summary>16 · Avatars in many sizes</summary><div>Versioned URLs <code>/avatar/{user}/{hash}.jpg</code>; image proxy for sizes; long <code>immutable</code> TTL; new upload, new hash.</div></details>
+    <details class="flip"><summary>17 · <code>GET /service/{name}</code>, 5K QPS, near static</summary><div>Local cache TTL 60 s; etcd watch for push invalidation; last known on etcd outage.</div></details>
+    <details class="flip"><summary>18 · EU user reads a doc owned by a US tenant</summary><div>Regional cache <code>doc:v3:eu-west:{tenant}:{doc_id}</code> TTL 5 min; invalidation bus copies deletes across regions; cross-region origin read within a latency budget; consider regional replicas.</div></details>
+    <details class="flip"><summary>19 · Unread notification badge</summary><div>Counter per user; push to the client; <code>notif:count:v1:{user}</code> TTL 30 s; when the user opens the notifications page, write the new count (0) through to the cache; approximate is acceptable.</div></details>
+    <details class="flip"><summary>20 · Comment thread under a viral post, 10M views</summary><div>Edge cache for anonymous reads; <code>post:{id}:comments:v1:page:{cursor}</code> TTL 60 s with SWR; singleflight per page; a new comment invalidates page 1 only.</div></details>
+  </div>
+  <h3>Score yourself</h3>
+  <p class="small">Out of 5 per row. A staff answer scores 4 or more in every row; a senior answer scores 3 to 4. Below that, the answer is implementation, not design.</p>
+  <table>
+    <tr><th>Dimension</th><th>What a 5 looks like</th></tr>
+    <tr><td>Access patterns</td><td>Every read pattern, with QPS and latency per pattern</td></tr>
+    <tr><td>Freshness</td><td>A tier per pattern: strong, read-your-writes, bounded, eventual, approximate</td></tr>
+    <tr><td>SoT separation</td><td>Never treats a cache or view as the SoT; names the SoT</td></tr>
+    <tr><td>Key design</td><td>Namespace, version, tenant, variant; no collisions; easy to invalidate</td></tr>
+    <tr><td>Invalidation</td><td>TTL, delete on write, events where needed; a plan for lost events</td></tr>
+    <tr><td>Miss path</td><td>Limited, coalesced, degrades cleanly</td></tr>
+    <tr><td>Stampede</td><td>Singleflight, soft TTL, jitter, without a prompt</td></tr>
+    <tr><td>Hot keys</td><td>Names the hot key; picks edge, local, or replication</td></tr>
+    <tr><td>Failure</td><td>A specific plan for cache down, slow, stale, and lost invalidation</td></tr>
+    <tr><td>Permissions</td><td>Stale allow vs stale deny; revoke; tenant isolation</td></tr>
+    <tr><td>Observability</td><td>Hit rate per class, origin QPS, lag, hot-key distribution, stale age</td></tr>
+  </table>
+</section>
+
+<!-- ═══════════════ BULLETS + QUICK REF ═══════════════ -->
+<section class="page">
+  <div class="hf-box" data-kind="bullets">
+    <ul>
+      <li>The SoT is the only correct copy. Every other layer is derived and can be wrong.</li>
+      <li>Every layer: what, key, writer, invalidator, miss path, failure.</li>
+      <li>Index first. Replicas split reads (hot rows too) but lag. Caches are fast and lossy.</li>
+      <li>Default: cache-aside, delete after the DB write, TTL as the safety net.</li>
+      <li>The race left: a slow reader fills an old value after the delete. Leases or versioned sets close it.</li>
+      <li>Never fill the cache from a lagging replica right after a write.</li>
+      <li>Herd = read rate × refill time. Singleflight per process, a lock for the fleet, soft TTL, jitter ±10 %.</li>
+      <li>One hot key = one shard. Key copies, local L1, the edge, split mutable from immutable.</li>
+      <li>Views are durable: idempotent apply with a version check, commit after apply.</li>
+      <li>CDN: public + versioned URL + immutable; private on anything personal; a 301 needs a max-age.</li>
+      <li>Permissions: allow short, invalidate on revoke, privileged actions skip the cache.</li>
+    </ul>
+  </div>
+  <pre>Read path:   client → client cache → CDN → gateway → local cache → distributed cache → replica → SoT
+Each layer:  what, key, writer, invalidator, miss path, failure
+
+Default:     cache-aside + delete after DB write + TTL safety net
+Race left:   slow reader fills old value after the delete → lease, versioned set, short TTL
+Never:       fill the cache from a lagging replica right after a write
+
+Key:         entity:vN:{tenant}:{variant}:{id}    bump vN to change shape
+Herd:        read rate × refill time               50,000/s × 20 ms = 1,000
+Stampede:    singleflight (per process) → lock:{k} SET NX PX (fleet) → soft TTL → XFetch → jitter ±10 %
+Hot key:     edge, local L1 (1 s), key copies k#0..k#N-1, split mutable from immutable
+Replicas:    split hot-row reads; do not give read-your-writes; full copy each
+Views:       durable; apply idempotently with a version check; commit offset after apply
+CDN:         public + versioned URL + immutable; private on anything personal; 301 needs max-age
+Permissions: allow short (10–60 s), invalidate on revoke, privileged actions skip the cache</pre>
+  <div class="row">
+    <table>
+      <tr><th>Pattern</th><th>Layer</th></tr>
+      <tr><td>Point lookup</td><td>Object cache</td></tr>
+      <tr><td>List by owner</td><td>List of IDs (ZSET) plus object cache, or generational keys</td></tr>
+      <tr><td>Search</td><td>Search index plus a result cache for hot queries</td></tr>
+      <tr><td>Aggregate</td><td>Counter store, sharded or approximate</td></tr>
+      <tr><td>Timeline</td><td>Materialized view plus cache</td></tr>
+      <tr><td>Blob</td><td>CDN</td></tr>
+      <tr><td>Permission</td><td>Short-TTL ACL cache plus revoke events</td></tr>
+      <tr><td>Config or flag</td><td>Local in-process cache plus push</td></tr>
+    </table>
+    <table>
+      <tr><th>Anti-pattern</th><th>Fix</th></tr>
+      <tr><td>"Add Redis" with no key or invalidation plan</td><td>Walk the 14-step loop</td></tr>
+      <tr><td>One <code>user:{id}</code> blob with mutable counters</td><td>Split metadata and counter</td></tr>
+      <tr><td>Long TTL on permissions</td><td>10 to 60 s and revoke events</td></tr>
+      <tr><td>Personalized content with <code>Cache-Control: public</code></td><td><code>private</code> or <code>no-store</code></td></tr>
+      <tr><td>A cache for every query</td><td>Cache only the head</td></tr>
+      <tr><td>No version in the key</td><td><code>user:v3:</code> style keys</td></tr>
+      <tr><td>Cache filled from a replica after a write</td><td>Fill from the primary, or a versioned set</td></tr>
+    </table>
+  </div>
+  <div class="hf-say" data-who="you" data-name="YOU">"I designed the read path per access pattern. Each pattern has a freshness budget. The cache is one of several derived layers. Keys are versioned and tenant-scoped, and both TTLs and write events invalidate them. The miss path is coalesced and limited. The edge and local caches take the hot keys. Every failure mode has a defined degraded behavior."</div>
+</section>
+
+<!-- ═══════════════ SOLUTIONS ═══════════════ -->
+<section class="page">
+  <h2>Solutions</h2>
+  <div class="hf-box" data-kind="solution" data-title="Welcome to Shelfie">
+    <p>99 %: <span class="answer">2,000/s</span>. 95 %: <span class="answer">10,000/s</span>, which is <span class="answer">5x</span> more than at 99 %. 90 %: <span class="answer">20,000/s</span>. A drop from 99 % to 95 % looks small on a dashboard and is a <span class="answer">5x load increase</span> on a database sized for cache-hit traffic.</p>
+  </div>
+  <div class="hf-box" data-kind="solution" data-title="Replica, cache, or primary?">
+    <p>Ad hoc analytical queries: <span class="answer">replica</span>. One pattern at 100K QPS: <span class="answer">cache</span>. Small hot entities: <span class="answer">cache</span>. Many joins: <span class="answer">replica</span>. Sub-millisecond: <span class="answer">cache, or a local cache</span>. Read-after-write critical: <span class="answer">primary</span> (not a replica, not a cache).</p>
+  </div>
+  <div class="hf-box" data-kind="solution" data-title="Spot the bug: the write path">
+    <p><b>A:</b> it writes the cache <i>before</i> the DB. If the DB write fails, the cache holds a value that never existed; a concurrent reader can also fill the old row in the gap. <span class="answer">Write the DB first.</span> <b>B:</b> it reads back from a lagging <span class="answer">replica</span>, which can return the old row. <b>C:</b> it <span class="answer">sets</span> instead of deleting, and with TTL <code>0</code> (no expiry), so a stale value from B lives forever. Fix: DB write, then <code>DEL</code>, with a TTL on every fill.</p>
+  </div>
+  <div class="hf-box" data-kind="solution" data-title="Who am I? (patterns)">
+    <p><span class="answer">Write-behind</span> · <span class="answer">read-through</span> · <span class="answer">stale-while-revalidate</span> · <span class="answer">write-through</span> · <span class="answer">write-around</span>.</p>
+  </div>
+  <div class="hf-box" data-kind="solution" data-title="Spot the bad key">
+    <p><code>user_123</code>: <span class="answer">no namespace</span>; you cannot invalidate a class; collisions after a rename. <code>q={raw user query string}</code>: <span class="answer">not normalized</span>; whitespace, order, and escaping give different keys for the same query. Timestamp in the key: <span class="answer">cardinality explodes</span>; the hit rate goes to near zero. <code>user:42:everything</code>: <span class="answer">one key for everything</span>; it grows large and a small update rewrites all of it. <code>doc:v5:abc</code> with tenants: <span class="answer">no tenant prefix</span>; a cross-tenant leak at the first collision (ticket #245).</p>
+  </div>
+  <div class="hf-box" data-kind="solution" data-title="Size the herd">
+    <p>50,000 × 0.020 s = <span class="answer">1,000</span>. 50,000 × 0.200 s = <span class="answer">10,000</span>. The first 1,000 queries slow the database, a slower refill makes a larger herd, and the herd slows the database more.</p>
+  </div>
+  <div class="hf-box" data-kind="solution" data-title="Jitter window">
+    <p>From <span class="answer">270 s</span> to <span class="answer">330 s</span> (300 s ± 10 %). Without jitter, <span class="answer">every key expires at 300 s</span>, and all of them miss in the same second.</p>
+  </div>
+  <div class="hf-box" data-kind="solution" data-title="Spot the bug: the schema">
+    <p>1. PostgreSQL does not accept <span class="answer"><code>DESC</code> inside a <code>PRIMARY KEY</code></span> clause; put the time order in a separate index. 2. <code>ON CONFLICT (user_id, tweet_id)</code> needs a <span class="answer">unique constraint on exactly those columns</span>, and the old key was <code>(user_id, ts, tweet_id)</code>. Fix: <code>PRIMARY KEY (user_id, tweet_id)</code> plus <code>timeline_by_time</code>.</p>
+  </div>
+</section>
+
+<section class="page">
+  <div class="hf-box" data-kind="solution" data-title="Code Magnets: v4 to v5">
+    <p><span class="answer">1</span> start timeline_v5 as a second projection · <span class="answer">2</span> backfill it while v4 serves reads · <span class="answer">3</span> wait until v5 lag is about 0 · <span class="answer">4</span> switch reads (bump the version) · <span class="answer">5</span> keep v4 for a rollback window, then drop it.</p>
+  </div>
+  <div class="hf-box" data-kind="solution" data-title="Match the header to the job">
+    <p><code>private, max-age=60</code> → <span class="answer">the "My Account" page</span>. <code>stale-if-error=86400</code> → <span class="answer">yesterday's page while the origin is down</span>. <code>immutable</code> → <span class="answer">the hashed JS bundle</span>. <code>no-store</code> → <span class="answer">the one-time password</span>. <code>Surrogate-Key</code> → <span class="answer">purge one tenant</span>. <code>ETag</code> → <span class="answer">304, no body</span>.</p>
+  </div>
+  <div class="hf-box" data-kind="solution" data-title="Assign the tier, then the design">
+    <table>
+      <tr><th>Read</th><th>Tier</th><th>Design</th></tr>
+      <tr><td>Payment status after checkout</td><td>Strong</td><td>Read the SoT. Cache only terminal states (succeeded, failed), never <code>pending</code>.</td></tr>
+      <tr><td>Profile edit "did it save"</td><td>Read-your-writes</td><td>Read the primary after a write, or delete the key before the redirect</td></tr>
+      <tr><td>Home feed</td><td>Bounded (seconds)</td><td>Precomputed timeline in a materialized view</td></tr>
+      <tr><td>Video view count</td><td>Approximate</td><td>Counter store, eventual merge, no invalidation per increment</td></tr>
+      <tr><td>Product price</td><td>Bounded (seconds)</td><td>Short TTL and a purge event on price change</td></tr>
+      <tr><td>Permission revoke</td><td>Near-strong</td><td>Short-TTL ACL cache, invalidation on revoke, SoT check for privileged actions</td></tr>
+      <tr><td>Feature flag change</td><td>Bounded (10 to 60 s)</td><td>Push or short poll to a local cache</td></tr>
+    </table>
+  </div>
+  <h3>Where to go next</h3>
+  <ul>
+    <li>The full reference note: <a href="../../markdown/system-design/07-read-path/01-caching-and-read-scaling.md">Caching and Read Scaling</a>.</li>
+    <li><a href="../../markdown/system-design/03-data-modeling/03-index-design.md">Index Design</a>: the index check before any cache.</li>
+    <li><a href="../../markdown/system-design/03-data-modeling/01-data-modeling-and-key-design.md">Data Modeling and Key Design</a>: key shapes, and the cache stampede in key design.</li>
+    <li><a href="../../markdown/system-design/04-storage/04-redis-internals.md">Redis Internals</a> and <a href="../../markdown/system-design/04-storage/05-redis-as-a-distributed-system.md">Redis as a Distributed System</a>: data structures, eviction, cluster slots, replica reads.</li>
+    <li><a href="../../markdown/system-design/05-scaling-data/01-replication.md">Replication</a>: replica lag, read-your-writes, monotonic reads, failover.</li>
+    <li><a href="../../markdown/system-design/05-scaling-data/02-partitioning-and-sharding.md">Partitioning and Sharding</a>: why one hot key stays on one shard.</li>
+    <li><a href="../../markdown/system-design/06-consistency/05-consensus-leases-and-fencing.md">Consensus, Leases, and Fencing</a>: why a lock lease alone does not stop a slow holder.</li>
+    <li><a href="../../markdown/system-design/08-async/01-messaging-and-streams.md">Messaging and Streams</a> and <a href="../../markdown/system-design/08-async/03-derived-data-failure-modes.md">Derived Data Failure Modes</a>: the pipelines behind projections and invalidation buses.</li>
+    <li><a href="../../markdown/system-design/10-problems/02-read-heavy-feeds.md">Read-Heavy Feeds</a>: the timeline design in full.</li>
+  </ul>
+</section>
+
+<script>
+/* Head First chapter kit: turns small text blocks into hand-drawn figures.
+   Components: .hf-box[data-kind], .hf-say[data-who], .hf-here, pre.hf-seq, pre.hf-code, pre.hf-lanes.
+   The authoring guide is cheatsheets/head-first/AGENTS.md. */
+(function () {
+  "use strict";
+  const C = { ink: "#1d1d1f", soft: "#5a5650", faint: "#a39e94", blue: "#2350b8", red: "#c62828", green: "#2e7d32", panel: "#f3eedf" };
+  const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+  // ── shared drawing parts ───────────────────────────
+  const strokeHead = 'fill="none" stroke="#1d1d1f" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"';
+  const body = '<circle cx="35" cy="22" r="14" fill="#fff"/><path d="M35 36v36M35 48l-18 12M35 48l18 12M35 72l-13 30M35 72l13 30"/>';
+  const eyes = '<path d="M30 20h.1M40 20h.1" stroke-width="3.6"/>';
+  const CHARS = {
+    you: `<g ${strokeHead}>${body}${eyes}<path d="M29 28q6 4 12 0"/><path d="M22 14l3-7 4 5 4-7 3 6 5-5 2 7 4-2"/></g>`,
+    ops: `<g ${strokeHead}>${body}${eyes}<path d="M30 29h10"/><path d="M19 22a16 16 0 0 1 32 0"/><rect x="16" y="19" width="5" height="9" rx="2" fill="#1d1d1f"/><path d="M19 28q2 8 11 7"/></g>`,
+    pm: `<g ${strokeHead}>${body}<circle cx="30" cy="20" r="4"/><circle cx="41" cy="20" r="4"/><path d="M34 20h3"/><path d="M29 28q6 4 12 0"/><rect x="47" y="52" width="16" height="20" rx="2" fill="#fff3a3"/><path d="M50 58h10M50 63h10M50 68h6" stroke-width="1.5"/></g>`,
+    user: `<g ${strokeHead}>${body}${eyes}<path d="M29 29q6-3 12 0"/><rect x="49" y="50" width="11" height="18" rx="2" fill="#dff0ff"/></g>`,
+    interviewer: `<g ${strokeHead}>${body}<circle cx="30" cy="20" r="4"/><circle cx="41" cy="20" r="4"/><path d="M34 20h3M30 29h10"/><path d="M35 36l-3 6 3 14 3-14z" fill="#c62828" stroke-width="1.5"/></g>`,
+    kernel: `<g ${strokeHead}><rect x="10" y="8" width="50" height="46" rx="8" fill="#f3eedf"/>${eyes.replace(/20/g, "26")}<path d="M28 38q7 5 14 0"/><path d="M18 8V2M30 8V2M42 8V2M54 8V2M18 54v6M30 54v6M42 54v6M54 54v6"/><path d="M35 60v14M35 66l-14 8M35 66l14 8M35 74l-10 28M35 74l10 28"/></g>`
+  };
+  const ICON = (p) => `<g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${p}</g>`;
+  const ICONS = {
+    bulb: ICON('<path d="M15 4a8 8 0 0 0-5 14v4h10v-4a8 8 0 0 0-5-14z"/><path d="M11 25h8M12 28h6"/>'),
+    pencil: ICON('<path d="M4 26l3-9 14-14 6 6-14 14z"/><path d="M7 17l6 6M18 6l6 6"/>'),
+    qm: ICON('<path d="M10 10a5 5 0 1 1 7 4.6c-1.4.7-2 1.6-2 3V20"/><path d="M15 25v.5"/>'),
+    warn: ICON('<path d="M15 3l13 24H2z"/><path d="M15 11v8M15 23v.5"/>'),
+    cup: ICON('<path d="M5 11h16v7a7 7 0 0 1-7 7h-2a7 7 0 0 1-7-7z"/><path d="M21 13h2a3 3 0 0 1 0 6h-2M10 3c-1 2 1 3 0 5M15 3c-1 2 1 3 0 5"/>'),
+    fire: ICON('<path d="M15 3c2 6 9 8 9 15a9 9 0 0 1-18 0c0-4 3-6 3-9 2 2 3 4 3 4 0-4 1-7 3-10z"/>'),
+    magnet: ICON('<path d="M6 4v10a9 9 0 0 0 18 0V4h-6v10a3 3 0 0 1-6 0V4z"/><path d="M6 9h6M18 9h6"/>'),
+    mask: ICON('<path d="M3 9c4-3 20-3 24 0 0 8-4 14-12 14S3 17 3 9z"/><path d="M8 13q3-2 5 0M17 13q3-2 5 0"/>'),
+    bug: ICON('<ellipse cx="15" cy="17" rx="7" ry="9"/><path d="M15 8v18M8 13H3M8 19H3M22 13h5M22 19h5M11 6l-2-3M19 6l2-3"/>'),
+    check: ICON('<path d="M4 16l7 7L26 6"/>'),
+    key: ICON('<circle cx="9" cy="15" r="5"/><path d="M14 15h13M22 15v5M26 15v4"/>'),
+    pin: ICON('<path d="M10 3h10l-2 8 5 5H7l5-5z"/><path d="M15 16v11"/>'),
+    eye: ICON('<path d="M2 15s5-9 13-9 13 9 13 9-5 9-13 9S2 15 2 15z"/><circle cx="15" cy="15" r="4"/>')
+  };
+  const KINDS = {
+    brain: ["BRAIN POWER", "bulb"], sharpen: ["Sharpen your pencil", "pencil"], nodumb: ["There are no Dumb Questions", "qm"],
+    watch: ["Watch it!", "warn"], relax: ["Relax", "cup"], fireside: ["Fireside Chat", "fire"], magnets: ["Code Magnets", "magnet"],
+    whoami: ["Who am I?", "mask"], spotbug: ["Spot the bug", "bug"], bethe: ["Be the …", "eye"], bullets: ["BULLET POINTS", "check"],
+    solution: ["Exercise Solution", "key"], remember: ["Remember this", "pin"]
+  };
+
+  const defs = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+    <filter id="hf-rough" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7"/><feDisplacementMap in="SourceGraphic" scale="2.6"/></filter>
+    ${[["k", C.ink], ["b", C.blue], ["r", C.red], ["g", C.faint]].map(([id, c]) =>
+      `<marker id="hf-a${id}" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M1,1.5 L10.5,6 L1,10.5" fill="none" stroke="${c}" stroke-width="1.8" stroke-linecap="round"/></marker>`).join("")}
+    ${Object.entries(CHARS).map(([k, v]) => `<symbol id="hf-${k}" viewBox="0 0 70 110">${v}</symbol>`).join("")}
+    ${Object.entries(ICONS).map(([k, v]) => `<symbol id="hf-i-${k}" viewBox="0 0 30 30">${v}</symbol>`).join("")}
+  </defs></svg>`;
+
+  // ── boxes ──────────────────────────────────────────
+  function boxes() {
+    document.querySelectorAll(".hf-box[data-kind]").forEach((el) => {
+      const [title, icon] = KINDS[el.dataset.kind] || [el.dataset.kind, "pin"];
+      const tag = document.createElement("div");
+      tag.className = "tag";
+      tag.innerHTML = `<svg style="color:currentColor"><use href="#hf-i-${icon}"/></svg>${esc(el.dataset.title || title)}`;
+      el.prepend(tag);
+    });
+  }
+
+  // ── characters ─────────────────────────────────────
+  function characters() {
+    document.querySelectorAll(".hf-say[data-who]").forEach((el) => {
+      const bubble = document.createElement("div");
+      bubble.className = "bubble";
+      if (el.dataset.name) bubble.innerHTML = `<span class="who">${esc(el.dataset.name)}</span>`;
+      while (el.firstChild) bubble.appendChild(el.firstChild);
+      el.innerHTML = `<svg viewBox="0 0 70 110" role="img" aria-label="${esc(el.dataset.name || el.dataset.who)}"><use href="#hf-${el.dataset.who}"/></svg>`;
+      el.appendChild(bubble);
+    });
+  }
+
+  // ── you-are-here map ───────────────────────────────
+  function here() {
+    document.querySelectorAll(".hf-here[data-steps]").forEach((el) => {
+      const steps = el.dataset.steps.split(",").map((s) => s.trim());
+      const at = +el.dataset.at || 0;
+      const W = 960, n = steps.length, x0 = 50, x1 = W - 50, gap = (x1 - x0) / (n - 1);
+      const xs = steps.map((_, i) => x0 + i * gap);
+      let d = `M${xs[0]} 46`;
+      for (let i = 1; i < n; i++) d += ` Q ${xs[i - 1] + gap / 2} ${i % 2 ? 30 : 62}, ${xs[i]} 46`;
+      let s = `<path class="rough" d="${d}" fill="none" stroke="${C.faint}" stroke-width="2.2" stroke-dasharray="7 6"/>`;
+      steps.forEach((label, i) => {
+        const cur = i + 1 === at, done = i + 1 < at;
+        s += `<circle class="rough" cx="${xs[i]}" cy="46" r="${cur ? 15 : 10}" fill="${cur ? "#ffec6e" : done ? C.ink : "#fff"}" stroke="${cur ? C.red : C.ink}" stroke-width="${cur ? 3 : 2}"/>`;
+        s += `<text x="${xs[i]}" y="${cur ? 92 : 88}" text-anchor="middle" font-size="${cur ? 22 : 18}" fill="${cur ? C.red : C.soft}">${esc(label)}</text>`;
+      });
+      if (at) {
+        const x = xs[at - 1];
+        s += `<text x="${x}" y="8" text-anchor="middle" font-size="20" fill="${C.red}">you are here</text><path d="M${x} 13 V 24" stroke="${C.red}" stroke-width="2" marker-end="url(#hf-ar)"/>`;
+      }
+      el.innerHTML = `<svg viewBox="0 -8 ${W} 108" role="img" aria-label="Chapter map, step ${at} of ${n}: ${esc(steps[at - 1] || "")}">${s}</svg>`;
+    });
+  }
+
+  // ── sequence diagrams ──────────────────────────────
+  // actors: Client | Server      >  label   (left to right, ink)     <  label  (right to left)
+  // add r, b or g after the arrow for red, blue or grey: >r GET   <b 200 OK   >g SYN
+  // -- text   band across both lifelines     [L] text / [R] text   state note beside the last arrow end
+  // ]3 text   bracket on the right over the last 3 arrows     #L text   thick blue bar on the left lifeline from here down
+  function seq() {
+    document.querySelectorAll("pre.hf-seq").forEach((el) => {
+      const lines = el.textContent.split("\n").map((l) => l.trim()).filter(Boolean);
+      const W = +el.dataset.width || 960, L = +el.dataset.l || 250, R = +el.dataset.r || 640, dy = 22;
+      let names = ["Client", "Server"], y = 64, lastL = y, lastR = y, out = [], spans = [], bar = null;
+      const colors = { "": C.ink, r: C.red, b: C.blue, g: C.faint }, mk = { "": "k", r: "r", b: "b", g: "g" };
+      for (const line of lines) {
+        let m;
+        if ((m = line.match(/^actors:\s*(.+?)\s*\|\s*(.+)$/))) { names = [m[1], m[2]]; continue; }
+        if ((m = line.match(/^([<>])([rbg]?)\s+(.*)$/))) {
+          y += 52;
+          const right = m[1] === ">", col = colors[m[2]], [x1, x2] = right ? [L + 2, R - 4] : [R - 2, L + 4];
+          out.push(`<path class="rough" d="M${x1} ${y} L ${x2} ${y + dy}" stroke="${col}" stroke-width="2.2" marker-end="url(#hf-a${mk[m[2]]})"/>`);
+          out.push(`<text x="${(L + R) / 2}" y="${y - 3}" text-anchor="middle" font-size="22" fill="${col}">${esc(m[3])}</text>`);
+          spans.push([y, y + dy]);
+          if (right) { lastL = y; lastR = y + dy; } else { lastR = y; lastL = y + dy; }
+          continue;
+        }
+        if ((m = line.match(/^--\s*(.*)$/))) {
+          y += 50;
+          out.push(`<rect class="rough" x="${L + 10}" y="${y - 14}" width="${R - L - 20}" height="36" rx="10" fill="${C.panel}" stroke="${C.faint}" stroke-width="1.5"/>`);
+          out.push(`<text x="${(L + R) / 2}" y="${y + 10}" text-anchor="middle" font-size="20" fill="${C.soft}">${esc(m[1])}</text>`);
+          lastL = lastR = y; continue;
+        }
+        if ((m = line.match(/^\[([LR])\]\s*(.*)$/))) {
+          const left = m[1] === "L", yy = (left ? lastL : lastR) + 6;
+          out.push(`<text x="${left ? L - 16 : R + 16}" y="${yy}" text-anchor="${left ? "end" : "start"}" font-size="19" fill="${C.soft}">${esc(m[2])}</text>`);
+          continue;
+        }
+        if ((m = line.match(/^\](\d+)\s*(.*)$/))) {
+          const k = Math.min(+m[1], spans.length), a = spans[spans.length - k][0], b = spans[spans.length - 1][1], bx = R + 150;
+          out.push(`<path class="rough" d="M${bx} ${a} q 12 0 12 12 V ${(a + b) / 2 - 8} q 0 8 9 8 q -9 0 -9 8 V ${b - 12} q 0 12 -12 12" fill="none" stroke="${C.red}" stroke-width="2"/>`);
+          m[2].split("/").forEach((t, i) => out.push(`<text x="${bx + 30}" y="${(a + b) / 2 - 8 + i * 24}" font-size="22" fill="${C.red}">${esc(t.trim())}</text>`));
+          continue;
+        }
+        if ((m = line.match(/^#L\s*(.*)$/))) { bar = { y: lastL, text: m[1] }; continue; }
+      }
+      const H = y + (bar ? 120 : 64);
+      if (bar) {
+        out.push(`<path d="M${L} ${bar.y} V ${H - 14}" stroke="${C.blue}" stroke-width="8" stroke-linecap="round"/>`);
+        bar.text.split("/").forEach((t, i) => out.push(`<text x="${L - 16}" y="${bar.y + 30 + i * 22}" text-anchor="end" font-size="${i ? 19 : 23}" fill="${C.blue}">${esc(t.trim())}</text>`));
+      }
+      const head = `<path class="rough" d="M${L} 46 V ${H - 10} M${R} 46 V ${H - 10}" stroke="${C.faint}" stroke-width="2.4"/>
+        <text x="${L}" y="34" text-anchor="middle" font-size="27">${esc(names[0])}</text><text x="${R}" y="34" text-anchor="middle" font-size="27">${esc(names[1])}</text>`;
+      const svg = document.createElement("div");
+      svg.innerHTML = `<svg class="fig" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(el.dataset.label || "sequence diagram")}">${head}${out.join("")}</svg>`;
+      el.replaceWith(svg.firstChild);
+    });
+  }
+
+  // ── annotated code: write //✎ note (blue) or //✗ note (red) at the end of a line ──
+  function code() {
+    document.querySelectorAll("pre.hf-code").forEach((el) => {
+      const lines = el.innerHTML.replace(/^\n+|\s+$/g, "").split("\n");
+      const box = document.createElement("div");
+      box.className = "hf-code";
+      for (const raw of lines) {
+        const m = raw.match(/^(.*?)\s*\/\/([✎✗])\s?(.*)$/);
+        if (m) box.insertAdjacentHTML("beforeend", `<code>${m[1] || " "}</code><span class="${m[2] === "✗" ? "red" : ""}">${m[3]}</span>`);
+        else box.insertAdjacentHTML("beforeend", `<code class="full">${raw || " "}</code>`);
+      }
+      el.replaceWith(box);
+    });
+  }
+
+  // ── packet lanes ───────────────────────────────────
+  // ## heading     name: A1 A2 !B2 ~B3 | note      (!x lost, ~x held, | note; |! red note)
+  function lanes() {
+    document.querySelectorAll("pre.hf-lanes").forEach((el) => {
+      const div = document.createElement("div");
+      div.className = "hf-lanes";
+      el.textContent.split("\n").map((l) => l.trim()).filter(Boolean).forEach((line) => {
+        if (line.startsWith("## ")) { div.insertAdjacentHTML("beforeend", `<div class="lt">${esc(line.slice(3))}</div>`); return; }
+        const [lhs, note] = line.split(/\s\|/);
+        const [name, toks] = lhs.split(":");
+        const pks = (toks || "").trim().split(/\s+/).filter(Boolean).map((t) =>
+          t[0] === "!" ? `<span class="pk lost">${esc(t.slice(1))}</span>` : t[0] === "~" ? `<span class="pk held">${esc(t.slice(1))}</span>` : `<span class="pk">${esc(t)}</span>`).join("");
+        const n = note ? (note[0] === "!" ? `<span class="note red">${esc(note.slice(1).trim())}</span>` : `<span class="note">${esc(note.trim())}</span>`) : "";
+        div.insertAdjacentHTML("beforeend", `<div class="lane"><span class="ln">${name.trim() === "note" ? "" : esc(name.trim())}</span>${pks}${n}</div>`);
+      });
+      el.replaceWith(div);
+    });
+  }
+
+  // ── paper switcher: lets the reader try each paper style; the choice is kept per browser ──
+  const PAPERS = ["lined", "grid", "dots", "legal", "kraft", "plain"];
+  function paper() {
+    const body = document.body;
+    if (body.dataset.switcher === "off") return;
+    let saved = null;
+    try { saved = localStorage.getItem("hf-paper"); } catch (e) { /* storage blocked */ }
+    if (PAPERS.includes(saved)) body.dataset.paper = saved;
+    const bar = document.createElement("div");
+    bar.className = "hf-paper";
+    bar.setAttribute("role", "group");
+    bar.setAttribute("aria-label", "Paper style");
+    bar.innerHTML = "paper:" + PAPERS.map((p) => `<button type="button" data-p="${p}">${p}</button>`).join("");
+    const mark = () => bar.querySelectorAll("button").forEach((b) =>
+      b.setAttribute("aria-pressed", String(b.dataset.p === (body.dataset.paper || "lined"))));
+    bar.addEventListener("click", (e) => {
+      const p = e.target.dataset && e.target.dataset.p;
+      if (!p) return;
+      body.dataset.paper = p;
+      try { localStorage.setItem("hf-paper", p); } catch (err) { /* storage blocked */ }
+      mark();
+    });
+    mark();
+    body.appendChild(bar);
+  }
+
+  function pages() { document.querySelectorAll(".page").forEach((p, i) => { p.dataset.page = i + 1; }); }
+
+  function init() {
+    document.body.insertAdjacentHTML("afterbegin", defs);
+    seq(); code(); lanes(); here(); boxes(); characters(); pages(); paper();
+    window.addEventListener("beforeprint", () => document.querySelectorAll("details").forEach((d) => { d.open = true; }));
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+  else init();
+})();
+</script>
+</body>
+</html>

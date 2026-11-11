@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 500" width="1200" height="500"
+     font-family="ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
+  <defs>
+    <marker id="o1" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L7,3 z" fill="#c2410c"/></marker>
+    <style>
+      .title { fill:#101828; font-size:20px; font-weight:700; }
+      .hdr   { fill:#101828; font-size:15px; font-weight:700; }
+      .step  { fill:#667085; font-size:14px; font-weight:600; letter-spacing:0.3px; }
+      .n     { fill:#344054; font-size:14px; font-weight:700; font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .v     { fill:#475467; font-size:14px; }
+      .good  { fill:#15803d; font-size:14px; font-weight:600; }
+      .warn  { fill:#9a3412; font-size:14px; font-weight:600; }
+      .vg    { fill:#15803d; font-size:15px; font-weight:700; }
+      .vo    { fill:#9a3412; font-size:15px; font-weight:700; }
+      .body  { fill:#475467; font-size:14px; }
+    </style>
+  </defs>
+  <rect width="1200" height="500" rx="14" fill="#ffffff"/>
+  <text x="32" y="40" class="title">Why a delete has to leave a marker, and what happens once the marker is collected</text>
+
+  <rect x="32" y="70" width="330" height="200" rx="10" fill="#f9fafb" stroke="#d0d5dd"/>
+  <text x="56" y="100" class="step">1. THE DELETE</text>
+  <text x="56" y="134" class="n">n2</text><text x="104" y="134" class="v">row removed, tombstone written</text>
+  <text x="56" y="166" class="n">n3</text><text x="104" y="166" class="v">row removed, tombstone written</text>
+  <text x="56" y="198" class="n">n4</text><text x="104" y="198" class="warn">offline, still holds the cart</text>
+  <text x="56" y="240" class="body">The absence of a row carries no</text>
+  <text x="56" y="260" class="body">information. The tombstone does.</text>
+
+  <line x1="372" y1="170" x2="420" y2="170" stroke="#98a2b3" stroke-width="2"/>
+  <line x1="396" y1="170" x2="396" y2="330" stroke="#98a2b3" stroke-width="2"/>
+  <line x1="396" y1="330" x2="420" y2="330" stroke="#98a2b3" stroke-width="2"/>
+
+  <rect x="430" y="70" width="738" height="180" rx="10" fill="#f0fdf4" stroke="#86efac" stroke-width="2"/>
+  <text x="454" y="100" class="step">2a. n4 RETURNS WHILE THE TOMBSTONE EXISTS</text>
+  <text x="454" y="136" class="v">Repair compares n4's value against n2's tombstone. Both carry a version, so they are</text>
+  <text x="454" y="158" class="v">ordered: the tombstone is later. Repair applies the delete to n4.</text>
+  <text x="454" y="200" class="vg">all three replicas agree the cart is gone</text>
+  <text x="454" y="226" class="good">converged, and correct</text>
+
+  <rect x="430" y="270" width="738" height="200" rx="10" fill="#fef2f2" stroke="#fca5a5" stroke-width="2"/>
+  <text x="454" y="300" class="step">2b. n4 RETURNS AFTER THE TOMBSTONE WAS COLLECTED</text>
+  <text x="454" y="336" class="v">n2 and n3 now hold nothing at all. Repair compares n4's value against nothing and</text>
+  <text x="454" y="358" class="v">reads it as a write the others missed, so it copies the cart back to them.</text>
+  <text x="454" y="400" class="vo">the deleted cart is on all three replicas again</text>
+  <text x="454" y="426" class="warn">converged, and wrong; the repair mechanism caused it</text>
+  <text x="454" y="452" class="body">Rule: a full repair must complete faster than the tombstone collection window.</text>
+
+  <line x1="1100" y1="258" x2="1100" y2="262" stroke="#ffffff" stroke-width="1"/>
+  <text x="1144" y="226" text-anchor="end" class="good">✓</text>
+  <text x="1144" y="426" text-anchor="end" class="warn">✗</text>
+</svg>

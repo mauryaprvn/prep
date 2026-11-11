@@ -1,0 +1,15 @@
+
+<g class="rough"><rect class="frame" x="900" y="170" width="460" height="110" rx="14"/></g>
+<g class="rough">
+<rect class="pop" x="930" y="190" width="120" height="70" rx="8" style="fill:#fff"/>
+<rect class="bar" x="1070" y="190" width="120" height="70" rx="8" style=""/>
+<rect class="bar" x="1210" y="190" width="120" height="70" rx="8" style=""/>
+</g>
+<text class="mono" x="990.0" y="232.0" text-anchor="middle">9</text>
+<text class="mono" x="1130.0" y="232.0" text-anchor="middle">6</text>
+<text class="mono" x="1270.0" y="232.0" text-anchor="middle">4</text>
+<g class="rough"><path class="arr t" d="M926 225 H 830" marker-end="url(#ah)"/></g>
+<text class="tag" x="860" y="320" text-anchor="middle" style="font-size:26px">front pop</text>
+<g class="rough"><path class="arr" d="M1450 205 H 1366" marker-end="url(#ah)"/></g>
+<g class="rough"><path class="arr s" d="M1366 250 H 1450" marker-end="url(#ah)"/></g>
+<text class="tag s" x="1410" y="320" text-anchor="middle" style="font-size:26px">back pop</text>

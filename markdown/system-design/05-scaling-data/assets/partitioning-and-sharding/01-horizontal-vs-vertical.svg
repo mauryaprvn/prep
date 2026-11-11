@@ -47,8 +47,8 @@
   <text x="646" y="308" class="cell">5</text><text x="716" y="308" class="cell">5512</text><text x="840" y="308" class="cell">2026-03-02</text><text x="998" y="308" class="cell">{...40 KB}</text>
   <text x="803" y="360" text-anchor="middle" class="grp">read on every query</text>
   <text x="1068" y="360" text-anchor="middle" class="grpo">moved out</text>
-  <text x="891" y="384" text-anchor="middle" class="note">same rows, fewer bytes per row in the hot table</text>
+  <text x="891" y="384" text-anchor="middle" class="note">same logical rows, separate column access</text>
 
   <rect x="32" y="414" width="1136" height="58" rx="10" fill="#f9fafb" stroke="#e4e7ec"/>
-  <text x="600" y="450" text-anchor="middle" class="note">Horizontal is the cut that scales, because rows are what you have hundreds of millions of. Vertical shrinks the row so more of them fit in memory.</text>
+  <text x="600" y="450" text-anchor="middle" class="note">Horizontal splits row groups; vertical splits columns. Physical savings depend on the engine, including PostgreSQL TOAST.</text>
 </svg>

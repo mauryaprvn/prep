@@ -1,0 +1,15 @@
+
+<g class="rough"><rect class="bar" x="60" y="560" width="240" height="90" rx="12"/></g>
+<text class="val" x="180" y="616" text-anchor="middle" style="font-size:30px">definition</text>
+<g class="rough"><path class="arr" d="M306 605 H 354" marker-end="url(#ah)"/></g>
+<g class="rough"><rect class="bar" x="360" y="560" width="240" height="90" rx="12"/></g>
+<text class="val" x="480" y="616" text-anchor="middle" style="font-size:30px">invariant</text>
+<g class="rough"><path class="arr" d="M606 605 H 654" marker-end="url(#ah)"/></g>
+<g class="rough"><rect class="wall" x="660" y="560" width="240" height="90" rx="12"/></g>
+<text class="tag" x="780" y="616" text-anchor="middle" style="font-size:30px">variation</text>
+<g class="rough"><path class="arr" d="M906 605 H 954" marker-end="url(#ah)"/></g>
+<g class="rough"><rect class="bar" x="960" y="560" width="240" height="90" rx="12"/></g>
+<text class="val" x="1080" y="616" text-anchor="middle" style="font-size:30px">problem family</text>
+<g class="rough"><path class="arr" d="M1206 605 H 1254" marker-end="url(#ah)"/></g>
+<g class="rough"><rect class="bar" x="1260" y="560" width="240" height="90" rx="12"/></g>
+<text class="val" x="1380" y="616" text-anchor="middle" style="font-size:30px">code</text>

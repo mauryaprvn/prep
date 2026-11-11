@@ -1,10 +1,9 @@
 # Transaction Isolation and MVCC
 
-Customer Alice, account number ending in 8841, had $100 in her checking account on Tuesday morning. By Tuesday evening, her balance read $70. But the daily reconciliation pulled from the card network and the bill-pay system shows $60 of money actually left her account, $30 to an ATM withdrawal in Seattle at 09:14:02, and $30 to her electric utility at 09:14:02 as well. Same minute. Same second.
+Alice has $100. Two concurrent requests each debit $30. Both read $100, compute $70, and write $70. The correct final balance is $40, but one debit has overwritten the other. This is a lost update: successful writes can still violate an application invariant.
 
-The account balance is wrong by $30. Worse, nobody can find where the missing $30 went. There's no error log. No exception. No failed transaction. The application code did everything it was written to do. The database accepted every write. And yet, somehow, an account that should read $40 reads $70, and Alice has effectively been *given* $30 by the bank, which the bank will eventually have to either claw back or eat.
+Each request uses this read-modify-write:
 
-You ask to see the application code. It's the obvious shape any developer would write:
 
 ```go
 func Debit(ctx context.Context, db *sql.DB, accountID string, amount int64) error {
@@ -26,32 +25,15 @@ func Debit(ctx context.Context, db *sql.DB, accountID string, amount int64) erro
 }
 ```
 
-Read the balance. Check it's enough. Write the new balance back. Three lines of logic. The kind of code that gets written in five minutes and ships for years.
-
-Then you look at the timestamps in the database log, and the picture sharpens. Two calls to `Debit(alice, 30)` arrived at almost exactly the same moment, on two different application servers. One from the ATM network, one from the bill-pay system. They interleaved like this, and the interleaving is the whole bug:
-
 ![Two $30 debits read the same balance before either writes, so the second overwrites the first](assets/transaction-isolation-and-mvcc/01-lost-update.svg)
 
-Both transactions read $100. Both computed `100 - 30 = 70`. Both wrote $70 back. The second write didn't see the first one. It overwrote it with a value computed from stale data. Two real $30 debits collapsed into a single $30 update to the row. Alice's balance is $70, but $60 of her money is gone. The bank just lost $30.
-
-You stare at the timeline. The code did exactly what it was written to do. The database executed every statement faithfully. Neither service crashed, neither network call failed, neither timeout fired. And yet the system, taken as a whole, did the wrong thing.
-
-This is the moment the words *transaction isolation* stop being something you remember from a database class and start feeling like a property you wish someone had loudly explained to you on day one of your career. Somewhere in that interleaving, the second transaction should have noticed that the row it was about to update was no longer what it had read. Or, better. The first transaction should have been able to lock the row in a way that made the second one wait. Or, better still. The database should have refused to commit both, and forced one of them to retry against fresh data.
-
-There are several mechanisms that would have prevented this, and the database vendors have spent forty years arguing about which one is best. The names you might have heard, *Read Committed*, *Repeatable Read*, *Serializable*, *Snapshot Isolation*, *MVCC*, are not random database trivia. Each one is a specific contract about *what concurrent transactions are allowed to see of each other*, and each one would have failed (or saved) Alice in this scenario in a different way.
-
+The second write uses a value read before the first write committed. The database accepts both statements because neither statement alone violates a constraint. You need to protect the entire read-modify-write, or express the debit as one atomic conditional update. To choose the protection, first define what a correct concurrent execution means.
 
 ## 1. Serializability, the correctness target
 
-Forget the database for a minute. Imagine a perfect, magical accounting system. You can submit transactions to it, debits, credits, transfers, queries, and the system processes them. You don't know how. You don't care how. The only promise it makes is this:
+A serial execution runs each transaction to completion before starting the next. A concurrent execution is **serializable** if its observations and effects are equivalent to some serial ordering. This lets you reason about each transaction against the invariants it must preserve.
 
-> Each transaction will run as if it were the only transaction in the world. No other transaction will be visible to it. Its reads will not see anyone else's in-progress writes. Its writes will not be affected by anyone else's concurrent reads. When it commits, the world updates atomically with its changes, and the next transaction starts from that new world.
-
-This promise has a formal name: **serializability**. It says that even though many transactions might run at the same time on the same data, the *final result* must be equivalent to *some* sequential execution of those transactions one after another, in some order. The database is allowed to be clever about how it schedules things internally. It can interleave operations, run things in parallel, whatever it wants, but the observable outcome must be indistinguishable from running them one at a time.
-
-Stop and notice what this promise gives you as a developer. If serializability is in force, the three-line `Debit` function from the opening is *correct*. No interleaving can hurt it. You can reason about it the way you reason about single-threaded code: read the balance, check it, subtract, write back. Done. The database guarantees that whatever other transactions are doing concurrently, the effect of yours will look like it ran alone.
-
-Serializability is, in a real sense, the only isolation contract a working programmer ever actually *wants*. Everything weaker than serializability requires you to think about what other transactions might be doing while yours runs, and that thinking is hard, error-prone, and almost never done correctly. The history of database bugs is largely the history of programmers writing code that would be correct under serializability and running it on a database that quietly gave them something weaker.
+Serializability alone does not require that ordering to respect wall-clock invocation and completion. Strict serializability adds that real-time requirement. Nor does choosing a serializable isolation level combine separate autocommit statements: the read and write must be inside the same transaction for that guarantee to cover the debit.
 
 ### Re-examining Alice's incident through this lens
 
@@ -222,7 +204,7 @@ That's the canonical answer. Walk down the rows: each level is strictly stronger
 
 You will notice immediately that "Lost Update", the anomaly that cost Alice $30 in the opening, is not in the table. That is not an oversight here; it is not in the original ANSI spec either. The 1992 committee considered lost update either a consequence of non-repeatable reads (and therefore implicitly handled by Repeatable Read or stronger) or a write-write conflict outside the formal model. We'll come back to this gap in a moment, because it matters.
 
-### Each level in plain English
+### What each level actually means in plain English
 
 Read down the table once more, but this time with what each level lets you *assume* in your application code:
 
@@ -253,7 +235,7 @@ The worst offender by reputation is Postgres's "Repeatable Read." What Postgres 
 
 **Postgres's "Serializable"**, since version 9.1, *is* true serializability. It uses Serializable Snapshot Isolation (SSI), which we'll see in detail later. Postgres is one of the few mainstream databases that gives you genuine ANSI Serializable behavior.
 
-Asking for "Repeatable Read" is therefore ambiguous until you also name the database. The actual table for real-world databases is closer to this:
+What this means for you, practically: when you write "I need Repeatable Read," that statement is ambiguous until you also name the database. The actual table for real-world databases is closer to this:
 
 | Level you ask for | Postgres gives you | MySQL/InnoDB gives you | Oracle gives you |
 |---|---|---|---|
@@ -270,7 +252,7 @@ Add this on top of vendor divergence: the *default* isolation level on virtually
 
 So the world we live in is: most application code is running at Read Committed, most developers don't realize that's what's happening, Read Committed permits lost update under read-modify-write, and the spec table you learned in school doesn't even *mention* lost update. The reason production has so many subtle data races is not that the database is buggy, it's that everyone is running at a level that's weaker than they think it is, against a spec that's weaker than they need it to be.
 
-### Picking an isolation level
+### What to do with this
 
 Three practical takeaways carry forward:
 
@@ -464,16 +446,11 @@ The rule of thumb I use: pessimistic by default when conflicts are expected, opt
 
 A third rule sits above both: prefer atomic SQL when the operation fits. A `UPDATE balance = balance - $1 WHERE id = $2 AND balance >= $1` is simpler than `FOR UPDATE`, has no retry loop, no version column, and no deadlock risk. The cases it doesn't cover are exactly the ones where you actually need the more sophisticated patterns.
 
-### Serializable in place of both fixes
+### Serializable protection and transaction boundaries
 
-Notice what both fixes have in common: they're *manual.* The developer has to know that this code path is vulnerable to lost update, remember to add `FOR UPDATE` or a version column, get the retry logic right, and not forget on the next feature that touches the same table. Every place in your code base that does a read-modify-write is a separate opportunity to forget.
+PostgreSQL Serializable protects a read-modify-write when all its statements run in one transaction. The opening `Debit` function uses separate autocommit statements, so changing their individual isolation levels does not make the complete debit serializable. Wrap the read and write in `BeginTx` with `sql.LevelSerializable`, and retry the entire transaction on `40001`.
 
-Serializable isolation gives you all of this protection *for free*, across every row, without you having to add a single thing to the SQL. Run `Debit` at `SET TRANSACTION ISOLATION LEVEL SERIALIZABLE` and Postgres will detect the conflict between two concurrent debits at commit time and abort one of them with a `40001 serialization_failure` error. The application still has to retry on that error (just like the optimistic pattern), but you don't have to add per-table version columns or remember to `FOR UPDATE` in fifty different code paths. The whole class of "I forgot to lock this row" bugs disappears.
-
-The catch is the one section 1 noted: serializable is expensive and it is not the default. Section 8 shows what Postgres does to make it affordable.
-
-That leaves the mechanism underneath every level named so far, which is how a database hands each transaction its own consistent view of the data without locking any of it.
-
+The engine can reject a conflicting operation before commit, so keep the retry boundary around the whole transaction rather than only `Commit`. This trades explicit version columns or row-lock placement for dependency tracking and possible retries. Atomic conditional SQL remains the simpler choice for this debit.
 
 ## 5. MVCC: every row is a chain of versions
 
@@ -528,7 +505,7 @@ postgres=# COMMIT;
 COMMIT
 ```
 
-We were transaction 848, and we set Alice's balance to 70. Naively you'd expect the row to now read `(alice, 70)`, with the storage having been overwritten. Postgres did something else:
+We were transaction 848, and we set Alice's balance to 70. Naively you'd expect the row to now read `(alice, 70)`, with the storage having been overwritten. That is not what happened. What actually happened is this:
 
 1. Postgres found the existing row with `xmin=847, xmax=0`.
 2. It set the existing row's `xmax` to 848, marking it "obsolete as of transaction 848."
@@ -549,7 +526,7 @@ Both rows physically exist in the same data page. The old version's `xmax=848` s
 
 If you re-run the normal `SELECT xmin, xmax, * FROM accounts` query now, you'll see only the new row, because Postgres's normal visibility logic hides the old one from queries that started after transaction 848 committed. But the old row is still *physically there*, taking up space, until VACUUM comes along and reclaims it.
 
-### Deleting a row
+### What DELETE does (less than you'd think)
 
 DELETE is even simpler than UPDATE. Postgres doesn't actually remove the row from the data file; it just sets the row's `xmax` to the deleting transaction's id, marking it dead.
 
@@ -564,7 +541,7 @@ After this, the row physically remains in storage with `xmin=848, xmax=849`. To 
 
 This is the reason Postgres doesn't need a separate "tombstone" mechanism that some other databases use. The row *is* its own tombstone, marked by xmax.
 
-### Inserting a row
+### What INSERT does (the simplest case)
 
 INSERT just writes a new row with `xmin` set to the inserting transaction's id and `xmax` set to 0. Nothing else moves. There's no in-place modification because there's nothing to modify.
 
@@ -585,9 +562,9 @@ After we've nailed the visibility rule, every isolation level from section 3 wil
 
 Here is the entire decision procedure Postgres runs to answer the question *"is this row version visible to me?"* It runs once per row, per read. It is the heart of MVCC.
 
-Three steps get you there: the three fields a snapshot captures, how the visibility rule uses them, and how the isolation levels from section 3 differ only in *when* you take the snapshot.
+We're going to build it up in three steps: what a snapshot actually is, what the visibility rule does with that snapshot, and how the isolation levels from section 3 are just different policies for *when* you take the snapshot.
 
-### The three fields in a snapshot
+### What a snapshot is (three pieces of information)
 
 When a transaction acquires a snapshot, it captures exactly three things from the database's global transaction state:
 
@@ -705,11 +682,11 @@ That's it. Every behavioral difference you've ever observed between these two le
 
 You can stress this in code. Open a transaction at Repeatable Read and read the same row twice with a `pg_sleep(5)` between them. While it sleeps, in another psql session, update the row and commit. The first transaction's second read will return the *old* value, because its snapshot was frozen at BEGIN and the new version's xmin is *after* its `xmax_snapshot`. Now repeat the exercise at Read Committed: the second read returns the new value, because the second SELECT got a fresh snapshot that includes the committed update.
 
-### Lost update, which the visibility rule does not prevent
+### What the visibility rule does NOT do
 
-The visibility rule prevents *dirty reads* (you can never see an uncommitted writer's data, they're either in your xip_list or haven't started yet). At Repeatable Read it prevents *non-repeatable reads* and prevents *most* phantom reads (a new row inserted after your snapshot has `xmin >= xmax_snapshot` and is invisible).
+It's worth being precise about what the rule above gives you and what it doesn't. The visibility rule prevents *dirty reads* (you can never see an uncommitted writer's data, they're either in your xip_list or haven't started yet). At Repeatable Read it prevents *non-repeatable reads* and prevents *most* phantom reads (a new row inserted after your snapshot has `xmin >= xmax_snapshot` and is invisible).
 
-The rule does not directly prevent the **lost update** that started this whole guide. Two concurrent transactions at Repeatable Read can both read Alice's row at snapshot time, see balance=100, and both try to UPDATE her balance. The visibility rule applies only to *reads*; writes go through a different code path that takes a row lock. The first UPDATE acquires the row lock, modifies the row, and commits. The second UPDATE blocks waiting for the lock; when it unblocks, it sees that the row has been modified by a transaction not in its snapshot, and Postgres throws a `40001 serialization_failure` error.
+What the visibility rule does *not* directly prevent is the **lost update** that started this whole guide. Two concurrent transactions at Repeatable Read can both read Alice's row at snapshot time, see balance=100, and both try to UPDATE her balance. The visibility rule applies only to *reads*; writes go through a different code path that takes a row lock. The first UPDATE acquires the row lock, modifies the row, and commits. The second UPDATE blocks waiting for the lock; when it unblocks, it sees that the row has been modified by a transaction not in its snapshot, and Postgres throws a `40001 serialization_failure` error.
 
 So Postgres's Repeatable Read does prevent lost update, but it does so by aborting one of the two transactions, not by serializing them. The application has to be prepared to retry on `40001`. This is the optimistic concurrency model we saw in section 4, except that Postgres does it for you across every row, with no version column required, as a *consequence* of how MVCC interacts with row locks.
 
@@ -826,18 +803,18 @@ The doctor example is easy to spot because the invariant is loud. The unsettling
 
 The common shape is always the same: read a set of rows, make a decision based on the aggregate, write to one or more rows in that set. When two such transactions race, the visibility rule never fires because the write sets are disjoint. The invariant lives in the *combined* behavior, not in any single row.
 
-### Defenses that do not work
+### What does NOT save you
 
-These are the defenses people reach for against write skew, and the reason each one fails:
+Several intuitive defenses don't actually work against write skew, and it's worth knowing why so you don't reach for them:
 
 - A higher snapshot precision doesn't help. Both transactions had perfectly consistent snapshots; the snapshot was the *cause* of the bug, not the cure: each transaction read a frozen-in-time view that no longer reflected reality when the second one committed.
 - `SELECT ... FOR UPDATE` on the rows you read *can* help, because it turns disjoint reads into a row-locked pessimistic protocol. T1 locks Alice and Bob (the rows it read for the count); T2 then blocks; the conflict serializes. But this requires you to *know* to add the lock: which is exactly the discipline write skew makes invisible.
 - **A unique index** catches one specific case (the username/email uniqueness one) but doesn't generalize to the doctor or the booking scenarios.
 - **Application-level retries** don't help, because both transactions commit successfully: there's nothing to retry.
 
-### Read-set tracking at commit time
+### What does save you (preview)
 
-The database saves you by noticing, at commit time, that the *combination* of T1's reads and writes with T2's reads and writes describes an execution that no serial ordering could have produced, and aborting one of them with a `40001` error before it can do damage. This requires the database to track *what each transaction read*, not just what it wrote, and to detect a specific dependency pattern called a "dangerous structure" at commit time.
+The thing that saves you is the database noticing, at commit time, that the *combination* of T1's reads and writes with T2's reads and writes describes an execution that no serial ordering could have produced, and aborting one of them with a `40001` error before it can do damage. This requires the database to track *what each transaction read*, not just what it wrote, and to detect a specific dependency pattern called a "dangerous structure" at commit time.
 
 That mechanism exists in Postgres. It's called Serializable Snapshot Isolation (SSI), it shipped in Postgres 9.1, and it's what `SET TRANSACTION ISOLATION LEVEL SERIALIZABLE` actually gives you in modern Postgres. Run the doctor scenario at SERIALIZABLE and Postgres aborts one of the two transactions with `40001 serialization_failure`. The application retries, the retried transaction sees the updated count, the invariant holds. No deadlock, no global lock, no read-set materialization in the application code. Just an abort and a retry.
 
@@ -866,7 +843,7 @@ That's it. That's the whole algorithm. The rest is mechanism: how do we track rw
 
 To detect rw-antidependencies, the database needs to know *what each transaction read*. Postgres tracks this with something called an SIREAD lock: a misleading name, because it doesn't actually lock anything. It's a soft marker that records "transaction T read this row" (or "T read this index range"). No transaction blocks on an SIREAD lock. Writers don't even check for them at write time.
 
-What SIREAD locks do is this: when a transaction writes a row, the database checks whether any *other* SIREAD lock exists for that row. If T2 writes a row that T1 has an SIREAD lock on, the database draws an edge: T1 → T2 (rw-antidependency). The edge is recorded; nothing else happens yet. Both transactions continue running. The cost is just a memory entry per row read per transaction.
+What SIREAD locks do is this: when a transaction writes a row, the database checks whether any *other* SIREAD lock exists for that row. If T2 writes a row that T1 has an SIREAD lock on, the database draws an edge: T1 → T2 (rw-antidependency). The edge is recorded; nothing else happens yet. Both transactions continue running. Tracking can use tuple, page, or relation granularity, and records may remain until overlapping transactions finish.
 
 This is the move that makes SSI cheap. SIREAD locks are *advisory*. They don't block readers or writers at the moment of conflict. They just leave a trail that the database can examine later, at commit time, to ask "did a dangerous structure form?"
 
@@ -926,7 +903,7 @@ T1 committed cleanly, at the moment T1 committed, only `T1.inConflict` was set, 
 
 The application retries T2. On retry, T2 takes a fresh snapshot, which now includes T1's commit, sees `COUNT(*) = 1`, fails its own invariant check, and politely refuses to take Bob off-call. The invariant holds. No deadlock occurred, no global lock was taken, and no doctor-specific code was needed, Postgres did it from the SQL alone.
 
-### The cost of SSI
+### What this costs
 
 Three costs are worth being honest about:
 
@@ -1008,7 +985,7 @@ Recall section 5: every UPDATE creates a new row alongside the old, and every DE
 
 VACUUM is the unsung hero of every running Postgres database. It does several distinct jobs, all critical, and when it fails to do them, or is prevented from doing them, the database degrades in ways that look like performance problems but are actually a slow leak in the storage model itself.
 
-### The jobs VACUUM does
+### What VACUUM actually does
 
 Four jobs, in the same background pass:
 
@@ -1052,11 +1029,11 @@ Dead percentages above 20% on a busy table are a strong signal that autovacuum i
 
 This is the failure mode that has taken down more Postgres shops than any other MVCC-related issue, and it's worth understanding precisely because it looks like nothing is wrong until suddenly everything is.
 
-VACUUM can only reclaim a dead tuple if it's *provably invisible to every live transaction*. Specifically, the tuple's `xmax` must be older than the **xmin horizon**. The lowest xmin among all currently-open transactions and replication slots. Any tuple newer than that horizon might still be needed by *some* in-flight transaction, so VACUUM has to leave it alone.
+VACUUM can only reclaim a dead tuple if it's *provably invisible to every live transaction*. Specifically, the tuple's `xmax` must be older than the **xmin horizon**. A cleanup horizon constrained by active snapshots, assigned transaction IDs, and applicable replication-slot horizons. Any tuple newer than that horizon might still be needed by *some* in-flight transaction, so VACUUM has to leave it alone.
 
-Now imagine a single misbehaving connection: an application server that started a transaction, ran one query, then hung, maybe it's waiting on a slow API call, maybe a debugger session was left attached, maybe a connection pooler bug. The transaction sits idle, *but it's still open.* Its snapshot's xmin doesn't advance. Every other live transaction's xmin is way newer, but it doesn't matter. The horizon is held back by the one stuck transaction.
+Now imagine a single misbehaving connection: an application server that started a transaction, ran one query, then hung, maybe it's waiting on a slow API call, maybe a debugger session was left attached, maybe a connection pooler bug. An idle transaction can retain an assigned transaction ID or a transaction-level snapshot. At Read Committed, a read-only statement snapshot is normally released after the statement; merely leaving `BEGIN` open does not always pin that snapshot. Inspect `backend_xmin` and `backend_xid` rather than inferring the horizon from transaction age alone. Every other live transaction's xmin is way newer, but it doesn't matter. The horizon is held back by the one stuck transaction.
 
-For every minute that this transaction sits open, autovacuum runs against your busy tables and finds that *it cannot reclaim anything* newer than the stuck transaction's snapshot. Dead tuples pile up. Indexes bloat. The hot table that normally hovers at 2 GB grows to 50 GB. Queries get slower because every scan has to walk through pages full of dead tuples. Eventually performance degrades enough to trigger alerts. By the time someone investigates, the table is unrecognizable and you have to kill the offending session and then run `VACUUM FULL` (which takes an exclusive lock) or `pg_repack` (which doesn't, but takes hours) to actually reclaim the disk.
+For every minute that this transaction sits open, autovacuum runs against your busy tables and finds that *it cannot reclaim anything* newer than the stuck transaction's snapshot. Dead tuples pile up. Indexes bloat. The hot table that normally hovers at 2 GB grows to 50 GB. Queries get slower because every scan has to walk through pages full of dead tuples. Eventually performance degrades enough to trigger alerts. By the time someone investigates, the table is unrecognizable and you have to kill the offending session and let ordinary vacuum reclaim reusable space. Returning space to the filesystem may require a table rewrite. `VACUUM FULL` takes an exclusive lock; online rewrite tools still require some locks and need their own operational review.
 
 You can detect this *before* it gets bad with:
 
@@ -1078,13 +1055,11 @@ The defensive setting on the database side is `idle_in_transaction_session_timeo
 
 ### Transaction ID wraparound: the existential bug
 
-Transaction IDs in Postgres are 32-bit unsigned integers. The counter wraps around at roughly 2 billion. After wraparound, an xid of, say, 100 could refer to a brand-new transaction or to one from years ago, context-dependent. To prevent ambiguity, Postgres uses *modular arithmetic* on xids and considers a window of "2 billion before this xid" to be the past and "2 billion after" to be the future.
+Transaction IDs in Postgres are 32-bit unsigned integers. The counter wraps after roughly four billion transaction IDs. The safe age-comparison window is half that range, roughly two billion. After wraparound, an xid of, say, 100 could refer to a brand-new transaction or to one from years ago, context-dependent. To prevent ambiguity, Postgres uses *modular arithmetic* on xids and considers a window of "2 billion before this xid" to be the past and "2 billion after" to be the future.
 
-This works as long as no tuple in the database has an xmin more than 2 billion transactions old. To guarantee that, Postgres has VACUUM "freeze" old tuples. It rewrites their xmin to a sentinel value that means "always visible, no comparison needed." Frozen tuples are immune to wraparound.
+This works as long as no tuple in the database has an xmin more than 2 billion transactions old. To guarantee that, Postgres has VACUUM "freeze" old tuples. Since PostgreSQL 9.4, freezing sets a flag that treats the inserting transaction as permanently in the past while preserving the original `xmin`. Older releases replaced `xmin` with `FrozenTransactionId`. Freezing prevents the insertion from being misclassified after wraparound; deletion visibility still needs its own checks. See [PostgreSQL vacuuming](https://www.postgresql.org/docs/18/routine-vacuuming.html#VACUUM-FOR-WRAPAROUND).
 
-If VACUUM falls behind for long enough that *unfrozen* tuples get within 1 million xids of the wraparound boundary, Postgres takes drastic action: it refuses any new write transactions until VACUUM catches up. The database goes read-only with the error `database is not accepting commands to avoid wraparound data loss in database "foo"`. Every write fails. Production is down until you can VACUUM the entire database. On a large database, this can take hours.
-
-This has happened to companies you've heard of. Sentry wrote a famous post-mortem about it in 2015. Mailchimp had a similar incident. Joyent. The common cause is always the same: autovacuum was tuned too conservatively, or a long-running transaction held back the xmin horizon for weeks, and freezing didn't happen on schedule.
+If freezing falls behind, PostgreSQL warns and eventually refuses commands that require new transaction IDs before age comparisons become unsafe. Follow the recovery procedure for your deployed version; do not disable the protection. This is about the age of unfrozen data, not the numeric counter simply reaching two billion.
 
 The monitoring query for this is short and worth having on a dashboard:
 
@@ -1096,7 +1071,7 @@ SELECT datname,
  ORDER BY age(datfrozenxid) DESC;
 ```
 
-`age(datfrozenxid)` tells you how many transactions have happened since the oldest unfrozen tuple in the database. Default Postgres triggers an "aggressive" wraparound-prevention VACUUM at 200 million; the database goes read-only at around 2 billion. If you see a database climbing past 1 billion, it's time to investigate why VACUUM isn't keeping up, usually a long-running transaction, sometimes an autovacuum configuration issue.
+`age(datfrozenxid)` tells you how many transactions have happened since the oldest unfrozen tuple in the database. PostgreSQL 18 defaults `autovacuum_freeze_max_age` to 200 million; the server eventually refuses new transaction IDs near the unsafe age boundary. If you see a database climbing past 1 billion, it's time to investigate why VACUUM isn't keeping up, usually a long-running transaction, sometimes an autovacuum configuration issue.
 
 ### The operational checklist
 
@@ -1108,7 +1083,7 @@ Five things to verify on any Postgres deployment that runs at non-trivial scale:
 4. **Bloat monitoring exists.** `pg_stat_user_tables.n_dead_tup` as a percentage of total tuples, alerted at 20% or 30%.
 5. **Wraparound monitoring exists.** `age(datfrozenxid)` against a 1-billion threshold. If you cross 1B, escalate; if you cross 1.5B, drop everything else.
 
-These five together will prevent essentially every operational disaster MVCC can produce. They are not Postgres-specific advice. They are the price of admission for running an MVCC database at scale.
+These are PostgreSQL checks. Set alert thresholds from workload history, available disk, transaction-ID consumption rate, and recovery time. Other MVCC engines have different cleanup mechanisms and controls.
 
 
 ## 10. Incidents
@@ -1168,7 +1143,7 @@ Updates and deletes create dead versions and only `VACUUM` reclaims them (sectio
 Signal: dead tuples accumulating database-wide; one very old transaction open, often idle in transaction.
 
 <details><summary>Cause and fix</summary>
-`VACUUM` can only remove versions older than the oldest snapshot any transaction might still need, so one long-lived transaction pins that horizon for every table (section 9). An idle open transaction does this as effectively as a busy one. Set `idle_in_transaction_session_timeout`, alert on the oldest transaction age, and never hold a transaction open across a user interaction or an external call.
+`VACUUM` can only remove versions older than the oldest snapshot any transaction might still need, so a retained snapshot or assigned transaction ID can delay cleanup across tables (section 9). An idle transaction can do this if it retains a snapshot or an assigned transaction ID. Set `idle_in_transaction_session_timeout`, alert on the oldest transaction age, and never hold a transaction open across a user interaction or an external call.
 </details>
 
 ### The database starts refusing writes and warns about wraparound
@@ -1195,16 +1170,20 @@ The question behind every isolation question is the same one: what could go wron
 
 | Question | A good answer | What a staff answer adds |
 |---|---|---|
-| What does serializable mean? | The result equals some serial order | That the formal test is an acyclic precedence graph, and that any serial order counts rather than a specific one |
+| What does serializable mean? | The result equals some serial order | That conflict serializability is tested with an acyclic precedence graph, and that any serial order counts rather than a specific one |
 | Which level stops lost update? | Repeatable Read or stronger | That lost update is absent from the ANSI table, so compliance does not imply safety, and that atomic SQL often beats raising the level |
 | What is actually in a snapshot? | A view of the data | Three fields: the `xmin` horizon, `xmax`, and the in-progress transaction list. Visibility is arithmetic against them, never a copy |
 | Read Committed versus Repeatable Read? | One is stricter | That the only difference is when the snapshot is taken: per statement or once per transaction |
 | What is write skew? | A concurrency anomaly | A worked example where the write sets do not overlap, which is why first-committer-wins misses it and only true serializable prevents it |
 | How does PostgreSQL do SERIALIZABLE? | It locks more | SSI: SIREAD records that never block, and an abort when a pivot has both an incoming and an outgoing read-write antidependency. The cost is aborts, not waits |
-| Why does a long transaction hurt? | It holds locks | That it pins the `xmin` horizon, so `VACUUM` cannot reclaim dead versions in any table, and an idle transaction does it just as well |
+| Why does a long transaction hurt? | It holds locks | That retained snapshots or assigned transaction IDs can delay cleanup across tables; inspect the actual horizon and transaction state |
 | Why 32-bit transaction IDs? | Historical | That visibility is a comparison of transaction IDs, so the counter must be frozen before it laps, and that the database refuses writes rather than make visibility ambiguous |
 
 Mistakes that cost points: trusting a level's name across engines; calling write skew a lost update; proposing SERIALIZABLE with no retry loop; saying MVCC means writers never block; and treating `VACUUM` as a tuning detail rather than a correctness dependency.
+
+### Apply the mechanism
+
+Two inventory reservations read stock=1 and update different reservation rows. Explain why serializing updates to the stock row or running the whole invariant check at Serializable is necessary. Draw the disjoint-write schedule, then explain the retry path. Explain your choice aloud with a drawing in 90 seconds, including the invariant, source of truth, and failure behavior.
 
 ## 13. Quick Reference
 
@@ -1242,7 +1221,7 @@ Fixing a read-modify-write, best first:
 Operational floor for any MVCC database at scale:
   autovacuum ON · idle_in_transaction_session_timeout set
   alert: oldest transaction age · dead-tuple ratio · age(datfrozenxid) vs 1B
-  one long transaction pins the xmin horizon for EVERY table
+  an old snapshot or assigned xid can delay cleanup across tables
 ```
 
 ## 14. Related Notes
@@ -1253,3 +1232,5 @@ Operational floor for any MVCC database at scale:
 - [Consensus, Leases, and Fencing](05-consensus-leases-and-fencing.md): single-writer enforcement when the writers are separate processes.
 - [Database Storage Engines](../04-storage/02-database-storage-engines.md): the WAL and crash recovery under commit, and the on-disk form of version chains and undo records.
 - [Operating Indexes](../03-data-modeling/10-operating-indexes.md): bloat, the visibility map, and index-only scans.
+
+Sources for implementation details: [PostgreSQL isolation](https://www.postgresql.org/docs/18/transaction-iso.html), [transaction IDs](https://www.postgresql.org/docs/18/transaction-id.html), and [vacuuming](https://www.postgresql.org/docs/18/routine-vacuuming.html). Operational thresholds above are examples, not vendor defaults.

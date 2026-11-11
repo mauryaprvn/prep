@@ -1,0 +1,74 @@
+<section class="canvas" aria-label="Stack Variation 4, sheet 1">
+  <svg class="ink" viewBox="0 0 1600 1000" role="img" aria-label="Histogram 3, 6, 5, 2. The arriving bar 2 at index 3 pops the bar 5 at index 2. Bar 3 at index 0 is the previous smaller, the left boundary. Bar 2 is the next smaller, the right boundary. The height-5 rectangle runs under the 6, width 2, area 10. Below, the same event on the stack.">
+    <!-- swash under the title -->
+    <path d="M64 108 C 200 98, 380 112, 560 102" fill="none" stroke="var(--terra)" stroke-width="4" stroke-linecap="round"/>
+
+    <!-- histogram [3, 6, 5, 2], baseline 560, 55 units per step -->
+    <rect class="area" x="890" y="285" width="240" height="275"/>
+    <g class="rough">
+      <rect class="wall" x="760" y="395" width="110" height="165"/>
+      <rect class="bar"  x="890" y="230" width="110" height="330" style="fill:none"/>
+      <rect class="pop"  x="1020" y="285" width="110" height="275" style="fill:none"/>
+      <rect class="wall" x="1150" y="450" width="110" height="110"/>
+      <path class="ground" d="M730 560 H 1290"/>
+      <path class="arr s dash" d="M890 285 H 1130"/>
+    </g>
+    <g text-anchor="middle">
+      <text class="val" x="815" y="485">3</text><text class="val" x="945" y="270">6</text><text class="val" x="1075" y="325">5</text><text class="val" x="1205" y="515">2</text>
+      <text class="lbl" x="815" y="592">0</text><text class="lbl" x="945" y="592">1</text><text class="lbl" x="1075" y="592">2</text><text class="lbl" x="1205" y="592">3</text>
+      <text class="tag" x="815" y="382">left</text><text class="tag s" x="1075" y="272" dx="-2" dy="-0">top</text><text class="tag" x="1205" y="437">i</text>
+      <text class="tag s" x="945" y="440" style="font-size:25px">width 2,</text><text class="tag s" x="945" y="470" style="font-size:25px">area 10</text>
+    </g>
+    <!-- "strictly between them" bracket -->
+    <g class="rough"><path class="arr s" d="M892 612 q0 14 14 14 H 996 q14 0 14 12 q0 -12 14 -12 H 1114 q14 0 14 -14"/></g>
+    <text class="tag s" x="1010" y="672" text-anchor="middle" style="font-size:24px">strictly between them</text>
+
+    <!-- arrows from the two bullets to the walls -->
+    <g class="rough">
+      <path class="arr t" d="M1296 400 C 1270 410, 1250 425, 1232 446" marker-end="url(#ah)"/>
+      <path class="arr t" d="M668 452 C 700 455, 725 462, 752 470" marker-end="url(#ah)"/>
+      <path class="arr s" d="M872 170 C 885 210, 900 260, 915 330" marker-end="url(#ah)"/>
+    </g>
+    <text class="tag s" x="806" y="158" style="font-size:24px">can even run under taller bars</text>
+
+    <!-- the same event on the stack -->
+    <g class="rough">
+      <rect class="wall" x="760" y="760" width="130" height="86" rx="8"/>
+      <rect class="pop"  x="900" y="760" width="130" height="86" rx="8" style="fill:#fff"/>
+      <rect class="wall" x="1180" y="760" width="130" height="86" rx="8"/>
+      <path class="arr" d="M1170 803 H 1040" marker-end="url(#ah)"/>
+    </g>
+    <g text-anchor="middle">
+      <text class="mono" x="825" y="796">i = 0</text><text class="mono" x="825" y="826">h = 3</text>
+      <text class="mono" x="965" y="796">i = 2</text><text class="mono" x="965" y="826">h = 5</text>
+      <text class="mono" x="1245" y="796">i = 3</text><text class="mono" x="1245" y="826">h = 2</text>
+      <text class="lbl" x="895" y="748">stack</text>
+      <text class="tag" x="825" y="876">left wall</text><text class="tag s" x="965" y="876">pops</text>
+      <text class="lbl" x="1105" y="790">pops</text>
+      <text class="tag" x="1245" y="748">h[i] = 2 arrives</text>
+    </g>
+  </svg>
+
+  <h2 class="at" style="left:3.75%;top:3.6%;width:62%">Stack Variation 4: one pop, both boundaries</h2>
+
+  <div class="at" style="left:3.75%;top:13%;width:36.5%">
+    <p>A monotonic stack can hand you both the boundaries ( previous smaller , next smaller or previous greater/ next greater) from a single pop, and that is exactly what Largest Rectangle in Histogram needs.</p>
+    <p>Keep an increasing stack of bar indices: push while bars rise. When a shorter bar <code>h[i]</code> arrives, it pops the taller bars stacked above it. Watch what one pop reveals about the popped bar <code>top</code>:</p>
+  </div>
+
+  <p class="at note" style="left:21%;top:38.5%;width:20.5%">the bar left exposed underneath is the nearest shorter bar to its left, so it is <code>top</code>'s <b>previous smaller</b> (left boundary).</p>
+  <p class="at note" style="left:81%;top:28.5%;width:17%">the current bar <code>i</code> is the first shorter bar to its right, so it is <code>top</code>'s <b>next smaller</b> (right boundary).</p>
+
+  <div class="at" style="left:3.75%;top:58%;width:37%">
+    <p>Both walls, from one event. So <code>top</code> is the tallest a rectangle can stand across the strip strictly between them:</p>
+  </div>
+<pre class="at" style="left:3.75%;top:68%;width:37%">width = right - left - 1 = i - left - 1
+area  = h[top] * width</pre>
+
+  <p class="at note sage" style="left:47.5%;top:89%;width:48%">The same event on the stack: <code>h[i] = 2</code> arrives, the top (<code>i = 2, h = 5</code>) pops, and the entry underneath (<code>i = 0, h = 3</code>) surfaces as the popped bar's left wall.</p>
+
+  <div class="at" style="left:3.75%;top:82%;width:37%;display:flex;gap:1cqw;align-items:flex-end">
+    <svg viewBox="0 0 40 70" style="width:2.8cqw;flex:none" aria-hidden="true"><g fill="none" stroke="var(--ink)" stroke-width="2.2" stroke-linecap="round"><circle cx="20" cy="12" r="9"/><path d="M20 21v24M20 29l-11 8M20 29l11 8M20 45l-8 20M20 45l8 20M16 10h.1M24 10h.1M16 16q4 2.5 8 0"/></g></svg>
+    <div class="bubble">Both walls, from one event.</div>
+  </div>
+</section>

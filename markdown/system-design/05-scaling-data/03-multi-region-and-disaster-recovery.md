@@ -1,253 +1,227 @@
 # Multi-Region and Disaster Recovery
 
-Everything you've built so far lives in `us-east-1`. The database has followers in three availability zones, the writes are durable, failover is automated and tested. By the standards of most production systems that's a good place to be.
+A database replicated across availability zones can survive a zone failure and still depend on one region. Regional loss needs a copy and serving capacity elsewhere. An accidental `DELETE FROM payments` needs retained history, because live replicas copy the deletion too.
 
-Then one morning `us-east-1` has a bad day. Not your database: the region's control plane. You can't launch instances, your load balancers won't reconfigure, and the console won't load. Your service is down and there is no button you can press, because every button is in the region that's broken.
+These failures need different recovery mechanisms. Choose the acceptable loss and interruption for each capability, then check that data, compute and operational dependencies can recover within those limits.
 
-Afterwards someone senior asks two questions that sound like one question and aren't:
+## 1. Recovery objectives
 
-1. If a whole region disappears for four hours, how much data do we lose and how long are we down?
-2. If an engineer runs `DELETE FROM payments` without the `WHERE` clause, what undoes it?
-
-The answers are completely different mechanisms, and a design that conflates them fails one of them. This note is about both.
-
-## 1. RPO and RTO, the two numbers everything hangs off
-
-Before any mechanism, you need the two numbers that decide which mechanisms are even worth discussing. They sound like consultant vocabulary and they're genuinely useful.
+Two business requirements constrain the recovery design.
 
 **RPO, recovery point objective: how much data you can afford to lose, measured in time.** An RPO of five seconds means that after a disaster, you accept that up to five seconds of the most recent writes are gone forever.
 
 **RTO, recovery time objective: how long you can afford to be down.** An RTO of fifteen minutes means you're expected to be serving traffic again within fifteen minutes of the disaster starting.
 
-The reason to write these down first is that they're business decisions wearing engineering clothes, and the honest answers vary enormously by data. For a payments ledger, RPO is probably zero and you'll spend real money to get it. For "last seen online" timestamps, losing an hour costs nothing. Teams that pick one RPO for the whole system always overpay for some data and underprotect the rest.
+Set objectives per capability and failure model. An acknowledged ledger entry may require zero loss, while activity timestamps can tolerate missing updates. Also distinguish recording a payment request from authorising or settling it: the latter may need current balances and external services.
 
-Say your business lands on RPO of five seconds and RTO of fifteen minutes. Hold those; every choice below either meets them or doesn't.
+For the running example, assume the business explicitly accepts up to five seconds of lost recent updates and fifteen minutes of interruption for the service being recovered. Those are illustrative requirements, not recommended defaults for a financial ledger. If acknowledged entries require zero loss, use the synchronous alternative in section 5 or a separately durable authoritative record.
 
 ## 2. Where failures actually stop
 
-"The region went down" is one specific failure, and it's far from the most likely. Failures come in a nested hierarchy, and each level needs a different answer and costs roughly ten times the one below.
+Identify the failure domain before choosing the copy placement. A mechanism that tolerates one host failure does not automatically tolerate a zone, region, account or operator error.
 
 ![Process, host, rack, availability zone and region, with the mechanism that covers each](assets/multi-region-and-disaster-recovery/01-failure-domains.svg)
 
 A **process** crashes, and a restart or another instance covers it. A **host** loses a disk, and a replica on another host covers it. A **rack** loses its top-of-rack switch, and spreading replicas across racks covers it.
 
-An **availability zone** is where this gets interesting. A zone is a physically separate building with its own power and cooling, a few kilometres from its neighbours, connected by dedicated fibre. That proximity matters enormously: the round trip between zones in one region is about a millisecond, which is cheap enough that you can replicate synchronously across zones without anyone noticing. So three replicas in three zones gives you zero data loss when a zone fails, and failover in seconds.
+An **availability zone** is an isolated location within a region and can contain one or more data centres. Zones have low-latency networking, which can make synchronous replication practical. To survive one zone loss without losing acknowledged writes, place durable copies across zones and enforce safe promotion rules; three machines alone do not establish that guarantee. [AWS regions and zones](https://docs.aws.amazon.com/global-infrastructure/latest/regions/aws-regions-availability-zones.html).
 
-A **region** is a different animal, because regions are hundreds or thousands of kilometres apart and the speed of light starts billing you. That's section 5.
+A **region** is a separate geographic area. Cross-region communication usually adds more delay, and a remote standby also needs application capacity and supporting services. Section 5 explains the placement/latency trade-off.
 
 Two more levels sit above region and get forgotten in design reviews. Your **account or provider** can fail: a misapplied IAM policy, a billing problem, a deleted bucket. And then there's **the data itself**: a bad migration, a corrupted page, a `DELETE` without a `WHERE`.
 
-Those last two are the ones replication cannot touch, for a reason worth sitting with. **Replication faithfully reproduces whatever the leader did.** It is a machine for copying actions, and a destructive action is an action. Your `DROP TABLE` reaches all three zones in milliseconds and the second region a second later. Every copy you own is now equally destroyed, and you did it faster than a single machine could have.
+Live replication normally reproduces logical changes. An accidental `DROP TABLE` can therefore reach every live copy. Independent backups, retained object versions or another recoverable history can preserve a state from before the error. Storage corruption is engine-specific: physical checksums and independent copies may detect or repair it rather than reproducing it exactly like a SQL command.
 
-Here's the calibration worth taking away: most real outages stop at the zone level, and multi-AZ handles them. Build that first, prove it works, and only then spend on a second region. A second region adds cost and complexity to every single component, not just the database.
+Start with the required fault model. Multi-zone placement may meet a service’s availability objective; regional recovery is an additional requirement with additional costs. A control-plane failure can prevent provisioning without stopping every existing data-plane request, so avoid making recovery depend on launching resources during that failure. [AWS disaster-recovery guidance](https://docs.aws.amazon.com/whitepapers/latest/disaster-recovery-workloads-on-aws/disaster-recovery-options-in-the-cloud.html).
 
-So before any of that, you need the one thing that protects you from yourself.
+Retained history is required independently of where your live replicas run.
 
 ## 3. Backups, and why they're a different tool
 
-Point-in-time recovery is the answer to question 2, and it works on a principle unlike everything else in this note: it keeps the *history*, not just the current state.
+**Point-in-time recovery**, or PITR, restores a chosen earlier state from a base backup and subsequent log records. It addresses the deletion case because it retains changes needed to reconstruct history instead of keeping only the latest state.
 
-You take a full backup periodically, say nightly. Between backups you continuously archive the write-ahead log, which is the ordered record of every change. To recover, you restore the last full backup and replay the log forward, stopping at a timestamp you choose, which is one second before the bad command.
+Take a valid base backup and retain the complete WAL sequence needed to recover from it. To undo a destructive transaction, restore into an isolated instance and stop at a verified point before that transaction. Validate the restored data, then decide how to recover legitimate updates made afterwards. The recovery point does not automatically identify which later operations are safe to replay. [PostgreSQL PITR procedure](https://www.postgresql.org/docs/18/continuous-archiving.html).
 
-```ini
-# on the primary: ship every log segment off to object storage as it fills
-archive_mode = on
-archive_command = 'aws s3 cp %p s3://pay-wal/us-east-1/%f'
-
-# on the machine you're restoring onto
-restore_command      = 'aws s3 cp s3://pay-wal/us-east-1/%f %p'
-recovery_target_time = '2026-10-29 14:21:59+00'
-```
-
-Now do the arithmetic, because it determines what this tool is for:
+For an illustrative restore budget, assume 20 TB must be copied at a sustained 1 GB/s, followed by 1.5 hours of log replay:
 
 ```text
-restore 20 TB from object storage at ~1 GB/s     ≈ 5.5 hours
-replay the log from the backup to the target       1 to 3 hours
-                                                 ─────────────
-total time to recover                              7 hours or more
+copy:    20,000 GB / 1 GB/s = 20,000 s ≈ 5.56 h
+replay:                                      1.50 h (assumption)
+total:                                       7.06 h
 ```
 
-Seven hours against an RTO of fifteen minutes. That gap isn't a failure of your backup strategy, it's the whole point: **backups give you excellent RPO and terrible RTO.** They're the only thing that undoes a logical error, and they're a poor answer to a region failure. You need both tools because you have both problems.
+This particular path misses the fifteen-minute target. Snapshot-backed restores, parallel copying and smaller datasets can behave differently, so measure your recovery method. A backup’s achievable recovery point depends on the latest safely archived log; a nightly backup alone may expose almost a day of changes. Recovery time depends on provisioning, restore, replay and validation.
 
 Three properties separate a backup that saves you from one that just consumes storage:
 
-**It lives where your production credentials can't reach it.** A different account, ideally a different provider, with object lock making it immutable for a retention period. Ransomware and a misapplied `DeleteBucket` policy both reach exactly as far as your credentials do. A snapshot sitting in the same account as the thing it's protecting is half a backup.
+**It has independent retention and access controls.** Keep a recovery copy in another account or security boundary, with appropriate immutability and protected encryption keys. The production credential that can delete live data should not also be able to erase all recovery history. A separate provider is an additional cost and operating choice, rather than a universal requirement.
 
-**Someone restores it on a schedule.** A backup nobody has restored is a hypothesis, not a backup. The failure mode here is specific and common: backups that have been silently writing zero bytes for months, discovered on the day you need them.
+**Someone restores it on a schedule.** Exercise the restore path and validate contents, log continuity and decryption. A successful upload job cannot prove the backup can start a usable database.
 
-**The number in your plan is the number your last restore actually took.** Not an estimate. Restore drills exist to replace guesses with measurements.
+**Its recovery estimate comes from a drill.** Record data size, restore throughput, replay volume and validation time. Re-test when those assumptions or the recovery tooling change.
 
-Backups cover the destructive-command problem. They don't get you back in fifteen minutes, so for that you need a copy that's already current.
+<details><summary>Your standby is one second behind, but every replica received an accidental table deletion. Which recovery objective does that one-second lag help with?</summary><p>It describes potential exposure during failover to the standby. It does not restore the pre-deletion state. Recover from retained history at a verified earlier point, then reconcile later legitimate changes; measure that restore path separately.</p></details>
+
+If measured backup recovery misses the regional interruption target, keep a usable remote copy and sufficient serving capacity ready.
 
 ## 4. A warm standby in a second region
 
-Run a second region that continuously receives your changes. The primary commits using a synchronous quorum of its own zones, which costs about a millisecond, and separately streams those same changes to the second region asynchronously.
+For this asynchronous design, the primary uses synchronous replicas across its own zones and streams changes to a remote region without waiting for remote acknowledgement.
 
 ![One region with a synchronous quorum across three zones, and a second region receiving the same stream asynchronously](assets/multi-region-and-disaster-recovery/02-zones-and-regions.svg)
 
-It has to be asynchronous. Waiting for a 70 ms round trip on every commit is not something your write path will survive, which section 5 shows properly.
+Asynchrony removes remote delay from commit latency, but allows the remote copy to miss acknowledged writes. It fits the example only while the exposure remains within the accepted loss target. Synchronous regional replication is a valid alternative when the stronger durability requirement justifies its latency.
 
-That asynchrony is where your RPO comes from, and it's a direct equation: **your RPO is the replication lag at the instant the region fails.** A healthy cross-region stream runs about a second behind, which meets a five-second target comfortably. The number to alert on is the worst lag, not the average, because disasters don't wait for a quiet period. Aurora Global Database is the managed version of exactly this shape, with typical cross-region lag under a second.
+RPO is the business objective, not the observed lag. The promoted copy’s missing durable history determines actual loss. Monitor durable receive progress as well as replay progress, and test behaviour when lag exceeds five seconds: alerting alone does not enforce a bound. You may need to block writes, stop acknowledging locally, or accept an explicit exception. A managed option such as Aurora Global Database still needs its documented failover and progress metrics checked. [Aurora Global Database](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-global-database.html).
 
-How much you run in that second region is a cost dial with three settings:
+Standby capacity changes both cost and the work needed during recovery:
 
-**Cold.** Nothing running. Your infrastructure is defined as code and you build the region during the disaster. Cheapest, and RTO is hours. Fine for internal tools, not for revenue.
+**Backup and restore.** Recreate the serving stack and restore the data after the incident. This has low standing compute cost but depends heavily on provisioning and restore time.
 
-**Warm.** The data copy is live and current, plus a small fleet, maybe 10% of production. You scale up during failover. RTO in minutes. **This is the right default for most systems**, because the expensive part is keeping data current and the compute is cheap to add when you need it.
+**Warm standby.** Run a reduced but functional serving stack with a current data copy. It can handle a defined reduced load immediately; scaling must complete before full traffic arrives. Choose the retained capacity from measured demand and recovery time.
 
-**Hot.** Full capacity running in both regions all the time. RTO is as fast as you can move traffic, and you're paying double. Justified when the RTO is minutes and you cannot risk a scale-up failing.
+**Hot standby.** Reserve sufficient capacity to serve the recovery load without a scale-up dependency. This costs more continuously, but reduces the work required during failover. It does not eliminate fencing, routing and validation time.
 
-One trap in the warm option worth naming: a region that has never run your full load may not be able to get the instances when you ask. Capacity isn't infinite, and a regional failure means every other customer with the same plan is asking for the same instance types at the same moment. Reserve capacity if your RTO depends on getting it.
+Warm capacity may be unavailable when you request it, especially if other customers are recovering simultaneously. Reserve capacity where supported or keep enough running to meet the minimum service objective. Include reservations and idle infrastructure in the cost comparison.
 
-A second trap is worse because it's silent. A standby that only *receives* data is not verified. Replication can stop and the metric that would have told you can stop reporting at the same time, so nothing fires. Run real read traffic through the standby continuously, even a small sample, and compare answers against the primary. A replica that quietly stopped applying three weeks ago looks identical from the outside to one that's current, right up until you promote it.
+Continuously test the standby. A canary can write a uniquely identified record through the primary and verify its arrival and visibility remotely. Alert separately on excessive delay and missing telemetry so a stopped metrics pipeline cannot look healthy. Sampled data comparisons can detect other drift, but do not prove that every row is correct.
 
-Now you have a current copy. Nothing about having it moves traffic to it.
+The copy is useful only if the recovery procedure can make it authoritative and serve traffic.
 
-## 5. Why not just replicate synchronously?
+## 5. Synchronous cross-region replication
 
-If asynchronous replication is what costs you data, why not make the cross-region copy synchronous and get RPO to zero?
+A zero-loss requirement changes the acknowledgement rule: a write must reach durable copies outside the region before the client receives success. The placement and promotion policy must preserve that write after the regional failure.
 
-Because of the speed of light, and it's worth doing the arithmetic once so you know it's physics and not a vendor limitation.
+Distance imposes a lower bound on communication time. For an illustrative 3,900 km fibre path at approximately 200,000 km/s, propagation alone takes 19.5 ms one way or 39 ms round trip. Real links also include routing and equipment delays; measure the chosen region pair rather than treating a latency example as a guarantee.
 
-`us-east-1` to `us-west-2` is about 3,900 km. Light in fibre travels at roughly 200,000 km/s, two thirds of its speed in vacuum. So the one-way minimum is 19.5 ms, and the round trip minimum is 39 ms. That's with a perfectly straight dedicated fibre and zero equipment in the path. Real measured round trips run 60 to 70 ms because fibre follows terrain and every hop costs something.
+For the figure, assume a 1 ms local commit, a 12 ms quorum path to a nearby region and a 70 ms path to a distant region. These are illustrative complete commit latencies for comparing concurrency; they are not measurements of the named regions.
 
-No protocol improves this. No vendor improves this.
+A protocol cannot remove propagation time from a response that must wait for remote participation. It can pipeline independent operations or batch work to improve throughput.
 
 ![What a commit waits for inside one region versus across two, and the in-flight transactions that result](assets/multi-region-and-disaster-recovery/04-sync-cost.svg)
 
-So a commit that took 1 ms now takes 70 ms. Your throughput doesn't just degrade, it changes shape: each transaction holds its connection 70 times longer, so sustaining the same write rate needs 70 times the concurrent transactions. At 60,000 writes a second you go from about 60 in-flight commits to 4,200, and you'll hit connection and lock limits long before the database itself is the problem.
+At 60,000 independent commits/s, Little’s law gives about 60 commits in flight at 1 ms, 720 at 12 ms and 4,200 at 70 ms. These counts do not prove a throughput limit. Batching, transaction dependencies, contention and the client model determine whether the system can sustain that concurrency.
 
-There is a way to get RPO zero across regions, and it's a genuinely clever one: **use three nearby regions and require a quorum of two.** A commit then waits for the *second-nearest* region rather than the farthest one. `us-east-1` to `us-east-2` is about 12 ms, so a quorum of two out of three costs 12 ms per commit and survives the loss of any single region. Twelve milliseconds is a real cost and a payable one. This is the shape behind Spanner's multi-region configurations, and it's why those configurations place their voting replicas in nearby regions rather than spreading them for maximum geographic separation.
+For a simple three-region design, place one voter in each region and require two votes. If the leader’s local vote plus a nearby region form the majority, it can commit without waiting for the farthest region. A region loss leaves two voters, but the resulting path may be slower. Verify every required failure case, and use a consensus protocol whose election rules preserve committed entries.
 
-So: asynchronous to one far region if seconds of RPO are acceptable, a quorum across three nearby regions if it isn't, and accept that spanning a continent synchronously is not a thing you do to a write path.
+Spanner also uses synchronously replicated Paxos groups, but its actual configurations have specific read/write voters, witnesses and placements. Do not replace those details with the simplified one-voter-per-region example. [Spanner replication](https://docs.cloud.google.com/spanner/docs/replication).
 
-With the copy in place, the hard part is the procedure for actually using it.
+Choose asynchronous replication when the accepted loss and write-availability policy permit it. Choose supported synchronous placement when zero loss is required, and include its measured latency and partition behaviour in the design.
+
+The same acknowledgement choice constrains which region may safely become the next writer.
 
 ## 6. Failing over
 
-Nothing here moves traffic automatically, and that's deliberate.
+The asynchronous standby in this example uses an operator-approved regional promotion. A system can automate failover safely if its authority, fencing and health-evaluation rules are sufficient; automation itself is not the failure.
 
 ![The ordered steps of a region failover against a fifteen minute target](assets/multi-region-and-disaster-recovery/03-failover-steps.svg)
 
-**A human declares the disaster.** This is the step people try to automate and shouldn't. A region failure is ambiguous for several minutes: health checks fail from one vantage point and succeed from another, because what's broken might be the path between your monitoring and the region rather than the region itself. Automatic promotion on that signal is precisely how a network partition becomes two live regions writing to the same accounts. One named role makes the call.
+**Declare recovery under a defined policy.** In this example, an incident commander compares independent signals and accepts the stated exposure before promotion. One failed health check cannot establish that the region is dead; some clients may still reach it. A tested automatic policy needs to handle the same ambiguity and ownership rules.
 
-**Fence the old region before promoting the new one.** Same principle as section 6 of [Replication](01-replication.md), harder at this distance, because `us-east-1` can be unreachable from your monitoring and perfectly reachable from a subset of customers. You need a global lease with a term that only increases, storage that rejects writes carrying an old term, and credentials that can be revoked. Order matters more than speed here: promote before you fence and every write in that gap needs manual reconciliation.
+**Fence the old region before promoting.** Prevent its writer from accepting further operations, including through existing connections. A supported control plane might use expiring ownership with enforced demotion, storage fencing or infrastructure isolation. Recording a new term alone does not revoke old writes; the side-effect path must enforce it. If the required fencing cannot be established, stop rather than create two authorities. [Replication](01-replication.md), section 6, explains this boundary.
 
-**Then promote, scale up the fleet, move traffic, and verify.** Verification means writing a real record and reading it back end to end, not checking that a health endpoint returns 200. Traffic moves last, after the region can actually serve it, and the DNS TTL needs to have been short *before* the incident, because lowering it now takes one TTL to propagate.
+**Promote, prepare capacity, verify, then move traffic.** Confirm the candidate’s durable history and accepted loss, promote it, and establish the required capacity. Perform a controlled write/read test before admitting customer traffic, then shift gradually and verify again under load. DNS caches and persistent client connections can delay movement; test their actual behaviour in advance.
 
-Twelve minutes of this is a realistic, drilled RTO. Thirty seconds is not.
+The figure allocates twelve minutes as an illustrative recovery budget against a fifteen-minute objective. It is not a measured RTO. A drill must include detection and decision time from the start of disruption, along with fencing, preparation and traffic recovery. Other designs can legitimately recover much faster or slower.
 
-Failing back afterwards is a separate procedure with the same care. The old region comes back with a diverged history, so it has to be rebuilt as a follower of the new primary before anything returns. Schedule it for a quiet window and treat it as a second planned failover, never a rollback.
+Failback is another controlled ownership transfer. Reconcile the former region’s history and establish it as a current follower before moving writes. Rebuild or rewind where the engine supports that procedure. Returning traffic before its accepted history is current can lose writes made after the original failover.
 
 ## 7. Serving writes from both regions
 
-Everything so far keeps one region authoritative. If your users are spread across continents, that means half of them pay a cross-ocean round trip on every write, and eventually someone asks whether both regions can take writes.
+One authoritative region can add remote latency for users elsewhere. If the product needs lower write latency near several user populations, assign independent records to different owners.
 
-They can, and the mechanism that keeps it sane is to give each record a **home region**.
+A **home region** is the region that owns writes for a record.
 
 ![Two users in Europe whose accounts are homed in different regions](assets/multi-region-and-disaster-recovery/05-home-region.svg)
 
-Every account has exactly one region that owns its writes. Account 42 is homed in `us-east-1`, so a write for account 42 goes there regardless of which region the user's request lands in first, paying 70 ms. Account 88 is homed in `eu-west-1` and pays nothing. Both regions run at full capacity, and because no account ever has two writers, no write ever conflicts. Most users write in the region nearest them, and the rest pay the 70 ms that account 42 pays.
+Every account has one region that owns its writes. A European request for account 42, homed in `us-east-1`, is forwarded there; account 88, homed in `eu-west-1`, stays local. The figure assumes 70 ms versus 2 ms request latency to illustrate the routing cost. Enforced single ownership prevents independent regional updates to the same account; ordinary concurrent transactions at that owner still need concurrency control.
 
 Four things decide whether it holds up:
 
 - The home region assignment lives in one place both regions agree on, and changing an account's home is a small failover with its own fencing.
 - A write arriving in the wrong region is forwarded or rejected, never applied locally. One accepted local write recreates the exact conflict the design exists to prevent.
 - Anything globally unique keeps one owner: usernames, invoice numbers, sequences. Or use identifiers that need no coordination, like a UUID.
-- Reads from the non-home region are stale by the replication lag. Decide explicitly which reads tolerate that and route the rest home.
+- Reads from a non-home copy can be stale. Use its observed progress and a fresh snapshot to decide which reads can use it; route current-state operations home.
 
-The alternative is true multi-master, where every region accepts every write and conflicts get resolved after the fact. DynamoDB global tables do this with last-writer-wins, which silently discards the loser. That's correct for a "last seen" timestamp and catastrophic for a balance.
+Alternatively, a product can accept writes in several regions and coordinate or reconcile them. DynamoDB global tables provide multi-Region eventual consistency (MREC), which asynchronously replicates and resolves concurrent item changes using last writer wins, and multi-Region strong consistency (MRSC), which synchronously replicates before success. Those modes have different restrictions and failure behaviour; check the chosen mode rather than assuming all global tables reconcile asynchronously. [DynamoDB consistency modes](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/V2globaltables_HowItWorks.html).
 
 > [!CAUTION]
-> A read-modify-write in two regions produces a lost update no matter how good the replication is. Both regions read a balance of 100000, each subtracts its own payment, each writes its result, and one payment vanishes. Use append-only rows per transaction, or a conditional write on a version number, as [Concurrency Control](../06-consistency/02-concurrency-control.md) describes.
+> In an asynchronously reconciled multi-writer design, both regions can read the same balance and independently accept incompatible deductions. A version condition evaluated against each region’s local copy does not establish global exclusivity. Append-only entries preserve events but still need a rule for authorising total spend. Use an enforced owner or a suitable globally coordinated operation for that invariant. [DynamoDB concurrency guidance](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/BestPractices_ImplementingVersionControl.html).
 
 ## 8. Everything that isn't the database
 
-The database gets all the attention in design reviews and it is reliably not the thing that breaks your failover. Walk this list, because the first real drill always finds two or three of them:
+The application can fail recovery even when the database is ready. Include each required dependency in the recovery path and its own loss/availability objective:
 
-- **Object storage.** Cross-region replication is asynchronous and requires versioning. S3's Replication Time Control targets 15 minutes for 99.99% of objects, so your files have a much worse RPO than your database.
-- **Caches.** Nothing replicates, and that's usually fine. What isn't fine is the cold start, covered below.
-- **Queues and streams.** Topics can be mirrored, but offsets don't match between clusters, so consumers need a story for where to resume.
-- **Schedulers and cron.** Exactly one region may be active, or every scheduled job runs twice. Duplicate settlement runs are a genuinely bad day.
-- **Secrets and encryption keys.** A KMS key is regional. If your standby can't decrypt the database because the key only exists in the dead region, nothing else matters.
-- **Container images.** No registry replica means the fleet you're scaling up can't pull and won't start.
-- **DNS and certificates.** Short TTLs set in advance, certificates valid for both endpoints.
+- **Object storage.** Check what is replicated, including versions and deletions. S3 RTC covers 99.9% of newly uploaded objects within 15 minutes; it is not a five-second guarantee for every object. If a database record refers to a receipt or attachment, define how reads behave when that object is not yet present. [S3 Replication Time Control](https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication-time-control.html).
+- **Caches.** Rebuild disposable cache entries from authoritative data. A non-replicated session or deduplication record is not disposable unless losing it is part of the application contract.
+- **Queues and streams.** Establish the durability of acknowledged requests and the recovery position of consumers. Mirrored clusters may use different offsets; deduplicate by stable operation IDs and reconcile gaps rather than assuming offsets are interchangeable.
+- **Schedulers and cron.** Enforce ownership for jobs that must run once, and make their external effects idempotent. A disabled standby scheduler alone does not fence an isolated primary scheduler.
+- **Secrets and encryption keys.** Verify that the standby can decrypt its copy without a failed-region dependency. AWS KMS offers both regional and related multi-Region keys; multi-Region key policies and grants still require management in each region. [AWS KMS multi-Region keys](https://docs.aws.amazon.com/kms/latest/developerguide/multi-region-keys-overview.html).
+- **Container images.** Ensure recovery can pull the required versions from a reachable registry or retained image cache.
+- **DNS and certificates.** Prepare valid endpoints and certificates, and test DNS, connection-pool and client retry behaviour before an incident.
 - **Your identity provider.** If nobody can log in to run the failover, you don't have a failover.
 - **The runbook itself.** A document in a wiki hosted in the failed region, behind an SSO provider in the failed region, is part of the outage.
 
-The cold cache deserves its own paragraph because it's what turns a technically successful failover into a continuing outage. Your database is sized assuming a cache absorbs 95% of reads. Move traffic to a region with an empty cache and 100% of reads hit a database provisioned for 5% of them. It falls over immediately, which looks like the failover failing. Admit traffic in stages, warm the hottest keys before you cut over, or accept that the first few minutes need the database sized for uncached load.
+Suppose the cache normally absorbs 95% of reads. An empty cache sends up to 100% to the database, twenty times the previous 5% request fraction, assuming equal read costs. Warm selected keys, coalesce misses and admit traffic gradually. The database must survive the chosen ramp, not merely a health-check request.
 
 ## 9. Running degraded instead of down
 
-A region failover is an all-or-nothing move, and most incidents aren't all-or-nothing. If your service can only run fully or not at all, every partial failure becomes a total one.
+Recovery can restore some capabilities before others. Define a degraded service state instead of assuming every operation can resume together.
 
 So decide in advance, per capability, what the degraded behaviour is. For a payments service:
 
-- **Reading a balance**: serve it from the standby and label it as of a timestamp. A stale balance is more useful than an error page.
-- **Taking a payment**: accept it into a durable queue and show the user "pending". The money movement can wait; the promise must not be lost. This works only if every consumer is idempotent, which [Idempotency Tokens](../06-consistency/04-idempotency-tokens.md) covers.
+- **Reading a balance**: serve an explicitly dated, non-authoritative snapshot if the product permits it. Prevent that response from authorising spending.
+- **Recording a payment request**: acknowledge “pending” only after a stable request ID and the obligation to process it reach storage that meets the required failure model. If the surviving queue cannot provide that durability, reject the request. Idempotency prevents duplicate effects during replay but cannot restore a lost request.
 - **Issuing a refund**: reject it with a clear message. A refund computed against a stale balance is a real loss, and "try again in an hour" is an acceptable answer.
 - **The nightly settlement batch**: pause it. A late batch is recoverable; a batch that ran twice is a reconciliation project.
 
-The pattern is to separate operations that merely need to *eventually* happen from operations that need current state to be correct. The first group can be queued; the second must fail cleanly. Each mode needs a switch an operator can actually throw, tested, defaulting to the safe side.
+A queued operation needs durable intent, a consumer that can retry safely and a defined final outcome. An operation requiring unavailable current state must wait or fail explicitly. Put each degraded mode behind an exercised control and make its user-visible promise precise.
 
 ## 10. Proving any of this works
 
-Everything above is a hypothesis until you run it.
+Measure recovery with controlled exercises that preserve the chosen safety constraints.
 
-Schedule a real failover to the second region, during business hours, with the team present and customers served. Annually is the minimum. Quarterly keeps the knowledge alive as people change teams. Measure the actual RTO and RPO and replace the numbers in your plan with the measured ones.
+Schedule failover exercises at a frequency appropriate to the service’s risk and rate of change. Establish scope, abort conditions and monitoring before starting. Measure the recovered data point and time to restore each required capability; a basic health endpoint does not establish either.
 
-Restore a backup to a fresh instance on a schedule and compare row counts and checksums against production. Rotate who runs the drill so the procedure survives its author leaving. Write down what went wrong and fix it before the next one.
+Restore backups into isolated instances and validate them against a known checkpoint or test dataset. Comparing an old restore directly to a changing production table produces expected differences. Rotate operators and update the procedure after each exercise.
 
-The first drill always finds the same class of problem. A secret that only exists in one region. A scheduler that ran twice. An identity provider nobody could reach. A capacity request that got denied. A certificate that didn't cover the second endpoint. None of these show up in a design review, and all of them show up in the first fifteen minutes of a real drill.
+Test missing secrets, cold caches, scheduler ownership and denied scale-up requests deliberately. Record detection time, decision time, actual missing history, throughput after cutover and the ability to fail back. These observations determine whether the next plan is credible.
 
-That's the actual deliverable of this note: not an architecture, but a number you've measured and can defend.
+<details><summary>The business requires zero loss of acknowledged ledger entries, but the only remote copy is two seconds behind. Is it enough to alert when lag passes five seconds?</summary><p>No. The design already allows acknowledged entries to exist only in the region that may fail. Alerting observes the exposure; it does not close it. Change the acknowledgement rule to require suitable remote durability, retain an independent authoritative record that meets the requirement, or obtain an explicit change to the business objective.</p></details>
 
 ## 11. In an interview
 
-This comes up whenever the prompt involves money, regulation, or a global user base, and whenever someone asks what happens if a region goes down.
+Ask which failure must be tolerated, what an acknowledgement promises, and which capabilities must recover first. A five-second loss target for disposable updates and a zero-loss ledger requirement imply different acknowledgement rules.
 
-Lead with the two numbers, because every mechanism follows from them:
+For the running asynchronous example, justify a reduced standby only if its current capacity plus a tested ramp can restore the required service within fifteen minutes. The platform team owns fencing and promotion, application owners verify retries and degraded modes, and the incident commander owns the manual declaration in this runbook. Define who can halt the cutover when history or capacity checks fail.
 
-> "I'd target RPO of five seconds and RTO of fifteen minutes for the ledger. That rules out backup-only recovery, which is hours, and it doesn't require synchronous cross-region replication, which would put 70 ms on every commit. So: multi-AZ synchronous within the region, asynchronous replication to a warm standby in a second region, and a drilled failover procedure."
+| Question | A good answer | What a staff answer adds |
+|---|---|---|
+| What are RPO and RTO? | Accepted loss and accepted interruption. | Separate business targets from measured exposure and per-capability recovery results. |
+| What if a region is unreachable? | Promote a suitable copy after fencing the old owner. | Distinguish network isolation from region loss and identify the actual fencing enforcement point. |
+| Can both regions accept writes? | Use home ownership or a supported coordinated/reconciled mode. | State the invariant, conditional-write scope and behaviour when regions cannot communicate. |
+| Why keep backups? | Live copies reproduce destructive changes. | Protect retained history and keys, test restoration and reconcile legitimate later writes. |
 
-Things worth volunteering, because most candidates miss them:
-
-- Separate the two problems explicitly. Replication handles a dead region; only backups handle a dropped table. Say this before you're asked.
-- Say the failover declaration is human and explain why ambiguity makes automation dangerous.
-- Mention fencing before promotion.
-- Name something that isn't the database. The cold cache or the regional KMS key both show you've actually done this.
-- Quote the RTO from a drill, not from a plan.
-
-The common mistake is proposing active-active multi-region early because it sounds impressive. It multiplies cost across every component and introduces conflict resolution you then have to defend. Multi-AZ plus a warm standby covers the overwhelming majority of real outages, and knowing that is the senior signal.
+Compare warm and hot capacity using standing compute, data replication, cross-region transfer and drill/operations costs. The cheaper option is acceptable only if it meets the capacity and recovery objective under the planned failure. Do not add a second region solely to improve an architecture diagram; add it when the fault model or locality requirement justifies the cost.
 
 ## 12. Quick Reference
 
 ```text
-RPO   how much data you can lose, in time   → set by replication lag
-RTO   how long you can be down              → set by your drilled procedure
-
-failure domains   process · host · rack · zone (~1 ms) · region (12-70 ms)
-                  · account/provider · the data itself
-                  replication copies DROP TABLE faithfully; only backups undo it
-
-backups    excellent RPO, terrible RTO (20 TB ≈ 7 h)
-           another account · immutable · restored on a schedule
-standby    cold (hours) · warm (minutes, the default) · hot (double cost)
-           RPO = worst cross-region lag, ~1 s healthy
-
-distance   3,900 km ÷ 200,000 km/s = 39 ms floor, 60-70 ms real
-           sync across a continent = 70 ms on every commit
-           quorum of 2 of 3 nearby regions ≈ 12 ms, RPO zero
-
-failover   human declares → fence → promote → scale → reroute → verify
-active     one home region per record, forward wrong-region writes,
-           one owner for anything globally unique
-
-forgotten  object storage · cache (cold start!) · queues · schedulers ·
-           KMS keys · registry · DNS TTL · identity provider · the runbook
-
-degraded   read stale and label it · queue the write · reject the refund · pause the batch
+RPO               business objective for accepted data loss
+RTO               business objective for service interruption
+actual exposure   acknowledged history missing from the recovery copy
+failure domains   process → host/rack → zone → region; account and logical error also matter
+history           backups/retained versions + tested restore; independent of live replication
+standby           retained capacity determines immediate service and scale-up dependence
+async             avoids remote commit wait; lag can violate the accepted loss objective
+sync              remote durable participation; placement controls latency and failure tolerance
+concurrency       rate × latency = average in flight; not a throughput benchmark
+failover          detect/declare → fence → promote → prepare → verify → reroute → verify
+home ownership    route writes to one owner; fence ownership transfers
+multi-writer      local version checks do not enforce an asynchronous global invariant
+dependencies      objects · queues · schedulers · keys · registry · routing · access
+pending request   durable intent + stable ID + retry-safe processing + final outcome
+drills            measure each capability; include detection, decision, validation and failback
 ```
 
 ## 13. Related Notes
@@ -256,5 +230,5 @@ degraded   read stale and label it · queue the write · reject the refund · pa
 - [Partitioning and Sharding](02-partitioning-and-sharding.md): the shards that each need their own copy in the second region.
 - [Consensus, Leases, and Fencing](../06-consistency/05-consensus-leases-and-fencing.md): the lease that decides which region may write.
 - [Idempotency Tokens](../06-consistency/04-idempotency-tokens.md): what makes the queued writes in section 9 safe to replay.
-- [Concurrency Control](../06-consistency/02-concurrency-control.md): the conditional write that prevents the lost update in section 7.
+- [Concurrency Control](../06-consistency/02-concurrency-control.md): transaction and conditional-update rules at an authoritative writer; section 7 explains their regional scope.
 - [Caching and Read Scaling](../07-read-path/01-caching-and-read-scaling.md): the cache that starts cold after a failover.

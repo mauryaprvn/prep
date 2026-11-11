@@ -1,25 +1,14 @@
 # Idempotency Tokens
 
-The phone buzzes at 2:14 AM. On-call for the payments service. The message is short: "customer charged twice, finance escalating." You roll over, open the laptop, and start pulling logs while still half asleep.
-
-The story rebuilds itself one timestamp at a time. A customer tapped *Pay* on the mobile app at 01:47:03. The request hit the API gateway, the gateway forwarded it to the payments service, the payments service called the card network, the card network said *approved*, and a row landed in the `charges` table. So far, so boring. This is the path you've watched run a billion times.
-
-Then the customer's phone hopped between two cell towers. The TCP connection died somewhere between the gateway sending the `200 OK` and the phone receiving it. From the phone's point of view, the request just… stopped. No success. No error. A spinner, then a timeout.
-
-The mobile app did what any reasonable mobile app does. It retried. At 01:47:19, the same `POST /charges` went out again, same card, same amount, same order ID in the body. The gateway didn't know it had already seen this one. The payments service didn't know either. The card network certainly didn't, to them this was just another authorization request with a different transaction ID, and they happily approved it again. Two rows in `charges`. Two real dollars off the customer's card. One very awake on-call engineer.
+A customer submits a payment. The server commits it, but the response is lost. The client retries, and a server that cannot recognize the operation performs it again.
 
 ![A lost response leads the client to retry, and the retry charges the card a second time](assets/idempotency-tokens/01-retry-duplicates.svg)
 
-You stare at the two rows. The code did exactly what it was written to do. Every service behaved correctly in isolation. No bug threw an exception, no database constraint was violated, no alert fired until finance noticed. And yet the system, taken as a whole, did the wrong thing.
-
-This is the moment the idea of an *idempotency token* stops being a line item in an API design doc and starts feeling like something you wish you'd built six months ago. Somewhere in that retry, the second request should have arrived carrying a little piece of paper that said *"I am the same intent as the one you saw at 01:47:03."* And the server, on seeing that paper, should have refused to charge the card a second time and instead handed back the result of the first attempt, as if the retry had simply caught up to a job that was already done.
-
-That's the whole idea, in one sentence. Everything from here is just *how to actually build the little piece of paper, and what the server has to remember to honor it.*
-
+An **idempotency token** identifies one intended operation across retries. Store that identity with the result so a repeated request can return the earlier outcome. First handle an effect entirely inside your database; [external effects](06-idempotency-for-external-effects.md) require a separate recovery protocol.
 
 ## 1. The network cannot tell you what happened
 
-Before we touch any code, it's worth sitting with *why* the 2 AM incident wasn't a bug you can fix by being more careful. It's a property of the medium. Once you see it that way, the design moves later become obvious, they're the only moves available.
+A missing response does not establish whether the server performed the operation. That uncertainty determines how the client must retry.
 
 Picture the request again, but in slow motion. The client sends bytes. Those bytes travel through some number of routers, switches, NATs, load balancers, and TLS terminators, eventually landing at a server process. The server does some work: it inserts a row, charges a card, debits a balance. Then the server sends bytes *back*. Those bytes travel through the same hostile gauntlet in reverse. The client either receives them, or it doesn't.
 
@@ -134,8 +123,9 @@ type NaiveIdempotentCharger struct {
 }
 
 func (h *NaiveIdempotentCharger) Charge(w http.ResponseWriter, r *http.Request) {
-    key := r.Header.Get("Idempotency-Key")
-    if key == "" {
+    rawKey := r.Header.Get("Idempotency-Key")
+    key := scopedKey(authenticatedPrincipal(r), "POST /charges", rawKey)
+    if rawKey == "" {
         http.Error(w, "missing Idempotency-Key", http.StatusBadRequest)
         return
     }
@@ -328,7 +318,7 @@ Start with the table. Look at it carefully. Every column earns its place.
 ```sql
 CREATE TABLE idempotency_keys (
     key             TEXT        PRIMARY KEY,
-    request_hash    BYTEA       NOT NULL,         -- SHA-256 of the canonical request
+    request_hash    BYTEA       NOT NULL,         -- SHA-256 of the request bytes in this example
     status          TEXT        NOT NULL,         -- 'pending' | 'completed'
     response_status INT         NULL,             -- HTTP status of the cached response
     response_body   BYTEA       NULL,             -- cached response body
@@ -342,7 +332,7 @@ CREATE INDEX idempotency_keys_created_at_idx
 
 `key` is the primary key. The `Idempotency-Key` header value, scoped per principal and route as we discussed (`tenant:route:key` if you want one global table, or one table per service if your routing is simpler). The `PRIMARY KEY` constraint is the *only* lock we need; it's what makes the claim atomic.
 
-`request_hash` is the SHA-256 of the canonical request body. We store it so we can detect a client misusing the key, same key, *different* body, and reject the call instead of silently replaying the wrong response. Section 7 gives this case its full treatment, but the column belongs on the table from day one.
+`request_hash` is the SHA-256 of the request body bytes in this example. We store it so we can detect a client misusing the key, same key, *different* body, and reject the call instead of silently replaying the wrong response. Section 7 gives this case its full treatment, but the column belongs on the table from day one.
 
 `status` is the two-state machine: `pending` while the work is in flight, `completed` when the response is final. In option A, status is *always* `completed` by the time anyone outside the transaction can see the row, but we still store it, because (a) it costs nothing and (b) it's the same schema we'll need the moment we have to handle external side effects in the next section.
 
@@ -373,8 +363,9 @@ type Server struct {
 func (s *Server) Charge(w http.ResponseWriter, r *http.Request) {
     ctx := r.Context()
 
-    key := r.Header.Get("Idempotency-Key")
-    if key == "" {
+    rawKey := r.Header.Get("Idempotency-Key")
+    key := scopedKey(authenticatedPrincipal(r), "POST /charges", rawKey)
+    if rawKey == "" {
         httpError(w, http.StatusBadRequest, "missing Idempotency-Key header")
         return
     }
@@ -384,7 +375,7 @@ func (s *Server) Charge(w http.ResponseWriter, r *http.Request) {
         httpError(w, http.StatusBadRequest, "cannot read body")
         return
     }
-    reqHash := sha256.Sum256(bodyBytes)
+    reqHash := sha256.Sum256(bodyBytes) // exact-byte fingerprint; canonicalization is an alternative
 
     var req ChargeRequest
     if err := json.Unmarshal(bodyBytes, &req); err != nil {
@@ -444,6 +435,7 @@ func (s *Server) Charge(w http.ResponseWriter, r *http.Request) {
         }
 
         tx.Rollback()
+        w.Header().Set("Content-Type", "application/json")
         w.Header().Set("Idempotent-Replayed", "true")
         w.WriteHeader(int(respStatus.Int64))
         w.Write(respBody)
@@ -507,7 +499,7 @@ The `rows == 0` branch is how we distinguish "I was first" from "someone else be
 This is the move that closes both gaps from section 3. The `charges` insert happens in the *same transaction* as the token claim and the response cache. There is no commit between them. So three outcomes, and only three:
 
 1. We get to `tx.Commit()` and it succeeds. The token row, the charge row, and the cached response are all visible to other transactions *at the same instant*. A retry that arrives one microsecond later sees a `completed` token and replays the response.
-2. We get to `tx.Commit()` and it fails (network blip to the database, deadlock, anything). Postgres rolls back. *Nothing* is visible. The client sees a 500, retries, and the retry, which sees no existing token row, does the whole thing again from scratch. Correct.
+2. `tx.Commit()` returns an error. A confirmed database abort leaves neither row visible. A connection failure during commit can leave the outcome unknown to the application: both rows may already have committed. Retry with the same scoped key. If the commit happened, replay the stored result; if it aborted, claim the key and execute. Never infer rollback from a transport error alone.
 3. The process crashes mid-handler. Postgres notices the connection died, rolls back the transaction. Same as case 2. Correct.
 
 There is no fourth outcome where the charge committed but the token row didn't, or vice versa. Atomicity means that case literally cannot happen.
@@ -516,7 +508,7 @@ There is no fourth outcome where the charge committed but the token row didn't, 
 
 Look at the duplicate branch: after reading the existing row, we call `tx.Rollback()` before writing the response. Why? Because we opened a transaction we no longer need. We didn't modify anything (the `INSERT ... ON CONFLICT DO NOTHING` matched a conflict and was a no-op), but holding a transaction open while we write to the HTTP socket pins a database connection from the pool for as long as the client takes to drain bytes. On a slow client that's milliseconds; on a malicious one it's forever. Rolling back releases the connection immediately and we serve the bytes with no database resources held.
 
-A reasonable variant is to do the read *outside* the transaction once we know it's a duplicate, start with a `SELECT`, only `BEGIN` if it's missing. That avoids the speculative `BEGIN` for the duplicate-heavy case (the third, fourth, fifth retry). The version above starts with `BEGIN` because it makes the happy path a single round trip, and in option A duplicates are usually the minority. Pick your poison; both are correct.
+A reasonable variant is to do the read *outside* the transaction once we know it's a duplicate, start with a `SELECT`, only `BEGIN` if it's missing. That avoids the speculative `BEGIN` for the duplicate-heavy case (the third, fourth, fifth retry). The version above starts with `BEGIN` because it keeps the claim, business write, and response cache in one transaction; the shown statements still require multiple database exchanges, and in option A duplicates are usually the minority. Pick your poison; both are correct.
 
 ### The fingerprint check earns its column
 
@@ -538,9 +530,9 @@ A small touch worth mentioning: setting `Idempotent-Replayed: true` on replays. 
 
 ### Where this handler stops working
 
-We have, finally, a correct implementation under the assumption that the side effect is a single Postgres write. Two-way handshake, no race, atomic commit. The contract from section 1 is honored.
+The protocol makes the local business write and deduplication record atomic. The code illustrates the database sequence; authentication, scoped-key encoding, request validation, and helper definitions must be supplied by the application. `scopedKey` must encode the principal, route, and client key without ambiguity.
 
-But we ducked one thing, and the next section has to pay it back. The real charge in our 2 AM story wasn't a row insert. It was a network call to the card network. That call cannot be inside a Postgres transaction. So what happens when we've successfully called the card network and *then* the database commit fails? The customer has been charged. The token row was rolled back. The next retry will charge them again. The naive trick of "wrap it all in a transaction" was a cheat. It worked because we let the side effect *be* the database write. The moment the side effect is external, the asymmetry resurfaces, and we need a new design move.
+But we ducked one thing, and the next section has to pay it back. The external authorization in the opening example wasn't a row insert. It was a network call to the card network. That call cannot be inside a Postgres transaction. So what happens when we've successfully called the card network and *then* the database commit fails? The customer has been charged. The token row was rolled back. The next retry will charge them again. The naive trick of "wrap it all in a transaction" was a cheat. It worked because we let the side effect *be* the database write. The moment the side effect is external, the asymmetry resurfaces, and we need a new design move.
 
 That's the next section.
 
@@ -558,7 +550,7 @@ The rest of this note is the hardening the single-transaction case still needs: 
 Back in section 5 we slid an extra column onto the schema:
 
 ```sql
-request_hash BYTEA NOT NULL,  -- SHA-256 of the canonical request
+request_hash BYTEA NOT NULL,  -- SHA-256 of the request bytes in this example
 ```
 
 And every duplicate-handling path we've written since has checked it:
@@ -869,7 +861,7 @@ if rows, _ := res.RowsAffected(); rows == 0 {
 }
 ```
 
-The whole token system collapses into "the resource has a unique primary key, and we use `INSERT ... ON CONFLICT` on it." No `idempotency_keys` table, no janitor, no TTL. The dedupe lives as long as the resource does, which is forever. This is what AWS does with `ClientRequestToken` for many APIs, what S3 does with object keys, what GitHub does with branch creation. It is, structurally, the most elegant idempotency mechanism in the world.
+The whole token system collapses into "the resource has a unique primary key, and we use `INSERT ... ON CONFLICT` on it." No `idempotency_keys` table, no janitor, no TTL. The deduplication identity lasts as long as the resource or a retained tombstone. Deleting and recreating the identifier can re-enable the operation. A repeated PUT can be idempotent for stored resource state while still creating different responses or auxiliary effects; verify the API contract.
 
 When it's better than the header approach: any time the operation creates a single resource and the client can reasonably name it. Cleaner contract, less infrastructure, no expiry.
 
@@ -1038,6 +1030,10 @@ Mistakes that cost points: checking for the key before inserting it; putting the
 
 The problems that use this note: any design with payments, order placement, or an external provider call, plus the compensations in [Distributed Transactions](03-distributed-transactions.md), which need this machinery to be safely retryable.
 
+### Apply the mechanism
+
+A local commit returns a connection error and the client retries from another region. Name the authoritative deduplication store, preserve the scoped key, and explain both possible commit outcomes. Then describe how you would introduce this contract into an API with existing clients. Explain your choice aloud with a drawing in 90 seconds, including the invariant, source of truth, and failure behavior.
+
 ## 13. Quick Reference
 
 ```text
@@ -1068,7 +1064,7 @@ External side effects: a separate protocol, see the external-effects note
   claim/COMMIT -> call -> record/COMMIT, with a reaper that asks the provider
 
 The fingerprint:
-  store SHA-256 of the canonical request body next to the key
+  store SHA-256 of the request bytes in this example body next to the key
   same key + same body  -> replay the stored response (add Idempotent-Replayed)
   same key + diff body  -> 422, do NOT replay; the client has a bug
   canonicalize carefully: key order, number format, absent vs null, unicode form
@@ -1094,3 +1090,5 @@ Four shapes of the same idea:
 - [Consensus, Leases, and Fencing](05-consensus-leases-and-fencing.md): fencing tokens, the same idea applied to who may write rather than to whether a write repeats.
 - [REST API Design](../03-data-modeling/12-rest-api-design.md): where the header sits in the contract, and the HTTP semantics behind the PUT and ETag shapes.
 - [Messaging and Streams](../08-async/01-messaging-and-streams.md): at-least-once delivery and consumer-side deduplication.
+
+Implementation sources: [PostgreSQL INSERT and unique conflicts](https://www.postgresql.org/docs/18/sql-insert.html), [PostgreSQL transaction resolution unknown](https://www.postgresql.org/docs/18/errcodes-appendix.html), and [Stripe retry and idempotency contracts](https://docs.stripe.com/error-low-level). Stripe API versions differ; verify the retention contract for the API you use.

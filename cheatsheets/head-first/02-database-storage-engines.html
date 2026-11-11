@@ -1,0 +1,1424 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- generated-by: scripts/build-head-first.py from cheatsheets/head-first/src/02-database-storage-engines.html; edit the source, not this file -->
+<!-- reference note: markdown/system-design/04-storage/02-database-storage-engines.md -->
+<title>Database Storage Engines</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Permanent+Marker&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* Head First chapter kit. Shared by every chapter; scripts/build-head-first.py inlines it. */
+:root{
+  --paper:#fbf8f1; --desk:#e9e4d8; --ink:#1d1d1f; --soft:#5a5650; --faint:#a39e94; --rule:#e7e1d3;
+  --blue:#2350b8; --red:#c62828; --green:#2e7d32; --hl:#ffec6e; --sticky:#fff3a3; --sticky2:#dff0ff; --sticky3:#e3f4df;
+  --hand:'Caveat','Bradley Hand','Chalkboard SE','Comic Sans MS',cursive;
+  --marker:'Permanent Marker','Chalkboard SE','Marker Felt','Comic Sans MS',cursive;
+  --serif:'Source Serif 4',Georgia,'Times New Roman',serif;
+  --mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --sk:255px 15px 225px 15px/15px 225px 15px 255px;
+  --sk2:15px 255px 15px 225px/225px 15px 255px 15px;
+}
+*{box-sizing:border-box}
+html{background:var(--desk)}
+body{margin:0;color:var(--ink);font:18px/1.6 var(--serif);background:var(--desk);-webkit-font-smoothing:antialiased}
+a{color:var(--blue)}
+code,pre,.hf-code,.pk{font-variant-ligatures:none;font-feature-settings:"liga" 0,"calt" 0;tab-size:4}
+
+/* ── pages ─────────────────────────────────────────── */
+/* A page is three background layers: a margin line, a pattern, and a paper colour.
+   Each paper style below only changes these four variables. */
+.page{--mx:66px;--mline:#efb4b4;--pcolor:var(--paper);
+  --pattern:repeating-linear-gradient(0deg,transparent 0 31px,var(--rule) 31px 32px);
+  position:relative;max-width:1040px;margin:36px auto;padding:56px 64px 64px 92px;
+  background:linear-gradient(90deg,transparent var(--mx),var(--mline) var(--mx),var(--mline) calc(var(--mx) + 2px),transparent calc(var(--mx) + 2px)),var(--pattern),var(--pcolor);
+  box-shadow:0 1px 0 #d8d1c1,0 18px 40px -18px rgba(60,45,20,.35)}
+
+/* ── paper styles: <body data-paper="…">, or <!-- paper: … --> in the chapter source ── */
+/* lined (default): ruled notebook with a red margin */
+[data-paper=grid] .page{--mline:transparent;--pcolor:#fbfcfa;--pattern:
+  linear-gradient(rgba(60,120,170,.30) 1px,transparent 1px) 0 0/120px 120px,
+  linear-gradient(90deg,rgba(60,120,170,.30) 1px,transparent 1px) 0 0/120px 120px,
+  linear-gradient(rgba(60,120,170,.14) 1px,transparent 1px) 0 0/24px 24px,
+  linear-gradient(90deg,rgba(60,120,170,.14) 1px,transparent 1px) 0 0/24px 24px}
+[data-paper=dots] .page{--mline:transparent;--pcolor:#fdfcf8;--pattern:radial-gradient(circle,#c4bdae 1.3px,transparent 1.8px) 0 0/22px 22px}
+[data-paper=legal] .page{--mline:#e07a7a;--pcolor:#fcf4c0;--pattern:repeating-linear-gradient(0deg,transparent 0 31px,#a8c4e2 31px 32px)}
+[data-paper=kraft] .page{--mline:transparent;--pcolor:#dcc8a4;--pattern:
+  repeating-linear-gradient(37deg,rgba(255,255,255,.05) 0 2px,transparent 2px 6px),
+  repeating-linear-gradient(-53deg,rgba(90,60,20,.05) 0 1px,transparent 1px 5px)}
+[data-paper=kraft] .page::after{color:#7a6646}
+[data-paper=plain] .page{--mline:transparent;--pcolor:#fffdf9;--pattern:linear-gradient(transparent,transparent)}
+
+/* paper switcher (hf.js) */
+.hf-paper{position:fixed;right:14px;bottom:14px;z-index:10;display:flex;gap:4px;align-items:center;background:#fff;border:1.6px solid var(--ink);border-radius:var(--sk2);padding:4px 6px;box-shadow:2px 3px 0 rgba(0,0,0,.15);font:17px var(--hand)}
+.hf-paper button{font:17px var(--hand);background:none;border:1.4px solid transparent;border-radius:8px;padding:0 7px;cursor:pointer;color:var(--ink)}
+.hf-paper button[aria-pressed=true]{border-color:var(--red);color:var(--red)}
+.page::after{content:attr(data-page);position:absolute;bottom:18px;right:40px;font:22px var(--hand);color:var(--faint)}
+h1,h2,h3{font-family:var(--marker);font-weight:400;line-height:1.15;margin:0}
+h1{font-size:62px;letter-spacing:.5px}
+h2{font-size:40px;margin:6px 0 16px}
+h3{font-size:27px;margin:30px 0 10px}
+p{margin:10px 0}
+ul,ol{padding-left:24px} li{margin:5px 0}
+code{font:15px var(--mono);background:#efe9da;padding:1px 5px;border-radius:4px}
+pre{font:14.5px/1.55 var(--mono);background:#fffdf7;border:1.5px solid var(--ink);border-radius:var(--sk2);padding:16px 18px;overflow-x:auto;margin:14px 0}
+table{border-collapse:collapse;width:100%;margin:14px 0;font-size:16.5px;background:#fffdf8}
+th,td{border:1.6px solid var(--ink);padding:8px 10px;vertical-align:top;text-align:left}
+th{font:20px var(--marker);font-weight:400;background:#f3eedf}
+.kicker{font:28px var(--marker);color:var(--red)}
+
+/* ── handwriting and marks ─────────────────────────── */
+.hand{font-family:var(--hand);color:var(--blue);font-size:25px;line-height:1.25}
+.hand.red{color:var(--red)} .hand.ink{color:var(--ink)} .big{font-size:32px}
+.hl{background:linear-gradient(transparent 52%,var(--hl) 52%,var(--hl) 92%,transparent 92%);padding:0 2px}
+.circ{border:2.5px solid var(--red);border-radius:50% 45% 52% 48%/55% 50% 48% 50%;padding:0 8px}
+.under{text-decoration:underline wavy var(--red) 2px;text-underline-offset:5px}
+.cross{position:relative}
+.cross::after{content:"";position:absolute;left:-4px;right:-4px;top:50%;border-top:3px solid var(--red);transform:rotate(-4deg)}
+.center{text-align:center} .small{font-size:15.5px;color:var(--soft)}
+.row{display:flex;gap:26px;flex-wrap:wrap;align-items:flex-start}
+.row>*{flex:1 1 280px;min-width:0}
+.tl{transform:rotate(-1.3deg)} .tr{transform:rotate(1.1deg)} .tl2{transform:rotate(-2.4deg)} .tr2{transform:rotate(2.2deg)}
+.fig{margin:18px 0;display:block;width:100%;height:auto;overflow:visible}
+svg text{font-family:var(--hand)}
+.rough{filter:url(#hf-rough)}
+
+/* ── grid of small cards (mini diagrams, examples) ── */
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px;margin:14px 0}
+.cards>.card{border:2px solid var(--ink);border-radius:var(--sk2);background:#fff;padding:8px 6px 0}
+.cards>.card>.hand{padding-left:10px;color:var(--ink)}
+.cards>.card:nth-child(odd){transform:rotate(-.8deg)} .cards>.card:nth-child(even){transform:rotate(.7deg)}
+
+/* ── sticky notes ──────────────────────────────────── */
+.sticky{background:var(--sticky);padding:18px 20px 16px;box-shadow:2px 6px 10px -4px rgba(0,0,0,.28);font-family:var(--hand);font-size:24px;line-height:1.25;position:relative}
+.sticky::before{content:"";position:absolute;top:-12px;left:50%;width:90px;height:24px;margin-left:-45px;background:rgba(255,255,255,.55);border:1px solid rgba(0,0,0,.06);transform:rotate(-3deg)}
+.sticky b{font-family:var(--marker);font-weight:400;font-size:21px;display:block;margin-bottom:4px}
+.sticky.blue{background:var(--sticky2)} .sticky.green{background:var(--sticky3)}
+.sticky code{font-size:14px}
+
+/* ── boxes (hf.js adds the tag) ────────────────────── */
+.hf-box{border:2.2px solid var(--ink);border-radius:var(--sk);padding:18px 22px 14px;background:#fffdf8;margin:30px 0 22px;position:relative}
+.hf-box>.tag{position:absolute;top:-22px;left:18px;background:var(--ink);color:#fff;font:21px var(--marker);padding:2px 14px 3px;border-radius:var(--sk2);display:flex;align-items:center;gap:8px;white-space:nowrap}
+.hf-box>.tag svg{width:26px;height:26px}
+.hf-box[data-kind=brain]{border-style:dashed;background:#fff}
+.hf-box[data-kind=sharpen],.hf-box[data-kind=spotbug],.hf-box[data-kind=magnets],.hf-box[data-kind=whoami],.hf-box[data-kind=bethe]{background:#fff}
+.hf-box[data-kind=sharpen]>.tag,.hf-box[data-kind=spotbug]>.tag,.hf-box[data-kind=magnets]>.tag,.hf-box[data-kind=whoami]>.tag,.hf-box[data-kind=bethe]>.tag{background:#fff;color:var(--ink);border:2.2px solid var(--ink)}
+.hf-box[data-kind=watch]{border-color:var(--red);background:#fff7f6}
+.hf-box[data-kind=watch]>.tag{background:var(--red)}
+.hf-box[data-kind=relax]{background:var(--sticky2)}
+.hf-box[data-kind=relax]>.tag{background:var(--blue)}
+.hf-box[data-kind=remember]{border-width:3px}
+.hf-box[data-kind=remember] p{font:30px/1.25 var(--hand);margin:6px 0}
+.hf-box[data-kind=solution]>.tag{background:var(--green)}
+.hf-box[data-kind=bullets] ul{list-style:none;padding-left:4px}
+.hf-box[data-kind=bullets] li{padding-left:30px;position:relative}
+.hf-box[data-kind=bullets] li::before{content:"✔";position:absolute;left:0;color:var(--green);font-weight:700}
+.hf-box dl dt{font-weight:700;margin-top:14px}
+.hf-box dl dt::before{content:"Q: ";font-family:var(--marker);font-weight:400;color:var(--red)}
+.hf-box dl dd{margin:4px 0 0}
+.hf-box dl dd::before{content:"A: ";font-family:var(--marker);color:var(--green)}
+
+/* ── characters ────────────────────────────────────── */
+.hf-say{display:flex;gap:14px;align-items:flex-start;margin:16px 0}
+.hf-say>svg{flex:0 0 74px;height:116px}
+.hf-say>.bubble{position:relative;flex:1;border:2px solid var(--ink);border-radius:var(--sk);background:#fff;padding:12px 16px;font-family:var(--hand);font-size:24px;line-height:1.25}
+.hf-say>.bubble::after{content:"";position:absolute;left:-16px;top:24px;border:8px solid transparent;border-right:14px solid var(--ink)}
+.hf-say.think>.bubble{border-style:dotted;border-radius:40px}
+.hf-say.think>.bubble::after{display:none}
+.hf-say .who{font:17px var(--marker);display:block;margin-bottom:2px;color:var(--soft)}
+.hf-say code{font-size:15px}
+.hf-say.right{flex-direction:row-reverse}
+.hf-say.right>.bubble::after{left:auto;right:-16px;border-right:8px solid transparent;border-left:14px solid var(--ink)}
+
+/* ── story strip (complaint that opens a step) ─────── */
+.hf-ticket{display:flex;flex-wrap:wrap;gap:16px;align-items:stretch;background:#fff;border:2px solid var(--ink);border-left:10px solid var(--red);border-radius:6px 14px 10px 8px;padding:12px 18px;margin:8px 0 18px;box-shadow:3px 4px 0 rgba(0,0,0,.08)}
+.hf-ticket .src{font:15px var(--mono);color:var(--soft);white-space:nowrap}
+.hf-ticket .msg{font:26px/1.2 var(--hand);flex:1 1 260px;min-width:0;overflow-wrap:break-word}
+.hf-ticket .msg small{display:block;font:15px var(--serif);color:var(--soft);margin-top:4px}
+
+/* ── you-are-here map ──────────────────────────────── */
+.hf-here{margin:0 0 10px}
+.hf-here svg{width:100%;height:auto;display:block}
+
+/* ── annotated code ────────────────────────────────── */
+.hf-code{border:1.5px solid var(--ink);border-radius:var(--sk2);background:#fffdf7;padding:14px 0;margin:16px 0;overflow-x:auto;display:grid;grid-template-columns:max-content minmax(210px,1fr);align-items:center;white-space:normal}
+.hf-code>code{font:14px/1.62 var(--mono);background:none;padding:0 18px;white-space:pre;border-radius:0}
+.hf-code>code.full{grid-column:1/-1}
+.hf-code>span{font:22px/1.05 var(--hand);color:var(--blue);padding:0 14px 0 4px}
+.hf-code>span::before{content:"⟵ "}
+.hf-code>span.red{color:var(--red)}
+
+/* ── packet lanes ──────────────────────────────────── */
+.hf-lanes .lt{font:24px var(--hand);color:var(--blue);margin:10px 0 2px}
+.hf-lanes .lane{display:flex;align-items:center;flex-wrap:wrap;gap:4px}
+.hf-lanes .ln{font:22px var(--hand);width:84px;color:var(--soft)}
+.hf-lanes .note{font:22px var(--hand);color:var(--blue);margin-left:10px}
+.hf-lanes .note.red{color:var(--red)}
+.pk{display:inline-block;min-width:46px;text-align:center;border:1.8px solid var(--ink);border-radius:6px 9px 7px 10px;margin:3px 2px;font:600 13px/28px var(--mono);background:#fff;padding:0 4px}
+.pk.lost{border-color:var(--red);border-style:dashed;color:var(--red);background:#fff2f0}
+.pk.held{border-color:var(--faint);color:var(--faint);background:#f1ede4}
+
+/* ── fireside chat ─────────────────────────────────── */
+.fire{display:grid;grid-template-columns:190px 1fr;gap:8px 18px;align-items:start}
+.fire .sp{font:19px var(--marker);text-align:right;padding-top:3px;color:var(--blue)}
+.fire .sp.b{color:var(--red)}
+
+/* ── matching, magnets, who-am-I ───────────────────── */
+.match{display:grid;grid-template-columns:1fr 60px 1fr;gap:10px 0;align-items:center}
+.match>div{border:1.6px solid var(--ink);border-radius:var(--sk2);padding:6px 10px;background:#fff;font-size:16px}
+.match>i{text-align:center;font:24px var(--hand);color:var(--faint);font-style:normal}
+.hf-magnets{display:flex;flex-wrap:wrap;gap:12px;padding:6px 0}
+.hf-magnets span{background:#fff;border:2px solid var(--ink);border-radius:4px;padding:6px 12px;font:15px var(--mono);box-shadow:3px 3px 0 var(--ink)}
+.hf-magnets span:nth-child(3n){transform:rotate(-2deg);background:var(--sticky)}
+.hf-magnets span:nth-child(3n+1){transform:rotate(1.5deg);background:var(--sticky2)}
+.hf-magnets span:nth-child(3n+2){transform:rotate(-.8deg);background:var(--sticky3)}
+
+/* ── flip cards and pager cards (recall) ───────────── */
+.flips{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px;margin:14px 0}
+details.flip{background:#fff;border:2px solid var(--ink);border-radius:var(--sk2);padding:12px 16px;box-shadow:3px 3px 0 rgba(0,0,0,.12)}
+details.flip>summary{cursor:pointer;list-style:none;font:23px/1.2 var(--hand)}
+details.flip>summary::-webkit-details-marker{display:none}
+details.flip>summary::after{content:"  ↻ flip";font:15px var(--serif);color:var(--faint)}
+details.flip[open]{background:var(--sticky3)}
+details.flip[open]>summary::after{content:""}
+details.flip>div{margin-top:8px;font-size:16px}
+details.pager{background:#20232a;color:#f4f4f4;border-radius:16px;padding:12px 16px;margin:12px 0;box-shadow:0 6px 14px -6px rgba(0,0,0,.4)}
+details.pager>summary{cursor:pointer;list-style:none;font:16px var(--serif)}
+details.pager>summary::-webkit-details-marker{display:none}
+details.pager>summary::before{content:"🔔 PAGE · ";font:600 13px var(--mono);color:#ff8a80;letter-spacing:.5px}
+details.pager>summary::after{content:"  tap for the cause";font-size:13px;color:#9aa0a6}
+details.pager[open]>summary::after{content:""}
+details.pager>div{margin-top:10px;background:#fffdf8;color:var(--ink);border-radius:10px;padding:10px 14px;font-size:16px}
+details.pager code{background:#3a3f4b;color:#fff}
+details.pager>div code{background:#efe9da;color:var(--ink)}
+
+/* ── answers ───────────────────────────────────────── */
+.answer{color:var(--green);font-family:var(--hand);font-size:24px}
+
+/* ── responsive and print ──────────────────────────── */
+@media (max-width:760px){
+  body{font-size:17px}
+  .page{--mx:22px;margin:0;padding:34px 16px 48px 34px}
+  .hf-paper{right:8px;bottom:8px;flex-wrap:wrap;max-width:calc(100% - 16px)}
+  h1{font-size:40px} h2{font-size:31px} h3{font-size:24px}
+  .hf-code{grid-template-columns:minmax(0,1fr)}
+  .hf-code>code{white-space:pre-wrap;word-break:break-word;padding-left:2.2em;text-indent:-1.6em}
+  .hf-code>span{padding:0 18px 6px}
+  table{display:block;overflow-x:auto;font-size:15px}
+  th,td{padding:6px 7px}
+  .fire{grid-template-columns:1fr}.fire .sp{text-align:left}
+  .match{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}.match>i{display:none}.match>div{font-size:14px;padding:5px 7px;min-width:0;overflow-wrap:anywhere}.match code{font-size:12px;word-break:break-all}
+  .hf-box>.tag{font-size:17px;white-space:normal}
+  .tl,.tr,.tl2,.tr2{transform:none}
+  .hf-lanes .ln{width:60px}
+}
+@media print{html,body{background:#fff}.page{box-shadow:none;margin:0 auto;break-after:page}.hf-paper{display:none}}
+/* the font shorthand resets ligatures, so this rule must come last */
+code,pre,.hf-code>code,.pk,.hf-magnets span{font-variant-ligatures:none!important;font-feature-settings:"liga" 0,"calt" 0!important}
+</style>
+</head>
+<body data-paper="lined">
+<!-- title: Database Storage Engines -->
+<!-- source: markdown/system-design/04-storage/02-database-storage-engines.md -->
+<!-- paper: lined -->
+
+<!-- ═══════════════ OPENER ═══════════════ -->
+<section class="page">
+  <div class="kicker">chapter 4 · part 2</div>
+  <h1>Database Storage Engines</h1>
+  <p class="hand big tl" style="margin:8px 0 22px">38 bytes go in. 200 µs later a row comes out. <span style="color:var(--red)">What happened in between?</span></p>
+
+  <svg class="fig" viewBox="0 0 900 300" role="img" aria-label="The database splits in two. The query engine parses, plans and picks an access path, then calls the storage engine through four calls. The storage engine handles pages, the buffer pool, the WAL and disk.">
+    <g class="rough">
+      <rect x="30" y="40" width="360" height="200" rx="14" fill="#fff" stroke="#1d1d1f" stroke-width="2.4"/>
+      <rect x="510" y="40" width="360" height="200" rx="14" fill="#dff0ff" stroke="#2350b8" stroke-width="2.4"/>
+      <path d="M392 140 H 506" stroke="#1d1d1f" stroke-width="2.4" marker-end="url(#hf-ak)"/>
+      <path d="M450 30 V 260" stroke="#c62828" stroke-width="2" stroke-dasharray="8 6"/>
+    </g>
+    <text x="210" y="78" font-size="25" text-anchor="middle">query engine</text>
+    <text x="210" y="106" font-size="19" text-anchor="middle" fill="#5a5650">"what rows do I want?"</text>
+    <g font-size="19" text-anchor="middle"><text x="210" y="148">parse → tree</text><text x="210" y="176">resolve "users" → table</text><text x="210" y="204">plan: index scan on PK</text></g>
+    <text x="690" y="78" font-size="25" text-anchor="middle" fill="#2350b8">storage engine</text>
+    <text x="690" y="106" font-size="19" text-anchor="middle" fill="#5a5650">"here are those bytes, fast and durable"</text>
+    <g font-size="19" text-anchor="middle"><text x="690" y="148">pages · heap · B-Tree / LSM</text><text x="690" y="176">buffer pool · WAL</text><text x="690" y="204">MVCC · recovery</text></g>
+    <text x="450" y="284" font-size="20" text-anchor="middle" fill="#c62828">the seam: four calls</text>
+  </svg>
+
+  <div class="hf-box" data-kind="remember">
+    <p>DRAM is about 100 ns; an SSD is about 100 µs. Every storage-engine choice exists to touch the disk as rarely as possible, and to make the disk writes it cannot avoid sequential.</p>
+  </div>
+
+  <div class="hf-box" data-kind="brain">
+    <p>Try these now, from what you already know. Come back at the end and compare.</p>
+    <ol style="columns:2;column-gap:36px;font-size:16.5px">
+      <li>Walk me through <code>SELECT * FROM t WHERE id = 1</code>.</li>
+      <li>Why is a B-Tree better than a BST for disk indexes?</li>
+      <li>When would you pick Cassandra over PostgreSQL?</li>
+      <li>What is write amplification, and why do you care?</li>
+      <li>Why does PostgreSQL need <code>VACUUM</code>?</li>
+      <li>How does the WAL make a B-Tree fast?</li>
+      <li>What is a bloom filter, and where does an LSM use it?</li>
+      <li>Why is <code>fsync</code> important, and why do databases worry about it lying?</li>
+      <li>Handle a 50 GB hot partition in Cassandra.</li>
+      <li>How many random reads find a row in a 1 B-row indexed table?</li>
+      <li>What changes if the working set fits in RAM?</li>
+      <li>Clustered vs non-clustered index?</li>
+    </ol>
+  </div>
+</section>
+
+<!-- ═══════════════ THE STORY ═══════════════ -->
+<section class="page">
+  <h2>Welcome to Ledgerly</h2>
+  <p>You just joined Ledgerly, a payments startup, as the person who "knows databases." The team has a <code>users</code> table and a PostgreSQL box, and plans to add an event log that ingests a lot. Your first job is to understand what happens to one query:</p>
+  <pre>SELECT * FROM users WHERE id = 42;</pre>
+  <p>Your app sends those 38 bytes down a socket. About 200 microseconds later a row comes back. The query engine reads the bytes, parses them into a tree, resolves <code>users</code> to a real table, picks an access path (probably an index scan on the primary key), and calls:</p>
+  <pre>tuple = access_method.fetch_by_tid(users_pkey, key=42)</pre>
+  <p>That call crosses the seam. Four calls do most of the work across it:</p>
+<pre class="hf-code">
+open_scan(index, range) //✎ start a range or point scan on an index
+fetch_by_tid(table, tid) //✎ get one row by its address
+insert_tuple(table, bytes)
+update_tuple(table, tid, bytes)
+</pre>
+  <p>Above the seam: parsing, planning, optimization, type checking. Below it: the structures that make those four calls fast, the tricks that make them survive a power loss, and the trade-off that decides whether the database is good at writes or reads. It almost never gets to be both.</p>
+  <div class="hf-here" data-steps="Page, Heap, B+Tree, WAL, Buffer pool, LSM, Bloom, Compaction, MVCC, Recovery" data-at="0"></div>
+</section>
+
+<section class="page">
+  <h2>The 1000× cliff</h2>
+  <div class="hf-say" data-who="pm" data-name="PRODUCT MANAGER">The query is 200 µs. Parsing it is microseconds. Where does the rest go?</div>
+  <svg class="fig" viewBox="0 0 900 300" role="img" aria-label="Storage latency ladder: L1 cache 1 ns, DRAM 100 ns, NVMe SSD random read 100 microseconds, HDD random 5 to 10 ms, cloud object store 50 to 100 ms. A red cliff marks the 1000 times jump from DRAM to SSD.">
+    <g class="rough" stroke-width="2.2">
+      <rect x="40" y="230" width="150" height="40" fill="#e3f4df" stroke="#2e7d32"/>
+      <rect x="210" y="200" width="150" height="70" fill="#dff0ff" stroke="#2350b8"/>
+      <rect x="380" y="120" width="150" height="150" fill="#fff" stroke="#1d1d1f"/>
+      <rect x="550" y="70" width="150" height="200" fill="#fff" stroke="#1d1d1f"/>
+      <rect x="720" y="30" width="150" height="240" fill="#f3eedf" stroke="#1d1d1f"/>
+      <path d="M362 196 C 372 170, 372 140, 378 124" fill="none" stroke="#c62828" stroke-width="3" marker-end="url(#hf-ar)"/>
+    </g>
+    <g font-size="19" text-anchor="middle">
+      <text x="115" y="222">L1 cache</text><text x="285" y="192">DRAM</text><text x="455" y="112">NVMe SSD</text><text x="625" y="62">HDD</text><text x="795" y="22">object store</text>
+    </g>
+    <g font-size="19" text-anchor="middle" fill="#2350b8">
+      <text x="115" y="256">1 ns</text><text x="285" y="240">100 ns</text><text x="455" y="200">100 µs</text><text x="625" y="180">5–10 ms</text><text x="795" y="160">50–100 ms</text>
+    </g>
+    <text x="300" y="150" font-size="22" fill="#c62828" text-anchor="end">×1000</text>
+  </svg>
+  <table>
+    <tr><th>Tier</th><th>Latency</th><th>Relative to DRAM</th></tr>
+    <tr><td>L1 cache</td><td>1 ns</td><td>a tenth of a DRAM read</td></tr>
+    <tr><td>DRAM</td><td>100 ns</td><td>1</td></tr>
+    <tr><td>NVMe SSD (random)</td><td>100 µs</td><td>1,000</td></tr>
+    <tr><td>HDD (random)</td><td>5–10 ms</td><td>50,000–100,000</td></tr>
+    <tr><td>Cloud object store</td><td>50–100 ms</td><td>500,000–1,000,000</td></tr>
+  </table>
+  <p>Six orders of magnitude separate the CPU register from cloud object storage. Three consequences shape the rest of this chapter:</p>
+  <div class="row">
+    <div class="sticky tl"><b>Buffer-pool misses dominate</b>A miss costs ~100 µs on disk, more than parsing, planning, and walking the index combined. Job one: touch the disk as rarely as possible.</div>
+    <div class="sticky blue tr"><b>Sequential beats random</b>A modern NVMe does several GB/s sequentially but caps near 1 GB/s on 4 KB random reads. On a spinning disk the gap is 100×. Turn random writes into sequential ones and you win. That is the whole idea behind LSM trees.</div>
+    <div class="sticky green tl2"><b>The unit is the page</b>The OS reads 4 KB blocks. The database stacks its own 8 KB or 16 KB pages on top. One byte costs the same as the whole page, so pack pages dense.</div>
+  </div>
+</section>
+
+<!-- ═══════════════ STEP 1 PAGE ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="Page, Heap, B+Tree, WAL, Buffer pool, LSM, Bloom, Compaction, MVCC, Recovery" data-at="1"></div>
+  <h2>The page: one 8 KB slab</h2>
+  <p>PostgreSQL: 8,192 bytes. InnoDB: 16,384. SQL Server: 8,192. The number varies; the shape does not.</p>
+  <div class="hf-say" data-who="kernel" data-name="THE DISK">Fixed size means the file is an array. Page <code>n</code> lives at byte offset <code>n × PAGE_SIZE</code>. One multiplication. That is the bedrock.</div>
+  <svg class="fig" viewBox="0 0 900 380" role="img" aria-label="Slotted page: a 24-byte header at the top, the slot array growing down, free space in the middle, tuple data growing up from the bottom, and a special area at the end. Slot entries point at tuples.">
+    <g class="rough" stroke-width="2.2">
+      <rect x="40" y="20" width="460" height="340" rx="6" fill="#fff" stroke="#1d1d1f"/>
+      <rect x="40" y="20" width="460" height="40" fill="#fff3a3" stroke="#1d1d1f"/>
+      <g fill="#dff0ff" stroke="#2350b8"><rect x="50" y="68" width="60" height="30"/><rect x="114" y="68" width="60" height="30"/><rect x="178" y="68" width="60" height="30"/></g>
+      <rect x="50" y="106" width="440" height="110" fill="#fffdf8" stroke="#a39e94" stroke-dasharray="7 5"/>
+      <g fill="#f3eedf" stroke="#1d1d1f"><rect x="280" y="224" width="210" height="36"/><rect x="140" y="268" width="350" height="36"/><rect x="50" y="268" width="86" height="36"/></g>
+      <rect x="40" y="312" width="460" height="48" fill="#e3f4df" stroke="#2e7d32"/>
+      <g stroke="#2350b8" fill="none" stroke-width="1.8">
+        <path d="M80 98 C 120 170, 330 160, 380 222" marker-end="url(#hf-ab)"/>
+        <path d="M144 98 C 180 200, 300 230, 300 266" marker-end="url(#hf-ab)"/>
+        <path d="M208 98 C 200 160, 100 200, 92 266" marker-end="url(#hf-ab)"/>
+      </g>
+      <path d="M560 70 V 150" stroke="#1d1d1f" marker-end="url(#hf-ak)"/>
+      <path d="M560 300 V 220" stroke="#1d1d1f" marker-end="url(#hf-ak)"/>
+    </g>
+    <text x="270" y="46" font-size="19" text-anchor="middle">header (24 B): LSN, checksum, free-space ptrs, flags</text>
+    <g font-size="16" text-anchor="middle"><text x="80" y="88">slot 1</text><text x="144" y="88">slot 2</text><text x="208" y="88">slot 3</text></g>
+    <text x="270" y="190" font-size="20" text-anchor="middle" fill="#5a5650">free space (the squeeze)</text>
+    <g font-size="17" text-anchor="middle"><text x="385" y="248">tuple 1</text><text x="315" y="292">tuple 2</text><text x="93" y="292">tuple 3</text></g>
+    <text x="270" y="342" font-size="18" text-anchor="middle">special area (e.g. B-Tree leaf sibling pointers)</text>
+    <g font-size="19"><text x="576" y="100">slot array grows down</text><text x="576" y="126" font-size="17" fill="#5a5650">(offset, length, flags)</text><text x="576" y="256">tuple data grows up</text><text x="576" y="282" font-size="17" fill="#5a5650">variable-length rows</text></g>
+    <text x="576" y="190" font-size="19" fill="#c62828">they meet → page full</text>
+  </svg>
+  <p>PostgreSQL, Oracle, and SQL Server all use this <b>slotted page</b>. The free-space pointer in the header tells the inserter how much room is left.</p>
+  <div class="hf-box" data-kind="nodumb">
+    <dl>
+      <dt>Why not address a row by <code>(file_offset, length)</code>?</dt>
+      <dd>A row's address is <code>(page_no, slot_no)</code>: a <b>Tuple ID</b>, or <code>ctid</code> in PostgreSQL. When a row moves inside the page (because another row shrank), only the slot's offset changes. The <code>ctid</code> stays the same, so no index has to be rewritten.</dd>
+    </dl>
+  </div>
+</section>
+
+<!-- ═══════════════ STEP 2 HEAP ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="Page, Heap, B+Tree, WAL, Buffer pool, LSM, Bloom, Compaction, MVCC, Recovery" data-at="2"></div>
+  <h2>The heap file: a table is an array of pages</h2>
+  <p>In PostgreSQL a table is one big file (split across 1 GB segments if huge). Pages 0, 1, 2, … packed end to end. No sorting. Tuples land wherever there is room, hence <i>heap</i>.</p>
+  <pre>/var/lib/postgresql/16/main/base/16384/16407
+  ├─ page 0  ┐
+  ├─ page 1  │   each page is 8 KB
+  ├─ page 2  │   the file IS the table
+  ├─ page 3  │   row N lives somewhere — we don't know where yet
+  …          │
+  └─ page N  ┘</pre>
+  <div class="row">
+    <div class="sticky tl"><b>Free-Space Map (<code>16407_fsm</code>)</b>A tree of summaries: "page 1842 has 423 bytes free, page 1843 is full, page 1844 has 1.1 KB." Without it, every <code>INSERT</code> would scan the whole table.</div>
+    <div class="sticky blue tr"><b>Visibility Map (<code>16407_vm</code>)</b>One bit per page: "every tuple here is visible to every transaction alive now." Lets index-only scans skip the heap.</div>
+  </div>
+  <div class="hf-box" data-kind="magnets" data-title="Code Magnets: the heap insert">
+    <p>The insert loop fell off the fridge. Put the seven steps back in order.</p>
+    <div class="hf-magnets">
+      <span>update the slot array; update the page header</span>
+      <span>ask the FSM for a page with enough free space</span>
+      <span>(later) flush the dirty page to disk</span>
+      <span>find a dead slot, or grow the slot array</span>
+      <span>mark the page dirty; emit a WAL record</span>
+      <span>read that page into the buffer pool</span>
+      <span>write the tuple bytes into the free area</span>
+    </div>
+  </div>
+  <p>The table can store rows now. To <i>find</i> row 42 without scanning every page, Ledgerly needs an index.</p>
+  <pre>   you are here ─┐
+                 ▼
+  page → heap → INDEX problem → B+Tree → split → write wall
+                                                     │
+                                                     ▼
+                                            WAL + buffer pool
+                                                     │
+              ┌──────────────────────────────────────┘
+              ▼
+         LSM bet → memtable → SSTable → bloom → compaction
+                                                     │
+                                                     ▼
+                                          THREE NUMBERS (amplification)
+                                                     │
+                                                     ▼
+                              INSERT path        SELECT path
+                                                     │
+                                                     ▼
+                                 MVCC: PG / InnoDB / LSM tombstones
+                                                     │
+                                                     ▼
+                                      ARIES recovery + group commit
+                                                     │
+                                                     ▼
+                              Real engines  →  Decision framework
+                                                     │
+                                                     ▼
+                                          Interview drills</pre>
+</section>
+
+<!-- ═══════════════ STEP 3 B+TREE ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="Page, Heap, B+Tree, WAL, Buffer pool, LSM, Bloom, Compaction, MVCC, Recovery" data-at="3"></div>
+  <div class="hf-ticket"><div class="src">TICKET #301</div><div class="msg">"A teammate wrote a binary search tree index for our side project. Lookups take 3 ms."<small>Reported by: you, ashamed · Rows: 1 billion</small></div></div>
+  <h2>The index problem: what "find row 42" costs on disk</h2>
+  <p>The job: given a key, return a TID in <code>O(log n)</code> time, <i>on disk</i>. That constraint breaks every textbook answer.</p>
+  <table>
+    <tr><th>Structure</th><th>Lookup</th><th>Range scan</th><th>Insert</th><th>The catch</th></tr>
+    <tr><td>Unsorted array</td><td>O(n)</td><td>O(n)</td><td>O(1)</td><td>Lookups linear</td></tr>
+    <tr><td>Sorted array</td><td>O(log n)</td><td>O(log n + k)</td><td>O(n)</td><td>Insert rewrites the array</td></tr>
+    <tr><td>Hash table</td><td>O(1)</td><td><b>none</b></td><td>O(1)</td><td>No <code>ORDER BY</code>, no <code>&gt;=</code>, no prefix</td></tr>
+    <tr><td>In-memory BST</td><td>O(log n)</td><td>O(log n + k)</td><td>O(log n)</td><td><code>log₂(10⁹) ≈ 30</code> page reads, every step a cache miss</td></tr>
+    <tr><td><b>B+Tree</b></td><td><b>O(log_B n)</b></td><td><b>O(log_B n + k)</b></td><td><b>O(log_B n)</b></td><td>Wins</td></tr>
+  </table>
+  <div class="hf-box" data-kind="sharpen">
+    <p>In RAM, 30 BST hops is about 30 ns. On disk each hop is a different page at 100 µs. Cost per lookup? <span class="hand">________ ms</span></p>
+  </div>
+  <div class="hf-box" data-kind="remember">
+    <p>On disk, the cost is the number of <b>pages touched</b>, not the number of comparisons. Pack hundreds of keys into one page and you descend past hundreds of keys per disk read.</p>
+  </div>
+  <h3>Fanout collapses the height</h3>
+  <p>With 200 entries per internal node (realistic for 8 KB pages and 8-byte keys), height is <code>log₂₀₀(N)</code>:</p>
+  <table>
+    <tr><th>Rows</th><th>BST height (log₂)</th><th>B-Tree height (log₂₀₀)</th></tr>
+    <tr><td>1,000</td><td>10</td><td>2</td></tr>
+    <tr><td>1,000,000</td><td>20</td><td>3</td></tr>
+    <tr><td>1,000,000,000</td><td>30</td><td>4</td></tr>
+    <tr><td>1,000,000,000,000</td><td>40</td><td>5</td></tr>
+  </table>
+  <p>A billion-row B-Tree is four pages deep. The root is one page and the second level ~200 pages, under 2 MB in total, so both almost always sit in the buffer pool. <span class="hl">One or two real disk reads find any row.</span> Hash tables match the lookup but lose ranges; sorted arrays match ranges but lose inserts. The B-Tree keeps every operation cheap because the tree is short.</p>
+</section>
+
+<section class="page">
+  <h3 style="margin-top:0">Search: three reads, done</h3>
+  <p>A B+Tree differs from a plain B-Tree in two ways: <b>all values live in the leaves</b> (internal nodes are pure routers), and <b>leaves are linked horizontally</b> so a range scan finds the start leaf and walks the sibling chain.</p>
+  <svg class="fig" viewBox="0 0 900 290" role="img" aria-label="B+Tree with fanout 4: a root with separators 20 and 50, three internal children, and a row of linked leaves. The search for 42 follows the blue path to one leaf. The root and internal level are cached in the buffer pool.">
+    <g class="rough" stroke-width="2.2">
+      <rect x="20" y="10" width="860" height="140" rx="12" fill="#e3f4df" stroke="#2e7d32" stroke-dasharray="8 6"/>
+      <rect x="380" y="24" width="140" height="40" rx="6" fill="#fff" stroke="#1d1d1f"/>
+      <g fill="#fff" stroke="#1d1d1f"><rect x="110" y="98" width="140" height="40" rx="6"/><rect x="650" y="98" width="140" height="40" rx="6"/></g>
+      <rect x="380" y="98" width="140" height="40" rx="6" fill="#dff0ff" stroke="#2350b8"/>
+      <g fill="#fff" stroke="#1d1d1f"><rect x="40" y="200" width="120" height="40" rx="6"/><rect x="190" y="200" width="120" height="40" rx="6"/><rect x="340" y="200" width="120" height="40" rx="6"/><rect x="640" y="200" width="120" height="40" rx="6"/></g>
+      <rect x="490" y="200" width="120" height="40" rx="6" fill="#dff0ff" stroke="#2350b8"/>
+      <g stroke="#1d1d1f" fill="none"><path d="M400 64 L 190 96"/><path d="M500 64 L 710 96"/><path d="M150 138 L 100 198"/><path d="M210 138 L 250 198"/><path d="M420 138 L 400 198"/><path d="M710 138 L 700 198"/></g>
+      <g stroke="#2350b8" stroke-width="3" fill="none"><path d="M450 64 V 96" marker-end="url(#hf-ab)"/><path d="M490 138 L 545 196" marker-end="url(#hf-ab)"/></g>
+      <g stroke="#a39e94" stroke-width="1.8"><path d="M160 220 H 186" marker-end="url(#hf-ag)"/><path d="M310 220 H 336" marker-end="url(#hf-ag)"/><path d="M460 220 H 486" marker-end="url(#hf-ag)"/><path d="M610 220 H 636" marker-end="url(#hf-ag)"/></g>
+    </g>
+    <g font-size="19" text-anchor="middle"><text x="450" y="50">20 | 50</text><text x="180" y="124">5 | 12</text><text x="450" y="124">30 | 40</text><text x="720" y="124">70 | 90</text></g>
+    <g font-size="17" text-anchor="middle"><text x="100" y="226">1 3</text><text x="250" y="226">5 8</text><text x="400" y="226">30 33</text><text x="550" y="226" fill="#2350b8">40 42 47</text><text x="700" y="226">70 77</text></g>
+    <text x="860" y="38" font-size="18" text-anchor="end" fill="#2e7d32">cached in buffer pool</text>
+    <text x="40" y="272" font-size="19" fill="#5a5650">leaves hold the values; siblings linked for range scans →</text>
+    <text x="860" y="272" font-size="19" text-anchor="end" fill="#2350b8">search(42)</text>
+  </svg>
+  <p class="small">Fanout 4 in the picture; 100–500 in practice.</p>
+<pre class="hf-code">
+search(tree, key):
+    node = tree.root
+    while node is internal: //✎ each step = one page read
+        i = binary_search(node.keys, key)   # find first separator > target
+        node = node.children[i]
+    return binary_search(node.keys, key)    # leaf: exact match
+</pre>
+  <p>With height 4 and the top two levels cached: <b>one or two real I/Os</b>. A hot key the buffer pool touched recently costs <i>zero</i> disk reads.</p>
+</section>
+
+<section class="page">
+  <h3 style="margin-top:0">The split: how the tree grows without falling over</h3>
+  <pre class="hf-seq" data-label="Leaf split: the full leaf L sends its upper half to new leaf R and promotes R's smallest key to the parent">
+actors: Leaf L (full) | New leaf R
+> move upper half of entries
+[R] allocated
+> L.next = R, R.next = L.old_next
+-- R's smallest key K goes up to the parent as a separator
+[L] parent full? split it too, recurse up
+  </pre>
+<pre class="hf-code">
+1. allocate a new leaf page R
+2. move the upper half of L's entries into R
+3. wire siblings:  L.next = R,  R.next = L.old_next
+4. promote R's smallest key K up to the parent as a separator
+5. if the parent is now full, split it too — recurse upward
+6. if the root splits, create a new root with two children
+   — and only here does the tree gain a level //✎ the tree only grows at the root
+</pre>
+  <div class="row">
+    <div class="sticky tl"><b>Invariant 1</b>Every leaf sits at the same depth. The tree only grows at the root.</div>
+    <div class="sticky blue tr"><b>Invariant 2</b>Every node except the root is at least half full. That bounds height to <code>log_(B/2) N</code> and prevents under-fill.</div>
+  </div>
+  <div class="hf-box" data-kind="nodumb">
+    <dl>
+      <dt>And delete?</dt>
+      <dd>The mirror: a node under half full borrows from a sibling or merges with one (and demotes the parent's separator). Real engines often skip the merge. They let leaves get sparse and rely on a background reorg (<code>VACUUM FULL</code>, <code>OPTIMIZE TABLE</code>), because rebalancing on the hot path costs more than a slightly wider tree.</dd>
+    </dl>
+  </div>
+</section>
+
+<!-- ═══════════════ STEP 4 WAL ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="Page, Heap, B+Tree, WAL, Buffer pool, LSM, Bloom, Compaction, MVCC, Recovery" data-at="4"></div>
+  <div class="hf-ticket"><div class="src">TICKET #318</div><div class="msg">"Signup inserts fall over at 10K/s. The SSD's IOPS graph is flat at max."<small>Reported by: on-call · Index: <code>users(email)</code>, 100 M rows</small></div></div>
+  <h2>The write wall</h2>
+  <p>Emails are essentially random strings, so every insert lands on a different leaf. The leaf level alone is hundreds of GB, far bigger than any buffer pool:</p>
+  <pre>INSERT (alice@…)  → leaf page 84,239   ← random read, then random write
+INSERT (zoe@…)    → leaf page 1,002    ← random read, then random write
+INSERT (bob@…)    → leaf page 73,651   ← random read, then random write
+…</pre>
+  <p>At 10,000 inserts/sec: 10,000 random page reads/sec <i>plus</i> 10,000 random page writes/sec, past the IOPS budget of any single SSD. The B-Tree's elegance for reads is a liability for writes.</p>
+  <div class="hf-say" data-who="you" data-name="YOU">The trick: separate the durable write from the data write.</div>
+  <h2>The WAL: durability without the I/O cost</h2>
+  <p>Stop writing the modified data page synchronously. Append a tiny <b>log record</b> describing the change, fsync <i>that</i>, and acknowledge. Flush the data page later, in batches.</p>
+  <pre>  client INSERT
+       │
+       ▼
+  [buffer pool]  modify the leaf page in memory; mark it dirty
+       │
+       ▼
+  [WAL]          append "INSERT leaf p=842 slot=17 bytes=..." to the log
+       │         fsync()                              ← the ONLY sync I/O
+       ▼
+  acknowledge to client
+       │
+       ────  later, in the background  ────
+       │
+       ▼
+  [data files]   flush dirty leaf p=842 back to the heap/index</pre>
+  <div class="cards">
+    <div class="card"><div class="hand">sequential</div><p>Sequential writes are 100× faster than random. The WAL is one file written end to end. Dirty data pages can wait.</p></div>
+    <div class="card"><div class="hand">durable</div><p>Once the WAL fsync returns, the change survives a crash. Recovery replays WAL records into the data files.</p></div>
+    <div class="card"><div class="hand">group commit</div><p>Many concurrent transactions share one fsync. Throughput scales with batch size; latency stays roughly flat.</p></div>
+  </div>
+  <div class="hf-box" data-kind="remember">
+    <p>The WAL is the spine of every relational engine and every LSM, and the most important data structure in this chapter. Every other choice bends around it.</p>
+  </div>
+</section>
+
+<!-- ═══════════════ STEP 5 BUFFER POOL ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="Page, Heap, B+Tree, WAL, Buffer pool, LSM, Bloom, Compaction, MVCC, Recovery" data-at="5"></div>
+  <h2>The buffer pool: caching the tree's top</h2>
+  <p>The WAL fixes writes. For reads, the engine keeps hot pages out of the disk path with its own in-process page cache, sized in gigabytes and tuned with one knob: <code>shared_buffers</code> in PG, <code>innodb_buffer_pool_size</code> in MySQL.</p>
+<pre class="hf-code">
+page = buffer_pool.get(page_no)
+if page is None:
+    evict a clean page (or write back a dirty one)
+    page = pread(fd, 8192, page_no × 8192) //✗ the ~100 µs miss
+    buffer_pool.put(page_no, page)
+pin(page)        # prevent eviction while in use //✎ held while a query uses the page
+latch(page)      # short-term mutex for read/write //✎ nanoseconds, not a transaction lock
+</pre>
+  <div class="hf-box" data-kind="fireside" data-title="Fireside Chat: latch and lock">
+    <div class="fire">
+      <div class="sp">Latch</div><div>I am a short-term mutex on a page or buffer. I am held for nanoseconds so two threads don't scribble on the same bytes.</div>
+      <div class="sp b">Lock</div><div>I am transactional. I can be held for seconds, until commit. We are not the same thing.</div>
+    </div>
+  </div>
+  <p>Replacement is some flavor of <b>clock-LRU</b>. Root and level 2 are always cached, level 3 usually is, only the leaf might miss.</p>
+  <p>Dirty pages (modified in memory, not yet on disk) are flushed when (a) the pool needs to evict one, (b) the background writer rotates through, or (c) a <b>checkpoint</b> forces all dirty pages older than an LSN so the WAL can be truncated.</p>
+  <div class="hf-box" data-kind="remember">
+    <p>Buffer pool amortizes reads. WAL amortizes writes. fsync is the only thing on the client's critical path. Without these three, B-Trees would be unusable on disk.</p>
+  </div>
+</section>
+
+<!-- ═══════════════ STEP 6 LSM ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="Page, Heap, B+Tree, WAL, Buffer pool, LSM, Bloom, Compaction, MVCC, Recovery" data-at="6"></div>
+  <div class="hf-ticket"><div class="src">TICKET #340</div><div class="msg">"New event log: 500K writes/s, reads are rare. Postgres will not keep up."<small>Requested by: data team</small></div></div>
+  <h2>The LSM bet: what if writes were ONLY sequential?</h2>
+  <p>A B-Tree does random page writes and the WAL hides the latency. A <b>Log-Structured Merge-tree</b> asks: what if we just… didn't?</p>
+  <svg class="fig" viewBox="0 0 900 330" role="img" aria-label="LSM layout. Writes go to the WAL and the memtable in memory. A full memtable flushes to an L0 SSTable. Compaction merges L0 into L1, L1 into L2, each level about ten times larger.">
+    <g class="rough" stroke-width="2.2">
+      <rect x="40" y="30" width="200" height="60" rx="10" fill="#dff0ff" stroke="#2350b8"/>
+      <rect x="290" y="30" width="200" height="60" rx="10" fill="#fff3a3" stroke="#1d1d1f"/>
+      <path d="M20 110 H 880" stroke="#c62828" stroke-dasharray="9 6"/>
+      <g fill="#fff" stroke="#1d1d1f"><rect x="40" y="140" width="80" height="36" rx="4"/><rect x="130" y="140" width="80" height="36" rx="4"/><rect x="220" y="140" width="80" height="36" rx="4"/></g>
+      <rect x="40" y="200" width="380" height="36" rx="4" fill="#fff" stroke="#1d1d1f"/>
+      <rect x="40" y="260" width="820" height="36" rx="4" fill="#f3eedf" stroke="#1d1d1f"/>
+      <path d="M140 92 V 136" stroke="#2350b8" marker-end="url(#hf-ab)"/>
+      <path d="M170 178 V 196" stroke="#1d1d1f" marker-end="url(#hf-ak)"/>
+      <path d="M170 238 V 256" stroke="#1d1d1f" marker-end="url(#hf-ak)"/>
+    </g>
+    <g font-size="20" text-anchor="middle"><text x="140" y="66" fill="#2350b8">memtable (skip list)</text><text x="390" y="66">WAL (append)</text></g>
+    <text x="870" y="104" font-size="17" text-anchor="end" fill="#c62828">memory above · disk below</text>
+    <g font-size="16" text-anchor="middle"><text x="80" y="163">SST</text><text x="170" y="163">SST</text><text x="260" y="163">SST</text></g>
+    <g font-size="19"><text x="320" y="163">L0: one SSTable per flush, ranges overlap</text><text x="440" y="224">L1: 10× L0, disjoint ranges</text></g>
+    <text x="450" y="284" font-size="19" text-anchor="middle">L2: 10× L1 …</text>
+    <text x="156" y="128" font-size="16" fill="#2350b8">flush when full</text>
+    <text x="182" y="252" font-size="16" fill="#5a5650">compaction</text>
+  </svg>
+  <div class="flips">
+    <details class="flip"><summary>Memtable</summary><div>An in-memory sorted structure (skip list or red-black tree). All writes land here first.</div></details>
+    <details class="flip"><summary>WAL</summary><div>Same idea as the B-Tree's. Every memtable write is also appended to a log so a crash does not lose it.</div></details>
+    <details class="flip"><summary>SSTable</summary><div>When the memtable fills, it is frozen and written <i>whole</i> to disk as one sorted file. It never changes again.</div></details>
+    <details class="flip"><summary>Levels (L0, L1, L2, …)</summary><div>SSTables accumulate at L0, then merge into larger files at L1, then L2. Each level is typically 10× the previous.</div></details>
+    <details class="flip"><summary>Compaction</summary><div>Background workers merge overlapping SSTables, dropping duplicates and applying tombstones.</div></details>
+  </div>
+<pre class="hf-code">
+INSERT(k, v)
+    1. append (k, v) to the WAL              ← sequential
+    2. insert (k, v) into the memtable       ← in-memory only
+    3. ack to client //✎ no page read, no page write
+
+later, when the memtable hits its threshold:
+    4. seal it, allocate a new one
+    5. write the sealed memtable as a sorted SSTable   ← sequential
+    6. retire the old WAL segment
+</pre>
+</section>
+
+<section class="page">
+  <h3 style="margin-top:0">Three properties fall out</h3>
+  <div class="row">
+    <div class="sticky tl"><b>1 · Every disk write is sequential</b>WAL appends, memtable flushes, compaction reads and writes.</div>
+    <div class="sticky blue tr"><b>2 · Writes never overwrite</b>SSTables are immutable. Updates are new entries that shadow old ones; deletes are tombstones.</div>
+    <div class="sticky tl2"><b>3 · Reads must merge files</b>A key may live in the memtable, in any L0 SSTable, and in one SSTable per level below.</div>
+  </div>
+  <p>1 and 2 let LSMs sustain millions of writes per second. 3 is the cost. How does a read avoid touching every SSTable?</p>
+  <h3>SSTables: sorted, indexed, immutable</h3>
+  <svg class="fig" viewBox="0 0 900 140" role="img" aria-label="SSTable file layout from left to right: several data blocks, an index block, a bloom filter, metadata, and a fixed-size footer that points to the index and metadata.">
+    <g class="rough" stroke-width="2.2">
+      <g fill="#fff" stroke="#1d1d1f"><rect x="20" y="40" width="110" height="56"/><rect x="130" y="40" width="110" height="56"/><rect x="240" y="40" width="110" height="56"/></g>
+      <rect x="350" y="40" width="140" height="56" fill="#dff0ff" stroke="#2350b8"/>
+      <rect x="490" y="40" width="140" height="56" fill="#fff3a3" stroke="#1d1d1f"/>
+      <rect x="630" y="40" width="130" height="56" fill="#f3eedf" stroke="#1d1d1f"/>
+      <rect x="760" y="40" width="120" height="56" fill="#e3f4df" stroke="#2e7d32"/>
+      <path d="M820 100 C 820 130, 420 130, 420 100" fill="none" stroke="#2350b8" stroke-width="1.8" marker-end="url(#hf-ab)"/>
+    </g>
+    <g font-size="18" text-anchor="middle"><text x="75" y="74">data blk</text><text x="185" y="74">data blk</text><text x="295" y="74">data blk</text><text x="420" y="74">index</text><text x="560" y="74">bloom</text><text x="695" y="74">metadata</text><text x="820" y="74">footer</text></g>
+    <text x="20" y="28" font-size="17" fill="#5a5650">sorted, compressed (key, value) runs, 4–32 KB each</text>
+    <text x="620" y="134" font-size="17" fill="#2350b8">read first</text>
+  </svg>
+  <table>
+    <tr><th>Section</th><th>What is in it</th></tr>
+    <tr><td>Data blocks</td><td>Sorted, compressed runs of <code>(key, value)</code> entries. Typically 4–32 KB each.</td></tr>
+    <tr><td>Index block</td><td>One entry per data block: <code>last_key_in_block → block_offset</code>. Loaded into memory when the SSTable is opened.</td></tr>
+    <tr><td>Bloom filter</td><td>A bit array with k hashes: "is key K possibly in this file?"</td></tr>
+    <tr><td>Metadata</td><td>Min/max key, entry count, codec, sequence numbers.</td></tr>
+    <tr><td>Footer</td><td>Fixed-size pointer to the index and metadata. Read first.</td></tr>
+  </table>
+<pre class="hf-code">
+1. open the file; read the footer
+2. footer points to index + metadata
+3. consult the bloom filter → "definitely not here" → stop //✎ in memory, no I/O
+4. binary search the in-memory index → find the one block that could contain K
+5. read that single data block from disk //✎ the only disk read
+6. binary search inside the block → return K's value (or "not found")
+</pre>
+  <p><b>One disk read per SSTable, gated by an in-memory bloom check.</b> At 1% false positives, a key truly absent costs zero disk reads 99% of the time.</p>
+  <div class="cards">
+    <div class="card"><div class="hand">lock-free reads</div><p>Compaction writes new files; readers see the old set or the new set, never half of one.</p></div>
+    <div class="card"><div class="hand">trivial compression</div><p>Sorted, deduplicated runs compress to 20–40% of memtable size.</p></div>
+    <div class="card"><div class="hand">"ship the file"</div><p>Cassandra streams SSTables verbatim to new replicas.</p></div>
+  </div>
+</section>
+
+<!-- ═══════════════ STEP 7 BLOOM ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="Page, Heap, B+Tree, WAL, Buffer pool, LSM, Bloom, Compaction, MVCC, Recovery" data-at="7"></div>
+  <h2>The bloom filter: probably not, definitely yes</h2>
+  <p>A bit array <code>B</code> of <code>m</code> bits plus <code>k</code> hash functions. To add a key, set <code>B[h₁(k)] = B[h₂(k)] = … = B[h_k(k)] = 1</code>. To check, test the same <code>k</code> bits: any <code>0</code> means <i>definitely not</i>; all <code>1</code> means <i>probably</i>.</p>
+<pre class="hf-code">
+add(k):       for i in 1..k:  B[h_i(k)] = 1
+contains(k):  for i in 1..k:  if B[h_i(k)] == 0: return NO //✎ NO is final
+              return MAYBE //✗ MAYBE is checked against disk
+</pre>
+  <div class="hf-say" data-who="you" data-name="YOU">No false negatives. <code>NO</code> is final, <code>MAYBE</code> goes to disk.</div>
+  <div class="row">
+    <div class="sticky tl"><b>Tune it</b>10 bits per key gives ~1%. 16 bits per key gives ~0.05%.</div>
+    <div class="sticky blue tr"><b>Size it</b>A 1 GB SSTable with ~10 M keys at 10 bits/key: a ~12 MB bloom. Trivial to keep in memory.</div>
+  </div>
+  <div class="hf-box" data-kind="sharpen">
+    <p>A point read for a key that does not exist, across 10 SSTables, each with a 1% false-positive bloom. Expected disk reads? <span class="hand">________</span>. Without blooms? <span class="hand">________</span></p>
+  </div>
+  <p>LSM read amplification with bloom filters is close to constant in practice. Without them, every point lookup would touch every SSTable, and the LSM would be a non-starter.</p>
+
+<!-- ═══════════════ STEP 8 COMPACTION ═══════════════ -->
+  <div class="hf-here" data-steps="Page, Heap, B+Tree, WAL, Buffer pool, LSM, Bloom, Compaction, MVCC, Recovery" data-at="8" style="margin-top:30px"></div>
+  <div class="hf-ticket"><div class="src">TICKET #362</div><div class="msg">"Event log writes stalled for 40 s. Dashboard: L0 file count 31."<small>Reported by: on-call, at 3 a.m.</small></div></div>
+  <h2>Compaction: the operational reality</h2>
+  <p>Compaction keeps an LSM from drowning in its own files: merge overlapping SSTables, drop obsolete versions, apply tombstones, bound read amplification. It is the LSM's vacuum, and the strategy you pick is its biggest performance lever.</p>
+</section>
+
+<section class="page">
+  <div class="cards">
+    <div class="card"><div class="hand">Leveled (RocksDB / LevelDB default)</div>
+      <ul>
+        <li>L0 is special: its SSTables overlap in key range (one per flush). Capped at ~4 files; beyond that, writes stall.</li>
+        <li>L1…Ln: SSTables within a level have <i>disjoint</i> key ranges. L(i+1) is 10× L(i).</li>
+        <li>Compaction picks one SSTable at L(i), merges it with every overlapping SSTable at L(i+1), writes new files into L(i+1).</li>
+      </ul></div>
+    <div class="card"><div class="hand">Tiered (Cassandra default, RocksDB "universal")</div>
+      <ul>
+        <li>Each tier collects several SSTables of similar size.</li>
+        <li>When enough small ones exist, they merge into one big SSTable at the next tier.</li>
+      </ul></div>
+  </div>
+  <table>
+    <tr><th>Metric</th><th>Leveled</th><th>Tiered</th></tr>
+    <tr><td>Read amplification</td><td>Low (~1 per level, bloom-shielded)</td><td>High (many files per tier, more bloom checks)</td></tr>
+    <tr><td>Write amplification</td><td>High (~10× per key as it descends levels)</td><td>Low (~log_T(N) rewrites per key)</td></tr>
+    <tr><td>Space amplification</td><td>~1.1×</td><td>Up to ~2× (temporary duplicates)</td></tr>
+  </table>
+  <div class="row">
+    <div class="sticky tl"><b>Leveled</b>when reads are hot and you can afford write CPU.</div>
+    <div class="sticky blue tr"><b>Tiered</b>when writes are the bottleneck and read latency can wait.</div>
+  </div>
+  <div class="hf-box" data-kind="watch">
+    <p>Compaction competes with foreground I/O for disk bandwidth in both strategies. When it falls behind, the L0 file count grows, reads stall, then writes stall. "L0 → L1 compaction lagging" is the canonical Cassandra/RocksDB on-call symptom. That is ticket #362.</p>
+  </div>
+
+  <h2>Three numbers: B-Tree vs LSM, quantified</h2>
+  <table>
+    <tr><th>Metric</th><th>Asks</th><th>B+Tree</th><th>LSM (leveled)</th><th>LSM (tiered)</th></tr>
+    <tr><td><b>Read amplification</b></td><td>I/Os per logical read</td><td>1–4</td><td>1–2 (with bloom)</td><td>2–10</td></tr>
+    <tr><td><b>Write amplification</b></td><td>Disk bytes per logical byte written</td><td>2–10 (WAL + page)</td><td>10–30</td><td>3–10</td></tr>
+    <tr><td><b>Space amplification</b></td><td>Disk bytes per logical byte stored</td><td>1.1–1.5</td><td>1.1</td><td>1.5–2</td></tr>
+  </table>
+  <div class="cards">
+    <div class="card"><div class="hand">B-Tree</div><p>Cheap reads (a couple of cached page hits) for moderate write amp (WAL + dirty page) and tight space.</p></div>
+    <div class="card"><div class="hand">Leveled LSM</div><p>The cheapest reads of all (bloom-shielded) for brutal write amp (every key rewritten on its way down), excellent space.</p></div>
+    <div class="card"><div class="hand">Tiered LSM</div><p>The cheapest writes (each key rewritten only a few times) for higher read amp and bloated disk.</p></div>
+  </div>
+</section>
+
+<section class="page">
+  <h3 style="margin-top:0">Pick by workload</h3>
+  <table>
+    <tr><th>Pick B+Tree when…</th><th>Pick LSM when…</th></tr>
+    <tr><td>Reads dominate, or reads chase recent writes</td><td>Writes dominate (logs, metrics, events, IoT)</td></tr>
+    <tr><td>You need strong, low-latency in-place updates (banking, OLTP)</td><td>You can tolerate higher read latency or use bloom filters effectively</td></tr>
+    <tr><td>You need MVCC with predictable space</td><td>You are on slow disk, or care about flash endurance</td></tr>
+    <tr><td>You need transactional joins, foreign keys, complex plans</td><td>You need horizontal scale: Cassandra, Scylla, BigTable, Dynamo</td></tr>
+    <tr><td>You want cheap point-in-time snapshots</td><td>Range scans on time-prefixed keys compress well</td></tr>
+  </table>
+  <div class="row">
+    <div class="sticky tl"><b>WiredTiger</b>(MongoDB) lets you pick per collection.</div>
+    <div class="sticky blue tr"><b>MyRocks</b>MySQL with RocksDB underneath, used at Facebook for write-heavy MySQL.</div>
+    <div class="sticky green tl2"><b>FoundationDB</b>A B-Tree for storage and an LSM-like log for the transaction system.</div>
+  </div>
+  <p>The two structures are not enemies. They solve different shapes of the same problem.</p>
+
+  <h2>The write path: one <code>INSERT</code>, every microsecond</h2>
+  <pre>INSERT INTO users (id, email, name) VALUES (42, 'alice@example.com', 'Alice');</pre>
+  <p>PostgreSQL, heap on <code>users</code>, B-Tree index on <code>id</code>:</p>
+  <svg class="fig" viewBox="0 0 900 200" role="img" aria-label="INSERT timeline in microseconds: socket 5, parse and plan 30, executor 10, heap insert 10, WAL append 10, index insert 10, commit fsync 50 marked as the sync point, ack 5. Total about 100 to 130 microseconds.">
+    <g class="rough" stroke-width="2">
+      <g fill="#fff" stroke="#1d1d1f">
+        <rect x="20" y="60" width="30" height="50"/><rect x="50" y="60" width="180" height="50"/><rect x="230" y="60" width="60" height="50"/><rect x="290" y="60" width="60" height="50"/><rect x="350" y="60" width="60" height="50"/><rect x="410" y="60" width="60" height="50"/>
+      </g>
+      <rect x="470" y="60" width="300" height="50" fill="#fff2f0" stroke="#c62828"/>
+      <rect x="770" y="60" width="30" height="50" fill="#fff" stroke="#1d1d1f"/>
+    </g>
+    <g font-size="16" text-anchor="middle"><text x="140" y="90">parse + plan 30</text><text x="260" y="90">exec</text><text x="320" y="90">heap</text><text x="380" y="90">WAL</text><text x="440" y="90">index</text><text x="620" y="90" fill="#c62828">COMMIT fsync 50 µs</text></g>
+    <g font-size="15" fill="#5a5650"><text x="20" y="134">socket 5</text><text x="770" y="134">ack 5</text></g>
+    <text x="620" y="44" font-size="18" text-anchor="middle" fill="#c62828">← SYNC POINT</text>
+    <text x="20" y="180" font-size="19">≈ 100 µs on warm cache, NVMe. Group commit splits the fsync across the batch.</text>
+  </svg>
+  <pre>1. SOCKET             ~5 µs    backend reads the wire-protocol message
+2. PARSE + PLAN       ~30 µs   AST → "Insert on users with index updates"
+3. EXECUTOR           ~10 µs   form tuple in memory, take row lock, take snapshot
+4. HEAP INSERT        ~10 µs   FSM → page 1842 → pin, latch, write tuple → TID (1842, 17)
+5. WAL APPEND         ~10 µs   XLOG_HEAP_INSERT record → WAL buffer in shared memory
+6. INDEX INSERT       ~10 µs   B-Tree leaf for id=42; maybe split → more WAL records
+7. COMMIT — fsync     ~50 µs   XLOG_COMMIT → fsync(WAL) up to commit LSN   ← SYNC POINT
+8. ACK                ~5 µs    release locks, send CommandComplete
+
+   ── async, much later ──
+9. BACKGROUND WRITER           eventually flush dirty page 1842 to disk
+10. CHECKPOINT                 force all dirty pages prior to a given LSN, truncate WAL</pre>
+</section>
+
+<section class="page">
+  <h3 style="margin-top:0">The same INSERT on an LSM</h3>
+  <pre>1. WriteBatch built in client thread
+2. Append to WAL → fsync (group commit)        ← SYNC POINT
+3. Insert into active memtable (skip list)
+4. Ack
+
+   ── async ──
+5. Memtable full → freeze, allocate a new one
+6. Flush thread writes the immutable memtable as an L0 SSTable
+7. WAL segment retired
+8. Compaction threads merge L0 → L1, L1 → L2, …</pre>
+  <p>Almost nothing synchronous after the WAL fsync. That is how a single RocksDB node sustains a million writes per second.</p>
+
+  <h2>The read path: one <code>SELECT</code>, hot and cold</h2>
+  <pre>SELECT id, email, name FROM users WHERE id = 42;</pre>
+  <div class="row">
+<pre class="hf-code" style="flex:1 1 400px">
+1. Parse + plan: picks 'Index Scan using users_pkey'.
+2. Open the index; call index_first(42).
+3. B-Tree traversal:
+     root page  → almost always cached
+     branch     → almost always cached
+     leaf       → often cached for hot keys
+   → returns TID (1842, 17)
+4. Heap fetch:
+     buffer_pool.get(1842)
+       cached → return immediately (~5 µs)
+       miss   → pread() from disk (~100 µs on NVMe) //✗ the cold-path cost
+   → locate slot 17 → tuple bytes
+5. MVCC visibility check (next beat).
+6. Project (id, email, name) → form result → send on wire.
+</pre>
+<pre class="hf-code" style="flex:1 1 400px">
+1. Build the lookup key (binary serialized id=42).
+2. Check the memtable (and any immutable memtables).
+     skip-list lookup, fully in memory
+     if found → check for tombstone, return
+3. For each L0 SSTable, newest first:
+     bloom check → likely skip //✎ ranges overlap, so check each
+     else read index + data block → check tombstone
+4. For each level L1..Ln:
+     binary-search the level's manifest → find the one SSTable whose
+       key range contains 42
+     bloom check
+     read one data block
+5. Return the newest non-tombstoned value.
+</pre>
+  </div>
+  <p class="small">Left: PostgreSQL (B-Tree). Right: RocksDB (LSM).</p>
+  <div class="row">
+    <div class="sticky tl"><b>PostgreSQL</b>Hot path (everything cached): ~30 µs. Cold path (heap page miss): ~200 µs, dominated by one disk read.</div>
+    <div class="sticky blue tr"><b>Index-only scan</b>If every requested column is in the index, skip the heap: check the visibility map and return the index entry.</div>
+    <div class="sticky green tl2"><b>RocksDB</b>Read amplification = how many places we checked. Blooms keep disk I/O near one when the key exists, near zero when it does not.</div>
+  </div>
+</section>
+
+<!-- ═══════════════ STEP 9 MVCC ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="Page, Heap, B+Tree, WAL, Buffer pool, LSM, Bloom, Compaction, MVCC, Recovery" data-at="9"></div>
+  <div class="hf-ticket"><div class="src">TICKET #377</div><div class="msg">"The month-end report ran for 6 hours. Meanwhile the <code>balances</code> table grew from 4 GB to 19 GB."<small>Reported by: DBA · Row count did not change</small></div></div>
+  <h2>Reads that don't block writers</h2>
+  <p>The hardest moment in storage-engine design is an <code>UPDATE</code> while another transaction reads the same row. A write lock that blocks readers is correct but unusable: one hot row becomes a queue, and a long read blocks every writer.</p>
+  <div class="hf-box" data-kind="remember">
+    <p><b>MVCC</b> (Multi-Version Concurrency Control): readers never block writers, writers never block readers. Keep the old version until no transaction needs it. A reader sees the version current when its transaction started.</p>
+  </div>
+  <p>The premise is simple; the accounting is not. Three engines do it three ways.</p>
+  <h3>PostgreSQL: a version chain in the heap</h3>
+  <p>PostgreSQL never overwrites a tuple. Each row carries hidden columns:</p>
+  <table>
+    <tr><th>Hidden column</th><th>Meaning</th></tr>
+    <tr><td><code>xmin</code></td><td>Transaction ID that created this version</td></tr>
+    <tr><td><code>xmax</code></td><td>Transaction ID that <i>deleted</i> (or updated → deleted-old) this version; 0 = still live</td></tr>
+    <tr><td><code>ctid</code></td><td>This tuple's TID <code>(page, slot)</code></td></tr>
+    <tr><td><code>t_ctid</code></td><td>Pointer to the <i>next</i> version of this row (a HOT or update chain)</td></tr>
+  </table>
+  <svg class="fig" viewBox="0 0 900 200" role="img" aria-label="Version chain: the old tuple with xmin 100 and xmax 205 points by t_ctid to the new tuple with xmin 205 and xmax 0. A snapshot taken before 205 committed sees the old version; a later snapshot sees the new one.">
+    <g class="rough" stroke-width="2.2">
+      <rect x="60" y="50" width="300" height="90" rx="10" fill="#f3eedf" stroke="#1d1d1f"/>
+      <rect x="540" y="50" width="300" height="90" rx="10" fill="#dff0ff" stroke="#2350b8"/>
+      <path d="M362 95 H 536" stroke="#1d1d1f" marker-end="url(#hf-ak)"/>
+    </g>
+    <g font-size="19"><text x="80" y="82">email = a@x</text><text x="80" y="110">xmin 100 · xmax 205</text><text x="560" y="82" fill="#2350b8">email = b@x</text><text x="560" y="110" fill="#2350b8">xmin 205 · xmax 0</text></g>
+    <text x="450" y="84" font-size="17" text-anchor="middle">t_ctid</text>
+    <text x="210" y="174" font-size="18" text-anchor="middle" fill="#5a5650">old snapshot sees this (dead later)</text>
+    <text x="690" y="174" font-size="18" text-anchor="middle" fill="#2350b8">new snapshots see this</text>
+  </svg>
+  <div class="hf-box" data-kind="magnets" data-title="Code Magnets: UPDATE users SET email='b@x' WHERE id=42">
+    <p><code>UPDATE users SET email='b@x' WHERE id=42</code> does four things. Put them in order.</p>
+    <div class="hf-magnets">
+      <span>Set the old tuple's <code>t_ctid</code> to point at the new one</span>
+      <span>Update every index whose column changed (skip if HOT applies)</span>
+      <span>Insert a new tuple with the new email; <code>xmin</code> = my txid</span>
+      <span>Set the old tuple's <code>xmax</code> = my txid, in place</span>
+    </div>
+  </div>
+</section>
+
+<section class="page">
+<pre class="hf-code">
+version is visible to S iff
+    xmin committed before S started //✎ it existed when I started
+    AND (xmax = 0  OR  xmax committed after S started  OR  xmax aborted) //✎ and was not yet gone for me
+</pre>
+  <div class="row">
+    <div class="sticky tl"><b>In place?</b>Setting <code>xmax</code> mutates the old tuple's header. That is allowed: writers of the same row are mutually excluded by a row lock.</div>
+    <div class="sticky blue tr"><b>HOT</b>If no indexed column changed and the new tuple fits on the same page, skip the index updates.</div>
+  </div>
+  <div class="hf-box" data-kind="watch">
+    <p>Dead versions stay until <b>VACUUM</b> reclaims them. A long-running transaction holds back the visibility horizon, dead tuples accumulate, the table and indexes bloat, and autovacuum spends ever more I/O catching up. That is ticket #377.</p>
+  </div>
+
+  <h3>InnoDB: old versions live in the undo log</h3>
+  <p>InnoDB <i>does</i> update in place, but first writes the old version to an <b>undo log</b>. Readers rebuild old versions by walking the undo chain backward from the current row.</p>
+  <div class="hf-box" data-kind="fireside" data-title="Fireside Chat: PostgreSQL and InnoDB">
+    <div class="fire">
+      <div class="sp">PostgreSQL</div><div>Each update is a new tuple in the heap, next to live data. Readers walk forward via <code>t_ctid</code>. Cleanup is <code>VACUUM</code>.</div>
+      <div class="sp b">InnoDB</div><div>I update in place and push the old version to undo segments in a separate file. Readers walk backward via the undo pointer. My purge thread truncates undo.</div>
+      <div class="sp">PostgreSQL</div><div>My write amp is high: a new tuple and new index entries. A long reader bloats my table.</div>
+      <div class="sp b">InnoDB</div><div>Mine is lower: an in-place write plus a small undo record. A long reader grows my undo log instead.</div>
+      <div class="sp">PostgreSQL</div><div>So the same long <code>SELECT</code> hurts us both, in a different shape.</div>
+    </div>
+  </div>
+  <table>
+    <tr><th>Aspect</th><th>PostgreSQL</th><th>InnoDB</th></tr>
+    <tr><td>Updates</td><td>New tuple per version</td><td>In-place; old version → undo log</td></tr>
+    <tr><td>Where old versions live</td><td>In the heap alongside live data</td><td>In undo segments (separate file)</td></tr>
+    <tr><td>Cleanup mechanism</td><td><code>VACUUM</code></td><td>Purge thread truncates undo</td></tr>
+    <tr><td>Read path for old versions</td><td>Walk forward via <code>t_ctid</code></td><td>Walk backward via undo pointer</td></tr>
+    <tr><td>Write amplification</td><td>High (new tuple + new index entries)</td><td>Lower (in-place write + small undo record)</td></tr>
+    <tr><td>Long-running readers cost</td><td>Table bloat</td><td>Undo log growth</td></tr>
+  </table>
+</section>
+
+<section class="page">
+  <h3 style="margin-top:0">LSM: there is no <code>UPDATE</code>, only newer writes</h3>
+  <p>An update is an insert with the same key; the merge picks the newest sequence number at read time. A delete inserts a <b>tombstone</b>.</p>
+  <pre>seq 1003: PUT  key=42 value="Alice"
+seq 1042: PUT  key=42 value="Alicia"   ← newer write
+seq 1078: DEL  key=42                  ← tombstone</pre>
+  <p>Reads walk SSTables newest-first and return the first entry for the key. A tombstone means "not found."</p>
+  <div class="row">
+    <div class="sticky tl"><b>Tombstones take space</b>They are physical entries, removed only when compaction can prove no older SSTable in the path holds the same key.</div>
+    <div class="sticky blue tr"><b>Mass deletes pollute</b><code>DELETE FROM t WHERE k BETWEEN a AND z</code> writes one tombstone per row, and they sit in L0 until compaction pushes them down. RocksDB's <b>range tombstone</b> is one entry: "delete everything in [a, z)".</div>
+  </div>
+  <p>LSM MVCC: the sequence number is the version. A snapshot captures a sequence number; reads filter to entries at or below it. Cheap, immutable, no vacuum.</p>
+  <div class="hf-box" data-kind="sharpen" data-title="Who wins?">
+    <p>Snapshot taken at seq 1050. What does a read of key 42 return? <span class="hand">________</span>. Snapshot at seq 1100? <span class="hand">________</span></p>
+  </div>
+
+<!-- ═══════════════ STEP 10 RECOVERY ═══════════════ -->
+  <div class="hf-here" data-steps="Page, Heap, B+Tree, WAL, Buffer pool, LSM, Bloom, Compaction, MVCC, Recovery" data-at="10" style="margin-top:30px"></div>
+  <div class="hf-ticket"><div class="src">TICKET #390</div><div class="msg">"Datacenter power blip. Postgres took 4 minutes to accept connections. Did we lose payments?"<small>Reported by: CFO, nervously</small></div></div>
+  <h2>Crash recovery: ARIES, or "the WAL was right all along"</h2>
+  <p>After power loss, two sources: the data files (possibly torn, partly flushed) and the WAL (durable up to the last fsync). Between the last checkpoint and the crash, the WAL is authoritative.</p>
+</section>
+
+<section class="page">
+  <svg class="fig" viewBox="0 0 900 220" role="img" aria-label="Timeline: checkpoint at LSN 900, crash at LSN 1500. On restart, REDO replays records 901 to 1500 forward, then UNDO walks uncommitted transactions backward, then the database opens.">
+    <g class="rough" stroke-width="2.2">
+      <path d="M40 80 H 860" stroke="#1d1d1f" marker-end="url(#hf-ak)"/>
+      <path d="M240 50 V 110" stroke="#2350b8" stroke-width="3"/>
+      <path d="M660 50 V 110" stroke="#c62828" stroke-width="3"/>
+      <path d="M244 150 H 656" stroke="#2350b8" stroke-width="3" marker-end="url(#hf-ab)"/>
+      <path d="M656 190 H 470" stroke="#c62828" stroke-width="3" marker-end="url(#hf-ar)"/>
+    </g>
+    <g font-size="19"><text x="160" y="40" fill="#2350b8">checkpoint @LSN=900</text><text x="600" y="40" fill="#c62828">crash @LSN=1500</text></g>
+    <text x="40" y="106" font-size="16" fill="#5a5650">dirty pages ≤ 900 durable</text>
+    <text x="300" y="140" font-size="18" fill="#2350b8">REDO 900 → 1500 (if page.LSN &lt; record.LSN)</text>
+    <text x="680" y="196" font-size="18" fill="#c62828">UNDO in-flight txns</text>
+  </svg>
+  <pre>Time →     checkpoint @LSN=900 ────────────── crash @LSN=1500 ────────
+                  │                                  │
+                  │  all dirty pages with LSN ≤ 900  │
+                  │  are durable on disk             │
+                  │                                  │
+                  └── WAL records 901..1500 may not yet be applied to data files
+
+On restart:
+  1. find the latest checkpoint record in the WAL  → LSN = 900
+  2. REDO: scan WAL from 900 → 1500
+        for each record: if page.LSN &lt; record.LSN, re-apply it
+        the data files reach LSN = 1500
+  3. UNDO: for every transaction still in flight at crash (no COMMIT record),
+        walk its records in reverse, apply compensation actions
+  4. open for connections</pre>
+  <p><b>ARIES</b>: Algorithms for Recovery and Isolation Exploiting Semantics, IBM 1992. Every relational engine you have heard of uses a variation.</p>
+  <div class="flips">
+    <details class="flip"><summary>Why is REDO safe to repeat?</summary><div><b>LSN-stamped pages.</b> Each page header holds the LSN of the last record applied, so re-applying a record already in the page is a no-op.</div></details>
+    <details class="flip"><summary>When may a dirty page be flushed?</summary><div><b>Write-ahead invariant.</b> Only <i>after</i> the WAL records describing its changes are durable.</div></details>
+    <details class="flip"><summary>What if we crash during recovery?</summary><div><b>CLRs</b> (compensation log records). UNDO logs its own actions, so a second crash mid-recovery loses no progress.</div></details>
+  </div>
+  <div class="row">
+    <div class="sticky tl"><b>Dial 1: checkpoint frequency</b>Frequent → shorter recovery, more steady-state I/O. Infrequent → faster steady state, minutes-long recovery. PG's <code>checkpoint_timeout</code> defaults to 5 minutes.</div>
+    <div class="sticky blue tr"><b>Dial 2: group commit</b>One fsync per commit caps throughput at ~1000 commits/sec on a typical SSD. Group commit trades ~100 µs of latency for 10–100× throughput.</div>
+  </div>
+  <div class="hf-say" data-who="you" data-name="YOU, TO THE CFO">Every payment we acknowledged had its WAL record fsynced first. The 4 minutes were REDO from the last checkpoint. Nothing acknowledged was lost.</div>
+</section>
+
+<!-- ═══════════════ UNDER THE HOOD ═══════════════ -->
+<section class="page">
+  <h2>Under the hood: four engines, one anatomy</h2>
+  <p>Every production engine combines the same pieces: a heap or tree, a WAL, a buffer or block cache, an MVCC scheme, a cleanup mechanism.</p>
+  <table>
+    <tr><th>Engine</th><th>Tables</th><th>Indexes</th><th>MVCC</th><th>Cleanup</th><th>Best fit</th></tr>
+    <tr><td><b>PostgreSQL</b></td><td>Heap (slotted pages)</td><td>B+Tree, GIN, GiST, BRIN</td><td>xmin/xmax in heap</td><td>autovacuum</td><td>OLTP, complex SQL, rich types</td></tr>
+    <tr><td><b>InnoDB</b> (MySQL)</td><td>Clustered B+Tree on PK</td><td>Secondary indexes store PK, not TID</td><td>Undo logs</td><td>Purge thread</td><td>OLTP, MySQL ecosystem</td></tr>
+    <tr><td><b>RocksDB</b></td><td>LSM (memtable + L0..Ln)</td><td>App maintains separate LSMs per index</td><td>Sequence numbers</td><td>Compaction threads</td><td>Embedded write-heavy KV</td></tr>
+    <tr><td><b>Cassandra</b></td><td>LSM, partitioned by <code>hash(partition_key)</code></td><td>Within partition, ordered by clustering key</td><td>Sequence numbers</td><td>Compaction</td><td>Distributed write-heavy</td></tr>
+  </table>
+  <div class="cards">
+    <div class="card"><div class="hand">PostgreSQL</div><p>Depth: rich types, deep SQL, MVCC for free. But heap + separate index means every non-HOT update touches all indexes, and vacuum is everyone's least favorite operator.</p></div>
+    <div class="card"><div class="hand">InnoDB</div><p>Clustered PK: range scans on the PK are near sequential. A secondary-index lookup needs <i>two</i> B-Tree walks (secondary → PK → row).</p></div>
+    <div class="card"><div class="hand">RocksDB</div><p>Knobs for everything, including knobs that hurt when turned wrong. Compaction tuning is a job.</p></div>
+    <div class="card"><div class="hand">Cassandra</div><p>Scales horizontally to thousands of nodes; pays in read amplification and tombstone pitfalls.</p></div>
+  </div>
+  <div class="hf-say" data-who="you" data-name="YOU">The engine is not the choice. The <i>workload</i> is the choice.</div>
+</section>
+
+<!-- ═══════════════ CHEAT CARDS ═══════════════ -->
+<section class="page">
+  <h2>The cheat card: the workload picks</h2>
+  <p>Describe the read shape, write shape, durability, and scale, and the engine almost picks itself.</p>
+  <table>
+    <tr><th>If your workload is…</th><th>Consider</th></tr>
+    <tr><td><b>Append-heavy</b> (events, metrics, logs, time-series)</td><td>LSM (Cassandra, Scylla, ClickHouse) or columnar OLAP</td></tr>
+    <tr><td><b>Mixed OLTP</b> with point reads and small updates</td><td>B-Tree relational (PG, MySQL, SQL Server, Oracle)</td></tr>
+    <tr><td>Rich <b>SQL with joins and aggregates</b></td><td>B-Tree relational</td></tr>
+    <tr><td><b>Horizontally scaled, eventual consistency OK</b></td><td>Distributed LSM (Cassandra, Scylla, Dynamo)</td></tr>
+    <tr><td><b>Horizontally scaled, strong consistency required</b></td><td>Spanner, CockroachDB, Yugabyte, FoundationDB (B-Tree + Paxos/Raft)</td></tr>
+    <tr><td><b>Analytical scans and aggregates</b></td><td>Columnar OLAP (ClickHouse, DuckDB, BigQuery, Snowflake)</td></tr>
+    <tr><td><b>Embedded in your app process</b></td><td>SQLite (B-Tree) or RocksDB (LSM)</td></tr>
+    <tr><td><b>Caching, durability optional</b></td><td>Redis (radix / hash / skip-list, not paged)</td></tr>
+    <tr><td><b>Documents, flexible schema</b></td><td>MongoDB / WiredTiger</td></tr>
+    <tr><td><b>Search (text, faceted)</b></td><td>Inverted indexes (Elasticsearch, OpenSearch)</td></tr>
+    <tr><td><b>Graph traversals</b></td><td>Neo4j, or relational with recursive CTEs</td></tr>
+  </table>
+  <h3>Hardware shifts moved the constants, not the shape</h3>
+  <div class="row">
+    <div class="sticky tl"><b>NVMe / PCIe Gen4</b>Random reads got cheap; B-Trees stay viable for larger working sets. LSMs lose some write edge but still win on flash endurance.</div>
+    <div class="sticky blue tr"><b>Object storage as primary (S3)</b>Forces immutable, large-segment designs. Everyone converges on LSM-shaped formats: Iceberg, Delta, Hudi.</div>
+    <div class="sticky green tl2"><b>Shared-disk (Aurora, Neon)</b>Splits the storage engine from compute. The "database" becomes a distributed WAL with a thin compute layer.</div>
+    <div class="sticky tr2"><b>Persistent memory (Optane, RIP)</b>Changed the constants but not the shape; engines that bet on it kept B-Trees for ordered structures.</div>
+  </div>
+</section>
+
+<!-- ═══════════════ CASEBOOK ═══════════════ -->
+<section class="page">
+  <h2>The pager casebook</h2>
+  <p>The note's failure list, as pages. Say the cause out loud, then tap.</p>
+  <details class="pager"><summary>After a power loss, a "committed" row is gone or a page is corrupt</summary><div><b>Cause:</b> <code>fsync</code> lied. Disks and filesystems historically acknowledged writes early for benchmarks. <b>Fix:</b> engines use <code>fdatasync</code>, <code>O_DSYNC</code>, or FUA flags.</div></details>
+  <details class="pager"><summary>A page is half old, half new after a crash</summary><div><b>Cause:</b> a torn or half-written page. <b>Defense:</b> page checksums in the header plus WAL REDO from the last checkpoint.</div></details>
+  <details class="pager"><summary>LSM writes stall; L0 file count climbing</summary><div><b>Cause:</b> runaway or lagging compaction (L0 → L1). <b>Watch:</b> L0 file count, pending compaction bytes.</div></details>
+  <details class="pager"><summary>Table and indexes bloat; autovacuum never catches up</summary><div><b>Cause:</b> a long-running reader holds back the visibility horizon (PostgreSQL); in InnoDB the same reader grows the undo log.</div></details>
+  <details class="pager"><summary>Three Cassandra nodes pegged, rest of cluster idle</summary><div><b>Cause:</b> a hot partition (e.g. 50 GB). A partition lives on one replica set; its SSTables and compactions all run there. <b>Fix:</b> split the partition key: compound key, time-bucket suffix, salt.</div></details>
+  <details class="pager"><summary>Random-key inserts saturate SSD IOPS</summary><div><b>Cause:</b> the B-Tree write wall: each insert is a random leaf read plus write. <b>Fix:</b> WAL + buffer pool absorb it up to a point; beyond that, an LSM.</div></details>
+
+  <h2>Limits: what this does not solve</h2>
+  <ul>
+    <li>The WAL only solves the <i>write</i> side; reads need the buffer pool.</li>
+    <li>Bloom filters do not help range scans; they answer "is key K here?" only.</li>
+    <li>MVCC does not make long readers free: bloat in PostgreSQL, undo growth in InnoDB.</li>
+    <li>Tombstones do not free space until compaction proves no older copy exists.</li>
+  </ul>
+</section>
+
+<!-- ═══════════════ INTERVIEW ═══════════════ -->
+<section class="page">
+  <h2>In the interview room</h2>
+  <p>A staff interviewer looks for three things: you know where time goes, you reason about workload shape and amplification, and you name a trade-off without flinching.</p>
+  <table>
+    <tr><th>Question</th><th>Tested</th><th>Shape of a strong answer</th></tr>
+    <tr><td>Walk me through <code>SELECT * FROM t WHERE id = 1</code>.</td><td>Every layer, where time is spent.</td><td>Network → parse → plan (index scan) → executor → B-Tree (root cached, leaf maybe not) → buffer pool → if miss, <code>pread</code> 8 KB → MVCC check → project → send. ~30 µs hot, ~200 µs cold.</td></tr>
+    <tr><td>Why is a B-Tree better than a BST for disk indexes?</td><td>Page-sized I/O.</td><td>BST = one key per page = one I/O per comparison. B-Tree packs hundreds of keys per page, so height for 1 B rows is 4, not 30. Bottleneck is page reads, not comparisons.</td></tr>
+    <tr><td>When would you pick Cassandra over PostgreSQL?</td><td>Workload shape, amplification.</td><td>Append-heavy, time-series, multi-region, eventual consistency tolerable → LSM + horizontal partitioning. PG wins on OLTP, joins, small-to-medium working sets.</td></tr>
+    <tr><td>What is write amplification, and why care?</td><td>LSM internals.</td><td>Bytes written to disk per logical user byte. Leveled LSM with 10× growth = ~10–30×. SSD endurance is byte-write limited, and compaction competes with foreground I/O.</td></tr>
+    <tr><td>Why does PostgreSQL need <code>VACUUM</code>?</td><td>MVCC.</td><td>PG never overwrites tuples; updates and deletes leave dead versions. Vacuum reclaims them and updates the visibility map. Long transactions hold back the horizon → bloat.</td></tr>
+    <tr><td>How does the WAL make a B-Tree fast?</td><td>Durability separation.</td><td>Turns synchronous random writes into one synchronous sequential append. Dirty pages flush asynchronously. The only sync cost is WAL fsync, amortized by group commit.</td></tr>
+    <tr><td>What is a bloom filter, and where does an LSM use it?</td><td>Read-amp mitigation.</td><td>Bit array with k hashes; no false negatives. Each SSTable carries one. A point read checks it in memory first, so I/O scales with "matching" SSTables, not "total".</td></tr>
+    <tr><td>Why is <code>fsync</code> important, and why might it lie?</td><td>Durability contract.</td><td><code>fsync</code> is the OS's only API for "really durable". Disks and filesystems historically lied for benchmarks, causing silent corruption after power loss. Engines now use <code>fdatasync</code>, <code>O_DSYNC</code>, or FUA flags.</td></tr>
+    <tr><td>Handle a 50 GB hot partition in Cassandra.</td><td>LSM physical layout.</td><td>Split the partition key: compound key, time-bucket suffix, salt. A partition lives on one replica set; write storms become CPU- and disk-bound on three machines while the rest idles.</td></tr>
+    <tr><td>Random reads to find a row in a 1 B-row indexed table?</td><td>Fanout.</td><td>8 KB pages, ~500 entries per internal page, height ≈ 4. Top two levels always cached. 1–2 real I/Os.</td></tr>
+    <tr><td>What changes if the working set fits in RAM?</td><td>Buffer pool dominance.</td><td>All hot reads are memory-speed (~30 µs). Writes still bottlenecked by WAL fsync. The B-Tree vs LSM gap narrows dramatically.</td></tr>
+    <tr><td>Clustered vs non-clustered index?</td><td>On-disk layout.</td><td>Clustered: the table IS the index (InnoDB PK); PK range scans are sequential; secondaries store the PK, so non-covering scans are two B-Trees. Non-clustered: heap + separate index → every lookup costs a heap fetch.</td></tr>
+  </table>
+</section>
+
+<section class="page">
+  <div class="hf-say" data-who="interviewer" data-name="INTERVIEWER">Design the storage layer of a key-value store. Five minutes.</div>
+  <div class="hf-box" data-kind="magnets" data-title="Code Magnets: the ten boxes">
+    <p>Put the ten steps of the answer in order.</p>
+    <div class="hf-magnets">
+      <span>Define MVCC: in-heap (PG) vs undo (InnoDB)</span>
+      <span>Pick the access pattern</span>
+      <span>Define the WAL</span>
+      <span>Identify failure modes</span>
+      <span>Pick the structure</span>
+      <span>Define recovery: ARIES</span>
+      <span>Define the page</span>
+      <span>Define compaction or vacuum</span>
+      <span>Define the buffer pool</span>
+      <span>Define backup and replication</span>
+    </div>
+  </div>
+  <p>Each of those ten boxes is one step deeper into a page of this chapter. The full list, with what goes in each box, is on the Solutions page.</p>
+
+  <!-- ═══════════════ BULLETS ═══════════════ -->
+  <div class="hf-box" data-kind="bullets">
+    <ul>
+      <li>DRAM ~100 ns, SSD ~100 µs: touch the disk as rarely as possible.</li>
+      <li>The page (4 / 8 / 16 KB) is the unit of I/O; slotted pages give rows stable <code>(page_no, slot_no)</code> TIDs.</li>
+      <li>Heap = unsorted array of pages; FSM finds room, VM enables index-only scans.</li>
+      <li>B+Tree: fanout ~200 → height 4 for a billion rows, top levels cached, 1–2 I/Os.</li>
+      <li>WAL: one sequential fsync is the only sync I/O; group commit amortizes it.</li>
+      <li>Buffer pool: clock-LRU, pin + latch, dirty pages flushed by evict, background writer, checkpoint.</li>
+      <li>LSM: WAL + memtable + immutable SSTables + compaction; every disk write sequential.</li>
+      <li>Bloom: no false negatives; 10 bits/key ≈ 1%.</li>
+      <li>Leveled = low read amp, high write amp; tiered = the reverse.</li>
+      <li>MVCC: PG versions in heap + VACUUM; InnoDB undo log + purge; LSM sequence numbers + tombstones.</li>
+      <li>ARIES: REDO from checkpoint, UNDO uncommitted; LSN-stamped pages, write-ahead rule, CLRs.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="page">
+  <h3 style="margin-top:0">Terms, one line each</h3>
+  <div class="flips">
+    <details class="flip"><summary>Access method</summary><div>The storage-engine API: open scan, fetch tuple, insert, update, delete.</div></details>
+    <details class="flip"><summary>ARIES</summary><div>The classic recovery protocol: REDO + UNDO with LSN-stamped pages.</div></details>
+    <details class="flip"><summary>B+Tree</summary><div>A B-Tree with all data in leaves and linked leaf pages for range scans.</div></details>
+    <details class="flip"><summary>Block (LSM)</summary><div>A unit of compression and read inside an SSTable; typically 4–32 KB.</div></details>
+    <details class="flip"><summary>Bloom filter</summary><div>Bit array with k hashes; no false negatives, controlled false positives.</div></details>
+    <details class="flip"><summary>Buffer pool</summary><div>The DB's own in-memory cache of pages, separate from the OS page cache.</div></details>
+    <details class="flip"><summary>Checkpoint</summary><div>A WAL marker after which all prior dirty pages are durable.</div></details>
+    <details class="flip"><summary>Compaction</summary><div>LSM background merge of SSTables to reclaim space and bound read amp.</div></details>
+    <details class="flip"><summary>Dirty page</summary><div>A page modified in the buffer pool but not yet on disk.</div></details>
+    <details class="flip"><summary>fsync</summary><div>The kernel call that flushes buffered writes to durable media.</div></details>
+    <details class="flip"><summary>Group commit</summary><div>Batching multiple transactions into one fsync.</div></details>
+    <details class="flip"><summary>Heap file</summary><div>The unsorted-pages-of-tuples layout PG uses for tables.</div></details>
+    <details class="flip"><summary>HOT update</summary><div>PG's heap-only-tuple optimization; avoids index updates when indexed columns are unchanged.</div></details>
+    <details class="flip"><summary>Latch</summary><div>A short-lived mutex on a page or buffer; distinct from a transactional lock.</div></details>
+    <details class="flip"><summary>LSN</summary><div>Log Sequence Number; monotonic byte offset within the WAL.</div></details>
+    <details class="flip"><summary>Memtable</summary><div>The in-memory sorted structure in an LSM; the buffer for incoming writes.</div></details>
+    <details class="flip"><summary>MVCC</summary><div>Multi-Version Concurrency Control; readers don't block writers.</div></details>
+    <details class="flip"><summary>Page</summary><div>Fixed-size unit of storage I/O (4 / 8 / 16 KB).</div></details>
+    <details class="flip"><summary>Slotted page</summary><div>Page layout with a slot array and tuples packed from the end.</div></details>
+    <details class="flip"><summary>SSTable</summary><div>Sorted String Table; immutable, sorted, indexed, bloom-filtered LSM file.</div></details>
+    <details class="flip"><summary>Tombstone</summary><div>LSM marker that a key is deleted.</div></details>
+    <details class="flip"><summary>TID / ctid</summary><div>Tuple ID: <code>(page_no, slot_no)</code>.</div></details>
+    <details class="flip"><summary>Vacuum</summary><div>PG's reclamation of dead tuples.</div></details>
+    <details class="flip"><summary>WAL</summary><div>Write-Ahead Log; the durability spine of every modern DB.</div></details>
+    <details class="flip"><summary>Write amplification</summary><div>Disk bytes written per logical user byte written.</div></details>
+  </div>
+</section>
+
+<!-- ═══════════════ SOLUTIONS ═══════════════ -->
+<section class="page">
+  <h2>Solutions</h2>
+  <div class="hf-box" data-kind="solution" data-title="Code Magnets: the heap insert">
+    <ol><li>ask the FSM for a page with enough free space</li><li>read that page into the buffer pool</li><li>find a dead slot, or grow the slot array</li><li>write the tuple bytes into the free area</li><li>update the slot array; update the page header</li><li>mark the page dirty; emit a WAL record</li><li>(later) flush the dirty page to disk</li></ol>
+  </div>
+  <div class="hf-box" data-kind="solution" data-title="The BST on disk">
+    <p>30 × 100 µs = <span class="answer">3 ms per lookup</span>. Times millions of queries per second, the index destroys the database.</p>
+  </div>
+  <div class="hf-box" data-kind="solution" data-title="Bloom math">
+    <p>10 × 0.01 = <span class="answer">0.1 expected disk reads</span>. Without blooms: <span class="answer">10</span>, one per SSTable.</p>
+    <pre>point read for a missing key across 10 SSTables
+  with bloom filters at 1% false-positive rate
+  = 10 × 0.01 = 0.1 expected disk reads</pre>
+  </div>
+  <div class="hf-box" data-kind="solution" data-title="Code Magnets: the PostgreSQL UPDATE">
+    <ol><li>Insert a new tuple with the new email; <code>xmin</code> = my txid</li><li>Set the old tuple's <code>xmax</code> = my txid, in place</li><li>Set the old tuple's <code>t_ctid</code> to point at the new one</li><li>Update every index whose column changed (skip if HOT applies)</li></ol>
+  </div>
+  <div class="hf-box" data-kind="solution" data-title="Who wins?">
+    <p>Snapshot 1050: <span class="answer">"Alicia"</span> (seq 1042 is the newest ≤ 1050). Snapshot 1100: <span class="answer">not found</span> (the tombstone at 1078).</p>
+  </div>
+  <div class="hf-box" data-kind="solution" data-title="Code Magnets: the ten boxes">
+    <ol>
+      <li><b>Pick the access pattern.</b> Point reads + writes, no range → hash + log. With range scans → ordered structure.</li>
+      <li><b>Pick the structure.</b> Write-heavy → LSM. Read-heavy → B-Tree. Mixed → benchmark.</li>
+      <li><b>Define the page.</b> 4 / 8 KB; slotted; checksummed; LSN-stamped.</li>
+      <li><b>Define the WAL.</b> Sequential append, group commit, segmented, truncated at checkpoint.</li>
+      <li><b>Define the buffer pool.</b> Clock-LRU; pin/latch protocol; dirty-page write-back.</li>
+      <li><b>Define MVCC.</b> In-heap (PG) vs undo (InnoDB); name the trade-off.</li>
+      <li><b>Define compaction or vacuum.</b> Background, bandwidth-throttled, observable.</li>
+      <li><b>Define recovery.</b> ARIES: REDO from last checkpoint, UNDO uncommitted.</li>
+      <li><b>Define backup and replication.</b> WAL shipping (B-Tree) or SSTable streaming (LSM).</li>
+      <li><b>Identify failure modes.</b> fsync lying, half-written pages, torn writes, runaway compaction, long-running readers, hot partitions.</li>
+    </ol>
+  </div>
+  <h3>Where to go next</h3>
+  <ul>
+    <li><a href="../../markdown/system-design/04-storage/02-database-storage-engines.md">Database Storage Engines</a>: the reference note this chapter retells.</li>
+    <li>Hellerstein, Stonebraker, Hamilton: <i>Architecture of a Database System</i> (2007). The canonical layered overview.</li>
+    <li>Goetz Graefe: <i>Modern B-Tree Techniques</i> (2011).</li>
+    <li>O'Neil et al: <i>The Log-Structured Merge-Tree</i> (1996). The original LSM paper.</li>
+    <li>Mohan et al: <i>ARIES</i> (1992). The recovery foundation.</li>
+    <li>Pat Helland: <i>Immutability Changes Everything</i> (2015).</li>
+    <li>Andy Pavlo's CMU 15-445 / 15-721 lectures. Free, exceptional.</li>
+    <li>Martin Kleppmann: <i>Designing Data-Intensive Applications</i>, chapter 3.</li>
+    <li>Facebook RocksDB wiki: practical compaction tuning.</li>
+    <li>PostgreSQL source: <code>src/backend/access/heap</code>, <code>src/backend/access/nbtree</code>, <code>src/backend/access/transam/xlog.c</code>.</li>
+  </ul>
+</section>
+
+<script>
+/* Head First chapter kit: turns small text blocks into hand-drawn figures.
+   Components: .hf-box[data-kind], .hf-say[data-who], .hf-here, pre.hf-seq, pre.hf-code, pre.hf-lanes.
+   The authoring guide is cheatsheets/head-first/AGENTS.md. */
+(function () {
+  "use strict";
+  const C = { ink: "#1d1d1f", soft: "#5a5650", faint: "#a39e94", blue: "#2350b8", red: "#c62828", green: "#2e7d32", panel: "#f3eedf" };
+  const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+  // ── shared drawing parts ───────────────────────────
+  const strokeHead = 'fill="none" stroke="#1d1d1f" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"';
+  const body = '<circle cx="35" cy="22" r="14" fill="#fff"/><path d="M35 36v36M35 48l-18 12M35 48l18 12M35 72l-13 30M35 72l13 30"/>';
+  const eyes = '<path d="M30 20h.1M40 20h.1" stroke-width="3.6"/>';
+  const CHARS = {
+    you: `<g ${strokeHead}>${body}${eyes}<path d="M29 28q6 4 12 0"/><path d="M22 14l3-7 4 5 4-7 3 6 5-5 2 7 4-2"/></g>`,
+    ops: `<g ${strokeHead}>${body}${eyes}<path d="M30 29h10"/><path d="M19 22a16 16 0 0 1 32 0"/><rect x="16" y="19" width="5" height="9" rx="2" fill="#1d1d1f"/><path d="M19 28q2 8 11 7"/></g>`,
+    pm: `<g ${strokeHead}>${body}<circle cx="30" cy="20" r="4"/><circle cx="41" cy="20" r="4"/><path d="M34 20h3"/><path d="M29 28q6 4 12 0"/><rect x="47" y="52" width="16" height="20" rx="2" fill="#fff3a3"/><path d="M50 58h10M50 63h10M50 68h6" stroke-width="1.5"/></g>`,
+    user: `<g ${strokeHead}>${body}${eyes}<path d="M29 29q6-3 12 0"/><rect x="49" y="50" width="11" height="18" rx="2" fill="#dff0ff"/></g>`,
+    interviewer: `<g ${strokeHead}>${body}<circle cx="30" cy="20" r="4"/><circle cx="41" cy="20" r="4"/><path d="M34 20h3M30 29h10"/><path d="M35 36l-3 6 3 14 3-14z" fill="#c62828" stroke-width="1.5"/></g>`,
+    kernel: `<g ${strokeHead}><rect x="10" y="8" width="50" height="46" rx="8" fill="#f3eedf"/>${eyes.replace(/20/g, "26")}<path d="M28 38q7 5 14 0"/><path d="M18 8V2M30 8V2M42 8V2M54 8V2M18 54v6M30 54v6M42 54v6M54 54v6"/><path d="M35 60v14M35 66l-14 8M35 66l14 8M35 74l-10 28M35 74l10 28"/></g>`
+  };
+  const ICON = (p) => `<g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${p}</g>`;
+  const ICONS = {
+    bulb: ICON('<path d="M15 4a8 8 0 0 0-5 14v4h10v-4a8 8 0 0 0-5-14z"/><path d="M11 25h8M12 28h6"/>'),
+    pencil: ICON('<path d="M4 26l3-9 14-14 6 6-14 14z"/><path d="M7 17l6 6M18 6l6 6"/>'),
+    qm: ICON('<path d="M10 10a5 5 0 1 1 7 4.6c-1.4.7-2 1.6-2 3V20"/><path d="M15 25v.5"/>'),
+    warn: ICON('<path d="M15 3l13 24H2z"/><path d="M15 11v8M15 23v.5"/>'),
+    cup: ICON('<path d="M5 11h16v7a7 7 0 0 1-7 7h-2a7 7 0 0 1-7-7z"/><path d="M21 13h2a3 3 0 0 1 0 6h-2M10 3c-1 2 1 3 0 5M15 3c-1 2 1 3 0 5"/>'),
+    fire: ICON('<path d="M15 3c2 6 9 8 9 15a9 9 0 0 1-18 0c0-4 3-6 3-9 2 2 3 4 3 4 0-4 1-7 3-10z"/>'),
+    magnet: ICON('<path d="M6 4v10a9 9 0 0 0 18 0V4h-6v10a3 3 0 0 1-6 0V4z"/><path d="M6 9h6M18 9h6"/>'),
+    mask: ICON('<path d="M3 9c4-3 20-3 24 0 0 8-4 14-12 14S3 17 3 9z"/><path d="M8 13q3-2 5 0M17 13q3-2 5 0"/>'),
+    bug: ICON('<ellipse cx="15" cy="17" rx="7" ry="9"/><path d="M15 8v18M8 13H3M8 19H3M22 13h5M22 19h5M11 6l-2-3M19 6l2-3"/>'),
+    check: ICON('<path d="M4 16l7 7L26 6"/>'),
+    key: ICON('<circle cx="9" cy="15" r="5"/><path d="M14 15h13M22 15v5M26 15v4"/>'),
+    pin: ICON('<path d="M10 3h10l-2 8 5 5H7l5-5z"/><path d="M15 16v11"/>'),
+    eye: ICON('<path d="M2 15s5-9 13-9 13 9 13 9-5 9-13 9S2 15 2 15z"/><circle cx="15" cy="15" r="4"/>')
+  };
+  const KINDS = {
+    brain: ["BRAIN POWER", "bulb"], sharpen: ["Sharpen your pencil", "pencil"], nodumb: ["There are no Dumb Questions", "qm"],
+    watch: ["Watch it!", "warn"], relax: ["Relax", "cup"], fireside: ["Fireside Chat", "fire"], magnets: ["Code Magnets", "magnet"],
+    whoami: ["Who am I?", "mask"], spotbug: ["Spot the bug", "bug"], bethe: ["Be the …", "eye"], bullets: ["BULLET POINTS", "check"],
+    solution: ["Exercise Solution", "key"], remember: ["Remember this", "pin"]
+  };
+
+  const defs = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+    <filter id="hf-rough" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7"/><feDisplacementMap in="SourceGraphic" scale="2.6"/></filter>
+    ${[["k", C.ink], ["b", C.blue], ["r", C.red], ["g", C.faint]].map(([id, c]) =>
+      `<marker id="hf-a${id}" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M1,1.5 L10.5,6 L1,10.5" fill="none" stroke="${c}" stroke-width="1.8" stroke-linecap="round"/></marker>`).join("")}
+    ${Object.entries(CHARS).map(([k, v]) => `<symbol id="hf-${k}" viewBox="0 0 70 110">${v}</symbol>`).join("")}
+    ${Object.entries(ICONS).map(([k, v]) => `<symbol id="hf-i-${k}" viewBox="0 0 30 30">${v}</symbol>`).join("")}
+  </defs></svg>`;
+
+  // ── boxes ──────────────────────────────────────────
+  function boxes() {
+    document.querySelectorAll(".hf-box[data-kind]").forEach((el) => {
+      const [title, icon] = KINDS[el.dataset.kind] || [el.dataset.kind, "pin"];
+      const tag = document.createElement("div");
+      tag.className = "tag";
+      tag.innerHTML = `<svg style="color:currentColor"><use href="#hf-i-${icon}"/></svg>${esc(el.dataset.title || title)}`;
+      el.prepend(tag);
+    });
+  }
+
+  // ── characters ─────────────────────────────────────
+  function characters() {
+    document.querySelectorAll(".hf-say[data-who]").forEach((el) => {
+      const bubble = document.createElement("div");
+      bubble.className = "bubble";
+      if (el.dataset.name) bubble.innerHTML = `<span class="who">${esc(el.dataset.name)}</span>`;
+      while (el.firstChild) bubble.appendChild(el.firstChild);
+      el.innerHTML = `<svg viewBox="0 0 70 110" role="img" aria-label="${esc(el.dataset.name || el.dataset.who)}"><use href="#hf-${el.dataset.who}"/></svg>`;
+      el.appendChild(bubble);
+    });
+  }
+
+  // ── you-are-here map ───────────────────────────────
+  function here() {
+    document.querySelectorAll(".hf-here[data-steps]").forEach((el) => {
+      const steps = el.dataset.steps.split(",").map((s) => s.trim());
+      const at = +el.dataset.at || 0;
+      const W = 960, n = steps.length, x0 = 50, x1 = W - 50, gap = (x1 - x0) / (n - 1);
+      const xs = steps.map((_, i) => x0 + i * gap);
+      let d = `M${xs[0]} 46`;
+      for (let i = 1; i < n; i++) d += ` Q ${xs[i - 1] + gap / 2} ${i % 2 ? 30 : 62}, ${xs[i]} 46`;
+      let s = `<path class="rough" d="${d}" fill="none" stroke="${C.faint}" stroke-width="2.2" stroke-dasharray="7 6"/>`;
+      steps.forEach((label, i) => {
+        const cur = i + 1 === at, done = i + 1 < at;
+        s += `<circle class="rough" cx="${xs[i]}" cy="46" r="${cur ? 15 : 10}" fill="${cur ? "#ffec6e" : done ? C.ink : "#fff"}" stroke="${cur ? C.red : C.ink}" stroke-width="${cur ? 3 : 2}"/>`;
+        s += `<text x="${xs[i]}" y="${cur ? 92 : 88}" text-anchor="middle" font-size="${cur ? 22 : 18}" fill="${cur ? C.red : C.soft}">${esc(label)}</text>`;
+      });
+      if (at) {
+        const x = xs[at - 1];
+        s += `<text x="${x}" y="8" text-anchor="middle" font-size="20" fill="${C.red}">you are here</text><path d="M${x} 13 V 24" stroke="${C.red}" stroke-width="2" marker-end="url(#hf-ar)"/>`;
+      }
+      el.innerHTML = `<svg viewBox="0 -8 ${W} 108" role="img" aria-label="Chapter map, step ${at} of ${n}: ${esc(steps[at - 1] || "")}">${s}</svg>`;
+    });
+  }
+
+  // ── sequence diagrams ──────────────────────────────
+  // actors: Client | Server      >  label   (left to right, ink)     <  label  (right to left)
+  // add r, b or g after the arrow for red, blue or grey: >r GET   <b 200 OK   >g SYN
+  // -- text   band across both lifelines     [L] text / [R] text   state note beside the last arrow end
+  // ]3 text   bracket on the right over the last 3 arrows     #L text   thick blue bar on the left lifeline from here down
+  function seq() {
+    document.querySelectorAll("pre.hf-seq").forEach((el) => {
+      const lines = el.textContent.split("\n").map((l) => l.trim()).filter(Boolean);
+      const W = +el.dataset.width || 960, L = +el.dataset.l || 250, R = +el.dataset.r || 640, dy = 22;
+      let names = ["Client", "Server"], y = 64, lastL = y, lastR = y, out = [], spans = [], bar = null;
+      const colors = { "": C.ink, r: C.red, b: C.blue, g: C.faint }, mk = { "": "k", r: "r", b: "b", g: "g" };
+      for (const line of lines) {
+        let m;
+        if ((m = line.match(/^actors:\s*(.+?)\s*\|\s*(.+)$/))) { names = [m[1], m[2]]; continue; }
+        if ((m = line.match(/^([<>])([rbg]?)\s+(.*)$/))) {
+          y += 52;
+          const right = m[1] === ">", col = colors[m[2]], [x1, x2] = right ? [L + 2, R - 4] : [R - 2, L + 4];
+          out.push(`<path class="rough" d="M${x1} ${y} L ${x2} ${y + dy}" stroke="${col}" stroke-width="2.2" marker-end="url(#hf-a${mk[m[2]]})"/>`);
+          out.push(`<text x="${(L + R) / 2}" y="${y - 3}" text-anchor="middle" font-size="22" fill="${col}">${esc(m[3])}</text>`);
+          spans.push([y, y + dy]);
+          if (right) { lastL = y; lastR = y + dy; } else { lastR = y; lastL = y + dy; }
+          continue;
+        }
+        if ((m = line.match(/^--\s*(.*)$/))) {
+          y += 50;
+          out.push(`<rect class="rough" x="${L + 10}" y="${y - 14}" width="${R - L - 20}" height="36" rx="10" fill="${C.panel}" stroke="${C.faint}" stroke-width="1.5"/>`);
+          out.push(`<text x="${(L + R) / 2}" y="${y + 10}" text-anchor="middle" font-size="20" fill="${C.soft}">${esc(m[1])}</text>`);
+          lastL = lastR = y; continue;
+        }
+        if ((m = line.match(/^\[([LR])\]\s*(.*)$/))) {
+          const left = m[1] === "L", yy = (left ? lastL : lastR) + 6;
+          out.push(`<text x="${left ? L - 16 : R + 16}" y="${yy}" text-anchor="${left ? "end" : "start"}" font-size="19" fill="${C.soft}">${esc(m[2])}</text>`);
+          continue;
+        }
+        if ((m = line.match(/^\](\d+)\s*(.*)$/))) {
+          const k = Math.min(+m[1], spans.length), a = spans[spans.length - k][0], b = spans[spans.length - 1][1], bx = R + 150;
+          out.push(`<path class="rough" d="M${bx} ${a} q 12 0 12 12 V ${(a + b) / 2 - 8} q 0 8 9 8 q -9 0 -9 8 V ${b - 12} q 0 12 -12 12" fill="none" stroke="${C.red}" stroke-width="2"/>`);
+          m[2].split("/").forEach((t, i) => out.push(`<text x="${bx + 30}" y="${(a + b) / 2 - 8 + i * 24}" font-size="22" fill="${C.red}">${esc(t.trim())}</text>`));
+          continue;
+        }
+        if ((m = line.match(/^#L\s*(.*)$/))) { bar = { y: lastL, text: m[1] }; continue; }
+      }
+      const H = y + (bar ? 120 : 64);
+      if (bar) {
+        out.push(`<path d="M${L} ${bar.y} V ${H - 14}" stroke="${C.blue}" stroke-width="8" stroke-linecap="round"/>`);
+        bar.text.split("/").forEach((t, i) => out.push(`<text x="${L - 16}" y="${bar.y + 30 + i * 22}" text-anchor="end" font-size="${i ? 19 : 23}" fill="${C.blue}">${esc(t.trim())}</text>`));
+      }
+      const head = `<path class="rough" d="M${L} 46 V ${H - 10} M${R} 46 V ${H - 10}" stroke="${C.faint}" stroke-width="2.4"/>
+        <text x="${L}" y="34" text-anchor="middle" font-size="27">${esc(names[0])}</text><text x="${R}" y="34" text-anchor="middle" font-size="27">${esc(names[1])}</text>`;
+      const svg = document.createElement("div");
+      svg.innerHTML = `<svg class="fig" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(el.dataset.label || "sequence diagram")}">${head}${out.join("")}</svg>`;
+      el.replaceWith(svg.firstChild);
+    });
+  }
+
+  // ── annotated code: write //✎ note (blue) or //✗ note (red) at the end of a line ──
+  function code() {
+    document.querySelectorAll("pre.hf-code").forEach((el) => {
+      const lines = el.innerHTML.replace(/^\n+|\s+$/g, "").split("\n");
+      const box = document.createElement("div");
+      box.className = "hf-code";
+      for (const raw of lines) {
+        const m = raw.match(/^(.*?)\s*\/\/([✎✗])\s?(.*)$/);
+        if (m) box.insertAdjacentHTML("beforeend", `<code>${m[1] || " "}</code><span class="${m[2] === "✗" ? "red" : ""}">${m[3]}</span>`);
+        else box.insertAdjacentHTML("beforeend", `<code class="full">${raw || " "}</code>`);
+      }
+      el.replaceWith(box);
+    });
+  }
+
+  // ── packet lanes ───────────────────────────────────
+  // ## heading     name: A1 A2 !B2 ~B3 | note      (!x lost, ~x held, | note; |! red note)
+  function lanes() {
+    document.querySelectorAll("pre.hf-lanes").forEach((el) => {
+      const div = document.createElement("div");
+      div.className = "hf-lanes";
+      el.textContent.split("\n").map((l) => l.trim()).filter(Boolean).forEach((line) => {
+        if (line.startsWith("## ")) { div.insertAdjacentHTML("beforeend", `<div class="lt">${esc(line.slice(3))}</div>`); return; }
+        const [lhs, note] = line.split(/\s\|/);
+        const [name, toks] = lhs.split(":");
+        const pks = (toks || "").trim().split(/\s+/).filter(Boolean).map((t) =>
+          t[0] === "!" ? `<span class="pk lost">${esc(t.slice(1))}</span>` : t[0] === "~" ? `<span class="pk held">${esc(t.slice(1))}</span>` : `<span class="pk">${esc(t)}</span>`).join("");
+        const n = note ? (note[0] === "!" ? `<span class="note red">${esc(note.slice(1).trim())}</span>` : `<span class="note">${esc(note.trim())}</span>`) : "";
+        div.insertAdjacentHTML("beforeend", `<div class="lane"><span class="ln">${name.trim() === "note" ? "" : esc(name.trim())}</span>${pks}${n}</div>`);
+      });
+      el.replaceWith(div);
+    });
+  }
+
+  // ── paper switcher: lets the reader try each paper style; the choice is kept per browser ──
+  const PAPERS = ["lined", "grid", "dots", "legal", "kraft", "plain"];
+  function paper() {
+    const body = document.body;
+    if (body.dataset.switcher === "off") return;
+    let saved = null;
+    try { saved = localStorage.getItem("hf-paper"); } catch (e) { /* storage blocked */ }
+    if (PAPERS.includes(saved)) body.dataset.paper = saved;
+    const bar = document.createElement("div");
+    bar.className = "hf-paper";
+    bar.setAttribute("role", "group");
+    bar.setAttribute("aria-label", "Paper style");
+    bar.innerHTML = "paper:" + PAPERS.map((p) => `<button type="button" data-p="${p}">${p}</button>`).join("");
+    const mark = () => bar.querySelectorAll("button").forEach((b) =>
+      b.setAttribute("aria-pressed", String(b.dataset.p === (body.dataset.paper || "lined"))));
+    bar.addEventListener("click", (e) => {
+      const p = e.target.dataset && e.target.dataset.p;
+      if (!p) return;
+      body.dataset.paper = p;
+      try { localStorage.setItem("hf-paper", p); } catch (err) { /* storage blocked */ }
+      mark();
+    });
+    mark();
+    body.appendChild(bar);
+  }
+
+  function pages() { document.querySelectorAll(".page").forEach((p, i) => { p.dataset.page = i + 1; }); }
+
+  function init() {
+    document.body.insertAdjacentHTML("afterbegin", defs);
+    seq(); code(); lanes(); here(); boxes(); characters(); pages(); paper();
+    window.addEventListener("beforeprint", () => document.querySelectorAll("details").forEach((d) => { d.open = true; }));
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+  else init();
+})();
+</script>
+</body>
+</html>

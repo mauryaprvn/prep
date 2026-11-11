@@ -1,0 +1,105 @@
+{
+ "note": "markdown/dsa/monotonic-stack-queue-recreated.md",
+ "out": "cheatsheets/head-first/monotonic-stack-queue-recreated-book.html",
+ "sections": {
+  "T": "Monotonic Stack And Queue",
+  "D": "Monotonic Stack: Definition",
+  "V1": "Stack Variation 1: the current resolves the stack",
+  "V2": "Stack Variation 2: the survivor resolves the current",
+  "M": "The mirror: walk the other way",
+  "V3": "Stack Variation 3: circular reach",
+  "V4": "Stack Variation 4: one pop, both boundaries",
+  "V5": "Stack Variation 5: the mirror, trapping rain water",
+  "DUP": "One run or two: the duplicate question",
+  "V6": "Stack Variation 6: count the subarrays an index owns",
+  "V7": "Stack Variation 7: answer a stream with compressed summaries",
+  "SP": "Stack Problem Set: Code",
+  "NGE": "Next Greater Element",
+  "DT": "Daily Temperatures",
+  "NGE2": "Next Greater Element II",
+  "LRH": "Largest Rectangle In Histogram",
+  "TRW": "Trapping Rain Water",
+  "SSM": "Sum Of Subarray Minimums",
+  "OSS": "Online Stock Span",
+  "Q": "Monotonic Queue: the second exit",
+  "Q1": "Queue Variation 1: expire by distance",
+  "Q2": "Queue Variation 2: expire by usefulness",
+  "Q3": "Queue Variation 3: the front feeds the next state",
+  "QP": "Queue Problem Set: Code",
+  "SWM": "Sliding Window Maximum",
+  "SSK": "Shortest Subarray With Sum At Least K",
+  "CSS": "Constrained Subsequence Sum",
+  "AM": "Amortized Analysis",
+  "DS": "Decision Summary"
+ },
+ "drawings": {
+  "D.1": {
+   "svg": "def.svg",
+   "label": "The engine: a stack of indexes kept in monotonic order."
+  },
+  "V4.5": {
+   "svg": "v4a.svg",
+   "label": "Variation 4 histogram: one pop gives both boundaries."
+  },
+  "Q.1": {
+   "svg": "q.svg",
+   "label": "The monotonic queue and its second exit."
+  }
+ },
+ "covers": [
+  "V4.7"
+ ],
+ "marks": {
+  "V1.2": [
+   "ans[j] = a[i]"
+  ]
+ },
+ "recall": {
+  "V1": [
+   [
+    "nearest greater or smaller",
+    "monotonic stack"
+   ],
+   [
+    "answer appears when current resolves older indexes",
+    "pop-to-answer"
+   ]
+  ],
+  "V3": [
+   [
+    "circular array",
+    "scan one extra lap"
+   ]
+  ],
+  "V4": [
+   [
+    "need previous and next boundary",
+    "pop gives right boundary; new top gives left boundary"
+   ]
+  ],
+  "V6": [
+   [
+    "sum over all subarrays by min or max",
+    "contribution ownership"
+   ]
+  ],
+  "Q1": [
+   [
+    "fixed-size window max or min",
+    "monotonic deque"
+   ]
+  ],
+  "Q2": [
+   [
+    "signed numbers and shortest valid subarray",
+    "prefix-sum deque"
+   ]
+  ],
+  "Q3": [
+   [
+    "DP needs best value in last `k` indexes",
+    "deque as transition optimizer"
+   ]
+  ]
+ }
+}

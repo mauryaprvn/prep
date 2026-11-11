@@ -30,7 +30,7 @@
   <text x="504" y="206" text-anchor="middle" class="chip">86</text>
   <text x="504" y="236" text-anchor="middle" class="chip">94</text>
   <text x="304" y="296" text-anchor="middle" class="neut">a scan of accounts 50 to 99 reads two adjacent shards</text>
-  <text x="304" y="326" text-anchor="middle" class="bad">every new account has a higher id, so S3 takes all new writes</text>
+  <text x="304" y="326" text-anchor="middle" class="bad">sequential IDs make the highest active range hot</text>
 
   <rect x="624" y="64" width="544" height="286" rx="12" fill="#ffffff" stroke="#d0d5dd"/>
   <text x="896" y="96" text-anchor="middle" class="ptl">hash: the shard comes from the hash</text>
@@ -50,9 +50,9 @@
   <text x="964"  y="206" text-anchor="middle" class="chip">94</text>
   <text x="1096" y="176" text-anchor="middle" class="chip">58</text>
   <text x="1096" y="206" text-anchor="middle" class="chip">61</text>
-  <text x="896" y="296" text-anchor="middle" class="neut">new accounts land anywhere, so the write rate stays even</text>
+  <text x="896" y="296" text-anchor="middle" class="neut">distinct IDs spread; one hot ID still has one owner</text>
   <text x="896" y="326" text-anchor="middle" class="bad">the same scan of 50 to 99 now reads every shard</text>
 
   <rect x="32" y="370" width="1136" height="56" rx="10" fill="#f9fafb" stroke="#e4e7ec"/>
-  <text x="600" y="404" text-anchor="middle" class="neut">Hashing spreads new accounts evenly. Ranges keep them in order, which is what a scan across accounts wants.</text>
+  <text x="600" y="404" text-anchor="middle" class="neut">Hashing spreads many distinct IDs; ranges preserve order and can reduce the number of shards a range scan visits.</text>
 </svg>

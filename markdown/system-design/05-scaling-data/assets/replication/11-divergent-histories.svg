@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 476" width="1200" height="476"
+     font-family="ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
+  <defs>
+    <marker id="o1" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L7,3 z" fill="#c2410c"/>
+    </marker>
+    <marker id="b1" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L7,3 z" fill="#2563eb"/>
+    </marker>
+    <style>
+      .title { fill:#101828; font-size:20px; font-weight:700; }
+      .lane  { fill:#101828; font-size:15px; font-weight:700; }
+      .laneo { fill:#9a3412; font-size:15px; font-weight:700; }
+      .laneb { fill:#1d4ed8; font-size:15px; font-weight:700; }
+      .body  { fill:#475467; font-size:14px; }
+      .gloss { fill:#667085; font-size:14px; }
+      .mono  { fill:#344054; font-size:14px; font-weight:700; font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .monoo { fill:#9a3412; font-size:14px; font-weight:700; font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .monob { fill:#1d4ed8; font-size:14px; font-weight:700; font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .warn  { fill:#9a3412; font-size:15px; font-weight:600; }
+      .neut  { fill:#344054; font-size:15px; }
+    </style>
+  </defs>
+  <rect width="1200" height="476" rx="14" fill="#ffffff"/>
+  <text x="32" y="40" class="title">After promotion, two machines hold different records at the same position</text>
+
+  <text x="32" y="198" class="lane">shared prefix</text>
+  <text x="32" y="218" class="gloss">history 7</text>
+  <line x1="170" y1="192" x2="560" y2="192" stroke="#98a2b3" stroke-width="7"/>
+  <circle cx="230" cy="192" r="9" fill="#98a2b3"/>
+  <circle cx="350" cy="192" r="9" fill="#98a2b3"/>
+  <circle cx="470" cy="192" r="9" fill="#98a2b3"/>
+  <text x="350" y="166" text-anchor="middle" class="gloss">both machines have all of this</text>
+
+  <circle cx="560" cy="192" r="11" fill="#101828"/>
+  <text x="540" y="226" text-anchor="end" class="mono">branch point</text>
+  <text x="540" y="248" text-anchor="end" class="gloss">promotion happened here</text>
+
+  <path d="M560,192 L640,112" fill="none" stroke="#c2410c" stroke-width="7" stroke-linecap="round"/>
+  <line x1="640" y1="112" x2="900" y2="112" stroke="#c2410c" stroke-width="7"/>
+  <circle cx="720" cy="112" r="9" fill="#c2410c"/>
+  <circle cx="840" cy="112" r="9" fill="#c2410c"/>
+  <text x="32" y="106" class="laneo">old leader</text>
+  <text x="32" y="126" class="gloss">still history 7</text>
+  <text x="720" y="88" text-anchor="middle" class="monoo">offset X</text>
+  <text x="720" y="68" text-anchor="middle" class="warn">the payment no follower received</text>
+  <line x1="910" y1="112" x2="960" y2="112" stroke="#c2410c" stroke-width="2.5" stroke-dasharray="5 4"/>
+  <text x="975" y="117" class="warn">stops here</text>
+
+  <path d="M560,192 L640,292" fill="none" stroke="#2563eb" stroke-width="7" stroke-linecap="round"/>
+  <line x1="640" y1="292" x2="1060" y2="292" stroke="#2563eb" stroke-width="7"/>
+  <circle cx="720" cy="292" r="9" fill="#2563eb"/>
+  <circle cx="840" cy="292" r="9" fill="#2563eb"/>
+  <circle cx="960" cy="292" r="9" fill="#2563eb"/>
+  <text x="32" y="286" class="laneb">new leader</text>
+  <text x="32" y="306" class="gloss">history 8</text>
+  <text x="720" y="326" text-anchor="middle" class="monob">offset X</text>
+  <text x="760" y="348" text-anchor="middle" class="body">a different write, same offset</text>
+  <line x1="1070" y1="292" x2="1140" y2="292" stroke="#2563eb" stroke-width="2.5" marker-end="url(#b1)"/>
+
+  <line x1="720" y1="128" x2="720" y2="276" stroke="#c2410c" stroke-width="1.5" stroke-dasharray="4 4"/>
+
+  <rect x="32" y="378" width="556" height="76" rx="10" fill="#fff7ed" stroke="#fdba74"/>
+  <text x="56" y="408" class="warn">"send me everything after X" has no answer</text>
+  <text x="56" y="432" class="body">An offset alone names two records, so splicing on it corrupts both.</text>
+
+  <rect x="612" y="378" width="556" height="76" rx="10" fill="#f9fafb" stroke="#e4e7ec"/>
+  <text x="636" y="408" class="neut">A point in history is identity plus offset: (8, X) and (7, X)</text>
+  <text x="636" y="432" class="body">Record where 8 branched from 7, and a rejoin can find its divergence.</text>
+</svg>

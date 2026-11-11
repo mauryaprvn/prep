@@ -1,0 +1,21 @@
+
+<g class="rough">
+<rect class="bar" x="820" y="150" width="130" height="86" rx="8" style=""/>
+<rect class="pop" x="960" y="150" width="130" height="86" rx="8" style="fill:#fff"/>
+<rect class="gone" x="1100" y="150" width="130" height="86" rx="8" style=""/>
+<rect class="wall" x="1370" y="150" width="130" height="86" rx="8" style=""/>
+</g>
+<text class="mono" x="885.0" y="189.0" text-anchor="middle">i = 0</text>
+<text class="mono" x="885.0" y="217.0" text-anchor="middle">h = 1</text>
+<text class="mono" x="1025.0" y="189.0" text-anchor="middle">i = 2</text>
+<text class="mono" x="1025.0" y="217.0" text-anchor="middle">h = 3</text>
+<text class="mono" x="1165.0" y="189.0" text-anchor="middle">i = 3</text>
+<text class="mono" x="1165.0" y="217.0" text-anchor="middle">h = 5</text>
+<text class="mono" x="1435.0" y="189.0" text-anchor="middle">i = 4</text>
+<text class="mono" x="1435.0" y="217.0" text-anchor="middle">h = 1</text>
+<g class="rough"><path class="arr" d="M1366 193 H 1236" marker-end="url(#ah)"/></g>
+<text class="lbl" x="1300" y="180" text-anchor="middle" style="font-size:22px">pops</text>
+<text class="tag" x="1165" y="270" text-anchor="middle" style="font-size:22px">pops</text>
+<text class="tag s" x="1025" y="270" text-anchor="middle" style="font-size:22px">pops</text>
+<text class="tag" x="885" y="270" text-anchor="middle" style="font-size:22px">previous smaller</text>
+<text class="tag" x="1435" y="270" text-anchor="middle" style="font-size:22px">next smaller</text>

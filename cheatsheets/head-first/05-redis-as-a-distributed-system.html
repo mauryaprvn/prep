@@ -1,0 +1,1280 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- generated-by: scripts/build-head-first.py from cheatsheets/head-first/src/05-redis-as-a-distributed-system.html; edit the source, not this file -->
+<!-- reference note: markdown/system-design/04-storage/05-redis-as-a-distributed-system.md -->
+<title>Redis as a Distributed System</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Permanent+Marker&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* Head First chapter kit. Shared by every chapter; scripts/build-head-first.py inlines it. */
+:root{
+  --paper:#fbf8f1; --desk:#e9e4d8; --ink:#1d1d1f; --soft:#5a5650; --faint:#a39e94; --rule:#e7e1d3;
+  --blue:#2350b8; --red:#c62828; --green:#2e7d32; --hl:#ffec6e; --sticky:#fff3a3; --sticky2:#dff0ff; --sticky3:#e3f4df;
+  --hand:'Caveat','Bradley Hand','Chalkboard SE','Comic Sans MS',cursive;
+  --marker:'Permanent Marker','Chalkboard SE','Marker Felt','Comic Sans MS',cursive;
+  --serif:'Source Serif 4',Georgia,'Times New Roman',serif;
+  --mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --sk:255px 15px 225px 15px/15px 225px 15px 255px;
+  --sk2:15px 255px 15px 225px/225px 15px 255px 15px;
+}
+*{box-sizing:border-box}
+html{background:var(--desk)}
+body{margin:0;color:var(--ink);font:18px/1.6 var(--serif);background:var(--desk);-webkit-font-smoothing:antialiased}
+a{color:var(--blue)}
+code,pre,.hf-code,.pk{font-variant-ligatures:none;font-feature-settings:"liga" 0,"calt" 0;tab-size:4}
+
+/* ── pages ─────────────────────────────────────────── */
+/* A page is three background layers: a margin line, a pattern, and a paper colour.
+   Each paper style below only changes these four variables. */
+.page{--mx:66px;--mline:#efb4b4;--pcolor:var(--paper);
+  --pattern:repeating-linear-gradient(0deg,transparent 0 31px,var(--rule) 31px 32px);
+  position:relative;max-width:1040px;margin:36px auto;padding:56px 64px 64px 92px;
+  background:linear-gradient(90deg,transparent var(--mx),var(--mline) var(--mx),var(--mline) calc(var(--mx) + 2px),transparent calc(var(--mx) + 2px)),var(--pattern),var(--pcolor);
+  box-shadow:0 1px 0 #d8d1c1,0 18px 40px -18px rgba(60,45,20,.35)}
+
+/* ── paper styles: <body data-paper="…">, or <!-- paper: … --> in the chapter source ── */
+/* lined (default): ruled notebook with a red margin */
+[data-paper=grid] .page{--mline:transparent;--pcolor:#fbfcfa;--pattern:
+  linear-gradient(rgba(60,120,170,.30) 1px,transparent 1px) 0 0/120px 120px,
+  linear-gradient(90deg,rgba(60,120,170,.30) 1px,transparent 1px) 0 0/120px 120px,
+  linear-gradient(rgba(60,120,170,.14) 1px,transparent 1px) 0 0/24px 24px,
+  linear-gradient(90deg,rgba(60,120,170,.14) 1px,transparent 1px) 0 0/24px 24px}
+[data-paper=dots] .page{--mline:transparent;--pcolor:#fdfcf8;--pattern:radial-gradient(circle,#c4bdae 1.3px,transparent 1.8px) 0 0/22px 22px}
+[data-paper=legal] .page{--mline:#e07a7a;--pcolor:#fcf4c0;--pattern:repeating-linear-gradient(0deg,transparent 0 31px,#a8c4e2 31px 32px)}
+[data-paper=kraft] .page{--mline:transparent;--pcolor:#dcc8a4;--pattern:
+  repeating-linear-gradient(37deg,rgba(255,255,255,.05) 0 2px,transparent 2px 6px),
+  repeating-linear-gradient(-53deg,rgba(90,60,20,.05) 0 1px,transparent 1px 5px)}
+[data-paper=kraft] .page::after{color:#7a6646}
+[data-paper=plain] .page{--mline:transparent;--pcolor:#fffdf9;--pattern:linear-gradient(transparent,transparent)}
+
+/* paper switcher (hf.js) */
+.hf-paper{position:fixed;right:14px;bottom:14px;z-index:10;display:flex;gap:4px;align-items:center;background:#fff;border:1.6px solid var(--ink);border-radius:var(--sk2);padding:4px 6px;box-shadow:2px 3px 0 rgba(0,0,0,.15);font:17px var(--hand)}
+.hf-paper button{font:17px var(--hand);background:none;border:1.4px solid transparent;border-radius:8px;padding:0 7px;cursor:pointer;color:var(--ink)}
+.hf-paper button[aria-pressed=true]{border-color:var(--red);color:var(--red)}
+.page::after{content:attr(data-page);position:absolute;bottom:18px;right:40px;font:22px var(--hand);color:var(--faint)}
+h1,h2,h3{font-family:var(--marker);font-weight:400;line-height:1.15;margin:0}
+h1{font-size:62px;letter-spacing:.5px}
+h2{font-size:40px;margin:6px 0 16px}
+h3{font-size:27px;margin:30px 0 10px}
+p{margin:10px 0}
+ul,ol{padding-left:24px} li{margin:5px 0}
+code{font:15px var(--mono);background:#efe9da;padding:1px 5px;border-radius:4px}
+pre{font:14.5px/1.55 var(--mono);background:#fffdf7;border:1.5px solid var(--ink);border-radius:var(--sk2);padding:16px 18px;overflow-x:auto;margin:14px 0}
+table{border-collapse:collapse;width:100%;margin:14px 0;font-size:16.5px;background:#fffdf8}
+th,td{border:1.6px solid var(--ink);padding:8px 10px;vertical-align:top;text-align:left}
+th{font:20px var(--marker);font-weight:400;background:#f3eedf}
+.kicker{font:28px var(--marker);color:var(--red)}
+
+/* ── handwriting and marks ─────────────────────────── */
+.hand{font-family:var(--hand);color:var(--blue);font-size:25px;line-height:1.25}
+.hand.red{color:var(--red)} .hand.ink{color:var(--ink)} .big{font-size:32px}
+.hl{background:linear-gradient(transparent 52%,var(--hl) 52%,var(--hl) 92%,transparent 92%);padding:0 2px}
+.circ{border:2.5px solid var(--red);border-radius:50% 45% 52% 48%/55% 50% 48% 50%;padding:0 8px}
+.under{text-decoration:underline wavy var(--red) 2px;text-underline-offset:5px}
+.cross{position:relative}
+.cross::after{content:"";position:absolute;left:-4px;right:-4px;top:50%;border-top:3px solid var(--red);transform:rotate(-4deg)}
+.center{text-align:center} .small{font-size:15.5px;color:var(--soft)}
+.row{display:flex;gap:26px;flex-wrap:wrap;align-items:flex-start}
+.row>*{flex:1 1 280px;min-width:0}
+.tl{transform:rotate(-1.3deg)} .tr{transform:rotate(1.1deg)} .tl2{transform:rotate(-2.4deg)} .tr2{transform:rotate(2.2deg)}
+.fig{margin:18px 0;display:block;width:100%;height:auto;overflow:visible}
+svg text{font-family:var(--hand)}
+.rough{filter:url(#hf-rough)}
+
+/* ── grid of small cards (mini diagrams, examples) ── */
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px;margin:14px 0}
+.cards>.card{border:2px solid var(--ink);border-radius:var(--sk2);background:#fff;padding:8px 6px 0}
+.cards>.card>.hand{padding-left:10px;color:var(--ink)}
+.cards>.card:nth-child(odd){transform:rotate(-.8deg)} .cards>.card:nth-child(even){transform:rotate(.7deg)}
+
+/* ── sticky notes ──────────────────────────────────── */
+.sticky{background:var(--sticky);padding:18px 20px 16px;box-shadow:2px 6px 10px -4px rgba(0,0,0,.28);font-family:var(--hand);font-size:24px;line-height:1.25;position:relative}
+.sticky::before{content:"";position:absolute;top:-12px;left:50%;width:90px;height:24px;margin-left:-45px;background:rgba(255,255,255,.55);border:1px solid rgba(0,0,0,.06);transform:rotate(-3deg)}
+.sticky b{font-family:var(--marker);font-weight:400;font-size:21px;display:block;margin-bottom:4px}
+.sticky.blue{background:var(--sticky2)} .sticky.green{background:var(--sticky3)}
+.sticky code{font-size:14px}
+
+/* ── boxes (hf.js adds the tag) ────────────────────── */
+.hf-box{border:2.2px solid var(--ink);border-radius:var(--sk);padding:18px 22px 14px;background:#fffdf8;margin:30px 0 22px;position:relative}
+.hf-box>.tag{position:absolute;top:-22px;left:18px;background:var(--ink);color:#fff;font:21px var(--marker);padding:2px 14px 3px;border-radius:var(--sk2);display:flex;align-items:center;gap:8px;white-space:nowrap}
+.hf-box>.tag svg{width:26px;height:26px}
+.hf-box[data-kind=brain]{border-style:dashed;background:#fff}
+.hf-box[data-kind=sharpen],.hf-box[data-kind=spotbug],.hf-box[data-kind=magnets],.hf-box[data-kind=whoami],.hf-box[data-kind=bethe]{background:#fff}
+.hf-box[data-kind=sharpen]>.tag,.hf-box[data-kind=spotbug]>.tag,.hf-box[data-kind=magnets]>.tag,.hf-box[data-kind=whoami]>.tag,.hf-box[data-kind=bethe]>.tag{background:#fff;color:var(--ink);border:2.2px solid var(--ink)}
+.hf-box[data-kind=watch]{border-color:var(--red);background:#fff7f6}
+.hf-box[data-kind=watch]>.tag{background:var(--red)}
+.hf-box[data-kind=relax]{background:var(--sticky2)}
+.hf-box[data-kind=relax]>.tag{background:var(--blue)}
+.hf-box[data-kind=remember]{border-width:3px}
+.hf-box[data-kind=remember] p{font:30px/1.25 var(--hand);margin:6px 0}
+.hf-box[data-kind=solution]>.tag{background:var(--green)}
+.hf-box[data-kind=bullets] ul{list-style:none;padding-left:4px}
+.hf-box[data-kind=bullets] li{padding-left:30px;position:relative}
+.hf-box[data-kind=bullets] li::before{content:"✔";position:absolute;left:0;color:var(--green);font-weight:700}
+.hf-box dl dt{font-weight:700;margin-top:14px}
+.hf-box dl dt::before{content:"Q: ";font-family:var(--marker);font-weight:400;color:var(--red)}
+.hf-box dl dd{margin:4px 0 0}
+.hf-box dl dd::before{content:"A: ";font-family:var(--marker);color:var(--green)}
+
+/* ── characters ────────────────────────────────────── */
+.hf-say{display:flex;gap:14px;align-items:flex-start;margin:16px 0}
+.hf-say>svg{flex:0 0 74px;height:116px}
+.hf-say>.bubble{position:relative;flex:1;border:2px solid var(--ink);border-radius:var(--sk);background:#fff;padding:12px 16px;font-family:var(--hand);font-size:24px;line-height:1.25}
+.hf-say>.bubble::after{content:"";position:absolute;left:-16px;top:24px;border:8px solid transparent;border-right:14px solid var(--ink)}
+.hf-say.think>.bubble{border-style:dotted;border-radius:40px}
+.hf-say.think>.bubble::after{display:none}
+.hf-say .who{font:17px var(--marker);display:block;margin-bottom:2px;color:var(--soft)}
+.hf-say code{font-size:15px}
+.hf-say.right{flex-direction:row-reverse}
+.hf-say.right>.bubble::after{left:auto;right:-16px;border-right:8px solid transparent;border-left:14px solid var(--ink)}
+
+/* ── story strip (complaint that opens a step) ─────── */
+.hf-ticket{display:flex;flex-wrap:wrap;gap:16px;align-items:stretch;background:#fff;border:2px solid var(--ink);border-left:10px solid var(--red);border-radius:6px 14px 10px 8px;padding:12px 18px;margin:8px 0 18px;box-shadow:3px 4px 0 rgba(0,0,0,.08)}
+.hf-ticket .src{font:15px var(--mono);color:var(--soft);white-space:nowrap}
+.hf-ticket .msg{font:26px/1.2 var(--hand);flex:1 1 260px;min-width:0;overflow-wrap:break-word}
+.hf-ticket .msg small{display:block;font:15px var(--serif);color:var(--soft);margin-top:4px}
+
+/* ── you-are-here map ──────────────────────────────── */
+.hf-here{margin:0 0 10px}
+.hf-here svg{width:100%;height:auto;display:block}
+
+/* ── annotated code ────────────────────────────────── */
+.hf-code{border:1.5px solid var(--ink);border-radius:var(--sk2);background:#fffdf7;padding:14px 0;margin:16px 0;overflow-x:auto;display:grid;grid-template-columns:max-content minmax(210px,1fr);align-items:center;white-space:normal}
+.hf-code>code{font:14px/1.62 var(--mono);background:none;padding:0 18px;white-space:pre;border-radius:0}
+.hf-code>code.full{grid-column:1/-1}
+.hf-code>span{font:22px/1.05 var(--hand);color:var(--blue);padding:0 14px 0 4px}
+.hf-code>span::before{content:"⟵ "}
+.hf-code>span.red{color:var(--red)}
+
+/* ── packet lanes ──────────────────────────────────── */
+.hf-lanes .lt{font:24px var(--hand);color:var(--blue);margin:10px 0 2px}
+.hf-lanes .lane{display:flex;align-items:center;flex-wrap:wrap;gap:4px}
+.hf-lanes .ln{font:22px var(--hand);width:84px;color:var(--soft)}
+.hf-lanes .note{font:22px var(--hand);color:var(--blue);margin-left:10px}
+.hf-lanes .note.red{color:var(--red)}
+.pk{display:inline-block;min-width:46px;text-align:center;border:1.8px solid var(--ink);border-radius:6px 9px 7px 10px;margin:3px 2px;font:600 13px/28px var(--mono);background:#fff;padding:0 4px}
+.pk.lost{border-color:var(--red);border-style:dashed;color:var(--red);background:#fff2f0}
+.pk.held{border-color:var(--faint);color:var(--faint);background:#f1ede4}
+
+/* ── fireside chat ─────────────────────────────────── */
+.fire{display:grid;grid-template-columns:190px 1fr;gap:8px 18px;align-items:start}
+.fire .sp{font:19px var(--marker);text-align:right;padding-top:3px;color:var(--blue)}
+.fire .sp.b{color:var(--red)}
+
+/* ── matching, magnets, who-am-I ───────────────────── */
+.match{display:grid;grid-template-columns:1fr 60px 1fr;gap:10px 0;align-items:center}
+.match>div{border:1.6px solid var(--ink);border-radius:var(--sk2);padding:6px 10px;background:#fff;font-size:16px}
+.match>i{text-align:center;font:24px var(--hand);color:var(--faint);font-style:normal}
+.hf-magnets{display:flex;flex-wrap:wrap;gap:12px;padding:6px 0}
+.hf-magnets span{background:#fff;border:2px solid var(--ink);border-radius:4px;padding:6px 12px;font:15px var(--mono);box-shadow:3px 3px 0 var(--ink)}
+.hf-magnets span:nth-child(3n){transform:rotate(-2deg);background:var(--sticky)}
+.hf-magnets span:nth-child(3n+1){transform:rotate(1.5deg);background:var(--sticky2)}
+.hf-magnets span:nth-child(3n+2){transform:rotate(-.8deg);background:var(--sticky3)}
+
+/* ── flip cards and pager cards (recall) ───────────── */
+.flips{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px;margin:14px 0}
+details.flip{background:#fff;border:2px solid var(--ink);border-radius:var(--sk2);padding:12px 16px;box-shadow:3px 3px 0 rgba(0,0,0,.12)}
+details.flip>summary{cursor:pointer;list-style:none;font:23px/1.2 var(--hand)}
+details.flip>summary::-webkit-details-marker{display:none}
+details.flip>summary::after{content:"  ↻ flip";font:15px var(--serif);color:var(--faint)}
+details.flip[open]{background:var(--sticky3)}
+details.flip[open]>summary::after{content:""}
+details.flip>div{margin-top:8px;font-size:16px}
+details.pager{background:#20232a;color:#f4f4f4;border-radius:16px;padding:12px 16px;margin:12px 0;box-shadow:0 6px 14px -6px rgba(0,0,0,.4)}
+details.pager>summary{cursor:pointer;list-style:none;font:16px var(--serif)}
+details.pager>summary::-webkit-details-marker{display:none}
+details.pager>summary::before{content:"🔔 PAGE · ";font:600 13px var(--mono);color:#ff8a80;letter-spacing:.5px}
+details.pager>summary::after{content:"  tap for the cause";font-size:13px;color:#9aa0a6}
+details.pager[open]>summary::after{content:""}
+details.pager>div{margin-top:10px;background:#fffdf8;color:var(--ink);border-radius:10px;padding:10px 14px;font-size:16px}
+details.pager code{background:#3a3f4b;color:#fff}
+details.pager>div code{background:#efe9da;color:var(--ink)}
+
+/* ── answers ───────────────────────────────────────── */
+.answer{color:var(--green);font-family:var(--hand);font-size:24px}
+
+/* ── responsive and print ──────────────────────────── */
+@media (max-width:760px){
+  body{font-size:17px}
+  .page{--mx:22px;margin:0;padding:34px 16px 48px 34px}
+  .hf-paper{right:8px;bottom:8px;flex-wrap:wrap;max-width:calc(100% - 16px)}
+  h1{font-size:40px} h2{font-size:31px} h3{font-size:24px}
+  .hf-code{grid-template-columns:minmax(0,1fr)}
+  .hf-code>code{white-space:pre-wrap;word-break:break-word;padding-left:2.2em;text-indent:-1.6em}
+  .hf-code>span{padding:0 18px 6px}
+  table{display:block;overflow-x:auto;font-size:15px}
+  th,td{padding:6px 7px}
+  .fire{grid-template-columns:1fr}.fire .sp{text-align:left}
+  .match{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}.match>i{display:none}.match>div{font-size:14px;padding:5px 7px;min-width:0;overflow-wrap:anywhere}.match code{font-size:12px;word-break:break-all}
+  .hf-box>.tag{font-size:17px;white-space:normal}
+  .tl,.tr,.tl2,.tr2{transform:none}
+  .hf-lanes .ln{width:60px}
+}
+@media print{html,body{background:#fff}.page{box-shadow:none;margin:0 auto;break-after:page}.hf-paper{display:none}}
+/* the font shorthand resets ligatures, so this rule must come last */
+code,pre,.hf-code>code,.pk,.hf-magnets span{font-variant-ligatures:none!important;font-feature-settings:"liga" 0,"calt" 0!important}
+</style>
+</head>
+<body data-paper="kraft">
+<!-- title: Redis as a Distributed System -->
+<!-- source: markdown/system-design/04-storage/05-redis-as-a-distributed-system.md -->
+<!-- paper: kraft -->
+
+<!-- ═══════════════ OPENER ═══════════════ -->
+<section class="page">
+  <div class="kicker">chapter 4 · part 5</div>
+  <h1>Redis as a<br>Distributed System</h1>
+  <p class="hand big tl" style="margin:8px 0 22px">One Redis on a $10 box. Then 200 million users. <span style="color:var(--red)">What breaks first?</span></p>
+
+  <svg class="fig" viewBox="0 0 900 300" role="img" aria-label="Four phases of Pixie Chat on a staircase: MVP with one Redis at 1K users, First Wave with primary, replica, Sentinel and split cache and state clusters at 100K, Viral with Redis Cluster and hot-key fixes at 10M, Global with regional clusters, quota leases and a durable database at 200M.">
+    <g class="rough" stroke-width="2.2">
+      <path d="M30 270 H 240 V 210 H 450 V 150 H 660 V 90 H 870" fill="none" stroke="#1d1d1f"/>
+      <g fill="#fff" stroke="#1d1d1f"><rect x="40" y="190" width="190" height="70" rx="8"/><rect x="250" y="130" width="190" height="70" rx="8"/><rect x="460" y="70" width="190" height="70" rx="8"/></g>
+      <rect x="670" y="10" width="200" height="70" rx="8" fill="#dff0ff" stroke="#2350b8"/>
+    </g>
+    <g font-size="19" text-anchor="middle"><text x="135" y="216">1 · MVP</text><text x="345" y="156">2 · First Wave</text><text x="555" y="96">3 · Viral</text><text x="770" y="36" fill="#2350b8">4 · Global</text></g>
+    <g font-size="15" text-anchor="middle" fill="#5a5650"><text x="135" y="238">1K · one Redis</text><text x="135" y="254">cache-aside + TTL</text><text x="345" y="178">100K · replica, Sentinel</text><text x="345" y="194">cache ≠ state</text><text x="555" y="118">10M · Cluster, Lua</text><text x="555" y="134">hot/big-key fixes</text><text x="770" y="58">200M · regions, leases</text><text x="770" y="74">DB is the truth</text></g>
+    <text x="30" y="296" font-size="18" fill="#c62828">each step exists because the one before it broke</text>
+  </svg>
+
+  <div class="hf-box" data-kind="remember">
+    <p>Redis is a low-latency in-memory data structure server. In production it becomes a distributed system through sharding, replication, failover, persistence, client routing, memory management, and operational controls. It is excellent for tiny, latency-sensitive state, but every design must explicitly choose its consistency, durability, availability, and memory trade-offs.</p>
+  </div>
+
+  <div class="hf-box" data-kind="brain">
+    <p>Try these now. Compare at the end.</p>
+    <ol style="columns:2;column-gap:36px;font-size:16.5px">
+      <li>Why does one Redis node stop being enough even at 100K users?</li>
+      <li>Why separate cache from state before scale forces it?</li>
+      <li>How does Redis Cluster route a key, and how is that different from consistent hashing?</li>
+      <li>Who votes in a Cluster failover, and why not the replicas?</li>
+      <li>When can an acknowledged write disappear?</li>
+      <li>Which persistence mode for a cache, a session store, a ledger?</li>
+      <li>How do you fix a read-hot key? A write-hot key?</li>
+      <li>How do you keep a contractual global quota exact?</li>
+      <li>What does Redis look like across regions?</li>
+    </ol>
+  </div>
+</section>
+
+<!-- ═══════════════ THE STORY ═══════════════ -->
+<section class="page">
+  <h2>Welcome to Pixie Chat</h2>
+  <p>Pixie is the same fictional company as the <a href="../../markdown/system-design/10-problems/01-distributed-rate-limiter.md">distributed-rate-limiter</a>, <a href="../../markdown/system-design/10-problems/08-object-storage.md">object-storage</a>, <a href="../../markdown/system-design/10-problems/04-ride-matching.md">ride-matching</a>, and <a href="../../markdown/system-design/10-problems/10-notification-system.md">notification-system</a> walkthroughs. This time it launches group chat, which needs everything Redis is famous for: <b>caching</b> hot user and channel lookups, a <b>rate limiter</b> on the send API, a <b>session store</b> for auth tokens, <b>counters</b> for unread badges, and a <b>leaderboard</b> of trending channels.</p>
+  <div class="hf-here" data-steps="MVP, First wave, Viral, Global, Slots, Failover, Consistency, Persistence, Hot/big keys, Multi-region" data-at="0"></div>
+  <table>
+    <tr><th>Phase</th><th>Scale</th><th>Users</th><th>Peak RPS</th><th>New problem</th><th>New move</th></tr>
+    <tr><td><b>1 · MVP</b></td><td>Garage</td><td>1K</td><td>~50</td><td>"reads hit Postgres every time; profile page is slow"</td><td>one Redis, cache-aside, TTL</td></tr>
+    <tr><td><b>2 · First Wave</b></td><td>Startup</td><td>100K</td><td>~5K</td><td>node restart evicts the cache; primary reboot kills the app</td><td>primary+replica, Sentinel, persistence choice, dedicated session cluster</td></tr>
+    <tr><td><b>3 · Viral</b></td><td>Product-market fit</td><td>10M</td><td>~100K</td><td>one primary saturates; hot key on <code>#general</code> melts one shard</td><td>Redis Cluster (16,384 slots), Lua rate limiter, hash tags, hot-key mitigations</td></tr>
+    <tr><td><b>4 · Global</b></td><td>Scale-up</td><td>200M</td><td>~5M</td><td>one region can't serve Europe at 20 ms; a global counter can't shard</td><td>multi-region, sharded counters, quota leases, blast-radius isolation, active-active or DB-as-source</td></tr>
+  </table>
+  <h3>Where Redis fits, and where it doesn't</h3>
+  <div class="cards">
+    <div class="card"><div class="hand">good at</div><ul><li>Small objects</li><li>Key-based access</li><li>High read/write volume</li><li>Tight latency budget</li><li>Data partitions by key</li><li>Atomic updates are single-key or same-slot</li><li>Memory bounded by TTLs, eviction, or cleanup</li></ul></div>
+    <div class="card"><div class="hand" style="color:var(--red)">avoid as default when</div><ul><li>Complex ad hoc queries over large data</li><li>Strict cross-key transactions across shards</li><li>Billing-grade durability with Redis as the only system of record</li><li>Values huge or unbounded</li><li>Traffic dominated by one or a few hot keys</li><li>Analytical scans, not key lookups</li></ul></div>
+  </div>
+</section>
+
+<section class="page">
+  <table>
+    <tr><th>Use case</th><th>Why Redis fits</th><th>Main risk</th></tr>
+    <tr><td>Cache-aside/read-through cache</td><td>Avoids repeated DB reads, keeps p99 low.</td><td>Cache stampede, stale data, hot keys, memory blowup.</td></tr>
+    <tr><td>Rate limiter</td><td>Atomic counters/token buckets with TTLs.</td><td>Hot global counters and correctness during failover.</td></tr>
+    <tr><td>Sessions/auth state</td><td>Fast lookup with expiration.</td><td>Durability and failover loss if sessions are critical.</td></tr>
+    <tr><td>Counters/leaderboards</td><td>Native numeric ops and sorted sets.</td><td>Big sorted sets, hot keys, memory growth.</td></tr>
+    <tr><td>Feature flags/config cache</td><td>Low-latency reads with simple keys.</td><td>Staleness and propagation semantics.</td></tr>
+    <tr><td>Lightweight queues/streams</td><td>Lists and Streams support producer/consumer patterns.</td><td>Not a replacement for Kafka/Pulsar when durable ordered log semantics are required.</td></tr>
+    <tr><td>Distributed locks</td><td>Single-key atomic set with expiry coordinates short tasks.</td><td>Lock safety is subtle under partitions, pauses, and failover.</td></tr>
+  </table>
+  <h3>Requirements, staff-level</h3>
+  <p><b>Functional:</b> get and set by key; strings, hashes, sets, sorted sets, lists, streams, bitmaps; TTL; atomic increments, counters, conditional updates; route across shards; replicate to survive node failure; optionally persist for restart or disaster recovery.</p>
+  <table>
+    <tr><th>Non-functional</th><th>Staff-level framing</th></tr>
+    <tr><td>Low latency</td><td>Keep common operations in memory, local to the region, with minimal round trips.</td></tr>
+    <tr><td>High throughput</td><td>Spread many independent keys across shards; pipeline/batch when possible.</td></tr>
+    <tr><td>Availability</td><td>Replicas, failover, client retries, degraded-mode behavior.</td></tr>
+    <tr><td>Consistency</td><td>Be explicit: per-shard serialized, replicas async, failover can lose acknowledged writes.</td></tr>
+    <tr><td>Durability</td><td>No persistence, RDB, AOF, or hybrid, by RPO/RTO and cache vs source-of-truth.</td></tr>
+    <tr><td>Bounded memory</td><td>TTLs, eviction policy, key design, value size limits, memory monitoring.</td></tr>
+    <tr><td>Operability</td><td>Monitor latency, memory, evictions, hot keys, slow commands, replication lag, failovers, client errors.</td></tr>
+  </table>
+</section>
+
+<!-- ═══════════════ PHASE 1 ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="MVP, First wave, Viral, Global, Slots, Failover, Consistency, Persistence, Hot/big keys, Multi-region" data-at="1"></div>
+  <div class="hf-ticket"><div class="src">TICKET #601</div><div class="msg">"Opening a channel takes 2–4 Postgres round trips. P50 must be under 100 ms."<small>Requested by: Pixie founders, Friday-night launch · Peak: ~50 RPS</small></div></div>
+  <h2>Phase 1: Garage MVP (1K users, ~50 RPS)</h2>
+  <p>One Redis node on the app's VM (or a $10/mo managed instance). Cache-aside with a 5-minute TTL. If Redis dies overnight, we shrug and use Postgres.</p>
+  <pre class="hf-seq" data-label="Phase 1 cache-aside: GET profile:42 misses in Redis, the app reads Postgres, then writes SETEX profile:42 300 back to Redis">
+actors: App server (Go) | Redis (single node)
+> 1. GET profile:42
+&lt;g miss
+[L] 2. SELECT ... FROM users (Postgres)
+> 3. SETEX profile:42 300 {json}
+  </pre>
+  <div class="hf-box" data-kind="sharpen">
+    <p>1K users × 10 keys × 200 bytes ≈ <span class="hand">______ MB</span>. Does it fit Redis's default memory? One CPU core for ~50 RPS?</p>
+  </div>
+  <p>Read-after-write on one Redis node is trivially strong: single-threaded event loop, one shard.</p>
+  <h3>What breaks</h3>
+  <div class="row">
+    <div class="sticky tl"><b>Restart empties the cache</b>A deploy or kernel patch reboots Redis; every profile page hits Postgres for the next hour. At 50 RPS, a hiccup. At 5K RPS, Postgres topples.</div>
+    <div class="sticky blue tr"><b>Node loss is data loss</b>No replica: a disk crash takes the cache and any <i>session tokens</i> we put there. Once a key is user-facing state, one node is not enough.</div>
+    <div class="sticky green tl2"><b>No isolation</b>Sessions, cache, rate-limit counters: one keyspace, one eviction policy, one blast radius.</div>
+  </div>
+  <div class="hf-say" data-who="you" data-name="YOU">"Redis in front of Postgres, cache-aside, TTL" is the kernel of every Redis deployment. What's missing is <b>survivability</b> and <b>workload isolation</b>.</div>
+</section>
+
+<!-- ═══════════════ PHASE 2 ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="MVP, First wave, Viral, Global, Slots, Failover, Consistency, Persistence, Hot/big keys, Multi-region" data-at="2"></div>
+  <div class="hf-ticket"><div class="src">TICKET #618</div><div class="msg">"Survive one node loss with no user-visible impact. Add a login session store (5-minute idle expiry) and a 100 messages/min per-user rate limiter. P99 under 100 ms."<small>Requested by: product · ~5K RPS, 100K users</small></div></div>
+  <h2>Phase 2: First Wave (100K users, ~5K RPS)</h2>
+  <table>
+    <tr><th>Symptom</th><th>Move</th></tr>
+    <tr><td>Reboot empties cache; Postgres stampede</td><td><b>Primary + replica</b> (async replication); replica warms from RDB snapshot on start</td></tr>
+    <tr><td>Primary crash halts the app</td><td><b>Sentinel</b> (3 sentinels, quorum=2) monitors, elects, updates the client's known primary</td></tr>
+    <tr><td>Sessions and cache share an eviction policy</td><td><b>Two clusters</b>: <code>cache-cluster</code> and <code>state-cluster</code></td></tr>
+  </table>
+  <svg class="fig" viewBox="0 0 900 290" role="img" aria-label="Phase 2: four app servers talk to a cache-cluster primary for cache reads and writes and to a state-cluster primary for sessions and rate limits. Each primary replicates asynchronously to a replica. The state primary writes AOF everysec to disk. A quorum of three Sentinels monitors and promotes both primaries.">
+    <g class="rough" stroke-width="2.2">
+      <rect x="350" y="10" width="200" height="50" rx="8" fill="#fff" stroke="#1d1d1f"/>
+      <rect x="80" y="110" width="240" height="56" rx="10" fill="#fff3a3" stroke="#1d1d1f"/>
+      <rect x="580" y="110" width="240" height="56" rx="10" fill="#dff0ff" stroke="#2350b8"/>
+      <g fill="#fff" stroke="#1d1d1f"><rect x="80" y="220" width="160" height="50" rx="8"/><rect x="580" y="220" width="150" height="50" rx="8"/></g>
+      <rect x="750" y="220" width="130" height="50" rx="8" fill="#f3eedf" stroke="#1d1d1f"/>
+      <rect x="330" y="200" width="200" height="70" rx="10" fill="#f3eedf" stroke="#a39e94" stroke-dasharray="7 5"/>
+      <g stroke="#1d1d1f" fill="none"><path d="M400 62 C 330 80, 240 90, 210 106" marker-end="url(#hf-ak)"/><path d="M500 62 C 570 80, 660 90, 690 106" marker-end="url(#hf-ak)"/></g>
+      <g stroke="#2350b8" fill="none"><path d="M160 168 V 216" marker-end="url(#hf-ab)"/><path d="M650 168 V 216" marker-end="url(#hf-ab)"/><path d="M780 168 L 800 216" stroke-dasharray="6 5" marker-end="url(#hf-ab)"/></g>
+      <g stroke="#a39e94" fill="none" stroke-dasharray="6 5"><path d="M340 210 L 300 170" marker-end="url(#hf-ag)"/><path d="M520 210 L 580 170" marker-end="url(#hf-ag)"/></g>
+    </g>
+    <text x="450" y="42" font-size="19" text-anchor="middle">App tier (×4)</text>
+    <text x="200" y="138" font-size="18" text-anchor="middle">cache-cluster primary</text><text x="200" y="158" font-size="14" text-anchor="middle" fill="#5a5650">allkeys-lru · no persistence</text>
+    <text x="700" y="138" font-size="18" text-anchor="middle" fill="#2350b8">state-cluster primary</text><text x="700" y="158" font-size="14" text-anchor="middle" fill="#2350b8">noeviction · AOF everysec</text>
+    <text x="160" y="250" font-size="17" text-anchor="middle">cache replica</text><text x="655" y="250" font-size="17" text-anchor="middle">state replica</text><text x="815" y="250" font-size="15" text-anchor="middle">AOF + RDB</text>
+    <text x="430" y="232" font-size="17" text-anchor="middle">Sentinels s1 s2 s3</text><text x="430" y="254" font-size="14" text-anchor="middle" fill="#5a5650">monitor + promote</text>
+    <g font-size="14" fill="#5a5650"><text x="226" y="84">cache r/w</text><text x="604" y="84">session + rate-limit</text><text x="168" y="196">async</text><text x="658" y="196">async</text></g>
+  </svg>
+</section>
+
+<section class="page">
+  <h3 style="margin-top:0">The two clusters: the most important move of this phase</h3>
+  <table>
+    <tr><th>Cluster</th><th>Data</th><th>Eviction</th><th>Persistence</th><th>If lost</th><th>Why separated</th></tr>
+    <tr><td><code>cache-cluster</code></td><td>profiles, channel metadata, hot lookups</td><td><b>allkeys-lru</b></td><td>none</td><td>cold miss → Postgres</td><td>evictions are <i>expected</i>; a stampede is a caching problem</td></tr>
+    <tr><td><code>state-cluster</code></td><td>sessions, rate-limit tokens, unread counts</td><td><b>noeviction</b></td><td><b>AOF everysec + RDB</b></td><td>users logged out; limits reset</td><td>evictions here would silently log users out or bypass the limiter</td></tr>
+  </table>
+  <div class="hf-say" data-who="you" data-name="YOU">Junior designs put everything in one Redis. Staff designs separate what may vanish from what must not, before scale forces the split.</div>
+  <h3>The atomic rate limiter that survives to Phase 4</h3>
+  <div class="hf-box" data-kind="spotbug">
+    <p>An intern ships this. What goes wrong with two concurrent requests at count 99, limit 100?</p>
+    <pre>GET tokens
+compute in app
+SET tokens</pre>
+  </div>
+<pre class="hf-code">
+-- KEYS[1] = "rl:user:42:msg", ARGV[1] = now_ms, ARGV[2] = window_ms, ARGV[3] = limit
+local count = redis.call("INCR", KEYS[1]) //✎ atomic on the shard's event loop
+if count == 1 then redis.call("PEXPIRE", KEYS[1], ARGV[2]) end //✎ first hit starts the window
+if count > tonumber(ARGV[3]) then return {0, count} end
+return {1, count}
+</pre>
+  <p>One command, atomic on the shard's event loop: the "server-side atomic mutation with TTL" that makes Redis the standard rate-limit substrate.</p>
+  <div class="hf-box" data-kind="sharpen" data-title="Does it hold?">
+    <p>~5K RPS × ~1 KB ≈ <span class="hand">____ MB/s</span>. A gigabit link carries that about <span class="hand">____×</span> over. Two clusters × two nodes × ~4 GB RAM costs ~$300/mo. Sentinel failover is 5–30 s of degraded writes: OK for chat?</p>
+  </div>
+  <h3>What breaks</h3>
+  <ol>
+    <li><b>One primary caps writes.</b> Fine at 5K RPS; at 100K RPS the single-threaded event loop saturates.</li>
+    <li><b>Big and hot keys appear.</b> <code>channel:general:members</code> becomes a set of 500K users: a <b>big key</b>. <code>counter:trending:global</code> is incremented on every impression: a <b>hot key</b>.</li>
+    <li><b>The rate-limit key <code>rl:api:/v1/send</code> is one string on one shard.</b> At 20K RPS on <code>/v1/send</code>, that shard burns.</li>
+    <li><b>The session cluster fills up.</b> noeviction + AOF works until 100M keys × 200 bytes = 20 GB, which won't fit one node's RAM.</li>
+  </ol>
+  <div class="hf-box" data-kind="remember">
+    <p>Replication buys survivability cheaply. Sentinel automates failover for a <i>single</i> dataset. Splitting cache from state is free correctness. Once one key is hot or the data outgrows one primary, no amount of replication helps: you must <b>shard</b>.</p>
+  </div>
+</section>
+
+<!-- ═══════════════ PHASE 3 ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="MVP, First wave, Viral, Global, Slots, Failover, Consistency, Persistence, Hot/big keys, Multi-region" data-at="3"></div>
+  <div class="hf-ticket"><div class="src">TICKET #640</div><div class="msg">"We went viral. 100K RPS, P99 must stay under 20 ms, and 'delete user + all their sessions' must be atomic."<small>Reported by: everyone, at once · 10M users</small></div></div>
+  <h2>Phase 3: Viral (10M users, ~100K RPS)</h2>
+  <div class="hf-box" data-kind="sharpen" data-title="Symptom, meet move">
+    <p>Match each Phase 2 symptom to its Phase 3 fix.</p>
+    <div class="match">
+      <div>One primary at write ceiling</div><i>• • •</i><div>Split by page; <code>SSCAN</code>, never <code>SMEMBERS</code> on the hot path</div>
+      <div>Client doesn't know where to send <code>GET k</code></div><i>• • •</i><div>Sharded counter across 64 keys; sum in background</div>
+      <div>Need <code>MULTI/EXEC</code> across a user's keys</div><i>• • •</i><div>Redis Cluster: 16,384 slots across N primaries</div>
+      <div><code>counter:trending:global</code> melts one shard</div><i>• • •</i><div>Local in-process cache + N copies of the value key</div>
+      <div><code>homepage:config</code> read by every user</div><i>• • •</i><div>Hash tags so the keys share a slot</div>
+      <div><code>channel:general:members</code> big-key latency</div><i>• • •</i><div>Cluster-aware client: slot map, <code>MOVED</code>/<code>ASK</code></div>
+    </div>
+  </div>
+  <svg class="fig" viewBox="0 0 900 300" role="img" aria-label="Phase 3: a cluster-aware smart client caches the 16,384-slot map and sends each key to its primary: slot 1282 to primary A owning 0 to 5460, slot 9911 to B owning 5461 to 10922, slot 14200 to C owning 10923 to 16383. Each primary has an async replica in another AZ. A wrong-shard request gets a MOVED reply.">
+    <g class="rough" stroke-width="2.2">
+      <rect x="320" y="10" width="260" height="56" rx="10" fill="#dff0ff" stroke="#2350b8"/>
+      <g fill="#fff3a3" stroke="#1d1d1f"><rect x="30" y="130" width="250" height="60" rx="8"/><rect x="325" y="130" width="250" height="60" rx="8"/><rect x="620" y="130" width="250" height="60" rx="8"/></g>
+      <g fill="#fff" stroke="#1d1d1f"><rect x="60" y="240" width="190" height="44" rx="8"/><rect x="355" y="240" width="190" height="44" rx="8"/><rect x="650" y="240" width="190" height="44" rx="8"/></g>
+      <g stroke="#1d1d1f" fill="none"><path d="M360 68 C 260 90, 180 100, 155 126" marker-end="url(#hf-ak)"/><path d="M450 68 V 126" marker-end="url(#hf-ak)"/><path d="M540 68 C 640 90, 720 100, 745 126" marker-end="url(#hf-ak)"/></g>
+      <g stroke="#2350b8" fill="none"><path d="M155 192 V 236" marker-end="url(#hf-ab)"/><path d="M450 192 V 236" marker-end="url(#hf-ab)"/><path d="M745 192 V 236" marker-end="url(#hf-ab)"/></g>
+    </g>
+    <text x="450" y="36" font-size="18" text-anchor="middle" fill="#2350b8">cluster-aware smart client</text>
+    <text x="450" y="56" font-size="14" text-anchor="middle" fill="#2350b8">slot map cached · CRC16(k) % 16384</text>
+    <g font-size="17" text-anchor="middle"><text x="155" y="156">Primary A</text><text x="450" y="156">Primary B</text><text x="745" y="156">Primary C</text></g>
+    <g font-size="14" text-anchor="middle" fill="#5a5650"><text x="155" y="178">slots 0..5460</text><text x="450" y="178">slots 5461..10922</text><text x="745" y="178">slots 10923..16383</text></g>
+    <g font-size="15" text-anchor="middle"><text x="155" y="267">Replica A1 (other AZ)</text><text x="450" y="267">Replica B1 (other AZ)</text><text x="745" y="267">Replica C1 (other AZ)</text></g>
+    <g font-size="14" fill="#5a5650"><text x="170" y="98">slot 1282</text><text x="458" y="100">slot 9911</text><text x="660" y="98">slot 14200</text></g>
+    <g font-size="13" fill="#2350b8"><text x="162" y="216">async</text><text x="457" y="216">async</text><text x="752" y="216">async</text></g>
+  </svg>
+</section>
+
+<section class="page">
+  <h3 style="margin-top:0">The atomic multi-key trick</h3>
+  <p>A user's rate-limit tokens must be atomic across sub-limits (<code>per-minute</code>, <code>per-day</code>, <code>burst-bucket</code>):</p>
+  <pre>rl:{user:42}:min
+rl:{user:42}:day
+rl:{user:42}:burst</pre>
+  <p>All three hash to one slot because Cluster hashes <b>only what's inside <code>{ }</code></b>. One Lua script reads, refills, and decrements all three, as do <code>session:{user:42}:token</code> and <code>session:{user:42}:refresh</code>.</p>
+  <div class="hf-box" data-kind="watch">
+    <p>The <code>{ }</code> becomes hot if you overuse it. Never <code>{global}</code>; never <code>{shard}</code>. Group only what must be atomic together.</p>
+  </div>
+  <h3>The hot-key playbook, worked</h3>
+  <p><code>counter:trending:global</code> gets 200K INCRs/sec, twice one shard's ceiling.</p>
+  <div class="cards">
+    <div class="card"><div class="hand">read hot (feed reads it 1M/sec)</div><p>Local cache with 1–2 s TTL, plus <code>counter:trending:global:replica:0..7</code>: write all 8, read a random one.</p><p class="hand">each copy takes ~______ reads/sec</p></div>
+    <div class="card"><div class="hand">write hot (200K INCRs/sec)</div><p>Shard into <code>counter:trending:global:shard:0..63</code>; each <code>INCR</code> picks a random shard; a background job sums the 64 every 10 s into <code>counter:trending:global:total</code>.</p><p style="color:var(--red)">Approximate, bounded stale. No longer exact at request time: a product trade-off, said out loud.</p></div>
+  </div>
+  <div class="row">
+    <div class="sticky tl"><b>Why it holds at 10M</b>6 primaries × 16 GB = 96 GB RAM; slot map ~16 KB per client; failover budgeted at &lt;30 s.</div>
+    <div class="sticky blue tr"><b>Resharding cost</b><code>MOVED</code> redirects cost one extra RTT per stale slot; clients refresh the map and heal.</div>
+  </div>
+  <h3>What breaks</h3>
+  <ol>
+    <li><b>Europe reads across the Atlantic.</b> London → us-east-1 is 80 ms RTT; a 1 ms GET becomes 82 ms. Regional Redis is mandatory.</li>
+    <li><b>One bad Lua deploy can freeze every shard for seconds.</b> Blast radius = the whole cluster. Per-workload splits are no longer optional.</li>
+    <li><b>Approximate is fine for "trending", not for quota</b> ("1M free API calls per month"). A contractual limit needs <b>quota leasing</b>: an authoritative shard hands 1000-request leases to app servers, who deplete locally and refill.</li>
+    <li><b>AOF fork on the busiest shard</b> causes 200 ms spikes every rewrite. Persistence tuning is now a P99 concern.</li>
+  </ol>
+  <div class="hf-box" data-kind="remember">
+    <p>Cluster shards the <i>keyspace</i>, not a key. The two enemies that survive sharding are the <b>hot key</b> and the <b>big key</b>, and both fixes are data-model changes, not infra. Every shared cluster has an implicit blast radius.</p>
+  </div>
+</section>
+
+<!-- ═══════════════ PHASE 4 ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="MVP, First wave, Viral, Global, Slots, Failover, Consistency, Persistence, Hot/big keys, Multi-region" data-at="4"></div>
+  <div class="hf-ticket"><div class="src">TICKET #677</div><div class="msg">"Sub-20 ms P99 on every continent. Survive a full region loss. No bad script or tenant takes down the fleet. Contractual quotas stay exact."<small>Requested by: the board · 200M users, ~5M RPS</small></div></div>
+  <h2>Phase 4: Global (200M users, ~5M RPS)</h2>
+  <table>
+    <tr><th>Break</th><th>Engineered response</th></tr>
+    <tr><td>Transatlantic latency</td><td><b>Regional Redis Clusters</b> with <b>home-region routing</b> by user/tenant; cross-region async replication for warm standby</td></tr>
+    <tr><td>Cluster blast radius = whole product</td><td><b>Workload-isolated clusters</b>: <code>rate-limit-cluster</code>, <code>session-cluster</code>, <code>cache-cluster</code>, <code>queue-cluster</code>, <code>feature-flag-cluster</code>, each with its own capacity, SLO, eviction policy</td></tr>
+    <tr><td>Contractual global quota</td><td><b>Quota leasing</b>: one authoritative shard owns the counter; gateways lease 1000-req chunks; overshoot ≤ lease size</td></tr>
+    <tr><td>Region loss = data loss on non-cache</td><td><b>DB-as-source-of-truth</b>: Spanner/CockroachDB holds the truth; regional Redis clusters are derived caches refilled from CDC</td></tr>
+    <tr><td>AOF fork spikes P99</td><td><b>Persistence isolation</b>: persistence on replicas only; primaries stay latency-clean; RDB from replica → S3 for backup</td></tr>
+    <tr><td>One bad Lua script kills the shard</td><td><b>Script budgets + slowlog alerts + kill switches</b> per workload; scripts version-pinned; feature-flagged rollout</td></tr>
+    <tr><td>Deploy connection storm</td><td><b>Proxy tier</b> (Envoy/Twemproxy) bounds client connections; jittered reconnects</td></tr>
+  </table>
+</section>
+
+<section class="page">
+  <svg class="fig" viewBox="0 0 900 340" role="img" aria-label="Phase 4: us-east-1 and eu-west-1 each have a gateway and four clusters: rate-limit, session, cache, queue. US users go to the US gateway, EU users to the EU gateway, with failover to the other region. Rate-limit clusters lease 1000 tokens from a global quota authority. Cache clusters are refilled by CDC from a durable Spanner or CockroachDB database. Session clusters replicate asynchronously across regions.">
+    <g class="rough" stroke-width="2.2">
+      <rect x="20" y="20" width="330" height="190" rx="12" fill="#fffdf8" stroke="#1d1d1f"/>
+      <rect x="550" y="20" width="330" height="190" rx="12" fill="#fffdf8" stroke="#1d1d1f"/>
+      <rect x="370" y="90" width="160" height="130" rx="10" fill="#dff0ff" stroke="#2350b8"/>
+      <g fill="#fff" stroke="#1d1d1f"><rect x="40" y="60" width="290" height="36" rx="6"/><rect x="570" y="60" width="290" height="36" rx="6"/></g>
+      <g fill="#fff3a3" stroke="#1d1d1f">
+        <rect x="40" y="110" width="140" height="32" rx="6"/><rect x="190" y="110" width="140" height="32" rx="6"/><rect x="40" y="152" width="140" height="32" rx="6"/><rect x="190" y="152" width="140" height="32" rx="6"/>
+        <rect x="570" y="110" width="140" height="32" rx="6"/><rect x="720" y="110" width="140" height="32" rx="6"/><rect x="570" y="152" width="140" height="32" rx="6"/><rect x="720" y="152" width="140" height="32" rx="6"/>
+      </g>
+      <g stroke="#2350b8" fill="none" stroke-dasharray="6 5"><path d="M332 126 H 366" marker-end="url(#hf-ab)"/><path d="M568 126 H 534" marker-end="url(#hf-ab)"/><path d="M332 168 C 350 168, 352 190, 366 192" marker-end="url(#hf-ab)"/><path d="M568 168 C 550 168, 548 190, 534 192" marker-end="url(#hf-ab)"/></g>
+      <path d="M110 212 C 110 280, 790 280, 790 214" fill="none" stroke="#a39e94" stroke-dasharray="6 5" marker-end="url(#hf-ag)"/>
+    </g>
+    <g font-size="17" text-anchor="middle"><text x="185" y="44">us-east-1 (home for US users)</text><text x="715" y="44">eu-west-1 (home for EU users)</text><text x="185" y="84">Gateway (owns lease)</text><text x="715" y="84">Gateway</text></g>
+    <g font-size="14" text-anchor="middle"><text x="110" y="131">session</text><text x="260" y="131">rate-limit</text><text x="110" y="173">queue</text><text x="260" y="173">cache</text><text x="640" y="131">rate-limit</text><text x="790" y="131">session</text><text x="640" y="173">cache</text><text x="790" y="173">queue</text></g>
+    <text x="450" y="114" font-size="15" text-anchor="middle" fill="#2350b8">Global authority</text>
+    <text x="450" y="136" font-size="13" text-anchor="middle" fill="#2350b8">quota authority (1 shard)</text>
+    <text x="450" y="152" font-size="12" text-anchor="middle" fill="#2350b8">← lease 1000 tokens →</text>
+    <text x="450" y="178" font-size="13" text-anchor="middle" fill="#2350b8">Spanner / CockroachDB</text>
+    <text x="450" y="196" font-size="12" text-anchor="middle" fill="#2350b8">← CDC refill →</text>
+    <text x="450" y="298" font-size="15" text-anchor="middle" fill="#5a5650">session clusters: async replicate both ways</text>
+    <text x="20" y="320" font-size="16">US user → US gateway · EU user → EU gateway · failover to the other region</text>
+  </svg>
+  <div class="flips">
+    <details class="flip"><summary>Where does the latency come from?</summary><div>Users pinned to their home region by consistent-hashing on <code>user_id</code>: ~5 ms local GET instead of 80 ms across an ocean.</div></details>
+    <details class="flip"><summary>Where does survivability come from?</summary><div>The DB owns the truth. Session clusters replicate cross-region asynchronously, so a region loss means users re-authenticate at worst.</div></details>
+    <details class="flip"><summary>How are contractual limits exact?</summary><div>One quota authority shard globally; gateways lease <code>min(1000, remaining/N_gateways)</code> tokens; overshoot bounded by the <i>sum of active leases</i>, a number you can defend in a compliance conversation.</div></details>
+    <details class="flip"><summary>What bounds the blast radius?</summary><div>A bad Lua deploy to <code>rate-limit-cluster</code> never touches <code>session-cluster</code>. A memory blowup in <code>cache-cluster</code> does not evict sessions. Independent SLOs, runbooks, on-call.</div></details>
+  </div>
+  <div class="row">
+    <div class="sticky tl"><b>Nuance 1 · active-active isn't free</b>CRDT-based active-active Redis products auto-merge, but only where merge semantics fit (counters yes, arbitrary JSON no). Prefer async replicate + home-region routing until the product truly needs cross-region writes on one key.</div>
+    <div class="sticky blue tr"><b>Nuance 2 · regional Redis is derived</b>Subscription tier, quota, ban list: read through the DB or the quota authority. Redis accelerates; it is never the answer.</div>
+  </div>
+  <pre>Phase 1: one Redis + cache-aside                    → Phase 2: primary+replica + Sentinel + split cache/state
+Phase 2: single-primary ceiling + hot keys emerging → Phase 3: Redis Cluster + hash tags + hot/big-key playbook + Lua
+Phase 3: shared cluster blast radius + region latency → Phase 4: workload-isolated clusters + regional Redis + quota leases + DB as truth</pre>
+  <table>
+    <tr><th>Phase</th><th>Moves formalized in the note's sections (and later pages here)</th></tr>
+    <tr><td>1 · MVP</td><td><code>## Cache Patterns</code>, <code>## Low Latency Design</code></td></tr>
+    <tr><td>2 · First Wave</td><td><code>## Replication</code>, <code>## Persistence Story</code>, <code>### Sentinel Failover</code>, <code>## Memory Management</code></td></tr>
+    <tr><td>3 · Viral</td><td><code>## Sharding And Hash Slots</code>, <code>### Redis Cluster Failover</code>, <code>## Client Routing</code>, <code>### Hash Tags</code>, <code>### Mitigate Write Hot Keys</code>, <code>### Mitigate Read Hot Keys</code>, <code>## Big Keys</code>, <code>## Hot Keys</code>, <code>## Rate Limiter Pattern</code>, <code>## Consistency Model</code></td></tr>
+    <tr><td>4 · Global</td><td><code>## Multi-Region Redis</code>, <code>### Cache Vs System Of Record</code>, <code>### Mitigate Hot Global Rate Limits</code>, <code>## Observability</code>, <code>## Design Recipes</code></td></tr>
+  </table>
+  <div class="hf-say" data-who="you" data-name="YOU">"Walk me through your Redis design": start at Phase 1, justify each move by what broke, and arrive at Phase 4 without memorizing it.</div>
+</section>
+
+<!-- ═══════════════ SLOTS ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="MVP, First wave, Viral, Global, Slots, Failover, Consistency, Persistence, Hot/big keys, Multi-region" data-at="5"></div>
+  <h2>Core architecture and hash slots</h2>
+  <pre class="hf-seq" data-label="Request flow: the app asks the client, the client maps the key to a slot and sends to the owning primary, the primary executes in its event loop, replies, then replicates asynchronously and persists per config">
+actors: App + cluster-aware client | Primary owning the slot
+[L] 1–2. key → hash slot
+> 3. command
+[R] 4. execute in event loop
+< 5. reply
+[R] 5–6. async to replica; AOF/RDB per config
+  </pre>
+  <div class="hf-box" data-kind="remember">
+    <p>Redis Cluster scales by distributing keys, not by making one key infinitely scalable.</p>
+  </div>
+  <pre>key -> CRC16(key) % 16384 -> slot -> primary node
+
+user:1:profile -> slot 1282 -> primary A
+user:2:profile -> slot 9911 -> primary B
+user:3:profile -> slot 4420 -> primary C</pre>
+  <div class="hf-box" data-kind="watch" data-title="Watch it! Look at the slot numbers">
+    <p>The note's example puts slot 4420 on primary C. With the 3-way split used elsewhere in the note (A 0–5000 or 0–5460), slot 4420 belongs to <b>A</b>. Either the example or the ranges should change.</p>
+  </div>
+  <div class="hf-box" data-kind="fireside" data-title="Fireside Chat: hash slots and a hash ring">
+    <div class="fire">
+      <div class="sp">Hash ring</div><div>Classic consistent hashing: <code>key -&gt; hash ring position -&gt; node</code>.</div>
+      <div class="sp b">Hash slots</div><div>I hash a key to one of a fixed 16,384 slots, then map the slot to whichever node owns it now: <code>key -&gt; one of 16,384 slots -&gt; node that currently owns that slot</code>.</div>
+      <div class="sp">Hash ring</div><div>Why the extra layer?</div>
+      <div class="sp b">Hash slots</div><div>Rebalancing is easy to reason about. Add node D, and I move specific slots from A, B, C to D. Keys move with their slots, and clients learn the new <code>slot -&gt; node</code> map.</div>
+    </div>
+  </div>
+  <pre>before:
+  node A owns slots 0-5000
+  node B owns slots 5001-10000
+  node C owns slots 10001-16383
+
+after adding node D:
+  move some slots from A/B/C to D</pre>
+  <p class="small">The note links a "Consistent Hashing" note for the ring approach; that file does not exist in this repo. <a href="../../markdown/system-design/05-scaling-data/02-partitioning-and-sharding.md">Partitioning and Sharding</a> is the closest match.</p>
+</section>
+
+<section class="page">
+  <div class="hf-say" data-who="you" data-name="YOU, IN THE INTERVIEW">Redis Cluster uses hash-slot based sharding. It hashes each key with CRC16 into one of 16,384 slots, and each primary owns a subset. This is different from classic consistent hashing, although both distribute keys across nodes.</div>
+  <div class="cards">
+    <div class="card"><div class="hand">satisfies scale</div><ul><li>Millions of independent keys spread across primaries.</li><li>Adding nodes moves slots to new primaries.</li><li>Clients route directly after learning the slot map.</li></ul></div>
+    <div class="card"><div class="hand" style="color:var(--red)">does not solve</div><ul><li>One hot key still maps to one slot and one primary.</li><li>Multi-key ops across slots are restricted.</li><li>Rebalancing moves data and can hurt latency if careless.</li></ul></div>
+  </div>
+  <h3>Cluster membership is not slot replication</h3>
+  <pre>Cluster membership != failover voting quorum
+
+All nodes are cluster members:
+  A, A1, B, B1, C, C1
+
+Node    Role      Owns slots       Replicates
+----    ----      ----------       ----------
+A       primary   0-5000           -
+A1      replica   -                A
+
+B       primary   5001-10000       -
+B1      replica   -                B
+
+C       primary   10001-16383      -
+C1      replica   -                C</pre>
+  <div class="hf-say think" data-who="you" data-name="YOU, BEFORE THIS PAGE">So A1 is a replica for some slots of A and some slots of B?</div>
+  <p>No. A replica normally follows <b>one primary</b> and copies its whole dataset: <code>A1</code> copies all of <code>0-5000</code>. A node is a primary (owns slots) or a replica (replicates one primary), not both. Membership includes primaries and replicas; failover voting counts primaries only.</p>
+  <pre>Data plane:
+  each primary owns slots
+  each replica copies one primary's slots
+
+Control plane:
+  all primaries participate in cluster-wide membership and failover decisions</pre>
+  <p>Redis Cluster is not a set of independent Raft groups per slot. It is one cluster-wide membership system with many slot owners.</p>
+</section>
+
+<section class="page">
+  <h3 style="margin-top:0">Hash tags and client routing</h3>
+  <pre>cart:{user42}:items
+cart:{user42}:total
+cart:{user42}:coupon</pre>
+  <p>The substring inside <code>{...}</code> decides the slot. Good: co-locate a small set of keys updated together. Bad: <code>{global}</code>, which makes a hot slot.</p>
+  <div class="row">
+    <div class="sticky tl"><b>Cluster-aware client</b>Keeps a slot → node map, sends commands to the owner, refreshes on <code>MOVED</code>, retries temporary redirects during resharding. No extra hop; understands redirects.</div>
+    <div class="sticky blue tr"><b>Proxy</b>Twemproxy, Envoy-based Redis proxying, or a managed endpoint. Centralizes routing and reduces connection explosion; adds a moving part and may limit Redis features.</div>
+  </div>
+  <h3>Execution model</h3>
+  <p>Each shard is a single-threaded command executor over in-memory data. Modern Redis can use extra threads for networking or background work, but execution is serialized enough that one slow command hurts others.</p>
+  <ul>
+    <li>Single commands and Lua scripts are atomic on one shard.</li>
+    <li>Slow commands block other commands on that shard; big keys and long scripts make p99 spikes.</li>
+    <li>Horizontal scale comes from more shards and better key distribution, not from parallelizing one key.</li>
+  </ul>
+<pre class="hf-code">
+GET small value        good
+INCR counter          good
+ZADD/ZRANGE bounded   good if set size is controlled
+HGETALL huge hash      dangerous //✗ unbounded reply
+KEYS *                dangerous in production //✗ scans every key
+long Lua loop          dangerous //✗ blocks the shard
+</pre>
+  <h3>Deployment models</h3>
+  <table>
+    <tr><th>Model</th><th>What it gives</th><th>When</th></tr>
+    <tr><td>Single Redis node</td><td>Simplest, fastest local setup.</td><td>Dev, tests, tiny non-critical workloads.</td></tr>
+    <tr><td>Primary + replica</td><td>Read scaling and failover target.</td><td>Small production cache with one shard.</td></tr>
+    <tr><td>Sentinel-managed Redis</td><td>Monitoring, leader election, automatic failover, non-cluster.</td><td>One logical dataset that fits on one primary.</td></tr>
+    <tr><td>Redis Cluster</td><td>Horizontal sharding plus replication/failover.</td><td>Large production workloads with many keys.</td></tr>
+    <tr><td>Client-side sharding/proxy</td><td>App or proxy distributes keys across independent nodes.</td><td>Legacy systems, special routing, custom control.</td></tr>
+    <tr><td>Managed Redis</td><td>Provider handles nodes, failover, patching, backups, metrics.</td><td>Most product teams unless Redis ops is a core competency.</td></tr>
+  </table>
+  <div class="hf-box" data-kind="watch">
+    <p>Sentinel gives HA for a single shard; it does not shard. Cluster shards and has its own failover. Managed Redis hides the control plane, but the app still owns key design, hot-key risk, durability choice, and fallback behavior.</p>
+  </div>
+</section>
+
+<!-- ═══════════════ FAILOVER ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="MVP, First wave, Viral, Global, Slots, Failover, Consistency, Persistence, Hot/big keys, Multi-region" data-at="6"></div>
+  <h2>Replication and failover</h2>
+  <p>Primary-to-replica. Asynchronous by default. Replicas can serve reads, possibly stale. If the primary fails before a write reaches a replica, the write can be lost. Partial resynchronization reduces full-copy cost after short network issues.</p>
+  <div class="hf-box" data-kind="remember">
+    <p>Redis replication improves availability and read scalability, but it does not make writes strongly durable by default.</p>
+  </div>
+  <div class="row">
+    <div class="sticky tl"><b>Use replicas for</b>Failover targets. Read-heavy workloads that tolerate staleness. Backups or analytics off the request path.</div>
+    <div class="sticky blue tr"><b>Be careful with</b>Read-after-write. Counters and rate limiters read from replicas. Locks read from replicas. Any path assuming an acknowledged write survives failover.</div>
+  </div>
+  <h3>Redis Cluster failover: who votes?</h3>
+  <pre>quorum = floor(N / 2) + 1</pre>
+  <div class="hf-box" data-kind="sharpen">
+    <p>Primaries A, B, C; replicas A1, B1, C1. Cluster members = <span class="hand">___</span>. Voting primaries = <span class="hand">___</span>. Failover quorum = <span class="hand">___</span>. If A fails, who are the candidates and who votes? <span class="hand">______________</span></p>
+  </div>
+  <div class="hf-say" data-who="ops" data-name="ON-CALL">B and C don't hold A's data. They aren't voting on data. They vote on cluster configuration: is A failed, and may one of its replicas own those slots?</div>
+  <pre>Replicas of failed primary:
+  provide the candidate data copy
+  Redis prefers eligible/fresher replicas
+
+Healthy primaries across the cluster:
+  provide cluster-wide failover authority
+  vote so only one replica gets ownership in a failover epoch
+
+Replica A1 knows Primary A's data.
+Primaries B and C help decide whether A1 may own A's slots.</pre>
+  <ul>
+    <li>Place primaries and replicas across availability zones; never a primary and its replica on one host/rack/AZ.</li>
+    <li>Clients handle reconnects and redirects, with jittered retries and timeouts so failover does not cause a request storm.</li>
+  </ul>
+</section>
+
+<section class="page">
+  <pre>client writes to primary
+primary acknowledges
+primary dies before replica receives write
+replica is promoted
+acknowledged write may be missing</pre>
+  <p>Acceptable for caches and many rate limiters. Maybe unacceptable for money movement, inventory, or legal audit records.</p>
+  <h3>Sentinel failover</h3>
+  <p>For non-cluster deployments: Sentinels monitor primaries and replicas, decide a primary is down, elect a new one, and notify clients. Use it when the dataset fits one primary and you need automatic failover, not sharding. Use Cluster when data or throughput needs horizontal sharding.</p>
+
+<!-- ═══════════════ CONSISTENCY ═══════════════ -->
+  <div class="hf-here" data-steps="MVP, First wave, Viral, Global, Slots, Failover, Consistency, Persistence, Hot/big keys, Multi-region" data-at="7" style="margin-top:28px"></div>
+  <h2>Consistency model</h2>
+  <div class="cards">
+    <div class="card"><div class="hand">within one primary</div><p>Commands serialized per shard: <code>INCR key</code> is atomic; <code>SET key value NX EX 10</code> is atomic; Lua updates are atomic while the script runs; <code>MULTI/EXEC</code> runs as a serialized batch.</p></div>
+    <div class="card"><div class="hand">across replicas</div><p>Eventually consistent. Reads can be stale; a just-written value may not appear; a promoted replica may lack the latest acknowledged writes.</p></div>
+    <div class="card"><div class="hand">across shards</div><p>No general distributed transactions. Same slot via hash tag, keep it small, or move the transaction to a database built for cross-partition consistency.</p></div>
+  </div>
+  <div class="hf-say" data-who="you" data-name="YOU">Redis gives strong atomicity for one key or one slot, not arbitrary distributed serializability across the whole cluster.</div>
+</section>
+
+<!-- ═══════════════ PERSISTENCE ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="MVP, First wave, Viral, Global, Slots, Failover, Consistency, Persistence, Hot/big keys, Multi-region" data-at="8"></div>
+  <h2>Persistence story</h2>
+  <p>The right answer depends on whether Redis is a cache, a derived state store, or a primary state store.</p>
+  <div class="cards">
+    <div class="card"><div class="hand">No persistence</div><p>Pure cache; everything rebuildable.</p><p>✔ Fast restarts, no disk overhead, simple failure model: cache loss is expected.</p><p style="color:var(--red)">✘ Full cold start; downstream DB hit by a thundering herd.</p><p class="small">Mitigate: warm gradually, request coalescing, jittered TTLs, circuit breakers and fallbacks on the source DB.</p></div>
+    <div class="card"><div class="hand">RDB snapshots</div><p>Point-in-time snapshots.</p><p>✔ Compact backup; good for DR and warm restart; lower continuous overhead than always-fsync AOF.</p><p style="color:var(--red)">✘ Loses writes since the last snapshot; fork and copy-on-write affect memory and latency.</p><p class="small">Use when losing several minutes is acceptable, or for periodic backups for warmup or derived state.</p></div>
+    <div class="card"><div class="hand">AOF</div><p>Logs write commands to disk.</p><p>✔ Better recovery point; human-readable-ish log before rewrite; fits important-but-not-critical state.</p><p style="color:var(--red)">✘ More disk IO; rewrite needs headroom; still not a consensus-backed transactional database.</p></div>
+  </div>
+  <pre>appendfsync always    strongest but slowest
+appendfsync everysec  common compromise, around one second of data at risk
+appendfsync no        fastest but depends on OS flush behavior</pre>
+  <p><b>RDB + AOF</b> is the common persistent choice: RDB for compact base snapshots, AOF for recent replay. Define RPO (how much can be lost) and RTO (how long recovery can take), test restore regularly, and monitor AOF rewrite, disk space, fork latency, and replication lag.</p>
+  <div class="hf-box" data-kind="remember" data-title="Cache vs system of record">
+    <p>Redis persistence can make Redis recoverable, but it does not automatically make Redis the right primary database for critical records.</p>
+  </div>
+  <div class="hf-box" data-kind="sharpen" data-title="May Redis be the source of truth here?">
+    <p>Redis as source of truth needs all five: a key-based model; RPO/RTO explicitly accepted; persistence, backups, failover and restore drills in the design; the async replication loss window understood; the business tolerates Redis's consistency model. For each, yes or no:</p>
+    <p class="hand">user presence ____ · unread badge counts ____ · billing ledger ____ · inventory for a flash sale ____</p>
+  </div>
+</section>
+
+<!-- ═══════════════ HOT / BIG KEYS ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="MVP, First wave, Viral, Global, Slots, Failover, Consistency, Persistence, Hot/big keys, Multi-region" data-at="9"></div>
+  <h2>Hot keys</h2>
+  <p>A key with disproportionate traffic. One key → one shard → one event loop processes every command. Replicas help reads only if staleness is OK; writes to one hot key cannot spread without changing the data model.</p>
+  <pre>homepage:config
+global:rate_limit:/search
+celebrity:user:profile
+flash_sale:inventory:item123
+leaderboard:global</pre>
+  <div class="row">
+    <div class="sticky tl"><b>Detect</b>Redis latency and command stats. App-side top-key sampling. <code>SLOWLOG</code>. Keyspace sampling in non-critical tooling. Per-key metrics for known logical keys. Provider hot-key diagnostics. Never expensive scans on the request path.</div>
+    <div class="sticky blue tr"><b>Read hot</b>Local cache with short TTL. CDN/edge for public values. Request coalescing. Read replicas if staleness is OK. Duplicate the value across N keys, read one at random.</div>
+    <div class="sticky green tl2"><b>Write hot</b>Sharded counters. Quota leasing. Dedicated shard. Batch writes. Aggregate off the request path. Change product semantics to avoid one global mutable value.</div>
+  </div>
+  <div class="cards">
+    <div class="card"><div class="hand">read copies</div>
+<pre>homepage:config:replica:0
+homepage:config:replica:1
+homepage:config:replica:2
+homepage:config:replica:3</pre>
+      <p>Writes update all copies; reads spread. Writes cost more; readers can see briefly inconsistent copies.</p></div>
+    <div class="card"><div class="hand">sharded counter</div>
+<pre>counter:video123:shard:0
+counter:video123:shard:1
+...
+counter:video123:shard:63</pre>
+      <p>Each request increments one shard; a background job sums the shards. Write throughput scales; reads are approximate or sum many keys.</p></div>
+  </div>
+  <div class="hf-box" data-kind="remember" data-title="Hot global rate limits">
+    <p>If the limit is contractual, preserve exactness with one authority or bounded leases. If it is overload protection, approximate sharding is often fine. Options: dedicated authoritative shard, quota leasing, regional or tenant budgets, a local prefilter, N sub-buckets.</p>
+  </div>
+</section>
+
+<section class="page">
+  <h2 style="margin-top:0">Big keys</h2>
+  <pre>hash:user_events:42 with millions of fields
+set:all_active_users with tens of millions of members
+string:large_json_blob:tenant with multi-MB values</pre>
+  <div class="row">
+    <div class="sticky tl"><b>Problems</b>Slow transfer. Slow deletion. Memory fragmentation. Latency spikes on whole-object commands. Replication and persistence overhead.</div>
+    <div class="sticky blue tr"><b>Mitigations</b>Split by time, tenant, shard, or page. Bounded lists/sets with trimming. Blobs in object storage or a DB. <code>UNLINK</code> instead of blocking delete. No huge <code>HGETALL</code>. Track object size in app metrics.</div>
+  </div>
+  <h2>Memory management</h2>
+  <p>Memory is Redis's product surface. Controls: <code>maxmemory</code>, eviction policy, TTLs on ephemeral keys, compact encoding, key cardinality limits, separate clusters by eviction tolerance.</p>
+  <table>
+    <tr><th>Policy family</th><th>Meaning</th><th>Use when</th></tr>
+    <tr><td>noeviction</td><td>Return errors when memory is full.</td><td>Data must not disappear silently.</td></tr>
+    <tr><td>allkeys-lru/lfu</td><td>Evict from all keys by recency/frequency.</td><td>General cache.</td></tr>
+    <tr><td>volatile-lru/lfu</td><td>Evict only keys with TTL.</td><td>Mixed persistent and cache data.</td></tr>
+    <tr><td>volatile-ttl</td><td>Evict keys closest to expiry.</td><td>TTL-driven cache semantics.</td></tr>
+    <tr><td>allkeys-random/volatile-random</td><td>Random eviction.</td><td>Rarely the best default.</td></tr>
+  </table>
+  <pre>cache cluster      -> eviction allowed
+rate limit cluster -> TTL cleanup, no silent eviction if it weakens enforcement
+session cluster    -> persistence and eviction policy chosen for user experience</pre>
+  <div class="hf-box" data-kind="watch">
+    <p>If Redis stores both cache data and important state in one cluster, eviction policy becomes a correctness risk.</p>
+  </div>
+  <h3>Cache patterns</h3>
+<pre class="hf-code">
+read:
+  value = redis.get(key)
+  if miss:
+    value = database.get(id) //✗ concurrent misses can stampede
+    redis.set(key, value, ttl)
+  return value
+
+write:
+  database.update(id, value)
+  redis.del(key)
+</pre>
+  <p>Cache-aside: simple, Redis can be lost and rebuilt, app controls semantics; but the miss path hits the DB and invalidation is hard. Mitigate with jittered TTLs, request coalescing, negative caching, stale-while-revalidate, and backpressure when the DB is stressed. <b>Write-through</b> updates cache and DB synchronously (slower writes, warm cache). <b>Write-behind</b> queues writes to the DB and can lose data if the queue or cache fails first. Default to cache-aside.</p>
+</section>
+
+<section class="page">
+  <h3 style="margin-top:0">Rate limiter state</h3>
+  <pre>key = rl:v1:r_user_search_100rpm:hash(user:42:route:GET_/v1/search)
+value = tokens, last_refill_ms
+ttl = time_to_full_refill + slack</pre>
+<pre class="hf-code">
+read tokens
+refill based on time
+check cost
+decrement if allowed //✎ all of it in one Lua or server-side function
+set TTL
+return allowed, remaining, retry-after
+</pre>
+  <p>Full HLD: <a href="../../markdown/system-design/10-problems/01-distributed-rate-limiter.md">distributed-rate-limiter-hld.md</a>.</p>
+  <h3>Distributed locks</h3>
+  <pre>SET lock:key random_token NX PX 30000
+
+if redis.get(lock_key) == random_token:
+    redis.del(lock_key)</pre>
+  <div class="hf-box" data-kind="spotbug">
+    <p>The release above is two commands. What can happen between the <code>get</code> and the <code>del</code>? (Hint: the lock's TTL.)</p>
+  </div>
+  <div class="row">
+    <div class="sticky tl"><b>Staff caution</b>Locks need TTLs to avoid deadlock. Clients can pause past the TTL and still think they hold it. Failover can lose lock state. Redlock-style multi-node locking has trade-offs and debate. For critical correctness: DB transactions, consensus systems, or fencing tokens.</div>
+    <div class="sticky blue tr"><b>Reasonable for</b>Best-effort de-duplication. Short background tasks. Cache rebuild coordination.</div>
+    <div class="sticky green tl2"><b>Risky for</b>Money movement. Inventory correctness. External side effects without fencing.</div>
+  </div>
+  <h3>Queues and streams</h3>
+  <div class="cards">
+    <div class="card"><div class="hand">Redis queue when</div><ul><li>Jobs are short-lived</li><li>Throughput is moderate</li><li>Losing or replaying a few jobs is OK, or persistence is on</li><li>Simple worker queues close to app state</li></ul></div>
+    <div class="card"><div class="hand">Kafka/Pulsar/SQS when</div><ul><li>Long retention</li><li>Replay by many independent consumers</li><li>Durable ordered event logs</li><li>Backlog can grow very large</li><li>Cross-region DR is central</li></ul></div>
+  </div>
+  <div class="hf-say" data-who="you" data-name="YOU">Redis can be a queue, but do not accidentally design Kafka out of Redis lists.</div>
+</section>
+
+<!-- ═══════════════ MULTI-REGION ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="MVP, First wave, Viral, Global, Slots, Failover, Consistency, Persistence, Hot/big keys, Multi-region" data-at="10"></div>
+  <h2>Multi-region Redis</h2>
+  <pre>region A app -> region A Redis
+region B app -> region B Redis</pre>
+  <p>Most Redis OSS designs are regional: caches, local rate limiting, session caches with region affinity, rebuildable derived data.</p>
+  <table>
+    <tr><th>Pattern</th><th>Trade-off</th></tr>
+    <tr><td>Independent regional caches</td><td>Lowest latency, weak global consistency.</td></tr>
+    <tr><td>Home-region routing by user/tenant</td><td>Stronger per-user consistency, routing complexity.</td></tr>
+    <tr><td>Async cross-region replication/CDC</td><td>Better warm standby, stale remote reads.</td></tr>
+    <tr><td>Active-active Redis products</td><td>Conflict semantics must fit the data type and business rules.</td></tr>
+    <tr><td>Durable DB as source + regional Redis caches</td><td>Common staff-level default.</td></tr>
+  </table>
+  <p>For strict global correctness, a durable database or consensus-backed service is the authority; Redis caches derived values.</p>
+
+  <h2>Under the hood: low latency and throughput</h2>
+  <div class="cards">
+    <div class="card"><div class="hand">good practice</div><ul><li>Redis in the callers' region</li><li>Persistent connections, bounded pools</li><li>Pipeline independent commands</li><li><code>MGET</code>/batched APIs on one shard or parallelized</li><li>Compact values under a known size budget</li><li>No slow commands on the request path</li><li><code>SCAN</code> over <code>KEYS</code>, off critical paths</li><li>Timeouts shorter than the caller's SLA</li></ul></div>
+    <div class="card"><div class="hand" style="color:var(--red)">latency killers</div><ul><li>Big keys</li><li><code>HGETALL</code> on huge hashes</li><li>Long <code>ZRANGE</code>/<code>LRANGE</code> responses</li><li>Large Lua scripts</li><li>Fork pressure from persistence under memory pressure</li><li>Eviction storms</li><li>Connection storms during deploys or failover</li><li>Cross-region Redis calls</li></ul></div>
+  </div>
+  <div class="hf-say" data-who="you" data-name="YOU, ON P99">The median Redis command may be sub-millisecond, but p99 is controlled by network hops, command size, key distribution, persistence side effects, failover, and client behavior.</div>
+</section>
+
+<section class="page">
+  <table>
+    <tr><th>Scaling lever</th><th>Helps</th><th>Watch out</th></tr>
+    <tr><td>Add shards</td><td>More write capacity for independent keys.</td><td>Resharding, slot balance, ops complexity.</td></tr>
+    <tr><td>Add replicas</td><td>More stale-read capacity and failover targets.</td><td>Replication lag, read-after-write.</td></tr>
+    <tr><td>Pipeline commands</td><td>Less round-trip overhead.</td><td>Large batches can raise tail latency.</td></tr>
+    <tr><td>Compress/pack values</td><td>Less memory and network bytes.</td><td>CPU cost and complexity.</td></tr>
+    <tr><td>Client-side caching/local cache</td><td>Removes repeated Redis reads.</td><td>Invalidation and staleness.</td></tr>
+    <tr><td>Dedicated clusters by workload</td><td>Isolates blast radius.</td><td>More operational overhead.</td></tr>
+    <tr><td>Proxies</td><td>Fewer client connections, central routing.</td><td>Extra hop, feature compatibility.</td></tr>
+  </table>
+  <p><b>Capacity planning checklist:</b> peak RPS by command type; read/write ratio; average and p99 value size; key cardinality; hot key distribution; memory overhead, not just payload; replication factor; persistence mode; network bandwidth; failover headroom.</p>
+
+  <h3>How organizations use Redis</h3>
+  <div class="flips">
+    <details class="flip"><summary>GitHub</summary><div>Used Redis for transient and persistent data, then <a href="https://github.blog/engineering/infrastructure/moving-persistent-data-out-of-redis-at-github/">moved persistent data out</a> so Redis could focus on transient use; their API <a href="https://github.blog/engineering/infrastructure/how-we-scaled-github-api-sharded-replicated-rate-limiter-redis/">rate limiter</a> uses sharded, replicated Redis with client-side sharding and Lua. <i>Lesson:</i> separate transient acceleration from durable system-of-record duties before operations get painful.</div></details>
+    <details class="flip"><summary>Stripe / Brandur</summary><div>Rate limiting with Redis as a coordination point, Lua for atomicity, several limiter types (<a href="https://brandur.org/redis-cluster">Redis Cluster</a>, <a href="https://brandur.org/rate-limiting">GCRA</a>). <i>Lesson:</i> Redis fits tiny atomic mutations with TTL; less caching, more fast shared coordination.</div></details>
+    <details class="flip"><summary>Uber</summary><div><a href="https://www.uber.com/en-US/blog/how-uber-serves-over-40-million-reads-per-second-using-an-integrated-cache/">CacheFront</a>: Redis-heavy distributed cache in front of storage. <i>Lesson:</i> large orgs build cache platforms (ownership, routing, invalidation, observability, abuse prevention), not "add Redis".</div></details>
+    <details class="flip"><summary>Slack</summary><div>Redis-backed <a href="https://slack.engineering/scaling-slacks-job-queue/">job queues</a>, with Kafka added in front to absorb bursts. <i>Lesson:</i> durability, backlog isolation, replay, and burst absorption may need a log or broker.</div></details>
+    <details class="flip"><summary>Twitter Twemproxy</summary><div><a href="https://github.com/twitter/twemproxy">Twemproxy</a> proxies and shards Redis/Memcached and reduces connection pressure. <i>Lesson:</i> connection management and routing are part of the architecture.</div></details>
+    <details class="flip"><summary>Instagram</summary><div><a href="https://itman.in/how-to-store-hundreds-of-millions-of-simple-key-value-pairs-in-redis/">Packed values into hashes</a> to cut per-key overhead for hundreds of millions of pairs. <i>Lesson:</i> key count, object overhead, and encoding can dominate cost.</div></details>
+    <details class="flip"><summary>HUMAN Security</summary><div><a href="https://www.humansecurity.com/tech-engineering-blog/seamlessly-scaling-redis-from-blue-green-deployments-to-persistent-data-clusters-part-1/">Blue-green migrations</a> and persistent clusters. <i>Lesson:</i> mature ops include migrations, parallel clusters, validation, rollback plans, careful persistence.</div></details>
+  </div>
+</section>
+
+<!-- ═══════════════ CASEBOOK ═══════════════ -->
+<section class="page">
+  <h2>The pager casebook</h2>
+  <details class="pager"><summary>Redis node down</summary><div>Requests fail or redirect during failover. <b>Mitigate:</b> replicas, failover, client retries with jitter, degraded mode.</div></details>
+  <details class="pager"><summary>Primary loses an acknowledged write</summary><div>Replica promoted before receiving it. <b>Mitigate:</b> accept for cache, AOF/<code>WAIT</code> where helpful, or a durable DB for critical data.</div></details>
+  <details class="pager"><summary>Hot key</summary><div>One shard overloaded. <b>Mitigate:</b> local cache, replicate reads, shard counters, quota leases, dedicated shard.</div></details>
+  <details class="pager"><summary>Big key</summary><div>Slow commands and memory spikes. <b>Mitigate:</b> split keys, bound collections, avoid full-object reads, <code>UNLINK</code>.</div></details>
+  <details class="pager"><summary>Cache stampede</summary><div>Many misses hit the DB at once. <b>Mitigate:</b> request coalescing, TTL jitter, stale-while-revalidate, warmup.</div></details>
+  <details class="pager"><summary>Memory full</summary><div>Evictions or write errors. <b>Mitigate:</b> maxmemory policy, alerts, workload isolation, capacity planning.</div></details>
+  <details class="pager"><summary>Wrong eviction policy</summary><div>Important data disappears. <b>Mitigate:</b> separate cache and state clusters; choose noeviction or TTL policies carefully.</div></details>
+  <details class="pager"><summary>Slow command</summary><div>Event loop blocked for other clients. <b>Mitigate:</b> avoid <code>KEYS</code>, huge ranges, long scripts; slowlog and command budgets.</div></details>
+  <details class="pager"><summary>AOF/RDB pressure</summary><div>Fork, disk, or rewrite causes latency. <b>Mitigate:</b> memory headroom, disk monitoring, rewrite alerts, restore testing.</div></details>
+  <details class="pager"><summary>Replication lag</summary><div>Stale reads and risky failover. <b>Mitigate:</b> monitor lag, read from primary when needed, no replica reads for correctness.</div></details>
+  <details class="pager"><summary>Connection storm</summary><div>Deploy/failover creates too many connections. <b>Mitigate:</b> pools, proxies, jitter, circuit breakers.</div></details>
+  <details class="pager"><summary>Resharding issue</summary><div>MOVED/ASK redirects and latency spikes. <b>Mitigate:</b> cluster-aware clients, controlled slot moves, traffic-aware migration.</div></details>
+  <details class="pager"><summary>Bad key design</summary><div>Cross-slot errors or hot slots. <b>Mitigate:</b> key reviews, hash tags only where needed, cardinality analysis.</div></details>
+</section>
+
+<section class="page">
+  <h2>Observability</h2>
+  <p><b>Minimum metrics:</b> command latency p50/p95/p99 by command; operation rate by command; memory used, fragmentation, allocator overhead; evicted keys; expired keys; keyspace hits/misses; connected and blocked clients; network in/out; replication lag; failover count and role changes; AOF/RDB rewrite status and duration; slowlog count; hot key indicators; errors (timeouts, MOVED loops, OOM, READONLY, connection resets).</p>
+  <p><b>Tools:</b> <code>INFO</code> (server, memory, stats, replication, persistence), <code>SLOWLOG</code>, the latency monitor, app-level per-logical-key sampling, synthetic read/write probes, backup and restore drills.</p>
+  <div class="hf-box" data-kind="sharpen" data-title="Write the alerts">
+    <p>Fill a threshold for each before checking the Solutions page.</p>
+    <pre>p99 Redis latency > ____ ms for 5 minutes
+memory used > ____%
+evicted_keys increasing on ____ cluster
+replication lag > ____ seconds
+connected_clients near ____
+AOF rewrite ____
+cluster slots not fully ____
+hot key receives > ____% of shard QPS</pre>
+  </div>
+  <h2>Limits: what this does not solve</h2>
+  <div class="flips">
+    <details class="flip"><summary>Cluster vs one hot key</summary><div>Cluster distributes keys; one key still lives on one primary.</div></details>
+    <details class="flip"><summary>Replication vs durability</summary><div>Async replication can lose acknowledged writes; <code>WAIT</code> narrows the window only.</div></details>
+    <details class="flip"><summary>Persistence vs system of record</summary><div>Recoverable is not the same as the right primary database for critical records.</div></details>
+    <details class="flip"><summary>Hash tags vs cross-shard transactions</summary><div>Atomic only within one slot; broad tags make hot slots.</div></details>
+    <details class="flip"><summary>Locks vs correctness</summary><div>Without fencing, a paused client can act after its lock expired.</div></details>
+  </div>
+</section>
+
+<!-- ═══════════════ CHEAT CARDS ═══════════════ -->
+<section class="page">
+  <h2>The cheat card: design recipes</h2>
+  <div class="cards">
+    <div class="card"><div class="hand">Cache for product reads</div><p><b>Use:</b> cache-aside; TTL with jitter; local request coalescing; Cluster by high-cardinality key; DB as source of truth; separate cache cluster with eviction on.</p><p><b>Avoid:</b> strict correctness from cache; huge serialized objects; global hot keys.</p></div>
+    <div class="card"><div class="hand">Session store</div><p><b>Use:</b> TTL on every session; AOF or RDB+AOF if loss is painful; primary reads for just-updated sessions; separate cluster from disposable cache.</p><p><b>Decide:</b> is logout immediate globally? can users log in again after a Redis disaster? RPO/RTO?</p></div>
+    <div class="card"><div class="hand">Rate limiter</div><p><b>Use:</b> one key per rule and descriptor; Lua or server-side functions; TTL for inactive buckets; local prefilter; hot-key mitigation for global rules.</p><p><b>Avoid:</b> client-side read-check-write; replica reads for enforcement; one global key at massive RPS with no plan.</p></div>
+    <div class="card"><div class="hand">Leaderboard</div><p><b>Use:</b> sorted set per partition; bounded boards or periodic compaction; shard by game/region/season.</p><p><b>Avoid:</b> one global sorted set for every user forever; expensive rank scans on the request path.</p></div>
+  </div>
+</section>
+
+<!-- ═══════════════ INTERVIEW ═══════════════ -->
+<section class="page">
+  <h2>In the interview room</h2>
+  <div class="hf-say" data-who="interviewer" data-name="INTERVIEWER">We'll use Redis for this. Walk me through it.</div>
+  <div class="hf-box" data-kind="magnets" data-title="Code Magnets: the whiteboard order">
+    <p>Put the ten steps in order.</p>
+    <div class="hf-magnets">
+      <span>Explain replication and failover with the async loss window</span>
+      <span>State Redis's role</span>
+      <span>Add observability and runbooks</span>
+      <span>Pick the deployment model</span>
+      <span>Discuss hot keys and big keys</span>
+      <span>Define correctness: stale reads, write loss, RPO/RTO</span>
+      <span>Choose persistence by whether data is rebuildable</span>
+      <span>Explain sharding with hash slots and key design</span>
+      <span>Add client behavior: pooling, pipelining, timeouts, redirects, retries</span>
+      <span>Discuss memory management and eviction</span>
+    </div>
+  </div>
+  <h3>Mistakes that cost points</h3>
+  <ul style="list-style:none;padding-left:0">
+    <li>❌ Calling Redis "distributed" without explaining sharding and replication.</li>
+    <li>❌ Assuming replicas make writes strongly durable.</li>
+    <li>❌ Reading correctness-sensitive data from replicas.</li>
+    <li>❌ Using Redis as primary DB without defining RPO/RTO.</li>
+    <li>❌ Forgetting that one hot key maps to one shard.</li>
+    <li>❌ Using hash tags too broadly and creating hot slots.</li>
+    <li>❌ Running <code>KEYS *</code> or huge range reads in production.</li>
+    <li>❌ Storing large JSON blobs as a cache default.</li>
+    <li>❌ Mixing evictable cache data with non-evictable state.</li>
+    <li>❌ Forgetting TTLs for ephemeral keys.</li>
+    <li>❌ Ignoring client connection storms during deploys and failover.</li>
+    <li>❌ Treating Redis queues as Kafka.</li>
+    <li>❌ Using locks without fencing or failure semantics.</li>
+  </ul>
+</section>
+
+<!-- ═══════════════ BULLETS ═══════════════ -->
+<section class="page">
+  <div class="hf-box" data-kind="bullets">
+    <ul>
+      <li>Phase 1 → 4: cache-aside → replica + Sentinel + cache/state split → Cluster + hash tags + hot/big-key fixes → regional, isolated clusters + quota leases + DB as truth.</li>
+      <li>Separate what may vanish (cache, allkeys-lru) from what must not (state, noeviction + AOF).</li>
+      <li>Rate limit with one atomic Lua script, never GET → compute → SET.</li>
+      <li><code>CRC16(key) % 16384</code> → slot → primary; slots move, keys follow.</li>
+      <li>Replicas copy one primary; only primaries vote; quorum = <code>floor(N / 2) + 1</code>.</li>
+      <li>Async replication: acknowledged writes can vanish on failover.</li>
+      <li>Atomic within a key or slot; no cluster-wide serializability.</li>
+      <li>Persistence = restart recovery, not system-of-record status.</li>
+      <li>Read hot → local cache, copies; write hot → sharded counters, leases.</li>
+      <li>Big keys: split, bound, <code>UNLINK</code>, blobs elsewhere.</li>
+      <li>Multi-region default: durable DB as source, regional Redis caches.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ═══════════════ SOLUTIONS ═══════════════ -->
+<section class="page">
+  <h2>Solutions</h2>
+  <div class="hf-box" data-kind="solution" data-title="Phase 1 sizing">
+    <p>1K × 10 × 200 B ≈ <span class="answer">2 MB</span>: fits Redis's default memory; ~50 RPS fits <span class="answer">one CPU core</span>.</p>
+  </div>
+  <div class="hf-box" data-kind="solution" data-title="Spot the bug: GET → compute → SET">
+    <p>Both requests <span class="answer">read 99, both compute "allowed", both SET 100: both pass</span>. Two concurrent requests can read the same token count. Use one atomic Lua script.</p>
+  </div>
+  <div class="hf-box" data-kind="solution" data-title="Does it hold?">
+    <p>~5K × 1 KB ≈ <span class="answer">5 MB/s</span>; one gigabit link handles it about <span class="answer">20×</span>. 5–30 s of degraded writes is <span class="answer">acceptable for a chat product</span>.</p>
+  </div>
+  <div class="hf-box" data-kind="solution" data-title="Symptom, meet move">
+    <table>
+      <tr><td>Write ceiling</td><td class="answer">Redis Cluster: 16,384 slots across N primaries, each with its own replica; failover votes per primary quorum</td></tr>
+      <tr><td>Where to send <code>GET k</code></td><td class="answer">Cluster-aware client: caches <code>slot → node</code>, follows <code>MOVED</code>/<code>ASK</code>, refreshes on resharding</td></tr>
+      <tr><td><code>MULTI/EXEC</code> across a user's keys</td><td class="answer">Hash tags: <code>session:{user:42}:token</code>, <code>session:{user:42}:refresh</code></td></tr>
+      <tr><td>Trending counter melts a shard</td><td class="answer">Sharded counter <code>counter:trending:global:0..63</code>; sum in background</td></tr>
+      <tr><td><code>homepage:config</code> read by all</td><td class="answer">Local in-process cache + <code>homepage:config:0..7</code></td></tr>
+      <tr><td>Members big key</td><td class="answer"><code>channel:general:members:page:0..N</code>; <code>SSCAN</code>, never <code>SMEMBERS</code></td></tr>
+    </table>
+  </div>
+  <div class="hf-box" data-kind="solution" data-title="Read-hot copies">
+    <p>1M reads/sec ÷ 8 copies = <span class="answer">~125K reads/sec</span> each (before the local cache absorbs most of them).</p>
+  </div>
+  <div class="hf-box" data-kind="solution" data-title="Who votes?">
+    <p>Members = <span class="answer">6</span>. Voting primaries = <span class="answer">3</span>. Quorum = floor(3 / 2) + 1 = <span class="answer">2</span>. If A fails, <span class="answer">A1 is the candidate; B and C vote</span>, not all six nodes.</p>
+  </div>
+  <div class="hf-box" data-kind="solution" data-title="Source of truth?">
+    <p>Presence: <span class="answer">yes</span>, ephemeral and loss-tolerant. Unread badges: <span class="answer">possibly</span>, if RPO/RTO are accepted and counts can be recomputed. Billing ledger: <span class="answer">no</span>. Flash-sale inventory: <span class="answer">no</span>; a durable DB is the truth, Redis accelerates.</p>
+  </div>
+  <div class="hf-box" data-kind="solution" data-title="Spot the bug: lock release">
+    <p>Between <code>get</code> and <code>del</code> the TTL can expire and <span class="answer">another client can take the lock; our <code>del</code> then deletes their lock</span>. Do compare-and-delete in one Lua script, and use fencing tokens for correctness.</p>
+  </div>
+</section>
+
+<section class="page">
+  <div class="hf-box" data-kind="solution" data-title="Write the alerts">
+    <pre>p99 Redis latency > 20 ms for 5 minutes
+memory used > 80%
+evicted_keys increasing on non-cache cluster
+replication lag > 2 seconds
+connected_clients near maxclients
+AOF rewrite failed
+cluster slots not fully covered
+hot key receives > 20% of shard QPS</pre>
+  </div>
+  <div class="hf-box" data-kind="solution" data-title="Code Magnets: the whiteboard order">
+    <ol><li>State Redis's role: cache, coordination store, session store, queue, or source-of-truth candidate</li><li>Define correctness: stale reads, write loss, RPO/RTO</li><li>Pick the deployment model: single shard plus Sentinel, Redis Cluster, managed Redis, or separate clusters by workload</li><li>Explain sharding with hash slots and why key design matters</li><li>Explain replication and failover with the async loss window</li><li>Choose persistence by whether data is rebuildable</li><li>Discuss memory management and eviction</li><li>Discuss hot keys and big keys</li><li>Add client behavior: pooling, pipelining, timeouts, redirects, retries</li><li>Add observability and runbooks</li></ol>
+  </div>
+  <h3>Where to go next</h3>
+  <ul>
+    <li><a href="../../markdown/system-design/04-storage/05-redis-as-a-distributed-system.md">Redis as a Distributed System</a>: the reference note this chapter retells.</li>
+    <li><a href="../../markdown/system-design/04-storage/04-redis-internals.md">Redis Internals</a>: inside one shard.</li>
+    <li><a href="../../markdown/system-design/10-problems/01-distributed-rate-limiter.md">Distributed rate limiter</a>: the full HLD.</li>
+    <li>Redis docs: <a href="https://redis.io/docs/latest/operate/oss_and_stack/reference/cluster-spec/">Cluster specification</a>, <a href="https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/">Persistence</a>, <a href="https://redis.io/docs/latest/operate/oss_and_stack/management/replication/">Replication</a>, <a href="https://redis.io/docs/latest/operate/oss_and_stack/management/sentinel/">Sentinel</a>, <a href="https://redis.io/docs/latest/develop/using-commands/pipelining/">Pipelining</a>, <a href="https://redis.io/docs/latest/operate/oss_and_stack/management/optimization/latency/">Latency</a>, <a href="https://redis.io/docs/latest/develop/reference/eviction/">Eviction</a>, <a href="https://redis.io/docs/latest/develop/programmability/eval-intro/">Lua scripting</a>, <a href="https://redis.io/docs/latest/develop/using-commands/transactions/">Transactions</a> (<code>MULTI</code>, <code>EXEC</code>, optimistic locking).</li>
+  </ul>
+</section>
+
+<script>
+/* Head First chapter kit: turns small text blocks into hand-drawn figures.
+   Components: .hf-box[data-kind], .hf-say[data-who], .hf-here, pre.hf-seq, pre.hf-code, pre.hf-lanes.
+   The authoring guide is cheatsheets/head-first/AGENTS.md. */
+(function () {
+  "use strict";
+  const C = { ink: "#1d1d1f", soft: "#5a5650", faint: "#a39e94", blue: "#2350b8", red: "#c62828", green: "#2e7d32", panel: "#f3eedf" };
+  const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+  // ── shared drawing parts ───────────────────────────
+  const strokeHead = 'fill="none" stroke="#1d1d1f" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"';
+  const body = '<circle cx="35" cy="22" r="14" fill="#fff"/><path d="M35 36v36M35 48l-18 12M35 48l18 12M35 72l-13 30M35 72l13 30"/>';
+  const eyes = '<path d="M30 20h.1M40 20h.1" stroke-width="3.6"/>';
+  const CHARS = {
+    you: `<g ${strokeHead}>${body}${eyes}<path d="M29 28q6 4 12 0"/><path d="M22 14l3-7 4 5 4-7 3 6 5-5 2 7 4-2"/></g>`,
+    ops: `<g ${strokeHead}>${body}${eyes}<path d="M30 29h10"/><path d="M19 22a16 16 0 0 1 32 0"/><rect x="16" y="19" width="5" height="9" rx="2" fill="#1d1d1f"/><path d="M19 28q2 8 11 7"/></g>`,
+    pm: `<g ${strokeHead}>${body}<circle cx="30" cy="20" r="4"/><circle cx="41" cy="20" r="4"/><path d="M34 20h3"/><path d="M29 28q6 4 12 0"/><rect x="47" y="52" width="16" height="20" rx="2" fill="#fff3a3"/><path d="M50 58h10M50 63h10M50 68h6" stroke-width="1.5"/></g>`,
+    user: `<g ${strokeHead}>${body}${eyes}<path d="M29 29q6-3 12 0"/><rect x="49" y="50" width="11" height="18" rx="2" fill="#dff0ff"/></g>`,
+    interviewer: `<g ${strokeHead}>${body}<circle cx="30" cy="20" r="4"/><circle cx="41" cy="20" r="4"/><path d="M34 20h3M30 29h10"/><path d="M35 36l-3 6 3 14 3-14z" fill="#c62828" stroke-width="1.5"/></g>`,
+    kernel: `<g ${strokeHead}><rect x="10" y="8" width="50" height="46" rx="8" fill="#f3eedf"/>${eyes.replace(/20/g, "26")}<path d="M28 38q7 5 14 0"/><path d="M18 8V2M30 8V2M42 8V2M54 8V2M18 54v6M30 54v6M42 54v6M54 54v6"/><path d="M35 60v14M35 66l-14 8M35 66l14 8M35 74l-10 28M35 74l10 28"/></g>`
+  };
+  const ICON = (p) => `<g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${p}</g>`;
+  const ICONS = {
+    bulb: ICON('<path d="M15 4a8 8 0 0 0-5 14v4h10v-4a8 8 0 0 0-5-14z"/><path d="M11 25h8M12 28h6"/>'),
+    pencil: ICON('<path d="M4 26l3-9 14-14 6 6-14 14z"/><path d="M7 17l6 6M18 6l6 6"/>'),
+    qm: ICON('<path d="M10 10a5 5 0 1 1 7 4.6c-1.4.7-2 1.6-2 3V20"/><path d="M15 25v.5"/>'),
+    warn: ICON('<path d="M15 3l13 24H2z"/><path d="M15 11v8M15 23v.5"/>'),
+    cup: ICON('<path d="M5 11h16v7a7 7 0 0 1-7 7h-2a7 7 0 0 1-7-7z"/><path d="M21 13h2a3 3 0 0 1 0 6h-2M10 3c-1 2 1 3 0 5M15 3c-1 2 1 3 0 5"/>'),
+    fire: ICON('<path d="M15 3c2 6 9 8 9 15a9 9 0 0 1-18 0c0-4 3-6 3-9 2 2 3 4 3 4 0-4 1-7 3-10z"/>'),
+    magnet: ICON('<path d="M6 4v10a9 9 0 0 0 18 0V4h-6v10a3 3 0 0 1-6 0V4z"/><path d="M6 9h6M18 9h6"/>'),
+    mask: ICON('<path d="M3 9c4-3 20-3 24 0 0 8-4 14-12 14S3 17 3 9z"/><path d="M8 13q3-2 5 0M17 13q3-2 5 0"/>'),
+    bug: ICON('<ellipse cx="15" cy="17" rx="7" ry="9"/><path d="M15 8v18M8 13H3M8 19H3M22 13h5M22 19h5M11 6l-2-3M19 6l2-3"/>'),
+    check: ICON('<path d="M4 16l7 7L26 6"/>'),
+    key: ICON('<circle cx="9" cy="15" r="5"/><path d="M14 15h13M22 15v5M26 15v4"/>'),
+    pin: ICON('<path d="M10 3h10l-2 8 5 5H7l5-5z"/><path d="M15 16v11"/>'),
+    eye: ICON('<path d="M2 15s5-9 13-9 13 9 13 9-5 9-13 9S2 15 2 15z"/><circle cx="15" cy="15" r="4"/>')
+  };
+  const KINDS = {
+    brain: ["BRAIN POWER", "bulb"], sharpen: ["Sharpen your pencil", "pencil"], nodumb: ["There are no Dumb Questions", "qm"],
+    watch: ["Watch it!", "warn"], relax: ["Relax", "cup"], fireside: ["Fireside Chat", "fire"], magnets: ["Code Magnets", "magnet"],
+    whoami: ["Who am I?", "mask"], spotbug: ["Spot the bug", "bug"], bethe: ["Be the …", "eye"], bullets: ["BULLET POINTS", "check"],
+    solution: ["Exercise Solution", "key"], remember: ["Remember this", "pin"]
+  };
+
+  const defs = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+    <filter id="hf-rough" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7"/><feDisplacementMap in="SourceGraphic" scale="2.6"/></filter>
+    ${[["k", C.ink], ["b", C.blue], ["r", C.red], ["g", C.faint]].map(([id, c]) =>
+      `<marker id="hf-a${id}" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M1,1.5 L10.5,6 L1,10.5" fill="none" stroke="${c}" stroke-width="1.8" stroke-linecap="round"/></marker>`).join("")}
+    ${Object.entries(CHARS).map(([k, v]) => `<symbol id="hf-${k}" viewBox="0 0 70 110">${v}</symbol>`).join("")}
+    ${Object.entries(ICONS).map(([k, v]) => `<symbol id="hf-i-${k}" viewBox="0 0 30 30">${v}</symbol>`).join("")}
+  </defs></svg>`;
+
+  // ── boxes ──────────────────────────────────────────
+  function boxes() {
+    document.querySelectorAll(".hf-box[data-kind]").forEach((el) => {
+      const [title, icon] = KINDS[el.dataset.kind] || [el.dataset.kind, "pin"];
+      const tag = document.createElement("div");
+      tag.className = "tag";
+      tag.innerHTML = `<svg style="color:currentColor"><use href="#hf-i-${icon}"/></svg>${esc(el.dataset.title || title)}`;
+      el.prepend(tag);
+    });
+  }
+
+  // ── characters ─────────────────────────────────────
+  function characters() {
+    document.querySelectorAll(".hf-say[data-who]").forEach((el) => {
+      const bubble = document.createElement("div");
+      bubble.className = "bubble";
+      if (el.dataset.name) bubble.innerHTML = `<span class="who">${esc(el.dataset.name)}</span>`;
+      while (el.firstChild) bubble.appendChild(el.firstChild);
+      el.innerHTML = `<svg viewBox="0 0 70 110" role="img" aria-label="${esc(el.dataset.name || el.dataset.who)}"><use href="#hf-${el.dataset.who}"/></svg>`;
+      el.appendChild(bubble);
+    });
+  }
+
+  // ── you-are-here map ───────────────────────────────
+  function here() {
+    document.querySelectorAll(".hf-here[data-steps]").forEach((el) => {
+      const steps = el.dataset.steps.split(",").map((s) => s.trim());
+      const at = +el.dataset.at || 0;
+      const W = 960, n = steps.length, x0 = 50, x1 = W - 50, gap = (x1 - x0) / (n - 1);
+      const xs = steps.map((_, i) => x0 + i * gap);
+      let d = `M${xs[0]} 46`;
+      for (let i = 1; i < n; i++) d += ` Q ${xs[i - 1] + gap / 2} ${i % 2 ? 30 : 62}, ${xs[i]} 46`;
+      let s = `<path class="rough" d="${d}" fill="none" stroke="${C.faint}" stroke-width="2.2" stroke-dasharray="7 6"/>`;
+      steps.forEach((label, i) => {
+        const cur = i + 1 === at, done = i + 1 < at;
+        s += `<circle class="rough" cx="${xs[i]}" cy="46" r="${cur ? 15 : 10}" fill="${cur ? "#ffec6e" : done ? C.ink : "#fff"}" stroke="${cur ? C.red : C.ink}" stroke-width="${cur ? 3 : 2}"/>`;
+        s += `<text x="${xs[i]}" y="${cur ? 92 : 88}" text-anchor="middle" font-size="${cur ? 22 : 18}" fill="${cur ? C.red : C.soft}">${esc(label)}</text>`;
+      });
+      if (at) {
+        const x = xs[at - 1];
+        s += `<text x="${x}" y="8" text-anchor="middle" font-size="20" fill="${C.red}">you are here</text><path d="M${x} 13 V 24" stroke="${C.red}" stroke-width="2" marker-end="url(#hf-ar)"/>`;
+      }
+      el.innerHTML = `<svg viewBox="0 -8 ${W} 108" role="img" aria-label="Chapter map, step ${at} of ${n}: ${esc(steps[at - 1] || "")}">${s}</svg>`;
+    });
+  }
+
+  // ── sequence diagrams ──────────────────────────────
+  // actors: Client | Server      >  label   (left to right, ink)     <  label  (right to left)
+  // add r, b or g after the arrow for red, blue or grey: >r GET   <b 200 OK   >g SYN
+  // -- text   band across both lifelines     [L] text / [R] text   state note beside the last arrow end
+  // ]3 text   bracket on the right over the last 3 arrows     #L text   thick blue bar on the left lifeline from here down
+  function seq() {
+    document.querySelectorAll("pre.hf-seq").forEach((el) => {
+      const lines = el.textContent.split("\n").map((l) => l.trim()).filter(Boolean);
+      const W = +el.dataset.width || 960, L = +el.dataset.l || 250, R = +el.dataset.r || 640, dy = 22;
+      let names = ["Client", "Server"], y = 64, lastL = y, lastR = y, out = [], spans = [], bar = null;
+      const colors = { "": C.ink, r: C.red, b: C.blue, g: C.faint }, mk = { "": "k", r: "r", b: "b", g: "g" };
+      for (const line of lines) {
+        let m;
+        if ((m = line.match(/^actors:\s*(.+?)\s*\|\s*(.+)$/))) { names = [m[1], m[2]]; continue; }
+        if ((m = line.match(/^([<>])([rbg]?)\s+(.*)$/))) {
+          y += 52;
+          const right = m[1] === ">", col = colors[m[2]], [x1, x2] = right ? [L + 2, R - 4] : [R - 2, L + 4];
+          out.push(`<path class="rough" d="M${x1} ${y} L ${x2} ${y + dy}" stroke="${col}" stroke-width="2.2" marker-end="url(#hf-a${mk[m[2]]})"/>`);
+          out.push(`<text x="${(L + R) / 2}" y="${y - 3}" text-anchor="middle" font-size="22" fill="${col}">${esc(m[3])}</text>`);
+          spans.push([y, y + dy]);
+          if (right) { lastL = y; lastR = y + dy; } else { lastR = y; lastL = y + dy; }
+          continue;
+        }
+        if ((m = line.match(/^--\s*(.*)$/))) {
+          y += 50;
+          out.push(`<rect class="rough" x="${L + 10}" y="${y - 14}" width="${R - L - 20}" height="36" rx="10" fill="${C.panel}" stroke="${C.faint}" stroke-width="1.5"/>`);
+          out.push(`<text x="${(L + R) / 2}" y="${y + 10}" text-anchor="middle" font-size="20" fill="${C.soft}">${esc(m[1])}</text>`);
+          lastL = lastR = y; continue;
+        }
+        if ((m = line.match(/^\[([LR])\]\s*(.*)$/))) {
+          const left = m[1] === "L", yy = (left ? lastL : lastR) + 6;
+          out.push(`<text x="${left ? L - 16 : R + 16}" y="${yy}" text-anchor="${left ? "end" : "start"}" font-size="19" fill="${C.soft}">${esc(m[2])}</text>`);
+          continue;
+        }
+        if ((m = line.match(/^\](\d+)\s*(.*)$/))) {
+          const k = Math.min(+m[1], spans.length), a = spans[spans.length - k][0], b = spans[spans.length - 1][1], bx = R + 150;
+          out.push(`<path class="rough" d="M${bx} ${a} q 12 0 12 12 V ${(a + b) / 2 - 8} q 0 8 9 8 q -9 0 -9 8 V ${b - 12} q 0 12 -12 12" fill="none" stroke="${C.red}" stroke-width="2"/>`);
+          m[2].split("/").forEach((t, i) => out.push(`<text x="${bx + 30}" y="${(a + b) / 2 - 8 + i * 24}" font-size="22" fill="${C.red}">${esc(t.trim())}</text>`));
+          continue;
+        }
+        if ((m = line.match(/^#L\s*(.*)$/))) { bar = { y: lastL, text: m[1] }; continue; }
+      }
+      const H = y + (bar ? 120 : 64);
+      if (bar) {
+        out.push(`<path d="M${L} ${bar.y} V ${H - 14}" stroke="${C.blue}" stroke-width="8" stroke-linecap="round"/>`);
+        bar.text.split("/").forEach((t, i) => out.push(`<text x="${L - 16}" y="${bar.y + 30 + i * 22}" text-anchor="end" font-size="${i ? 19 : 23}" fill="${C.blue}">${esc(t.trim())}</text>`));
+      }
+      const head = `<path class="rough" d="M${L} 46 V ${H - 10} M${R} 46 V ${H - 10}" stroke="${C.faint}" stroke-width="2.4"/>
+        <text x="${L}" y="34" text-anchor="middle" font-size="27">${esc(names[0])}</text><text x="${R}" y="34" text-anchor="middle" font-size="27">${esc(names[1])}</text>`;
+      const svg = document.createElement("div");
+      svg.innerHTML = `<svg class="fig" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(el.dataset.label || "sequence diagram")}">${head}${out.join("")}</svg>`;
+      el.replaceWith(svg.firstChild);
+    });
+  }
+
+  // ── annotated code: write //✎ note (blue) or //✗ note (red) at the end of a line ──
+  function code() {
+    document.querySelectorAll("pre.hf-code").forEach((el) => {
+      const lines = el.innerHTML.replace(/^\n+|\s+$/g, "").split("\n");
+      const box = document.createElement("div");
+      box.className = "hf-code";
+      for (const raw of lines) {
+        const m = raw.match(/^(.*?)\s*\/\/([✎✗])\s?(.*)$/);
+        if (m) box.insertAdjacentHTML("beforeend", `<code>${m[1] || " "}</code><span class="${m[2] === "✗" ? "red" : ""}">${m[3]}</span>`);
+        else box.insertAdjacentHTML("beforeend", `<code class="full">${raw || " "}</code>`);
+      }
+      el.replaceWith(box);
+    });
+  }
+
+  // ── packet lanes ───────────────────────────────────
+  // ## heading     name: A1 A2 !B2 ~B3 | note      (!x lost, ~x held, | note; |! red note)
+  function lanes() {
+    document.querySelectorAll("pre.hf-lanes").forEach((el) => {
+      const div = document.createElement("div");
+      div.className = "hf-lanes";
+      el.textContent.split("\n").map((l) => l.trim()).filter(Boolean).forEach((line) => {
+        if (line.startsWith("## ")) { div.insertAdjacentHTML("beforeend", `<div class="lt">${esc(line.slice(3))}</div>`); return; }
+        const [lhs, note] = line.split(/\s\|/);
+        const [name, toks] = lhs.split(":");
+        const pks = (toks || "").trim().split(/\s+/).filter(Boolean).map((t) =>
+          t[0] === "!" ? `<span class="pk lost">${esc(t.slice(1))}</span>` : t[0] === "~" ? `<span class="pk held">${esc(t.slice(1))}</span>` : `<span class="pk">${esc(t)}</span>`).join("");
+        const n = note ? (note[0] === "!" ? `<span class="note red">${esc(note.slice(1).trim())}</span>` : `<span class="note">${esc(note.trim())}</span>`) : "";
+        div.insertAdjacentHTML("beforeend", `<div class="lane"><span class="ln">${name.trim() === "note" ? "" : esc(name.trim())}</span>${pks}${n}</div>`);
+      });
+      el.replaceWith(div);
+    });
+  }
+
+  // ── paper switcher: lets the reader try each paper style; the choice is kept per browser ──
+  const PAPERS = ["lined", "grid", "dots", "legal", "kraft", "plain"];
+  function paper() {
+    const body = document.body;
+    if (body.dataset.switcher === "off") return;
+    let saved = null;
+    try { saved = localStorage.getItem("hf-paper"); } catch (e) { /* storage blocked */ }
+    if (PAPERS.includes(saved)) body.dataset.paper = saved;
+    const bar = document.createElement("div");
+    bar.className = "hf-paper";
+    bar.setAttribute("role", "group");
+    bar.setAttribute("aria-label", "Paper style");
+    bar.innerHTML = "paper:" + PAPERS.map((p) => `<button type="button" data-p="${p}">${p}</button>`).join("");
+    const mark = () => bar.querySelectorAll("button").forEach((b) =>
+      b.setAttribute("aria-pressed", String(b.dataset.p === (body.dataset.paper || "lined"))));
+    bar.addEventListener("click", (e) => {
+      const p = e.target.dataset && e.target.dataset.p;
+      if (!p) return;
+      body.dataset.paper = p;
+      try { localStorage.setItem("hf-paper", p); } catch (err) { /* storage blocked */ }
+      mark();
+    });
+    mark();
+    body.appendChild(bar);
+  }
+
+  function pages() { document.querySelectorAll(".page").forEach((p, i) => { p.dataset.page = i + 1; }); }
+
+  function init() {
+    document.body.insertAdjacentHTML("afterbegin", defs);
+    seq(); code(); lanes(); here(); boxes(); characters(); pages(); paper();
+    window.addEventListener("beforeprint", () => document.querySelectorAll("details").forEach((d) => { d.open = true; }));
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+  else init();
+})();
+</script>
+</body>
+</html>

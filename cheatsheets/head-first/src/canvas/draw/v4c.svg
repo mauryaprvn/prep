@@ -1,0 +1,95 @@
+
+<g class="rough">
+    <rect class="frame" x="40" y="230" width="290" height="520" rx="10"/>
+    <text class="mono" x="56" y="264">i = 0   h[i] = 3</text>
+    <path class="ground" d="M52 530 H 318"/>
+    <rect class="wall" x="60" y="440" width="40" height="90"/>
+    <text class="val" x="80" y="432" text-anchor="middle" style="font-size:22px">3</text>
+    <text class="lbl" x="80" y="554" text-anchor="middle" style="font-size:18px">0</text>
+    <text class="lbl" x="132" y="554" text-anchor="middle" style="font-size:18px">1</text>
+    <text class="lbl" x="184" y="554" text-anchor="middle" style="font-size:18px">2</text>
+    <text class="lbl" x="236" y="554" text-anchor="middle" style="font-size:18px">3</text>
+    <text class="lbl" x="288" y="554" text-anchor="middle" style="font-size:18px">4</text>
+    <text class="lbl" x="56" y="594" style="font-size:20px">stack</text>
+    <rect class="bar" x="120" y="574" width="38" height="30" rx="5"/><text class="mono" x="139" y="595" text-anchor="middle">0</text>
+    <text class="tag" x="56" y="640" style="font-size:22px">push while bars rise</text>
+    <path class="arr" d="M332 470 H 344" marker-end="url(#ah)"/>
+    <rect class="frame" x="346" y="230" width="290" height="520" rx="10"/>
+    <text class="mono" x="362" y="264">i = 1   h[i] = 6</text>
+    <path class="ground" d="M358 530 H 624"/>
+    <rect class="bar" x="366" y="440" width="40" height="90"/>
+    <text class="val" x="386" y="432" text-anchor="middle" style="font-size:22px">3</text>
+    <rect class="wall" x="418" y="350" width="40" height="180"/>
+    <text class="val" x="438" y="342" text-anchor="middle" style="font-size:22px">6</text>
+    <text class="lbl" x="386" y="554" text-anchor="middle" style="font-size:18px">0</text>
+    <text class="lbl" x="438" y="554" text-anchor="middle" style="font-size:18px">1</text>
+    <text class="lbl" x="490" y="554" text-anchor="middle" style="font-size:18px">2</text>
+    <text class="lbl" x="542" y="554" text-anchor="middle" style="font-size:18px">3</text>
+    <text class="lbl" x="594" y="554" text-anchor="middle" style="font-size:18px">4</text>
+    <text class="lbl" x="362" y="594" style="font-size:20px">stack</text>
+    <rect class="bar" x="426" y="574" width="38" height="30" rx="5"/><text class="mono" x="445" y="595" text-anchor="middle">0</text>
+    <rect class="bar" x="470" y="574" width="38" height="30" rx="5"/><text class="mono" x="489" y="595" text-anchor="middle">1</text>
+    <text class="tag" x="362" y="640" style="font-size:22px">push while bars rise</text>
+    <path class="arr" d="M638 470 H 650" marker-end="url(#ah)"/>
+    <rect class="frame" x="652" y="230" width="290" height="520" rx="10"/>
+    <text class="mono" x="668" y="264">i = 2   h[i] = 5</text>
+    <path class="ground" d="M664 530 H 930"/>
+    <rect class="bar" x="672" y="440" width="40" height="90"/>
+    <text class="val" x="692" y="432" text-anchor="middle" style="font-size:22px">3</text>
+    <rect class="gone" x="724" y="350" width="40" height="180"/>
+    <path class="cross" d="M730 356 L 758 524 M758 356 L 730 524"/>
+    <text class="val" x="744" y="342" text-anchor="middle" style="font-size:22px">6</text>
+    <rect class="wall" x="776" y="380" width="40" height="150"/>
+    <text class="val" x="796" y="372" text-anchor="middle" style="font-size:22px">5</text>
+    <text class="lbl" x="692" y="554" text-anchor="middle" style="font-size:18px">0</text>
+    <text class="lbl" x="744" y="554" text-anchor="middle" style="font-size:18px">1</text>
+    <text class="lbl" x="796" y="554" text-anchor="middle" style="font-size:18px">2</text>
+    <text class="lbl" x="848" y="554" text-anchor="middle" style="font-size:18px">3</text>
+    <text class="lbl" x="900" y="554" text-anchor="middle" style="font-size:18px">4</text>
+    <text class="lbl" x="668" y="594" style="font-size:20px">stack</text>
+    <rect class="bar" x="732" y="574" width="38" height="30" rx="5"/><text class="mono" x="751" y="595" text-anchor="middle">0</text>
+    <rect class="bar" x="776" y="574" width="38" height="30" rx="5"/><text class="mono" x="795" y="595" text-anchor="middle">2</text>
+    <text class="tag" x="668" y="640" style="font-size:22px">a shorter bar h[i] arrives</text>
+    <text class="tag" x="668" y="668" style="font-size:22px">it pops the taller bars</text>
+    <text class="tag" x="668" y="696" style="font-size:22px">stacked above it</text>
+    <path class="arr" d="M944 470 H 956" marker-end="url(#ah)"/>
+    <rect class="frame" x="958" y="230" width="290" height="520" rx="10"/>
+    <text class="mono" x="974" y="264">i = 3   h[i] = 2</text>
+    <path class="ground" d="M970 530 H 1236"/>
+    <rect class="gone" x="978" y="440" width="40" height="90"/>
+    <path class="cross" d="M984 446 L 1012 524 M1012 446 L 984 524"/>
+    <text class="val" x="998" y="432" text-anchor="middle" style="font-size:22px">3</text>
+    <rect class="gone" x="1082" y="380" width="40" height="150"/>
+    <path class="cross" d="M1088 386 L 1116 524 M1116 386 L 1088 524"/>
+    <text class="val" x="1102" y="372" text-anchor="middle" style="font-size:22px">5</text>
+    <rect class="wall" x="1134" y="470" width="40" height="60"/>
+    <text class="val" x="1154" y="462" text-anchor="middle" style="font-size:22px">2</text>
+    <text class="lbl" x="998" y="554" text-anchor="middle" style="font-size:18px">0</text>
+    <text class="lbl" x="1050" y="554" text-anchor="middle" style="font-size:18px">1</text>
+    <text class="lbl" x="1102" y="554" text-anchor="middle" style="font-size:18px">2</text>
+    <text class="lbl" x="1154" y="554" text-anchor="middle" style="font-size:18px">3</text>
+    <text class="lbl" x="1206" y="554" text-anchor="middle" style="font-size:18px">4</text>
+    <text class="lbl" x="974" y="594" style="font-size:20px">stack</text>
+    <rect class="bar" x="1038" y="574" width="38" height="30" rx="5"/><text class="mono" x="1057" y="595" text-anchor="middle">3</text>
+    <text class="tag" x="974" y="640" style="font-size:22px">the bar left exposed</text>
+    <text class="tag" x="974" y="668" style="font-size:22px">underneath</text>
+    <text class="tag s" x="974" y="696" style="font-size:22px">width 2, area 10</text>
+    <path class="arr" d="M1250 470 H 1262" marker-end="url(#ah)"/>
+    <rect class="frame" x="1264" y="230" width="290" height="520" rx="10"/>
+    <text class="mono" x="1280" y="264">i = 4   h[i] = 0</text>
+    <path class="ground" d="M1276 530 H 1542"/>
+    <rect class="gone" x="1440" y="470" width="40" height="60"/>
+    <path class="cross" d="M1446 476 L 1474 524 M1474 476 L 1446 524"/>
+    <text class="val" x="1460" y="462" text-anchor="middle" style="font-size:22px">2</text>
+    <rect class="wall dash" x="1492" y="526" width="40" height="4" style="fill:none"/><text class="tag" x="1512" y="518" text-anchor="middle" style="font-size:22px">0</text>
+    <text class="lbl" x="1304" y="554" text-anchor="middle" style="font-size:18px">0</text>
+    <text class="lbl" x="1356" y="554" text-anchor="middle" style="font-size:18px">1</text>
+    <text class="lbl" x="1408" y="554" text-anchor="middle" style="font-size:18px">2</text>
+    <text class="lbl" x="1460" y="554" text-anchor="middle" style="font-size:18px">3</text>
+    <text class="lbl" x="1512" y="554" text-anchor="middle" style="font-size:18px">4</text>
+    <text class="lbl" x="1280" y="594" style="font-size:20px">stack</text>
+    <text class="lbl" x="1344" y="594" style="font-size:20px">[ ]</text>
+    <text class="tag" x="1280" y="640" style="font-size:22px">a virtual height of 0</text>
+    <text class="tag" x="1280" y="668" style="font-size:22px">the last standing bars still</text>
+    <text class="tag" x="1280" y="696" style="font-size:22px">get popped and bounded</text>
+    </g>

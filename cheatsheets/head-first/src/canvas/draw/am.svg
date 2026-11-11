@@ -1,0 +1,27 @@
+
+<g class="rough"><rect class="bar" x="120" y="620" width="64" height="56" rx="6"/></g>
+<text class="val" x="152" y="657" text-anchor="middle" style="font-size:24px">0</text>
+<g class="rough"><path class="arr s" d="M142 600 V 618" marker-end="url(#ah)"/></g>
+<g class="rough"><path class="arr t" d="M162 680 V 708" marker-end="url(#ah)"/></g>
+<g class="rough"><rect class="bar" x="210" y="620" width="64" height="56" rx="6"/></g>
+<text class="val" x="242" y="657" text-anchor="middle" style="font-size:24px">1</text>
+<g class="rough"><path class="arr s" d="M232 600 V 618" marker-end="url(#ah)"/></g>
+<g class="rough"><path class="arr t" d="M252 680 V 708" marker-end="url(#ah)"/></g>
+<g class="rough"><rect class="bar" x="300" y="620" width="64" height="56" rx="6"/></g>
+<text class="val" x="332" y="657" text-anchor="middle" style="font-size:24px">2</text>
+<g class="rough"><path class="arr s" d="M322 600 V 618" marker-end="url(#ah)"/></g>
+<g class="rough"><path class="arr t" d="M342 680 V 708" marker-end="url(#ah)"/></g>
+<g class="rough"><rect class="bar" x="390" y="620" width="64" height="56" rx="6"/></g>
+<text class="val" x="422" y="657" text-anchor="middle" style="font-size:24px">3</text>
+<g class="rough"><path class="arr s" d="M412 600 V 618" marker-end="url(#ah)"/></g>
+<g class="rough"><path class="arr t" d="M432 680 V 708" marker-end="url(#ah)"/></g>
+<g class="rough"><rect class="bar" x="480" y="620" width="64" height="56" rx="6"/></g>
+<text class="val" x="512" y="657" text-anchor="middle" style="font-size:24px">4</text>
+<g class="rough"><path class="arr s" d="M502 600 V 618" marker-end="url(#ah)"/></g>
+<g class="rough"><path class="arr t" d="M522 680 V 708" marker-end="url(#ah)"/></g>
+<g class="rough"><rect class="bar" x="570" y="620" width="64" height="56" rx="6"/></g>
+<text class="val" x="602" y="657" text-anchor="middle" style="font-size:24px">5</text>
+<g class="rough"><path class="arr s" d="M592 600 V 618" marker-end="url(#ah)"/></g>
+<g class="rough"><path class="arr t" d="M612 680 V 708" marker-end="url(#ah)"/></g>
+<text class="tag s" x="380" y="590" text-anchor="middle" style="font-size:24px">inserted once</text>
+<text class="tag" x="380" y="740" text-anchor="middle" style="font-size:24px">removed at most once</text>

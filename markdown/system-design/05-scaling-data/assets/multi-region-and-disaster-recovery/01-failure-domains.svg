@@ -10,11 +10,11 @@
     .foot  { fill:#344054; font-size:15px; }
   </style>
   <rect width="1200" height="470" rx="14" fill="#ffffff"/>
-  <text x="32" y="40" class="title">Where one failure stops, from a process to a deleted table</text>
+  <text x="32" y="40" class="title">Failure domains and the recovery copy for each</text>
 
   <rect x="32" y="70" width="760" height="316" rx="12" fill="#ffffff" stroke="#98a2b3" stroke-width="2"/>
   <text x="48" y="94" class="zt">REGION us-east-1</text>
-  <text x="776" y="94" text-anchor="end" class="dist">1 ms between zones</text>
+  <text x="776" y="94" text-anchor="end" class="dist">low-latency zone links</text>
 
   <rect x="48" y="108" width="236" height="262" rx="10" fill="#f9fafb" stroke="#d0d5dd"/>
   <text x="64" y="132" class="zt">ZONE a</text>
@@ -46,16 +46,16 @@
   <text x="836" y="94" class="zt">REGION us-west-2</text>
   <rect x="836" y="108" width="316" height="92" rx="10" fill="#f9fafb" stroke="#d0d5dd"/>
   <text x="994" y="140" text-anchor="middle" class="bt">asynchronous copy</text>
-  <text x="994" y="166" text-anchor="middle" class="in">about one second behind</text>
-  <text x="994" y="190" text-anchor="middle" class="dist">70 ms away</text>
+  <text x="994" y="166" text-anchor="middle" class="in">durability lag must be measured</text>
+  <text x="994" y="190" text-anchor="middle" class="dist">remote region</text>
 
   <rect x="820" y="240" width="348" height="146" rx="12" fill="#ffffff" stroke="#98a2b3" stroke-width="2"/>
   <text x="836" y="264" class="zt">ANOTHER ACCOUNT</text>
   <rect x="836" y="278" width="316" height="92" rx="10" fill="#ecfdf5" stroke="#86efac"/>
   <text x="994" y="310" text-anchor="middle" class="bt">base backup and WAL archive</text>
   <text x="994" y="336" text-anchor="middle" class="in">immutable, under object lock</text>
-  <text x="994" y="360" text-anchor="middle" class="in">restores to a chosen second</text>
+  <text x="994" y="360" text-anchor="middle" class="in">restores a verified earlier state</text>
 
   <rect x="32" y="400" width="1136" height="56" rx="10" fill="#f9fafb" stroke="#e4e7ec"/>
-  <text x="600" y="434" text-anchor="middle" class="foot">Replication crosses every boundary on the left. Only the last box survives a command that deletes the data.</text>
+  <text x="600" y="434" text-anchor="middle" class="foot">Live replicas reproduce logical deletions. Independently retained history can recover the earlier state.</text>
 </svg>

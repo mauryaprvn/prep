@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="500" viewBox="0 0 1200 500" role="img" aria-labelledby="title desc">
-  <title id="title">ACID: what one machine's commit gives you for free, and which letters this note fights for</title>
+  <title id="title">ACID: what one machine's commit gives you with configured guarantees, and which letters this note fights for</title>
   <desc id="desc">Four cards for Atomicity, Consistency, Isolation, and Durability. Each gives a one-line definition, how a single node provides it, and what it takes across machines, pointing to the relevant beats.</desc>
   <style>
     .heading { font-family: -apple-system, system-ui, sans-serif; font-size: 16px; font-weight: 600; fill: #1a1a1a; }
@@ -11,7 +11,7 @@
     .val { font-family: -apple-system, system-ui, sans-serif; font-size: 11px; fill: #333; }
   </style>
 
-  <text x="40" y="34" class="heading">ACID — what one machine's BEGIN…COMMIT gives you for free</text>
+  <text x="40" y="34" class="heading">ACID — what one machine's BEGIN…COMMIT gives you with configured guarantees</text>
   <text x="40" y="54" class="sub">A single-node transaction hands you all four. This note is the fight to keep Atomicity and Isolation once data spans machines; C and D mostly come along.</text>
 
   <!-- A: Atomicity (green) -->

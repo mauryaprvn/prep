@@ -67,5 +67,5 @@
   <rect x="860" y="209" width="16" height="16" rx="3" fill="#1d4ed8"/>
   <text x="888" y="222" class="key">node-c  450 of 1000, in 3 arcs</text>
   <rect x="32" y="622" width="1136" height="56" rx="10" fill="#f9fafb" stroke="#e4e7ec"/>
-  <text x="600" y="656" text-anchor="middle" class="note">Three points each is far too few to balance. Real systems use 100 to 256, which brings the busiest node under 1.2x its fair share.</text>
+  <text x="600" y="656" text-anchor="middle" class="note">Three points per machine leave visible imbalance. More positions reduce variance but do not guarantee a load bound.</text>
 </svg>

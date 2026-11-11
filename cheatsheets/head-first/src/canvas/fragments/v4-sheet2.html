@@ -1,0 +1,62 @@
+<section class="canvas" aria-label="Stack Variation 4, sheet 2">
+  <svg class="ink" viewBox="0 0 1600 1000" role="img" aria-label="The Variation 4 code with its two comments written in the margin, a sketch of bars 2, 3, 4 followed by a dashed virtual bar of height 0 that pops every bar still standing, and the problems this variation solves.">
+    <!-- flush sketch: bars 2,3,4 then a virtual 0 -->
+    <g class="rough">
+      <rect class="bar" x="110" y="780" width="80" height="80"/>
+      <rect class="bar" x="210" y="740" width="80" height="120"/>
+      <rect class="bar" x="310" y="700" width="80" height="160"/>
+      <rect class="wall dash" x="410" y="854" width="80" height="6" style="fill:none"/>
+      <path class="ground" d="M90 860 H 520"/>
+      <path class="arr t" d="M450 846 C 440 760, 400 700, 352 692" marker-end="url(#ah)"/>
+      <path class="arr t" d="M440 846 C 420 790, 300 720, 252 732" marker-end="url(#ah)"/>
+      <path class="arr t" d="M430 848 C 400 820, 220 760, 152 772" marker-end="url(#ah)"/>
+    </g>
+    <g text-anchor="middle">
+      <text class="val" x="150" y="830">2</text><text class="val" x="250" y="810">3</text><text class="val" x="350" y="790">4</text>
+      <text class="tag" x="450" y="840">0</text>
+      <text class="lbl" x="150" y="892">0</text><text class="lbl" x="250" y="892">1</text><text class="lbl" x="350" y="892">2</text>
+      <text class="mono" x="460" y="892" style="fill:var(--terra)">i == len(h)</text>
+      <text class="mono" x="580" y="852" style="fill:var(--terra)">curr = 0</text>
+    </g>
+
+    <!-- teacher marks on the code -->
+    <g class="rough"><ellipse class="circ" cx="860" cy="97" rx="19" ry="14"/></g>
+    <text class="tag" x="1004" y="103" style="font-size:24px">&#10229; walk one extra step</text>
+    <!-- margin notes on the code -->
+    <g class="rough">
+      <path class="arr s dash" d="M1262 169 H 905" marker-end="url(#ah)"/>
+      <path class="arr s dash" d="M1262 287 H 900" marker-end="url(#ah)"/>
+    </g>
+  </svg>
+
+  <div class="at" style="left:3.75%;top:5%;width:38%">
+    <p>In the previous/next language from before: in an increasing stack, the current element is the popped bar's next-smaller, and the newly exposed top is its previous-smaller. That is the whole section. The rectangle can even run <i>under</i> taller bars: in <code>[3, 6, 5, 2]</code>, popping the 5 gives left wall 3 and right wall 2, so its height-5 rectangle spans the 6 as well, width 2, area 10.</p>
+  </div>
+
+  <div class="at sticky" style="left:5%;top:50%;width:26%"><b>Flush tip:</b> walk one extra step with a virtual height of <code>0</code>, so the last standing bars still get popped and bounded.</div>
+
+<pre class="at" style="left:43.75%;top:5%;width:34%">best := 0
+for i := 0; i &lt;= len(h); i++ {
+	curr := 0
+	if i &lt; len(h) {
+		curr = h[i]
+	}
+	for len(st) > 0 &amp;&amp; h[st[len(st)-1]] > curr {
+		top := st[len(st)-1]
+		st = st[:len(st)-1]
+		left := -1
+		if len(st) > 0 {
+			left = st[len(st)-1]
+		}
+		width := i - left - 1
+		best = max(best, h[top]*width)
+	}
+	st = append(st, i)
+}</pre>
+  <p class="at note sage" style="left:79.5%;top:15.2%;width:18%">// a virtual 0 past the end flushes the stack</p>
+  <p class="at note sage" style="left:79.5%;top:27.3%;width:18%">// no smaller bar to the left</p>
+
+  <div class="at card" style="left:43.75%;top:62%;width:33%"><b>Problems:</b> Largest Rectangle in Histogram, Maximal Rectangle (run this once per row), Subarray With Elements Greater Than Threshold.</div>
+
+  <div class="at recall" style="left:79.5%;top:62%;width:17%"><span class="k">If the variation says...</span>need previous and next boundary<span class="a"><span class="k">Think...</span>pop gives right boundary; new top gives left boundary</span></div>
+</section>

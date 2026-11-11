@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 436" width="1200" height="436"
+     font-family="ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
+  <defs>
+    <marker id="g1" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L7,3 z" fill="#98a2b3"/></marker>
+    <marker id="gr" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L7,3 z" fill="#15803d"/></marker>
+    <marker id="o1" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L7,3 z" fill="#c2410c"/></marker>
+    <style>
+      .title { fill:#101828; font-size:20px; font-weight:700; }
+      .node  { fill:#101828; font-size:15px; font-weight:700; }
+      .body  { fill:#475467; font-size:14px; }
+      .gloss { fill:#667085; font-size:14px; }
+      .good  { fill:#15803d; font-size:14px; font-weight:600; }
+      .warnb { fill:#9a3412; font-size:14px; font-weight:600; }
+      .neut  { fill:#344054; font-size:15px; }
+      .mono  { fill:#1d4ed8; font-size:14px; font-weight:700; font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    </style>
+  </defs>
+  <rect width="1200" height="436" rx="14" fill="#ffffff"/>
+  <text x="32" y="40" class="title">The write goes to all three owners, and the client is answered after two</text>
+
+  <rect x="32" y="180" width="130" height="64" rx="10" fill="#f9fafb" stroke="#d0d5dd"/>
+  <text x="97" y="208" text-anchor="middle" class="node">client</text>
+  <text x="97" y="230" text-anchor="middle" class="gloss">add a book</text>
+
+  <line x1="172" y1="212" x2="248" y2="212" stroke="#98a2b3" stroke-width="2" marker-end="url(#g1)"/>
+
+  <rect x="258" y="172" width="150" height="80" rx="10" fill="#eff6ff" stroke="#bfdbfe"/>
+  <text x="333" y="200" text-anchor="middle" class="node">n7</text>
+  <text x="333" y="222" text-anchor="middle" class="gloss">coordinator</text>
+  <text x="333" y="242" text-anchor="middle" class="gloss">owns nothing here</text>
+
+  <text x="333" y="148" text-anchor="middle" class="mono">cart:42 → n2, n3, n4</text>
+
+  <line x1="418" y1="190" x2="628" y2="106" stroke="#98a2b3" stroke-width="2" marker-end="url(#g1)"/>
+  <line x1="418" y1="212" x2="628" y2="212" stroke="#98a2b3" stroke-width="2" marker-end="url(#g1)"/>
+  <line x1="418" y1="234" x2="628" y2="318" stroke="#98a2b3" stroke-width="2" marker-end="url(#g1)"/>
+
+  <rect x="638" y="76" width="150" height="60" rx="10" fill="#f0fdf4" stroke="#86efac" stroke-width="2"/>
+  <text x="713" y="102" text-anchor="middle" class="node">n2</text>
+  <text x="713" y="124" text-anchor="middle" class="good">stored, replied</text>
+  <rect x="638" y="182" width="150" height="60" rx="10" fill="#f0fdf4" stroke="#86efac" stroke-width="2"/>
+  <text x="713" y="208" text-anchor="middle" class="node">n3</text>
+  <text x="713" y="230" text-anchor="middle" class="good">stored, replied</text>
+  <rect x="638" y="288" width="150" height="60" rx="10" fill="#fff7ed" stroke="#fdba74" stroke-width="2"/>
+  <text x="713" y="314" text-anchor="middle" class="node">n4</text>
+  <text x="713" y="336" text-anchor="middle" class="warnb">slow, or gone</text>
+
+  <line x1="798" y1="106" x2="890" y2="188" stroke="#15803d" stroke-width="2.5" marker-end="url(#gr)"/>
+  <line x1="798" y1="212" x2="890" y2="212" stroke="#15803d" stroke-width="2.5" marker-end="url(#gr)"/>
+  <line x1="798" y1="318" x2="890" y2="238" stroke="#c2410c" stroke-width="2.5" stroke-dasharray="5 4" marker-end="url(#o1)"/>
+
+  <rect x="900" y="172" width="150" height="80" rx="10" fill="#f0fdf4" stroke="#86efac" stroke-width="2"/>
+  <text x="975" y="200" text-anchor="middle" class="node">W = 2 reached</text>
+  <text x="975" y="224" text-anchor="middle" class="good">answer the client</text>
+  <text x="975" y="244" text-anchor="middle" class="gloss">without waiting for n4</text>
+
+  <text x="1160" y="300" text-anchor="end" class="warnb">n4's copy may arrive later,</text>
+  <text x="1160" y="320" text-anchor="end" class="warnb">or never, and nobody is told</text>
+
+  <rect x="32" y="372" width="1136" height="48" rx="10" fill="#f9fafb" stroke="#e4e7ec"/>
+  <text x="56" y="402" class="neut">W bounds how long the client waits on the slowest owner. It is not a target for how many copies exist, and the data usually reaches all three.</text>
+</svg>

@@ -1,0 +1,105 @@
+/* Book projection kit: one portrait column on notebook paper, sized for an iPad 11" held upright
+   (1668 x 2388 px, 0.70:1). Used by scripts/build-book.py. The words are the note's; this file is only paper and ink. */
+:root{--ink:#23303f;--soft:#6b7380;--sage:#4f7a63;--sage-t:rgba(79,122,99,.16);--terra:#c8654a;--terra-t:#f8e9e3;
+  --paper:#fbfaf6;--dot:rgba(35,48,63,.13);--code:#f3f1ea;--peach:#fdebd9;--mint:#e7f1ea;
+  --hand:'Caveat','Bradley Hand',cursive;--kalam:'Kalam','Chalkboard SE',cursive;--serif:'Source Serif 4',Georgia,serif;--mono:'JetBrains Mono',ui-monospace,Menlo,monospace}
+*{box-sizing:border-box}
+html{background:var(--paper) radial-gradient(var(--dot) 1px,transparent 1.3px) 0 0/22px 22px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{margin:0;color:var(--ink);font:400 16px/1.6 var(--serif)}
+code,pre{font-family:var(--mono);font-variant-ligatures:none;font-feature-settings:"liga" 0,"calt" 0;tab-size:4}
+
+.book{max-width:600px;margin:0 auto;padding:40px 16px 80px}
+.book>*{margin:0 0 14px}
+.book>p:has(+ul,+ol,+pre,+figure,+table){break-after:avoid}
+
+/* handwritten headings with a brush underline */
+h1,h2,h3,h4{font-family:var(--hand);font-weight:700;line-height:1.05;color:var(--ink);break-after:avoid}
+h1{font-size:48px;margin-bottom:6px}
+h2{font-size:36px;margin-top:34px;break-before:page}
+h1::after,h2::after{content:"";display:block;width:58%;height:9px;margin-top:4px;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 9' preserveAspectRatio='none'%3E%3Cpath d='M3 6 C 60 2, 140 7, 200 4 S 280 3, 297 5' fill='none' stroke='%23c8654a' stroke-width='3.2' stroke-linecap='round'/%3E%3C/svg%3E") 0 0/100% 100% no-repeat}
+h3{font-size:28px;margin-top:26px;color:var(--sage)}
+h4{font-size:23px;margin-top:18px}
+h2 code,h3 code,h4 code{font:600 .62em var(--mono);color:var(--sage);background:var(--mint);padding:.05em .3em;border-radius:.2em}
+
+p code,li code,td code,.gh code{font-size:.84em;background:var(--code);padding:.05em .3em;border-radius:.25em}
+ul,ol{padding-left:22px} li{margin:3px 0}
+a{color:inherit;text-decoration-color:var(--terra)}
+
+/* one-page map */
+.map{display:grid;grid-template-columns:repeat(3,1fr);gap:8px 10px;align-items:start;margin:20px 0 0;break-inside:avoid;break-after:page}
+.mapbox{display:block;padding:5px 11px;border:1.6px solid var(--ink);border-radius:12px 5px 13px 6px/6px 13px 5px 12px;background:#fff;
+  font:700 15px/1.1 var(--hand);text-decoration:none;color:var(--ink)}
+.mapbox:nth-child(3n+1){transform:rotate(-.6deg)} .mapbox:nth-child(3n+2){transform:rotate(.5deg)}
+.mapbox code{font:600 .72em var(--mono);color:var(--sage)}
+
+/* code: light paper, trailing comments moved to a handwritten margin */
+pre{background:var(--code);border:1px solid #e3dfd3;border-radius:6px;padding:9px 0;font-size:11.4px;line-height:1.5;
+  white-space:pre-wrap;overflow-wrap:anywhere;break-inside:avoid}
+pre .l{display:block;padding:0 12px}
+pre.diff .add{background:#e2f0e5;color:#2f6b45} pre.diff .del{background:#f7e3dd;color:#a8432c}
+pre.notes{display:grid;grid-template-columns:minmax(0,1fr) 30%}
+pre.notes .n{font:700 15px/1.05 var(--hand);color:var(--sage);padding-right:10px;align-self:center;white-space:normal;overflow-wrap:normal}
+pre.notes .n:not(:empty)::before{content:"\2190  "}
+.mk{border:2px solid var(--terra);border-radius:50% 46% 52% 48%/58% 50% 52% 44%;padding:0 3px;margin:0 -3px}
+
+/* figures: the note's SVGs on a sheet of paper; hand drawings straight on the page */
+figure{margin:18px auto;break-inside:avoid}
+figure.paper{background:#fff;padding:6px;border-radius:3px;outline:1px solid #e6e1d5;width:100%}
+figure.paper img{display:block;width:100%;height:auto;filter:url(#rough)}
+figure.draw svg{display:block;width:100%;height:auto;max-height:520px}
+@media print{figure.paper img{filter:none}}
+
+/* alerts as paper objects */
+.gh{position:relative;padding:12px 16px;font:400 15.5px/1.45 var(--kalam);break-inside:avoid}
+.gh p{margin:0} .gh p+p{margin-top:6px} .gh code{background:transparent}
+.gh::before{display:block;font:700 20px var(--hand)}
+.gh.tip{background:var(--peach);transform:rotate(-.8deg);box-shadow:0 8px 12px -10px rgba(0,0,0,.4);width:92%;margin-left:3%}
+.gh.tip::before{content:"Tip";color:var(--terra)}
+.gh.warning,.gh.caution{background:var(--terra-t);border-left:4px solid var(--terra);border-radius:0 10px 10px 0}
+.gh.warning::before{content:"Warning";color:var(--terra)} .gh.caution::before{content:"Caution";color:var(--terra)}
+.gh.note,.gh.important{background:var(--mint);border:1.4px solid var(--sage);border-radius:10px}
+.gh.note::before{content:"Note";color:var(--sage)} .gh.important::before{content:"Important";color:var(--sage)}
+.quote{border-left:3px solid var(--sage);padding-left:14px;font-style:italic}
+
+/* "Problems:" lines as taped index cards */
+.ticket{position:relative;background:#fff;border:1px solid #e3dfd3;padding:12px 16px 8px;margin:22px 4% 16px;transform:rotate(.6deg);
+  box-shadow:0 8px 14px -12px rgba(0,0,0,.45);font:400 15.5px/1.45 var(--kalam);background-image:linear-gradient(transparent 26px,rgba(200,101,74,.35) 26px 27px,transparent 27px)}
+.ticket::before{content:"";position:absolute;top:-9px;left:40%;width:70px;height:18px;background:rgba(200,101,74,.26);transform:rotate(-3deg)}
+.ticket p{margin:0} .ticket b{color:var(--terra)} .ticket code{background:transparent}
+.tweak p{border-left:3px solid var(--terra);padding-left:12px}
+
+table{border-collapse:collapse;width:100%;font-size:13.5px;background:#fff;outline:1px solid #e3dfd3;break-inside:auto}
+th{font:700 18px/1.1 var(--hand);color:var(--sage);background:var(--mint);text-align:left;padding:6px 8px}
+td{padding:5px 8px;border-top:1px solid #ebe7dd;vertical-align:top}
+
+/* recall cards from the Decision Summary */
+.recalls{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:20px;break-inside:avoid}
+.recall{border:1.6px dashed var(--sage);border-radius:10px;padding:9px 12px;background:#fff;font:400 15.5px/1.3 var(--kalam)}
+.recall .k{display:block;font:700 16px var(--hand);color:var(--soft)}
+.recall .a{display:block;margin-top:6px;padding-top:5px;border-top:1px solid #e2dfd6;font:700 21px/1.1 var(--hand);color:var(--sage)}
+.recall code{background:transparent}
+
+/* lined strip for the reader's own notes, at the end of each section */
+.lines{height:84px;margin-top:22px;break-inside:avoid;
+  background:repeating-linear-gradient(transparent 0 27px,rgba(79,122,99,.35) 27px 28px)}
+
+/* the hand-drawing ink, shared with the canvas kit */
+.ink .rough{filter:url(#rough)}
+.ink text{font-family:var(--hand);font-weight:700;fill:var(--ink);font-variant-ligatures:none;font-feature-settings:"liga" 0,"calt" 0}
+.ink .lbl{font-size:24px;fill:var(--soft)} .ink .val{font-size:30px}
+.ink .tag{font-size:26px;fill:var(--terra)} .ink .tag.s{fill:var(--sage)}
+.ink .mono{font-family:var(--mono);font-weight:600;font-size:19px}
+.ink .bar{fill:#fff;stroke:var(--ink);stroke-width:2.4} .ink .wall{fill:var(--terra-t);stroke:var(--terra);stroke-width:2.8}
+.ink .pop{fill:#fff;stroke:var(--sage);stroke-width:3} .ink .area{fill:var(--sage-t);stroke:none}
+.ink .arr{fill:none;stroke:var(--ink);stroke-width:2;stroke-linecap:round} .ink .arr.t{stroke:var(--terra)} .ink .arr.s{stroke:var(--sage)}
+.ink .dash{stroke-dasharray:7 6} .ink .ground{stroke:var(--ink);stroke-width:2.4}
+.ink .frame{fill:#fff;stroke:#d9d5ca;stroke-width:1.6} .ink .gone{fill:none;stroke:var(--soft);stroke-width:2;stroke-dasharray:6 5}
+.ink .cross{stroke:var(--terra);stroke-width:2.4;fill:none} .ink .circ{fill:none;stroke:var(--terra);stroke-width:3}
+.ink .big{font-size:22px} .ink .op{fill:var(--terra);font-weight:700}
+
+/* print: iPad 11" portrait page, handwritten page numbers */
+@page{size:158mm 226mm;margin:13mm 11mm 15mm;
+  @bottom-center{content:counter(page);font:700 15pt 'Caveat',cursive;color:#c8654a}}
+@page :first{@bottom-center{content:none}}
+@media print{html{background-color:#fff}.book{max-width:none;padding:0}.ink .rough{filter:none}}

@@ -1,0 +1,1173 @@
+<!-- title: Connections, HTTP Versions, and RPC Styles -->
+<!-- source: markdown/system-design/01-request-path/01-connections-http-and-rpc.md -->
+
+<!-- ═══════════════ OPENER ═══════════════ -->
+<section class="page">
+  <div class="kicker">chapter 1</div>
+  <h1>Connections, HTTP Versions,<br>and RPC Styles</h1>
+  <p class="hand big tl" style="margin:8px 0 22px">"The connection is open." <span style="color:var(--red)">Open where, exactly?</span></p>
+
+  <svg class="fig" viewBox="0 0 900 330" role="img" aria-label="A phone in Bangalore and a server in Virginia. Routers between them store nothing. Each kernel holds the connection state.">
+    <g class="rough">
+      <rect x="40" y="128" width="62" height="106" rx="10" fill="#fff" stroke="#1d1d1f" stroke-width="2.4"/><rect x="48" y="142" width="46" height="70" rx="2" fill="#f3eedf" stroke="#1d1d1f" stroke-width="1.6"/>
+      <g fill="#fff" stroke="#1d1d1f" stroke-width="2.4"><rect x="772" y="128" width="96" height="30" rx="4"/><rect x="772" y="164" width="96" height="30" rx="4"/><rect x="772" y="200" width="96" height="30" rx="4"/></g>
+      <path d="M110 180 C 220 120, 260 250, 360 185 S 520 120, 600 190 S 720 240, 765 180" fill="none" stroke="#1d1d1f" stroke-width="2" stroke-dasharray="7 6"/>
+      <g fill="#fff" stroke="#1d1d1f" stroke-width="2"><ellipse cx="248" cy="182" rx="30" ry="16"/><ellipse cx="453" cy="172" rx="30" ry="16"/><ellipse cx="648" cy="190" rx="30" ry="16"/></g>
+      <g stroke="#1d1d1f" stroke-width="1.5"><path d="M222 182h52M248 168v28M427 172h52M453 158v28M622 190h52M648 176v28"/></g>
+      <rect x="20" y="20" width="210" height="74" rx="8" fill="#fff3a3" stroke="#1d1d1f" stroke-width="2"/>
+      <rect x="670" y="20" width="210" height="74" rx="8" fill="#fff3a3" stroke="#1d1d1f" stroke-width="2"/>
+      <path d="M90 96 L78 124" stroke="#2350b8" stroke-width="2" marker-end="url(#hf-ab)"/>
+      <path d="M790 96 L808 124" stroke="#2350b8" stroke-width="2" marker-end="url(#hf-ab)"/>
+    </g>
+    <text x="34" y="46" font-size="21">kernel: seq = 48211</text><text x="34" y="70" font-size="21">window, timers…</text>
+    <text x="684" y="46" font-size="21">kernel: seq = 90377</text><text x="684" y="70" font-size="21">window, timers…</text>
+    <text x="34" y="262" font-size="22">Bangalore</text><text x="776" y="262" font-size="22">Virginia</text>
+    <text x="222" y="146" font-size="20" fill="#5a5650">"who?"</text>
+    <text x="410" y="134" font-size="20" fill="#5a5650">"I keep nothing"</text>
+    <text x="600" y="156" font-size="20" fill="#5a5650">"just forwarding"</text>
+    <text x="320" y="292" font-size="26" fill="#2350b8">one round trip (RTT) ≈ 200 ms</text>
+    <text x="210" y="322" font-size="24" fill="#c62828">The connection = matching state in TWO kernels. Nothing else.</text>
+  </svg>
+
+  <div class="hf-box" data-kind="remember">
+    <p>A connection is matching state in two kernels: sequence numbers, windows, timers. No router holds it. When either end or a middlebox loses its state, the other end does not find out until it sends something and waits for an answer.</p>
+  </div>
+
+  <div class="hf-box" data-kind="brain">
+    <p>Try these now, from what you already know. Come back at the end and compare.</p>
+    <ol style="columns:2;column-gap:36px;font-size:16.5px">
+      <li>What does a new HTTPS connection cost before the first request byte moves, and how does each protocol version reduce it?</li>
+      <li>Why does the side that closes a TCP connection first pay for <code>TIME_WAIT</code>, and when does that exhaust ports?</li>
+      <li>What is the difference between TCP keepalive, HTTP keepalive, and an application heartbeat?</li>
+      <li>How do idle timers on the client, server, load balancer, and NAT have to be ordered?</li>
+      <li>How do you detect a half-open connection, and how long does each layer take?</li>
+      <li>Where does head-of-line blocking live in HTTP/1.1, HTTP/2, and HTTP/3?</li>
+      <li>When do you choose REST, gRPC unary, gRPC streaming, or a browser streaming transport?</li>
+      <li>Why do long-lived HTTP/2 and gRPC connections defeat an L4 load balancer?</li>
+      <li>How do you shut down a server without failing in-flight requests?</li>
+    </ol>
+  </div>
+</section>
+
+<!-- ═══════════════ THE STORY ═══════════════ -->
+<section class="page">
+  <h2>Welcome to ChatterBox</h2>
+  <p>You just joined ChatterBox, a chat app. The users are in Bangalore. The API servers are in Virginia. Over the next few weeks, nine tickets will land on your desk. Each fix you ship sets up the next ticket. By the end you will have rebuilt, piece by piece, the request path every real system has.</p>
+  <div class="hf-here" data-steps="TCP, TLS, Pool, Idle timers, Half-open, Drain, HTTP/1·2·3, RPC styles, Balancing" data-at="0"></div>
+  <div class="row">
+    <div class="hf-say" data-who="pm" data-name="PRODUCT MANAGER">Users in Bangalore say the app is slow. Not broken. Just… slow. Every screen.</div>
+    <div class="hf-say" data-who="you" data-name="YOU">How slow? And slow before the first byte, or slow while the data comes back?</div>
+  </div>
+  <p>Good question. Here's the bill for one request on a <b>brand-new</b> HTTPS connection, Bangalore to Virginia:</p>
+  <pre>TCP handshake                1 RTT
+TLS 1.2 handshake            2 RTT      (TLS 1.3: 1 RTT)
+first request + response     1 RTT
+-------------------------------------
+TLS 1.2: 4 RTT ≈ 800 ms      TLS 1.3: 3 RTT ≈ 600 ms
+reused connection:  1 RTT ≈ 200 ms</pre>
+
+  <div class="hf-box" data-kind="sharpen">
+    <p>A ChatterBox screen makes <b>10 API calls, one after another</b>, each on a fresh TLS 1.3 connection. How much of the wait is pure setup? And with one reused connection?</p>
+    <p class="hand">setup on fresh connections: ________ s &nbsp;&nbsp;&nbsp; setup with one reused connection: paid ________</p>
+    <p>The server pays too. A TLS 1.3 handshake with X25519 is about <b>0.5 ms of CPU</b>. How many cores do <b>5,000 reconnects per second</b> burn before any application work? <span class="hand">________ cores</span></p>
+  </div>
+
+  <h3>Six "obvious" fixes, and why none is enough alone</h3>
+  <table>
+    <tr><th>Approach</th><th>What it fixes</th><th>Why it is not enough on its own</th></tr>
+    <tr><td>New connection per request (HTTP/1.0)</td><td>Simple; no stale state</td><td>Pays 2 to 3 RTT and a TLS handshake per request</td></tr>
+    <tr><td>HTTP/1.1 persistent connections</td><td>Handshake paid once per connection</td><td>One request at a time per connection; browsers open 6 per origin for parallelism</td></tr>
+    <tr><td>Domain sharding (<code>cdn1.</code>, <code>cdn2.</code>)</td><td>More parallel HTTP/1.1 connections</td><td>More handshakes, more DNS lookups, worse congestion control; harmful under HTTP/2</td></tr>
+    <tr><td>HTTP/1.1 pipelining</td><td>Sends request 2 before response 1</td><td>Responses must return in order; broken proxies; browsers removed it</td></tr>
+    <tr><td>Long-lived connection with no heartbeat</td><td>Avoids reconnect cost</td><td>Dies silently when a NAT or load balancer drops idle state</td></tr>
+    <tr><td>One protocol for every call (all gRPC, all WebSocket)</td><td>One stack to learn</td><td>Loses caching and tooling (gRPC) or adds connection-fleet operations (WebSocket) where they are not needed</td></tr>
+  </table>
+  <p class="hand">Reuse fixes the speed. But reuse creates the second problem: an open connection is state on both ends <u>and</u> on every NAT, proxy, and load balancer between them. Any of them can drop it without telling the others. The client writes into a connection that no longer exists, and the write succeeds locally. 😬</p>
+</section>
+
+<!-- ═══════════════ STEP 1 TCP ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="TCP, TLS, Pool, Idle timers, Half-open, Drain, HTTP/1·2·3, RPC styles, Balancing" data-at="1"></div>
+  <div class="hf-ticket"><div class="src">TICKET #101</div><div class="msg">"First tap after opening the app takes forever."<small>Reported by: users in Bangalore · Assigned: you</small></div></div>
+  <h2>TCP: agree on counters before anything moves</h2>
+  <p>Both sides must agree on starting sequence numbers before they can detect loss, reordering, or duplicates. That agreement costs one round trip.</p>
+  <pre class="hf-seq" data-label="TCP three-way handshake with states and one RTT bracket">
+actors: Client | Server
+[L] CLOSED → SYN_SENT
+[R] LISTEN
+> SYN  seq = ISN_c
+[R] SYN_RCVD
+< SYN+ACK  seq = ISN_s, ack = ISN_c+1
+[L] ESTABLISHED
+> ACK  ack = ISN_s+1
+[R] ESTABLISHED
+]3 1 RTT, then / the client / may send
+  </pre>
+  <div class="row">
+    <div>
+      <p>The <b>initial sequence number (ISN)</b> is randomized so an off-path attacker cannot guess it and inject packets.</p>
+      <p>The handshake proves only that, <span class="hl">at one instant</span>, both kernels hold matching counters. It says nothing about whether the path will still work in five seconds.</p>
+    </div>
+    <div class="hf-say" data-who="kernel" data-name="THE KERNEL">I'll remember your counters. I will <i>not</i> promise the path still works later. That's your problem.</div>
+  </div>
+  <div class="hf-box" data-kind="nodumb">
+    <dl>
+      <dt>Can a repeat client skip that round trip?</dt>
+      <dd>TCP Fast Open lets a repeat client send data in the SYN and skip the RTT. Middleboxes strip or drop the option often enough that it is rarely used end to end. QUIC removes the same RTT by running over UDP, where middleboxes cannot interfere with transport options.</dd>
+    </dl>
+  </div>
+</section>
+
+<section class="page">
+  <h3 style="margin-top:0">The close costs more than the open</h3>
+  <pre class="hf-seq" data-label="TCP four-way close; the side that closes first holds TIME_WAIT for 60 seconds">
+actors: Side A (closes first) | Side B
+> FIN
+[L] FIN_WAIT_1
+[R] CLOSE_WAIT (B's app must still call close)
+< ACK
+< FIN
+[R] LAST_ACK
+> ACK
+[R] CLOSED
+#L TIME_WAIT / 60 s on Linux / holds the 4-tuple
+  </pre>
+  <p>Each direction closes separately, so a <b>half-closed</b> connection (A done sending, still receiving) is legal.</p>
+  <div class="row">
+    <div class="sticky tl"><b>Stuck in CLOSE_WAIT?</b>The local application never called <code>close()</code>. It is a file descriptor leak, not a network problem.</div>
+    <div class="sticky blue tr"><b>Why TIME_WAIT exists</b>The side that sends the first FIN holds the 4-tuple so that late segments from the old connection are not accepted by a new one that reuses the same 4-tuple. Linux fixes it at 60 s.</div>
+  </div>
+  <div class="hf-box" data-kind="watch">
+    <p><code>TIME_WAIT</code> exhausts ports <b>only on the side that opens connections</b>, because only that side picks an ephemeral source port per connection. A server's listening port is shared by every connection, so server-side <code>TIME_WAIT</code> costs memory, not ports.</p>
+  </div>
+  <div class="hf-box" data-kind="sharpen">
+    <p>The ChatterBox API gateway opens a fresh connection to the user service for every request. Work out its ceiling.</p>
+    <pre>ephemeral ports (Linux default 32768–60999)   ≈ ________
+TIME_WAIT                                      ________ s
+max new connections/s to ONE (dst ip, dst port) ≈ ________ /s</pre>
+    <p>The gateway sends 1,000 requests per second to the user service. What happens? <span class="hand">________________________</span></p>
+  </div>
+  <p class="small">Answers on the Solutions page. Hint for later: <code>net.ipv4.tcp_tw_reuse</code> and more source IPs or backend ports raise the ceiling; they do not remove the cause.</p>
+</section>
+
+<!-- ═══════════════ STEP 2 TLS ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="TCP, TLS, Pool, Idle timers, Half-open, Drain, HTTP/1·2·3, RPC styles, Balancing" data-at="2"></div>
+  <h2>TLS: who are you, and who's listening?</h2>
+  <p>TLS runs a second handshake on top of TCP. Certificates and key agreement live in <a href="../../markdown/system-design/02-identity-and-access/01-public-key-cryptography.md">Public-Key Cryptography and Auth</a>. For the connection lifecycle, TLS has five jobs:</p>
+  <div class="flips">
+    <details class="flip"><summary>Is this the right server?</summary><div>Certificate chain validation and hostname match.</div></details>
+    <details class="flip"><summary>Does the server hold the certificate's key?</summary><div>A signature over the handshake transcript.</div></details>
+    <details class="flip"><summary>A shared secret without sending one?</summary><div>Ephemeral key agreement (ECDHE, X25519). Gives forward secrecy.</div></details>
+    <details class="flip"><summary>Protect the bytes?</summary><div>AES-GCM or ChaCha20-Poly1305.</div></details>
+    <details class="flip"><summary>Detect tampering with the handshake?</summary><div>Transcript hash in key derivation, plus the <code>Finished</code> message.</div></details>
+  </div>
+  <p class="small">Cover the answers. Say each one out loud, then tap to check.</p>
+
+  <svg class="fig" viewBox="0 0 960 300" role="img" aria-label="Round trips before the response arrives: TLS 1.2 four, TLS 1.3 three, QUIC two, QUIC 0-RTT resumption one, reused connection one.">
+    <g class="rough" stroke="#1d1d1f" stroke-width="2">
+      <g fill="#f3eedf"><rect x="200" y="20" width="140" height="40" rx="6"/><rect x="200" y="76" width="140" height="40" rx="6"/></g>
+      <g fill="#fff"><rect x="340" y="20" width="140" height="40" rx="6"/><rect x="480" y="20" width="140" height="40" rx="6"/><rect x="340" y="76" width="140" height="40" rx="6"/><rect x="200" y="132" width="140" height="40" rx="6"/></g>
+      <g fill="#dff0ff" stroke="#2350b8"><rect x="620" y="20" width="140" height="40" rx="6"/><rect x="480" y="76" width="140" height="40" rx="6"/><rect x="340" y="132" width="140" height="40" rx="6"/><rect x="200" y="188" width="140" height="40" rx="6"/><rect x="200" y="244" width="140" height="40" rx="6"/></g>
+    </g>
+    <g font-size="21" text-anchor="middle">
+      <text x="270" y="47">TCP</text><text x="410" y="47">TLS</text><text x="550" y="47">TLS</text><text x="690" y="47" fill="#2350b8">request</text>
+      <text x="270" y="103">TCP</text><text x="410" y="103">TLS</text><text x="550" y="103" fill="#2350b8">request</text>
+      <text x="270" y="159">QUIC + TLS</text><text x="410" y="159" fill="#2350b8">request</text>
+      <text x="270" y="215" fill="#2350b8">request in 1st flight</text>
+      <text x="270" y="271" fill="#2350b8">request</text>
+    </g>
+    <g font-size="22"><text x="20" y="47">TLS 1.2</text><text x="20" y="103">TLS 1.3</text><text x="20" y="159">QUIC (HTTP/3)</text><text x="20" y="215">QUIC 0-RTT</text><text x="20" y="271">reused conn</text></g>
+    <g font-size="23" fill="#c62828"><text x="776" y="47">4 RTT ≈ 800 ms</text><text x="636" y="103">3 RTT ≈ 600 ms</text><text x="496" y="159">2 RTT ≈ 400 ms</text><text x="356" y="215">1 RTT ≈ 200 ms</text><text x="356" y="271">1 RTT ≈ 200 ms</text></g>
+  </svg>
+  <table>
+    <tr><th>Version</th><th>Fresh handshake</th><th>Resumed (session ticket / PSK)</th></tr>
+    <tr><td>TLS 1.2</td><td>2 RTT</td><td>1 RTT</td></tr>
+    <tr><td>TLS 1.3</td><td>1 RTT</td><td>1 RTT, or 0 RTT with early data</td></tr>
+  </table>
+  <div class="hf-box" data-kind="watch">
+    <p>0-RTT early data can be <b>replayed</b> by an attacker who captures it. Accept early data only for idempotent requests (<code>GET</code> without side effects). Servers and CDNs usually reject or replay-protect early data for other methods.</p>
+  </div>
+  <div class="row">
+    <div class="sticky tl"><b>ALPN</b>Application-Layer Protocol Negotiation. The client lists protocols (<code>h2</code>, <code>http/1.1</code>); the server picks one. That's how port 443 serves HTTP/1.1 and HTTP/2 on one listener, and how a load balancer decides whether it can speak HTTP/2 to the client.</div>
+    <div class="sticky blue tr"><b>SNI</b>Server Name Indication. The client names the host it wants, so one IP serves many certificates. SNI is clear text, so firewalls filter on it. Encrypted Client Hello (ECH, RFC 9849) encrypts it; the server publishes its ECH key in a DNS HTTPS record.</div>
+  </div>
+</section>
+
+<!-- ═══════════════ STEP 3 POOL ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="TCP, TLS, Pool, Idle timers, Half-open, Drain, HTTP/1·2·3, RPC styles, Balancing" data-at="3"></div>
+  <div class="hf-ticket"><div class="src">TICKET #117</div><div class="msg">"The feed service is slow on EVERY call, not just the first."<small>Reported by: on-call · Dashboard: TLS handshakes/s ≈ requests/s</small></div></div>
+  <div class="hf-box" data-kind="spotbug">
+    <p>Here's the feed service's call to the profile service. There are <b>three</b> bugs. Circle them before you turn the page.</p>
+    <pre>func profileOf(ctx context.Context, id string) (*Profile, error) {
+	client := &amp;http.Client{}
+	req, _ := http.NewRequestWithContext(ctx, "GET", "https://profile.internal/v1/"+id, nil)
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	var p Profile
+	if err := json.NewDecoder(resp.Body).Decode(&amp;p.Header); err != nil {
+		return nil, err
+	}
+	return &amp;p, nil
+}</pre>
+    <p class="small">The decode reads only the <code>Header</code> object and leaves the rest of the body unread.</p>
+  </div>
+  <h2>Pay once, reuse forever: the pool</h2>
+  <p>A pool keeps established, TLS-negotiated connections so later requests skip the handshakes. <span class="hl">The socket is cheap; the handshakes are what the pool saves.</span></p>
+  <svg class="fig" viewBox="0 0 900 330" role="img" aria-label="Three requests take connections from a per-host pool. Two are in use, two are idle, one has expired and is reaped.">
+    <g class="rough">
+      <rect x="250" y="30" width="370" height="280" rx="16" fill="#fffdf8" stroke="#1d1d1f" stroke-width="2.2" stroke-dasharray="9 6"/>
+      <g stroke-width="2"><rect x="275" y="70" width="320" height="38" rx="8" fill="#dff0ff" stroke="#2350b8"/><rect x="275" y="118" width="320" height="38" rx="8" fill="#dff0ff" stroke="#2350b8"/><rect x="275" y="166" width="320" height="38" rx="8" fill="#fff" stroke="#1d1d1f"/><rect x="275" y="214" width="320" height="38" rx="8" fill="#fff" stroke="#1d1d1f"/><rect x="275" y="262" width="320" height="38" rx="8" fill="#fff2f0" stroke="#c62828" stroke-dasharray="6 4"/></g>
+      <g fill="#fff" stroke="#1d1d1f" stroke-width="2.4"><rect x="736" y="110" width="104" height="36" rx="4"/><rect x="736" y="152" width="104" height="36" rx="4"/><rect x="736" y="194" width="104" height="36" rx="4"/></g>
+      <path d="M597 89 C 660 89, 690 130, 732 128" fill="none" stroke="#2350b8" stroke-width="2.4" marker-end="url(#hf-ab)"/>
+      <path d="M597 137 C 650 137, 690 168, 732 170" fill="none" stroke="#2350b8" stroke-width="2.4" marker-end="url(#hf-ab)"/>
+      <path d="M150 95 C 200 95, 230 90, 272 89" fill="none" stroke="#1d1d1f" stroke-width="2" marker-end="url(#hf-ak)"/>
+      <path d="M150 155 C 200 150, 230 140, 272 137" fill="none" stroke="#1d1d1f" stroke-width="2" marker-end="url(#hf-ak)"/>
+      <path d="M150 215 C 200 210, 240 190, 272 186" fill="none" stroke="#1d1d1f" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#hf-ak)"/>
+    </g>
+    <g font-size="23"><text x="40" y="100">request 1</text><text x="40" y="160">request 2</text><text x="40" y="220">request 3</text></g>
+    <text x="160" y="250" font-size="21" fill="#5a5650">get()</text>
+    <text x="270" y="56" font-size="20" fill="#5a5650">key = (https, profile.internal, 443)</text>
+    <g font-size="21"><text x="292" y="96">conn 1</text><text x="292" y="144">conn 2</text><text x="292" y="192">conn 3</text><text x="292" y="240">conn 4</text><text x="292" y="288" fill="#c62828">conn 5</text></g>
+    <g font-size="21" text-anchor="end"><text x="580" y="96" fill="#2350b8">in use</text><text x="580" y="144" fill="#2350b8">in use</text><text x="580" y="192">idle 4 s (warm!)</text><text x="580" y="240">idle 12 s</text><text x="580" y="288" fill="#c62828">idle 61 s → reap()</text></g>
+    <text x="740" y="258" font-size="22">profile.internal</text>
+  </svg>
+  <pre>key:    (scheme, host, port)
+value:  idle connections
+get()   reuse an idle connection or dial a new one
+put()   return a connection after the response body is fully read
+reap()  close connections idle longer than IdleConnTimeout</pre>
+</section>
+
+<section class="page">
+  <div class="hf-box" data-kind="fireside" data-title="Fireside Chat: three things called “keepalive”">
+    <div class="fire">
+      <div class="sp">HTTP keepalive</div><div>I'm the reason the pool works. I just mean "reuse this TCP connection for the next request instead of closing it." I'm the default in HTTP/1.1; <code>Connection: close</code> turns me off. I send no probes and detect nothing.</div>
+      <div class="sp b">TCP keepalive</div><div>I live in the kernel. After an idle period I send an empty segment that requires an ACK. If several probes get no answer, I close the socket. My question: <i>is the peer still there?</i></div>
+      <div class="sp">HTTP keepalive</div><div>Then why do people call you useless?</div>
+      <div class="sp b">TCP keepalive</div><div>Linux defaults. 7200 s idle, then 75 s between probes, 9 probes: a dead peer is found after more than 2 hours. Tune me to 30 / 10 / 3 and it's about 60 s. Go's <code>net.Dialer</code> and <code>net.ListenConfig</code> turn me on with a 15 s idle by default.</div>
+      <div class="sp" style="color:var(--green)">App heartbeat</div><div>Sorry to interrupt. Long-lived sockets need me too: WebSocket ping, HTTP/2 <code>PING</code>, gRPC keepalive. See step 5.</div>
+    </div>
+  </div>
+  <table>
+    <tr><th></th><th>TCP keepalive</th><th>HTTP keepalive</th></tr>
+    <tr><td>Question it answers</td><td>Is the peer still there?</td><td>Should the socket be reused for the next request?</td></tr>
+    <tr><td>Layer</td><td>Kernel</td><td>HTTP client and server</td></tr>
+    <tr><td>Sends traffic</td><td>Probe segments when idle</td><td>None</td></tr>
+    <tr><td>Main benefit</td><td>Dead-peer detection, NAT refresh</td><td>No handshake after the first request</td></tr>
+  </table>
+  <pre>Linux defaults                       Tuned for ~60 s detection
+  TCP_KEEPIDLE   = 7200 s              TCP_KEEPIDLE   = 30 s
+  TCP_KEEPINTVL  = 75 s                TCP_KEEPINTVL  = 10 s
+  TCP_KEEPCNT    = 9                   TCP_KEEPCNT    = 3</pre>
+
+  <h3>Go's default client will hurt you</h3>
+  <p><code>http.DefaultClient</code> is unsafe for production for three reasons:</p>
+  <ul>
+    <li><code>DefaultMaxIdleConnsPerHost = 2</code>. Under concurrency to one backend, connections beyond two are closed after use and re-dialed, so most requests pay the handshake.</li>
+    <li><code>MaxConnsPerHost = 0</code> (unlimited). A burst of 10,000 concurrent requests opens 10,000 sockets and can exhaust file descriptors or source ports.</li>
+    <li>No <code>Client.Timeout</code>. A server that never answers holds the goroutine forever.</li>
+  </ul>
+<pre class="hf-code">
+var sharedTransport = &amp;http.Transport{ //✎ ONE per process. Share it.
+	Proxy: http.ProxyFromEnvironment,
+	DialContext: (&amp;net.Dialer{
+		Timeout:   5 * time.Second, //✎ a black-holed SYN can't hold the caller
+		KeepAlive: 30 * time.Second, //✎ TCP keepalive: dead idle peers get found
+	}).DialContext,
+	ForceAttemptHTTP2: true,
+
+	MaxIdleConns:        200,
+	MaxIdleConnsPerHost: 50, //✎ too few idle = re-handshake again and again
+	MaxConnsPerHost:     100, //✎ a burst queues instead of opening unbounded sockets
+
+	IdleConnTimeout:       60 * time.Second, //✎ don't reuse what the server closed (step 4)
+	TLSHandshakeTimeout:   5 * time.Second, //✎ a stuck TLS terminator can't stall you
+	ExpectContinueTimeout: 1 * time.Second,
+	ResponseHeaderTimeout: 10 * time.Second, //✎ server took the request, never answers
+}
+
+var sharedClient = &amp;http.Client{
+	Transport: sharedTransport,
+	Timeout:   30 * time.Second, //✗ total deadline, body read included
+}
+</pre>
+</section>
+
+<section class="page">
+  <div class="hf-box" data-kind="sharpen" data-title="Who does what?">
+    <p>Draw a line from each setting to the failure it prevents.</p>
+    <div class="match">
+      <div><code>Dialer.Timeout</code></div><i>• • •</i><div>Reusing connections the server already closed</div>
+      <div><code>Dialer.KeepAlive</code></div><i>• • •</i><div>A server that accepts the request but never answers</div>
+      <div><code>TLSHandshakeTimeout</code></div><i>• • •</i><div>Total deadline, including reading the body</div>
+      <div><code>ResponseHeaderTimeout</code></div><i>• • •</i><div>A black-holed SYN holds the caller indefinitely</div>
+      <div><code>IdleConnTimeout</code></div><i>• • •</i><div>A burst opening unbounded sockets</div>
+      <div><code>MaxIdleConnsPerHost</code></div><i>• • •</i><div>Dead peers on idle pooled connections are never detected</div>
+      <div><code>MaxConnsPerHost</code></div><i>• • •</i><div>A stuck TLS terminator stalls the caller</div>
+      <div><code>Client.Timeout</code></div><i>• • •</i><div>Re-handshaking because the pool keeps too few idle connections</div>
+    </div>
+  </div>
+  <div class="hf-box" data-kind="remember" data-title="Two rules beat any setting">
+    <p>1. One <code>Transport</code> per process, shared by all requests. A new client per request discards the pool, and every request pays the handshake.</p>
+    <p>2. Read the response body to EOF and close it.</p>
+  </div>
+<pre class="hf-code">
+defer func() {
+	io.Copy(io.Discard, resp.Body) //✎ return the connection to the pool
+	resp.Body.Close()
+}()
+</pre>
+  <p>Why rule 2? A body that is closed early leaves the connection's read position unknown, so Go discards the connection instead of returning it to the pool. Under load the pool empties and every request dials.</p>
+  <div class="hf-box" data-kind="sharpen" data-title="How big should the pool be?">
+    <p>Little's law: <code>connections needed ≈ requests/s × request latency</code>. The feed service sends 2,000 req/s to profile, each taking 25 ms. <span class="hand">________ connections per host over HTTP/1.1</span>. Over HTTP/2? <span class="hand">________</span></p>
+  </div>
+  <div class="hf-box" data-kind="relax">
+    <p>With HTTP/2 a pool to one host usually holds <b>one connection carrying many streams</b>. The limit that matters becomes <code>SETTINGS_MAX_CONCURRENT_STREAMS</code> (commonly 100; Go's server default is 250), and <code>MaxConnsPerHost</code> rarely binds.</p>
+  </div>
+</section>
+
+<!-- ═══════════════ STEP 4 IDLE TIMERS ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="TCP, TLS, Pool, Idle timers, Half-open, Drain, HTTP/1·2·3, RPC styles, Balancing" data-at="4"></div>
+  <div class="hf-ticket"><div class="src">TICKET #130</div><div class="msg">"After lunch, the first call to profile fails with EOF. Retry works."<small>Reported by: feed service on-call · Started after the pool fix 🙃</small></div></div>
+  <h2>The idle-timer race</h2>
+  <p>An idle pooled connection has timers running on <i>every</i> hop. The first timer to fire closes the connection.</p>
+  <pre>HTTP client pool idle      60–90 s     (Go DefaultTransport: 90 s)
+HTTP server idle           60–120 s
+Load balancer idle         60 s (AWS ALB default) to 350 s (AWS NLB TCP default)
+NAT idle (path)            30–300 s on mobile carriers; not visible to either end
+Application heartbeat      15–30 s on long-lived sockets</pre>
+  <div class="row" style="gap:14px">
+    <svg viewBox="0 0 280 200" role="img" aria-label="Panel 1: at 60.000 s the server's idle timer fires and it sends FIN.">
+      <g class="rough"><rect x="4" y="4" width="272" height="192" rx="10" fill="#fff" stroke="#1d1d1f" stroke-width="2"/><path d="M60 50 V 135M220 50 V 135" stroke="#a39e94" stroke-width="2"/><path d="M218 82 L 64 112" stroke="#1d1d1f" stroke-width="2.2" marker-end="url(#hf-ak)"/></g>
+      <text x="60" y="42" text-anchor="middle" font-size="20">client</text><text x="220" y="42" text-anchor="middle" font-size="20">server</text>
+      <text x="140" y="88" text-anchor="middle" font-size="21">FIN</text>
+      <text x="140" y="166" text-anchor="middle" font-size="19" fill="#5a5650">t = 60.000 s</text><text x="140" y="186" text-anchor="middle" font-size="19" fill="#5a5650">server idle timer fires</text>
+      <text x="16" y="28" font-size="22" fill="#c62828">1</text>
+    </svg>
+    <svg viewBox="0 0 280 200" role="img" aria-label="Panel 2: one millisecond later the client takes the socket from its pool and writes a request.">
+      <g class="rough"><rect x="4" y="4" width="272" height="192" rx="10" fill="#fff" stroke="#1d1d1f" stroke-width="2"/><path d="M60 50 V 135M220 50 V 135" stroke="#a39e94" stroke-width="2"/><path d="M62 82 L 216 112" stroke="#c62828" stroke-width="2.2" marker-end="url(#hf-ar)"/></g>
+      <text x="60" y="42" text-anchor="middle" font-size="20">client</text><text x="220" y="42" text-anchor="middle" font-size="20">server</text>
+      <text x="140" y="88" text-anchor="middle" font-size="21" fill="#c62828">GET</text>
+      <text x="140" y="166" text-anchor="middle" font-size="19" fill="#5a5650">t = 60.001 s, from the pool</text><text x="140" y="186" text-anchor="middle" font-size="19" fill="#5a5650">the write succeeds!</text>
+      <text x="16" y="28" font-size="22" fill="#c62828">2</text>
+    </svg>
+    <svg viewBox="0 0 280 200" role="img" aria-label="Panel 3: the read returns EOF or connection reset; the first request after idle fails.">
+      <g class="rough"><rect x="4" y="4" width="272" height="192" rx="10" fill="#fff2f0" stroke="#c62828" stroke-width="2"/><path d="M60 50 V 135M220 50 V 135" stroke="#a39e94" stroke-width="2"/><path d="M218 82 L 64 112" stroke="#c62828" stroke-width="2.2" marker-end="url(#hf-ar)"/></g>
+      <text x="60" y="42" text-anchor="middle" font-size="20">client</text><text x="220" y="42" text-anchor="middle" font-size="20">server</text>
+      <text x="140" y="88" text-anchor="middle" font-size="21" fill="#c62828">RST</text>
+      <text x="140" y="166" text-anchor="middle" font-size="22" fill="#c62828">read → EOF / reset</text><text x="140" y="188" text-anchor="middle" font-size="17" fill="#5a5650">first request after idle fails</text>
+      <text x="16" y="28" font-size="22" fill="#c62828">3</text>
+    </svg>
+  </div>
+  <p><b>Rule 1.</b> The client's idle timeout must be shorter than the server's, with margin (for example 60 s vs 120 s). The client knows when it will send the next request; the server does not. If the server closes first, its FIN can be in flight when the client writes the next request onto the socket. The write succeeds, the read returns <code>EOF</code> or <code>connection reset</code>, and the first request after an idle period fails.</p>
+  <p><b>Rule 2.</b> Every idle timer you control must be shorter than every idle timer in the path you do not control (NAT, LB). Otherwise the middlebox drops its state while both ends think the connection is open. If a connection must stay idle longer, send heartbeats more often than the shortest middlebox timer.</p>
+</section>
+
+<section class="page">
+  <h3 style="margin-top:0">Each hop: the side nearer the caller closes first</h3>
+  <svg class="fig" viewBox="0 0 960 300" role="img" aria-label="Path from phone through carrier NAT and load balancer to backend. On each hop the caller-side idle timer is shorter than the callee-side one, and the heartbeat is shorter than the NAT and load balancer timers.">
+    <g class="rough" stroke="#1d1d1f" stroke-width="2.2">
+      <rect x="20" y="110" width="120" height="70" rx="10" fill="#fff"/>
+      <rect x="250" y="110" width="140" height="70" rx="10" fill="#f3eedf"/>
+      <rect x="500" y="110" width="160" height="70" rx="10" fill="#fff"/>
+      <rect x="790" y="110" width="150" height="70" rx="10" fill="#fff"/>
+      <path d="M142 145 H 246M392 145 H 496M662 145 H 786" marker-end="url(#hf-ak)"/>
+      <path d="M30 230 H 660" stroke="#2350b8" stroke-width="3" stroke-dasharray="2 9" stroke-linecap="round"/>
+    </g>
+    <g font-size="23" text-anchor="middle"><text x="80" y="152">phone</text><text x="320" y="142">carrier NAT</text><text x="320" y="166" font-size="18" fill="#5a5650">can't see it</text><text x="580" y="152">load balancer</text><text x="865" y="152">backend</text></g>
+    <g font-size="20" text-anchor="middle">
+      <text x="580" y="60" fill="#5a5650">hop 1: phone ⇄ LB</text>
+      <text x="580" y="86">client idle &lt; LB client-side idle</text>
+      <text x="865" y="60" fill="#5a5650">hop 2: LB ⇄ backend</text>
+      <text x="865" y="86">LB backend idle &lt; backend idle</text>
+    </g>
+    <text x="40" y="262" font-size="22" fill="#2350b8">heartbeat on long-lived sockets &lt; min(NAT idle, LB idle)</text>
+  </svg>
+  <pre style="text-align:center;white-space:pre-wrap">client.IdleConnTimeout  &lt;  server.IdleTimeout  &lt;  LB idle timeout
+heartbeat interval      &lt;  min(NAT idle, LB idle)</pre>
+  <div class="hf-say" data-who="ops" data-name="ON-CALL">Behind a load balancer, the LB <b>is the client</b> of the backend. The backend's idle timeout must be longer than the LB's backend idle timeout, or the LB reuses connections the backend has closed and returns <b>502s</b>.</div>
+  <div class="hf-box" data-kind="sharpen" data-title="Audit the config">
+    <p>ChatterBox's settings today. Find every rule this breaks:</p>
+    <pre>feed → profile client     Go DefaultTransport (IdleConnTimeout 90 s)
+profile http.Server       IdleTimeout: 60 s
+AWS ALB in front          idle timeout 60 s (default)
+mobile app WebSocket      heartbeat every 5 min</pre>
+    <p class="hand">________________________________________________</p>
+  </div>
+</section>
+
+<!-- ═══════════════ STEP 5 HALF-OPEN ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="TCP, TLS, Pool, Idle timers, Half-open, Drain, HTTP/1·2·3, RPC styles, Balancing" data-at="5"></div>
+  <div class="hf-ticket"><div class="src">TICKET #144</div><div class="msg">"My message shows as sent. My friend never got it."<small>Reported by: a user who rode the metro · The server log shows the socket still open</small></div></div>
+  <h2>Half-open: "Hello? Anyone there?"</h2>
+  <p>A <b>half-open connection</b> is one where one end believes the connection is open and the other end, or a middlebox, has dropped it.</p>
+  <div class="row">
+    <div class="sticky tl">💥 The peer process crashed or the host lost power before its kernel sent a FIN.</div>
+    <div class="sticky blue tr">🧱 A NAT or load balancer dropped its mapping while the connection was idle.</div>
+    <div class="sticky green tl2">📶 A phone moved from Wi-Fi to LTE. Its source IP changed, so the TCP 4-tuple no longer reaches it.</div>
+    <div class="sticky tr2">🔀 A partition healed with different routes.</div>
+  </div>
+  <div class="row" style="margin-top:22px">
+    <pre>read()   blocks, possibly for hours
+write()  succeeds: the kernel
+         queued the bytes;
+         they never arrive</pre>
+    <div class="hf-say think" data-who="you" data-name="YOU, BEFORE THIS CHAPTER">My writes succeed, so the bytes got there… right?</div>
+  </div>
+  <svg class="fig" viewBox="0 0 900 330" role="img" aria-label="State machine: no socket, dialing, established, idle in pool. Unseen events move idle in pool to half-open. Only a heartbeat timeout or write error moves half-open to closed.">
+    <g class="rough" fill="#fff" stroke="#1d1d1f" stroke-width="2.2">
+      <rect x="20" y="40" width="130" height="58" rx="12"/><rect x="220" y="40" width="130" height="58" rx="12"/><rect x="450" y="40" width="150" height="58" rx="12"/><rect x="700" y="40" width="150" height="58" rx="12"/>
+      <rect x="220" y="220" width="130" height="58" rx="12"/><rect x="450" y="220" width="150" height="58" rx="12"/><rect x="700" y="220" width="150" height="58" rx="12" fill="#fff2f0" stroke="#c62828"/>
+      <path d="M152 69 H 216" marker-end="url(#hf-ak)"/><path d="M352 69 H 446" marker-end="url(#hf-ak)"/>
+      <path d="M602 60 H 696" marker-end="url(#hf-ak)"/><path d="M698 80 H 604" marker-end="url(#hf-ak)"/>
+      <path d="M525 100 V 216" marker-end="url(#hf-ak)"/><path d="M448 249 H 354" marker-end="url(#hf-ak)"/>
+      <path d="M775 100 V 216" stroke="#c62828" stroke-dasharray="8 6" marker-end="url(#hf-ar)"/>
+      <path d="M775 280 V 312 H 285 V 282" fill="none" marker-end="url(#hf-ak)"/>
+    </g>
+    <g font-size="23" text-anchor="middle"><text x="85" y="76">no socket</text><text x="285" y="76">dialing</text><text x="525" y="76">established</text><text x="775" y="76">idle in pool</text><text x="285" y="256">closed</text><text x="525" y="256">closing</text><text x="775" y="256" fill="#c62828">HALF-OPEN</text></g>
+    <g font-size="16" fill="#5a5650" text-anchor="middle"><text x="184" y="60">dial()</text><text x="399" y="60">handshakes</text><text x="650" y="52">response read</text><text x="650" y="98">next request</text><text x="401" y="240">FINs ACKed</text><text x="530" y="306">heartbeat timeout, deadline, or write error: the ONLY way to find out</text></g>
+    <text x="513" y="164" font-size="18" fill="#5a5650" text-anchor="end">FIN or error</text>
+    <g font-size="19" fill="#c62828" text-anchor="end"><text x="763" y="146">NAT drops mapping,</text><text x="763" y="168">peer crashes,</text><text x="763" y="190">IP changes</text></g>
+    <text x="20" y="20" font-size="19" fill="#5a5650">solid = events you see · red dashed = events you can't see</text>
+  </svg>
+  <div class="hf-box" data-kind="nodumb">
+    <dl>
+      <dt>Doesn't TCP notice when its data never gets acknowledged?</dt>
+      <dd>Eventually. TCP retransmits unacknowledged data for about 15 minutes on Linux (<code>tcp_retries2 = 15</code>) before it gives up. <code>TCP_USER_TIMEOUT</code> shortens that for sockets with unacked data. An idle socket has no unacked data at all, so nothing fires.</dd>
+    </dl>
+  </div>
+</section>
+
+<section class="page">
+  <h3 style="margin-top:0">Three detectors, three speeds</h3>
+  <svg class="fig" viewBox="0 0 900 200" role="img" aria-label="Detection time on a log-like scale: application heartbeat 10 to 30 seconds, HTTP/2 PING seconds to tens of seconds, tuned TCP keepalive about 60 seconds, default TCP keepalive over 2 hours.">
+    <g class="rough"><path d="M40 150 H 870" stroke="#1d1d1f" stroke-width="2" marker-end="url(#hf-ak)"/>
+      <path d="M110 140 V 160M300 140 V 160M480 140 V 160M800 140 V 160" stroke="#1d1d1f" stroke-width="2"/>
+      <rect x="150" y="34" width="150" height="34" rx="8" fill="#e3f4df" stroke="#2e7d32" stroke-width="2"/>
+      <rect x="90" y="84" width="230" height="34" rx="8" fill="#dff0ff" stroke="#2350b8" stroke-width="2"/>
+      <rect x="440" y="34" width="90" height="34" rx="8" fill="#fff" stroke="#1d1d1f" stroke-width="2"/>
+      <rect x="760" y="84" width="90" height="34" rx="8" fill="#fff2f0" stroke="#c62828" stroke-width="2"/></g>
+    <g font-size="19"><text x="160" y="58">app heartbeat</text><text x="100" y="108">HTTP/2 PING</text><text x="448" y="58">TCP tuned</text><text x="764" y="108">TCP default</text></g>
+    <g font-size="18" fill="#5a5650" text-anchor="middle"><text x="110" y="184">1 s</text><text x="300" y="184">30 s</text><text x="480" y="184">60 s</text><text x="800" y="184">2 h +</text></g>
+  </svg>
+  <table>
+    <tr><th>Layer</th><th>Mechanism</th><th>Detection time</th></tr>
+    <tr><td>Kernel</td><td>TCP keepalive</td><td>Over 2 h default; about 60 s tuned</td></tr>
+    <tr><td>HTTP/2</td><td><code>PING</code> frame</td><td>Seconds to tens of seconds</td></tr>
+    <tr><td>Application</td><td>WebSocket ping, gRPC keepalive, custom heartbeat</td><td>10 to 30 s</td></tr>
+  </table>
+  <p>Request/response HTTP rarely needs any of these: the next request either succeeds or fails, and a retry on a fresh connection covers the failure <b>for idempotent requests</b>. A long-lived socket that waits for server pushes needs an application heartbeat.</p>
+  <div class="hf-box" data-kind="remember">
+    <p>Ping more often than the shortest idle timer in the path. A missing pong after 2 to 3 intervals means the connection is dead.</p>
+  </div>
+</section>
+
+<!-- ═══════════════ STEP 6 DRAIN ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="TCP, TLS, Pool, Idle timers, Half-open, Drain, HTTP/1·2·3, RPC styles, Balancing" data-at="6"></div>
+  <div class="hf-ticket"><div class="src">TICKET #158</div><div class="msg">"Error spike at 14:02, 14:31, 15:10… every deploy."<small>Reported by: SRE · Graph: 5xx and connection refused, per deploy</small></div></div>
+  <h2>Leave the party politely: the drain</h2>
+  <p>Exiting on <code>SIGTERM</code> turns every in-flight request into a client error. A drain closes connections in order.</p>
+  <div class="hf-box" data-kind="magnets">
+    <p>The drain steps fell off the fridge. Put them back in order.</p>
+    <div class="hf-magnets">
+      <span>Wait for in-flight requests, bounded by a deadline</span>
+      <span>Fail /readyz</span>
+      <span>Close what remains, then exit</span>
+      <span>Send GOAWAY / Connection: close</span>
+      <span>Wait until the LB and service discovery removed the instance</span>
+    </div>
+  </div>
+  <svg class="fig" viewBox="0 0 900 250" role="img" aria-label="Drain timeline after SIGTERM: readiness fails at 0 s, wait 10 s for endpoint removal, Shutdown sends GOAWAY and in-flight requests finish, deadline at 25 s, all within the 30 s grace period.">
+    <g class="rough">
+      <rect x="60" y="40" width="220" height="46" rx="6" fill="#f3eedf" stroke="#1d1d1f" stroke-width="2"/>
+      <rect x="280" y="40" width="330" height="46" rx="6" fill="#dff0ff" stroke="#1d1d1f" stroke-width="2"/>
+      <rect x="610" y="40" width="44" height="46" rx="6" fill="#fff2f0" stroke="#c62828" stroke-width="2"/>
+      <path d="M60 130 H 280 C 330 130, 360 200, 480 205 S 590 212, 610 212" fill="none" stroke="#2350b8" stroke-width="3"/>
+      <path d="M610 212 V 222 H 654" fill="none" stroke="#c62828" stroke-width="3"/>
+      <path d="M60 222 H 840" stroke="#1d1d1f" stroke-width="1.6"/>
+      <path d="M60 30 V 230M280 30 V 230M610 30 V 230M720 30 V 230" stroke="#a39e94" stroke-width="1.5" stroke-dasharray="4 5"/>
+    </g>
+    <text x="170" y="70" text-anchor="middle" font-size="20">endpoint removal</text>
+    <text x="445" y="70" text-anchor="middle" font-size="20">GOAWAY · in-flight finish</text>
+    <text x="70" y="122" font-size="20" fill="#2350b8">in-flight requests</text>
+    <text x="728" y="70" font-size="20" fill="#c62828">SIGKILL</text>
+    <g font-size="18"><text x="64" y="246">0 s SIGTERM</text><text x="284" y="246">10 s Shutdown(ctx)</text><text x="560" y="246">25 s deadline</text><text x="724" y="246">30 s grace ends</text></g>
+  </svg>
+<pre class="hf-code">
+func main() {
+	srv := &amp;http.Server{Addr: ":8080", Handler: mux}
+	go func() {
+		if err := srv.ListenAndServe(); err != nil &amp;&amp; err != http.ErrServerClosed {
+			log.Fatal(err)
+		}
+	}()
+
+	sig := make(chan os.Signal, 1)
+	signal.Notify(sig, syscall.SIGINT, syscall.SIGTERM)
+	&lt;-sig //✎ deploy says goodbye
+
+	ready.Store(false) //✎ step 1: /readyz fails
+	time.Sleep(10 * time.Second) //✗ step 2: looks silly, is required
+
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	if err := srv.Shutdown(ctx); err != nil { //✎ steps 3 to 5
+		log.Printf("forced shutdown: %v", err)
+	}
+}
+</pre>
+</section>
+
+<section class="page">
+  <div class="row">
+    <div class="sticky tl"><b>Why the sleep?</b>In Kubernetes, deleting a pod sends <code>SIGTERM</code> and removes the pod from endpoints <u>at the same time</u>. kube-proxy, ingress controllers, and cloud load balancers learn about the removal seconds later. Close the listener at once and traffic still routed to you gets connection refused.</div>
+    <div class="sticky blue tr"><b>No code? Fine.</b>A <code>preStop</code> sleep hook does the same job. The total of sleep and shutdown deadline must fit inside <code>terminationGracePeriodSeconds</code> (30 s default), or the kubelet sends <code>SIGKILL</code>.</div>
+  </div>
+  <div class="hf-say" data-who="ops" data-name="ON-CALL"><code>GOAWAY</code> names the highest stream ID the server will finish. The client retries later streams on a new connection, so no in-flight request is lost.</div>
+  <div class="hf-box" data-kind="watch">
+    <p><code>http.Server.Shutdown</code> closes idle connections, sends <code>GOAWAY</code> on HTTP/2, and waits for active requests. It does <b>not</b> wait for hijacked connections such as WebSockets; register a callback with <code>srv.RegisterOnShutdown</code> to drain those (see <a href="../../markdown/system-design/01-request-path/03-websockets-and-sse.md">WebSockets and SSE</a>).</p>
+  </div>
+
+<!-- ═══════════════ STEP 7 HTTP VERSIONS ═══════════════ -->
+  <div class="hf-here" data-steps="TCP, TLS, Pool, Idle timers, Half-open, Drain, HTTP/1·2·3, RPC styles, Balancing" data-at="7" style="margin-top:34px"></div>
+  <div class="hf-ticket"><div class="src">TICKET #171</div><div class="msg">"We switched the app to HTTP/2 and Android users on trains got SLOWER."<small>Reported by: mobile team · Loss on those networks: 1 to 2%</small></div></div>
+  <h2>HTTP/1.1 → 2 → 3</h2>
+  <p><b>Head-of-line (HOL) blocking</b> is one slow or lost item delaying unrelated items queued behind it. Each HTTP version moves it down a layer.</p>
+</section>
+
+<section class="page">
+  <div class="hf-box" data-kind="bethe" data-title="Be the receiver">
+    <p>Requests A, B and C each send four packets. Packet <b>B2</b> is lost. Which packets can the application use right now?</p>
+<pre class="hf-lanes">
+## HTTP/1.1, six connections (three shown)
+conn 1: A1 A2 A3 A4
+conn 2: B1 !B2 ~B3 ~B4 | only its request waits · paid 6 handshakes
+conn 3: C1 C2 C3 C4
+## HTTP/2, one TCP connection
+conn: A1 B1 C1 A2 !B2 ~C2 ~A3 ~B3 ~C3 ~A4 ~B4 ~C4
+note: |! TCP delivers bytes in order: EVERY stream waits for the retransmit · paid 1 handshake
+## HTTP/3, one QUIC connection
+conn: A1 B1 C1 A2 !B2 C2 A3 ~B3 C3 A4 ~B4 C4
+note: | only the affected stream waits · paid 1 handshake · survives an IP change
+</pre>
+    <p class="small"><span class="pk">A1</span> delivered &nbsp; <span class="pk lost">B2</span> lost &nbsp; <span class="pk held">C2</span> received but held by the transport</p>
+  </div>
+  <table>
+    <tr><th>Version</th><th>Where HOL blocking happens</th><th>What the version adds</th></tr>
+    <tr><td>HTTP/1.1</td><td>HTTP layer: one outstanding request per connection</td><td>Persistent connections; browsers open 6 connections per origin</td></tr>
+    <tr><td>HTTP/2</td><td>TCP layer: one lost segment stalls all streams</td><td>Multiplexed streams, HPACK header compression, flow control</td></tr>
+    <tr><td>HTTP/3</td><td>Per stream only</td><td>QUIC over UDP, TLS 1.3 built in, connection migration</td></tr>
+  </table>
+  <div class="hf-say" data-who="you" data-name="YOU">So on a train with 1 to 2% loss, our one HTTP/2 connection stalls every request on every loss, while six HTTP/1.1 connections only stall one each. That's the ticket!</div>
+
+  <h3>HTTP/1.1: one at a time</h3>
+  <p>On one connection, the client sends a request and waits for the full response before sending the next. Pipelining allowed sending ahead, but responses must come back in order, so one slow response blocks the rest. Browsers removed pipelining; HTTP/1.1 parallelism comes from multiple connections.</p>
+  <p>Its advantage: plain text, so <code>curl -v</code>, <code>tcpdump</code>, and every proxy can read it. Most internal traffic between a proxy and its backends still uses it.</p>
+<pre class="hf-code">
+srv := &amp;http.Server{
+	Addr:              ":443",
+	Handler:           mux,
+	ReadHeaderTimeout: 5 * time.Second, //✗ Slowloris: headers dribbled 1 byte/min
+	ReadTimeout:       15 * time.Second, //✎ full request
+	WriteTimeout:      30 * time.Second, //✎ full response; set 0 on streaming servers
+	IdleTimeout:       120 * time.Second, //✎ keepalive reap; longer than client and LB idle
+}
+</pre>
+  <div class="hf-box" data-kind="watch"><p>Leaving <code>ReadHeaderTimeout</code> unset on a public server lets one attacker hold thousands of connections by sending headers slowly.</p></div>
+</section>
+
+<section class="page">
+  <h3 style="margin-top:0">HTTP/2: many streams, one connection</h3>
+  <svg class="fig" viewBox="0 0 900 190" role="img" aria-label="HTTP/2 frame header, 9 bytes: length 3 bytes, type 1 byte, flags 1 byte, reserved bit plus 31-bit stream ID 4 bytes, then the payload.">
+    <g class="rough" stroke="#1d1d1f" stroke-width="2.2">
+      <rect x="40" y="60" width="240" height="56" fill="#fff3a3"/><rect x="280" y="60" width="80" height="56" fill="#dff0ff"/><rect x="360" y="60" width="80" height="56" fill="#e3f4df"/><rect x="440" y="60" width="320" height="56" fill="#fff"/><rect x="760" y="60" width="110" height="56" fill="#f3eedf" stroke-dasharray="6 5"/>
+    </g>
+    <g font-size="22" text-anchor="middle"><text x="160" y="94">length (3 B)</text><text x="320" y="94">type</text><text x="400" y="94">flags</text><text x="600" y="94">R + stream ID (4 B)</text><text x="815" y="94">payload…</text></g>
+    <path d="M40 140 H 760" stroke="#c62828" stroke-width="2"/><path d="M40 132 V 148M760 132 V 148" stroke="#c62828" stroke-width="2"/>
+    <text x="400" y="170" text-anchor="middle" font-size="22" fill="#c62828">9-byte header on every frame</text>
+    <text x="40" y="40" font-size="21" fill="#2350b8">odd stream IDs = started by the client</text>
+  </svg>
+  <div class="flips">
+    <details class="flip"><summary>Frame</summary><div>9-byte header (length, type, flags, stream ID) plus payload.</div></details>
+    <details class="flip"><summary>Stream</summary><div>One request/response exchange; odd IDs are client-initiated.</div></details>
+    <details class="flip"><summary>HPACK</summary><div>Header compression with a shared table; repeated headers become a few bytes.</div></details>
+    <details class="flip"><summary>Flow control</summary><div>Per-stream and per-connection windows; the sender may not exceed what the receiver advertised.</div></details>
+    <details class="flip"><summary>SETTINGS_MAX_CONCURRENT_STREAMS</summary><div>Cap on open streams per connection.</div></details>
+    <details class="flip"><summary>PING</summary><div>Liveness check; the peer echoes it at once.</div></details>
+    <details class="flip"><summary>GOAWAY</summary><div>"No new streams after ID N"; the graceful shutdown signal.</div></details>
+    <details class="flip"><summary>RST_STREAM</summary><div>Cancels one stream without closing the connection.</div></details>
+  </div>
+  <div class="hf-box" data-kind="watch">
+    <p>TCP delivers bytes in order. When one segment is lost, the receiver's kernel holds every later byte until the retransmission arrives, and every stream waits. With <b>1 to 2% loss</b> on a mobile network, HTTP/2 on one connection can be slower than HTTP/1.1 on six.</p>
+  </div>
+  <p><b>Flow control is backpressure:</b> a receiver that does not read lets its window fall to zero, and the sender's writes block. A consumer goroutine that is parked on something else stalls its producer. This is correct behaviour and a common cause of streams that stop making progress.</p>
+  <div class="hf-box" data-kind="nodumb">
+    <dl>
+      <dt>Do browsers speak HTTP/2 without TLS?</dt>
+      <dd>No. Browsers use HTTP/2 only over TLS, negotiated by ALPN. Plaintext HTTP/2 (<code>h2c</code>) is used inside service meshes where a sidecar handles TLS. Go supports <code>h2c</code> through <code>golang.org/x/net/http2/h2c</code>, and since Go 1.24 through <code>http.Server.Protocols</code> with <code>SetUnencryptedHTTP2(true)</code>.</dd>
+      <dt>Should I design around server push?</dt>
+      <dd>No. Server push is removed from Chrome.</dd>
+    </dl>
+  </div>
+</section>
+
+<section class="page">
+  <h3 style="margin-top:0">HTTP/3: QUIC over UDP</h3>
+  <p>HTTP/3 runs on QUIC, a transport implemented in user space over UDP.</p>
+  <div class="row">
+    <div class="sticky green tl"><b>Streams</b>Each stream has its own ordering; a loss on stream 3 does not stall stream 5.</div>
+    <div class="sticky tr"><b>Encryption</b>TLS 1.3 is part of the transport; there is no plaintext QUIC.</div>
+    <div class="sticky blue tl2"><b>Handshake</b>1 RTT fresh (transport and TLS together); 0 RTT on resumption.</div>
+    <div class="sticky green tr"><b>Identity</b>A connection ID in each packet, not the 4-tuple.</div>
+    <div class="sticky tl"><b>Loss recovery</b>Packet numbers are never reused, so ACKs are unambiguous.</div>
+  </div>
+  <svg class="fig" viewBox="0 0 960 300" role="img" aria-label="A phone moves from Wi-Fi to LTE. TCP dies because the 4-tuple changed. QUIC continues with the same connection ID, but a 4-tuple-hashing L4 load balancer sends it to the wrong server unless it routes by connection ID.">
+    <g class="rough">
+      <rect x="40" y="70" width="50" height="86" rx="8" fill="#fff" stroke="#1d1d1f" stroke-width="2.4"/>
+      <rect x="330" y="70" width="50" height="86" rx="8" fill="#fff" stroke="#1d1d1f" stroke-width="2.4"/>
+      <path d="M96 110 C 180 60, 250 60, 324 106" fill="none" stroke="#1d1d1f" stroke-width="2" stroke-dasharray="6 6" marker-end="url(#hf-ak)"/>
+      <rect x="520" y="90" width="120" height="70" rx="10" fill="#f3eedf" stroke="#1d1d1f" stroke-width="2.2"/>
+      <rect x="780" y="40" width="170" height="60" rx="8" fill="#fff" stroke="#1d1d1f" stroke-width="2.2"/>
+      <rect x="780" y="150" width="170" height="60" rx="8" fill="#fff2f0" stroke="#c62828" stroke-width="2.2"/>
+      <path d="M386 112 H 516" stroke="#2350b8" stroke-width="2.6" marker-end="url(#hf-ab)"/>
+      <path d="M642 115 L 776 72" stroke="#2350b8" stroke-width="2.4" marker-end="url(#hf-ab)"/>
+      <path d="M642 140 L 776 180" stroke="#c62828" stroke-width="2.4" stroke-dasharray="7 5" marker-end="url(#hf-ar)"/>
+    </g>
+    <g font-size="20"><text x="22" y="56">Wi-Fi: 10.0.0.7</text><text x="300" y="56">LTE: 100.64.3.9</text><text x="150" y="48" fill="#5a5650">walks outside</text></g>
+    <text x="400" y="102" font-size="20" fill="#2350b8">conn ID 7f3a…</text>
+    <text x="580" y="130" font-size="21" text-anchor="middle">load balancer</text>
+    <text x="865" y="76" font-size="19" text-anchor="middle">server A: has state</text>
+    <text x="865" y="186" font-size="19" text-anchor="middle" fill="#c62828">server B: "who?"</text>
+    <text x="600" y="62" font-size="19" fill="#2350b8">routes by conn ID ✔</text>
+    <text x="600" y="214" font-size="19" fill="#c62828">hashes 4-tuple ✗</text>
+    <text x="40" y="250" font-size="22">TCP: 4-tuple changed → dead. Rebuild TCP, TLS, retry the request.</text>
+    <text x="40" y="280" font-size="22" fill="#2350b8">QUIC: same connection ID from the new address; the server validates the new path.</text>
+  </svg>
+  <div class="hf-box" data-kind="watch">
+    <p>Migration works only if the server side routes by connection ID. An L4 load balancer that hashes the 4-tuple sends migrated packets to a different server, which has no state for that connection. QUIC-aware load balancers encode the server identity in the connection ID.</p>
+  </div>
+  <p>A browser learns that a site supports HTTP/3 from an <code>Alt-Svc</code> response header or a DNS HTTPS record, so the <b>first visit usually uses HTTP/2</b>. It falls back to TCP when UDP 443 is blocked, which some corporate networks still do.</p>
+  <div class="row">
+    <div class="sticky blue tl"><b>Cost: CPU</b>QUIC runs in user space and encrypts per packet. Kernel TCP has decades of offloads (TSO, GRO). UDP GSO/GRO narrows the gap but does not close it. Inside a datacenter with little loss, HTTP/2 over TCP is usually cheaper.</div>
+    <div class="sticky tr"><b>Cost: visibility</b>Middleboxes cannot inspect QUIC. Packet captures show encrypted payloads unless you export keys (<code>SSLKEYLOGFILE</code>).</div>
+  </div>
+  <p>The common deployment terminates HTTP/3 at the CDN or edge proxy (Cloudflare, CloudFront, Envoy, nginx) and speaks HTTP/1.1 or HTTP/2 to the origin. Go's standard library has no HTTP/3 yet; <code>github.com/quic-go/quic-go/http3</code> provides <code>http3.Server</code> and <code>http3.Transport</code> when an origin must speak it. Clients, CDNs, and origins negotiate the version per connection through ALPN; application handlers do not change.</p>
+</section>
+
+<!-- ═══════════════ STEP 8 RPC ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="TCP, TLS, Pool, Idle timers, Half-open, Drain, HTTP/1·2·3, RPC styles, Balancing" data-at="8"></div>
+  <div class="hf-say" data-who="pm" data-name="PRODUCT MANAGER">Next quarter: a public API for partners, faster calls between our services, live "typing…" indicators, and upload progress. Pick the right tool for each, please.</div>
+  <h2>RPC styles: pick by the shape of the conversation</h2>
+  <p>An RPC style is a convention for message shape, lifecycle, and encoding on top of the same TCP or QUIC, TLS, and HTTP stack.</p>
+  <div class="cards">
+    <div class="card"><div class="hand">REST</div>
+<pre class="hf-seq" data-width="260" data-l="40" data-r="220" data-label="REST: one request, one response">
+actors: client | server
+> GET /orders/42
+&lt;b 200 + JSON
+</pre></div>
+    <div class="card"><div class="hand">gRPC unary</div>
+<pre class="hf-seq" data-width="260" data-l="40" data-r="220" data-label="gRPC unary: one request, one response on one HTTP/2 stream">
+actors: client | server
+> GetItem(id)
+&lt;b Item
+</pre></div>
+    <div class="card"><div class="hand">server streaming</div>
+<pre class="hf-seq" data-width="260" data-l="40" data-r="220" data-label="gRPC server streaming: one request, many responses">
+actors: client | server
+> Tail(topic)
+&lt;b event 1
+&lt;b event 2
+&lt;b event 3
+</pre></div>
+    <div class="card"><div class="hand">client streaming</div>
+<pre class="hf-seq" data-width="260" data-l="40" data-r="220" data-label="gRPC client streaming: many requests, one response">
+actors: client | server
+> chunk 1
+> chunk 2
+> chunk 3
+&lt;b UploadAck
+</pre></div>
+    <div class="card"><div class="hand">bidirectional</div>
+<pre class="hf-seq" data-width="260" data-l="40" data-r="220" data-label="gRPC bidirectional: both sides send independently">
+actors: client | server
+> msg
+&lt;b msg
+&lt;b msg
+> msg
+</pre></div>
+  </div>
+  <p class="small">Black arrows: client to server. Blue arrows: server to client.</p>
+
+  <h3>REST</h3>
+  <p>Resources have URLs, methods are HTTP verbs, bodies are usually JSON. Every CDN, proxy, WAF, gateway, and browser tool already understands it, and HTTP caching works up to the edge.</p>
+<pre class="hf-code">
+mux.HandleFunc("GET /v1/orders/{id}", func(w http.ResponseWriter, r *http.Request) {
+	order, err := store.GetOrder(r.Context(), r.PathValue("id"))
+	if errors.Is(err, sql.ErrNoRows) {
+		http.Error(w, "not found", http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		http.Error(w, "internal", http.StatusInternalServerError)
+		return
+	}
+
+	etag := fmt.Sprintf(`"%d"`, order.Version) //✎ version = cheap fingerprint
+	if r.Header.Get("If-None-Match") == etag {
+		w.WriteHeader(http.StatusNotModified) //✎ client keeps its copy; no body sent
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("ETag", etag)
+	w.Header().Set("Cache-Control", "private, max-age=10") //✎ caching for free, from HTTP
+	_ = json.NewEncoder(w).Encode(order)
+})
+</pre>
+  <p>REST fits public APIs, CRUD domains, and cacheable reads. It fits poorly for high-rate internal calls (JSON size and parse cost), streaming, and strict cross-language schemas, where OpenAPI documents the contract but does not enforce it on the wire.</p>
+</section>
+
+<section class="page">
+  <div class="hf-box" data-kind="fireside" data-title="Fireside Chat: REST and gRPC">
+    <div class="fire">
+      <div class="sp b">gRPC</div><div>I run over HTTP/2 and Protocol Buffers. A <code>.proto</code> generates clients and servers, so a breaking change fails compilation. My payloads are often a third to a half the size of JSON and parse several times faster.</div>
+      <div class="sp">REST</div><div>And who can call you? <code>curl</code> can't. People need <code>grpcurl</code>.</div>
+      <div class="sp b">gRPC</div><div>Many calls share one HTTP/2 connection. Deadlines propagate in the <code>grpc-timeout</code> header. Status codes ride in the HTTP/2 trailers as <code>grpc-status</code>: <code>NOT_FOUND</code>, <code>UNAVAILABLE</code>, <code>DEADLINE_EXCEEDED</code>.</div>
+      <div class="sp">REST</div><div>Every cache between me and the user understands me. You give up HTTP caching and direct browser use.</div>
+      <div class="sp b">gRPC</div><div>Browsers call me through gRPC-Web or the Connect protocol via a proxy. Unary and server streaming only, I admit.</div>
+      <div class="sp">REST</div><div>So: me for the public API, you between services. Deal.</div>
+    </div>
+  </div>
+  <pre>syntax = "proto3";
+package shop.v1;
+
+service Catalog {
+  rpc GetItem (GetItemRequest) returns (Item);
+}
+message GetItemRequest { string id = 1; }
+message Item {
+  string id          = 1;
+  string name        = 2;
+  int64  price_cents = 3;
+}</pre>
+<pre class="hf-code">
+func (c *catalog) GetItem(ctx context.Context, in *pb.GetItemRequest) (*pb.Item, error) {
+	it, err := store.GetItem(ctx, in.Id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, status.Error(codes.NotFound, "item not found") //✎ becomes grpc-status in the trailers
+	}
+	if err != nil {
+		return nil, status.Error(codes.Internal, "db")
+	}
+	return &amp;pb.Item{Id: it.ID, Name: it.Name, PriceCents: it.PriceCents}, nil
+}
+
+s := grpc.NewServer(
+	grpc.KeepaliveParams(keepalive.ServerParameters{
+		Time:             30 * time.Second, //✎ PING after 30 s idle
+		Timeout:          10 * time.Second, //✎ close if no ack in 10 s
+		MaxConnectionAge: 5 * time.Minute, //✎ GOAWAY so clients rebalance (step 9)
+	}),
+	grpc.KeepaliveEnforcementPolicy(keepalive.EnforcementPolicy{
+		MinTime:             20 * time.Second, //✗ default is 5 MIN. Read the warning!
+		PermitWithoutStream: true,
+	}),
+)
+</pre>
+  <p><code>KeepaliveParams</code> is gRPC's half-open detector: an HTTP/2 <code>PING</code> after <code>Time</code> of inactivity, and a closed connection if the ack does not arrive within <code>Timeout</code>. Client keepalive is off by default.</p>
+  <div class="hf-box" data-kind="watch">
+    <p>The server's enforcement policy defaults to <code>MinTime = 5 min</code>. A client that pings more often gets <code>GOAWAY</code> with <code>too_many_pings</code> and its connection closed. Set client <code>keepalive.ClientParameters.Time</code> and server <code>EnforcementPolicy.MinTime</code> together.</p>
+  </div>
+</section>
+
+<section class="page">
+  <h3 style="margin-top:0">gRPC streaming</h3>
+  <table>
+    <tr><th>Shape</th><th>Conversation</th></tr>
+    <tr><td>Server streaming</td><td>One request, many responses: tail a log, stream progress</td></tr>
+    <tr><td>Client streaming</td><td>Many requests, one response: upload chunks, batch writes</td></tr>
+    <tr><td>Bidirectional</td><td>Both sides send independently: chat between services, control planes</td></tr>
+  </table>
+  <pre>service Telemetry {
+  rpc Tail(TailRequest) returns (stream Event);       // server stream
+  rpc Upload(stream Chunk) returns (UploadAck);       // client stream
+  rpc Chat(stream Message) returns (stream Message);  // bidirectional
+}</pre>
+<pre class="hf-code">
+func (s *telemetry) Tail(req *pb.TailRequest, srv pb.Telemetry_TailServer) error {
+	ch, cancel := bus.Subscribe(req.Topic)
+	defer cancel()
+	for {
+		select {
+		case &lt;-srv.Context().Done(): //✎ client gone or deadline passed
+			return srv.Context().Err() //✎ releases the handler
+		case ev := &lt;-ch:
+			if err := srv.Send(&amp;pb.Event{Body: ev}); err != nil { //✗ blocks when the flow window is full
+				return err
+			}
+		}
+	}
+}
+</pre>
+  <p>Without the <code>Done()</code> case, a producer can stay parked until the connection's keepalive times out. For bidirectional streams, run <code>Recv</code> in one goroutine and <code>Send</code> in another, call <code>CloseSend</code> when the client is done, and wait for <code>Recv</code> to return <code>io.EOF</code>.</p>
+
+  <h3>And the browser?</h3>
+  <div class="hf-say" data-who="you" data-name="YOU">Typing indicators go to browsers. Can't I just use gRPC bidirectional streaming?</div>
+  <p>Browsers cannot use gRPC bidirectional streaming. Their options:</p>
+  <div class="row">
+    <div class="sticky tl"><b>SSE</b>Server to client over plain HTTP, with built-in reconnect and resume.</div>
+    <div class="sticky blue tr"><b>WebSocket</b>Both directions on an upgraded connection.</div>
+    <div class="sticky green tl2"><b>Long polling</b>Works through any proxy.</div>
+    <div class="sticky tr"><b>WebTransport</b>Over HTTP/3.</div>
+  </div>
+  <p><a href="../../markdown/system-design/01-request-path/03-websockets-and-sse.md">WebSockets and SSE</a> covers their internals, costs, and the realtime delivery patterns built on them.</p>
+  <div class="hf-box" data-kind="sharpen" data-title="Pick the style">
+    <p>Match each ChatterBox feature to a style. Answers are on the Solutions page.</p>
+    <table>
+      <tr><th>Feature</th><th>Your pick</th></tr>
+      <tr><td>Partner API: read a public channel's messages, cacheable</td><td class="hand">______</td></tr>
+      <tr><td>Feed service → profile service, 2,000 req/s, strict schema</td><td class="hand">______</td></tr>
+      <tr><td>"typing…" pushed to a browser</td><td class="hand">______</td></tr>
+      <tr><td>Browser and server both send game moves</td><td class="hand">______</td></tr>
+      <tr><td>Uploader sends 200 chunks, gets one ack</td><td class="hand">______</td></tr>
+      <tr><td>A service tails another service's event log</td><td class="hand">______</td></tr>
+      <tr><td>Clients behind a proxy that breaks streaming</td><td class="hand">______</td></tr>
+    </table>
+  </div>
+</section>
+
+<!-- ═══════════════ STEP 9 BALANCING ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="TCP, TLS, Pool, Idle timers, Half-open, Drain, HTTP/1·2·3, RPC styles, Balancing" data-at="9"></div>
+  <div class="hf-ticket"><div class="src">TICKET #190</div><div class="msg">"Profile pod 1 is at 95% CPU. The 4 pods autoscaling just added are idle."<small>Reported by: SRE · Since the move to gRPC behind the L4 load balancer</small></div></div>
+  <h2>Load balancing long-lived connections</h2>
+  <svg class="fig" viewBox="0 0 960 280" role="img" aria-label="Left: an L4 load balancer pins one HTTP/2 connection, and so every call, to one backend while new backends stay idle. Right: an L7 proxy spreads each request across all backends.">
+    <g class="rough" stroke-width="2.2">
+      <rect x="20" y="110" width="90" height="60" rx="8" fill="#fff" stroke="#1d1d1f"/>
+      <rect x="170" y="110" width="90" height="60" rx="8" fill="#f3eedf" stroke="#1d1d1f"/>
+      <rect x="320" y="40" width="110" height="50" rx="8" fill="#fff2f0" stroke="#c62828"/>
+      <rect x="320" y="115" width="110" height="50" rx="8" fill="#fff" stroke="#a39e94"/>
+      <rect x="320" y="190" width="110" height="50" rx="8" fill="#fff" stroke="#a39e94"/>
+      <path d="M112 140 H 166" stroke="#1d1d1f" stroke-width="5"/>
+      <path d="M262 135 L 316 70" stroke="#c62828" stroke-width="5" marker-end="url(#hf-ar)"/>
+      <rect x="520" y="110" width="90" height="60" rx="8" fill="#fff" stroke="#1d1d1f"/>
+      <rect x="670" y="110" width="90" height="60" rx="8" fill="#dff0ff" stroke="#2350b8"/>
+      <rect x="820" y="40" width="110" height="50" rx="8" fill="#fff" stroke="#1d1d1f"/>
+      <rect x="820" y="115" width="110" height="50" rx="8" fill="#fff" stroke="#1d1d1f"/>
+      <rect x="820" y="190" width="110" height="50" rx="8" fill="#fff" stroke="#1d1d1f"/>
+      <path d="M612 140 H 666" stroke="#1d1d1f" stroke-width="5"/>
+      <path d="M762 132 L 816 68M762 140 H 816M762 148 L 816 212" stroke="#2350b8" stroke-width="2.4" marker-end="url(#hf-ab)"/>
+    </g>
+    <g font-size="20" text-anchor="middle"><text x="65" y="146">client</text><text x="215" y="146">L4 LB</text><text x="375" y="72" fill="#c62828">pod 1: 95%</text><text x="375" y="146" fill="#a39e94">pod 2: idle</text><text x="375" y="221" fill="#a39e94">pod 3: idle</text>
+      <text x="565" y="146">client</text><text x="715" y="146">L7 proxy</text><text x="875" y="72">pod 1</text><text x="875" y="146">pod 2</text><text x="875" y="221">pod 3</text></g>
+    <text x="40" y="272" font-size="21" fill="#c62828">L4 balances connections, not requests</text>
+    <text x="540" y="272" font-size="21" fill="#2350b8">L7 balances each request</text>
+  </svg>
+  <p>An L4 load balancer balances <b>connections, not requests</b>. A gRPC client opens one HTTP/2 connection and sends every call on it, so every call from that client reaches one backend. New backends added by autoscaling receive no traffic from existing clients.</p>
+  <ol>
+    <li>An <b>L7 proxy</b> that balances per request (Envoy, a service mesh sidecar, a gRPC-aware cloud LB).</li>
+    <li><b>Client-side load balancing:</b> the client resolves all backend addresses (DNS or xDS) and spreads calls with <code>round_robin</code> or a weighted policy.</li>
+    <li><b><code>MaxConnectionAge</code></b> on the server, so clients reconnect periodically and the L4 balancer redistributes them. This bounds the imbalance; it does not remove it.</li>
+  </ol>
+  <div class="hf-box" data-kind="watch">
+    <p>Retrying a failed request on a fresh connection is safe only if the request is idempotent. Go's transport retries automatically only when it knows the request was not sent, or the method is idempotent (or carries an <code>Idempotency-Key</code> header). A <code>POST</code> that failed after the write may have run on the server.</p>
+  </div>
+</section>
+
+<!-- ═══════════════ WHO AM I ═══════════════ -->
+<section class="page">
+  <div class="hf-box" data-kind="whoami">
+    <p>A cast of protocol characters each gives a clue about itself. Name them. Answers are on the Solutions page.</p>
+    <table>
+      <tr><th>Clue</th><th>Who am I?</th></tr>
+      <tr><td>"I hold your 4-tuple for 60 s after you close first."</td><td class="hand">______</td></tr>
+      <tr><td>"I pick <code>h2</code> or <code>http/1.1</code> during the TLS handshake."</td><td class="hand">______</td></tr>
+      <tr><td>"I tell the server which host you want, in clear text."</td><td class="hand">______</td></tr>
+      <tr><td>"I say: no new streams after ID N."</td><td class="hand">______</td></tr>
+      <tr><td>"I cancel one stream and leave the connection alone."</td><td class="hand">______</td></tr>
+      <tr><td>"I survive your walk from Wi-Fi to LTE."</td><td class="hand">______</td></tr>
+      <tr><td>"I reuse your socket but never check if the peer is alive."</td><td class="hand">______</td></tr>
+      <tr><td>"I'm a socket whose app never called <code>close()</code>."</td><td class="hand">______</td></tr>
+      <tr><td>"I balance connections, so gRPC piles onto one pod."</td><td class="hand">______</td></tr>
+    </table>
+  </div>
+
+  <h2>Under the hood: where each idea physically lives</h2>
+  <table>
+    <tr><th>Logical</th><th>Physical</th></tr>
+    <tr><td>TCP connection</td><td>A <code>struct sock</code> in each kernel, keyed by the 4-tuple, plus a file descriptor in each process</td></tr>
+    <tr><td>NAT mapping</td><td>An entry in a middlebox table: inside 4-tuple to outside port, with an idle timer</td></tr>
+    <tr><td>QUIC connection</td><td>User-space state in the client and server, keyed by connection ID; the 4-tuple may change</td></tr>
+    <tr><td>TLS session resumption</td><td>An encrypted session ticket the client stores and presents; the server holds only the ticket key</td></tr>
+    <tr><td>HTTP/2 stream</td><td>A stream ID carried in frame headers on one TCP connection</td></tr>
+    <tr><td>gRPC call</td><td>One HTTP/2 stream: <code>:path /shop.v1.Catalog/GetItem</code>, length-prefixed protobuf messages, <code>grpc-status</code> trailer</td></tr>
+    <tr><td>Connection pool</td><td>A map from <code>(scheme, host, port)</code> to idle connections inside the client's <code>Transport</code></td></tr>
+    <tr><td>Keepalive (TCP)</td><td>A kernel timer on the socket, set by <code>SO_KEEPALIVE</code> and <code>TCP_KEEPIDLE</code></td></tr>
+    <tr><td>Graceful drain</td><td>Readiness flag, <code>GOAWAY</code> frame or <code>Connection: close</code> header, and a deadline in the server process</td></tr>
+    <tr><td><code>TIME_WAIT</code></td><td>A small kernel record holding the 4-tuple for 60 s after close</td></tr>
+  </table>
+</section>
+
+<!-- ═══════════════ CHEAT CARDS ═══════════════ -->
+<section class="page">
+  <h2>The cheat cards</h2>
+  <div class="row">
+    <table style="flex:1 1 420px">
+      <tr><th>Situation</th><th>HTTP version</th><th>Why</th></tr>
+      <tr><td>Public web and mobile clients</td><td>HTTP/3 with HTTP/2 fallback at the edge</td><td>Mobile loss and IP changes; fallback for blocked UDP</td></tr>
+      <tr><td>Edge to origin</td><td>HTTP/2 or HTTP/1.1</td><td>Low loss; TCP is cheaper in CPU; simpler tooling</td></tr>
+      <tr><td>Service to service</td><td>HTTP/2 (gRPC) or HTTP/1.1 with a pool</td><td>Multiplexing; HTTP/3 rarely helps on a datacenter network</td></tr>
+      <tr><td>Debugging, legacy proxies</td><td>HTTP/1.1</td><td>Readable on the wire; universal support</td></tr>
+    </table>
+  </div>
+  <table>
+    <tr><th>Conversation</th><th>Style</th></tr>
+    <tr><td>Public, cacheable read</td><td>REST</td></tr>
+    <tr><td>Internal call, high rate, strict schema</td><td>gRPC unary</td></tr>
+    <tr><td>One request, many responses to a service</td><td>gRPC server streaming</td></tr>
+    <tr><td>One request, many responses to a browser</td><td>SSE</td></tr>
+    <tr><td>Many requests, one response</td><td>gRPC client streaming, or a chunked or multipart POST</td></tr>
+    <tr><td>Both directions between services</td><td>gRPC bidirectional</td></tr>
+    <tr><td>Both directions with a browser</td><td>WebSocket (WebTransport where supported)</td></tr>
+    <tr><td>Clients behind proxies that break streaming</td><td>Long polling as the fallback</td></tr>
+  </table>
+  <p class="hand big center ink">REST until a concrete need appears · gRPC inside where schema and density matter · streaming only when data arrives over time · realtime only when the server must speak first</p>
+  <table>
+    <tr><th>Setting</th><th>Where</th><th>Typical value</th><th>Rule</th></tr>
+    <tr><td>Dial timeout</td><td>Client</td><td>1–5 s</td><td>Bound the SYN</td></tr>
+    <tr><td>TLS handshake timeout</td><td>Client</td><td>5 s</td><td>Bound the second handshake</td></tr>
+    <tr><td>Response header timeout</td><td>Client</td><td>Per endpoint SLO</td><td>Bound a server that never answers</td></tr>
+    <tr><td>Client idle</td><td>Client pool</td><td>60 s</td><td>Shorter than server idle</td></tr>
+    <tr><td>Server idle</td><td>Server</td><td>120 s</td><td>Longer than client and LB idle</td></tr>
+    <tr><td><code>ReadHeaderTimeout</code></td><td>Server</td><td>5 s</td><td>Always set on public servers</td></tr>
+    <tr><td><code>WriteTimeout</code></td><td>Server</td><td>30 s; 0 for streaming</td><td>Covers the whole response</td></tr>
+    <tr><td>TCP keepalive</td><td>Both</td><td>15–30 s idle</td><td>Backstop for dead peers</td></tr>
+    <tr><td>gRPC keepalive <code>Time</code></td><td>Client and server</td><td>30 s in a datacenter, 10–20 s across NATs</td><td>Must match server <code>MinTime</code></td></tr>
+    <tr><td><code>MaxConnectionAge</code></td><td>gRPC server</td><td>Minutes</td><td>Rebalances long-lived clients</td></tr>
+    <tr><td>Drain sleep</td><td>Server</td><td>5–15 s</td><td>Longer than endpoint propagation</td></tr>
+    <tr><td>Shutdown deadline</td><td>Server</td><td>15–30 s</td><td>Sleep plus deadline fits the grace period</td></tr>
+  </table>
+</section>
+
+<!-- ═══════════════ CASEBOOK ═══════════════ -->
+<section class="page">
+  <h2>The pager casebook</h2>
+  <p>Each page is real. Read the symptom, say the cause out loud, then tap to check. This is the fastest way to make this chapter stick.</p>
+  <details class="pager"><summary>First request after idle fails with <code>EOF</code> or reset</summary><div><b>Cause:</b> server or backend idle timeout shorter than client or LB idle.<br><b>Catch it with:</b> retries on fresh connections; LB 502 rate with <code>backend_connection_closed</code>.</div></details>
+  <details class="pager"><summary>Every request pays a handshake</summary><div><b>Cause:</b> new client per request; body not drained; <code>MaxIdleConnsPerHost</code> too low.<br><b>Catch it with:</b> new connections per second vs requests per second; TLS handshakes per second.</div></details>
+  <details class="pager"><summary>Outbound connect fails with <code>EADDRNOTAVAIL</code></summary><div><b>Cause:</b> <code>TIME_WAIT</code> exhausted ephemeral ports to one backend.<br><b>Catch it with:</b> sockets in <code>TIME_WAIT</code>; connect error rate.</div></details>
+  <details class="pager"><summary>Sockets pile up in <code>CLOSE_WAIT</code></summary><div><b>Cause:</b> the application never closes connections the peer closed.<br><b>Catch it with:</b> <code>CLOSE_WAIT</code> count; open file descriptors.</div></details>
+  <details class="pager"><summary>Long-lived connections stop delivering</summary><div><b>Cause:</b> half-open after a NAT or LB idle drop.<br><b>Catch it with:</b> time since last message per connection; heartbeat failures.</div></details>
+  <details class="pager"><summary>Latency rises when one backend is slow</summary><div><b>Cause:</b> no per-host connection cap or deadline; requests pile up.<br><b>Catch it with:</b> in-flight requests per host; pool wait time.</div></details>
+  <details class="pager"><summary>A stream stops making progress</summary><div><b>Cause:</b> HTTP/2 flow-control window full; consumer not reading.<br><b>Catch it with:</b> time blocked in <code>Send</code>; stream duration.</div></details>
+  <details class="pager"><summary>One gRPC backend overloaded, new ones idle</summary><div><b>Cause:</b> L4 balancing of long-lived HTTP/2 connections.<br><b>Catch it with:</b> requests per backend skew; connections per backend.</div></details>
+  <details class="pager"><summary>gRPC connections closed with <code>too_many_pings</code></summary><div><b>Cause:</b> client keepalive more frequent than server <code>MinTime</code>.<br><b>Catch it with:</b> <code>GOAWAY</code> reasons in client logs.</div></details>
+  <details class="pager"><summary>Errors spike during every deploy</summary><div><b>Cause:</b> no drain sleep; no <code>GOAWAY</code>; grace period shorter than drain.<br><b>Catch it with:</b> 5xx and connection-refused rate per deploy.</div></details>
+  <details class="pager"><summary>TLS CPU spikes during reconnects</summary><div><b>Cause:</b> no session resumption; RSA certificates.<br><b>Catch it with:</b> handshakes per second; full vs resumed handshake ratio.</div></details>
+  <details class="pager"><summary>Many cancelled streams exhaust server CPU</summary><div><b>Cause:</b> HTTP/2 Rapid Reset attack (CVE-2023-44487).<br><b>Catch it with:</b> <code>RST_STREAM</code> rate per connection; patched server limits.</div></details>
+  <details class="pager"><summary>HTTP/3 slower than HTTP/2 for some users</summary><div><b>Cause:</b> UDP blocked or throttled; fallback delay.<br><b>Catch it with:</b> HTTP/3 vs HTTP/2 share by network; connection setup time.</div></details>
+</section>
+
+<!-- ═══════════════ LIMITS + NUMBERS ═══════════════ -->
+<section class="page">
+  <h2>What this chapter can't do for you</h2>
+  <ul>
+    <li>A successful <code>write()</code> does not mean the peer received or processed the bytes. Only an application-level response or ack says that.</li>
+    <li>TCP and TLS do not detect a peer that is alive but stuck. Only request deadlines and application heartbeats do.</li>
+    <li>Connection reuse does not survive an IP change on TCP. Only QUIC migration does, and only with connection-ID-aware routing.</li>
+    <li>HTTP/2 does not remove head-of-line blocking; it moves it to TCP.</li>
+    <li>gRPC deadlines bound the caller's wait. They do not stop work already running on the server unless the handler checks <code>ctx.Done()</code>.</li>
+    <li>None of these layers give exactly-once delivery. A retry after a timeout can run a request twice; idempotency keys handle that (<a href="../../markdown/system-design/06-consistency/04-idempotency-tokens.md">Idempotency Tokens</a>).</li>
+  </ul>
+  <h3>Fail open, or fail closed?</h3>
+  <div class="flips">
+    <details class="flip"><summary>Certificate validation fails</summary><div><b>Fail closed:</b> never skip verification to restore traffic.</div></details>
+    <details class="flip"><summary>HTTP/3 or UDP unavailable</summary><div><b>Fail open</b> to HTTP/2 over TCP.</div></details>
+    <details class="flip"><summary>0-RTT early data on a non-idempotent request</summary><div><b>Fail closed:</b> reject early data and complete the full handshake.</div></details>
+    <details class="flip"><summary>Pool at <code>MaxConnsPerHost</code></summary><div>Queue up to the request deadline, then fail fast with an error the caller can retry elsewhere.</div></details>
+    <details class="flip"><summary>Drain deadline expires with requests in flight</summary><div>Close them; clients retry idempotent requests on another instance.</div></details>
+    <details class="flip"><summary>Heartbeat missed</summary><div>Treat the connection as dead and reconnect; do not keep writing into it.</div></details>
+  </div>
+  <h2 style="margin-top:30px">Numbers worth tattooing on your arm</h2>
+  <div class="row">
+    <pre style="flex:1 1 430px">Setup cost, 200 ms RTT
+  TCP + TLS 1.2 + request     4 RTT ≈ 800 ms
+  TCP + TLS 1.3 + request     3 RTT ≈ 600 ms
+  QUIC + request              2 RTT ≈ 400 ms
+                              (1 RTT on 0-RTT resumption)
+  reused connection           1 RTT ≈ 200 ms
+
+Handshake CPU
+  TLS 1.3, X25519 + ECDSA     ≈ 0.5 ms
+  RSA-2048 signing            ≈ 6× that
+  5,000 reconnects/s × 0.5 ms = 2.5 cores
+
+TIME_WAIT ceiling to one backend
+  28,000 ports / 60 s ≈ 470 new connections/s
+
+Pool sizing (Little's law)
+  connections ≈ requests/s × request latency
+  2,000 req/s × 25 ms = 50 per host (HTTP/1.1)
+  HTTP/2: 50 concurrent streams fit on 1 connection</pre>
+    <table style="flex:1 1 360px">
+      <tr><th>Number</th><th>Value</th></tr>
+      <tr><td>Linux TCP keepalive defaults</td><td>7200 s idle, 75 s interval, 9 probes</td></tr>
+      <tr><td>Linux <code>TIME_WAIT</code></td><td>60 s</td></tr>
+      <tr><td>Linux ephemeral port range</td><td>32768–60999</td></tr>
+      <tr><td>Linux unacked-data retransmit give-up</td><td>~15 min (<code>tcp_retries2 = 15</code>)</td></tr>
+      <tr><td>Browser HTTP/1.1 connections per origin</td><td>6</td></tr>
+      <tr><td>HTTP/2 max concurrent streams</td><td>100 typical; Go server 250</td></tr>
+      <tr><td>Go <code>DefaultTransport</code></td><td>2 idle per host, 90 s idle timeout, no client timeout</td></tr>
+      <tr><td>AWS ALB idle timeout</td><td>60 s default (1–4000 s)</td></tr>
+      <tr><td>AWS NLB TCP idle timeout</td><td>350 s default</td></tr>
+      <tr><td>gRPC server keepalive <code>MinTime</code> default</td><td>5 min</td></tr>
+      <tr><td>Kubernetes <code>terminationGracePeriodSeconds</code></td><td>30 s</td></tr>
+    </table>
+  </div>
+</section>
+
+<!-- ═══════════════ INTERVIEW ═══════════════ -->
+<section class="page">
+  <h2>In the interview room</h2>
+  <div class="hf-say" data-who="interviewer" data-name="INTERVIEWER">Our mobile app talks to a dozen microservices. Walk me through the connections.</div>
+  <div class="hf-say right" data-who="you" data-name="YOU, OUT LOUD">
+    1. <b>Cost:</b> "A new HTTPS connection costs 2 to 3 round trips, so clients reuse connections from a shared pool."<br>
+    2. <b>Version:</b> "HTTP/3 at the edge for mobile users, HTTP/2 to the origin."<br>
+    3. <b>Style:</b> "REST for the public API, gRPC between services, SSE for server push to the browser."<br>
+    4. <b>Liveness:</b> "Long-lived connections get a heartbeat shorter than the shortest NAT or LB idle timer; client idle is shorter than server idle."<br>
+    5. <b>Deploys:</b> "Fail readiness, wait for endpoint removal, send <code>GOAWAY</code>, finish in-flight requests within the grace period."
+  </div>
+  <p><b>Bring this in when:</b> the design has mobile clients or a high RTT (handshake cost, HTTP/3); a service calls another at high rate (pools, gRPC, load balancing); connections stay open (heartbeats, idle timers, half-open detection); the interviewer asks about deploys or zero-downtime releases (draining); or asks "REST or gRPC?" or "WebSocket or SSE?".</p>
+  <table>
+    <tr><th>Prompt</th><th>What this chapter supplies</th></tr>
+    <tr><td>API gateway or load balancer</td><td>Per-request vs per-connection balancing, idle timer order, draining</td></tr>
+    <tr><td>Mobile app backend</td><td>Handshake RTT math, HTTP/3, connection migration</td></tr>
+    <tr><td>Microservice platform</td><td>gRPC, deadlines, client-side load balancing, keepalive settings</td></tr>
+    <tr><td>Realtime messaging</td><td>Heartbeats and half-open detection under the WebSocket layer</td></tr>
+    <tr><td>Video or file upload</td><td>HTTP/2 flow control, client streaming, large request timeouts</td></tr>
+  </table>
+  <h3>Mistakes that cost points</h3>
+  <ul style="list-style:none;padding-left:0">
+    <li>❌ Saying "keepalive" without saying which one.</li>
+    <li>❌ Choosing gRPC for a public browser API without naming the proxy it needs.</li>
+    <li>❌ Putting gRPC behind an L4 load balancer and assuming calls spread across backends.</li>
+    <li>❌ Describing a deploy as "restart the pods" with no drain.</li>
+  </ul>
+</section>
+
+<!-- ═══════════════ BULLETS + QUICK REF ═══════════════ -->
+<section class="page">
+  <div class="hf-box" data-kind="bullets">
+    <ul>
+      <li>A connection is matching state in two kernels. No router holds it.</li>
+      <li>handshakes: TCP 1 RTT · TLS 1.3 1 RTT (1.2: 2) · QUIC 1 RTT total · resumed 0–1.</li>
+      <li>HOL blocking: 1.1 per connection · 2 per TCP connection · 3 per stream.</li>
+      <li>keepalive: TCP = probe for a dead peer · HTTP = reuse the socket · app = heartbeat.</li>
+      <li>timer order: client idle &lt; server idle &lt; LB idle; heartbeat &lt; min(NAT, LB idle).</li>
+      <li><code>TIME_WAIT</code>: the closer holds the 4-tuple 60 s; port exhaustion on the connecting side.</li>
+      <li>half-open: the write succeeds, nothing arrives; only a heartbeat or a deadline detects it.</li>
+      <li>drain: fail readiness → wait → <code>GOAWAY</code> / <code>Connection: close</code> → finish → exit.</li>
+      <li>gRPC on an L4 LB: one connection → one backend; use an L7 LB or client-side LB.</li>
+    </ul>
+  </div>
+<pre class="hf-code">
+// one per process //✎ the whole chapter in 8 lines
+var client = &amp;http.Client{
+	Timeout: 30 * time.Second,
+	Transport: &amp;http.Transport{
+		MaxIdleConnsPerHost: 50, MaxConnsPerHost: 100,
+		IdleConnTimeout: 60 * time.Second, ResponseHeaderTimeout: 10 * time.Second,
+	},
+}
+// always: io.Copy(io.Discard, resp.Body); resp.Body.Close()
+</pre>
+  <h3>Terms, one line each</h3>
+  <div class="flips">
+    <details class="flip"><summary>4-tuple</summary><div>Source IP, source port, destination IP, destination port; identifies a TCP connection.</div></details>
+    <details class="flip"><summary>ALPN</summary><div>The TLS extension that picks HTTP/1.1, HTTP/2, or another protocol.</div></details>
+    <details class="flip"><summary>Half-open connection</summary><div>One side or a middlebox has dropped the connection and the other side does not know.</div></details>
+    <details class="flip"><summary>GOAWAY</summary><div>The HTTP/2 frame that stops new streams and names the last one the server will finish.</div></details>
+    <details class="flip"><summary>Head-of-line blocking</summary><div>An unrelated item waits behind a slow or lost one.</div></details>
+    <details class="flip"><summary>Connection migration</summary><div>A QUIC connection continuing after the client's IP or port changes.</div></details>
+  </div>
+</section>
+
+<!-- ═══════════════ SOLUTIONS ═══════════════ -->
+<section class="page">
+  <h2>Solutions</h2>
+  <div class="hf-box" data-kind="solution" data-title="Welcome to ChatterBox">
+    <p>Setup on fresh connections: 10 calls × 2 RTT of handshakes (TCP + TLS 1.3) × 200 ms = <span class="answer">4 s</span> of pure setup; with the request round trip each call costs 3 RTT, <span class="answer">6 s</span> in total. With one reused connection the setup is <span class="answer">paid once</span>. Server: 5,000 × 0.5 ms = <span class="answer">2.5 cores</span>.</p>
+  </div>
+  <div class="hf-box" data-kind="solution" data-title="TIME_WAIT ceiling">
+    <p><span class="answer">≈ 28,000 ports · 60 s · ≈ 470 new connections/s.</span> At 1,000 req/s with a new connection each, the gateway runs out of source ports within a minute and connects fail with <code>EADDRNOTAVAIL</code>. Fix: reuse connections from a pool.</p>
+  </div>
+  <div class="hf-box" data-kind="solution" data-title="Spot the bug">
+    <p><span class="answer">1.</span> <code>&amp;http.Client{}</code> per call: a new pool every time, so every request pays the handshake. <span class="answer">2.</span> No timeout: a server that never answers holds the goroutine forever. <span class="answer">3.</span> The body is closed without being read to EOF, so Go discards the connection instead of pooling it. Fix: a shared client with a <code>Timeout</code>, and <code>io.Copy(io.Discard, resp.Body)</code> before <code>Close</code>.</p>
+  </div>
+  <div class="hf-box" data-kind="solution" data-title="Who does what?">
+    <table>
+      <tr><td><code>Dialer.Timeout</code></td><td class="answer">A black-holed SYN holds the caller indefinitely</td></tr>
+      <tr><td><code>Dialer.KeepAlive</code></td><td class="answer">Dead peers on idle pooled connections are never detected</td></tr>
+      <tr><td><code>TLSHandshakeTimeout</code></td><td class="answer">A stuck TLS terminator stalls the caller</td></tr>
+      <tr><td><code>ResponseHeaderTimeout</code></td><td class="answer">A server that accepts the request but never answers</td></tr>
+      <tr><td><code>IdleConnTimeout</code></td><td class="answer">Reusing connections the server already closed</td></tr>
+      <tr><td><code>MaxIdleConnsPerHost</code></td><td class="answer">Re-handshaking because the pool keeps too few idle connections</td></tr>
+      <tr><td><code>MaxConnsPerHost</code></td><td class="answer">A burst opening unbounded sockets; excess requests queue</td></tr>
+      <tr><td><code>Client.Timeout</code></td><td class="answer">Total deadline, including reading the body</td></tr>
+    </table>
+  </div>
+  <div class="hf-box" data-kind="solution" data-title="Pool size">
+    <p>2,000 × 0.025 s = <span class="answer">50 connections per host</span> over HTTP/1.1. Over HTTP/2, <span class="answer">1 connection</span> carries the 50 concurrent streams.</p>
+  </div>
+  <div class="hf-box" data-kind="solution" data-title="Audit the config">
+    <p><span class="answer">1.</span> Client idle 90 s &gt; server idle 60 s: the server closes first, so the first request after idle fails. Set the client to 60 s and the server to 120 s. <span class="answer">2.</span> Server idle 60 s equals the ALB's 60 s: the backend must be longer than the LB's backend idle, or the ALB reuses closed connections and returns 502s; 120 s fixes both. <span class="answer">3.</span> A 5 min heartbeat is longer than mobile NAT idle (30–300 s) and the 60 s ALB: ping every 15–30 s.</p>
+  </div>
+</section>
+
+<section class="page">
+  <div class="hf-box" data-kind="solution" data-title="Code Magnets">
+    <ol><li>Fail /readyz</li><li>Wait until the LB and service discovery removed the instance</li><li>Send GOAWAY / Connection: close</li><li>Wait for in-flight requests, bounded by a deadline</li><li>Close what remains, then exit</li></ol>
+  </div>
+  <div class="hf-box" data-kind="solution" data-title="Pick the style">
+    <table>
+      <tr><td>Partner API, cacheable</td><td class="answer">REST</td></tr>
+      <tr><td>Feed → profile, 2,000 req/s, strict schema</td><td class="answer">gRPC unary</td></tr>
+      <tr><td>"typing…" to a browser</td><td class="answer">SSE</td></tr>
+      <tr><td>Browser and server both send moves</td><td class="answer">WebSocket (WebTransport where supported)</td></tr>
+      <tr><td>200 chunks, one ack</td><td class="answer">gRPC client streaming, or a chunked or multipart POST</td></tr>
+      <tr><td>A service tails another's events</td><td class="answer">gRPC server streaming</td></tr>
+      <tr><td>Behind a proxy that breaks streaming</td><td class="answer">Long polling</td></tr>
+    </table>
+  </div>
+  <div class="hf-box" data-kind="solution" data-title="Who am I?">
+    <table>
+      <tr><td>Holds the 4-tuple 60 s</td><td class="answer"><code>TIME_WAIT</code></td></tr>
+      <tr><td>Picks h2 or http/1.1</td><td class="answer">ALPN</td></tr>
+      <tr><td>Names the host in clear text</td><td class="answer">SNI (ECH hides it)</td></tr>
+      <tr><td>No new streams after ID N</td><td class="answer"><code>GOAWAY</code></td></tr>
+      <tr><td>Cancels one stream</td><td class="answer"><code>RST_STREAM</code></td></tr>
+      <tr><td>Survives Wi-Fi to LTE</td><td class="answer">A QUIC connection ID (connection migration)</td></tr>
+      <tr><td>Reuses the socket, checks nothing</td><td class="answer">HTTP keepalive</td></tr>
+      <tr><td>App never called close()</td><td class="answer"><code>CLOSE_WAIT</code></td></tr>
+      <tr><td>Balances connections, not requests</td><td class="answer">An L4 load balancer</td></tr>
+    </table>
+  </div>
+  <h3>Where to go next</h3>
+  <ul>
+    <li><a href="../../markdown/system-design/01-request-path/01-connections-http-and-rpc.md">Connections, HTTP Versions, and RPC Styles</a>: the reference note this chapter retells.</li>
+    <li><a href="../../markdown/system-design/01-request-path/02-single-threaded-servers.md">Single-Threaded Servers</a>: how one server process holds many of these connections with an event loop.</li>
+    <li><a href="../../markdown/system-design/01-request-path/03-websockets-and-sse.md">WebSockets and SSE</a>: long-lived browser connections, their memory cost, and realtime delivery on top of them.</li>
+    <li><a href="../../markdown/system-design/02-identity-and-access/01-public-key-cryptography.md">Public-Key Cryptography and Auth</a>: certificates and the TLS trust model.</li>
+    <li><a href="../../markdown/system-design/06-consistency/04-idempotency-tokens.md">Idempotency Tokens</a>: making retries after timeouts safe.</li>
+    <li><a href="../../markdown/system-design/07-read-path/01-caching-and-read-scaling.md">Caching and Read Scaling</a>: HTTP caching and CDNs in front of REST.</li>
+  </ul>
+</section>

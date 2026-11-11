@@ -12,7 +12,7 @@
     .foot  { fill:#344054; font-size:15px; }
   </style>
   <rect width="1200" height="500" rx="14" fill="#ffffff"/>
-  <text x="32" y="40" class="title">One celebrity account on one shard, and the same load split into sixteen buckets</text>
+  <text x="32" y="40" class="title">Appendable events for account 42, before and after explicit bucket placement</text>
 
   <rect x="32" y="64" width="1136" height="176" rx="12" fill="#ffffff" stroke="#d0d5dd"/>
   <text x="600" y="96" text-anchor="middle" class="ptl">one key, one shard: this account takes 18,000 writes a second</text>
@@ -43,7 +43,7 @@
   <text x="600" y="218" text-anchor="middle" class="bad">a higher shard count does not help: one key hashes to one shard at any count</text>
 
   <rect x="32" y="260" width="1136" height="150" rx="12" fill="#ffffff" stroke="#d0d5dd"/>
-  <text x="600" y="292" text-anchor="middle" class="ptl">sixteen shard keys for that account, chosen at random on each write</text>
+  <text x="600" y="292" text-anchor="middle" class="ptl">sixteen buckets, explicitly assigned to distinct shards; distribute events uniformly</text>
   <g>
     <rect x="48"   y="312" width="62" height="44" rx="6" fill="#eff6ff" stroke="#bfdbfe"/>
     <rect x="116"  y="312" width="62" height="44" rx="6" fill="#eff6ff" stroke="#bfdbfe"/>
@@ -62,24 +62,24 @@
     <rect x="1000" y="312" width="62" height="44" rx="6" fill="#eff6ff" stroke="#bfdbfe"/>
     <rect x="1068" y="312" width="62" height="44" rx="6" fill="#eff6ff" stroke="#bfdbfe"/>
   </g>
-  <text x="79"   y="340" text-anchor="middle" class="bkt">9#00</text>
-  <text x="147"  y="340" text-anchor="middle" class="bkt">9#01</text>
-  <text x="215"  y="340" text-anchor="middle" class="bkt">9#02</text>
-  <text x="283"  y="340" text-anchor="middle" class="bkt">9#03</text>
-  <text x="351"  y="340" text-anchor="middle" class="bkt">9#04</text>
-  <text x="419"  y="340" text-anchor="middle" class="bkt">9#05</text>
-  <text x="487"  y="340" text-anchor="middle" class="bkt">9#06</text>
-  <text x="555"  y="340" text-anchor="middle" class="bkt">9#07</text>
-  <text x="623"  y="340" text-anchor="middle" class="bkt">9#08</text>
-  <text x="691"  y="340" text-anchor="middle" class="bkt">9#09</text>
-  <text x="759"  y="340" text-anchor="middle" class="bkt">9#10</text>
-  <text x="827"  y="340" text-anchor="middle" class="bkt">9#11</text>
-  <text x="895"  y="340" text-anchor="middle" class="bkt">9#12</text>
-  <text x="963"  y="340" text-anchor="middle" class="bkt">9#13</text>
-  <text x="1031" y="340" text-anchor="middle" class="bkt">9#14</text>
-  <text x="1099" y="340" text-anchor="middle" class="bkt">9#15</text>
-  <text x="600" y="388" text-anchor="middle" class="good">1,125 writes a second each, over sixteen different shards</text>
+  <text x="79"   y="340" text-anchor="middle" class="bkt">42#00</text>
+  <text x="147"  y="340" text-anchor="middle" class="bkt">42#01</text>
+  <text x="215"  y="340" text-anchor="middle" class="bkt">42#02</text>
+  <text x="283"  y="340" text-anchor="middle" class="bkt">42#03</text>
+  <text x="351"  y="340" text-anchor="middle" class="bkt">42#04</text>
+  <text x="419"  y="340" text-anchor="middle" class="bkt">42#05</text>
+  <text x="487"  y="340" text-anchor="middle" class="bkt">42#06</text>
+  <text x="555"  y="340" text-anchor="middle" class="bkt">42#07</text>
+  <text x="623"  y="340" text-anchor="middle" class="bkt">42#08</text>
+  <text x="691"  y="340" text-anchor="middle" class="bkt">42#09</text>
+  <text x="759"  y="340" text-anchor="middle" class="bkt">42#10</text>
+  <text x="827"  y="340" text-anchor="middle" class="bkt">42#11</text>
+  <text x="895"  y="340" text-anchor="middle" class="bkt">42#12</text>
+  <text x="963"  y="340" text-anchor="middle" class="bkt">42#13</text>
+  <text x="1031" y="340" text-anchor="middle" class="bkt">42#14</text>
+  <text x="1099" y="340" text-anchor="middle" class="bkt">42#15</text>
+  <text x="600" y="388" text-anchor="middle" class="good">Expected 1,125 writes/s per bucket; ordinary hashing can collide</text>
 
   <rect x="32" y="430" width="1136" height="56" rx="10" fill="#f9fafb" stroke="#e4e7ec"/>
-  <text x="600" y="464" text-anchor="middle" class="foot">Reads for that account now query sixteen shards and merge them. Only the accounts on the split list pay that.</text>
+  <text x="600" y="464" text-anchor="middle" class="foot">Reads merge the buckets. Keep retry routing stable; one mutable balance needs a separate coordination rule.</text>
 </svg>

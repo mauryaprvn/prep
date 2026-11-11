@@ -1,0 +1,23 @@
+
+<g class="rough">
+<rect class="bar" x="840" y="520" width="110" height="70" rx="8" style=""/>
+<rect class="pop" x="980" y="520" width="110" height="70" rx="8" style="fill:#fff"/>
+<rect class="bar" x="1120" y="520" width="110" height="70" rx="8" style=""/>
+<rect class="wall" x="1260" y="520" width="110" height="70" rx="8" style=""/>
+<rect class="gone" x="1400" y="520" width="110" height="70" rx="8" style=""/>
+</g>
+<text class="mono" x="895.0" y="562.0" text-anchor="middle">10</text>
+<text class="mono" x="1035.0" y="562.0" text-anchor="middle">12</text>
+<text class="mono" x="1175.0" y="562.0" text-anchor="middle">2</text>
+<text class="mono" x="1315.0" y="562.0" text-anchor="middle">17</text>
+<text class="mono" x="1455.0" y="562.0" text-anchor="middle"></text>
+<text class="lbl" x="895" y="620" text-anchor="middle">0</text>
+<text class="lbl" x="1035" y="620" text-anchor="middle">1</text>
+<text class="lbl" x="1175" y="620" text-anchor="middle">2</text>
+<text class="lbl" x="1315" y="620" text-anchor="middle">3</text>
+<text class="lbl" x="1455" y="620" text-anchor="middle">4</text>
+<text class="lbl" x="800" y="562" text-anchor="end">dp</text>
+<g class="rough"><rect class="frame" x="966" y="506" width="278" height="98" rx="12" style="fill:none;stroke:var(--sage);stroke-width:2.4"/></g>
+<text class="tag s" x="1105" y="496" text-anchor="middle" style="font-size:22px">last k indices</text>
+<g class="rough"><path class="arr s" d="M1035 600 C 1080 680, 1260 680, 1312 596" marker-end="url(#ah)"/></g>
+<text class="tag s" x="1180" y="700" text-anchor="middle" style="font-size:24px">best dp[j]</text>

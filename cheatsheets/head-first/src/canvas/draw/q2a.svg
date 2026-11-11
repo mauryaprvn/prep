@@ -1,0 +1,24 @@
+
+<g class="rough"><path class="arr" style="stroke:var(--soft)" d="M900 560 L 1040 400 L 1180 480 L 1320 320 L 1460 240"/>
+<path class="arr t dash" d="M860 480 H 1500"/></g>
+<g class="rough"><circle class="bar" cx="900" cy="560" r="22"/></g>
+<text class="val" x="900" y="569" text-anchor="middle" style="font-size:24px">0</text>
+<text class="lbl" x="900" y="620" text-anchor="middle">0</text>
+<g class="rough"><circle class="bar" cx="1040" cy="400" r="22"/></g>
+<text class="val" x="1040" y="409" text-anchor="middle" style="font-size:24px">2</text>
+<text class="lbl" x="1040" y="620" text-anchor="middle">1</text>
+<g class="rough"><circle class="pop" cx="1180" cy="480" r="22"/></g>
+<text class="val" x="1180" y="489" text-anchor="middle" style="font-size:24px">1</text>
+<text class="lbl" x="1180" y="620" text-anchor="middle">2</text>
+<g class="rough"><circle class="bar" cx="1320" cy="320" r="22"/></g>
+<text class="val" x="1320" y="329" text-anchor="middle" style="font-size:24px">3</text>
+<text class="lbl" x="1320" y="620" text-anchor="middle">3</text>
+<g class="rough"><circle class="wall" cx="1460" cy="240" r="22"/></g>
+<text class="val" x="1460" y="249" text-anchor="middle" style="font-size:24px">4</text>
+<text class="lbl" x="1460" y="620" text-anchor="middle">4</text>
+<text class="mono" x="1500" y="470" text-anchor="end">P[j] &lt;= P[i] - K</text>
+<text class="tag s" x="1180" y="530" text-anchor="middle" style="font-size:24px">front</text>
+<text class="tag" x="1460" y="200" text-anchor="middle">i</text>
+<g class="rough"><path class="arr s" d="M1182 660 q0 14 14 14 H 1306 q14 0 14 12 q0 -12 14 -12 H 1444 q14 0 14 -14"/></g>
+<text class="tag s" x="1320" y="720" text-anchor="middle" style="font-size:24px">len 2</text>
+<text class="lbl" x="860" y="200" text-anchor="start">P</text>

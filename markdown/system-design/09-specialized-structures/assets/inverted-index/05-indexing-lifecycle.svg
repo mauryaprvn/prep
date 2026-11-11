@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="540" viewBox="0 0 1120 540" role="img" aria-labelledby="title desc">
+  <title id="title">The indexing lifecycle</title>
+  <desc id="desc">An index request is buffered and appended to the translog, which makes it durable. A periodic refresh publishes an in-memory segment that makes it searchable. A later flush commits segments to disk. Background merges compact segments. Durable comes before searchable.</desc>
+  <defs>
+    <style>
+      .bg { fill: #f8fafc; }
+      .box { fill: #ffffff; stroke: #cbd5e1; stroke-width: 2; rx: 14; }
+      .wal { fill: #ecfdf5; stroke: #059669; stroke-width: 2; rx: 12; }
+      .seg { fill: #e0f2fe; stroke: #0284c7; stroke-width: 2; rx: 12; }
+      .bDur { fill: #059669; rx: 13; }
+      .bSrch { fill: #0284c7; rx: 13; }
+      .bDisk { fill: #ea580c; rx: 13; }
+      .badge { font: 700 14px system-ui, -apple-system, Segoe UI, sans-serif; fill: #ffffff; }
+      .label { font: 700 24px system-ui, -apple-system, Segoe UI, sans-serif; fill: #0f172a; }
+      .text { font: 600 17px system-ui, -apple-system, Segoe UI, sans-serif; fill: #1e293b; }
+      .small { font: 500 13.5px system-ui, -apple-system, Segoe UI, sans-serif; fill: #475569; }
+      .arrow { stroke: #475569; stroke-width: 3; fill: none; marker-end: url(#ah); }
+    </style>
+    <marker id="ah" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 Z" fill="#475569"/></marker>
+  </defs>
+
+  <rect class="bg" width="1120" height="540"/>
+  <text class="label" x="48" y="50">The indexing lifecycle: buffer, translog, refresh, commit</text>
+
+  <!-- stages -->
+  <g text-anchor="middle">
+    <rect class="box" x="40"  y="150" width="180" height="92"/><text class="text" x="130" y="190">index request</text><text class="small" x="130" y="214">analyze &#8594; postings</text>
+
+    <rect class="box" x="278" y="150" width="180" height="92"/><text class="text" x="368" y="190">in-memory buffer</text><text class="small" x="368" y="214">+ append to translog</text>
+
+    <rect class="seg" x="516" y="150" width="180" height="92"/><text class="text" x="606" y="184">refresh ~1s</text><text class="small" x="606" y="208">new in-mem segment</text><text class="small" x="606" y="228">(OS page cache)</text>
+
+    <rect class="box" x="754" y="150" width="180" height="92"/><text class="text" x="844" y="184">flush / commit</text><text class="small" x="844" y="208">fsync segments,</text><text class="small" x="844" y="228">truncate translog</text>
+
+    <rect class="box" x="952" y="150" width="140" height="92"/><text class="text" x="1022" y="190">merge</text><text class="small" x="1022" y="214">compaction</text>
+  </g>
+
+  <path class="arrow" d="M220 196 L276 196"/>
+  <path class="arrow" d="M458 196 L514 196"/>
+  <path class="arrow" d="M696 196 L752 196"/>
+  <path class="arrow" d="M934 196 L950 196"/>
+
+  <!-- translog -->
+  <g text-anchor="middle">
+    <rect class="wal" x="278" y="300" width="180" height="64"/><text class="text" x="368" y="330">translog (WAL)</text><text class="small" x="368" y="352">fsynced before ack</text>
+  </g>
+  <path class="arrow" d="M368 242 L368 298"/>
+
+  <!-- badges -->
+  <g text-anchor="middle">
+    <rect class="bDur"  x="298" y="108" width="140" height="30"/><text class="badge" x="368" y="128">DURABLE</text>
+    <rect class="bSrch" x="536" y="108" width="140" height="30"/><text class="badge" x="606" y="128">SEARCHABLE</text>
+    <rect class="bDisk" x="774" y="108" width="140" height="30"/><text class="badge" x="844" y="128">ON DISK</text>
+  </g>
+
+  <text class="small" x="48" y="420">The translog makes a write recoverable (replayed on crash) <tspan font-weight="700">before</tspan> a refresh makes it searchable; commit fsyncs segments later.</text>
+  <text class="small" x="48" y="446">Knobs: <tspan font-weight="700">refresh_interval</tspan> trades freshness for indexing throughput; <tspan font-weight="700">translog.durability=async</tspan> trades safety for write latency.</text>
+  <text class="small" x="48" y="472">A document is searchable one refresh interval after indexing, not at the commit.</text>
+</svg>

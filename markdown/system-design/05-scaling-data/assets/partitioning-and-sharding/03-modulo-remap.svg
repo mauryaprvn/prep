@@ -15,7 +15,7 @@
     .note  { fill:#344054; font-size:15px; }
   </style>
   <rect width="1200" height="500" rx="14" fill="#ffffff"/>
-  <text x="32" y="40" class="title">Adding a fifth shard rewrites where almost every key lives</text>
+  <text x="32" y="40" class="title">Key assignments under hash modulo 4 and modulo 5</text>
 
   <text x="60"  y="86" class="hd">KEY</text>
   <text x="250" y="86" class="hd">hash(key)</text>

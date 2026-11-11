@@ -1,62 +1,159 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 310" width="720" height="310" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif">
-  <rect width="720" height="310" fill="#fafcfe" rx="10"/>
-  <text x="360" y="28" font-size="14" fill="#1f2937" text-anchor="middle" font-weight="700">Mergeable: OR per-shard filters to get the filter of the union</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 564" width="1200" height="564"
+     font-family="ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
+  <defs><style>
+    .title { fill:#101828; font-size:20px; font-weight:700; }
+    .sec   { fill:#101828; font-size:16px; font-weight:700; }
+    .labd  { fill:#101828; font-size:15px; font-weight:700; }
+    .lab   { fill:#475467; font-size:14px; }
+    .mono  { font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size:13px; fill:#1d4ed8; }
+    .op    { fill:#475467; font-size:22px; font-weight:700; font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .bit   { font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size:17px; font-weight:700; fill:#98a2b3; }
+    .b1    { font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size:17px; font-weight:700; fill:#1d4ed8; }
+    .bbad  { font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size:17px; font-weight:700; fill:#c2410c; }
+    .idx   { font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size:13px; fill:#98a2b3; }
+    .good  { fill:#15803d; font-size:15px; font-weight:700; }
+    .bad   { fill:#9a3412; font-size:15px; font-weight:700; }
+  </style></defs>
+  <rect width="1200" height="564" rx="14" fill="#ffffff"/>
+  <text x="32" y="40" class="title">OR gives the filter of the union. AND does not give the filter of the intersection.</text>
 
-  <!-- Shard 1: bits {1,4,9} -->
-  <text x="60" y="78" font-size="12" fill="#475569" font-weight="700">Shard 1</text>
-  <g font-size="13" text-anchor="middle">
-    <rect x="200" y="58" width="40" height="36" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/><text x="220" y="82" fill="#94a3b8">0</text>
-    <rect x="240" y="58" width="40" height="36" fill="#dbeafe" stroke="#3b82f6" stroke-width="1.8"/><text x="260" y="82" fill="#1e3a8a" font-weight="700">1</text>
-    <rect x="280" y="58" width="40" height="36" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/><text x="300" y="82" fill="#94a3b8">0</text>
-    <rect x="320" y="58" width="40" height="36" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/><text x="340" y="82" fill="#94a3b8">0</text>
-    <rect x="360" y="58" width="40" height="36" fill="#dbeafe" stroke="#3b82f6" stroke-width="1.8"/><text x="380" y="82" fill="#1e3a8a" font-weight="700">1</text>
-    <rect x="400" y="58" width="40" height="36" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/><text x="420" y="82" fill="#94a3b8">0</text>
-    <rect x="440" y="58" width="40" height="36" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/><text x="460" y="82" fill="#94a3b8">0</text>
-    <rect x="480" y="58" width="40" height="36" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/><text x="500" y="82" fill="#94a3b8">0</text>
-    <rect x="520" y="58" width="40" height="36" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/><text x="540" y="82" fill="#94a3b8">0</text>
-    <rect x="560" y="58" width="40" height="36" fill="#dbeafe" stroke="#3b82f6" stroke-width="1.8"/><text x="580" y="82" fill="#1e3a8a" font-weight="700">1</text>
-    <rect x="600" y="58" width="40" height="36" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/><text x="620" y="82" fill="#94a3b8">0</text>
-    <rect x="640" y="58" width="40" height="36" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/><text x="660" y="82" fill="#94a3b8">0</text>
-  </g>
+  <text x="32" y="92" class="labd">Shard 1</text>
+  <text x="32" y="112" class="mono">a.com, b.com</text>
+    <rect x="282" y="76" width="44" height="40" fill="#eff6ff"/>
+    <rect x="502" y="76" width="44" height="40" fill="#eff6ff"/>
+    <rect x="722" y="76" width="44" height="40" fill="#eff6ff"/>
+    <rect x="810" y="76" width="44" height="40" fill="#eff6ff"/>
+    <rect x="854" y="76" width="44" height="40" fill="#eff6ff"/>
+    <rect x="238" y="76" width="704" height="40" rx="8" fill="none" stroke="#d0d5dd" stroke-width="1.5"/>
+    <g text-anchor="middle">
+      <text x="260" y="103" class="bit">0</text>
+      <text x="304" y="103" class="b1">1</text>
+      <text x="348" y="103" class="bit">0</text>
+      <text x="392" y="103" class="bit">0</text>
+      <text x="436" y="103" class="bit">0</text>
+      <text x="480" y="103" class="bit">0</text>
+      <text x="524" y="103" class="b1">1</text>
+      <text x="568" y="103" class="bit">0</text>
+      <text x="612" y="103" class="bit">0</text>
+      <text x="656" y="103" class="bit">0</text>
+      <text x="700" y="103" class="bit">0</text>
+      <text x="744" y="103" class="b1">1</text>
+      <text x="788" y="103" class="bit">0</text>
+      <text x="832" y="103" class="b1">1</text>
+      <text x="876" y="103" class="b1">1</text>
+      <text x="920" y="103" class="bit">0</text>
+    </g>
 
-  <text x="430" y="118" font-size="20" fill="#64748b" text-anchor="middle" font-weight="700">OR</text>
+  <text x="212" y="148" text-anchor="middle" class="op">∪</text>
 
-  <!-- Shard 2: bits {4,7,10} -->
-  <text x="60" y="150" font-size="12" fill="#475569" font-weight="700">Shard 2</text>
-  <g font-size="13" text-anchor="middle">
-    <rect x="200" y="130" width="40" height="36" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/><text x="220" y="154" fill="#94a3b8">0</text>
-    <rect x="240" y="130" width="40" height="36" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/><text x="260" y="154" fill="#94a3b8">0</text>
-    <rect x="280" y="130" width="40" height="36" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/><text x="300" y="154" fill="#94a3b8">0</text>
-    <rect x="320" y="130" width="40" height="36" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/><text x="340" y="154" fill="#94a3b8">0</text>
-    <rect x="360" y="130" width="40" height="36" fill="#dcfce7" stroke="#16a34a" stroke-width="1.8"/><text x="380" y="154" fill="#14532d" font-weight="700">1</text>
-    <rect x="400" y="130" width="40" height="36" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/><text x="420" y="154" fill="#94a3b8">0</text>
-    <rect x="440" y="130" width="40" height="36" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/><text x="460" y="154" fill="#94a3b8">0</text>
-    <rect x="480" y="130" width="40" height="36" fill="#dcfce7" stroke="#16a34a" stroke-width="1.8"/><text x="500" y="154" fill="#14532d" font-weight="700">1</text>
-    <rect x="520" y="130" width="40" height="36" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/><text x="540" y="154" fill="#94a3b8">0</text>
-    <rect x="560" y="130" width="40" height="36" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/><text x="580" y="154" fill="#94a3b8">0</text>
-    <rect x="600" y="130" width="40" height="36" fill="#dcfce7" stroke="#16a34a" stroke-width="1.8"/><text x="620" y="154" fill="#14532d" font-weight="700">1</text>
-    <rect x="640" y="130" width="40" height="36" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/><text x="660" y="154" fill="#94a3b8">0</text>
-  </g>
+  <text x="32" y="162" class="labd">Shard 2</text>
+  <text x="32" y="182" class="mono">p.com, q.com</text>
+    <rect x="326" y="146" width="44" height="40" fill="#eff6ff"/>
+    <rect x="370" y="146" width="44" height="40" fill="#eff6ff"/>
+    <rect x="502" y="146" width="44" height="40" fill="#eff6ff"/>
+    <rect x="634" y="146" width="44" height="40" fill="#eff6ff"/>
+    <rect x="722" y="146" width="44" height="40" fill="#eff6ff"/>
+    <rect x="898" y="146" width="44" height="40" fill="#eff6ff"/>
+    <rect x="238" y="146" width="704" height="40" rx="8" fill="none" stroke="#d0d5dd" stroke-width="1.5"/>
+    <g text-anchor="middle">
+      <text x="260" y="173" class="bit">0</text>
+      <text x="304" y="173" class="bit">0</text>
+      <text x="348" y="173" class="b1">1</text>
+      <text x="392" y="173" class="b1">1</text>
+      <text x="436" y="173" class="bit">0</text>
+      <text x="480" y="173" class="bit">0</text>
+      <text x="524" y="173" class="b1">1</text>
+      <text x="568" y="173" class="bit">0</text>
+      <text x="612" y="173" class="bit">0</text>
+      <text x="656" y="173" class="b1">1</text>
+      <text x="700" y="173" class="bit">0</text>
+      <text x="744" y="173" class="b1">1</text>
+      <text x="788" y="173" class="bit">0</text>
+      <text x="832" y="173" class="bit">0</text>
+      <text x="876" y="173" class="bit">0</text>
+      <text x="920" y="173" class="b1">1</text>
+    </g>
 
-  <line x1="200" y1="186" x2="680" y2="186" stroke="#94a3b8" stroke-width="1.5"/>
-  <text x="430" y="204" font-size="16" fill="#64748b" text-anchor="middle" font-weight="700">=</text>
+  <line x1="32" y1="212" x2="1168" y2="212" stroke="#eaecf0" stroke-width="2"/>
 
-  <!-- Union: bits {1,4,7,9,10} -->
-  <text x="60" y="240" font-size="12" fill="#475569" font-weight="700">Union (OR)</text>
-  <g font-size="13" text-anchor="middle">
-    <rect x="200" y="220" width="40" height="36" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/><text x="220" y="244" fill="#94a3b8">0</text>
-    <rect x="240" y="220" width="40" height="36" fill="#fde68a" stroke="#d97706" stroke-width="1.8"/><text x="260" y="244" fill="#78350f" font-weight="700">1</text>
-    <rect x="280" y="220" width="40" height="36" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/><text x="300" y="244" fill="#94a3b8">0</text>
-    <rect x="320" y="220" width="40" height="36" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/><text x="340" y="244" fill="#94a3b8">0</text>
-    <rect x="360" y="220" width="40" height="36" fill="#fde68a" stroke="#d97706" stroke-width="1.8"/><text x="380" y="244" fill="#78350f" font-weight="700">1</text>
-    <rect x="400" y="220" width="40" height="36" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/><text x="420" y="244" fill="#94a3b8">0</text>
-    <rect x="440" y="220" width="40" height="36" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/><text x="460" y="244" fill="#94a3b8">0</text>
-    <rect x="480" y="220" width="40" height="36" fill="#fde68a" stroke="#d97706" stroke-width="1.8"/><text x="500" y="244" fill="#78350f" font-weight="700">1</text>
-    <rect x="520" y="220" width="40" height="36" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/><text x="540" y="244" fill="#94a3b8">0</text>
-    <rect x="560" y="220" width="40" height="36" fill="#fde68a" stroke="#d97706" stroke-width="1.8"/><text x="580" y="244" fill="#78350f" font-weight="700">1</text>
-    <rect x="600" y="220" width="40" height="36" fill="#fde68a" stroke="#d97706" stroke-width="1.8"/><text x="620" y="244" fill="#78350f" font-weight="700">1</text>
-    <rect x="640" y="220" width="40" height="36" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/><text x="660" y="244" fill="#94a3b8">0</text>
-  </g>
+  <text x="32" y="246" class="labd">OR of the two</text>
+  <text x="32" y="266" class="lab">bitwise, linear</text>
+    <rect x="282" y="226" width="44" height="40" fill="#ecfdf5"/>
+    <rect x="326" y="226" width="44" height="40" fill="#ecfdf5"/>
+    <rect x="370" y="226" width="44" height="40" fill="#ecfdf5"/>
+    <rect x="502" y="226" width="44" height="40" fill="#ecfdf5"/>
+    <rect x="634" y="226" width="44" height="40" fill="#ecfdf5"/>
+    <rect x="722" y="226" width="44" height="40" fill="#ecfdf5"/>
+    <rect x="810" y="226" width="44" height="40" fill="#ecfdf5"/>
+    <rect x="854" y="226" width="44" height="40" fill="#ecfdf5"/>
+    <rect x="898" y="226" width="44" height="40" fill="#ecfdf5"/>
+    <rect x="238" y="226" width="704" height="40" rx="8" fill="none" stroke="#86efac" stroke-width="1.5"/>
+    <g text-anchor="middle">
+      <text x="260" y="253" class="bit">0</text>
+      <text x="304" y="253" class="b1">1</text>
+      <text x="348" y="253" class="b1">1</text>
+      <text x="392" y="253" class="b1">1</text>
+      <text x="436" y="253" class="bit">0</text>
+      <text x="480" y="253" class="bit">0</text>
+      <text x="524" y="253" class="b1">1</text>
+      <text x="568" y="253" class="bit">0</text>
+      <text x="612" y="253" class="bit">0</text>
+      <text x="656" y="253" class="b1">1</text>
+      <text x="700" y="253" class="bit">0</text>
+      <text x="744" y="253" class="b1">1</text>
+      <text x="788" y="253" class="bit">0</text>
+      <text x="832" y="253" class="b1">1</text>
+      <text x="876" y="253" class="b1">1</text>
+      <text x="920" y="253" class="b1">1</text>
+    </g>
+    <g class="idx" text-anchor="middle">
+      <text x="260" y="298">0</text>
+      <text x="304" y="298">1</text>
+      <text x="348" y="298">2</text>
+      <text x="392" y="298">3</text>
+      <text x="436" y="298">4</text>
+      <text x="480" y="298">5</text>
+      <text x="524" y="298">6</text>
+      <text x="568" y="298">7</text>
+      <text x="612" y="298">8</text>
+      <text x="656" y="298">9</text>
+      <text x="700" y="298">10</text>
+      <text x="744" y="298">11</text>
+      <text x="788" y="298">12</text>
+      <text x="832" y="298">13</text>
+      <text x="876" y="298">14</text>
+      <text x="920" y="298">15</text>
+    </g>
+  <text x="238" y="326" class="good">Correct.<tspan class="lab" font-weight="400" dx="8">Identical to the array you get by inserting all four keys into one empty filter.</tspan></text>
 
-  <text x="360" y="288" font-size="11.5" fill="#64748b" text-anchor="middle">Each shard builds its filter independently, lock-free. The OR is exactly the filter of all keys combined — no rescan, no coordination (requires identical m, k).</text>
+  <line x1="32" y1="348" x2="1168" y2="348" stroke="#eaecf0" stroke-width="2"/>
+
+  <text x="238" y="382" class="sec">The same two filters, ANDed</text>
+    <rect x="722" y="394" width="44" height="40" fill="#fff4ed"/>
+    <rect x="502" y="394" width="44" height="40" fill="#fff4ed"/>
+    <rect x="722" y="394" width="44" height="40" fill="none" stroke="#c2410c" stroke-width="2.5"/>
+    <rect x="502" y="394" width="44" height="40" fill="none" stroke="#c2410c" stroke-width="2.5"/>
+    <rect x="238" y="394" width="704" height="40" rx="8" fill="none" stroke="#f0b89a" stroke-width="1.5"/>
+    <g text-anchor="middle">
+      <text x="260" y="421" class="bit">0</text>
+      <text x="304" y="421" class="bit">0</text>
+      <text x="348" y="421" class="bit">0</text>
+      <text x="392" y="421" class="bit">0</text>
+      <text x="436" y="421" class="bit">0</text>
+      <text x="480" y="421" class="bit">0</text>
+      <text x="524" y="421" class="bbad">1</text>
+      <text x="568" y="421" class="bit">0</text>
+      <text x="612" y="421" class="bit">0</text>
+      <text x="656" y="421" class="bit">0</text>
+      <text x="700" y="421" class="bit">0</text>
+      <text x="744" y="421" class="bbad">1</text>
+      <text x="788" y="421" class="bit">0</text>
+      <text x="832" y="421" class="bit">0</text>
+      <text x="876" y="421" class="bit">0</text>
+      <text x="920" y="421" class="bit">0</text>
+    </g>
+  <text x="238" y="468" class="bad">Positions 6 and 11 survive, and no key is in both shards.</text>
+  <text x="238" y="492" class="lab">Position 6 was set by a.com on one side and p.com on the other. Position 11 was set by b.com and q.com.</text>
+  <text x="238" y="516" class="lab">The two key sets are disjoint, so the filter of their intersection is all zeros. This array is not it, and no</text>
+  <text x="238" y="540" class="lab">rule recovers the intersection from the two filters, because a bit never records which key set it.</text>
 </svg>

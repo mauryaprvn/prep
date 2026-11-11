@@ -1,0 +1,21 @@
+
+<g class="rough"><rect class="bar" x="820" y="330" width="90" height="60" rx="6"/></g>
+<g class="rough"><rect class="wall" x="930" y="330" width="90" height="60" rx="6"/></g>
+<g class="rough"><rect class="bar" x="1040" y="330" width="90" height="60" rx="6"/></g>
+<g class="rough"><rect class="bar" x="1150" y="330" width="90" height="60" rx="6"/></g>
+<g class="rough"><rect class="bar" x="1260" y="330" width="90" height="60" rx="6"/></g>
+<g class="rough"><rect class="pop" x="1370" y="330" width="90" height="60" rx="6"/></g>
+<g class="rough"><path class="arr" d="M820 420 H 1440" marker-end="url(#ah)"/></g>
+<text class="tag" x="975" y="318" text-anchor="middle">j</text>
+<text class="tag s" x="1415" y="368" text-anchor="middle" style="font-size:24px">next</text>
+<g class="rough"><rect class="pop" x="820" y="590" width="90" height="60" rx="6"/></g>
+<g class="rough"><rect class="bar" x="930" y="590" width="90" height="60" rx="6"/></g>
+<g class="rough"><rect class="bar" x="1040" y="590" width="90" height="60" rx="6"/></g>
+<g class="rough"><rect class="bar" x="1150" y="590" width="90" height="60" rx="6"/></g>
+<g class="rough"><rect class="wall" x="1260" y="590" width="90" height="60" rx="6"/></g>
+<g class="rough"><rect class="bar" x="1370" y="590" width="90" height="60" rx="6"/></g>
+<g class="rough"><path class="arr" d="M1440 680 H 820" marker-end="url(#ah)"/></g>
+<text class="tag" x="1305" y="578" text-anchor="middle">j</text>
+<text class="tag s" x="865" y="628" text-anchor="middle" style="font-size:24px">previous</text>
+<text class="lbl" x="1130" y="455" text-anchor="middle" style="font-size:24px">walked left to right</text>
+<text class="lbl" x="1130" y="715" text-anchor="middle" style="font-size:24px">walked right to left</text>

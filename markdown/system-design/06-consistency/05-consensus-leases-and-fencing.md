@@ -1,20 +1,10 @@
 # Consensus, Leases, and Fencing
 
-A node says, "I am the leader."
+A partition can leave an old leader alive while other nodes elect a replacement. You need to distinguish choosing a leader from preventing stale operations at the resource it controls.
 
-Every system has a moment like this. A primary database is elected. A NameNode comes up in active mode. A workflow scheduler grabs the distributed lock. A Kafka partition picks a producer. A node, somewhere, declares itself the one allowed to write.
+Consensus orders decisions across replicas. A lease can let a holder act for a bounded interval under clock assumptions. Fencing lets a protected resource reject requests from an older ownership generation. Use the mechanisms required by your access path: writes committed through a consensus log already use quorum and term checks; an external storage service may need a separate fencing token.
 
-The lie is this: at no instant in time is the rest of the world certain that this statement is true. The node believes it. Its peers may not have heard yet. A different node, on the other side of a flaky switch, may believe the same thing about itself. The clock on the wall has just jumped forty seconds because NTP corrected it. A garbage collector froze the JVM for fifteen seconds and the "leader" thought no time had passed at all.
-
-There is no globally observable instant called "now," and no node can prove it is alone. Everything in this note is a way to behave correctly anyway.
-
-Three mechanisms do that work, and they stack in the order a system needs them:
-
-1. **Consensus** gets a group of nodes to agree on a value, or on a sequence of values, despite failures. It is correct and it costs a round trip to a majority on every decision.
-2. **Leases** amortize that cost. Agree once that one node is in charge until time T, then skip the protocol entirely until T. Fast, and it assumes every node can read a clock honestly.
-3. **Fencing** assumes the lease will eventually be wrong, and enforces the truth at the storage layer with a monotonic token. It is the difference between a system that loses data during a partition and one that does not.
-
-Consensus decides what is true, a lease decides who is in charge, and fencing decides who is allowed to write. Those are three different questions, and treating any two of them as one is the most common mistake in this area.
+[Isolation and MVCC](01-transaction-isolation-and-mvcc.md) covers concurrent transactions inside a database. Here the question is which process may act after a failure.
 
 ## 1. The split brain that motivates everything
 
@@ -31,7 +21,7 @@ When the switch heals, the cluster has to merge two histories. Some client somew
 > [!IMPORTANT]
 > Timeouts alone cannot prevent split brain, because a slow node and a dead node look identical from the outside. Every mechanism in this note exists because that is true.
 
-The fix is never "make the timeout bigger." A bigger timeout makes false positives less common, not impossible. The fix is to build mechanisms where two leaders existing simultaneously cannot both succeed at modifying state, even if both believe they are leader. That requires consensus, leases, and fencing, together.
+The fix is never "make the timeout bigger." A bigger timeout makes false positives less common, not impossible. The fix is to build mechanisms where two leaders existing simultaneously cannot both succeed at modifying state, even if both believe they are leader. For a replicated log, quorum and term checks prevent an isolated old leader from committing new entries. For external resources, enforce the ownership generation at the destination. Leases are an optional optimization with additional timing assumptions.
 
 ## 2. The impossibility results: Two Generals and FLP
 
@@ -77,9 +67,7 @@ Failure detectors are categorized by two properties:
 - **Completeness:** every actually-dead node is eventually suspected.
 - **Accuracy:** no live node is ever (or is eventually never) suspected.
 
-In a fully asynchronous network you cannot build a detector that is both complete and accurate. In partial synchrony, you can build
-*eventually strong* detectors, after some stabilization time, dead
-nodes are suspected and live nodes are not. That is the weakest detector under which consensus is solvable, a result called the "weakest failure detector" (Chandra-Toueg).
+In a fully asynchronous network you cannot build a detector that is both complete and accurate. With eventual timing bounds, timeout-based suspicion can eventually stabilize. The eventual-leader detector Ω eventually makes all correct processes trust the same correct process; under a correct-majority assumption, it is the weakest failure detector sufficient for consensus. Eventual strong accuracy only requires that some correct process eventually stops being suspected, not that every live process does. See [Cornell's failure-detector papers](https://www.cs.cornell.edu/info/people/sam/FDpapers.html).
 
 The detector shows up in your configuration as three knobs:
 
@@ -89,7 +77,7 @@ The detector shows up in your configuration as three knobs:
 | Election timeout | How long before suspecting | Too low: false elections under GC. Too high: long unavailability. |
 | Lease length | How long ownership is granted | Too low: constant renewal traffic. Too high: long fence-off window after crash. |
 
-Every "we had an outage because of a flapping leader" post-mortem is a failure-detector tuning bug dressed up as something more exotic.
+Leader flapping can reflect timeout configuration, network instability, resource starvation, or implementation bugs. Check heartbeat delay and resource pressure before changing timeouts.
 
 ## 5. Single-decree Paxos
 
@@ -128,9 +116,7 @@ The cost: two network round-trips per decision in the basic protocol. That is fi
 
 To use Paxos for a *log* (a sequence of decisions, call them slots 1, 2, 3, …), you run a separate Paxos instance per slot. That is correct but pays the two-round-trip cost forever.
 
-Multi-Paxos's insight: if the same proposer keeps winning, skip Phase 1. Once a proposer has been promised for ballot `n` on slot
-*k*, it can claim the same promise for all slots ≥ *k* until someone
-else challenges with a higher ballot. So the steady state collapses to
+Multi-Paxos's insight: if the same proposer keeps winning, skip Phase 1. A leader obtains promises covering the relevant log slots, recovers previously accepted values for those slots, and then uses that ballot for new slots until challenged. A promise for one isolated slot does not automatically cover later slots. So the steady state collapses to
 *one* round-trip per decision: just Phase 2.
 
 To make this work in practice, you elect a *distinguished proposer* called the leader. The leader handles all client writes, batches them into log entries, and runs Phase 2 on each. If the leader crashes, a new election (Phase 1 with a higher ballot) chooses a successor.
@@ -162,19 +148,16 @@ That last condition, "log is at least as up-to-date", is the safety trick. It pr
 
 ### Log replication and commit index
 
-The leader appends client commands to its log, then ships them to followers via `AppendEntries`. When a majority of followers (including the leader itself) have persisted a given entry, the leader bumps its
-**commitIndex** to that entry. Followers learn the new commitIndex
+The leader appends client commands to its log, then ships them to followers via `AppendEntries`. When an entry from the leader's current term is persisted on a majority of all servers, the leader can advance its **commitIndex** to that entry. This also commits preceding entries. Followers learn the new commitIndex
 through subsequent heartbeats and apply entries to their state machines in order.
 
 ![Raft log replication and commit index](assets/consensus-leases-and-fencing/05-raft-log-replication.svg)
 
 The diagram shows the moment that matters in every Raft explanation: entry 7 (`y=8`) lives only on the leader. It is not committed. A client request that wrote `y=8` has not yet been ACKed. If the leader crashes right now, a new leader might or might not have entry 7, depending on which followers it talked to during the election, and that is fine, because the client was never told the write succeeded.
 
-Entries 1–5 are on a majority. They are committed. They will survive any leader change.
+Assume entries 1–5 were committed in earlier terms before the pictured term-3 election. Their presence in the current leader follows from leader completeness; counting their current copies alone does not establish commitment.
 
-Entry 6 is on the leader and one follower. It is *replicated* but not
-*committed*. Subtle but important: the Raft paper's *commit rule* says
-the leader can only mark an entry committed once it has been replicated to a majority and the leader has, in its current term, committed at least one entry. (This avoids the "Figure 8" anomaly where a stale entry from a previous term gets resurrected.)
+Entry 6 is present on only two of four servers, below the quorum of three. Entry 7 belongs to the current term but has only one copy. If entry 7 reaches three servers, the leader can commit through index 7, including entry 6. The precise rule is to count replicas of a current-term entry; older-term entries are committed indirectly through that prefix. See [Raft section 5.4.2](https://raft.github.io/raft.pdf).
 
 ### Safety properties
 
@@ -204,7 +187,7 @@ EPaxos and Mencius (leaderless). EPaxos lets *any* replica accept client command
 
 **Flexible Paxos.** A 2016 result by Howard et al.: you don't need
 *every* quorum to be a majority. You just need *Phase 1 quorums and
-Phase 2 quorums to intersect*. So you can shrink one at the cost of the other. The basis of "fast Paxos," "vertical Paxos," and several production tweaks. Useful trivia.
+Phase 2 quorums to intersect*. So you can shrink one at the cost of the other. This separates the quorum requirements for leader recovery and steady-state acceptance. Fast Paxos and Vertical Paxos are earlier, distinct protocols; do not describe them as consequences of the 2016 result.
 
 ## 9. Byzantine consensus
 
@@ -417,13 +400,13 @@ This split matters. Raft is run on the *control plane* (metadata), which is low-
 
 The unicorn of the case studies. Spanner shards data across many
 **Paxos groups**, one per shard. Each group has a leader chosen via
-Paxos, which holds a leader lease (typically 10 seconds). Within the lease, the leader can serve reads at any timestamp by checking its local commit history without contacting the Paxos peers.
+Paxos, which holds a leader lease (typically 10 seconds). A valid leader lease can avoid a leadership quorum check, but a timestamped read must also satisfy safe-time and transaction-visibility conditions. Lease validity alone does not make every timestamp immediately readable.
 
 Spanner's third layer is TrueTime. TrueTime exposes `TT.now() → [earliest, latest]`, a tight bound on uncertainty. The leader picks a commit timestamp `s` for each transaction and waits out the uncertainty. It doesn't return ACK to the client until `TT.after(s)` is true, meaning every clock in the fleet now reads later than `s`. This is the *commit-wait* protocol.
 
 ![Spanner Paxos group + lease + TrueTime](assets/consensus-leases-and-fencing/10-spanner-paxos-truetime.svg)
 
-The combination delivers external consistency: if transaction T1 commits before T2 starts (in wall-clock terms anywhere in the fleet), T1's timestamp is less than T2's. This is the strongest practical consistency level a distributed database has ever shipped at planet scale.
+The combination delivers external consistency: if transaction T1 commits before T2 starts (in wall-clock terms anywhere in the fleet), T1's timestamp is less than T2's. This is strict serializability: serializable transactions whose order respects real-time completion before invocation.
 
 Spanner is a perfect example of the layering: **Paxos** for log replication, leader lease for read amortization, TrueTime for clock-skew bounding, and *implicit* fencing through Paxos's term plus the lease's expiry. There is no separate "fencing token" because the Paxos term already serves that role.
 
@@ -442,7 +425,7 @@ Each symptom below is one you will meet on call, with the signal that identifies
 Signal: two nodes report leader status; writes land on both; a divergence appears when the partition heals.
 
 <details><summary>Cause and fix</summary>
-A partition left the old leader alive and serving while the majority side elected a new one (section 1). Elections through a majority quorum already prevent two leaders from being <em>elected</em>, so if both are writing, the writes are not fenced. A monotonic token checked at the storage layer is the fix (section 13), because no election protocol can stop a node that still believes an old truth from issuing a request.
+A partition left the old leader alive and serving while the majority side elected a new one (section 1). Elections through a majority quorum prevent two leaders from being elected in the same term, so if both are writing, the writes are not fenced. A monotonic token checked at the storage layer is the fix (section 13), because no election protocol can stop a node that still believes an old truth from issuing a request.
 </details>
 
 ### A process writes successfully after its lease expired
@@ -506,7 +489,7 @@ The token was compared as a string, so "9" sorts above "10" (section 13). Compar
 Signal: a lock never releases; its holder is gone; every new acquirer blocks.
 
 <details><summary>Cause and fix</summary>
-The lock had no expiry, so the holder's crash left it held permanently (section 10). Every lock needs a TTL and renewal, which is what makes it a lease. A lock without expiry has no recovery path that does not involve a human deleting a key.
+The lock had no expiry, so the holder's crash left it held permanently (section 10). A distributed owner needs an explicit recovery policy: a lease, session failure handling, administrative recovery, or another protocol. Database transaction locks can be released automatically on abort or connection cleanup without a per-lock TTL.
 </details>
 
 ## 18. What this does not solve
@@ -538,17 +521,17 @@ When a question lands in this space, you have one north-star answer to give befo
 
 After that, every question is a specialization.
 
-"How do you implement distributed locks?" Lock service runs Raft/Paxos internally (etcd, ZooKeeper, Chubby). Locks are leases with a TTL. Acquisition returns a monotonic fencing token. Every operation on the protected resource carries the token. The resource server rejects stale tokens. Renewal is required to hold the lock past TTL. *Never* use Redis SETNX without a fencing token, no matter how many blog posts say Redlock is fine. That argument has been going on for a decade and the safe answer in an interview is the fenced one.
+"How do you implement distributed locks?" A coordination service can run Raft/Paxos internally (etcd, ZooKeeper, Chubby). Lock ownership can be tied to a lease or session. Acquisition returns a monotonic fencing token. Every operation on the protected resource carries the token. The resource server rejects stale tokens. Renewal is required to hold the lock past TTL. *Never* use Redis SETNX without a fencing token, no matter how many blog posts say Redlock is fine. That argument has been going on for a decade and the safe answer in an interview is the fenced one.
 
 "What if the leader stops sending heartbeats?" Followers wait out an election timeout (with jitter), then bump the term and start an election. Pre-vote (a Raft extension) prevents disruption from a partitioned ex-leader bumping the term unnecessarily. The new leader's first action is to commit a no-op so that its freshness condition is satisfied. The old leader, if it returns, discovers a higher term in any message and steps down.
 
 "Two clients both got told they hold the lock. What now?" Either the lock service is buggy (rare; investigate) or one client is using a stale lease (common; the GC-pause story). The system *must* have a fencing token at the resource layer; if it doesn't, that's the design bug. Fix it there, not in the lock service.
 
-"What is the difference between a lease and a lock?" Conceptually nothing, a lease is a lock with a TTL. In practice, a "lock" without a TTL is broken: if the holder crashes you can never recover. Real systems only have leases.
+"What is the difference between a lease and a lock?" A lease is a time-bounded grant. A lock expresses exclusion and may instead be tied to a transaction or session whose cleanup releases it. Specify the recovery policy; a TTL is one option, not the definition of all correct locks.
 
 "Why not just have a single coordinator without consensus?" Because a single coordinator is a single point of failure. To make it HA you need replicas, and for the replicas to agree on which one is active you need consensus. There is no shortcut. You either accept the SPOF or you run consensus.
 
-"How does Spanner avoid using locks for reads?" The leader holds a Paxos lease. Inside the lease window, it knows no other leader can exist for its shard, so it can answer reads from its local log without contacting peers. TrueTime gives it a tight bound on clock uncertainty, so it knows the lease is still valid even without checking. The combination is what enables single-digit-ms strongly-consistent reads at planet scale.
+"How does Spanner avoid using locks for reads?" The leader holds a Paxos lease. Inside the lease window, it knows no other leader can exist for its shard, so it can answer reads from its local log without contacting peers. TrueTime gives it a tight bound on clock uncertainty, so it knows the lease is still valid even without checking. Reads also require safe time and transaction visibility; latency depends on data placement and timestamp choice.
 
 "What happens if your fencing token wraps around?" Use 64-bit integers and you are fine for the heat death of the universe. If you use 32 bits, you are not fine, at high churn this can wrap in months. (This is a real production bug class. Pick wide counters.)
 
@@ -567,22 +550,26 @@ as a lease.
 - Can the leaseholder pause, partition, or lie? Add a fencing token
 enforced at storage.
 
-Every well-built system in the case studies has all three pieces. The absence of any one of them is a bug waiting for a post-mortem.
+Check each operation path separately. Consensus replication protects committed log entries; lease-based reads require timing and freshness checks; writes to external resources need destination-side protection against stale owners.
 
 
 | Question | A good answer | What a staff answer adds |
 |---|---|---|
 | How do you implement a distributed lock? | A consensus-backed lock service with a TTL | That acquisition returns a monotonic token, every protected operation carries it, and the resource rejects stale ones. Without that last step the lock is advisory |
 | What stops two writers? | Majority election | That election stops two from being elected, not two from believing. Fencing at storage is what stops the second write |
-| Lease versus lock? | A lease is a lock with a TTL | That a lock without expiry has no recovery path from a holder crash, so real systems only have leases |
+| Lease versus lock? | A lease is a lock with a TTL | That leases expire by time, while transaction or session locks can recover through lifecycle cleanup; the correct choice depends on the failure model |
 | Why not one coordinator and no consensus? | It is a single point of failure | That making it highly available requires replicas, and agreeing which replica is active is itself consensus. There is no way around it |
-| How does Spanner serve reads without locks? | The leader knows it is the leader | That a Paxos lease plus a tight clock-uncertainty bound lets the leader answer locally, and that the bound is the load-bearing assumption |
+| How does Spanner serve reads without locks? | The leader knows it is the leader | That lease validity, safe time, and transaction visibility must all hold before the read can return |
 | Is Redlock safe? | Opinions differ | That without a fencing token no lock protocol can stop a paused holder, so the question is answered at the resource rather than in the lock service |
 | What if a token wraps? | Use a big integer | That 32 bits can wrap in months under churn and that a wrapped token silently re-authorizes an old holder, which is why the counter is 64 bits |
 
-Mistakes that cost points: treating election as sufficient to prevent two writers; using the wall clock for lease durations; proposing a lock with no TTL; claiming a failure detector can be made accurate; and describing fencing without saying which component validates the token.
+Mistakes that cost points: treating election as sufficient to prevent two writers; using the wall clock for lease durations; omitting a lock-owner recovery policy; claiming a failure detector can be made accurate; and describing fencing without saying which component validates the token.
 
 The problems that use this note: the [distributed rate limiter](../10-problems/01-distributed-rate-limiter.md) and the [workflow engine](../10-problems/11-workflow-engine-as-a-service.md), plus every storage design with a single-writer assumption.
+
+### Apply the mechanism
+
+A scheduler pauses after checking its lease, then wakes after another owner starts. Draw the stale write and name the destination that rejects it. Compare a write through a Raft log with a write to an external object store; specify what that store must support. Explain your choice aloud with a drawing in 90 seconds, including the invariant, source of truth, and failure behavior.
 
 ## 20. Quick Reference
 

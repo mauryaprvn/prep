@@ -1,0 +1,1130 @@
+<!-- title: WebSockets and Server-Sent Events -->
+<!-- source: markdown/system-design/01-request-path/03-websockets-and-sse.md -->
+<!-- paper: plain -->
+<!-- theme: slate -->
+
+<!-- ═══════════════ OPENER ═══════════════ -->
+<section class="page">
+  <div class="kicker">chapter 3</div>
+  <h1>WebSockets and<br>Server-Sent Events</h1>
+  <p class="hand big tl" style="margin:8px 0 22px">"Bob saw my message 2.5 seconds late." <span style="color:var(--red)">Now make it instant. For a million phones.</span></p>
+
+  <svg class="fig" viewBox="0 0 900 300" role="img" aria-label="Where this chapter ends: Alice's phone sends to edge 7, which appends to a log and gets seq 105, publishes on a bus, and edge 31 pushes the message to Bob's phone.">
+    <g class="rough">
+      <rect x="30" y="110" width="50" height="90" rx="9" fill="#fff" stroke="#1d1d1f" stroke-width="2.4"/>
+      <rect x="150" y="122" width="130" height="58" rx="8" fill="#fff" stroke="#1d1d1f" stroke-width="2.2"/>
+      <rect x="370" y="40" width="160" height="60" rx="22" fill="#fff3a3" stroke="#1d1d1f" stroke-width="2.2"/>
+      <rect x="370" y="200" width="160" height="60" rx="8" fill="#fff" stroke="#1d1d1f" stroke-width="2.2"/>
+      <rect x="620" y="122" width="130" height="58" rx="8" fill="#fff" stroke="#1d1d1f" stroke-width="2.2"/>
+      <rect x="820" y="110" width="50" height="90" rx="9" fill="#fff" stroke="#1d1d1f" stroke-width="2.4"/>
+      <path d="M82 155 L146 152" stroke="#1d1d1f" stroke-width="2" marker-end="url(#hf-ak)"/>
+      <path d="M282 136 L366 84" stroke="#1d1d1f" stroke-width="2" marker-end="url(#hf-ak)"/>
+      <path d="M450 102 L450 196" stroke="#1d1d1f" stroke-width="2" marker-end="url(#hf-ak)"/>
+      <path d="M532 222 L616 172" stroke="#2350b8" stroke-width="2" marker-end="url(#hf-ab)"/>
+      <path d="M752 152 L816 155" stroke="#2350b8" stroke-width="2.4" marker-end="url(#hf-ab)"/>
+    </g>
+    <text x="28" y="228" font-size="21">alice</text><text x="826" y="228" font-size="21">bob</text>
+    <text x="182" y="158" font-size="22">edge 7</text><text x="648" y="158" font-size="22">edge 31</text>
+    <text x="388" y="76" font-size="22">durable log</text><text x="412" y="236" font-size="22">live bus</text>
+    <text x="545" y="66" font-size="20" fill="#2350b8">1 append → seq 105</text>
+    <text x="440" y="160" font-size="20" fill="#2350b8" text-anchor="end">2 publish</text>
+    <text x="664" y="216" font-size="20" fill="#2350b8">3 push to bob</text>
+    <text x="40" y="288" font-size="23" fill="#c62828">The socket delivers. The log remembers. They are different jobs.</text>
+  </svg>
+
+  <div class="hf-box" data-kind="remember">
+    <p>Push needs a connection that stays open: SSE when the server talks, WebSocket when both sides talk. But a socket drops all the time, so every event also goes into a log with a sequence number, and the client catches up from the last one it applied.</p>
+  </div>
+
+  <div class="hf-box" data-kind="brain">
+    <p>Try these now. Each is answered in the step in brackets. Come back at the end and compare.</p>
+    <ol style="columns:2;column-gap:36px;font-size:16.5px">
+      <li>Why not just poll every 5 seconds? (v0)</li>
+      <li>When is SSE enough, and when do you need a WebSocket? (v1, v2)</li>
+      <li>A phone on a bad network reads slower than the room publishes. What happens to everyone else? (v3)</li>
+      <li>A client was offline for 10 minutes. How does it get what it missed? (v4)</li>
+      <li>Alice is connected to server 7 and Bob to server 31. How does Alice's message reach Bob? (v5)</li>
+      <li>Why do connections die after exactly 60 s, and how do you deploy a server holding 200,000 of them? (v6)</li>
+    </ol>
+  </div>
+</section>
+
+<!-- ═══════════════ THE STORY ═══════════════ -->
+<section class="page">
+  <h2>ChatterBox goes live</h2>
+  <p>Back at ChatterBox. Chapter 1 made the connections fast. Now product wants <b>live</b> chat: a message appears on the other phones while you watch, for <b>1 million users online at once</b>, under a second, and a deploy must not lose anything.</p>
+  <div class="hf-here" data-steps="Polling, SSE, WebSocket, Hub, Resume, Log + bus, Deploys" data-at="0"></div>
+  <div class="row">
+    <div class="hf-say" data-who="pm" data-name="PRODUCT MANAGER">Design the realtime layer. 1 million online, messages in under a second, and deploys must not drop messages.</div>
+    <div class="hf-say right" data-who="you" data-name="YOU">So the server has to talk first. HTTP is the client asking. Let's see how far asking gets us.</div>
+  </div>
+  <p>You will build it in seven versions. Each version ships, works, and then a ticket shows what it cannot do. That ticket is the next version.</p>
+  <div class="cards">
+    <div class="card"><div class="hand">v0 Polling</div><p class="small">ask every 5 s</p></div>
+    <div class="card"><div class="hand">v1 SSE</div><p class="small">server streams text</p></div>
+    <div class="card"><div class="hand">v2 WebSocket</div><p class="small">both sides talk</p></div>
+    <div class="card"><div class="hand">v3 Hub</div><p class="small">slow phones can't stall a room</p></div>
+    <div class="card"><div class="hand">v4 Resume</div><p class="small">catch up after a tunnel</p></div>
+    <div class="card"><div class="hand">v5 Log + bus</div><p class="small">many servers</p></div>
+    <div class="card"><div class="hand">v6 Deploys</div><p class="small">heartbeats, drains</p></div>
+  </div>
+</section>
+
+<!-- ═══════════════ v0 POLLING ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="Polling, SSE, WebSocket, Hub, Resume, Log + bus, Deploys" data-at="1"></div>
+  <div class="hf-ticket"><div class="src">TICKET #201</div><div class="msg">"Ship live chat by Friday. Whatever is simplest."<small>Reported by: product · Assigned: you</small></div></div>
+  <h2>v0: Polling</h2>
+  <p>Simplest thing that works: every 5 seconds, every phone asks <code>GET /rooms/r9/messages?since=104</code>.</p>
+  <div class="cards">
+    <div class="card"><div class="hand">short polling</div>
+<pre class="hf-seq" data-width="260" data-l="40" data-r="220" data-label="Short polling: three requests, two return 204 with nothing new, one returns an event">
+actors: phone | server
+> GET
+&lt;g 204
+> GET
+&lt;g 204
+> GET
+&lt;b 200 event
+</pre></div>
+    <div class="card"><div class="hand">long polling</div>
+<pre class="hf-seq" data-width="260" data-l="40" data-r="220" data-label="Long polling: the server holds the request until an event arrives, then the phone asks again">
+actors: phone | server
+> GET ?since=103
+#R held
+&lt;b 200 event 104
+> GET ?since=104
+#R held 25 s
+&lt;g 204
+</pre></div>
+  </div>
+  <div class="hf-box" data-kind="sharpen">
+    <p>1,000,000 phones poll every 5 s. How many requests per second hit the servers, and how long does a message wait on average before its phone asks?</p>
+    <p class="hand">requests per second: ________ &nbsp;&nbsp;&nbsp; average delay: ________ s</p>
+  </div>
+  <div class="row">
+    <div class="sticky tl"><b>Long polling</b>The server holds each <code>GET</code> until an event arrives or about 25 s pass; the client re-polls at once. Delay drops to one trip, but it still costs one request per event.</div>
+    <div class="sticky blue tr"><b>Still useful</b>Long polling works through every proxy, so it stays as the fallback when a proxy breaks the other transports.</div>
+  </div>
+  <div class="hf-box" data-kind="sharpen" data-title="Match the transport to who uses it">
+    <p>Draw a line from each transport to the production use it is known for. Answers on the Solutions page.</p>
+    <div class="match">
+      <div>Short polling</div><i>• • •</i><div>Slack and Discord clients, Figma multiplayer, trading screens, games</div>
+      <div>Long polling</div><i>• • •</i><div>Notifications when the app is closed</div>
+      <div>Server-Sent Events</div><i>• • •</i><div>Job status pages, low-rate dashboards</div>
+      <div>WebSocket</div><i>• • •</i><div>Telegram Bot API <code>getUpdates</code>; Socket.IO's first transport</div>
+      <div>Mobile push (APNs, FCM)</div><i>• • •</i><div>LLM token streaming in the OpenAI and Anthropic APIs, notification feeds, live dashboards, build logs</div>
+    </div>
+  </div>
+  <div class="hf-say" data-who="ops" data-name="ON-CALL">200,000 requests a second, and almost every answer is "nothing new". The load follows the number of phones, not the number of messages.</div>
+  <div class="hf-box" data-kind="watch" data-title="Breaks when">
+    <p>Load grows with the number of clients instead of the number of events. Hold the connection open and push instead.</p>
+  </div>
+</section>
+
+<!-- ═══════════════ v1 SSE ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="Polling, SSE, WebSocket, Hub, Resume, Log + bus, Deploys" data-at="2"></div>
+  <div class="hf-ticket"><div class="src">TICKET #202</div><div class="msg">"Stop asking. Have the server tell the phone."<small>Reported by: on-call, after the polling bill · Assigned: you</small></div></div>
+  <h2>v1: SSE, one response that never ends</h2>
+  <p>SSE is an HTTP response with <code>Content-Type: text/event-stream</code> that the server never finishes. Each event is a few <code>field: value</code> lines and a blank line.</p>
+<pre class="hf-seq" data-label="SSE: one GET, a 200 response with text/event-stream, then events 104 to 106 and a ping comment on the same response">
+actors: Browser | Server
+> GET /events?room=r9
+&lt; 200 text/event-stream
+-- the response stays open
+&lt;b id: 104
+&lt;b id: 105
+&lt;g : ping
+&lt;b id: 106
+</pre>
+  <p>Here is what travels on that response, line by line, and what the browser's <code>EventSource</code> does with each line:</p>
+<pre class="hf-code">
+HTTP/1.1 200 OK
+Content-Type: text/event-stream //✎ makes it an SSE stream
+Cache-Control: no-cache //✎ flush headers at once so onopen fires
+
+retry: 3000 //✎ reconnect delay in ms
+
+id: 104 //✎ kept as lastEventId; sent back as Last-Event-ID on reconnect
+event: message //✎ "message" (or no event line) fires onmessage
+data: {"room":"r9","text":"hi"} //✎ the payload
+
+//✎ a blank line ends the event and dispatches it
+: ping //✎ a comment: ignored, but it keeps proxies and NATs from closing an idle stream
+
+id: 105
+event: typing //✎ other names need addEventListener("typing", …)
+data: {"room":"r9","user":42}
+</pre>
+  <div class="hf-say" data-who="user" data-name="THE BROWSER">You give me <code>id:</code> lines, I remember the last one. If the stream breaks, I reconnect by myself and send <code>Last-Event-ID</code>. Free resume.</div>
+</section>
+
+<section class="page">
+  <h3 style="margin-top:0">The server, in Go</h3>
+<pre class="hf-code">
+func (s *Server) events(w http.ResponseWriter, r *http.Request) {
+	user, ok := s.auth(r) //✎ session cookie; EventSource cannot send an Authorization header
+	if !ok {
+		http.Error(w, "unauthorized", http.StatusUnauthorized) //✗ EventSource stops retrying on non-2xx
+		return
+	}
+	room := r.URL.Query().Get("room")
+	if !s.acl.CanRead(user, room) {
+		http.Error(w, "forbidden", http.StatusForbidden)
+		return
+	}
+
+	h := w.Header()
+	h.Set("Content-Type", "text/event-stream")
+	h.Set("Cache-Control", "no-cache")
+	h.Set("X-Accel-Buffering", "no") //✎ tells nginx not to buffer this response
+	rc := http.NewResponseController(w)
+
+	sub := s.hub.Subscribe(room, r.Header.Get("Last-Event-ID")) //✎ replays missed events first
+	defer s.hub.Unsubscribe(sub)
+
+	write := func(msg string) error {
+		_ = rc.SetWriteDeadline(time.Now().Add(10 * time.Second)) //✎ a client that stops reading cannot hold us
+		if _, err := io.WriteString(w, msg); err != nil {
+			return err
+		}
+		return rc.Flush() //✗ without Flush the bytes sit in a buffer
+	}
+	if write("retry: 3000\n\n") != nil { //✎ also sends the headers now
+		return
+	}
+
+	ping := time.NewTicker(20 * time.Second)
+	defer ping.Stop()
+	for {
+		var msg string
+		select {
+		case &lt;-r.Context().Done(): //✎ client disconnected
+			return
+		case &lt;-sub.Done(): //✎ hub dropped us as a slow consumer; the browser reconnects and replays
+			return
+		case ev := &lt;-sub.C:
+			msg = fmt.Sprintf("id: %d\nevent: %s\ndata: %s\n\n", ev.Seq, ev.Type, ev.JSON)
+		case &lt;-ping.C:
+			msg = ": ping\n\n"
+		}
+		if write(msg) != nil {
+			return
+		}
+	}
+}
+</pre>
+  <div class="row">
+    <div class="sticky tl"><b>Newlines</b><code>ev.JSON</code> comes from <code>json.Marshal</code>, which never emits a newline. A payload with newlines would need one <code>data:</code> line per line.</div>
+    <div class="hf-say right" data-who="kernel" data-name="net/http">Set <code>WriteTimeout</code> and I will cut every stream at that age. It covers the whole response.</div>
+  </div>
+<pre class="hf-code">
+srv := &amp;http.Server{
+	Addr:              ":8080",
+	Handler:           mux,
+	ReadHeaderTimeout: 5 * time.Second,
+	// WriteTimeout stays 0. It covers the whole response, so it would end every stream after that time. //✗ never set it on a streaming server
+	// Per-write deadlines through http.ResponseController replace it.
+}
+</pre>
+  <h3>The browser</h3>
+<pre class="hf-code">
+const es = new EventSource("/events?room=r9", { withCredentials: true }); //✎ withCredentials: cookies cross-origin
+
+es.onmessage = (e) =&gt; render(JSON.parse(e.data)); //✎ "event: message" or no event line
+es.addEventListener("typing", (e) =&gt; showTyping(JSON.parse(e.data)));
+
+es.onerror = () =&gt; {
+  if (es.readyState === EventSource.CLOSED) {
+    // The browser gave up: non-2xx status or wrong Content-Type. Retry with your own backoff or show an error. //✗ no more automatic retries
+  }
+  // CONNECTING: the browser is already retrying after `retry:` ms and will send Last-Event-ID.
+};
+</pre>
+  <p>Sending a message is an ordinary <code>fetch("/rooms/r9/messages", { method: "POST" })</code> next to the stream.</p>
+</section>
+
+<section class="page">
+  <h3 style="margin-top:0">SSE in production: the pager wakes you</h3>
+  <p>Every one of these works on your laptop. Open each card after you guess.</p>
+  <details class="pager"><summary>Works locally; in production events arrive in batches every 30 s</summary><div><b>Cause:</b> a proxy or gzip middleware buffers the response.<br><b>Fix:</b> <code>X-Accel-Buffering: no</code> or <code>proxy_buffering off</code> in nginx; skip compression for <code>text/event-stream</code>.</div></details>
+  <details class="pager"><summary>Every stream dies after the same duration</summary><div><b>Cause:</b> <code>http.Server.WriteTimeout</code>, or a load balancer timeout.<br><b>Fix:</b> <code>WriteTimeout: 0</code>, per-write deadlines, heartbeat under the LB timeout (v6).</div></details>
+  <details class="pager"><summary><code>onopen</code> fires late, or the proxy times out before the first event</summary><div><b>Cause:</b> headers are not sent until the first flush.<br><b>Fix:</b> write <code>retry:</code> or a comment and flush at connect.</div></details>
+  <details class="pager"><summary>The seventh tab hangs</summary><div><b>Cause:</b> HTTP/1.1 browsers allow 6 connections per origin, shared across tabs.<br><b>Fix:</b> serve over HTTP/2 (about 100 streams per connection), or share one stream across tabs through a <code>SharedWorker</code>.</div></details>
+  <details class="pager"><summary>Client never reconnects after a deploy</summary><div><b>Cause:</b> the new node answered 502 or 503; <code>EventSource</code> treats non-2xx as final.<br><b>Fix:</b> return 2xx with a <code>retry:</code> hint while draining, or wrap <code>EventSource</code> with your own retry on <code>CLOSED</code>.</div></details>
+  <details class="pager"><summary>Reconnect replays from the start or loses events</summary><div><b>Cause:</b> no <code>id:</code> lines, so no <code>Last-Event-ID</code>.<br><b>Fix:</b> send an <code>id:</code> on every durable event.</div></details>
+  <details class="pager"><summary>You need a bearer token on the stream</summary><div><b>Cause:</b> <code>EventSource</code> cannot set headers.<br><b>Fix:</b> use cookies, a short-lived token in the URL, or a <code>fetch</code>-based client such as <code>@microsoft/fetch-event-source</code>.</div></details>
+
+  <div class="hf-box" data-kind="spotbug">
+    <p>A teammate's SSE server works on their laptop and fails in production in three different ways. Find the three bugs.</p>
+<pre class="hf-code">
+srv := &amp;http.Server{Addr: ":8080", Handler: mux, WriteTimeout: 30 * time.Second}
+
+func events(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "text/event-stream")
+	for ev := range sub.C {
+		fmt.Fprintf(w, "data: %s\n\n", ev.JSON)
+	}
+}
+</pre>
+  </div>
+  <div class="hf-say" data-who="pm" data-name="PRODUCT MANAGER">Love it. Next: show "Alice is typing…" on every keystroke, and shared cursors in the doc view.</div>
+  <div class="hf-box" data-kind="watch" data-title="Breaks when">
+    <p>The client sends often. A <code>POST</code> per keystroke for typing indicators, or per mouse move for shared cursors, costs a full HTTP request each time.</p>
+  </div>
+</section>
+
+<!-- ═══════════════ v2 WEBSOCKET ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="Polling, SSE, WebSocket, Hub, Resume, Log + bus, Deploys" data-at="3"></div>
+  <div class="hf-ticket"><div class="src">TICKET #203</div><div class="msg">"Typing indicators make 40 POSTs a second per active user."<small>Reported by: on-call · Assigned: you</small></div></div>
+  <h2>v2: WebSocket, both sides talk</h2>
+<pre class="hf-seq" data-label="WebSocket: a GET with Upgrade, 101 Switching Protocols, then frames both ways on the same connection, a ping and pong, and a close with 1012">
+actors: Browser | Server
+> GET /ws?token=…  Upgrade: websocket
+&lt; 101 Switching Protocols
+[L] Sec-WebSocket-Accept checked
+-- same TCP connection, now frames
+>b text {"type":"subscribe","room":"r9"}
+&lt;b text {"seq":105,"text":"hi"}
+&lt;g ping
+>g pong (browser sends it by itself)
+&lt;r close 1012 service restart
+>r close 1012
+</pre>
+  <div class="row">
+    <div>
+      <p>The handshake is an HTTP <code>GET</code> with <code>Upgrade: websocket</code>. The server answers <code>101 Switching Protocols</code> with <code>Sec-WebSocket-Accept = base64(SHA1(key + fixed GUID))</code>.</p>
+      <p>That value only proves the server speaks WebSocket. <span class="hl">Anyone can compute it, so it is not authentication.</span> After <code>101</code> the TCP connection carries frames in both directions.</p>
+    </div>
+    <div class="hf-say think right" data-who="you" data-name="YOU">So the Accept header is like a password check?</div>
+  </div>
+  <p class="hand">Nope. Any client can compute it from the key. Authentication comes from a token or a cookie, checked by your code.</p>
+
+  <svg class="fig" viewBox="0 0 900 190" role="img" aria-label="WebSocket frame header: FIN 1 bit, RSV 3 bits, opcode 4 bits, MASK 1 bit, length 7 bits, then 0 to 12 bytes of extended length and mask key, then the payload.">
+    <g class="rough">
+      <rect x="20" y="40" width="60" height="56" fill="#fff" stroke="#1d1d1f" stroke-width="2"/>
+      <rect x="80" y="40" width="90" height="56" fill="#fff" stroke="#1d1d1f" stroke-width="2"/>
+      <rect x="170" y="40" width="120" height="56" fill="#fff3a3" stroke="#1d1d1f" stroke-width="2"/>
+      <rect x="290" y="40" width="60" height="56" fill="#fff3a3" stroke="#1d1d1f" stroke-width="2"/>
+      <rect x="350" y="40" width="170" height="56" fill="#fff3a3" stroke="#1d1d1f" stroke-width="2"/>
+      <rect x="520" y="40" width="200" height="56" fill="#fff" stroke="#1d1d1f" stroke-width="2" stroke-dasharray="7 5"/>
+      <rect x="720" y="40" width="160" height="56" fill="#fff" stroke="#1d1d1f" stroke-width="2"/>
+    </g>
+    <text x="32" y="76" font-size="21">FIN</text><text x="104" y="76" font-size="21">RSV</text><text x="196" y="76" font-size="21">opcode</text>
+    <text x="304" y="76" font-size="21">M</text><text x="400" y="76" font-size="21">length</text><text x="532" y="76" font-size="19">ext len, mask key</text><text x="760" y="76" font-size="21">payload</text>
+    <text x="28" y="122" font-size="17" fill="#5a5650">1 bit</text><text x="98" y="122" font-size="17" fill="#5a5650">3 bits</text><text x="204" y="122" font-size="17" fill="#5a5650">4 bits</text>
+    <text x="298" y="122" font-size="17" fill="#5a5650">1 bit</text><text x="404" y="122" font-size="17" fill="#5a5650">7 bits</text><text x="566" y="122" font-size="17" fill="#5a5650">0 to 12 bytes</text>
+    <text x="20" y="28" font-size="19" fill="#2350b8">2 to 14 bytes of header in front of every frame</text>
+    <text x="20" y="160" font-size="18" fill="#2350b8">opcode: 0x1 text · 0x2 binary · 0x0 continuation · 0x8 close · 0x9 ping · 0xA pong</text>
+    <text x="20" y="184" font-size="18" fill="#2350b8">length: 0 to 125 inline; 126 → 16-bit length follows; 127 → 64-bit</text>
+  </svg>
+  <div class="row">
+    <div class="sticky tl"><b>Masking</b>The browser masks every frame it sends with a random 4-byte key (<code>payload[i] XOR key[i mod 4]</code>). It stops a page from making bytes that an old proxy would read as an HTTP request.</div>
+    <div class="sticky blue tr"><b>Masking is not encryption</b>TLS is. The header also gives you no message IDs, no acks, and no auth after the handshake. You build those in your message schema.</div>
+  </div>
+</section>
+
+<section class="page">
+  <h3 style="margin-top:0">SSE or WebSocket? Tonight's talk</h3>
+  <div class="hf-box" data-kind="fireside">
+    <div class="fire">
+      <div class="sp">SSE</div><div>I'm just an HTTP response. Every proxy understands me, cookies work like any <code>GET</code>, and over HTTP/2 I share the connection with your other requests. The browser reconnects me and resumes with <code>Last-Event-ID</code>. You write none of that.</div>
+      <div class="sp b">WebSocket</div><div>And you only talk one way, in UTF-8 text. I carry text or binary in both directions on one connection. Typing, cursors, game input, trading orders: that's me.</div>
+      <div class="sp">SSE</div><div>You need <code>Upgrade</code> support and long timeouts on every hop, an Origin check plus a connect token for auth, and usually a separate HTTP/1.1 connection, since RFC 8441 support is uneven. And you write your own reconnect and resume.</div>
+      <div class="sp b">WebSocket</div><div>Fair. If the client only sends now and then, use SSE for push and send actions over <code>POST</code>.</div>
+    </div>
+  </div>
+  <svg class="fig" viewBox="0 0 900 230" role="img" aria-label="Decision: if the app is closed or the phone asleep, use APNs or FCM push plus a fetch on open. Otherwise, if the client also sends often, fast, or binary, use WebSocket; if not, use SSE with actions over POST. Long polling is the fallback when a proxy breaks both.">
+    <g class="rough">
+      <rect x="10" y="80" width="150" height="60" rx="8" fill="#fff" stroke="#1d1d1f" stroke-width="2"/>
+      <rect x="200" y="70" width="200" height="80" rx="8" fill="#fff3a3" stroke="#1d1d1f" stroke-width="2"/>
+      <rect x="200" y="172" width="200" height="50" rx="8" fill="#fff" stroke="#1d1d1f" stroke-width="2"/>
+      <rect x="450" y="70" width="210" height="80" rx="8" fill="#fff3a3" stroke="#1d1d1f" stroke-width="2"/>
+      <rect x="720" y="20" width="170" height="50" rx="8" fill="#fff" stroke="#2350b8" stroke-width="2.4"/>
+      <rect x="720" y="110" width="170" height="60" rx="8" fill="#fff" stroke="#2350b8" stroke-width="2.4"/>
+      <rect x="720" y="186" width="170" height="40" rx="8" fill="#fff" stroke="#8a857c" stroke-width="2" stroke-dasharray="6 5"/>
+      <path d="M162 110 L196 110" stroke="#1d1d1f" stroke-width="2" marker-end="url(#hf-ak)"/>
+      <path d="M300 152 L300 168" stroke="#1d1d1f" stroke-width="2" marker-end="url(#hf-ak)"/>
+      <path d="M402 110 L446 110" stroke="#1d1d1f" stroke-width="2" marker-end="url(#hf-ak)"/>
+      <path d="M662 96 C 690 90, 690 50, 716 46" stroke="#1d1d1f" stroke-width="2" fill="none" marker-end="url(#hf-ak)"/>
+      <path d="M662 124 C 690 128, 690 138, 716 140" stroke="#1d1d1f" stroke-width="2" fill="none" marker-end="url(#hf-ak)"/>
+      <path d="M805 172 L805 184" stroke="#8a857c" stroke-width="2" marker-end="url(#hf-ag)"/>
+    </g>
+    <text x="26" y="106" font-size="19">need updates</text><text x="26" y="128" font-size="19">from server</text>
+    <text x="214" y="104" font-size="19">app closed or</text><text x="214" y="128" font-size="19">phone asleep?</text>
+    <text x="212" y="203" font-size="17">APNs / FCM + fetch</text>
+    <text x="320" y="166" font-size="16" fill="#5a5650">yes</text><text x="412" y="102" font-size="16" fill="#5a5650">no</text>
+    <text x="462" y="100" font-size="19">client also sends</text><text x="462" y="124" font-size="19">often, fast, binary?</text>
+    <text x="664" y="50" font-size="16" fill="#5a5650">yes</text><text x="672" y="150" font-size="16" fill="#5a5650">no</text>
+    <text x="756" y="52" font-size="21" fill="#2350b8">WebSocket</text>
+    <text x="780" y="136" font-size="21" fill="#2350b8">SSE</text><text x="732" y="160" font-size="15">actions over POST</text>
+    <text x="736" y="212" font-size="15" fill="#5a5650">long polling fallback</text>
+  </svg>
+  <p>Default to SSE for server push. Pick WebSocket when the client sends often enough that a <code>POST</code> per action costs too much latency or overhead.</p>
+  <div class="hf-box" data-kind="sharpen" data-title="Pick the transport">
+    <ol>
+      <li>Live sports scores on a web page.</li>
+      <li>A multiplayer drawing board where every stroke is shared.</li>
+      <li>"Your order shipped" while the app is closed.</li>
+      <li>Streaming an LLM answer token by token.</li>
+      <li>A trading screen that sends orders and receives ticks.</li>
+    </ol>
+  </div>
+</section>
+
+<section class="page">
+  <h3 style="margin-top:0">The WebSocket server, in Go</h3>
+  <p>The examples use <a href="https://github.com/coder/websocket"><code>github.com/coder/websocket</code></a> (formerly <code>nhooyr.io/websocket</code>). Each connection gets two goroutines and one bounded queue:</p>
+  <svg class="fig" viewBox="0 0 900 270" role="img" aria-label="Inside the server: the socket feeds a read loop that subscribes in the hub; the hub pushes into a bounded send queue of 64; one write pump drains the queue to the socket and sends pings. An error cancels the context and both goroutines exit.">
+    <g class="rough">
+      <rect x="10" y="100" width="100" height="64" rx="8" fill="#fff" stroke="#1d1d1f" stroke-width="2"/>
+      <rect x="170" y="90" width="110" height="84" rx="8" fill="#f1ede4" stroke="#1d1d1f" stroke-width="2"/>
+      <rect x="340" y="20" width="190" height="70" rx="8" fill="#fff" stroke="#1d1d1f" stroke-width="2"/>
+      <rect x="340" y="180" width="190" height="70" rx="8" fill="#fff" stroke="#1d1d1f" stroke-width="2"/>
+      <rect x="700" y="20" width="180" height="70" rx="8" fill="#fff3a3" stroke="#1d1d1f" stroke-width="2"/>
+      <g fill="#fff" stroke="#2350b8" stroke-width="2"><rect x="580" y="196" width="30" height="38"/><rect x="612" y="196" width="30" height="38"/><rect x="644" y="196" width="30" height="38"/><rect x="676" y="196" width="30" height="38"/><rect x="708" y="196" width="30" height="38"/></g>
+      <path d="M112 124 L166 124" stroke="#1d1d1f" stroke-width="2" marker-end="url(#hf-ak)"/>
+      <path d="M168 146 L114 146" stroke="#1d1d1f" stroke-width="2" marker-end="url(#hf-ak)"/>
+      <path d="M282 110 C 310 100, 310 60, 336 56" stroke="#1d1d1f" stroke-width="2" fill="none" marker-end="url(#hf-ak)"/>
+      <path d="M338 214 C 310 210, 310 170, 284 158" stroke="#1d1d1f" stroke-width="2" fill="none" marker-end="url(#hf-ak)"/>
+      <path d="M532 54 L696 54" stroke="#1d1d1f" stroke-width="2" marker-end="url(#hf-ak)"/>
+      <path d="M790 92 C 790 150, 760 200, 742 210" stroke="#2350b8" stroke-width="2" fill="none" marker-end="url(#hf-ab)"/>
+      <path d="M578 215 L534 215" stroke="#2350b8" stroke-width="2" marker-end="url(#hf-ab)"/>
+      <path d="M435 92 L435 176" stroke="#c62828" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#hf-ar)"/>
+    </g>
+    <text x="28" y="138" font-size="19">browser</text><text x="194" y="138" font-size="20">socket</text>
+    <text x="378" y="50" font-size="21">read loop</text><text x="364" y="76" font-size="16" fill="#5a5650">parse, check, handle</text>
+    <text x="374" y="212" font-size="21">write pump</text><text x="356" y="238" font-size="16" fill="#5a5650">only writer; pings 20 s</text>
+    <text x="770" y="52" font-size="21">hub</text><text x="730" y="76" font-size="16" fill="#5a5650">room → connections</text>
+    <text x="556" y="44" font-size="16" fill="#5a5650">subscribe(room)</text>
+    <text x="580" y="262" font-size="16" fill="#2350b8">send queue, cap 64</text>
+    <text x="800" y="150" font-size="16" fill="#2350b8">publish:</text><text x="800" y="170" font-size="16" fill="#2350b8">never waits</text>
+    <text x="446" y="140" font-size="16" fill="#c62828">error → cancel(ctx): both exit</text>
+  </svg>
+<pre class="hf-code">
+type Conn struct {
+	user   string
+	send   chan []byte //✎ bounded; only the write pump reads it
+	cancel context.CancelFunc //✎ stops both goroutines
+}
+
+// offer never blocks: a full queue means a slow client.
+func (c *Conn) offer(msg []byte) bool {
+	select {
+	case c.send &lt;- msg:
+		return true
+	default:
+		return false
+	}
+}
+
+func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
+	user, err := s.tokens.Redeem(r.URL.Query().Get("token")) //✎ single-use, 60 s TTL
+	if err != nil {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+	c, err := websocket.Accept(w, r, &amp;websocket.AcceptOptions{
+		OriginPatterns: []string{"app.example.com"}, //✎ other origins get 403
+	})
+	if err != nil {
+		return //✎ Accept already wrote the error response
+	}
+	defer c.CloseNow()
+	c.SetReadLimit(64 &lt;&lt; 10) //✎ default 32 KiB; a larger message closes the connection with 1009
+
+	ctx, cancel := context.WithCancel(r.Context())
+	conn := &amp;Conn{user: user, send: make(chan []byte, 64), cancel: cancel}
+	defer s.hub.Remove(conn) //✎ leaves every room; safe to call twice
+	defer cancel()
+
+	go s.writePump(ctx, c, conn)
+	s.readLoop(ctx, c, conn) //✎ returns on close, error, or cancel
+}
+</pre>
+</section>
+
+<section class="page">
+  <p style="margin-top:0">The write pump is the only goroutine that writes. It also sends the heartbeat ping:</p>
+<pre class="hf-code">
+func (s *Server) writePump(ctx context.Context, c *websocket.Conn, conn *Conn) {
+	defer conn.cancel() //✎ a write failure also stops the read loop
+	ping := time.NewTicker(20 * time.Second)
+	defer ping.Stop()
+	for {
+		select {
+		case &lt;-ctx.Done():
+			return
+		case msg := &lt;-conn.send:
+			wctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+			err := c.Write(wctx, websocket.MessageText, msg)
+			cancel()
+			if err != nil {
+				return
+			}
+		case &lt;-ping.C:
+			pctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+			err := c.Ping(pctx) //✗ returns when the pong arrives; needs the read loop running
+			cancel()
+			if err != nil {
+				return
+			}
+		}
+	}
+}
+</pre>
+  <p>The read loop parses each message and checks permissions on every action:</p>
+<pre class="hf-code">
+type inbound struct {
+	Type  string `json:"type"`
+	Room  string `json:"room"`
+	After int64  `json:"after"` //✎ last applied event in this room
+	Text  string `json:"text"`
+}
+
+func (s *Server) readLoop(ctx context.Context, c *websocket.Conn, conn *Conn) {
+	for {
+		_, data, err := c.Read(ctx) //✎ also handles pong and close frames
+		if err != nil {
+			return
+		}
+		var m inbound
+		if json.Unmarshal(data, &amp;m) != nil {
+			c.Close(websocket.StatusPolicyViolation, "bad message")
+			return
+		}
+		switch m.Type {
+		case "subscribe":
+			if !s.acl.CanRead(conn.user, m.Room) { //✎ current permissions, not the ones at connect
+				conn.offer(errorEvent("forbidden", m.Room))
+				continue
+			}
+			s.hub.Join(m.Room, conn) //✎ join first...
+			s.replay(ctx, conn, m.Room, m.After) //✎ ...then replay; the client drops duplicates
+		case "send":
+			if !s.limits.Allow(conn.user) {
+				conn.offer(errorEvent("rate_limited", m.Room))
+				continue
+			}
+			s.chat.Post(ctx, conn.user, m.Room, m.Text) //✎ append to the log, then publish
+		default:
+			c.Close(websocket.StatusPolicyViolation, "unknown type")
+			return
+		}
+	}
+}
+</pre>
+  <div class="hf-box" data-kind="watch">
+    <p>Join the room before you replay. Replay first, then join, and an event published between the two calls is in neither, so the client never sees it.</p>
+  </div>
+  <div class="hf-box" data-kind="magnets" data-title="Code Magnets">
+    <p>The handler's lines fell off the fridge. Put them back in the order the handler runs them.</p>
+    <div class="hf-magnets"><span>go s.writePump(ctx, c, conn)</span><span>s.tokens.Redeem(token)</span><span>c.SetReadLimit(64 &lt;&lt; 10)</span><span>websocket.Accept(w, r, opts)</span><span>s.readLoop(ctx, c, conn)</span><span>defer s.hub.Remove(conn)</span></div>
+  </div>
+</section>
+
+<section class="page">
+  <h3 style="margin-top:0">The browser, with reconnect</h3>
+<pre class="hf-code">
+let attempt = 0;
+const cursors = loadCursors(); //✎ { r9: 104 } from localStorage: last applied seq per room
+
+async function connect() {
+  let ws;
+  try {
+    const res = await fetch("/rt/token", { method: "POST", credentials: "include" });
+    const { token } = await res.json();
+    ws = new WebSocket(`wss://rt.example.com/ws?token=${token}`);
+  } catch {
+    return retry();
+  }
+  let stable;
+  ws.onopen = () =&gt; {
+    for (const [room, after] of Object.entries(cursors)) {
+      ws.send(JSON.stringify({ type: "subscribe", room, after }));
+    }
+    stable = setTimeout(() =&gt; { attempt = 0; }, 60_000); //✎ reset backoff only after 60 s connected
+  };
+  ws.onmessage = (e) =&gt; {
+    const ev = JSON.parse(e.data);
+    if (ev.type !== "event") return handleControl(ev); //✎ errors, server_draining
+    if (ev.seq &lt;= (cursors[ev.room] ?? 0)) return; //✎ duplicate from replay
+    apply(ev);
+    cursors[ev.room] = ev.seq; //✗ save after apply, never before
+    saveCursors(cursors);
+  };
+  ws.onclose = (e) =&gt; {
+    clearTimeout(stable);
+    if (e.code === 1008) return showSignIn(); //✎ policy violation: retrying will not help
+    retry();
+  };
+}
+
+function retry() {
+  const cap = Math.min(30_000, 500 * 2 ** attempt++); //✎ 0.5 s, 1 s, 2 s ... 30 s
+  setTimeout(connect, Math.random() * cap); //✎ full jitter: uniform in [0, cap)
+}
+
+connect();
+</pre>
+  <h3>Close codes: flip each card</h3>
+  <div class="flips">
+    <details class="flip"><summary>1000</summary><div>Normal closure. Do not reconnect unless the user is still on the page.</div></details>
+    <details class="flip"><summary>1001</summary><div>Going away (page closed, server leaving). Reconnect with jitter.</div></details>
+    <details class="flip"><summary>1006</summary><div>No close frame: network drop, proxy kill, crash. Never sent on the wire. Reconnect with backoff.</div></details>
+    <details class="flip"><summary>1008</summary><div>Policy violation: auth, origin, ACL. Stop; re-authenticate.</div></details>
+    <details class="flip"><summary>1009</summary><div>Message too big. Fix the client; do not retry the same message.</div></details>
+    <details class="flip"><summary>1011</summary><div>Server error. Reconnect with backoff.</div></details>
+    <details class="flip"><summary>1012</summary><div>Service restart (drain). Reconnect with jitter.</div></details>
+    <details class="flip"><summary>1013</summary><div>Try again later (overload, slow consumer). Reconnect after a longer delay.</div></details>
+  </div>
+  <div class="hf-say" data-who="ops" data-name="ON-CALL">If you close everything with 1000, my dashboard cannot tell a user leaving from a bad deploy.</div>
+</section>
+
+<section class="page">
+  <h3 style="margin-top:0">WebSocket in production: more pages</h3>
+  <details class="pager"><summary>Logged-in users' sockets are opened from <code>evil.com</code></summary><div><b>Cause:</b> no <code>Origin</code> check. Browsers do not apply CORS to WebSocket, so a page on <code>evil.com</code> opens a socket to you with the user's cookies (cross-site WebSocket hijacking).<br><b>Fix:</b> allowlist origins; never set gorilla's <code>CheckOrigin</code> to <code>return true</code> to fix a dev error; prefer a connect token over cookies.</div></details>
+  <details class="pager"><summary>No way to send <code>Authorization: Bearer</code></summary><div><b>Cause:</b> browsers cannot set headers on <code>new WebSocket</code>.<br><b>Fix:</b> a short-lived single-use token in the URL (URLs reach logs, so it must expire in seconds), or auth in the first message.</div></details>
+  <details class="pager"><summary><code>Ping</code> never returns in <code>coder/websocket</code></summary><div><b>Cause:</b> the pong is read by <code>Read</code>; with no read loop nobody reads it.<br><b>Fix:</b> always run a read loop; for push-only connections call <code>c.CloseRead(ctx)</code>.</div></details>
+  <details class="pager"><summary>Corrupted frames or a panic under load</summary><div><b>Cause:</b> two goroutines write at once. gorilla/websocket supports one concurrent writer and panics or corrupts frames otherwise; <code>coder/websocket</code> serializes writes but a slow write still blocks the caller.<br><b>Fix:</b> one write pump per connection; publishers push to its queue.</div></details>
+  <details class="pager"><summary>"send on closed channel" panic after disconnects</summary><div><b>Cause:</b> closing the <code>send</code> channel on disconnect. A publisher that copied the subscriber list before removal sends on a closed channel and panics.<br><b>Fix:</b> cancel the context; let the channel be garbage collected.</div></details>
+  <details class="pager"><summary><code>http.Server.Shutdown</code> returns while sockets are open</summary><div><b>Cause:</b> it does not track hijacked connections.<br><b>Fix:</b> <code>srv.RegisterOnShutdown(hub.Drain)</code> and wait for the drain (v6).</div></details>
+  <details class="pager"><summary>Upgrade works locally, fails behind nginx</summary><div><b>Cause:</b> nginx speaks HTTP/1.0 upstream by default and strips <code>Upgrade</code>.<br><b>Fix:</b> <code>proxy_http_version 1.1; proxy_set_header Upgrade $http_upgrade; proxy_set_header Connection "upgrade"; proxy_read_timeout 3600s;</code></div></details>
+  <details class="pager"><summary>A laptop wakes from sleep and the page shows stale data</summary><div><b>Cause:</b> the browser does not know the TCP connection died; JavaScript cannot send ping frames.<br><b>Fix:</b> have the server send something every 20 s; if the client hears nothing for 45 s, it closes and reconnects.</div></details>
+  <details class="pager"><summary>Memory per connection jumps after enabling compression</summary><div><b>Cause:</b> <code>permessage-deflate</code> with context takeover keeps a compression window per connection per direction.<br><b>Fix:</b> leave compression off, or negotiate <code>no_context_takeover</code>.</div></details>
+  <div class="hf-box" data-kind="nodumb">
+    <dl>
+      <dt>If <code>coder/websocket</code> already serializes writes, why bother with a write pump?</dt>
+      <dd>Because a write to a slow phone still blocks whoever called it. With a pump, the publisher only drops a message into a queue and moves on. The next ticket is about exactly that.</dd>
+    </dl>
+  </div>
+  <div class="hf-box" data-kind="watch" data-title="Breaks when">
+    <p>One phone on a bad network reads slower than the room publishes. If the publisher waits for its write, every member of the room waits with it.</p>
+  </div>
+</section>
+
+<!-- ═══════════════ v3 HUB ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="Polling, SSE, WebSocket, Hub, Resume, Log + bus, Deploys" data-at="4"></div>
+  <div class="hf-ticket"><div class="src">TICKET #204</div><div class="msg">"Room r9 got laggy for everyone when Dave joined from the subway."<small>Reported by: 40 users in r9 · Assigned: you</small></div></div>
+  <h2>v3: The hub never waits on a socket</h2>
+  <p>A publish to room r9 goes into each member's queue. Watch three members with queues of 8:</p>
+<pre class="hf-lanes">
+## alice (good Wi-Fi)
+queue: 101 102 103 | sent by the pump
+## dave (subway)
+queue: 98 99 100 101 102 103 104 105 !106 | full: drop the live copy; dave replays 106 from his cursor
+## carol (badge counts)
+queue: b3 b4 b5 b6 b7 b8 b9 ~b10 | full: replace the badge slot with the latest count
+</pre>
+  <p class="small"><span class="pk">101</span> queued &nbsp; <span class="pk lost">106</span> dropped from the live path &nbsp; <span class="pk held">b10</span> replaced in place</p>
+<pre class="hf-code">
+type Hub struct {
+	mu     sync.RWMutex
+	rooms  map[string]map[*Conn]struct{}
+	joined map[*Conn]map[string]struct{} //✎ reverse index so Remove does not scan every room
+}
+
+func (h *Hub) Publish(room string, msg []byte) {
+	h.mu.RLock()
+	conns := make([]*Conn, 0, len(h.rooms[room]))
+	for c := range h.rooms[room] {
+		conns = append(conns, c)
+	}
+	h.mu.RUnlock() //✗ never touch connections while holding the lock
+
+	for _, c := range conns {
+		if !c.offer(msg) {
+			slowDrops.Inc() //✎ queue full: drop the live copy; the client replays it from the log
+		}
+	}
+}
+
+func (h *Hub) Remove(c *Conn) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for room := range h.joined[c] {
+		delete(h.rooms[room], c)
+		if len(h.rooms[room]) == 0 {
+			delete(h.rooms, room)
+		}
+	}
+	delete(h.joined, c) //✎ a second call finds nothing
+}
+</pre>
+  <div class="row">
+    <div class="sticky tl"><b>When one lock is not enough</b>One mutex is fine up to tens of thousands of connections. Beyond that, shard the maps by room (64 to 256 shards) so publishes to different rooms do not contend.</div>
+    <div class="sticky blue tr"><b>Cap rooms per connection</b>For example 200, so one client cannot make every publish scan huge sets.</div>
+  </div>
+</section>
+
+<section class="page">
+  <div class="hf-box" data-kind="sharpen" data-title="Full queue: what do you do?">
+    <p>Dave's queue is full. For each event, choose: <b>drop</b>, <b>replace with latest</b>, or <b>don't trust the socket</b>. Say why.</p>
+    <ol>
+      <li>A chat message.</li>
+      <li>An unread badge count.</li>
+      <li>A typing indicator.</li>
+      <li>A cursor or location.</li>
+      <li>A payment or order state.</li>
+    </ol>
+  </div>
+  <div class="hf-say think" data-who="you" data-name="YOU">Dave has been full for a second. Close his socket so he reconnects fresh?</div>
+  <p class="hand">Not yet. Close a client whose queue stays full for about <b>30 s</b>, with <b>1013</b>. Closing on the first full queue turns a network blip into a reconnect storm.</p>
+  <div class="hf-say right" data-who="user" data-name="DAVE, OUT OF THE TUNNEL">Wait. You dropped message 106 for me. Where did it go?</div>
+  <div class="hf-box" data-kind="watch" data-title="Breaks when">
+    <p>A dropped chat message, or one sent while a phone was in a tunnel, is simply gone. The socket is a delivery path, not storage.</p>
+  </div>
+</section>
+
+<!-- ═══════════════ v4 RESUME ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="Polling, SSE, WebSocket, Hub, Resume, Log + bus, Deploys" data-at="5"></div>
+  <div class="hf-ticket"><div class="src">TICKET #205</div><div class="msg">"I went through a tunnel and three messages never showed up."<small>Reported by: Dave · Assigned: you</small></div></div>
+  <h2>v4: Event IDs and resume</h2>
+  <p>Each event gets a <b>per-room sequence number</b> when it is stored. The client keeps the last one it applied, its <span class="hl">cursor</span>, sends it on reconnect, and the server replays what came after.</p>
+<pre class="hf-lanes">
+## room r9 log (retention kept 101 and up)
+log: ~097 ~098 ~099 ~100 101 102 103 104 105 106 107 108 109 110 | 097 to 100 trimmed (MAXLEN)
+## client A, cursor 104
+A: 101 102 103 104 | applied before the drop
+A: 105 106 107 108 | replay after 104
+A: 109 110 | then live
+## client B, cursor 098
+B: !098 |! older than the oldest kept (101): send a snapshot + cursor 110, show a gap notice
+</pre>
+  <p>The write path, in order:</p>
+<pre class="hf-code">
+1. Validate and authorize the message.
+2. Append to the room's log; get seq 105.        durable; fail the request if this fails //✎ the only step that must succeed
+3. Publish (room r9, seq 105, body) to the hub.  best effort; replay covers a loss
+</pre>
+<pre class="hf-code">
+// messages(room text, seq bigint, body jsonb, primary key (room, seq))
+// seq comes from UPDATE rooms SET last_seq = last_seq + 1 WHERE id = $1 RETURNING last_seq,
+// in the same transaction as the INSERT.
+
+var ErrTrimmed = errors.New("cursor older than retention")
+
+func (l *Log) ReadAfter(ctx context.Context, room string, after int64) ([]Event, error) {
+	var oldest int64
+	err := l.db.QueryRowContext(ctx,
+		`SELECT coalesce(min(seq), 0) FROM messages WHERE room = $1`, room).Scan(&amp;oldest)
+	if err != nil {
+		return nil, err
+	}
+	if oldest &gt; after+1 {
+		return nil, ErrTrimmed //✗ events after the cursor were deleted: send a snapshot instead
+	}
+	rows, err := l.db.QueryContext(ctx,
+		`SELECT seq, body FROM messages WHERE room = $1 AND seq &gt; $2 ORDER BY seq LIMIT 500`, room, after)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Event
+	for rows.Next() {
+		var ev Event
+		if err := rows.Scan(&amp;ev.Seq, &amp;ev.JSON); err != nil {
+			return nil, err
+		}
+		out = append(out, ev)
+	}
+	return out, rows.Err()
+}
+</pre>
+  <p>On <code>ErrTrimmed</code> the server sends a snapshot (the last page of messages, the current document, the current dashboard values) and a fresh cursor. The client replaces its state and shows "older messages may be missing; scroll to load history".</p>
+</section>
+
+<section class="page">
+  <div class="row">
+    <div class="sticky tl"><b>Gaps on the live stream</b>Because <code>seq</code> increases by one per room, 107 after 105 means 106 was dropped. The client resubscribes with <code>after: 105</code>.</div>
+    <div class="sticky green tr"><b>Watch this ratio</b>Track <code>snapshot resumes / all resumes</code>. A rising rate means retention is shorter than how long clients stay away, usually mobile apps in the background.</div>
+  </div>
+  <div class="hf-box" data-kind="watch">
+    <p>Redis Streams does not report a trimmed cursor. <code>XRANGE room:r9 (&lt;old-id&gt; +</code> returns whatever entries remain, with no error, so the gap is silent. Compare the cursor against <code>max-deleted-entry-id</code> from <code>XINFO STREAM</code> (Redis 7) first. Kafka reports the same case as <code>OFFSET_OUT_OF_RANGE</code> when <code>auto.offset.reset=none</code>.</p>
+  </div>
+  <div class="hf-say think" data-who="pm" data-name="PRODUCT MANAGER">Can't we just promise exactly-once delivery?</div>
+  <p class="hand">Phones reconnect and servers die mid-write. Offer this contract instead:</p>
+<pre class="hf-code">
+The server stores each event once, with a per-room seq.
+A client may receive an event more than once (replay overlaps live). //✎ duplicates are expected
+The client drops seq &lt;= cursor and saves the cursor after applying. //✎ dedupe + order of operations
+Within retention the client misses nothing; past it, it gets a snapshot.
+</pre>
+  <div class="hf-box" data-kind="bethe" data-title="Be the client">
+    <p>Your cursor for r9 is <b>104</b>. You reconnect, subscribe with <code>after: 104</code>, and receive, in this order: <span class="pk">103</span> <span class="pk">105</span> <span class="pk">106</span> <span class="pk">106</span> <span class="pk">108</span>. Which do you apply, which do you drop, and what do you do after 108?</p>
+    <p class="hand">apply: ________ &nbsp; drop: ________ &nbsp; after 108: ________</p>
+  </div>
+  <div class="hf-box" data-kind="spotbug">
+    <p>This client loses a message whenever the tab crashes mid-render. Why?</p>
+<pre class="hf-code">
+ws.onmessage = (e) =&gt; {
+  const ev = JSON.parse(e.data);
+  cursors[ev.room] = ev.seq;
+  saveCursors(cursors);
+  apply(ev);
+};
+</pre>
+  </div>
+  <div class="hf-box" data-kind="watch" data-title="Breaks when">
+    <p>One server cannot hold 1 million sockets. Bob's socket ends up on a different server from the one that stored Alice's message.</p>
+  </div>
+</section>
+
+<!-- ═══════════════ v5 LOG + BUS ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="Polling, SSE, WebSocket, Hub, Resume, Log + bus, Deploys" data-at="6"></div>
+  <div class="hf-ticket"><div class="src">TICKET #206</div><div class="msg">"Server is at 180,000 connections and 6 GB. Launch is next week."<small>Reported by: on-call · Assigned: you</small></div></div>
+  <h2>v5: Many servers, a log and a bus</h2>
+  <p>First, how much does one idle connection cost? It is mostly memory:</p>
+  <svg class="fig" viewBox="0 0 900 140" role="img" aria-label="About 30 KB per idle connection on a tuned Go edge: TLS state about 12 KB, kernel socket and 4 KB buffers about 10 KB, two goroutine stacks about 4 KB, queue and structs about 6 KB.">
+    <g class="rough">
+      <rect x="20" y="40" width="336" height="50" fill="#fff3a3" stroke="#1d1d1f" stroke-width="2"/>
+      <rect x="356" y="40" width="280" height="50" fill="#fff" stroke="#1d1d1f" stroke-width="2"/>
+      <rect x="636" y="40" width="112" height="50" fill="#fff" stroke="#1d1d1f" stroke-width="2"/>
+      <rect x="748" y="40" width="132" height="50" fill="#f1ede4" stroke="#1d1d1f" stroke-width="2"/>
+    </g>
+    <text x="34" y="72" font-size="20">TLS state ~12 KB</text><text x="368" y="72" font-size="18">kernel + buffers ~10 KB</text>
+    <text x="646" y="66" font-size="16">2 goroutine</text><text x="646" y="84" font-size="16">stacks ~4 KB</text>
+    <text x="758" y="66" font-size="16">queue, structs</text><text x="758" y="84" font-size="16">~6 KB</text>
+    <text x="20" y="28" font-size="19" fill="#2350b8">~30 KB per idle connection on a tuned Go edge (an estimate; measure yours)</text>
+    <text x="20" y="122" font-size="19" fill="#c62828">200,000 connections ≈ 6 GB, plus 20 to 40% for fragmentation</text>
+  </svg>
+  <div class="hf-box" data-kind="sharpen">
+    <p>1,000,000 users online. Each 64 GB edge holds 200,000 connections. How many edges, and why buy more than that?</p>
+    <p class="hand">edges: ________ &nbsp;&nbsp; plus headroom for: ________</p>
+  </div>
+  <div class="hf-say" data-who="kernel" data-name="THE EDGE SERVER">Capacity is memory per open connection, not CPU per message. Idle sockets cost me RAM all day. A 64 GB edge holds roughly 200,000 to 500,000, depending on traffic and runtime.</div>
+  <div class="hf-box" data-kind="nodumb">
+    <dl>
+      <dt>WhatsApp did 2 million per server. Why not us?</dt>
+      <dd>Erlang/BEAM processes are smaller (WhatsApp reported 2 million connections per server in 2012), so the numbers do not carry over between runtimes.</dd>
+      <dt>Which knobs shrink a connection?</dt>
+      <dd><code>SO_RCVBUF</code> and <code>SO_SNDBUF</code> at 4 KB stop autotuned buffers growing to MBs under traffic, at the cost of lower throughput per connection, and they disable receive autotuning. A queue of 64 slots instead of 256 saves ~15 KB per connection but absorbs smaller bursts. Compression off saves tens to hundreds of KB per connection and puts more bytes on the wire.</dd>
+    </dl>
+  </div>
+</section>
+
+<section class="page">
+  <p style="margin-top:0">With five or more edges, Alice and Bob land on different servers. Two systems split the delivery job:</p>
+  <svg class="fig" viewBox="0 0 900 300" role="img" aria-label="Alice posts to the chat API, which appends to the durable log and gets seq 105, then publishes on the live bus. Edges 1 and 3 subscribed to r9 and push to bob, carol, dave and erin. Edge 2 has no r9 subscribers and gets nothing.">
+    <g class="rough">
+      <rect x="10" y="40" width="80" height="50" rx="8" fill="#fff" stroke="#1d1d1f" stroke-width="2"/>
+      <rect x="130" y="40" width="120" height="50" rx="8" fill="#fff" stroke="#1d1d1f" stroke-width="2"/>
+      <rect x="300" y="30" width="170" height="70" rx="22" fill="#fff3a3" stroke="#1d1d1f" stroke-width="2"/>
+      <rect x="300" y="190" width="170" height="64" rx="8" fill="#fff" stroke="#1d1d1f" stroke-width="2"/>
+      <rect x="590" y="30" width="130" height="56" rx="8" fill="#fff" stroke="#1d1d1f" stroke-width="2"/>
+      <rect x="590" y="120" width="130" height="56" rx="8" fill="#f1ede4" stroke="#8a857c" stroke-width="2" stroke-dasharray="6 5"/>
+      <rect x="590" y="210" width="130" height="56" rx="8" fill="#fff" stroke="#1d1d1f" stroke-width="2"/>
+      <path d="M92 65 L126 65" stroke="#1d1d1f" stroke-width="2" marker-end="url(#hf-ak)"/>
+      <path d="M252 65 L296 65" stroke="#1d1d1f" stroke-width="2" marker-end="url(#hf-ak)"/>
+      <path d="M385 102 L385 186" stroke="#1d1d1f" stroke-width="2" marker-end="url(#hf-ak)"/>
+      <path d="M472 212 C 530 200, 540 70, 586 60" stroke="#2350b8" stroke-width="2" fill="none" marker-end="url(#hf-ab)"/>
+      <path d="M472 230 C 530 232, 550 238, 586 238" stroke="#2350b8" stroke-width="2" fill="none" marker-end="url(#hf-ab)"/>
+      <path d="M722 50 L776 40" stroke="#2350b8" stroke-width="2" marker-end="url(#hf-ab)"/>
+      <path d="M722 68 L776 78" stroke="#2350b8" stroke-width="2" marker-end="url(#hf-ab)"/>
+      <path d="M722 230 L776 220" stroke="#2350b8" stroke-width="2" marker-end="url(#hf-ab)"/>
+      <path d="M722 248 L776 258" stroke="#2350b8" stroke-width="2" marker-end="url(#hf-ab)"/>
+    </g>
+    <text x="26" y="72" font-size="19">alice</text><text x="148" y="72" font-size="19">chat API</text>
+    <text x="320" y="62" font-size="20">durable log</text><text x="318" y="86" font-size="16" fill="#5a5650">XADD room:r9 → 105</text>
+    <text x="336" y="220" font-size="20">live bus</text><text x="314" y="242" font-size="16" fill="#5a5650">PUBLISH room:r9</text>
+    <text x="377" y="150" font-size="17" fill="#2350b8" text-anchor="end">2 publish, after the append</text>
+    <text x="256" y="122" font-size="17" fill="#2350b8">1 append</text>
+    <text x="622" y="64" font-size="19">edge 1</text><text x="622" y="154" font-size="19" fill="#5a5650">edge 2</text><text x="622" y="244" font-size="19">edge 3</text>
+    <text x="784" y="46" font-size="18">bob</text><text x="784" y="86" font-size="18">carol</text><text x="784" y="226" font-size="18">dave</text><text x="784" y="266" font-size="18">erin</text>
+    <text x="732" y="154" font-size="16" fill="#5a5650">no r9 subscribers:</text><text x="732" y="172" font-size="16" fill="#5a5650">gets nothing</text>
+    <text x="10" y="292" font-size="18" fill="#c62828">A lost bus message is fine: clients replay 105 from the log on their next reconnect.</text>
+  </svg>
+  <div class="hf-box" data-kind="fireside">
+    <div class="fire">
+      <div class="sp">Log</div><div>I keep every event for replay. Within retention I never lose one. Postgres table, Redis Streams, Kafka, NATS JetStream: any of those can be me.</div>
+      <div class="sp b">Bus</div><div>I tell the right edges within milliseconds. I can lose events, and that's fine, because replay covers it. Redis Pub/Sub or NATS core.</div>
+      <div class="sp">Log</div><div>Each edge subscribes on you to the rooms its local clients joined, and unsubscribes when the last local member leaves. So a publish reaches only edges with subscribers.</div>
+    </div>
+  </div>
+  <div class="hf-box" data-kind="sharpen" data-title="Which mistake caused this?">
+    <div class="match">
+      <div>Redis Pub/Sub as the only store</div><i>• • •</i><div>Adding shards does not add bus capacity</div>
+      <div>Kafka as the live wake-up path</div><i>• • •</i><div>A 10 s failover loses messages forever</div>
+      <div>Classic <code>PUBLISH</code> on Redis Cluster</div><i>• • •</i><div>N² connections; breaks past a few dozen nodes</div>
+      <div>Edges calling each other directly</div><i>• • •</i><div>Fanout takes hundreds of ms to seconds</div>
+    </div>
+  </div>
+</section>
+
+<section class="page">
+  <div class="hf-box" data-kind="nodumb">
+    <dl>
+      <dt>What about a livestream chat with 200,000 viewers on every edge?</dt>
+      <dd>Hot rooms need more than the bus. Rate-limit publishers, coalesce ("1.2K people are typing"), and for very large rooms add a layer of regional fanout nodes so each node sends to a bounded number of targets. A tree fixes subscriber count, not publish rate: 100,000 viewers × 1,000 messages/s is 100 million deliveries per second.</dd>
+      <dt>Should the load balancer send a returning client to the same edge?</dt>
+      <dd>Load balancer affinity is optional when state lives in the log and the bus. It helps only for local caches; cookie stickiness survives mobile IP changes, source-IP hashing does not.</dd>
+    </dl>
+  </div>
+  <div class="hf-say" data-who="ops" data-name="ON-CALL">Launch went fine. Then two things: every connection dies at exactly 60 seconds, and my 3 p.m. deploy paged me at 3:01.</div>
+  <div class="hf-box" data-kind="watch" data-title="Breaks when">
+    <p>Connections die after exactly 60 s behind the load balancer, and every deploy sends 200,000 clients back at the same moment.</p>
+  </div>
+</section>
+
+<!-- ═══════════════ v6 DEPLOYS ═══════════════ -->
+<section class="page">
+  <div class="hf-here" data-steps="Polling, SSE, WebSocket, Hub, Resume, Log + bus, Deploys" data-at="7"></div>
+  <div class="hf-ticket"><div class="src">TICKET #207</div><div class="msg">"Every quiet connection dies at 60 s. Mobile ones die even sooner."<small>Reported by: on-call · Assigned: you</small></div></div>
+  <h2>v6: Heartbeats under every idle timer</h2>
+  <p>NATs, proxies, and load balancers drop connections that stay silent past their idle timer, usually without telling either end. The client then waits forever on a dead socket (a <b>half-open</b> connection).</p>
+  <svg class="fig" viewBox="0 0 900 290" role="img" aria-label="Idle timers in the path: mobile carrier NAT 30 to 300 s, corporate proxy 60 to 600 s, nginx proxy_read_timeout 60 s default, AWS ALB idle timeout 60 s default, Cloudflare proxy 100 s, GCP backend timeout 30 s default. A heartbeat every 20 s sits under all of them.">
+    <g class="rough">
+      <rect x="250" y="20" width="75" height="26" fill="#f1ede4" stroke="#1d1d1f" stroke-width="1.8"/><rect x="325" y="20" width="550" height="26" fill="#fff" stroke="#8a857c" stroke-width="1.6" stroke-dasharray="6 5"/>
+      <rect x="250" y="60" width="150" height="26" fill="#f1ede4" stroke="#1d1d1f" stroke-width="1.8"/><rect x="400" y="60" width="475" height="26" fill="#fff" stroke="#8a857c" stroke-width="1.6" stroke-dasharray="6 5"/>
+      <rect x="250" y="100" width="150" height="26" fill="#f1ede4" stroke="#1d1d1f" stroke-width="1.8"/>
+      <rect x="250" y="140" width="150" height="26" fill="#f1ede4" stroke="#1d1d1f" stroke-width="1.8"/>
+      <rect x="250" y="180" width="250" height="26" fill="#f1ede4" stroke="#1d1d1f" stroke-width="1.8"/>
+      <rect x="250" y="220" width="75" height="26" fill="#fff2f0" stroke="#c62828" stroke-width="1.8"/>
+      <path d="M300 10 L300 256" stroke="#2350b8" stroke-width="3"/>
+    </g>
+    <text x="240" y="39" font-size="17" text-anchor="end">mobile carrier NAT</text><text x="882" y="39" font-size="15" text-anchor="end" fill="#5a5650">30 to 300 s</text>
+    <text x="240" y="79" font-size="17" text-anchor="end">corporate proxy</text><text x="882" y="79" font-size="15" text-anchor="end" fill="#5a5650">60 to 600 s</text>
+    <text x="240" y="119" font-size="17" text-anchor="end">nginx proxy_read_timeout</text><text x="410" y="119" font-size="15" fill="#5a5650">60 s default</text>
+    <text x="240" y="159" font-size="17" text-anchor="end">AWS ALB idle timeout</text><text x="410" y="159" font-size="15" fill="#5a5650">60 s default</text>
+    <text x="240" y="199" font-size="17" text-anchor="end">Cloudflare proxy</text><text x="510" y="199" font-size="15" fill="#5a5650">100 s</text>
+    <text x="240" y="239" font-size="17" text-anchor="end">GCP backend timeout</text><text x="335" y="239" font-size="15" fill="#c62828">30 s default: caps the whole lifetime</text>
+    <text x="310" y="280" font-size="19" fill="#2350b8">heartbeat every 20 s: under the shortest idle timer</text>
+  </svg>
+<pre class="hf-code">
+heartbeat interval &lt; shortest idle timer in the path     20 s is a safe default
+declare dead after   2 to 3 missed heartbeats            WebSocket: ping timeout; SSE: write error
+egress              ~150 B on the wire per ping + pong with TCP/IP and TLS headers //✎ halve the interval, double this
+                    1,000,000 connections at 20 s = 50,000 pings/s ≈ 7.5 MB/s ≈ 27 GB/hour
+</pre>
+  <div class="cards">
+    <div class="card"><div class="hand">WebSocket</div><p class="small">The server pings (the write pump in v2); the browser answers with a pong automatically.</p></div>
+    <div class="card"><div class="hand">SSE</div><p class="small">The server writes a <code>: ping</code> comment. A dead client shows up as a write error or a passed write deadline.</p></div>
+    <div class="card"><div class="hand">How often?</div><p class="small">Shorter detects death sooner but multiplies egress and phone battery. 20 to 30 s suits chat; 5 to 10 s suits trading screens.</p></div>
+    <div class="card"><div class="hand">At 1M connections</div><p class="small">One <code>time.Ticker</code> per connection is 50,000 timer wakeups per second. Use one ticker per hub shard that pings all its connections.</p></div>
+  </div>
+  <div class="hf-box" data-kind="watch">
+    <p>On GCP's external Application Load Balancer, the backend service timeout (30 s by default) is the maximum lifetime of a WebSocket, not an idle timeout. Heartbeats do not help; raise the timeout.</p>
+  </div>
+  <div class="hf-say think" data-who="pm" data-name="PRODUCT MANAGER">Ping every second, then nothing ever times out.</div>
+  <div class="hf-box" data-kind="sharpen" data-title="Price the heartbeat">
+    <p>ChatterBox users sit behind an AWS ALB (60 s idle) and carrier NATs as short as 30 s. Using ~150 B per ping + pong, what does a 1 s heartbeat cost per hour for 1,000,000 connections, compared with 20 s? Which interval do you pick?</p>
+    <p class="hand">1 s: ________ GB/hour &nbsp;&nbsp; 20 s: ________ GB/hour &nbsp;&nbsp; pick: ________</p>
+  </div>
+</section>
+
+<section class="page">
+  <div class="hf-ticket"><div class="src">TICKET #208</div><div class="msg">"Deployed edge 3 at 15:00. Every other edge hit 100% CPU at 15:00:02."<small>Reported by: on-call · Assigned: you</small></div></div>
+  <h2>v6, part 2: Draining before a deploy</h2>
+  <p>Restarting a node closes every socket on it, and each client returns with a TLS handshake, a token check, a replay read, and new bus subscriptions. A drain does not reduce that work. <span class="hl">It spreads it.</span></p>
+  <svg class="fig" viewBox="0 0 900 250" role="img" aria-label="Reconnects per second after restarting a node with 200,000 sockets. With a fixed 2 s retry, two tall bars: 100,000 reconnects per second. With a drain hint and full jitter over 30 s, thirty short bars: about 6,700 per second.">
+    <g class="rough">
+      <path d="M40 110 L860 110 M40 230 L860 230" stroke="#1d1d1f" stroke-width="2"/>
+      <rect x="44" y="20" width="22" height="90" fill="#fff2f0" stroke="#c62828" stroke-width="2"/>
+      <rect x="70" y="20" width="22" height="90" fill="#fff2f0" stroke="#c62828" stroke-width="2"/>
+      <g fill="#fff" stroke="#2350b8" stroke-width="1.8">
+        <rect x="44" y="224" width="22" height="6"/><rect x="71" y="224" width="22" height="6"/><rect x="98" y="224" width="22" height="6"/><rect x="125" y="224" width="22" height="6"/><rect x="152" y="224" width="22" height="6"/><rect x="179" y="224" width="22" height="6"/><rect x="206" y="224" width="22" height="6"/><rect x="233" y="224" width="22" height="6"/><rect x="260" y="224" width="22" height="6"/><rect x="287" y="224" width="22" height="6"/><rect x="314" y="224" width="22" height="6"/><rect x="341" y="224" width="22" height="6"/><rect x="368" y="224" width="22" height="6"/><rect x="395" y="224" width="22" height="6"/><rect x="422" y="224" width="22" height="6"/><rect x="449" y="224" width="22" height="6"/><rect x="476" y="224" width="22" height="6"/><rect x="503" y="224" width="22" height="6"/><rect x="530" y="224" width="22" height="6"/><rect x="557" y="224" width="22" height="6"/><rect x="584" y="224" width="22" height="6"/><rect x="611" y="224" width="22" height="6"/><rect x="638" y="224" width="22" height="6"/><rect x="665" y="224" width="22" height="6"/><rect x="692" y="224" width="22" height="6"/><rect x="719" y="224" width="22" height="6"/><rect x="746" y="224" width="22" height="6"/><rect x="773" y="224" width="22" height="6"/><rect x="800" y="224" width="22" height="6"/><rect x="827" y="224" width="22" height="6"/>
+      </g>
+    </g>
+    <text x="120" y="50" font-size="21" fill="#c62828">fixed 2 s retry: 200,000 in 2 s = 100,000 reconnects/s</text>
+    <text x="120" y="80" font-size="17" fill="#5a5650">every other edge pays it at once</text>
+    <text x="44" y="190" font-size="21" fill="#2350b8">drain hint + full jitter over 30 s: ≈ 6,700 reconnects/s</text>
+    <text x="40" y="248" font-size="15" fill="#5a5650">0 s</text><text x="836" y="248" font-size="15" fill="#5a5650">30 s</text>
+  </svg>
+<pre class="hf-code">
+peak reconnect rate ≈ sockets closed / max(drain window, client jitter window)
+200,000 sockets over a 30 s window ≈ 6,700/s
+× ~0.5 ms CPU per TLS 1.3 handshake ≈ 3.3 cores across the fleet
+</pre>
+  <div class="hf-box" data-kind="magnets" data-title="Code Magnets">
+    <p>Put the drain steps in order.</p>
+    <div class="hf-magnets" style="white-space:normal"><span style="white-space:normal">Close in batches over the window with 1012 (WebSocket), or end the response (SSE)</span><span style="white-space:normal">Fail <code>/readyz</code> and wait 5 to 15 s for the load balancer to stop sending new connections</span><span style="white-space:normal">Remove hub entries, cancel the pumps, exit before the orchestrator's grace period ends</span><span style="white-space:normal">Send each client <code style="word-break:break-all">{"type":"server_draining","jitter_ms":30000}</code> (SSE: <code>event: server_draining</code>)</span></div>
+  </div>
+<pre class="hf-code">
+srv.RegisterOnShutdown(func() { hub.Drain(30 * time.Second) }) //✗ Shutdown does not wait for hijacked sockets
+</pre>
+  <div class="row">
+    <div class="sticky tl"><b>The client half</b>The client side is <code>retry()</code> in v2: full jitter, a 30 s cap, and a backoff reset only after 60 s connected.</div>
+    <div class="sticky blue tr"><b>Storms on a schedule</b>A fixed retry interval makes every client return at the same instant after an outage. A load balancer with a maximum connection age causes the same storm on a schedule; treat it like a deploy.</div>
+  </div>
+</section>
+
+<section class="page">
+  <div class="hf-ticket"><div class="src">TICKET #209</div><div class="msg">"I removed Eve from #finance two hours ago. She still sees new messages."<small>Reported by: workspace admin · Assigned: you</small></div></div>
+  <h2>v6, part 3: Security on connections that live for hours</h2>
+  <div class="hf-say think" data-who="you" data-name="YOU">We checked her token at connect. She's authorized.</div>
+  <p class="hand">She <i>was</i>. A check at connect time is stale 30 minutes later.</p>
+  <div class="flips">
+    <details class="flip"><summary>At connect, check…</summary><div>TLS only; authenticate user, tenant, device; WebSocket <code>Origin</code> allowlist; per-IP and per-user connection caps.</div></details>
+    <details class="flip"><summary>On every subscribe, check…</summary><div>The ACL against current permissions.</div></details>
+    <details class="flip"><summary>On every inbound message, check…</summary><div>Type allowlist, size limit (<code>SetReadLimit</code>), rate limit per connection and per tenant.</div></details>
+    <details class="flip"><summary>Over time, enforce…</summary><div>A maximum connection age (for example 1 to 24 hours) so reconnects re-run auth; server-initiated close with 1008 on logout-everywhere or account suspension.</div></details>
+  </div>
+  <div class="sticky green tl"><b>SSE gets this for free</b>SSE gets cookie and CORS behaviour from normal HTTP, and its automatic reconnect picks up refreshed cookies.</div>
+  <div class="hf-box" data-kind="sharpen">
+    <p>Which check would have stopped Eve's messages, and what close code does the server send if it has to kick her off right away?</p>
+    <p class="hand">check: ________ &nbsp;&nbsp; close code: ________</p>
+  </div>
+</section>
+
+<!-- ═══════════════ CASEBOOK ═══════════════ -->
+<section class="page">
+  <h2>The casebook</h2>
+  <p>Eight real pages from ChatterBox's first month. Read the symptom, guess the cause, then open the card.</p>
+  <details class="pager"><summary>Mobile users disconnect every few minutes. Disconnects cluster at the same connection age, mostly on cellular networks.</summary><div><b>Cause:</b> the heartbeat interval is longer than a carrier NAT idle timer (30 to 300 s), so the NAT forgets the connection.<br><b>Fix:</b> send a heartbeat every 20 s (v6).</div></details>
+  <details class="pager"><summary>Every connection drops at the same minute mark. The disconnect graph shows a spike at the same second every few minutes, on every edge.</summary><div><b>Cause:</b> a load balancer idle timeout, maximum connection age, or the GCP backend service timeout (30 s default).<br><b>Fix:</b> raise the timeout, heartbeat under it, and add jitter to reconnects.</div></details>
+  <details class="pager"><summary>Reconnects reach 30× baseline after each deploy. TLS handshakes per second spike on the remaining nodes and their latency rises.</summary><div><b>Cause:</b> no drain hint and a fixed client retry, so all 200,000 clients of the restarted node return within 2 s.<br><b>Fix:</b> drain over a window and use full-jitter backoff (v6).</div></details>
+  <details class="pager"><summary>Memory climbs after users disconnect. Goroutine count is twice the socket count plus a growing remainder; hub entries outnumber sockets.</summary><div><b>Cause:</b> one exit path skips cleanup, so goroutines and hub entries leak.<br><b>Fix:</b> one idempotent <code>Remove</code> deferred in the handler, and cancel the context on every exit path (v2, v3).</div></details>
+  <details class="pager"><summary>One slow client makes a whole room laggy. Fanout duration for room r9 is seconds; one connection's queue sits at its cap.</summary><div><b>Cause:</b> the publisher writes to sockets directly or blocks on a full queue.<br><b>Fix:</b> a bounded queue per connection, a non-blocking offer, and a per-event policy for full queues (v3).</div></details>
+  <details class="pager"><summary>Users miss messages after a reconnect. Clients report gaps; the server log has the messages.</summary><div><b>Cause:</b> the bus was used as the only store, the client saved its cursor before applying the event, or the server replayed before joining the room.<br><b>Fix:</b> append to the log first, save the cursor after apply, and join before replay (v2, v4).</div></details>
+  <details class="pager"><summary>SSE works locally, but in production events arrive in bursts every 30 s. Server send time and client receive time differ by up to 30 s.</summary><div><b>Cause:</b> a proxy or gzip middleware buffers the stream.<br><b>Fix:</b> set <code>X-Accel-Buffering: no</code>, turn off <code>proxy_buffering</code>, and skip compression for <code>text/event-stream</code> (v1).</div></details>
+  <details class="pager"><summary>A user removed from a channel still receives its messages. Their connection is 6 hours old and the role change was 2 hours ago.</summary><div><b>Cause:</b> authorization ran only at connect.<br><b>Fix:</b> check the ACL on every subscribe, set a maximum connection age, and close with 1008 when permissions are revoked (v6).</div></details>
+  <div class="hf-say" data-who="ops" data-name="ON-CALL">Log one line per connection close (connection ID, hashed user ID, transport, edge, close code, reason, age, messages in and out, peak queue depth), not one per message. Those fields answer most of these pages.</div>
+</section>
+
+<!-- ═══════════════ INTERVIEW ═══════════════ -->
+<section class="page">
+  <h2>In the interview room</h2>
+  <p>Bring this in when the server must tell the client something without being asked: chat, notifications, presence, live scores, dashboards, collaborative editing, ride tracking, LLM token streaming. For each question, a <span class="circ">good</span> answer and what a <span class="hl">staff</span> answer adds.</p>
+  <div class="hf-say" data-who="interviewer" data-name="INTERVIEWER">How do clients get new messages?</div>
+  <div class="hf-say right" data-who="you" data-name="YOU">Good: "WebSocket." Staff: "SSE for push with actions over POST; WebSocket only where the client sends often; long polling fallback; APNs or FCM when the app is closed."</div>
+  <div class="hf-say" data-who="interviewer" data-name="INTERVIEWER">How many servers?</div>
+  <div class="hf-say right" data-who="you" data-name="YOU">Good: "A few, behind a load balancer." Staff: "~30 KB per connection, so 200,000 to 500,000 per 64 GB edge; capacity is memory, not messages per second."</div>
+  <div class="hf-say" data-who="interviewer" data-name="INTERVIEWER">Alice and Bob are on different servers.</div>
+  <div class="hf-say right" data-who="you" data-name="YOU">Good: "Redis Pub/Sub between servers." Staff: "Append to a durable per-room log first; the bus only wakes edges and may lose messages."</div>
+  <div class="hf-say" data-who="interviewer" data-name="INTERVIEWER">Bob's phone was offline for 10 minutes.</div>
+  <div class="hf-say right" data-who="you" data-name="YOU">Good: "Store messages in a database." Staff: "Per-room seq, client cursor saved after apply, join then replay, snapshot past retention."</div>
+  <div class="hf-say" data-who="interviewer" data-name="INTERVIEWER">One client is on a slow network.</div>
+  <div class="hf-say right" data-who="you" data-name="YOU">Good: "Buffer for it." Staff: "Bounded queue per connection; drop, replace, or close by event type; never block the publisher."</div>
+  <div class="hf-say" data-who="interviewer" data-name="INTERVIEWER">How do you deploy? And can you promise exactly-once?</div>
+  <div class="hf-say right" data-who="you" data-name="YOU">Good: "Rolling restart" and "acks." Staff: "Drain with a hint, 1012, full-jitter reconnect; peak = sockets / jitter window. And at-least-once with per-room seq and client dedupe."</div>
+</section>
+
+<section class="page">
+  <h3 style="margin-top:0">Where this chapter shows up</h3>
+  <div class="cards">
+    <div class="card"><div class="hand"><a href="../../markdown/system-design/10-problems/03-realtime-messaging.md">Realtime messaging</a></div><p class="small">Edges, log and bus, cursors, slow clients</p></div>
+    <div class="card"><div class="hand"><a href="../../markdown/system-design/10-problems/10-notification-system.md">Notification system</a></div><p class="small">Socket when online, push when offline, dedupe by ID</p></div>
+    <div class="card"><div class="hand"><a href="../../markdown/system-design/10-problems/09-collaborative-editing.md">Collaborative editing</a></div><p class="small">WebSocket, snapshot plus operations since a version</p></div>
+    <div class="card"><div class="hand">Scores, tickers, dashboards</div><p class="small">SSE, coalescing to a fixed rate, hot-room fanout</p></div>
+    <div class="card"><div class="hand">LLM chat UI</div><p class="small">SSE streaming of tokens from one request</p></div>
+  </div>
+  <h3>Mistakes that cost points</h3>
+  <ul style="list-style:none;padding-left:0">
+    <li>❌ The socket as the only delivery guarantee, with no log and no cursor.</li>
+    <li>❌ WebSocket for one-way push with no reason.</li>
+    <li>❌ Sizing edges by messages per second instead of open connections.</li>
+    <li>❌ A deploy story with no drain and no jitter.</li>
+  </ul>
+
+  <div class="hf-box" data-kind="bullets">
+    <ul>
+      <li>Polling load follows clients, not events: 1M / 5 s = 200k req/s.</li>
+      <li>SSE: <code>text/event-stream</code>, <code>id:</code> + <code>Last-Event-ID</code>, flush, <code>WriteTimeout</code> 0, no proxy buffering.</li>
+      <li>WebSocket: 101 upgrade, Origin allowlist, connect token, read loop + one write pump, cancel the context.</li>
+      <li>Hub: bounded queue, non-blocking offer, full-queue policy by event type.</li>
+      <li>Resume: per-room seq, cursor saved after apply, join then replay, snapshot past retention.</li>
+      <li>Many edges: log is durable, bus may lose; ~30 KB per connection.</li>
+      <li>Heartbeat 20 s under the shortest idle timer; drain with a hint, 1012, full jitter.</li>
+    </ul>
+  </div>
+<pre class="hf-code">
+v0 polling        1M clients / 5 s = 200k req/s, 2.5 s delay       → push instead
+v1 SSE            text/event-stream, id: + Last-Event-ID, flush,    → client sends often?
+                  WriteTimeout 0, no proxy buffering
+v2 WebSocket      101 upgrade, Origin allowlist, connect token,     → slow phone stalls room
+                  read loop + one write pump, ctx cancel, 1012/1013
+v3 hub            bounded queue, non-blocking offer, policy by event → dropped = gone
+v4 resume         per-room seq, cursor after apply, join then replay,→ one server too few
+                  snapshot past retention
+v5 log + bus      ~30 KB/conn → 200k-500k per 64 GB edge;           → 60 s deaths, deploys
+                  log durable, bus may lose
+v6 operations     heartbeat 20 s &lt; shortest idle timer;
+                  drain: readyz → hint → 1012 over window; full jitter, 30 s cap
+</pre>
+</section>
+
+<!-- ═══════════════ SOLUTIONS ═══════════════ -->
+<section class="page">
+  <h2>Solutions</h2>
+  <div class="hf-box" data-kind="solution" data-title="Polling math (v0)">
+    <p>1,000,000 / 5 s = <span class="answer">200,000 req/s</span>, almost all "nothing new". A message waits on average half the interval: <span class="answer">2.5 s</span>.</p>
+  </div>
+  <div class="hf-box" data-kind="solution" data-title="Match the transport (v0)">
+    <table>
+      <tr><td>Short polling</td><td class="answer">Job status pages, low-rate dashboards</td></tr>
+      <tr><td>Long polling</td><td class="answer">Telegram Bot API <code>getUpdates</code>; Socket.IO's first transport</td></tr>
+      <tr><td>Server-Sent Events</td><td class="answer">LLM token streaming in the OpenAI and Anthropic APIs, notification feeds, live dashboards, build logs</td></tr>
+      <tr><td>WebSocket</td><td class="answer">Slack and Discord clients, Figma multiplayer, trading screens, games</td></tr>
+      <tr><td>Mobile push (APNs, FCM)</td><td class="answer">Notifications when the app is closed</td></tr>
+    </table>
+  </div>
+  <div class="hf-box" data-kind="solution" data-title="Spot the bug (v1)">
+    <p><span class="answer">1.</span> <code>WriteTimeout: 30 * time.Second</code> kills every stream at 30 s; set it to 0 and use per-write deadlines. <span class="answer">2.</span> No <code>Flush</code>, so events sit in a buffer. <span class="answer">3.</span> No <code>id:</code> lines, so a reconnect cannot resume. Also missing: <code>X-Accel-Buffering: no</code>, a heartbeat, and a check of <code>r.Context().Done()</code>.</p>
+  </div>
+  <div class="hf-box" data-kind="solution" data-title="Pick the transport (v2)">
+    <ol>
+      <li class="answer">SSE</li>
+      <li class="answer">WebSocket</li>
+      <li class="answer">APNs / FCM push, then fetch on open</li>
+      <li class="answer">SSE</li>
+      <li class="answer">WebSocket</li>
+    </ol>
+  </div>
+  <div class="hf-box" data-kind="solution" data-title="Code Magnets: the handler (v2)">
+    <ol><li><code>s.tokens.Redeem(token)</code></li><li><code>websocket.Accept(w, r, opts)</code></li><li><code>c.SetReadLimit(64 &lt;&lt; 10)</code></li><li><code>defer s.hub.Remove(conn)</code></li><li><code>go s.writePump(ctx, c, conn)</code></li><li><code>s.readLoop(ctx, c, conn)</code></li></ol>
+  </div>
+  <div class="hf-box" data-kind="solution" data-title="Full queue (v3)">
+    <table>
+      <tr><td>Chat message</td><td class="answer">Drop the live copy, keep the connection: it is in the log; the client replays it</td></tr>
+      <tr><td>Unread badge count</td><td class="answer">Replace with the latest value: old counts are useless</td></tr>
+      <tr><td>Typing indicator</td><td class="answer">Drop: it expires in seconds anyway</td></tr>
+      <tr><td>Cursor or location</td><td class="answer">Keep only the latest per user: older positions are stale</td></tr>
+      <tr><td>Payment or order state</td><td class="answer">Do not rely on the socket; the client also fetches from the API: a dropped update shows the wrong status</td></tr>
+    </table>
+  </div>
+</section>
+
+<section class="page">
+  <div class="hf-box" data-kind="solution" data-title="Be the client (v4)">
+    <p>Apply <span class="answer">105 and 106</span>. Drop <span class="answer">103</span> (≤ cursor) and the second <span class="answer">106</span> (duplicate). After 106 comes 108, so <span class="answer">107 is missing</span>: do not apply 108; resubscribe with <code>after: 106</code>.</p>
+  </div>
+  <div class="hf-box" data-kind="solution" data-title="Spot the bug (v4)">
+    <p>The cursor is saved <span class="answer">before</span> <code>apply</code>. If the tab crashes in between, the saved cursor says the event was applied, so replay skips it. Save after apply; a crash then causes one duplicate, which the dedupe absorbs.</p>
+  </div>
+  <div class="hf-box" data-kind="solution" data-title="How many edges (v5)">
+    <p>1,000,000 / 200,000 = <span class="answer">5 edges</span>, plus headroom for <span class="answer">a lost node and deploys</span> (a draining node's clients land on the others).</p>
+  </div>
+  <div class="hf-box" data-kind="solution" data-title="Which mistake (v5)">
+    <table>
+      <tr><td>Redis Pub/Sub as the only store</td><td class="answer">Pub/Sub is at-most-once. A subscriber disconnected during a publish, or a 10 s failover, loses those messages with no way to recover</td></tr>
+      <tr><td>Kafka as the live wake-up path</td><td class="answer">Consumer polling and group rebalances add hundreds of ms to seconds; fine for the log, slow for fanout</td></tr>
+      <tr><td>Classic <code>PUBLISH</code> on Redis Cluster</td><td class="answer">Every publish is broadcast to every cluster node, so adding shards does not add bus capacity. Use sharded Pub/Sub (<code>SPUBLISH</code>, Redis 7)</td></tr>
+      <tr><td>Edges calling each other directly</td><td class="answer">N² connections and peer discovery; breaks past a few dozen nodes</td></tr>
+    </table>
+  </div>
+  <div class="hf-box" data-kind="solution" data-title="Price the heartbeat (v6)">
+    <p>20 s: 50,000 pings/s × 150 B ≈ 7.5 MB/s ≈ <span class="answer">27 GB/hour</span>. 1 s is 20 times that: <span class="answer">≈ 540 GB/hour</span>, plus phone battery. Pick <span class="answer">20 s</span>: under the 30 s NAT and the 60 s ALB, and 2 to 3 missed beats still detect a dead peer within a minute.</p>
+  </div>
+  <div class="hf-box" data-kind="solution" data-title="Code Magnets: the drain (v6)">
+    <ol><li>Fail <code>/readyz</code> and wait 5 to 15 s for the load balancer to stop sending new connections.</li><li>Send each client <code style="word-break:break-all">{"type":"server_draining","jitter_ms":30000}</code> (SSE: <code>event: server_draining</code>).</li><li>Close in batches over the window with 1012 (WebSocket), or end the response (SSE).</li><li>Remove hub entries, cancel the pumps, exit before the orchestrator's grace period ends.</li></ol>
+  </div>
+  <div class="hf-box" data-kind="solution" data-title="Eve (v6)">
+    <p>The <span class="answer">ACL check on every subscribe</span> (with a maximum connection age as the backstop). To kick her off now, the server closes with <span class="answer">1008</span>.</p>
+  </div>
+
+  <h3>Where to go next</h3>
+  <ul>
+    <li><a href="../../markdown/system-design/01-request-path/03-websockets-and-sse.md">WebSockets and Server-Sent Events</a>: the reference note this chapter retells.</li>
+    <li><a href="../../markdown/system-design/01-request-path/01-connections-http-and-rpc.md">Connections, HTTP Versions, and RPC Styles</a>: TCP and TLS cost, keepalive, half-open connections, and draining under these sockets.</li>
+    <li><a href="../../markdown/system-design/01-request-path/02-single-threaded-servers.md">Single-Threaded Servers</a>: the event loop that lets one edge hold hundreds of thousands of sockets.</li>
+    <li><a href="../../markdown/system-design/08-async/01-messaging-and-streams.md">Messaging and Streams</a>: the durable log, offsets, and at-least-once delivery behind cursors.</li>
+    <li><a href="../../markdown/system-design/04-storage/05-redis-as-a-distributed-system.md">Redis as a Distributed System</a>: Pub/Sub, Streams, and failover behaviour.</li>
+    <li><a href="../../markdown/system-design/09-specialized-structures/04-crdts-and-operational-transformation.md">CRDTs and Operational Transformation</a>: merging concurrent edits that arrive over these connections.</li>
+    <li><a href="../../markdown/system-design/10-problems/03-realtime-messaging.md">Realtime Messaging</a>: the full design problem built on this chapter.</li>
+  </ul>
+</section>

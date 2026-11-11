@@ -1,0 +1,768 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- generated-by: scripts/build-canvas.py from cheatsheets/head-first/src/canvas/monotonic-stack-queue-recreated.json; edit the note or the layout, not this file -->
+<!-- reference note: markdown/dsa/monotonic-stack-queue-recreated.md -->
+<title>Monotonic Stack And Queue · canvas</title>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Kalam:wght@400;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* Canvas projection kit: landscape sheets that place a note's own words around drawings.
+   Used by scripts/build-canvas.py. Rules: cheatsheets/head-first/AGENTS.md, Canvas projections. */
+:root{--ink:#23303f;--soft:#6b7380;--sage:#4f7a63;--sage-t:rgba(79,122,99,.16);--terra:#c8654a;--terra-t:#f8e9e3;
+  --paper:#fbfaf6;--dot:rgba(35,48,63,.10);--code:#f1efe7;--peach:#fde9dc;--mint:#e4f0e8;
+  --hand:'Caveat','Bradley Hand',cursive;--kalam:'Kalam','Chalkboard SE',cursive;--serif:'Source Serif 4',Georgia,serif;--mono:'JetBrains Mono',ui-monospace,Menlo,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:#dcdad4;color:var(--ink)}
+code,pre{font-family:var(--mono);font-variant-ligatures:none;tab-size:4}
+
+/* a canvas is one landscape sheet, 1600 x 1000 units; everything on it is placed in those units
+   and scales with the sheet, so screen and print look the same */
+.canvas{position:relative;width:min(1600px,100% - 32px);margin:24px auto;aspect-ratio:1600/1118;container-type:inline-size;
+  background:radial-gradient(var(--dot) 1.1px,transparent 1.3px) 0 0/1.4cqw 1.4cqw,var(--paper);
+  box-shadow:0 1px 0 rgba(0,0,0,.05),0 18px 40px -22px rgba(30,30,40,.45);border-radius:4px;overflow:hidden;
+  font:1.42cqw/1.45 var(--serif)}
+.canvas>svg.ink{position:absolute;inset:0;width:100%;height:100%;overflow:visible;z-index:2;pointer-events:none}
+.at{position:absolute;margin:0}
+.at p{margin:0 0 .55em}
+.at p:last-child{margin-bottom:0}
+.at code{font-size:.84em;background:var(--code);padding:.05em .3em;border-radius:.25em}
+
+h2.at{font:700 3.4cqw/1 var(--hand);color:var(--ink)}
+h2 code{font:600 .6em var(--mono);color:var(--sage);background:var(--mint);padding:.05em .3em;border-radius:.2em}
+/* handwritten annotation: a note sentence written beside the drawing */
+.note{font:400 1.12cqw/1.38 var(--kalam);color:var(--ink)}
+.note b{color:var(--terra)}
+.note.sage b{color:var(--sage)}
+.note code{background:transparent;padding:0;font-size:.9em}
+/* formula / code on the sheet */
+pre.at{background:var(--code);border:1px solid #e2dfd6;border-radius:.5cqw;padding:.8cqw 1cqw;font-size:.95cqw;line-height:1.55;white-space:pre}
+/* sticky note and index card */
+.sticky{background:var(--peach);padding:1.1cqw 1.2cqw;font:400 1.12cqw/1.38 var(--kalam);box-shadow:0 .6cqw 1.2cqw -.8cqw rgba(0,0,0,.35);transform:rotate(-2deg)}
+.sticky b{font:700 1.5cqw var(--hand);color:var(--terra)}
+.card{background:#fff;border:1px solid #e2dfd6;padding:1cqw 1.2cqw;font:400 1.12cqw/1.38 var(--kalam);box-shadow:0 .6cqw 1.2cqw -.9cqw rgba(0,0,0,.35);transform:rotate(1deg)}
+.card::before{content:"";position:absolute;top:-.7cqw;left:40%;width:5.5cqw;height:1.3cqw;background:rgba(200,101,74,.28);transform:rotate(-3deg)}
+.recall{border:.12cqw dashed var(--sage);border-radius:.7cqw;padding:.8cqw 1cqw;background:#fff;font:400 1.3cqw/1.32 var(--kalam)}
+.recall .k{display:block;font:700 1.15cqw var(--hand);color:var(--soft)}
+.recall .a{display:block;margin-top:.4cqw;padding-top:.4cqw;border-top:1px solid #e2dfd6;font:700 1.5cqw/1.15 var(--hand);color:var(--sage)}
+/* speech bubble */
+.bubble{background:#fff;border:.12cqw solid #d9d5ca;border-radius:1.4cqw 1.4cqw 1.4cqw .3cqw;padding:.7cqw 1cqw;font:400 1.35cqw/1.3 var(--kalam)}
+
+/* svg drawing styles */
+.ink .rough{filter:url(#rough)}
+.ink text{font-family:var(--hand);font-weight:700;fill:var(--ink);font-variant-ligatures:none;font-feature-settings:"liga" 0,"calt" 0}
+.ink .lbl{font-size:24px;fill:var(--soft)}
+.ink .val{font-size:30px}
+.ink .tag{font-size:26px;fill:var(--terra)}
+.ink .tag.s{fill:var(--sage)}
+.ink .mono{font-family:var(--mono);font-weight:600;font-size:19px}
+.ink .bar{fill:#fff;stroke:var(--ink);stroke-width:2.4}
+.ink .wall{fill:var(--terra-t);stroke:var(--terra);stroke-width:2.8}
+.ink .pop{fill:#fff;stroke:var(--sage);stroke-width:3}
+.ink .area{fill:var(--sage-t);stroke:none}
+.ink .arr{fill:none;stroke:var(--ink);stroke-width:2;stroke-linecap:round}
+.ink .arr.t{stroke:var(--terra)} .ink .arr.s{stroke:var(--sage)}
+.ink .dash{stroke-dasharray:7 6}
+.ink .ground{stroke:var(--ink);stroke-width:2.4}
+.ink .frame{fill:#fff;stroke:#d9d5ca;stroke-width:1.6}
+.ink .gone{fill:none;stroke:var(--soft);stroke-width:2;stroke-dasharray:6 5}
+.ink .cross{stroke:var(--terra);stroke-width:2.4;fill:none}
+.ink .circ{fill:none;stroke:var(--terra);stroke-width:3}
+.ink .big{font-size:22px} .ink .op{fill:var(--terra);font-weight:700}
+
+@page{size:297mm 207.5mm;margin:0}
+@media print{body{background:#fff}.canvas{width:100%;margin:0;border-radius:0;box-shadow:none;break-after:page;background:var(--paper);-webkit-print-color-adjust:exact;print-color-adjust:exact}.theme-note{display:none}.sticky,.card{box-shadow:none;outline:1px solid #e6e1d5}}
+
+/* ── generated sheets: the same 1600 x 1000 page, filled by columns of note blocks ── */
+.sheet{position:relative;width:min(1600px,100% - 32px);margin:24px auto;aspect-ratio:1600/1118;container-type:inline-size;
+  background:radial-gradient(var(--dot) 1.1px,transparent 1.3px) 0 0/1.4cqw 1.4cqw,var(--paper);
+  box-shadow:0 1px 0 rgba(0,0,0,.05),0 18px 40px -22px rgba(30,30,40,.45);border-radius:4px;overflow:hidden;
+  font:1.05cqw/1.5 var(--serif);padding:2.6cqw 3.4cqw 2.4cqw;display:flex;flex-direction:column}
+.sheet h2.sh{font:700 3cqw/1.05 var(--hand);margin:0;color:var(--ink)}
+.sheet h2.sh.big{font-size:4.6cqw}
+.sheet h2.sh::after{content:"";display:block;width:22cqw;height:.32cqw;margin-top:.5cqw;background:var(--terra);border-radius:1cqw;transform:rotate(-.6deg)}
+.sheet h3.sh{font:700 2cqw/1.1 var(--hand);margin:.2cqw 0 0;color:var(--ink)}
+.sheet .body{flex:1;display:grid;gap:2.4cqw;min-height:0;margin-top:1.4cqw;align-items:start}
+.sheet .col{display:flex;flex-direction:column;gap:.9cqw;min-height:0;min-width:0}
+.sheet p{margin:0}
+.sheet ul{margin:0;padding-left:1.4cqw} .sheet li{margin:.25cqw 0}
+.sheet code{font-size:.86em;background:var(--code);padding:.05em .3em;border-radius:.25em}
+.sheet pre{margin:0;background:var(--code);border:1px solid #e2dfd6;border-radius:.5cqw;padding:.7cqw 0;font-size:.76cqw;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;font-family:var(--mono);font-variant-ligatures:none;tab-size:4}
+.sheet pre .l{display:block;padding:0 1cqw}
+.sheet pre.diff .add{background:#e3f0e6;color:#2f6b45} .sheet pre.diff .del{background:#f7e4df;color:#a8432c}
+.sheet pre.notes{display:grid;grid-template-columns:minmax(0,1fr) minmax(8cqw,30%)}
+.sheet pre.notes .n{font:700 1.15cqw/1.1 var(--hand);color:var(--sage);padding-right:.8cqw;align-self:center;white-space:normal}
+.sheet pre.notes .n:not(:empty)::before{content:"⟵ "}
+.sheet figure.paper{margin:0;align-self:center;width:100%;max-width:43.75cqw;background:#fff;padding:.4cqw;border-radius:3px;outline:1px solid #e6e1d5}
+.sheet figure.paper img{display:block;width:100%;height:auto}
+.sheet .quote{border-left:.25cqw solid var(--sage);padding:.1cqw 0 .1cqw 1cqw}
+.sheet .quote p+p{margin-top:.4cqw}
+.sheet table{border-collapse:collapse;width:100%;font-size:.9cqw;background:#fff;outline:1px solid #e2dfd6}
+.sheet th{font:700 1.25cqw/1.1 var(--hand);color:var(--sage);background:var(--mint);text-align:left;padding:.45cqw .7cqw}
+.sheet td{padding:.4cqw .7cqw;border-top:1px solid #e9e6dd;vertical-align:top}
+.sheet .ticket{position:relative;background:#fff;border:1px solid #e2dfd6;padding:1cqw 1.2cqw .8cqw;font:400 1.08cqw/1.38 var(--kalam);transform:rotate(.8deg);box-shadow:0 .6cqw 1.2cqw -.9cqw rgba(0,0,0,.35)}
+.sheet .ticket::before{content:"";position:absolute;top:-.7cqw;left:40%;width:5.5cqw;height:1.3cqw;background:rgba(200,101,74,.28);transform:rotate(-3deg)}
+.sheet .ticket b{color:var(--terra)} .sheet .ticket code{background:transparent}
+.sheet .sticky{transform:rotate(-1.2deg)}
+.sheet .sticky code{background:transparent}
+.sheet .box{background:var(--mint);border-radius:.7cqw;padding:.8cqw 1.1cqw}
+.sheet .box.warn{background:var(--terra-t)}
+.sheet .box li b{color:var(--sage)} .sheet .box.warn li b,.sheet .box.warn p b{color:var(--terra)}
+.sheet .note{font:400 1.12cqw/1.38 var(--kalam);border-left:.22cqw solid var(--sage);padding-left:1cqw}
+.sheet .note code{background:transparent;padding:0}
+.say{display:flex;gap:1cqw;align-items:flex-end;color:var(--ink)}
+.say>svg{width:2.6cqw;flex:none}
+.say.right{flex-direction:row-reverse}
+.say.think .bubble{border-style:dashed}
+@media print{.sheet{width:100%;margin:0;box-shadow:none;break-after:page;background:var(--paper);-webkit-print-color-adjust:exact;print-color-adjust:exact}.sheet .ticket,.sheet .sticky{box-shadow:none;outline:1px solid #e6e1d5}}
+.sheet.dense pre{font-size:.7cqw}
+
+/* ── placed blocks on a hand-laid sheet (build-canvas.py "place") ── */
+.canvas h2.sh{font:700 3.2cqw/1.05 var(--hand);margin:0;color:var(--ink)}
+.canvas h2.sh::after{content:"";display:block;width:22cqw;height:.32cqw;margin-top:.5cqw;background:var(--terra);border-radius:1cqw;transform:rotate(-.6deg)}
+.canvas h3.sh{font:700 2.1cqw/1.1 var(--hand);margin:0;color:var(--ink)}
+.canvas .blk>*+*{margin-top:.6cqw}
+.canvas .blk p{margin:0}
+.canvas .blk ul{margin:0;padding-left:1.4cqw} .canvas .blk li{margin:.25cqw 0}
+.canvas .blk pre{margin:0;background:var(--code);border:1px solid #e2dfd6;border-radius:.5cqw;padding:.7cqw 0;font-size:1.12cqw;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;font-family:var(--mono);font-variant-ligatures:none;tab-size:4}
+.canvas .blk pre .l{display:block;padding:0 1cqw}
+.canvas .blk pre.diff .add{background:#e3f0e6;color:#2f6b45} .canvas .blk pre.diff .del{background:#f7e4df;color:#a8432c}
+.canvas .blk pre.notes{display:grid;grid-template-columns:minmax(0,1fr) minmax(8cqw,32%)}
+.canvas .blk pre.notes .n{font:700 1.45cqw/1.1 var(--hand);color:var(--sage);padding-right:.8cqw;align-self:center;white-space:normal}
+.canvas .blk pre.notes .n:not(:empty)::before{content:"⟵ "}
+.canvas .blk.small pre{font-size:1.02cqw}
+.canvas .blk .quote{border-left:.25cqw solid var(--sage);padding:.1cqw 0 .1cqw 1cqw}
+.canvas .blk table{border-collapse:collapse;width:100%;font-size:1.25cqw;background:#fff;outline:1px solid #e2dfd6}
+.canvas .blk th{font:700 1.3cqw/1.1 var(--hand);color:var(--sage);background:var(--mint);text-align:left;padding:.45cqw .7cqw}
+.canvas .blk td{padding:.4cqw .7cqw;border-top:1px solid #e9e6dd;vertical-align:top}
+.canvas .blk figure.paper{margin:0;background:#fff;padding:.4cqw;outline:1px solid #e6e1d5}
+.canvas .blk figure.paper img{display:block;width:100%;height:auto}
+/* paper objects for placed blocks */
+.canvas .blk.note{font:400 1.4cqw/1.36 var(--kalam)}
+.canvas .blk.note code{background:transparent;padding:0}
+.canvas .blk.note b{color:var(--terra)}
+.canvas .blk.note.sage b{color:var(--sage)}
+.canvas .blk.box{background:var(--mint);border-radius:.7cqw;padding:.9cqw 1.2cqw}
+.canvas .blk.box.warn{background:var(--terra-t)}
+.canvas .blk.card{position:relative}
+.canvas .blk.card code,.canvas .blk.sticky code{background:transparent}
+.canvas .blk.card b{color:var(--terra)}
+.canvas .blk.alert{border-left:.3cqw solid var(--terra);background:var(--terra-t);border-radius:0 .6cqw .6cqw 0;padding:.7cqw 1cqw;font:400 1.12cqw/1.38 var(--kalam)}
+.canvas .blk.alert.tip{border-color:var(--sage);background:var(--mint)}
+.canvas .blk.alert code{background:transparent}
+.canvas .say>svg{width:2.8cqw}
+/* GitHub alerts from the note: warning/caution terracotta, note/tip/important sage */
+:is(.canvas,.sheet) .gh{border-left:.3cqw solid var(--sage);background:var(--mint);border-radius:0 .6cqw .6cqw 0;padding:.7cqw 1.1cqw;font:400 1.38cqw/1.36 var(--kalam)}
+:is(.canvas,.sheet) .gh.warning,:is(.canvas,.sheet) .gh.caution{border-color:var(--terra);background:var(--terra-t)}
+:is(.canvas,.sheet) .gh p{margin:0} :is(.canvas,.sheet) .gh code{background:transparent}
+:is(.canvas,.sheet) .gh::before{display:block;font:700 1.3cqw var(--hand);color:var(--sage)}
+:is(.canvas,.sheet) .gh.warning::before{content:"Warning";color:var(--terra)} :is(.canvas,.sheet) .gh.caution::before{content:"Caution";color:var(--terra)}
+:is(.canvas,.sheet) .gh.tip::before{content:"Tip"} :is(.canvas,.sheet) .gh.note::before{content:"Note"} :is(.canvas,.sheet) .gh.important::before{content:"Important"}
+.canvas .blk.small2 pre{font-size:.96cqw}
+/* a token circled on the board: the code text is unchanged, only ringed */
+.canvas .mk{border:.16cqw solid var(--terra);border-radius:50%;padding:.1em .35em;margin:-.1em -.35em}
+/* long code shown in two columns side by side; lines and order unchanged */
+.canvas .blk.cols2 pre{column-count:2;column-gap:2cqw;display:block}
+.canvas .blk.cols2 pre .l{break-inside:avoid}
+.canvas .blk.cols2 pre .l{padding:0 1cqw}
+.canvas .blk ol{margin:0;padding-left:1.8cqw} .canvas .blk ol li{margin:.2cqw 0}
+.canvas h4.sh{font:700 1.8cqw/1.1 var(--hand);margin:0;color:var(--terra)}
+/* the note's own figures, given a hand-drawn wobble */
+.canvas .blk figure.paper.hand img{filter:url(#rough)}
+.canvas .blk figure.paper{outline:none;padding:0;background:transparent}
+.canvas h2.sh a,.canvas h3.sh a{color:inherit;text-decoration:none}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <filter id="rough" filterUnits="userSpaceOnUse" x="-50" y="-50" width="1700" height="1220"><feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="2" seed="5"/><feDisplacementMap in="SourceGraphic" scale="2.4"/></filter>
+  <marker id="ah" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path d="M1.5 1.5 L10.5 6 L1.5 10.5" fill="none" stroke="context-stroke" stroke-width="1.8" stroke-linecap="round"/></marker>
+</defs></svg>
+<section class="canvas"><svg class="ink" viewBox="0 0 1600 1118" role="img" aria-label="The note&#x27;s flow: definition, invariant, variation, problem family, code.">
+<g class="rough"><rect class="bar" x="60" y="560" width="240" height="90" rx="12"/></g>
+<text class="val" x="180" y="616" text-anchor="middle" style="font-size:30px">definition</text>
+<g class="rough"><path class="arr" d="M306 605 H 354" marker-end="url(#ah)"/></g>
+<g class="rough"><rect class="bar" x="360" y="560" width="240" height="90" rx="12"/></g>
+<text class="val" x="480" y="616" text-anchor="middle" style="font-size:30px">invariant</text>
+<g class="rough"><path class="arr" d="M606 605 H 654" marker-end="url(#ah)"/></g>
+<g class="rough"><rect class="wall" x="660" y="560" width="240" height="90" rx="12"/></g>
+<text class="tag" x="780" y="616" text-anchor="middle" style="font-size:30px">variation</text>
+<g class="rough"><path class="arr" d="M906 605 H 954" marker-end="url(#ah)"/></g>
+<g class="rough"><rect class="bar" x="960" y="560" width="240" height="90" rx="12"/></g>
+<text class="val" x="1080" y="616" text-anchor="middle" style="font-size:30px">problem family</text>
+<g class="rough"><path class="arr" d="M1206 605 H 1254" marker-end="url(#ah)"/></g>
+<g class="rough"><rect class="bar" x="1260" y="560" width="240" height="90" rx="12"/></g>
+<text class="val" x="1380" y="616" text-anchor="middle" style="font-size:30px">code</text>
+</svg><h2 class="at sh " style="left:3.750%;top:5.367%;width:92.500%;font-size:5cqw" data-x="60" data-own="60" data-z="">Monotonic Stack And Queue</h2><div class="at blk note" style="left:3.750%;top:17.889%;width:56.250%;" data-x="60" data-own="60" data-z="" data-ref="T.0"><p>Audience: Senior and staff interviews<br>Language: Go 1.22<br>Goal: learn the invariant first, then see named problems as variations of the same mechanism.</p></div><div class="at blk " style="left:3.750%;top:29.517%;width:56.250%;" data-x="60" data-own="60" data-z="" data-ref="T.1"><p>Each section states the invariant first, then the problems that follow from it:</p></div><div class="at blk " style="left:3.750%;top:33.989%;width:47.500%;" data-x="60" data-own="60" data-z="" data-ref="T.2"><pre class=""><span class="l">definition -&gt; invariant -&gt; variation -&gt; problem family -&gt; code</span></pre></div><div class="at say right" style="left:56.250%;top:67.979%;width:38.750%;" data-x="900" data-own="900" data-z=""><svg viewBox="0 0 40 70" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="20" cy="12" r="9"/><path d="M20 21v24M20 29l-11 8M20 29l11 8M20 45l-8 20M20 45l8 20M16 10h.1M24 10h.1M16 16q4 2.5 8 0"/></g></svg><div class="bubble">Recognize the variation first; the problem name follows from it.</div></div></section>
+<section class="canvas"><svg class="ink" viewBox="0 0 1600 1118" role="img" aria-label="A pending stack 2, 4, 7. The new value 5 arrives and resolves 2 and 4, the entries it beats.">
+<g class="rough">
+<rect class="pop" x="900" y="190" width="150" height="66" rx="8" style="fill:var(--mint)"/>
+<rect class="pop" x="900" y="262" width="150" height="66" rx="8" style="fill:var(--mint)"/>
+<rect class="bar" x="900" y="334" width="150" height="66" rx="8"/>
+<rect class="wall" x="1240" y="250" width="150" height="66" rx="8"/>
+</g>
+<text class="val" x="975" y="232" text-anchor="middle">2</text>
+<text class="val" x="975" y="304" text-anchor="middle">4</text>
+<text class="val" x="975" y="376" text-anchor="middle">7</text>
+<text class="val" x="1315" y="293" text-anchor="middle">5</text>
+<text class="lbl" x="975" y="172" text-anchor="middle" style="font-size:26px">pending</text>
+<text class="tag" x="1315" y="236" text-anchor="middle" style="font-size:26px">a new value arrives</text>
+<g class="rough"><path class="arr t dash" d="M1236 274 C 1160 240, 1110 222, 1056 222" marker-end="url(#ah)"/></g>
+<g class="rough"><path class="arr t dash" d="M1236 292 C 1160 300, 1110 296, 1056 296" marker-end="url(#ah)"/></g>
+<text class="tag s" x="1100" y="440" text-anchor="middle" style="font-size:26px">it resolves every pending entry it beats</text>
+</svg><h2 class="at sh " style="left:3.750%;top:3.220%;width:92.500%;" data-x="60" data-own="60" data-z="">Monotonic Stack: Definition</h2><div class="at blk " style="left:3.750%;top:11.628%;width:43.750%;" data-x="60" data-own="60" data-z="" data-ref="D.0"><p>A monotonic stack holds the indexes whose answer is still pending, ordered by value so the one candidate that can still matter sits on top. The engine is a single rule: when a new value arrives, it resolves every pending entry it beats. Pop those; they just found their answer.</p></div><div class="at blk " style="left:3.750%;width:43.750%;" data-x="60" data-own="60" data-gap="+16" data-z="" data-ref="D.2"><p>Every problem below runs the same loop:</p></div><div class="at blk " style="left:3.750%;width:43.750%;" data-x="60" data-own="60" data-gap="+10" data-z="" data-ref="D.3"><pre class="notes"><span class="l">for each index i in scan order:</span><span class="n"></span><span class="l">    while the top is beaten by a[i]:</span><span class="n"></span><span class="l">        pop it</span><span class="n">// someone got resolved here</span><span class="l">    push i</span><span class="n"></span></pre></div><div class="at blk " style="left:3.750%;width:43.750%;" data-x="60" data-own="60" data-gap="+16" data-z="" data-ref="D.4"><p>Two habits before the variations:</p></div><div class="at blk box" style="left:3.750%;width:92.500%;" data-x="60" data-own="60" data-gap="+10" data-z="" data-ref="D.5"><ul><li>Store indexes, not values. An index still gives you <code>a[i]</code>, and it also gives the position, which distance, width, and expiry need. A bare value does not.</li><li>The direction of the stack picks greater or smaller. A stack kept decreasing (pop while <code>a[top] &lt; a[i]</code>) hunts the next <i>greater</i>; flip the operator to <code>&gt;</code> and the same code hunts the next <i>smaller</i>. That one character is the only difference, so the rest of this note stays on <i>greater</i> and you flip when you want <i>smaller</i>.</li></ul></div><div class="at blk " style="left:3.750%;width:81.250%;" data-x="60" data-own="60" data-gap="+16" data-z="" data-ref="D.6"><p>The next two variations answer the remaining questions: who resolves whom, and which way you walk.</p></div></section>
+<section class="canvas"><svg class="ink" viewBox="0 0 1600 1118" role="img" aria-label="Bars 5, 3, 4, 7. The current bar 7 is to the right of 5 and bigger, so it is its next greater.">
+<g class="rough">
+<rect class="pop" x="820" y="245" width="100" height="225"/>
+<rect class="bar" x="960" y="335" width="100" height="135"/>
+<rect class="bar" x="1100" y="290" width="100" height="180"/>
+<rect class="wall" x="1240" y="155" width="100" height="315"/>
+<path class="ground" d="M790 470 H 1370"/></g>
+<text class="val" x="870.0" y="367.5" text-anchor="middle">5</text>
+<text class="lbl" x="870.0" y="500" text-anchor="middle">0</text>
+<text class="val" x="1010.0" y="412.5" text-anchor="middle">3</text>
+<text class="lbl" x="1010.0" y="500" text-anchor="middle">1</text>
+<text class="val" x="1150.0" y="390.0" text-anchor="middle">4</text>
+<text class="lbl" x="1150.0" y="500" text-anchor="middle">2</text>
+<text class="val" x="1290.0" y="322.5" text-anchor="middle">7</text>
+<text class="lbl" x="1290.0" y="500" text-anchor="middle">3</text>
+<g class="rough"><path class="arr s" d="M1250 162 C 1120 120, 960 140, 878 236" marker-end="url(#ah)"/></g>
+<text class="tag s" x="1000" y="250" text-anchor="middle" style="font-size:28px">next greater</text>
+<text class="tag" x="1290" y="140" text-anchor="middle">i</text>
+<g class="rough"><path class="arr t" d="M1384 250 C 1372 252, 1362 256, 1352 262" marker-end="url(#ah)"/></g>
+<text class="tag" x="1392" y="236" text-anchor="start" style="font-size:22px">it is sitting to</text>
+<text class="tag" x="1392" y="262" text-anchor="start" style="font-size:22px">their right and</text>
+<text class="tag" x="1392" y="288" text-anchor="start" style="font-size:22px">it is bigger</text>
+</svg><h2 class="at sh " style="left:3.750%;top:3.220%;width:92.500%;" data-x="60" data-own="60" data-z="">Stack Variation 1: the current resolves the stack</h2><div class="at blk " style="left:3.750%;top:11.628%;width:38.750%;" data-x="60" data-own="60" data-z="" data-ref="V1.0"><p>Start with the simplest use of the engine, walking left to right. When the current value pops the shorter bars under it, it is sitting to their right and it is bigger, so it is exactly their <b>next greater</b>. Write the answer the moment you pop.</p></div><div class="at blk note card-paper" style="left:3.750%;top:28.623%;width:36.250%;" data-x="60" data-own="60" data-z="" data-ref="V1.6"><p><b>Problems:</b> Next Greater Element, Next Smaller Element (flip to <code>&gt;</code>), Daily Temperatures.</p></div><div class="at blk " style="left:3.750%;top:50.089%;width:51.250%;" data-x="60" data-own="60" data-z="" data-ref="V1.2"><pre class="notes"><span class="l">// current resolves the stack -&gt; next greater, written on the pop</span><span class="n"></span><span class="l">for i := 0; i &lt; n; i++ {</span><span class="n"></span><span class="l">	for len(st) &gt; 0 &amp;&amp; a[st[len(st)-1]] &lt; a[i] {</span><span class="n"></span><span class="l">		j := st[len(st)-1]</span><span class="n"></span><span class="l">		st = st[:len(st)-1]</span><span class="n"></span><span class="l">		<span class="mk">ans[j] = a[i]</span></span><span class="n">// a[i] is j&#x27;s next-greater</span><span class="l">	}</span><span class="n"></span><span class="l">	st = append(st, i)</span><span class="n"></span><span class="l">}</span><span class="n"></span></pre></div><div class="at recall" style="left:3.750%;width:25.000%;" data-x="60" data-own="60" data-gap="+24" data-z=""><span class="k">If the variation says...</span>nearest greater or smaller<span class="a"><span class="k">Think...</span>monotonic stack</span></div><div class="at recall" style="left:30.000%;width:25.000%;" data-x="60" data-own="480" data-gap="=" data-z=""><span class="k">If the variation says...</span>answer appears when current resolves older indexes<span class="a"><span class="k">Think...</span>pop-to-answer</span></div><div class="at blk " style="left:62.500%;top:50.089%;width:33.750%;" data-x="1000" data-own="1000" data-z="" data-ref="V1.3"><p>What you write is a free choice. Daily Temperatures keeps this loop untouched and writes the distance instead of the value:</p></div><div class="at blk " style="left:62.500%;top:59.034%;width:33.750%;" data-x="1000" data-own="1000" data-z="" data-ref="V1.4"><pre class="diff"><span class="l del">- ans[j] = a[i]     // next greater value</span><span class="l add">+ ans[j] = i - j    // days until warmer</span></pre></div><div class="at blk note sticky-paper" style="left:63.125%;top:68.873%;width:32.500%;" data-x="1010" data-own="1010" data-z="" data-ref="V1.5"><p>Whatever is still on the stack at the end never met a bigger value, so give those the default (<code>-1</code>, or <code>0</code> for Daily Temperatures).</p></div></section>
+<section class="canvas"><svg class="ink" viewBox="0 0 1600 1118" role="img" aria-label="Bars 6, 2, 4, 5. The current bar 5 pops 2 and 4, too short to matter, and reads the survivor 6 as its previous greater.">
+<g class="rough">
+<rect class="pop" x="880" y="200" width="100" height="270"/>
+<rect class="gone" x="1020" y="380" width="100" height="90"/>
+<rect class="gone" x="1160" y="290" width="100" height="180"/>
+<rect class="wall" x="1300" y="245" width="100" height="225"/>
+<path class="ground" d="M850 470 H 1430"/></g>
+<text class="val" x="930.0" y="345.0" text-anchor="middle">6</text>
+<text class="lbl" x="930.0" y="500" text-anchor="middle">0</text>
+<text class="val" x="1070.0" y="435.0" text-anchor="middle">2</text>
+<text class="lbl" x="1070.0" y="500" text-anchor="middle">1</text>
+<text class="val" x="1210.0" y="390.0" text-anchor="middle">4</text>
+<text class="lbl" x="1210.0" y="500" text-anchor="middle">2</text>
+<text class="val" x="1350.0" y="367.5" text-anchor="middle">5</text>
+<text class="lbl" x="1350.0" y="500" text-anchor="middle">3</text>
+<g class="rough"><path class="arr s" d="M1340 240 C 1240 150, 1030 140, 940 196" marker-end="url(#ah)"/></g>
+<text class="tag s" x="1130" y="150" text-anchor="middle" style="font-size:28px">previous greater</text>
+<text class="tag" x="1350" y="222" text-anchor="middle">i</text>
+<text class="tag s" x="930" y="525" text-anchor="middle" style="font-size:24px">survivor</text>
+<text class="tag" x="1140" y="525" text-anchor="middle" style="font-size:24px">too short to matter</text>
+</svg><h2 class="at sh " style="left:3.750%;top:3.220%;width:92.500%;" data-x="60" data-own="60" data-z="">Stack Variation 2: the survivor resolves the current</h2><div class="at blk " style="left:3.750%;top:11.628%;width:42.500%;" data-x="60" data-own="60" data-z="" data-ref="V2.0"><p>Same walk, same stack. Change one line: stop writing the answer when you pop. Pop the tops that are too short to matter, and when the popping stops, whoever survives on top is the nearest taller bar to the current index's <b>left</b>. That survivor is the current index's <b>previous greater</b>.</p></div><div class="at blk note card-paper" style="left:3.750%;top:27.728%;width:38.750%;" data-x="60" data-own="60" data-z="" data-ref="V2.5"><p><b>Problems:</b> Previous Greater and Previous Smaller. These are the left and right walls that Histogram and Rain Water are built on.</p></div><div class="at blk small" style="left:3.750%;top:43.828%;width:48.750%;" data-x="60" data-own="60" data-z="" data-ref="V2.2"><pre class="notes"><span class="l">// the survivor resolves the current -&gt; previous greater, read on the push</span><span class="n"></span><span class="l">for i := 0; i &lt; n; i++ {</span><span class="n"></span><span class="l">	for len(st) &gt; 0 &amp;&amp; a[st[len(st)-1]] <span class="mk">&lt;=</span> a[i] {</span><span class="n"></span><span class="l">		st = st[:len(st)-1]</span><span class="n">// too short to be a wall; discard, don&#x27;t answer</span><span class="l">	}</span><span class="n"></span><span class="l">	if len(st) &gt; 0 {</span><span class="n"></span><span class="l">		ans[i] = st[len(st)-1]</span><span class="n">// survivor is i&#x27;s previous-greater</span><span class="l">	} else {</span><span class="n"></span><span class="l">		ans[i] = -1</span><span class="n"></span><span class="l">	}</span><span class="n"></span><span class="l">	st = append(st, i)</span><span class="n"></span><span class="l">}</span><span class="n"></span></pre></div><div class="at blk " style="left:56.250%;top:50.089%;width:40.000%;" data-x="900" data-own="900" data-z="" data-ref="V2.3"><p>Two things change when the answer flows the other way:</p></div><div class="at blk box" style="left:56.250%;width:40.000%;" data-x="900" data-own="900" data-gap="+10" data-z="" data-ref="V2.4"><ul><li>A pop no longer means "answered." In Variation 1 a pop handed an index its answer. Here a pop just throws away a candidate that can never be a left wall.</li><li>Ties flip <code>&lt;</code> to <code>&lt;=</code>. Variation 1 popped on strict <code>&lt;</code>, so equal values wait and never answer each other. Here you pop on <code>&lt;=</code>, clearing equal tops so the survivor is strictly greater. Later, when a problem counts subarrays (Variation 6), you deliberately keep one side strict and the other non-strict so a run of equal values has exactly one owner and nothing is double counted.</li></ul></div><div class="at recall" style="left:3.750%;width:25.000%;" data-x="60" data-own="60" data-gap="+24" data-z=""><span class="k">If the variation says...</span>nearest greater or smaller<span class="a"><span class="k">Think...</span>monotonic stack</span></div></section>
+<section class="canvas"><svg class="ink" viewBox="0 0 1600 1118" role="img" aria-label="Two walks over the same cells. Left to right the answer for j is on its right, next; right to left it is on its left, previous.">
+<g class="rough"><rect class="bar" x="820" y="330" width="90" height="60" rx="6"/></g>
+<g class="rough"><rect class="wall" x="930" y="330" width="90" height="60" rx="6"/></g>
+<g class="rough"><rect class="bar" x="1040" y="330" width="90" height="60" rx="6"/></g>
+<g class="rough"><rect class="bar" x="1150" y="330" width="90" height="60" rx="6"/></g>
+<g class="rough"><rect class="bar" x="1260" y="330" width="90" height="60" rx="6"/></g>
+<g class="rough"><rect class="pop" x="1370" y="330" width="90" height="60" rx="6"/></g>
+<g class="rough"><path class="arr" d="M820 420 H 1440" marker-end="url(#ah)"/></g>
+<text class="tag" x="975" y="318" text-anchor="middle">j</text>
+<text class="tag s" x="1415" y="368" text-anchor="middle" style="font-size:24px">next</text>
+<g class="rough"><rect class="pop" x="820" y="590" width="90" height="60" rx="6"/></g>
+<g class="rough"><rect class="bar" x="930" y="590" width="90" height="60" rx="6"/></g>
+<g class="rough"><rect class="bar" x="1040" y="590" width="90" height="60" rx="6"/></g>
+<g class="rough"><rect class="bar" x="1150" y="590" width="90" height="60" rx="6"/></g>
+<g class="rough"><rect class="wall" x="1260" y="590" width="90" height="60" rx="6"/></g>
+<g class="rough"><rect class="bar" x="1370" y="590" width="90" height="60" rx="6"/></g>
+<g class="rough"><path class="arr" d="M1440 680 H 820" marker-end="url(#ah)"/></g>
+<text class="tag" x="1305" y="578" text-anchor="middle">j</text>
+<text class="tag s" x="865" y="628" text-anchor="middle" style="font-size:24px">previous</text>
+<text class="lbl" x="1130" y="455" text-anchor="middle" style="font-size:24px">walked left to right</text>
+<text class="lbl" x="1130" y="715" text-anchor="middle" style="font-size:24px">walked right to left</text>
+</svg><h2 class="at sh " style="left:3.750%;top:3.220%;width:92.500%;" data-x="60" data-own="60" data-z="">The mirror: walk the other way</h2><div class="at blk " style="left:3.750%;top:11.628%;width:81.250%;" data-x="60" data-own="60" data-z="" data-ref="M.0"><p>Both variations walked left to right, so the stack was always your left history. Turn around. Nothing in the engine changes, but the stack is now your <i>right</i> history, and the two roles swap sides:</p></div><div class="at blk box" style="left:3.750%;top:28.623%;width:42.500%;" data-x="60" data-own="60" data-z="" data-ref="M.2"><ul><li>current-resolves-the-stack, walked right to left, gives <b>previous</b> (the current value now sits to the popped index's left).</li><li>survivor-resolves-the-current, walked right to left, gives <b>next</b> (the survivor now sits to the current index's right).</li></ul></div><div class="at blk " style="left:3.750%;top:70.662%;width:81.250%;" data-x="60" data-own="60" data-z="" data-ref="M.3"><p>Next and previous are the same two mechanics walked in opposite directions, so every result has two routes and you take whichever the problem makes convenient. The next section keeps the mechanic and stretches only the reach: in a circular array, an index that finds nothing bigger on its right keeps looking by wrapping to the front.</p></div></section>
+<section class="canvas"><svg class="ink" viewBox="0 0 1600 1118" role="img" aria-label="a = 1, 2, 1 written twice. Index 2 finds nothing bigger on the first lap; the wrap shows the 2 again and resolves it.">
+<g class="rough"><rect class="bar" x="880" y="190" width="84" height="70" rx="6"/></g>
+<text class="val" x="922" y="236" text-anchor="middle">1</text>
+<text class="lbl" x="922" y="290" text-anchor="middle">0</text>
+<g class="rough"><rect class="bar" x="980" y="190" width="84" height="70" rx="6"/></g>
+<text class="val" x="1022" y="236" text-anchor="middle">2</text>
+<text class="lbl" x="1022" y="290" text-anchor="middle">1</text>
+<g class="rough"><rect class="wall" x="1080" y="190" width="84" height="70" rx="6"/></g>
+<text class="val" x="1122" y="236" text-anchor="middle">1</text>
+<text class="lbl" x="1122" y="290" text-anchor="middle">2</text>
+<g class="rough"><rect class="gone" x="1210" y="190" width="84" height="70" rx="6"/></g>
+<text class="val" x="1252" y="236" text-anchor="middle">1</text>
+<text class="lbl" x="1252" y="290" text-anchor="middle">0</text>
+<g class="rough"><rect class="pop" x="1310" y="190" width="84" height="70" rx="6"/></g>
+<text class="val" x="1352" y="236" text-anchor="middle">2</text>
+<text class="lbl" x="1352" y="290" text-anchor="middle">1</text>
+<g class="rough"><rect class="gone" x="1410" y="190" width="84" height="70" rx="6"/></g>
+<text class="val" x="1452" y="236" text-anchor="middle">1</text>
+<text class="lbl" x="1452" y="290" text-anchor="middle">2</text>
+<g class="rough"><path class="arr" d="M1192 170 V 300" style="stroke-dasharray:6 6"/></g>
+<text class="lbl" x="1010" y="166" text-anchor="middle" style="font-size:24px">first lap</text>
+<text class="lbl" x="1340" y="166" text-anchor="middle" style="font-size:24px">second lap</text>
+<g class="rough"><path class="arr s" d="M1090 268 C 1150 340, 1280 340, 1300 268" marker-end="url(#ah)"/></g>
+<text class="tag s" x="1200" y="360" text-anchor="middle" style="font-size:26px">the wrap</text>
+</svg><h2 class="at sh " style="left:3.750%;top:3.220%;width:92.500%;" data-x="60" data-own="60" data-z="">Stack Variation 3: circular reach</h2><div class="at blk " style="left:3.750%;top:11.628%;width:45.000%;" data-x="60" data-own="60" data-z="" data-ref="V3.0"><p>Keep Variation 1 exactly: the current resolves the stack, giving next greater. Change one thing, the reach. In a normal array an index that never meets a bigger value simply has no answer. In a circular array it keeps looking past the end, wrapping to the front.</p></div><div class="at blk " style="left:3.750%;width:45.000%;" data-x="60" data-own="60" data-gap="+16" data-z="" data-ref="V3.2"><p>The trick is to pretend the array is written twice and walk <code>2n</code> positions, mapping each one back with <code>idx := i % n</code>. The second lap is the wrap: it gives every index still waiting one more chance to be resolved.</p></div><div class="at blk " style="left:3.750%;width:32.500%;" data-x="60" data-own="60" data-gap="+10" data-z="" data-ref="V3.3"><pre class=""><span class="l">real cells:  a = [1, 2, 1]</span><span class="l">walk i:      0 1 2 | 3 4 5</span><span class="l">idx = i % n: 0 1 2 | 0 1 2</span></pre></div><div class="at blk " style="left:3.750%;width:45.000%;" data-x="60" data-own="60" data-gap="+16" data-z="" data-ref="V3.4"><div class="gh warning"><p>Push only on the first lap. The second lap resolves leftovers; pushing there adds new waiters.</p></div></div><div class="at blk " style="left:52.500%;top:37.567%;width:43.750%;" data-x="840" data-own="840" data-z="" data-ref="V3.5"><pre class="notes"><span class="l">// Variation 1, stretched to 2n of reach.</span><span class="n"></span><span class="l">st := make([]int, 0, n)</span><span class="n">// ans pre-filled with -1</span><span class="l">for i := 0; i &lt; 2*n; i++ {</span><span class="n"></span><span class="l">	idx := i % n</span><span class="n"></span><span class="l">	for len(st) &gt; 0 &amp;&amp; a[st[len(st)-1]] &lt; a[idx] {</span><span class="n"></span><span class="l">		j := st[len(st)-1]</span><span class="n"></span><span class="l">		st = st[:len(st)-1]</span><span class="n"></span><span class="l">		ans[j] = a[idx]</span><span class="n">// a[idx] is j&#x27;s next-greater, maybe across the wrap</span><span class="l">	}</span><span class="n"></span><span class="l">	<span class="mk">if i &lt; n {</span></span><span class="n">// push real indexes only because we only want to resolve them</span><span class="l">		st = append(st, idx)</span><span class="n"></span><span class="l">	}</span><span class="n"></span><span class="l">}</span><span class="n"></span></pre></div><div class="at blk note sage" style="left:52.500%;width:43.750%;" data-x="840" data-own="840" data-gap="+20" data-z="" data-ref="V3.6"><p>Trace on <code>a = [1, 2, 1]</code>: index 0 is resolved by the 2 on the first lap; index 2 (value 1) survives the first lap, then the wrap re-shows the 2 and resolves it. Anything still waiting after <code>2n</code> steps has no larger value anywhere, so it keeps the <code>-1</code>.</p></div></section>
+<section class="canvas"><svg class="ink" viewBox="0 0 1600 1118" role="img" aria-label="The mirror route for circular reach.">
+
+</svg><h2 class="at sh " style="left:3.750%;top:3.220%;width:92.500%;" data-x="60" data-own="60" data-z="">Stack Variation 3: circular reach</h2><div class="at blk " style="left:3.750%;top:11.628%;width:45.000%;" data-x="60" data-own="60" data-z="" data-ref="V3.7"><p>Next has two routes (the mirror above), so you can also walk right to left with Variation 2's survivor mechanic: the virtual lap scanned first preloads the wrapped right side, then the real lap reads each survivor. Same answer; pick whichever reads clearer to you.</p></div><div class="at blk " style="left:3.750%;top:26.834%;width:48.750%;" data-x="60" data-own="60" data-z="" data-ref="V3.8"><pre class="notes"><span class="l">st := make([]int, 0, n)</span><span class="n">// ans pre-filled with -1</span><span class="l">for i := 2*n - 1; i &gt;= 0; i-- {</span><span class="n"></span><span class="l">	idx := i % n</span><span class="n"></span><span class="l">	for len(st) &gt; 0 &amp;&amp; a[st[len(st)-1]] &lt;= a[idx] {</span><span class="n"></span><span class="l">		st = st[:len(st)-1]</span><span class="n"></span><span class="l">	}</span><span class="n"></span><span class="l">	if <span class="mk">i &lt; n &amp;&amp;</span> len(st) &gt; 0 {</span><span class="n">// read only on the real lap</span><span class="l">		ans[idx] = a[st[len(st)-1]]</span><span class="n"></span><span class="l">	}</span><span class="n"></span><span class="l">	st = append(st, idx)</span><span class="n">// always push: the virtual lap preloads the wrap</span><span class="l">}</span><span class="n"></span></pre></div><div class="at blk note card-paper" style="left:57.500%;top:26.834%;width:32.500%;" data-x="920" data-own="920" data-z="" data-ref="V3.9"><p><b>Problem:</b> Next Greater Element II.</p></div><div class="at recall" style="left:57.500%;top:37.567%;width:25.000%;" data-x="920" data-own="920" data-z=""><span class="k">If the variation says...</span>circular array<span class="a"><span class="k">Think...</span>scan one extra lap</span></div></section>
+<section class="canvas"><svg class="ink" viewBox="0 0 1600 1118" role="img" aria-label="Histogram 3, 6, 5, 2. The arriving 2 pops the 5; the 3 underneath is the left wall, the 2 the right wall; width 2, area 10.">
+<!-- swash under the title -->
+    
+
+    <!-- histogram [3, 6, 5, 2], baseline 560, 55 units per step -->
+    <rect class="area" x="890" y="285" width="240" height="275"/>
+    <g class="rough">
+      <rect class="wall" x="760" y="395" width="110" height="165"/>
+      <rect class="bar"  x="890" y="230" width="110" height="330" style="fill:none"/>
+      <rect class="pop"  x="1020" y="285" width="110" height="275" style="fill:none"/>
+      <rect class="wall" x="1150" y="450" width="110" height="110"/>
+      <path class="ground" d="M730 560 H 1290"/>
+      <path class="arr s dash" d="M890 285 H 1130"/>
+    </g>
+    <g text-anchor="middle">
+      <text class="val" x="815" y="485">3</text><text class="val" x="945" y="270">6</text><text class="val" x="1075" y="325">5</text><text class="val" x="1205" y="515">2</text>
+      <text class="lbl" x="815" y="592">0</text><text class="lbl" x="945" y="592">1</text><text class="lbl" x="1075" y="592">2</text><text class="lbl" x="1205" y="592">3</text>
+      <text class="tag" x="815" y="382">left</text><text class="tag s" x="1075" y="272" dx="-2" dy="-0">top</text><text class="tag" x="1205" y="437">i</text>
+      <text class="tag s" x="945" y="440" style="font-size:25px">width 2,</text><text class="tag s" x="945" y="470" style="font-size:25px">area 10</text>
+    </g>
+    <!-- "strictly between them" bracket -->
+    <g class="rough"><path class="arr s" d="M892 612 q0 14 14 14 H 996 q14 0 14 12 q0 -12 14 -12 H 1114 q14 0 14 -14"/></g>
+    <text class="tag s" x="1010" y="672" text-anchor="middle" style="font-size:24px">strictly between them</text>
+
+    <!-- arrows from the two bullets to the walls -->
+    <g class="rough">
+      <path class="arr t" d="M1296 400 C 1270 410, 1250 425, 1232 446" marker-end="url(#ah)"/>
+      <path class="arr t" d="M668 452 C 700 455, 725 462, 752 470" marker-end="url(#ah)"/>
+      <path class="arr s" d="M872 170 C 885 210, 900 260, 915 330" marker-end="url(#ah)"/>
+    </g>
+    <text class="tag s" x="806" y="158" style="font-size:24px">can even run under taller bars</text>
+
+    <!-- the same event on the stack -->
+    <g class="rough">
+      <rect class="wall" x="760" y="760" width="130" height="86" rx="8"/>
+      <rect class="pop"  x="900" y="760" width="130" height="86" rx="8" style="fill:#fff"/>
+      <rect class="wall" x="1180" y="760" width="130" height="86" rx="8"/>
+      <path class="arr" d="M1170 803 H 1040" marker-end="url(#ah)"/>
+    </g>
+    <g text-anchor="middle">
+      <text class="mono" x="825" y="796">i = 0</text><text class="mono" x="825" y="826">h = 3</text>
+      <text class="mono" x="965" y="796">i = 2</text><text class="mono" x="965" y="826">h = 5</text>
+      <text class="mono" x="1245" y="796">i = 3</text><text class="mono" x="1245" y="826">h = 2</text>
+      <text class="lbl" x="895" y="748">stack</text>
+      <text class="tag" x="825" y="876">left wall</text><text class="tag s" x="965" y="876">pops</text>
+      <text class="lbl" x="1105" y="790">pops</text>
+      <text class="tag" x="1245" y="748">h[i] = 2 arrives</text>
+    </g>
+</svg><h2 class="at sh " style="left:3.750%;top:3.220%;width:92.500%;" data-x="60" data-own="60" data-z="">Stack Variation 4: one pop, both boundaries</h2><div class="at blk " style="left:3.750%;top:11.628%;width:37.500%;" data-x="60" data-own="60" data-z="" data-ref="V4.0+V4.1"><p>A single pop gives both boundaries of the popped bar (previous and next smaller, or previous and next greater). Largest Rectangle in Histogram needs exactly that.</p><p>Keep an increasing stack of bar indices: push while bars rise. When a shorter bar <code>h[i]</code> arrives, it pops the taller bars stacked above it. Watch what one pop reveals about the popped bar <code>top</code>:</p></div><div class="at blk note" style="left:81.000%;top:25.492%;width:17.000%;" data-x="1296" data-own="1296" data-z="" data-ref="V4.2:0"><p>the current bar <code>i</code> is the first shorter bar to its right, so it is <code>top</code>'s <b>next smaller</b> (right boundary).</p></div><div class="at blk note" style="left:20.625%;top:35.331%;width:20.625%;" data-x="330" data-own="330" data-z="" data-ref="V4.2:1"><p>the bar left exposed underneath is the nearest shorter bar to its left, so it is <code>top</code>'s <b>previous smaller</b> (left boundary).</p></div><div class="at blk " style="left:3.750%;top:52.773%;width:37.500%;" data-x="60" data-own="60" data-z="" data-ref="V4.3"><p>Both walls, from one event. So <code>top</code> is the tallest a rectangle can stand across the strip strictly between them:</p></div><div class="at blk " style="left:3.750%;top:60.823%;width:37.500%;" data-x="60" data-own="60" data-z="" data-ref="V4.4"><pre class=""><span class="l">width = right - left - 1 = i - left - 1</span><span class="l">area  = h[top] * width</span></pre></div><div class="at blk note sage" style="left:47.500%;top:79.606%;width:48.750%;" data-x="760" data-own="760" data-z="" data-ref="V4.6"><p>The same event on the stack: <code>h[i] = 2</code> arrives, the top (<code>i = 2, h = 5</code>) pops, and the entry underneath (<code>i = 0, h = 3</code>) surfaces as the popped bar's left wall.</p></div><div class="at say" style="left:3.750%;top:74.240%;width:37.500%;" data-x="60" data-own="60" data-z=""><svg viewBox="0 0 40 70" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="20" cy="12" r="9"/><path d="M20 21v24M20 29l-11 8M20 29l11 8M20 45l-8 20M20 45l8 20M16 10h.1M24 10h.1M16 16q4 2.5 8 0"/></g></svg><div class="bubble">Both walls, from one event.</div></div></section>
+<section class="canvas"><svg class="ink" viewBox="0 0 1600 1118" role="img" aria-label="Bars 2, 3, 4 and a virtual 0 at i == len(h) that pops every bar still standing.">
+<!-- flush sketch: bars 2,3,4 then a virtual 0 -->
+    <g class="rough">
+      <rect class="bar" x="110" y="780" width="80" height="80"/>
+      <rect class="bar" x="210" y="740" width="80" height="120"/>
+      <rect class="bar" x="310" y="700" width="80" height="160"/>
+      <rect class="wall dash" x="410" y="854" width="80" height="6" style="fill:none"/>
+      <path class="ground" d="M90 860 H 520"/>
+      <path class="arr t" d="M450 846 C 440 760, 400 700, 352 692" marker-end="url(#ah)"/>
+      <path class="arr t" d="M440 846 C 420 790, 300 720, 252 732" marker-end="url(#ah)"/>
+      <path class="arr t" d="M430 848 C 400 820, 220 760, 152 772" marker-end="url(#ah)"/>
+    </g>
+    <g text-anchor="middle">
+      <text class="val" x="150" y="830">2</text><text class="val" x="250" y="810">3</text><text class="val" x="350" y="790">4</text>
+      <text class="tag" x="450" y="840">0</text>
+      <text class="lbl" x="150" y="892">0</text><text class="lbl" x="250" y="892">1</text><text class="lbl" x="350" y="892">2</text>
+      <text class="mono" x="460" y="892" style="fill:var(--terra)">i == len(h)</text>
+      <text class="mono" x="580" y="852" style="fill:var(--terra)">curr = 0</text>
+    </g>
+</svg><div class="at blk " style="left:3.750%;top:4.472%;width:37.500%;" data-x="60" data-own="60" data-z="" data-ref="V4.8"><p>In the previous/next language from before: in an increasing stack, the current element is the popped bar's next-smaller, and the newly exposed top is its previous-smaller. The rectangle can even run <i>under</i> taller bars: in <code>[3, 6, 5, 2]</code>, popping the 5 gives left wall 3 and right wall 2, so its height-5 rectangle spans the 6 as well, width 2, area 10.</p></div><div class="at blk note sticky-paper" style="left:4.375%;top:42.039%;width:27.500%;" data-x="70" data-own="70" data-z="" data-ref="V4.9"><div class="gh tip"><p>Walk one extra step with a virtual height of <code>0</code>, so the last standing bars still get popped and bounded.</p></div></div><div class="at blk " style="left:43.750%;top:4.472%;width:52.500%;" data-x="700" data-own="700" data-z="" data-ref="V4.10"><pre class="notes"><span class="l">best := 0</span><span class="n"></span><span class="l">for i := 0; <span class="mk">i &lt;= len(h)</span>; i++ {</span><span class="n"></span><span class="l">	curr := 0</span><span class="n"></span><span class="l">	if i &lt; len(h) {</span><span class="n"></span><span class="l">		curr = h[i]</span><span class="n">// a virtual 0 past the end flushes the stack</span><span class="l">	}</span><span class="n"></span><span class="l">	for len(st) &gt; 0 &amp;&amp; h[st[len(st)-1]] &gt; curr {</span><span class="n"></span><span class="l">		top := st[len(st)-1]</span><span class="n"></span><span class="l">		st = st[:len(st)-1]</span><span class="n"></span><span class="l">		left := -1</span><span class="n">// no smaller bar to the left</span><span class="l">		if len(st) &gt; 0 {</span><span class="n"></span><span class="l">			left = st[len(st)-1]</span><span class="n"></span><span class="l">		}</span><span class="n"></span><span class="l">		width := i - left - 1</span><span class="n"></span><span class="l">		best = max(best, h[top]*width)</span><span class="n"></span><span class="l">	}</span><span class="n"></span><span class="l">	st = append(st, i)</span><span class="n"></span><span class="l">}</span><span class="n"></span></pre></div><div class="at blk note card-paper" style="left:43.750%;top:53.667%;width:32.500%;" data-x="700" data-own="700" data-z="" data-ref="V4.11"><p><b>Problems:</b> Largest Rectangle in Histogram, Maximal Rectangle (run this once per row), Subarray With Elements Greater Than Threshold.</p></div><div class="at recall" style="left:78.750%;top:53.667%;width:18.125%;" data-x="1260" data-own="1260" data-z=""><span class="k">If the variation says...</span>need previous and next boundary<span class="a"><span class="k">Think...</span>pop gives right boundary; new top gives left boundary</span></div></section>
+<section class="canvas"><svg class="ink" viewBox="0 0 1600 1118" role="img" aria-label="Variation 4 on 3, 6, 5, 2 frame by frame.">
+<g class="rough">
+    <rect class="frame" x="40" y="230" width="290" height="520" rx="10"/>
+    <text class="mono" x="56" y="264">i = 0   h[i] = 3</text>
+    <path class="ground" d="M52 530 H 318"/>
+    <rect class="wall" x="60" y="440" width="40" height="90"/>
+    <text class="val" x="80" y="432" text-anchor="middle" style="font-size:22px">3</text>
+    <text class="lbl" x="80" y="554" text-anchor="middle" style="font-size:18px">0</text>
+    <text class="lbl" x="132" y="554" text-anchor="middle" style="font-size:18px">1</text>
+    <text class="lbl" x="184" y="554" text-anchor="middle" style="font-size:18px">2</text>
+    <text class="lbl" x="236" y="554" text-anchor="middle" style="font-size:18px">3</text>
+    <text class="lbl" x="288" y="554" text-anchor="middle" style="font-size:18px">4</text>
+    <text class="lbl" x="56" y="594" style="font-size:20px">stack</text>
+    <rect class="bar" x="120" y="574" width="38" height="30" rx="5"/><text class="mono" x="139" y="595" text-anchor="middle">0</text>
+    <text class="tag" x="56" y="640" style="font-size:22px">push while bars rise</text>
+    <path class="arr" d="M332 470 H 344" marker-end="url(#ah)"/>
+    <rect class="frame" x="346" y="230" width="290" height="520" rx="10"/>
+    <text class="mono" x="362" y="264">i = 1   h[i] = 6</text>
+    <path class="ground" d="M358 530 H 624"/>
+    <rect class="bar" x="366" y="440" width="40" height="90"/>
+    <text class="val" x="386" y="432" text-anchor="middle" style="font-size:22px">3</text>
+    <rect class="wall" x="418" y="350" width="40" height="180"/>
+    <text class="val" x="438" y="342" text-anchor="middle" style="font-size:22px">6</text>
+    <text class="lbl" x="386" y="554" text-anchor="middle" style="font-size:18px">0</text>
+    <text class="lbl" x="438" y="554" text-anchor="middle" style="font-size:18px">1</text>
+    <text class="lbl" x="490" y="554" text-anchor="middle" style="font-size:18px">2</text>
+    <text class="lbl" x="542" y="554" text-anchor="middle" style="font-size:18px">3</text>
+    <text class="lbl" x="594" y="554" text-anchor="middle" style="font-size:18px">4</text>
+    <text class="lbl" x="362" y="594" style="font-size:20px">stack</text>
+    <rect class="bar" x="426" y="574" width="38" height="30" rx="5"/><text class="mono" x="445" y="595" text-anchor="middle">0</text>
+    <rect class="bar" x="470" y="574" width="38" height="30" rx="5"/><text class="mono" x="489" y="595" text-anchor="middle">1</text>
+    <text class="tag" x="362" y="640" style="font-size:22px">push while bars rise</text>
+    <path class="arr" d="M638 470 H 650" marker-end="url(#ah)"/>
+    <rect class="frame" x="652" y="230" width="290" height="520" rx="10"/>
+    <text class="mono" x="668" y="264">i = 2   h[i] = 5</text>
+    <path class="ground" d="M664 530 H 930"/>
+    <rect class="bar" x="672" y="440" width="40" height="90"/>
+    <text class="val" x="692" y="432" text-anchor="middle" style="font-size:22px">3</text>
+    <rect class="gone" x="724" y="350" width="40" height="180"/>
+    <path class="cross" d="M730 356 L 758 524 M758 356 L 730 524"/>
+    <text class="val" x="744" y="342" text-anchor="middle" style="font-size:22px">6</text>
+    <rect class="wall" x="776" y="380" width="40" height="150"/>
+    <text class="val" x="796" y="372" text-anchor="middle" style="font-size:22px">5</text>
+    <text class="lbl" x="692" y="554" text-anchor="middle" style="font-size:18px">0</text>
+    <text class="lbl" x="744" y="554" text-anchor="middle" style="font-size:18px">1</text>
+    <text class="lbl" x="796" y="554" text-anchor="middle" style="font-size:18px">2</text>
+    <text class="lbl" x="848" y="554" text-anchor="middle" style="font-size:18px">3</text>
+    <text class="lbl" x="900" y="554" text-anchor="middle" style="font-size:18px">4</text>
+    <text class="lbl" x="668" y="594" style="font-size:20px">stack</text>
+    <rect class="bar" x="732" y="574" width="38" height="30" rx="5"/><text class="mono" x="751" y="595" text-anchor="middle">0</text>
+    <rect class="bar" x="776" y="574" width="38" height="30" rx="5"/><text class="mono" x="795" y="595" text-anchor="middle">2</text>
+    <text class="tag" x="668" y="640" style="font-size:22px">a shorter bar h[i] arrives</text>
+    <text class="tag" x="668" y="668" style="font-size:22px">it pops the taller bars</text>
+    <text class="tag" x="668" y="696" style="font-size:22px">stacked above it</text>
+    <path class="arr" d="M944 470 H 956" marker-end="url(#ah)"/>
+    <rect class="frame" x="958" y="230" width="290" height="520" rx="10"/>
+    <text class="mono" x="974" y="264">i = 3   h[i] = 2</text>
+    <path class="ground" d="M970 530 H 1236"/>
+    <rect class="gone" x="978" y="440" width="40" height="90"/>
+    <path class="cross" d="M984 446 L 1012 524 M1012 446 L 984 524"/>
+    <text class="val" x="998" y="432" text-anchor="middle" style="font-size:22px">3</text>
+    <rect class="gone" x="1082" y="380" width="40" height="150"/>
+    <path class="cross" d="M1088 386 L 1116 524 M1116 386 L 1088 524"/>
+    <text class="val" x="1102" y="372" text-anchor="middle" style="font-size:22px">5</text>
+    <rect class="wall" x="1134" y="470" width="40" height="60"/>
+    <text class="val" x="1154" y="462" text-anchor="middle" style="font-size:22px">2</text>
+    <text class="lbl" x="998" y="554" text-anchor="middle" style="font-size:18px">0</text>
+    <text class="lbl" x="1050" y="554" text-anchor="middle" style="font-size:18px">1</text>
+    <text class="lbl" x="1102" y="554" text-anchor="middle" style="font-size:18px">2</text>
+    <text class="lbl" x="1154" y="554" text-anchor="middle" style="font-size:18px">3</text>
+    <text class="lbl" x="1206" y="554" text-anchor="middle" style="font-size:18px">4</text>
+    <text class="lbl" x="974" y="594" style="font-size:20px">stack</text>
+    <rect class="bar" x="1038" y="574" width="38" height="30" rx="5"/><text class="mono" x="1057" y="595" text-anchor="middle">3</text>
+    <text class="tag" x="974" y="640" style="font-size:22px">the bar left exposed</text>
+    <text class="tag" x="974" y="668" style="font-size:22px">underneath</text>
+    <text class="tag s" x="974" y="696" style="font-size:22px">width 2, area 10</text>
+    <path class="arr" d="M1250 470 H 1262" marker-end="url(#ah)"/>
+    <rect class="frame" x="1264" y="230" width="290" height="520" rx="10"/>
+    <text class="mono" x="1280" y="264">i = 4   h[i] = 0</text>
+    <path class="ground" d="M1276 530 H 1542"/>
+    <rect class="gone" x="1440" y="470" width="40" height="60"/>
+    <path class="cross" d="M1446 476 L 1474 524 M1474 476 L 1446 524"/>
+    <text class="val" x="1460" y="462" text-anchor="middle" style="font-size:22px">2</text>
+    <rect class="wall dash" x="1492" y="526" width="40" height="4" style="fill:none"/><text class="tag" x="1512" y="518" text-anchor="middle" style="font-size:22px">0</text>
+    <text class="lbl" x="1304" y="554" text-anchor="middle" style="font-size:18px">0</text>
+    <text class="lbl" x="1356" y="554" text-anchor="middle" style="font-size:18px">1</text>
+    <text class="lbl" x="1408" y="554" text-anchor="middle" style="font-size:18px">2</text>
+    <text class="lbl" x="1460" y="554" text-anchor="middle" style="font-size:18px">3</text>
+    <text class="lbl" x="1512" y="554" text-anchor="middle" style="font-size:18px">4</text>
+    <text class="lbl" x="1280" y="594" style="font-size:20px">stack</text>
+    <text class="lbl" x="1344" y="594" style="font-size:20px">[ ]</text>
+    <text class="tag" x="1280" y="640" style="font-size:22px">a virtual height of 0</text>
+    <text class="tag" x="1280" y="668" style="font-size:22px">the last standing bars still</text>
+    <text class="tag" x="1280" y="696" style="font-size:22px">get popped and bounded</text>
+    </g>
+</svg><div class="at blk " style="left:3.750%;top:5.367%;width:68.750%;" data-x="60" data-own="60" data-z="" data-ref="V4.1"><p>Keep an increasing stack of bar indices: push while bars rise. When a shorter bar <code>h[i]</code> arrives, it pops the taller bars stacked above it. Watch what one pop reveals about the popped bar <code>top</code>:</p></div></section>
+<section class="canvas"><svg class="ink" viewBox="0 0 1600 1118" role="img" aria-label="Bars 4, 1, 3. The 3 pops the floor 1; the 4 is the left wall and the 3 the right wall; water sits on the floor.">
+<rect x="1040" y="380" width="140" height="120" style="fill:rgba(90,160,214,.25)"/>
+<g class="rough">
+<rect class="wall" x="900" y="320" width="140" height="240"/>
+<rect class="pop" x="1040" y="500" width="140" height="60"/>
+<rect class="wall" x="1180" y="380" width="140" height="180"/>
+<path class="ground" d="M870 560 H 1350"/></g>
+<text class="val" x="970.0" y="450.0" text-anchor="middle">4</text>
+<text class="lbl" x="970.0" y="590" text-anchor="middle">0</text>
+<text class="val" x="1110.0" y="540.0" text-anchor="middle">1</text>
+<text class="lbl" x="1110.0" y="590" text-anchor="middle">1</text>
+<text class="val" x="1250.0" y="480.0" text-anchor="middle">3</text>
+<text class="lbl" x="1250.0" y="590" text-anchor="middle">2</text>
+<text class="tag s" x="1110" y="450" text-anchor="middle" style="font-size:26px">water</text>
+<text class="tag" x="970" y="300" text-anchor="middle" style="font-size:26px">left wall</text>
+<text class="tag" x="1250" y="360" text-anchor="middle" style="font-size:26px">right wall</text>
+<text class="lbl" x="1110" y="600" text-anchor="start"></text>
+<text class="tag s" x="1110" y="640" text-anchor="middle" style="font-size:24px">the floor</text>
+<g class="rough">
+<rect class="wall" x="900" y="720" width="130" height="86" rx="8" style=""/>
+<rect class="pop" x="1040" y="720" width="130" height="86" rx="8" style="fill:#fff"/>
+<rect class="wall" x="1300" y="720" width="130" height="86" rx="8" style=""/>
+</g>
+<text class="mono" x="965.0" y="759.0" text-anchor="middle">i = 0</text>
+<text class="mono" x="965.0" y="787.0" text-anchor="middle">h = 4</text>
+<text class="mono" x="1105.0" y="759.0" text-anchor="middle">i = 1</text>
+<text class="mono" x="1105.0" y="787.0" text-anchor="middle">h = 1</text>
+<text class="mono" x="1365.0" y="759.0" text-anchor="middle">i = 2</text>
+<text class="mono" x="1365.0" y="787.0" text-anchor="middle">h = 3</text>
+<g class="rough"><path class="arr" d="M1296 763 H 1176" marker-end="url(#ah)"/></g>
+<text class="lbl" x="1236" y="750" text-anchor="middle" style="font-size:22px">pops</text>
+<text class="tag" x="1365" y="706" text-anchor="middle" style="font-size:22px">h[i] = 3 arrives</text>
+<text class="tag" x="965" y="836" text-anchor="middle" style="font-size:22px">left wall</text>
+<text class="tag s" x="1105" y="836" text-anchor="middle" style="font-size:22px">the floor</text>
+</svg><h2 class="at sh " style="left:3.750%;top:3.220%;width:92.500%;" data-x="60" data-own="60" data-z="">Stack Variation 5: the mirror, trapping rain water</h2><div class="at blk " style="left:3.750%;top:11.628%;width:45.000%;" data-x="60" data-own="60" data-z="" data-ref="V5.0"><p>Flip Variation 4. Histogram hunted <i>smaller</i> walls around a <i>tall</i> bar, and the bar was the rectangle's height. Rain water hunts <i>taller</i> walls around a <i>low</i> floor, and the floor holds water up to the shorter wall. Same one-pop-both-boundaries move, with a decreasing stack instead of an increasing one.</p></div><div class="at blk " style="left:3.750%;width:45.000%;" data-x="60" data-own="60" data-gap="+16" data-z="" data-ref="V5.1"><p>Keep a decreasing stack: push while bars fall. When a taller bar <code>h[i]</code> arrives, it pops the low bars, the valley floors. For each popped floor:</p></div><div class="at blk box warn" style="left:3.750%;width:45.000%;" data-x="60" data-own="60" data-gap="+12" data-z="" data-ref="V5.2"><ul><li>the current bar <code>i</code> is the next taller bar (right wall).</li><li>the newly exposed top is the previous taller bar (left wall).</li><li>the water resting on this floor is <code>min(leftWall, rightWall) - floor</code> deep and <code>i - left - 1</code> wide.</li></ul></div><div class="at blk note sage" style="left:3.750%;width:45.000%;" data-x="60" data-own="60" data-gap="+16" data-z="" data-ref="V5.4"><p>The same event on the stack: <code>h[i] = 3</code> arrives, the top (<code>i = 1, h = 1</code>, the floor) pops, and the entry underneath (<code>i = 0, h = 4</code>) surfaces as the left wall.</p></div></section>
+<section class="canvas"><svg class="ink" viewBox="0 0 1600 1118" role="img" aria-label="The mirror table, the rain water code, and the duplicate question.">
+
+</svg><h2 class="at sh " style="left:3.750%;top:3.220%;width:92.500%;" data-x="60" data-own="60" data-z="">Stack Variation 5: the mirror, trapping rain water</h2><div class="at blk " style="left:3.750%;top:11.628%;width:43.750%;" data-x="60" data-own="60" data-z="" data-ref="V5.6"><p>The two problems are exact mirrors:</p></div><div class="at blk " style="left:3.750%;width:43.750%;" data-x="60" data-own="60" data-gap="+12" data-z="" data-ref="V5.7"><table><tr><th></th><th>Histogram (V4)</th><th>Rain Water (V5)</th></tr><tr><td>stack</td><td>increasing</td><td>decreasing</td></tr><tr><td>pop when the current bar is</td><td>smaller</td><td>taller</td></tr><tr><td>the popped bar is</td><td>the rectangle height</td><td>the water floor</td></tr><tr><td>left boundary (new top)</td><td>previous smaller</td><td>previous greater</td></tr><tr><td>right boundary (current)</td><td>next smaller</td><td>next greater</td></tr><tr><td>the pop computes</td><td><code>height * width</code></td><td><code>(min(walls) - floor) * width</code></td></tr></table></div><div class="at blk note card-paper" style="left:3.750%;width:20.625%;" data-x="60" data-own="60" data-gap="+28" data-z="" data-ref="V5.9"><p><b>Problem:</b> Trapping Rain Water.</p></div><div class="at recall" style="left:26.250%;width:21.250%;" data-x="60" data-own="420" data-gap="=" data-z=""><span class="k">If the variation says...</span>need previous and next boundary<span class="a"><span class="k">Think...</span>pop gives right boundary; new top gives left boundary</span></div><div class="at blk " style="left:51.250%;top:11.628%;width:45.000%;" data-x="820" data-own="820" data-z="" data-ref="V5.8"><pre class="notes"><span class="l">total := 0</span><span class="n"></span><span class="l">for i := 0; i &lt; len(h); i++ {</span><span class="n"></span><span class="l">	for len(st) &gt; 0 &amp;&amp; h[st[len(st)-1]] &lt; h[i] {</span><span class="n"></span><span class="l">		floor := st[len(st)-1]</span><span class="n"></span><span class="l">		st = st[:len(st)-1]</span><span class="n"></span><span class="l">		if len(st) == 0 {</span><span class="n"></span><span class="l">			break</span><span class="n">// no left wall, so water spills off the left</span><span class="l">		}</span><span class="n"></span><span class="l">		left := st[len(st)-1]</span><span class="n"></span><span class="l">		width := i - left - 1</span><span class="n"></span><span class="l">		depth := min(h[left], h[i]) - h[floor]</span><span class="n"></span><span class="l">		total += width * depth</span><span class="n"></span><span class="l">	}</span><span class="n"></span><span class="l">	st = append(st, i)</span><span class="n"></span><span class="l">}</span><span class="n"></span></pre></div><h3 class="at sh " style="left:51.250%;width:45.000%;" data-x="820" data-own="820" data-gap="+24" data-z="">One run or two: the duplicate question</h3><div class="at blk " style="left:51.250%;width:45.000%;" data-x="820" data-own="820" data-gap="+12" data-z="" data-ref="DUP.0"><p>The single run works here because histogram and rain water only want an <i>aggregate</i>, the largest area or the total water. A tie between equal heights cannot move that total, so you never care which of two equal bars owns a shared strip. Popping on strict <code>&gt;</code> (or <code>&lt;</code>) and letting the last equal bar sweep the full width is fine.</p></div><div class="at blk " style="left:3.750%;width:45.000%;" data-x="60" data-own="60" data-gap="+28" data-z="" data-ref="DUP.1"><p>The moment each element must own an <i>exact</i> region, that tolerance breaks. In the next section you count, for every index, how many subarrays it is the minimum of. Now a run of equal values would have two bars both claim the shared subarrays, and you would double count. So you stop using one run and take two: a next-smaller pass and a previous-smaller pass, with one comparison strict (<code>&lt;</code>) and the other non-strict (<code>&lt;=</code>), so a run of equal values has exactly one owner. Variation 6 is built on that asymmetry.</p></div></section>
+<section class="canvas"><svg class="ink" viewBox="0 0 1600 1118" role="img" aria-label="Array 1, 4, 3, 5, 1. The 3 at index 2 is the minimum of every subarray between the smaller 1s: start room index 1 or 2, end room index 2 or 3.">
+<rect x="990" y="195" width="360" height="275" style="fill:var(--sage-t)"/>
+<g class="rough">
+<rect class="wall" x="860" y="415" width="100" height="55"/>
+<rect class="bar" x="990" y="250" width="100" height="220"/>
+<rect class="pop" x="1120" y="305" width="100" height="165"/>
+<rect class="bar" x="1250" y="195" width="100" height="275"/>
+<rect class="wall" x="1380" y="415" width="100" height="55"/>
+<path class="ground" d="M830 470 H 1510"/></g>
+<text class="val" x="910.0" y="452.5" text-anchor="middle">1</text>
+<text class="lbl" x="910.0" y="500" text-anchor="middle">0</text>
+<text class="val" x="1040.0" y="370.0" text-anchor="middle">4</text>
+<text class="lbl" x="1040.0" y="500" text-anchor="middle">1</text>
+<text class="val" x="1170.0" y="397.5" text-anchor="middle">3</text>
+<text class="lbl" x="1170.0" y="500" text-anchor="middle">2</text>
+<text class="val" x="1300.0" y="342.5" text-anchor="middle">5</text>
+<text class="lbl" x="1300.0" y="500" text-anchor="middle">3</text>
+<text class="val" x="1430.0" y="452.5" text-anchor="middle">1</text>
+<text class="lbl" x="1430.0" y="500" text-anchor="middle">4</text>
+<text class="tag" x="910" y="395" text-anchor="middle" style="font-size:22px">smaller</text>
+<text class="tag" x="1390" y="395" text-anchor="middle" style="font-size:22px">smaller</text>
+<g class="rough"><path class="arr s" d="M992 520 q0 12 12 12 H 1105 q12 0 12 12 q0 -12 12 -12 H 1206 q12 0 12 -12"/></g>
+<text class="tag s" x="1110" y="580" text-anchor="middle" style="font-size:24px">start room</text>
+<g class="rough"><path class="arr t" d="M1122 600 q0 12 12 12 H 1235 q12 0 12 12 q0 -12 12 -12 H 1336 q12 0 12 -12"/></g>
+<text class="tag" x="1240" y="660" text-anchor="middle" style="font-size:24px">end room</text>
+</svg><h2 class="at sh " style="left:3.750%;top:3.220%;width:92.500%;" data-x="60" data-own="60" data-z="">Stack Variation 6: count the subarrays an index owns</h2><div class="at blk " style="left:3.750%;top:11.628%;width:45.000%;" data-x="60" data-own="60" data-z="" data-ref="V6.0"><p>Variations 1 and 2 already give every index its nearest smaller value on each side, and Variation 4 folded that pair into one rectangle's width. Read the pair differently here. Those two smaller neighbors are the farthest a subarray can stretch and still keep <code>a[i]</code> as its minimum: reach past the smaller value on either side and something smaller takes over. Here the two boundaries give two independent amounts of room.</p></div><div class="at blk " style="left:3.750%;width:45.000%;" data-x="60" data-own="60" data-gap="+20" data-z="" data-ref="V6.4"><p>Count that room. The start can sit anywhere from just past the left smaller value up to <code>i</code>, and the end anywhere from <code>i</code> up to just before the right smaller value. The distance to each smaller neighbor is exactly how many positions that endpoint has, so multiply the two:</p></div><div class="at blk " style="left:3.750%;width:47.500%;" data-x="60" data-own="60" data-gap="+14" data-z="" data-ref="V6.5"><pre class="notes"><span class="l">left choices  = i - prevSmaller(i)</span><span class="n">// start room; if none on the left,  prevSmaller = -1</span><span class="l">right choices = nextSmaller(i) - i</span><span class="n">// end room;   if none on the right, nextSmaller = n</span><span class="l">owned         = left choices * right choices</span><span class="n"></span></pre></div><div class="at blk " style="left:3.750%;width:45.000%;" data-x="60" data-own="60" data-gap="+14" data-z="" data-ref="V6.6"><p>The <code>-1</code> and <code>n</code> are sentinel positions just off each end of the array, treated as smaller than any value. They sit on opposite sides, so a missing boundary is <code>-1</code> on the left but <code>n</code> on the right (never <code>-1</code> there, which would make the right count negative).</p></div><div class="at blk " style="left:3.750%;width:45.000%;" data-x="60" data-own="60" data-gap="+14" data-z="" data-ref="V6.7"><p>Every owned subarray has <code>a[i]</code> as its minimum, so <code>a[i]</code> adds <code>a[i] * left * right</code> to a sum over all subarray minimums. Total it across all indexes and you are done.</p></div><div class="at blk " style="left:53.750%;top:62.612%;width:42.500%;" data-x="860" data-own="860" data-z="" data-ref="V6.8"><pre class="notes"><span class="l">// prevLess (strict) and nextLessEq come from the Variation 1 and 2 loops</span><span class="n"></span><span class="l">for i := 0; i &lt; n; i++ {</span><span class="n"></span><span class="l">	left := i - prevLess[i]</span><span class="n"></span><span class="l">	right := nextLessEq[i] - i</span><span class="n"></span><span class="l">	ans += a[i] * left * right</span><span class="n">// add modulo for Sum of Subarray Minimums</span><span class="l">}</span><span class="n"></span></pre></div></section>
+<section class="canvas"><svg class="ink" viewBox="0 0 1600 1118" role="img" aria-label="Stack at i = 4: the arriving 1 pops 5, then 3; the 1 at index 0 underneath is 3&#x27;s previous smaller and index 4 its next smaller.">
+<g class="rough">
+<rect class="bar" x="820" y="150" width="130" height="86" rx="8" style=""/>
+<rect class="pop" x="960" y="150" width="130" height="86" rx="8" style="fill:#fff"/>
+<rect class="gone" x="1100" y="150" width="130" height="86" rx="8" style=""/>
+<rect class="wall" x="1370" y="150" width="130" height="86" rx="8" style=""/>
+</g>
+<text class="mono" x="885.0" y="189.0" text-anchor="middle">i = 0</text>
+<text class="mono" x="885.0" y="217.0" text-anchor="middle">h = 1</text>
+<text class="mono" x="1025.0" y="189.0" text-anchor="middle">i = 2</text>
+<text class="mono" x="1025.0" y="217.0" text-anchor="middle">h = 3</text>
+<text class="mono" x="1165.0" y="189.0" text-anchor="middle">i = 3</text>
+<text class="mono" x="1165.0" y="217.0" text-anchor="middle">h = 5</text>
+<text class="mono" x="1435.0" y="189.0" text-anchor="middle">i = 4</text>
+<text class="mono" x="1435.0" y="217.0" text-anchor="middle">h = 1</text>
+<g class="rough"><path class="arr" d="M1366 193 H 1236" marker-end="url(#ah)"/></g>
+<text class="lbl" x="1300" y="180" text-anchor="middle" style="font-size:22px">pops</text>
+<text class="tag" x="1165" y="270" text-anchor="middle" style="font-size:22px">pops</text>
+<text class="tag s" x="1025" y="270" text-anchor="middle" style="font-size:22px">pops</text>
+<text class="tag" x="885" y="270" text-anchor="middle" style="font-size:22px">previous smaller</text>
+<text class="tag" x="1435" y="270" text-anchor="middle" style="font-size:22px">next smaller</text>
+</svg><h2 class="at sh " style="left:3.750%;top:3.220%;width:92.500%;" data-x="60" data-own="60" data-z="">Stack Variation 6: count the subarrays an index owns</h2><div class="at blk note sage" style="left:3.750%;top:11.628%;width:43.750%;" data-x="60" data-own="60" data-z="" data-ref="V6.2"><p>The same event on the next-smaller stack. <code>h[i] = 1</code> arrives at <code>i = 4</code> and unwinds the stack: it pops <code>i = 3, h = 5</code> first, then <code>i = 2, h = 3</code> (the ownership target). After 3 is off, the entry underneath (<code>i = 0, h = 1</code>) is 3's previous smaller, and the arriving <code>i = 4</code> is its next smaller. Both walls are locked in the same event.</p></div><div class="at blk " style="left:3.750%;top:26.834%;width:92.500%;" data-x="60" data-own="60" data-z="" data-ref="V6.9"><p>Counting is what makes this fast. Brute force visits all <code>O(n^2)</code> subarrays and takes each minimum. Here each index is visited once and asked "how many subarrays do I win?" for <code>O(n)</code> total.</p></div><div class="at blk " style="left:3.750%;top:35.331%;width:38.750%;" data-x="60" data-own="60" data-z="" data-ref="V6.10"><p>Repeated values need one more rule. Take <code>a = [1, 1]</code>, which has three subarrays. If every <code>1</code> looks for a <i>strictly</i> smaller value on both sides, each one sees open space in both directions and grabs the shared subarray:</p></div><div class="at blk small2" style="left:45.000%;top:35.331%;width:51.250%;" data-x="720" data-own="720" data-z="" data-ref="V6.11"><pre class=""><span class="l">a = [1, 1]     subarrays: (0,0)=[1]  (1,1)=[1]  (0,1)=[1,1]</span><span class="l">               nothing is strictly smaller than 1, so on both sides</span><span class="l">               prevSmaller = -1  and  nextSmaller = n = 2  for every index</span><span class="l"> </span><span class="l">i = 0:  left = 0 - (-1) = 1,  right = 2 - 0 = 2,  owned = 1 * 2 = 2   -&gt; (0,0), (0,1)</span><span class="l">i = 1:  left = 1 - (-1) = 2,  right = 2 - 1 = 1,  owned = 2 * 1 = 2   -&gt; (0,1), (1,1)</span><span class="l"> </span><span class="l">total owned = 4, but there are only 3 subarrays: (0,1) is claimed by both</span></pre></div><div class="at blk " style="left:3.750%;width:38.750%;" data-x="60" data-own="60" data-gap="+24" data-z="" data-ref="V6.12"><p>Break the tie by making one side strict and the other not: previous strictly smaller (<code>&lt;</code>) on the left, next smaller-or-equal (<code>&lt;=</code>) on the right. Now an equal neighbor blocks one direction, so only the rightmost <code>1</code> in a run keeps the shared subarray:</p></div><div class="at blk small2" style="left:45.000%;width:51.250%;" data-x="720" data-own="720" data-gap="+16" data-z="" data-ref="V6.13"><pre class=""><span class="l">prevSmaller keeps &lt; (strict)      -&gt; still -1 for both</span><span class="l">nextSmaller now uses &lt;= (equal counts) -&gt; nextSmaller(0) = 1,  nextSmaller(1) = 2</span><span class="l"> </span><span class="l">i = 0:  left = 0 - (-1) = 1,  right = 1 - 0 = 1,  owned = 1 * 1 = 1   -&gt; (0,0)</span><span class="l">i = 1:  left = 1 - (-1) = 2,  right = 2 - 1 = 1,  owned = 2 * 1 = 2   -&gt; (0,1), (1,1)</span><span class="l"> </span><span class="l">total owned = 3, each subarray once</span></pre></div><div class="at blk note" style="left:3.750%;width:38.750%;" data-x="60" data-own="60" data-gap="+24" data-z="" data-ref="V6.14"><p>Exactly one equal element owns each subarray. Swap smaller for larger and the same asymmetry flips the whole thing to maximums.</p></div><div class="at blk note card-paper" style="left:45.000%;width:30.000%;" data-x="720" data-own="720" data-gap="+20" data-z="" data-ref="V6.15"><p><b>Problems:</b> Sum of Subarray Minimums, Sum of Subarray Maximums, Sum of Subarray Ranges (max sum minus min sum), Maximum Subarray Min-Product.</p></div><div class="at recall" style="left:77.500%;width:18.750%;" data-x="720" data-own="1240" data-gap="=" data-z=""><span class="k">If the variation says...</span>sum over all subarrays by min or max<span class="a"><span class="k">Think...</span>contribution ownership</span></div></section>
+<section class="canvas"><svg class="ink" viewBox="0 0 1600 1118" role="img" aria-label="A decreasing stack of (price, span) entries (100, 1), (75, 4), (70, 2). Today&#x27;s price 80 pops (70, 2) and (75, 4) and pushes (80, 7).">
+<g class="rough">
+<rect class="bar" x="1000" y="470" width="170" height="60" rx="8" style=""/>
+</g>
+<text class="mono" x="1085.0" y="507.0" text-anchor="middle">(100, 1)</text>
+<g class="rough">
+<rect class="bar" x="1000" y="404" width="170" height="60" rx="8" style=""/>
+</g>
+<text class="mono" x="1085.0" y="441.0" text-anchor="middle">(75, 4)</text>
+<g class="rough">
+<rect class="gone" x="1000" y="338" width="170" height="60" rx="8" style=""/>
+</g>
+<text class="mono" x="1085.0" y="375.0" text-anchor="middle">(70, 2)</text>
+<g class="rough">
+<rect class="wall" x="1300" y="360" width="120" height="60" rx="8" style=""/>
+</g>
+<text class="mono" x="1360.0" y="397.0" text-anchor="middle">80</text>
+<g class="rough"><path class="arr t" d="M1296 390 C 1250 360, 1210 360, 1176 368" marker-end="url(#ah)"/></g>
+<text class="lbl" x="1085" y="320" text-anchor="middle" style="font-size:22px">stack</text>
+<text class="tag" x="1360" y="345" text-anchor="middle" style="font-size:22px">today's price</text>
+<g class="rough">
+<rect class="pop" x="1300" y="470" width="170" height="60" rx="8" style="fill:#fff"/>
+</g>
+<text class="mono" x="1385.0" y="507.0" text-anchor="middle">(80, 7)</text>
+</svg><h2 class="at sh " style="left:3.750%;top:3.220%;width:92.500%;" data-x="60" data-own="60" data-z="">Stack Variation 7: answer a stream with compressed summaries</h2><div class="at blk box" style="left:3.750%;top:11.628%;width:26.250%;" data-x="60" data-own="60" data-z="" data-ref="V7.0"><p><b>What we tweak:</b> the input model.</p></div><div class="at blk " style="left:3.750%;width:47.500%;" data-x="60" data-own="60" data-gap="+16" data-z="" data-ref="V7.1"><p>So far, the array was available all at once. The stack could store indexes and fill <code>ans[j]</code> later when a resolver arrived.</p></div><div class="at blk " style="left:3.750%;width:47.500%;" data-x="60" data-own="60" data-gap="+12" data-z="" data-ref="V7.2"><p>In an online problem, values arrive one at a time and the caller expects an answer immediately. You cannot wait for a later full pass, and you often do not need to remember every dominated item individually.</p></div><div class="at blk " style="left:3.750%;top:38.462%;width:18.750%;" data-x="60" data-own="60" data-z="" data-ref="V7.3"><p>The stack changes from:</p></div><div class="at blk " style="left:3.750%;top:42.039%;width:22.500%;" data-x="60" data-own="60" data-z="" data-ref="V7.4"><pre class=""><span class="l">index stack:</span><span class="l">  store unresolved positions</span><span class="l">  pop index j</span><span class="l">  write ans[j]</span></pre></div><div class="at blk " style="left:28.750%;top:38.462%;width:12.500%;" data-x="460" data-own="460" data-z="" data-ref="V7.5"><p>to:</p></div><div class="at blk " style="left:28.750%;top:42.039%;width:26.250%;" data-x="460" data-own="460" data-z="" data-ref="V7.6"><pre class=""><span class="l">summary stack:</span><span class="l">  store compressed survivor groups</span><span class="l">  pop a group</span><span class="l">  merge its summary into the current answer</span></pre></div><div class="at blk " style="left:3.750%;width:51.250%;" data-x="60" data-own="60" data-gap="+30" data-z="" data-ref="V7.7"><p>This solves streaming problems where each new value asks: "how far back can I absorb dominated history?"</p></div><div class="at blk " style="left:3.750%;width:51.250%;" data-x="60" data-own="60" data-gap="+12" data-z="" data-ref="V7.8"><p>Stock Span is the canonical example. It keeps a decreasing stack of <code>(price, span)</code> entries. When today's price dominates an older compressed entry, it pops that entry and adds the entry's <code>span</code> to today's answer. The returned answer is available immediately.</p></div><div class="at say think" style="left:3.750%;width:38.750%;" data-x="60" data-own="60" data-gap="+20" data-z=""><svg viewBox="0 0 40 70" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="20" cy="12" r="9"/><path d="M20 21v24M20 29l-11 8M20 29l11 8M20 45l-8 20M20 45l8 20M16 10h.1M24 10h.1M16 16q4 2.5 8 0"/></g></svg><div class="bubble">how far back can I absorb dominated history?</div></div></section>
+<section class="canvas"><svg class="ink" viewBox="0 0 1600 1118" role="img" aria-label="Stock Span code and its diff from the index stack.">
+
+</svg><h2 class="at sh " style="left:3.750%;top:3.220%;width:92.500%;" data-x="60" data-own="60" data-z="">Stack Variation 7: answer a stream with compressed summaries</h2><div class="at blk note card-paper" style="left:3.750%;top:11.628%;width:22.500%;" data-x="60" data-own="60" data-z="" data-ref="V7.10+V7.11"><p><b>Problem sets created</b></p><ul><li>Online Stock Span</li><li>Asteroid Collision</li><li>Remove K Digits</li><li>Remove Duplicate Letters</li></ul></div><div class="at blk " style="left:30.000%;top:11.628%;width:66.250%;" data-x="480" data-own="480" data-z="" data-ref="V7.12"><p>The common idea is survivor compression. The stack stores enough summary data to answer the current query without keeping every old element.</p></div><div class="at blk box" style="left:30.000%;top:19.678%;width:47.500%;" data-x="480" data-own="480" data-z="" data-ref="V7.13"><div class="quote"><p><b>Question answered by the code</b></p><p>For today's <code>price</code>, how many consecutive days ending today have price <code>&lt;= price</code>?</p></div></div><div class="at blk " style="left:3.750%;top:37.567%;width:18.750%;" data-x="60" data-own="60" data-z="" data-ref="V7.14"><p>Code segment:</p></div><div class="at blk " style="left:3.750%;top:41.145%;width:45.000%;" data-x="60" data-own="60" data-z="" data-ref="V7.15"><pre class=""><span class="l">span := 1</span><span class="l">for len(st) &gt; 0 &amp;&amp; st[len(st)-1].price &lt;= price {</span><span class="l">	span += st[len(st)-1].span</span><span class="l">	st = st[:len(st)-1]</span><span class="l">}</span><span class="l">st = append(st, stockEntry{price: price, span: span})</span></pre></div><div class="at blk " style="left:52.500%;top:37.567%;width:18.750%;" data-x="840" data-own="840" data-z="" data-ref="V7.16"><p>Diff from index stack:</p></div><div class="at blk " style="left:52.500%;top:41.145%;width:43.750%;" data-x="840" data-own="840" data-z="" data-ref="V7.17"><pre class="diff"><span class="l del">- st []int</span><span class="l del">- pop old index and write ans[old]</span><span class="l add">+ st []stockEntry</span><span class="l add">+ pop old summary and add old span to today&#x27;s answer</span></pre></div></section>
+<section class="canvas"><svg class="ink" viewBox="0 0 1600 1118" role="img" aria-label="Stack problem set.">
+
+</svg><h2 class="at sh " style="left:3.750%;top:3.220%;width:92.500%;" data-x="60" data-own="60" data-z="">Stack Problem Set: Code</h2><h3 class="at sh " style="left:3.750%;top:10.733%;width:28.750%;" data-x="60" data-own="60" data-z="">Next Greater Element</h3><div class="at blk " style="left:3.750%;width:28.750%;" data-x="60" data-own="60" data-gap="+8" data-z="" data-ref="NGE.0"><div class="quote"><p><b>Problem statement</b></p><p>Given an integer array <code>a</code>, return an array where each position contains the first value to its right that is strictly greater than <code>a[i]</code>; use <code>-1</code> if no such value exists.</p></div></div><div class="at blk small" style="left:3.750%;width:28.750%;" data-x="60" data-own="60" data-gap="+14" data-z="" data-ref="NGE.1"><pre class=""><span class="l">func nextGreater(a []int) []int {</span><span class="l">	n := len(a)</span><span class="l">	ans := make([]int, n)</span><span class="l">	for i := range ans {</span><span class="l">		ans[i] = -1</span><span class="l">	}</span><span class="l"> </span><span class="l">	st := make([]int, 0, n)</span><span class="l">	for i := 0; i &lt; n; i++ {</span><span class="l">		for len(st) &gt; 0 &amp;&amp; a[st[len(st)-1]] &lt; a[i] {</span><span class="l">			j := st[len(st)-1]</span><span class="l">			st = st[:len(st)-1]</span><span class="l">			ans[j] = a[i]</span><span class="l">		}</span><span class="l">		st = append(st, i)</span><span class="l">	}</span><span class="l">	return ans</span><span class="l">}</span></pre></div><h3 class="at sh " style="left:35.000%;top:10.733%;width:28.750%;" data-x="560" data-own="560" data-z="">Daily Temperatures</h3><div class="at blk " style="left:35.000%;width:28.750%;" data-x="560" data-own="560" data-gap="+8" data-z="" data-ref="DT.0"><div class="quote"><p><b>Problem statement</b></p><p>Given daily temperatures <code>t</code>, return how many days each index must wait for a strictly warmer temperature; use <code>0</code> if no warmer day exists.</p></div></div><div class="at blk small" style="left:35.000%;width:28.750%;" data-x="560" data-own="560" data-gap="+14" data-z="" data-ref="DT.1"><pre class=""><span class="l">func dailyTemperatures(t []int) []int {</span><span class="l">	n := len(t)</span><span class="l">	ans := make([]int, n)</span><span class="l">	st := make([]int, 0, n)</span><span class="l"> </span><span class="l">	for i := 0; i &lt; n; i++ {</span><span class="l">		for len(st) &gt; 0 &amp;&amp; t[st[len(st)-1]] &lt; t[i] {</span><span class="l">			j := st[len(st)-1]</span><span class="l">			st = st[:len(st)-1]</span><span class="l">			ans[j] = i - j</span><span class="l">		}</span><span class="l">		st = append(st, i)</span><span class="l">	}</span><span class="l">	return ans</span><span class="l">}</span></pre></div><h3 class="at sh " style="left:66.250%;top:10.733%;width:28.750%;" data-x="1060" data-own="1060" data-z="">Next Greater Element II</h3><div class="at blk " style="left:66.250%;width:28.750%;" data-x="1060" data-own="1060" data-gap="+8" data-z="" data-ref="NGE2.0"><div class="quote"><p><b>Problem statement</b></p><p>Given a circular integer array <code>a</code>, return the next strictly greater value for each index while moving right and wrapping at most once; use <code>-1</code> if none exists.</p></div></div><div class="at blk small" style="left:66.250%;width:28.750%;" data-x="1060" data-own="1060" data-gap="+14" data-z="" data-ref="NGE2.1"><pre class=""><span class="l">func nextGreaterCircular(a []int) []int {</span><span class="l">	n := len(a)</span><span class="l">	ans := make([]int, n)</span><span class="l">	for i := range ans {</span><span class="l">		ans[i] = -1</span><span class="l">	}</span><span class="l"> </span><span class="l">	st := make([]int, 0, n)</span><span class="l">	for i := 2*n - 1; i &gt;= 0; i-- {</span><span class="l">		idx := i % n</span><span class="l">		for len(st) &gt; 0 &amp;&amp; a[st[len(st)-1]] &lt;= a[idx] {</span><span class="l">			st = st[:len(st)-1]</span><span class="l">		}</span><span class="l">		if i &lt; n &amp;&amp; len(st) &gt; 0 {</span><span class="l">			ans[idx] = a[st[len(st)-1]]</span><span class="l">		}</span><span class="l">		st = append(st, idx)</span><span class="l">	}</span><span class="l">	return ans</span><span class="l">}</span></pre></div></section>
+<section class="canvas"><svg class="ink" viewBox="0 0 1600 1118" role="img" aria-label="Largest Rectangle in Histogram.">
+
+</svg><h2 class="at sh " style="left:3.750%;top:3.220%;width:92.500%;" data-x="60" data-own="60" data-z="">Largest Rectangle In Histogram</h2><div class="at blk " style="left:3.750%;top:11.628%;width:40.000%;" data-x="60" data-own="60" data-z="" data-ref="LRH.0"><div class="quote"><p><b>Problem statement</b></p><p>Given histogram heights <code>h</code>, where each bar has width <code>1</code>, return the largest rectangle area that can be formed inside the histogram.</p></div></div><div class="at blk small" style="left:3.750%;width:40.000%;" data-x="60" data-own="60" data-gap="+14" data-z="" data-ref="LRH.1"><pre class=""><span class="l">func largestRectangleArea(h []int) int {</span><span class="l">	st := make([]int, 0, len(h)+1)</span><span class="l">	best := 0</span><span class="l"> </span><span class="l">	for i := 0; i &lt;= len(h); i++ {</span><span class="l">		curr := 0</span><span class="l">		if i &lt; len(h) {</span><span class="l">			curr = h[i]</span><span class="l">		}</span><span class="l"> </span><span class="l">		for len(st) &gt; 0 &amp;&amp; h[st[len(st)-1]] &gt; curr {</span><span class="l">			top := st[len(st)-1]</span><span class="l">			st = st[:len(st)-1]</span><span class="l"> </span><span class="l">			left := -1</span><span class="l">			if len(st) &gt; 0 {</span><span class="l">				left = st[len(st)-1]</span><span class="l">			}</span><span class="l"> </span><span class="l">			width := i - left - 1</span><span class="l">			area := h[top] * width</span><span class="l">			if area &gt; best {</span><span class="l">				best = area</span><span class="l">			}</span><span class="l">		}</span><span class="l">		st = append(st, i)</span><span class="l">	}</span><span class="l">	return best</span><span class="l">}</span></pre></div><div class="at blk " style="left:47.500%;top:11.628%;width:48.750%;" data-x="760" data-own="760" data-z="" data-ref="LRH.2"><p>Notes:</p></div><div class="at blk " style="left:47.500%;width:48.750%;" data-x="760" data-own="760" data-gap="+6" data-z="" data-ref="LRH.3"><ul><li><code>st := make([]int, 0, len(h)+1)</code> starts with length <code>0</code> and reserves capacity for up to <code>n+1</code> indices.</li><li>The <code>+1</code> matches the sentinel pass:</li></ul></div><div class="at blk " style="left:47.500%;width:31.250%;" data-x="760" data-own="760" data-gap="+8" data-z="" data-ref="LRH.4"><pre class=""><span class="l">for i := 0; i &lt;= len(h); i++ {</span></pre></div><div class="at blk " style="left:47.500%;width:48.750%;" data-x="760" data-own="760" data-gap="+8" data-z="" data-ref="LRH.5"><ul><li>When <code>i == len(h)</code>, <code>curr</code> becomes <code>0</code>. This fake trailing bar forces all remaining taller bars to pop, so rectangles that extend to the end of the histogram are counted.</li><li><code>make([]int, 0, len(h))</code> is also correct, because Go grows the slice as needed. Capacity does not affect correctness; the sentinel pass or an explicit cleanup loop does.</li><li>If the loop changes to <code>i &lt; len(h)</code> and there is no cleanup loop, the code is wrong for monotonic increasing inputs such as <code>[2, 3, 4]</code>, because no smaller future bar arrives to pop the stack.</li></ul></div></section>
+<section class="canvas"><svg class="ink" viewBox="0 0 1600 1118" role="img" aria-label="Cleanup rule and the cleanup loop.">
+
+</svg><h2 class="at sh " style="left:3.750%;top:3.220%;width:92.500%;" data-x="60" data-own="60" data-z="">Largest Rectangle In Histogram</h2><div class="at blk box warn" style="left:3.750%;top:11.628%;width:43.750%;" data-x="60" data-own="60" data-z="" data-ref="LRH.6+LRH.7"><p>General rule:</p><ul><li>Do not decide cleanup based only on increasing versus decreasing, or stack versus queue.</li><li>Ask: does an element's answer depend on a future breaker element arriving?</li><li>If yes, unresolved elements left at the end need a sentinel pass, cleanup loop, or default answer.</li></ul></div><div class="at blk " style="left:3.750%;width:18.750%;" data-x="60" data-own="60" data-gap="+24" data-z="" data-ref="LRH.8"><p>Examples:</p></div><div class="at blk " style="left:3.750%;width:43.750%;" data-x="60" data-own="60" data-gap="+10" data-z="" data-ref="LRH.9"><table><tr><th>Problem</th><th>Structure</th><th>Example leftover case</th><th>End handling</th></tr><tr><td>Largest Rectangle</td><td>increasing stack</td><td><code>[2, 3, 4]</code> never sees a smaller bar</td><td>sentinel <code>0</code> or cleanup loop</td></tr><tr><td>Next Greater Element</td><td>decreasing stack</td><td><code>[4, 3, 2]</code> never sees a greater value</td><td>fill leftovers with <code>-1</code></td></tr><tr><td>Next Smaller Element</td><td>increasing stack</td><td><code>[2, 3, 4]</code> never sees a smaller value</td><td>fill leftovers with <code>-1</code></td></tr><tr><td>Trapping Rain Water</td><td>stack of walls</td><td>trailing bars have no right wall</td><td>no cleanup</td></tr><tr><td>Sliding Window Maximum</td><td>decreasing deque</td><td>answers are emitted per full window</td><td>no final cleanup</td></tr></table></div><div class="at blk " style="left:51.250%;top:11.628%;width:45.000%;" data-x="820" data-own="820" data-z="" data-ref="LRH.10"><p>If you do not use the sentinel pass, only these parts need to change:</p></div><div class="at blk small" style="left:51.250%;width:45.000%;" data-x="820" data-own="820" data-gap="+10" data-z="" data-ref="LRH.11"><pre class=""><span class="l">st := make([]int, 0, len(h))</span><span class="l"> </span><span class="l">for i := 0; i &lt; len(h); i++ {</span><span class="l">	// same inner pop logic as above</span><span class="l">}</span><span class="l"> </span><span class="l">// cleanup: no sentinel bar arrived, so force-pop bars still in the stack</span><span class="l">i := len(h)</span><span class="l">for len(st) &gt; 0 {</span><span class="l">	// same pop + width calculation as above, using right boundary i == len(h)</span><span class="l">  top := st[len(st)-1]</span><span class="l">	st = st[:len(st)-1]</span><span class="l"> </span><span class="l">	left := -1</span><span class="l">	if len(st) &gt; 0 {</span><span class="l">		left = st[len(st)-1]</span><span class="l">	}</span><span class="l"> </span><span class="l">	width := i - left - 1</span><span class="l">	area := h[top] * width</span><span class="l">	if area &gt; best {</span><span class="l">		best = area</span><span class="l">	}</span><span class="l">}</span></pre></div></section>
+<section class="canvas"><svg class="ink" viewBox="0 0 1600 1118" role="img" aria-label="Trapping Rain Water and Online Stock Span."></svg><h3 class="at sh " style="left:3.750%;top:4.472%;width:43.750%;" data-x="60" data-own="60" data-z="">Trapping Rain Water</h3><div class="at blk " style="left:3.750%;width:43.750%;" data-x="60" data-own="60" data-gap="+8" data-z="" data-ref="TRW.0"><div class="quote"><p><b>Problem statement</b></p><p>Given elevation heights <code>h</code>, where each bar has width <code>1</code>, return the total units of water trapped after rain.</p></div></div><div class="at blk " style="left:3.750%;width:43.750%;" data-x="60" data-own="60" data-gap="+14" data-z="" data-ref="TRW.1"><pre class=""><span class="l">func trap(h []int) int {</span><span class="l">	st := make([]int, 0, len(h))</span><span class="l">	total := 0</span><span class="l"> </span><span class="l">	for i := 0; i &lt; len(h); i++ {</span><span class="l">		for len(st) &gt; 0 &amp;&amp; h[st[len(st)-1]] &lt; h[i] {</span><span class="l">			floor := st[len(st)-1]</span><span class="l">			st = st[:len(st)-1]</span><span class="l">			if len(st) == 0 {</span><span class="l">				break</span><span class="l">			}</span><span class="l"> </span><span class="l">			left := st[len(st)-1]</span><span class="l">			width := i - left - 1</span><span class="l">			wall := h[left]</span><span class="l">			if h[i] &lt; wall {</span><span class="l">				wall = h[i]</span><span class="l">			}</span><span class="l">			total += width * (wall - h[floor])</span><span class="l">		}</span><span class="l">		st = append(st, i)</span><span class="l">	}</span><span class="l">	return total</span><span class="l">}</span></pre></div><h3 class="at sh " style="left:51.250%;top:4.472%;width:45.000%;" data-x="820" data-own="820" data-z="">Online Stock Span</h3><div class="at blk " style="left:51.250%;width:45.000%;" data-x="820" data-own="820" data-gap="+8" data-z="" data-ref="OSS.0"><div class="quote"><p><b>Problem statement</b></p><p>Design a stream processor where <code>Next(price)</code> returns the number of consecutive days ending today whose prices are less than or equal to today's price.</p></div></div><div class="at blk " style="left:51.250%;width:45.000%;" data-x="820" data-own="820" data-gap="+14" data-z="" data-ref="OSS.1"><pre class=""><span class="l">type StockSpanner struct {</span><span class="l">	st []stockEntry</span><span class="l">}</span><span class="l"> </span><span class="l">type stockEntry struct {</span><span class="l">	price int</span><span class="l">	span  int</span><span class="l">}</span><span class="l"> </span><span class="l">func Constructor() StockSpanner {</span><span class="l">	return StockSpanner{}</span><span class="l">}</span><span class="l"> </span><span class="l">func (s *StockSpanner) Next(price int) int {</span><span class="l">	span := 1</span><span class="l">	for len(s.st) &gt; 0 &amp;&amp; s.st[len(s.st)-1].price &lt;= price {</span><span class="l">		span += s.st[len(s.st)-1].span</span><span class="l">		s.st = s.st[:len(s.st)-1]</span><span class="l">	}</span><span class="l">	s.st = append(s.st, stockEntry{price: price, span: span})</span><span class="l">	return span</span><span class="l">}</span></pre></div></section>
+<section class="canvas"><svg class="ink" viewBox="0 0 1600 1118" role="img" aria-label="Sum of Subarray Minimums."></svg><h3 class="at sh " style="left:3.750%;top:4.472%;width:92.500%;" data-x="60" data-own="60" data-z="">Sum Of Subarray Minimums</h3><div class="at blk " style="left:3.750%;width:68.750%;" data-x="60" data-own="60" data-gap="+8" data-z="" data-ref="SSM.0"><div class="quote"><p><b>Problem statement</b></p><p>Given an integer array <code>a</code>, return the sum of the minimum value of every contiguous subarray, modulo <code>1_000_000_007</code>.</p></div></div><div class="at blk cols2" style="left:3.750%;width:92.500%;" data-x="60" data-own="60" data-gap="+16" data-z="" data-ref="SSM.1"><pre class=""><span class="l">const mod int64 = 1_000_000_007</span><span class="l"> </span><span class="l">func sumSubarrayMins(a []int) int {</span><span class="l">	n := len(a)</span><span class="l">	prev := make([]int, n)</span><span class="l">	next := make([]int, n)</span><span class="l"> </span><span class="l">	st := make([]int, 0, n)</span><span class="l">	for i := 0; i &lt; n; i++ {</span><span class="l">		for len(st) &gt; 0 &amp;&amp; a[st[len(st)-1]] &gt;= a[i] {</span><span class="l">			st = st[:len(st)-1]</span><span class="l">		}</span><span class="l">		if len(st) == 0 {</span><span class="l">			prev[i] = -1</span><span class="l">		} else {</span><span class="l">			prev[i] = st[len(st)-1]</span><span class="l">		}</span><span class="l">		st = append(st, i)</span><span class="l">	}</span><span class="l"> </span><span class="l">	st = st[:0]</span><span class="l">	for i := n - 1; i &gt;= 0; i-- {</span><span class="l">		for len(st) &gt; 0 &amp;&amp; a[st[len(st)-1]] &gt; a[i] {</span><span class="l">			st = st[:len(st)-1]</span><span class="l">		}</span><span class="l">		if len(st) == 0 {</span><span class="l">			next[i] = n</span><span class="l">		} else {</span><span class="l">			next[i] = st[len(st)-1]</span><span class="l">		}</span><span class="l">		st = append(st, i)</span><span class="l">	}</span><span class="l"> </span><span class="l">	var ans int64</span><span class="l">	for i := 0; i &lt; n; i++ {</span><span class="l">		left := int64(i - prev[i])</span><span class="l">		right := int64(next[i] - i)</span><span class="l">		ans = (ans + int64(a[i])*left*right) % mod</span><span class="l">	}</span><span class="l">	return int(ans)</span><span class="l">}</span></pre></div></section>
+<section class="canvas"><svg class="ink" viewBox="0 0 1600 1118" role="img" aria-label="A deque 9, 6, 4. The front exit drops the answer once it has gone out; the back exit drops dominated values, like a stack.">
+<g class="rough"><rect class="frame" x="900" y="170" width="460" height="110" rx="14"/></g>
+<g class="rough">
+<rect class="pop" x="930" y="190" width="120" height="70" rx="8" style="fill:#fff"/>
+<rect class="bar" x="1070" y="190" width="120" height="70" rx="8" style=""/>
+<rect class="bar" x="1210" y="190" width="120" height="70" rx="8" style=""/>
+</g>
+<text class="mono" x="990.0" y="232.0" text-anchor="middle">9</text>
+<text class="mono" x="1130.0" y="232.0" text-anchor="middle">6</text>
+<text class="mono" x="1270.0" y="232.0" text-anchor="middle">4</text>
+<g class="rough"><path class="arr t" d="M926 225 H 830" marker-end="url(#ah)"/></g>
+<text class="tag" x="860" y="320" text-anchor="middle" style="font-size:26px">front pop</text>
+<g class="rough"><path class="arr" d="M1450 205 H 1366" marker-end="url(#ah)"/></g>
+<g class="rough"><path class="arr s" d="M1366 250 H 1450" marker-end="url(#ah)"/></g>
+<text class="tag s" x="1410" y="320" text-anchor="middle" style="font-size:26px">back pop</text>
+</svg><h2 class="at sh " style="left:3.750%;top:3.220%;width:92.500%;" data-x="60" data-own="60" data-z="">Monotonic Queue: the second exit</h2><div class="at blk " style="left:3.750%;top:11.628%;width:46.250%;" data-x="60" data-own="60" data-z="" data-ref="Q.0"><p>A monotonic stack had one exit. A new value arrived, popped the tail it dominated, and pushed itself; the front was never touched. A monotonic queue keeps that tail rule and adds a second exit at the front.</p></div><div class="at blk " style="left:3.750%;width:46.250%;" data-x="60" data-own="60" data-gap="+14" data-z="" data-ref="Q.2"><p>So there are two independent removals, and only one of them is new:</p></div><div class="at blk box" style="left:3.750%;width:46.250%;" data-x="60" data-own="60" data-gap="+10" data-z="" data-ref="Q.3"><ul><li>Back pop keeps the order monotonic. It is identical to the stack. A new arrival drops the tail candidates it dominates, because they can never be the answer again. If you understood the stack, you already own this half.</li><li>Front pop keeps the answer valid. The front is the current answer, but it is usable only while it is still allowed. Drop it the moment it has gone out.</li></ul></div><div class="at blk " style="left:3.750%;width:46.250%;" data-x="60" data-own="60" data-gap="+14" data-z="" data-ref="Q.4"><p>The front rule is what changes from problem to problem. What "gone out" means ranges from trivial to subtle:</p></div><div class="at blk " style="left:53.750%;top:37.567%;width:42.500%;" data-x="860" data-own="860" data-z="" data-ref="Q.5"><table><tr><th>Problem</th><th>The front has gone out when…</th><th>How hard</th></tr><tr><td>Fixed window (V1)</td><td>its index falls outside the last <code>k</code></td><td>trivial</td></tr><tr><td>Shortest subarray ≥ K (V2)</td><td>it has already produced its shortest subarray</td><td>subtle</td></tr><tr><td>DP transition window (V3)</td><td>its index leaves the transition range</td><td>trivial</td></tr></table></div><div class="at blk " style="left:3.750%;width:46.250%;" data-x="60" data-own="60" data-gap="+14" data-z="" data-ref="Q.6"><p>For a maximum query the deque decreases front to back, so the front holds the current maximum. Read the answer there, but only after confirming it has not gone out.</p></div></section>
+<section class="canvas"><svg class="ink" viewBox="0 0 1600 1118" role="img" aria-label="Window of width 3 over 1, 3, -1, -3, 5. Indexes 0 and 1 have left the window; the 5 dominates -1 and -3; the front holds 5.">
+<g class="rough"><rect class="frame" x="1130" y="170" width="380" height="110" rx="14" style="stroke:var(--sage);stroke-width:2.4"/></g>
+<g class="rough">
+<rect class="gone" x="880" y="190" width="105" height="70" rx="8" style=""/>
+<rect class="gone" x="1000" y="190" width="105" height="70" rx="8" style=""/>
+<rect class="gone" x="1150" y="190" width="105" height="70" rx="8" style=""/>
+<rect class="gone" x="1270" y="190" width="105" height="70" rx="8" style=""/>
+<rect class="pop" x="1390" y="190" width="105" height="70" rx="8" style="fill:#fff"/>
+</g>
+<text class="mono" x="932.5" y="232.0" text-anchor="middle">1</text>
+<text class="mono" x="1052.5" y="232.0" text-anchor="middle">3</text>
+<text class="mono" x="1202.5" y="232.0" text-anchor="middle">-1</text>
+<text class="mono" x="1322.5" y="232.0" text-anchor="middle">-3</text>
+<text class="mono" x="1442.5" y="232.0" text-anchor="middle">5</text>
+<text class="tag s" x="1320" y="160" text-anchor="middle" style="font-size:24px">window, k = 3</text>
+<text class="tag" x="990" y="320" text-anchor="middle" style="font-size:22px">front: index left the window</text>
+<text class="tag" x="1270" y="320" text-anchor="middle" style="font-size:22px">back: dominated</text>
+</svg><h2 class="at sh " style="left:3.750%;top:3.220%;width:92.500%;" data-x="60" data-own="60" data-z="">Queue Variation 1: expire by distance</h2><div class="at blk " style="left:3.750%;top:11.628%;width:43.750%;" data-x="60" data-own="60" data-z="" data-ref="Q1.0"><p>Sliding-window maximum: report the max of every window of width <code>k</code>. This is the easy front rule.</p></div><div class="at blk " style="left:3.750%;width:43.750%;" data-x="60" data-own="60" data-gap="+12" data-z="" data-ref="Q1.1"><p>The back is pure stack. A new value pops smaller tail values, because a smaller earlier value can never be the maximum of any window that also holds the newer, larger one. The front is new but trivial: the max sits at the front, and it is gone the instant its index slips out of the window.</p></div><div class="at blk " style="left:3.750%;width:62.500%;" data-x="60" data-own="60" data-gap="+20" data-z="" data-ref="Q1.3"><pre class="notes"><span class="l">for i := 0; i &lt; n; i++ {</span><span class="n"></span><span class="l">	for len(dq) &gt; 0 &amp;&amp; <span class="mk">dq[0] &lt;= i-k</span> {</span><span class="n">// front: index left the window</span><span class="l">		dq = dq[1:]</span><span class="n"></span><span class="l">	}</span><span class="n"></span><span class="l">	for len(dq) &gt; 0 &amp;&amp; a[dq[len(dq)-1]] &lt; a[i] {</span><span class="n">// back: dominated (the stack rule)</span><span class="l">		dq = dq[:len(dq)-1]</span><span class="n"></span><span class="l">	}</span><span class="n"></span><span class="l">	dq = append(dq, i)</span><span class="n"></span><span class="l">	if i &gt;= k-1 {</span><span class="n">// first full window has formed</span><span class="l">		ans = append(ans, a[dq[0]])</span><span class="n"></span><span class="l">	}</span><span class="n"></span><span class="l">}</span><span class="n"></span></pre></div><div class="at blk note card-paper" style="left:68.750%;top:37.567%;width:27.500%;" data-x="1100" data-own="1100" data-z="" data-ref="Q1.4"><p><b>Problems:</b> Sliding Window Maximum, Sliding Window Minimum (flip the back comparison to <code>&gt;</code>).</p></div><div class="at recall" style="left:68.750%;top:50.089%;width:27.500%;" data-x="1100" data-own="1100" data-z=""><span class="k">If the variation says...</span>fixed-size window max or min<span class="a"><span class="k">Think...</span>monotonic deque</span></div></section>
+<section class="canvas"><svg class="ink" viewBox="0 0 1600 1118" role="img" aria-label="Prefixes 0, 2, 1, 3, 4 for K = 3. At end i = 4 the front start index 2 clears the threshold, giving length 2.">
+<g class="rough"><path class="arr" style="stroke:var(--soft)" d="M900 560 L 1040 400 L 1180 480 L 1320 320 L 1460 240"/>
+<path class="arr t dash" d="M860 480 H 1500"/></g>
+<g class="rough"><circle class="bar" cx="900" cy="560" r="22"/></g>
+<text class="val" x="900" y="569" text-anchor="middle" style="font-size:24px">0</text>
+<text class="lbl" x="900" y="620" text-anchor="middle">0</text>
+<g class="rough"><circle class="bar" cx="1040" cy="400" r="22"/></g>
+<text class="val" x="1040" y="409" text-anchor="middle" style="font-size:24px">2</text>
+<text class="lbl" x="1040" y="620" text-anchor="middle">1</text>
+<g class="rough"><circle class="pop" cx="1180" cy="480" r="22"/></g>
+<text class="val" x="1180" y="489" text-anchor="middle" style="font-size:24px">1</text>
+<text class="lbl" x="1180" y="620" text-anchor="middle">2</text>
+<g class="rough"><circle class="bar" cx="1320" cy="320" r="22"/></g>
+<text class="val" x="1320" y="329" text-anchor="middle" style="font-size:24px">3</text>
+<text class="lbl" x="1320" y="620" text-anchor="middle">3</text>
+<g class="rough"><circle class="wall" cx="1460" cy="240" r="22"/></g>
+<text class="val" x="1460" y="249" text-anchor="middle" style="font-size:24px">4</text>
+<text class="lbl" x="1460" y="620" text-anchor="middle">4</text>
+<text class="mono" x="1500" y="470" text-anchor="end">P[j] &lt;= P[i] - K</text>
+<text class="tag s" x="1180" y="530" text-anchor="middle" style="font-size:24px">front</text>
+<text class="tag" x="1460" y="200" text-anchor="middle">i</text>
+<g class="rough"><path class="arr s" d="M1182 660 q0 14 14 14 H 1306 q14 0 14 12 q0 -12 14 -12 H 1444 q14 0 14 -14"/></g>
+<text class="tag s" x="1320" y="720" text-anchor="middle" style="font-size:24px">len 2</text>
+<text class="lbl" x="860" y="200" text-anchor="start">P</text>
+</svg><h2 class="at sh " style="left:3.750%;top:3.220%;width:92.500%;" data-x="60" data-own="60" data-z="">Queue Variation 2: expire by usefulness</h2><div class="at blk " style="left:3.750%;top:11.628%;width:45.000%;" data-x="60" data-own="60" data-z="" data-ref="Q2.0"><p>Here the front rule is about usefulness, not distance.</p></div><div class="at blk " style="left:3.750%;width:45.000%;" data-x="60" data-own="60" data-gap="+10" data-z="" data-ref="Q2.1"><div class="quote"><p>Shortest non-empty subarray of <code>nums</code> (values may be negative) with sum at least <code>K</code>. Return <code>-1</code> if none exists.</p></div></div><div class="at blk " style="left:3.750%;width:45.000%;" data-x="60" data-own="60" data-gap="+12" data-z="" data-ref="Q2.2"><p>With only non-negative numbers, two pointers work: extending right grows the sum, shrinking left shrinks it, so you chase the threshold in one direction. A single negative number kills that, because extending right can now <i>shrink</i> the sum, so "grow until valid, then shrink" no longer has a direction.</p></div><div class="at blk " style="left:3.750%;width:45.000%;" data-x="60" data-own="60" data-gap="+12" data-z="" data-ref="Q2.3"><p>Prefix sums turn every subarray into two points. Let <code>P[0] = 0</code> and <code>P[i] = nums[0] + ... + nums[i-1]</code>. Then the sum of <code>nums[j..i-1]</code> is just <code>P[i] - P[j]</code>. Fix the end at prefix index <code>i</code>. You want the closest earlier <code>j</code> with <code>P[i] - P[j] &gt;= K</code>, that is, <code>P[j] &lt;= P[i] - K</code>. Closest start means shortest subarray.</p></div><div class="at say think" style="left:3.750%;width:37.500%;" data-x="60" data-own="60" data-gap="+24" data-z=""><svg viewBox="0 0 40 70" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="20" cy="12" r="9"/><path d="M20 21v24M20 29l-11 8M20 29l11 8M20 45l-8 20M20 45l8 20M16 10h.1M24 10h.1M16 16q4 2.5 8 0"/></g></svg><div class="bubble">"grow until valid, then shrink"</div></div></section>
+<section class="canvas"><svg class="ink" viewBox="0 0 1600 1118" role="img" aria-label="The two removals, the trace, and the code.">
+
+</svg><h2 class="at sh " style="left:3.750%;top:3.220%;width:92.500%;" data-x="60" data-own="60" data-z="">Queue Variation 2: expire by usefulness</h2><div class="at blk " style="left:3.750%;top:11.628%;width:45.000%;" data-x="60" data-own="60" data-z="" data-ref="Q2.5"><p>The deque balances two goals. To clear the threshold you want a small <code>P[j]</code>; to stay short you want <code>j</code> close to <code>i</code>. A deque of candidate starts serves both, and both removals are the ones you already know:</p></div><div class="at blk box" style="left:3.750%;width:45.000%;" data-x="60" data-own="60" data-gap="+12" data-z="" data-ref="Q2.6"><ul><li>Back pop is the stack move. Before pushing <code>i</code> as a future start, drop any tail <code>j</code> with <code>P[j] &gt;= P[i]</code>. Index <code>i</code> is later (shorter windows) and its prefix is smaller-or-equal (easier to clear <code>K</code>), so it beats <code>j</code> as a start for every future end. <code>j</code> is dominated, exactly like a stack. This leaves prefixes increasing front to back.</li><li>Front pop is new: the front is used up, not expired. The front holds the smallest surviving prefix, so it is the easiest start to clear <code>K</code>. At end <code>i</code>:<ul><li>if <code>P[i] - P[front] &lt; K</code>, nobody behind can clear it either (their prefixes are larger), so stop.</li><li>if <code>P[i] - P[front] &gt;= K</code>, record the length <code>i - front</code>, then retire the front. It did not fall out of a window. It just handed in the shortest subarray it will ever produce, because any later end is farther away and only longer. Then check the next front, which is closer to <code>i</code> and gives a shorter length if it also clears <code>K</code>.</li></ul></li></ul></div><div class="at blk " style="left:3.750%;width:45.000%;" data-x="60" data-own="60" data-gap="+16" data-z="" data-ref="Q2.7"><p>Retire-on-success is the difference from Variation 1: there the front expired by <i>position</i>, here it expires by <i>usefulness</i>.</p></div><div class="at blk " style="left:51.250%;top:11.628%;width:45.000%;" data-x="820" data-own="820" data-z="" data-ref="Q2.8"><p>Trace, <code>nums = [2, -1, 2, 1]</code>, <code>K = 3</code>, so <code>P = [0, 2, 1, 3, 4]</code> (deque shown as <code>index:prefix</code>):</p></div><div class="at blk small" style="left:51.250%;width:45.000%;" data-x="820" data-own="820" data-gap="+10" data-z="" data-ref="Q2.9"><pre class=""><span class="l">i=1 P=2  front 0:0 -&gt; 2-0=2 &lt; 3, keep                     push -&gt; [0:0, 1:2]</span><span class="l">i=2 P=1  back 1:2 &gt;= 1, pop.  front 0:0 -&gt; 1-0 &lt; 3         push -&gt; [0:0, 2:1]</span><span class="l">i=3 P=3  front 0:0 -&gt; 3-0=3 &gt;= 3  -&gt; len 3, retire</span><span class="l">         front 2:1 -&gt; 3-1=2 &lt; 3                            push -&gt; [2:1, 3:3]</span><span class="l">i=4 P=4  front 2:1 -&gt; 4-1=3 &gt;= 3  -&gt; len 2, retire         push -&gt; [3:3, 4:4]</span><span class="l"> </span><span class="l">best = 2   (nums[2..3] = [2, 1], sum 3)</span></pre></div><div class="at blk small" style="left:51.250%;width:45.000%;" data-x="820" data-own="820" data-gap="+14" data-z="" data-ref="Q2.10"><pre class="notes"><span class="l">best := n + 1</span><span class="n"></span><span class="l">for i := 0; i &lt;= n; i++ {</span><span class="n"></span><span class="l">	for len(dq) &gt; 0 &amp;&amp; prefix[i]-prefix[dq[0]] &gt;= k {</span><span class="n">// front: reaches the threshold, record and retire</span><span class="l">		best = min(best, i-dq[0])</span><span class="n"></span><span class="l">		dq = dq[1:]</span><span class="n"></span><span class="l">	}</span><span class="n"></span><span class="l">	for len(dq) &gt; 0 &amp;&amp; prefix[dq[len(dq)-1]] &gt;= prefix[i] {</span><span class="n">// back: dominated start (the stack rule)</span><span class="l">		dq = dq[:len(dq)-1]</span><span class="n"></span><span class="l">	}</span><span class="n"></span><span class="l">	dq = append(dq, i)</span><span class="n"></span><span class="l">}</span><span class="n"></span></pre></div><div class="at blk note card-paper" style="left:51.250%;width:27.500%;" data-x="820" data-own="820" data-gap="+24" data-z="" data-ref="Q2.11"><p><b>Problems:</b> Shortest Subarray with Sum at Least K.</p></div><div class="at recall" style="left:80.625%;width:15.625%;" data-x="820" data-own="1290" data-gap="=" data-z=""><span class="k">If the variation says...</span>signed numbers and shortest valid subarray<span class="a"><span class="k">Think...</span>prefix-sum deque</span></div></section>
+<section class="canvas"><svg class="ink" viewBox="0 0 1600 1118" role="img" aria-label="dp 10, 12, 2 then 17 at index 3: the largest dp in the last k = 2 indices is 12, so dp[3] extends it.">
+<g class="rough">
+<rect class="bar" x="840" y="520" width="110" height="70" rx="8" style=""/>
+<rect class="pop" x="980" y="520" width="110" height="70" rx="8" style="fill:#fff"/>
+<rect class="bar" x="1120" y="520" width="110" height="70" rx="8" style=""/>
+<rect class="wall" x="1260" y="520" width="110" height="70" rx="8" style=""/>
+<rect class="gone" x="1400" y="520" width="110" height="70" rx="8" style=""/>
+</g>
+<text class="mono" x="895.0" y="562.0" text-anchor="middle">10</text>
+<text class="mono" x="1035.0" y="562.0" text-anchor="middle">12</text>
+<text class="mono" x="1175.0" y="562.0" text-anchor="middle">2</text>
+<text class="mono" x="1315.0" y="562.0" text-anchor="middle">17</text>
+<text class="mono" x="1455.0" y="562.0" text-anchor="middle"></text>
+<text class="lbl" x="895" y="620" text-anchor="middle">0</text>
+<text class="lbl" x="1035" y="620" text-anchor="middle">1</text>
+<text class="lbl" x="1175" y="620" text-anchor="middle">2</text>
+<text class="lbl" x="1315" y="620" text-anchor="middle">3</text>
+<text class="lbl" x="1455" y="620" text-anchor="middle">4</text>
+<text class="lbl" x="800" y="562" text-anchor="end">dp</text>
+<g class="rough"><rect class="frame" x="966" y="506" width="278" height="98" rx="12" style="fill:none;stroke:var(--sage);stroke-width:2.4"/></g>
+<text class="tag s" x="1105" y="496" text-anchor="middle" style="font-size:22px">last k indices</text>
+<g class="rough"><path class="arr s" d="M1035 600 C 1080 680, 1260 680, 1312 596" marker-end="url(#ah)"/></g>
+<text class="tag s" x="1180" y="700" text-anchor="middle" style="font-size:24px">best dp[j]</text>
+</svg><h2 class="at sh " style="left:3.750%;top:3.220%;width:92.500%;" data-x="60" data-own="60" data-z="">Queue Variation 3: the front feeds the next state</h2><div class="at blk " style="left:3.750%;top:11.628%;width:45.000%;" data-x="60" data-own="60" data-z="" data-ref="Q3.0"><p>The front rule is easy again (expire by distance). What is new is where the front's value comes from: it is a <code>dp</code> state you computed earlier, and the current state is built from it. So this variation is really "how a DP recurrence turns into a deque problem." Do the DP first; the deque comes last.</p></div><div class="at blk " style="left:3.750%;width:45.000%;" data-x="60" data-own="60" data-gap="+12" data-z="" data-ref="Q3.1"><p>Constrained Subsequence Sum: choose a non-empty subsequence of <code>nums</code> where consecutive chosen indices are at most <code>k</code> apart, and maximize its sum.</p></div><div class="at blk " style="left:3.750%;width:45.000%;" data-x="60" data-own="60" data-gap="+12" data-z="" data-ref="Q3.2"><p>Define the state carefully. The tempting definition, "dp[i] = best sum using indices 0..i," cannot hold the constraint, because the rule is about the <i>gap between consecutive chosen elements</i> and "0..i" forgets which element was actually taken last. So pin the last element down:</p></div><div class="at blk box" style="left:3.750%;width:45.000%;" data-x="60" data-own="60" data-gap="+12" data-z="" data-ref="Q3.3"><div class="quote"><p>dp[i] = best constrained-subsequence sum that <b>ends exactly at i</b>, with i included.</p></div></div><div class="at blk " style="left:3.750%;width:45.000%;" data-x="60" data-own="60" data-gap="+12" data-z="" data-ref="Q3.4"><p>Now the constraint is expressible. Since i is taken, the previous chosen index j must sit within k behind it, <code>i-k &lt;= j &lt; i</code>. Extend the best such predecessor, or start clean if none helps:</p></div><div class="at blk " style="left:3.750%;width:45.000%;" data-x="60" data-own="60" data-gap="+10" data-z="" data-ref="Q3.5"><pre class=""><span class="l">dp[i] = nums[i] + max(0, best dp[j])   over  i-k &lt;= j &lt; i</span></pre></div><div class="at blk " style="left:3.750%;width:45.000%;" data-x="60" data-own="60" data-gap="+10" data-z="" data-ref="Q3.6"><p>The <code>max(0, ...)</code> is "begin a fresh subsequence at i" when every reachable predecessor is negative. The answer is <code>max(dp)</code> over all i, since the subsequence may end anywhere. (Drop the distance limit and this collapses to "just take every positive number," greedy rather than DP. The limit is exactly what creates the lookup below.)</p></div><div class="at say think" style="left:52.500%;top:11.628%;width:42.500%;" data-x="840" data-own="840" data-z=""><svg viewBox="0 0 40 70" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="20" cy="12" r="9"/><path d="M20 21v24M20 29l-11 8M20 29l11 8M20 45l-8 20M20 45l8 20M16 10h.1M24 10h.1M16 16q4 2.5 8 0"/></g></svg><div class="bubble">"dp[i] = best sum using indices 0..i,"</div></div><div class="at blk " style="left:52.500%;top:23.256%;width:43.750%;" data-x="840" data-own="840" data-z="" data-ref="Q3.7"><p>Now read the transition again: every i asks the same question, "what is the largest dp[j] in the window of the last k indices?" As i moves right, that window slides by one. That is Sliding Window Maximum, Variation 1, run on the <code>dp</code> array instead of the raw array.</p></div></section>
+<section class="canvas"><svg class="ink" viewBox="0 0 1600 1118" role="img" aria-label="The deque&#x27;s two exits on dp, and the code.">
+
+</svg><h2 class="at sh " style="left:3.750%;top:3.220%;width:92.500%;" data-x="60" data-own="60" data-z="">Queue Variation 3: the front feeds the next state</h2><div class="at blk " style="left:3.750%;top:11.628%;width:45.000%;" data-x="60" data-own="60" data-z="" data-ref="Q3.9"><p>The deque does not change the recurrence. It only answers that max in O(1) amortized. Order it by <code>dp</code>, decreasing front to back, so the front is the best predecessor still in range. Its two exits keep their Variation 1 meanings, now measured on <code>dp</code>:</p></div><div class="at blk box" style="left:3.750%;width:45.000%;" data-x="60" data-own="60" data-gap="+14" data-z="" data-ref="Q3.10"><ul><li>front pop: <code>dq[0] &lt; i-k</code>, the predecessor has left the window (distance, same as V1).</li><li>back pop: <code>dp[back] &lt;= dp[i]</code>, the new state dominates weaker tail states (the stack move).</li></ul></div><div class="at blk " style="left:51.250%;top:11.628%;width:45.000%;" data-x="820" data-own="820" data-z="" data-ref="Q3.11"><pre class="notes"><span class="l">for i := 0; i &lt; n; i++ {</span><span class="n"></span><span class="l">	for len(dq) &gt; 0 &amp;&amp; dq[0] &lt; i-k {</span><span class="n">// front: predecessor left the window</span><span class="l">		dq = dq[1:]</span><span class="n"></span><span class="l">	}</span><span class="n"></span><span class="l">	dp[i] = nums[i]</span><span class="n"></span><span class="l">	if len(dq) &gt; 0 &amp;&amp; <span class="mk">dp[dq[0]] &gt; 0</span> {</span><span class="n">// extend the best predecessor, if it helps</span><span class="l">		dp[i] += dp[dq[0]]</span><span class="n"></span><span class="l">	}</span><span class="n"></span><span class="l">	for len(dq) &gt; 0 &amp;&amp; dp[dq[len(dq)-1]] &lt;= dp[i] {</span><span class="n">// back: dominated (the stack rule)</span><span class="l">		dq = dq[:len(dq)-1]</span><span class="n"></span><span class="l">	}</span><span class="n"></span><span class="l">	dq = append(dq, i)</span><span class="n">// answer is max(dp) over all i</span><span class="l">}</span><span class="n"></span></pre></div><div class="at blk note card-paper" style="left:51.250%;width:27.500%;" data-x="820" data-own="820" data-gap="+24" data-z="" data-ref="Q3.12"><p><b>Problems:</b> Constrained Subsequence Sum, Jump Game VI.</p></div><div class="at recall" style="left:80.625%;width:15.625%;" data-x="820" data-own="1290" data-gap="=" data-z=""><span class="k">If the variation says...</span>DP needs best value in last <code>k</code> indexes<span class="a"><span class="k">Think...</span>deque as transition optimizer</span></div></section>
+<section class="canvas"><svg class="ink" viewBox="0 0 1600 1118" role="img" aria-label="Sliding Window Maximum and Shortest Subarray With Sum At Least K.">
+
+</svg><h2 class="at sh " style="left:3.750%;top:3.220%;width:92.500%;" data-x="60" data-own="60" data-z="">Queue Problem Set: Code</h2><h3 class="at sh " style="left:3.750%;top:10.555%;width:43.750%;" data-x="60" data-own="60" data-z="">Sliding Window Maximum</h3><div class="at blk " style="left:3.750%;width:43.750%;" data-x="60" data-own="60" data-gap="+8" data-z="" data-ref="SWM.0"><div class="quote"><p><b>Problem statement</b></p><p>Given an integer array <code>a</code> and a window size <code>k</code>, return the maximum value in every contiguous window of length <code>k</code>.</p></div></div><div class="at blk " style="left:3.750%;width:43.750%;" data-x="60" data-own="60" data-gap="+14" data-z="" data-ref="SWM.1"><pre class=""><span class="l">func maxSlidingWindow(a []int, k int) []int {</span><span class="l">	if k &lt;= 0 || k &gt; len(a) {</span><span class="l">		return nil</span><span class="l">	}</span><span class="l"> </span><span class="l">	ans := make([]int, 0, len(a)-k+1)</span><span class="l">	dq := make([]int, 0, k)</span><span class="l"> </span><span class="l">	for i := 0; i &lt; len(a); i++ {</span><span class="l">		for len(dq) &gt; 0 &amp;&amp; dq[0] &lt;= i-k {</span><span class="l">			dq = dq[1:]</span><span class="l">		}</span><span class="l"> </span><span class="l">		for len(dq) &gt; 0 &amp;&amp; a[dq[len(dq)-1]] &lt; a[i] {</span><span class="l">			dq = dq[:len(dq)-1]</span><span class="l">		}</span><span class="l">		dq = append(dq, i)</span><span class="l"> </span><span class="l">		if i &gt;= k-1 {</span><span class="l">			ans = append(ans, a[dq[0]])</span><span class="l">		}</span><span class="l">	}</span><span class="l">	return ans</span><span class="l">}</span></pre></div><h3 class="at sh " style="left:51.250%;top:10.555%;width:45.000%;" data-x="820" data-own="820" data-z="">Shortest Subarray With Sum At Least K</h3><div class="at blk " style="left:51.250%;width:45.000%;" data-x="820" data-own="820" data-gap="+8" data-z="" data-ref="SSK.0"><div class="quote"><p><b>Problem statement</b></p><p>Given an integer array <code>nums</code>, possibly with negative values, and an integer <code>k</code>, return the length of the shortest non-empty contiguous subarray whose sum is at least <code>k</code>; return <code>-1</code> if no such subarray exists.</p></div></div><div class="at blk small" style="left:51.250%;width:45.000%;" data-x="820" data-own="820" data-gap="+14" data-z="" data-ref="SSK.1"><pre class=""><span class="l">func shortestSubarray(nums []int, k int) int {</span><span class="l">	n := len(nums)</span><span class="l">	prefix := make([]int64, n+1)</span><span class="l">	for i := 0; i &lt; n; i++ {</span><span class="l">		prefix[i+1] = prefix[i] + int64(nums[i])</span><span class="l">	}</span><span class="l"> </span><span class="l">	best := n + 1</span><span class="l">	dq := make([]int, 0, n+1)</span><span class="l"> </span><span class="l">	for i := 0; i &lt;= n; i++ {</span><span class="l">		for len(dq) &gt; 0 &amp;&amp; prefix[i]-prefix[dq[0]] &gt;= int64(k) {</span><span class="l">			if length := i - dq[0]; length &lt; best {</span><span class="l">				best = length</span><span class="l">			}</span><span class="l">			dq = dq[1:]</span><span class="l">		}</span><span class="l"> </span><span class="l">		for len(dq) &gt; 0 &amp;&amp; prefix[dq[len(dq)-1]] &gt;= prefix[i] {</span><span class="l">			dq = dq[:len(dq)-1]</span><span class="l">		}</span><span class="l"> </span><span class="l">		dq = append(dq, i)</span><span class="l">	}</span><span class="l"> </span><span class="l">	if best == n+1 {</span><span class="l">		return -1</span><span class="l">	}</span><span class="l">	return best</span><span class="l">}</span></pre></div></section>
+<section class="canvas"><svg class="ink" viewBox="0 0 1600 1118" role="img" aria-label="Constrained Subsequence Sum.">
+
+</svg><h3 class="at sh " style="left:3.750%;top:4.472%;width:56.250%;" data-x="60" data-own="60" data-z="">Constrained Subsequence Sum</h3><div class="at blk " style="left:3.750%;width:56.250%;" data-x="60" data-own="60" data-gap="+8" data-z="" data-ref="CSS.0"><div class="quote"><p><b>Problem statement</b></p><p>Given an integer array <code>nums</code> and an integer <code>k</code>, choose a non-empty subsequence such that the distance between adjacent chosen indexes is at most <code>k</code>; return the maximum possible subsequence sum.</p></div></div><div class="at blk " style="left:3.750%;width:56.250%;" data-x="60" data-own="60" data-gap="+14" data-z="" data-ref="CSS.1"><pre class=""><span class="l">func constrainedSubsetSum(nums []int, k int) int {</span><span class="l">	n := len(nums)</span><span class="l">	dp := make([]int, n)</span><span class="l">	dq := make([]int, 0, n)</span><span class="l">	best := nums[0]</span><span class="l"> </span><span class="l">	for i := 0; i &lt; n; i++ {</span><span class="l">		if len(dq) &gt; 0 &amp;&amp; dq[0] &lt; i-k {</span><span class="l">			dq = dq[1:]</span><span class="l">		}</span><span class="l"> </span><span class="l">		dp[i] = nums[i]</span><span class="l">		if len(dq) &gt; 0 &amp;&amp; dp[dq[0]] &gt; 0 {</span><span class="l">			dp[i] += dp[dq[0]]</span><span class="l">		}</span><span class="l">		if dp[i] &gt; best {</span><span class="l">			best = dp[i]</span><span class="l">		}</span><span class="l"> </span><span class="l">		for len(dq) &gt; 0 &amp;&amp; dp[dq[len(dq)-1]] &lt;= dp[i] {</span><span class="l">			dq = dq[:len(dq)-1]</span><span class="l">		}</span><span class="l">		dq = append(dq, i)</span><span class="l">	}</span><span class="l">	return best</span><span class="l">}</span></pre></div></section>
+<section class="canvas"><svg class="ink" viewBox="0 0 1600 1118" role="img" aria-label="Each index is inserted once and removed at most once.">
+<g class="rough"><rect class="bar" x="120" y="620" width="64" height="56" rx="6"/></g>
+<text class="val" x="152" y="657" text-anchor="middle" style="font-size:24px">0</text>
+<g class="rough"><path class="arr s" d="M142 600 V 618" marker-end="url(#ah)"/></g>
+<g class="rough"><path class="arr t" d="M162 680 V 708" marker-end="url(#ah)"/></g>
+<g class="rough"><rect class="bar" x="210" y="620" width="64" height="56" rx="6"/></g>
+<text class="val" x="242" y="657" text-anchor="middle" style="font-size:24px">1</text>
+<g class="rough"><path class="arr s" d="M232 600 V 618" marker-end="url(#ah)"/></g>
+<g class="rough"><path class="arr t" d="M252 680 V 708" marker-end="url(#ah)"/></g>
+<g class="rough"><rect class="bar" x="300" y="620" width="64" height="56" rx="6"/></g>
+<text class="val" x="332" y="657" text-anchor="middle" style="font-size:24px">2</text>
+<g class="rough"><path class="arr s" d="M322 600 V 618" marker-end="url(#ah)"/></g>
+<g class="rough"><path class="arr t" d="M342 680 V 708" marker-end="url(#ah)"/></g>
+<g class="rough"><rect class="bar" x="390" y="620" width="64" height="56" rx="6"/></g>
+<text class="val" x="422" y="657" text-anchor="middle" style="font-size:24px">3</text>
+<g class="rough"><path class="arr s" d="M412 600 V 618" marker-end="url(#ah)"/></g>
+<g class="rough"><path class="arr t" d="M432 680 V 708" marker-end="url(#ah)"/></g>
+<g class="rough"><rect class="bar" x="480" y="620" width="64" height="56" rx="6"/></g>
+<text class="val" x="512" y="657" text-anchor="middle" style="font-size:24px">4</text>
+<g class="rough"><path class="arr s" d="M502 600 V 618" marker-end="url(#ah)"/></g>
+<g class="rough"><path class="arr t" d="M522 680 V 708" marker-end="url(#ah)"/></g>
+<g class="rough"><rect class="bar" x="570" y="620" width="64" height="56" rx="6"/></g>
+<text class="val" x="602" y="657" text-anchor="middle" style="font-size:24px">5</text>
+<g class="rough"><path class="arr s" d="M592 600 V 618" marker-end="url(#ah)"/></g>
+<g class="rough"><path class="arr t" d="M612 680 V 708" marker-end="url(#ah)"/></g>
+<text class="tag s" x="380" y="590" text-anchor="middle" style="font-size:24px">inserted once</text>
+<text class="tag" x="380" y="740" text-anchor="middle" style="font-size:24px">removed at most once</text>
+</svg><h2 class="at sh " style="left:3.750%;top:3.220%;width:40.000%;" data-x="60" data-own="60" data-z="">Amortized Analysis</h2><div class="at blk " style="left:3.750%;top:11.628%;width:40.000%;" data-x="60" data-own="60" data-z="" data-ref="AM.0"><p>The inner loop does not make the algorithm quadratic.</p></div><div class="at blk " style="left:3.750%;width:40.000%;" data-x="60" data-own="60" data-gap="+12" data-z="" data-ref="AM.1"><p>For both stack and deque:</p></div><div class="at blk box" style="left:3.750%;width:40.000%;" data-x="60" data-own="60" data-gap="+10" data-z="" data-ref="AM.2"><ul><li>each index is inserted once,</li><li>each index is removed at most once from a given side,</li><li>every removal spends work created by an earlier insertion.</li></ul></div><div class="at blk " style="left:3.750%;width:40.000%;" data-x="60" data-own="60" data-gap="+12" data-z="" data-ref="AM.3"><p>So the total number of pushes and pops is linear.</p></div><h2 class="at sh " style="left:47.500%;top:3.220%;width:48.750%;" data-x="760" data-own="760" data-z="">Decision Summary</h2><div class="at blk " style="left:47.500%;top:11.628%;width:48.750%;" data-x="760" data-own="760" data-z="" data-ref="DS.0"><table><tr><th>If the variation says...</th><th>Think...</th></tr><tr><td>nearest greater or smaller</td><td>monotonic stack</td></tr><tr><td>answer appears when current resolves older indexes</td><td>pop-to-answer</td></tr><tr><td>need previous and next boundary</td><td>pop gives right boundary; new top gives left boundary</td></tr><tr><td>circular array</td><td>scan one extra lap</td></tr><tr><td>sum over all subarrays by min or max</td><td>contribution ownership</td></tr><tr><td>fixed-size window max or min</td><td>monotonic deque</td></tr><tr><td>signed numbers and shortest valid subarray</td><td>prefix-sum deque</td></tr><tr><td>DP needs best value in last <code>k</code> indexes</td><td>deque as transition optimizer</td></tr></table></div><div class="at blk " style="left:47.500%;width:48.750%;" data-x="760" data-own="760" data-gap="+16" data-z="" data-ref="DS.1"><p>Recognize the variation first; the problem name follows from it.</p></div></section>
+<script>
+const SHEET_H = 1118;
+/* A block placed with "y": "+N" sits N units below the previous block in the same column (same x). */
+(async function () {
+  if (document.fonts && document.fonts.ready) await document.fonts.ready;
+  /* figures must have their real height before anything is placed below them */
+  await Promise.all([...document.images].map((im) => im.complete ? 0 : new Promise((r) => { im.onload = im.onerror = r; })));
+  document.querySelectorAll(".canvas").forEach((c) => {
+    const H = c.clientHeight, last = {};
+    let rowTop = null;  /* top of the latest block that started a row (absolute or "max") */
+    c.querySelectorAll(":scope > .at").forEach((e) => {
+      const x = e.dataset.x;
+      const g = e.dataset.gap;
+      if (g === undefined) rowTop = e.style.top;
+      if (g === "row") {  /* start another column level with the current row */
+        e.style.top = rowTop;
+        last[e.dataset.own] = e;
+        return;
+      }
+      if (g !== undefined && g.startsWith("max")) {
+        let low = 0;
+        c.querySelectorAll(":scope > .at").forEach((o) => { if (o === e) return; if (o.compareDocumentPosition(e) & 4) low = Math.max(low, o.offsetTop + o.offsetHeight); });
+        e.style.top = (low / H * 100 + (+g.slice(4)) / SHEET_H * 100) + "%";
+        rowTop = e.style.top;
+        last[x] = e;
+        return;
+      }
+      if (g !== undefined && last[x]) {
+        const p = last[x];
+        if (g === "=") {  /* same row as the previous block; the taller one sets where the column continues */
+          e.style.top = p.style.top;
+          if (e.offsetHeight > p.offsetHeight) last[x] = e;
+          if (e.dataset.own !== x) last[e.dataset.own] = e;  /* a block starting another column on the same row */
+          return;
+        }
+        e.style.top = ((p.offsetTop + p.offsetHeight) / H * 100 + (+g.slice(1)) / SHEET_H * 100) + "%";
+      }
+      last[x] = e;
+    });
+    /* record each block's real height in sheet units (read by layout scripts that re-pack) */
+    c.querySelectorAll(":scope > .at").forEach((e) => { e.dataset.h = Math.round(e.offsetHeight / H * SHEET_H); });
+  });
+  document.body.dataset.placed = "1";
+})();
+</script>
+</body>
+</html>
