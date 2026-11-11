@@ -76,7 +76,7 @@ These sit in `system-design/10-problems/` next to the ride-matching design, not 
 
 ## Voice spec
 
-Match the beats voice of `system-design/02-identity-and-access/01-public-key-cryptography-and-auth.md`. Concretely:
+This track keeps its own voice, separate from the system-design notes, which follow `markdown/system-design/AGENTS.md` instead. Concretely:
 
 - One move per section; assertion-style headers.
 - Opening hook in-scene, like *"Imagine I walk up to you and hand you …"*.

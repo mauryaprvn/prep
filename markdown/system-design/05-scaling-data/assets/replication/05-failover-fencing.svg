@@ -17,7 +17,7 @@
     </style>
   </defs>
   <rect width="1200" height="600" rx="14" fill="#ffffff"/>
-  <text x="32" y="40" class="title">The old leader returns, and the check that stops it from writing</text>
+  <text x="32" y="40" class="title">Illustrative write fencing: an enforcing proxy rejects an old ownership token</text>
 
   <rect x="60"  y="66" width="200" height="44" rx="10" fill="#f9fafb" stroke="#d0d5dd"/>
   <text x="160" y="94" text-anchor="middle" class="head">etcd: the lease</text>
@@ -40,7 +40,7 @@
   <text x="510" y="216" text-anchor="middle" class="bad">2 · A loses the network and keeps its disk. It still holds</text>
   <text x="510" y="240" text-anchor="middle" class="bad">20 ms of commits that no other node has.</text>
 
-  <text x="475" y="300" text-anchor="middle" class="acc">3 · the lease expires, B takes it with term <tspan class="mono">8</tspan>, and promotes</text>
+  <text x="475" y="300" text-anchor="middle" class="acc">3 · fence term 7, then grant B term 8 and promote</text>
   <line x1="164" y1="314" x2="784" y2="314" stroke="#2563eb" stroke-width="2" marker-end="url(#ab)"/>
 
   <rect x="940" y="340" width="240" height="44" rx="10" fill="#fff7ed" stroke="#fdba74"/>
@@ -52,8 +52,8 @@
   <text x="806" y="420" text-anchor="middle" class="good">5 · the proxy rejects it: term 7 &lt; term 8</text>
 
   <rect x="250" y="458" width="440" height="44" rx="10" fill="#f9fafb" stroke="#d0d5dd"/>
-  <text x="470" y="486" text-anchor="middle" class="msg">6 · A demotes itself, and <tspan class="mono">pg_rewind</tspan> drops its extra commits</text>
+  <text x="470" y="486" text-anchor="middle" class="msg">6 · stop A; preserve divergent history before rewind or rebuild</text>
 
   <rect x="32" y="528" width="1136" height="56" rx="10" fill="#fff7ed" stroke="#fdba74"/>
-  <text x="600" y="562" text-anchor="middle" class="badb">Without step 5, node A and node B both accept writes for account 42, which is split brain.</text>
+  <text x="600" y="562" text-anchor="middle" class="badb">The proxy must check every write and prevent bypass. PostgreSQL does not automatically attach these tokens.</text>
 </svg>

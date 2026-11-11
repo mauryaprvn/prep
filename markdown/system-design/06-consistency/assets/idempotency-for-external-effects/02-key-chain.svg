@@ -14,8 +14,8 @@
   </style>
   <defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#4b5563"/></marker></defs>
 
-  <text x="600" y="30" text-anchor="middle" class="title">The key travels the whole chain, or the chain does not hold</text>
-  <text x="600" y="52" text-anchor="middle" class="sub">each layer deduplicates on the same identifier, so a retry is a repeat everywhere at once</text>
+  <text x="600" y="30" text-anchor="middle" class="title">Stable identities across the provider boundary</text>
+  <text x="600" y="52" text-anchor="middle" class="sub">persist the mapping from scoped client key to provider operation key before the call</text>
 
   <!-- chain, deduped -->
   <text x="40" y="96" class="lane">Key passed down</text>
@@ -25,13 +25,13 @@
   <path d="M270,144 L340,144" class="flow"/>
   <rect x="340" y="112" width="270" height="64" rx="10" class="guard"/>
   <text x="358" y="138" class="lane">Your service</text>
-  <text x="358" y="162" class="mono">dedupes on k7f3</text>
+  <text x="358" y="162" class="mono">maps scoped k7f3 to op42</text>
   <path d="M610,144 L680,144" class="flow"/>
   <rect x="680" y="112" width="270" height="64" rx="10" class="guard"/>
   <text x="698" y="138" class="lane">Card network</text>
-  <text x="698" y="162" class="mono">dedupes on k7f3</text>
+  <text x="698" y="162" class="mono">dedupes on op42</text>
   <text x="970" y="140" class="good">one charge,</text>
-  <text x="970" y="162" class="good">however many retries</text>
+  <text x="970" y="162" class="good">within replay window</text>
 
   <!-- chain, broken -->
   <text x="40" y="240" class="lane">Key stops at you</text>
@@ -46,7 +46,7 @@
   <rect x="680" y="256" width="270" height="64" rx="10" class="broke"/>
   <text x="698" y="282" class="lane">Card network</text>
   <text x="698" y="306" class="mono">sees a fresh request</text>
-  <text x="970" y="284" class="badtx">two charges after</text>
+  <text x="970" y="284" class="badtx">duplicate risk after</text>
   <text x="970" y="306" class="badtx">a crash and retry</text>
 
   <text x="40" y="364" class="note">Your dedupe table protects your database and nothing beyond it. The guarantee is only as strong as the weakest layer that honours the key,</text>

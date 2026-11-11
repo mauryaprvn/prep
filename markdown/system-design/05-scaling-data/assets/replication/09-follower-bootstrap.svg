@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 400" width="1200" height="400"
+     font-family="ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
+  <defs>
+    <style>
+      .title { fill:#101828; font-size:19px; font-weight:700; }
+      .lane  { fill:#101828; font-size:14px; font-weight:700; }
+      .ev    { fill:#475467; font-size:13px; }
+      .gloss { fill:#667085; font-size:13px; }
+      .ckpt  { fill:#1d4ed8; font-size:13px; font-weight:700; }
+      .old   { fill:#475467; font-size:14px; font-weight:700; font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .new   { fill:#9a3412; font-size:14px; font-weight:700; font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .got   { fill:#1d4ed8; font-size:13px; font-weight:700; font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+      .warn  { fill:#9a3412; font-size:13px; font-weight:600; }
+      .good  { fill:#15803d; font-size:13px; font-weight:600; }
+      .goodm { fill:#15803d; font-size:13px; font-weight:700; font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    </style>
+  </defs>
+  <rect width="1200" height="400" rx="14" fill="#ffffff"/>
+  <text x="32" y="38" class="title">Copying a three-page file, starting from a checkpoint at LSN 500</text>
+
+  <text x="226" y="64" class="ckpt">checkpoint at 500: every page on disk now holds every change up to 500</text>
+  <text x="330" y="88" class="ev" text-anchor="middle">reads p1</text>
+  <text x="450" y="88" class="ev" text-anchor="middle">p1 written</text>
+  <text x="540" y="88" class="ev" text-anchor="middle">p3 written</text>
+  <text x="640" y="88" class="ev" text-anchor="middle">reads p2</text>
+  <text x="715" y="88" class="ev" text-anchor="middle">reads p3</text>
+  <line x1="250" y1="96" x2="250" y2="340" stroke="#2563eb" stroke-width="2"/>
+  <line x1="330" y1="96" x2="330" y2="340" stroke="#eaecf0" stroke-dasharray="3 3"/>
+  <line x1="450" y1="96" x2="450" y2="340" stroke="#eaecf0" stroke-dasharray="3 3"/>
+  <line x1="540" y1="96" x2="540" y2="340" stroke="#eaecf0" stroke-dasharray="3 3"/>
+  <line x1="640" y1="96" x2="640" y2="340" stroke="#eaecf0" stroke-dasharray="3 3"/>
+  <line x1="715" y1="96" x2="715" y2="340" stroke="#eaecf0" stroke-dasharray="3 3"/>
+
+  <text x="32" y="116" class="lane">what each page on disk holds, and the LSN in its header</text>
+
+  <text x="236" y="144" class="lane" text-anchor="end">page 1</text>
+  <rect x="250" y="124" width="200" height="30" rx="5" fill="#f2f4f7" stroke="#e4e7ec"/>
+  <text x="350" y="144" class="old" text-anchor="middle">480</text>
+  <rect x="450" y="124" width="290" height="30" rx="5" fill="#ffedd5" stroke="#fdba74"/>
+  <text x="595" y="144" class="new" text-anchor="middle">510</text>
+  <rect x="276" y="158" width="108" height="22" rx="11" fill="#eff6ff" stroke="#2563eb"/>
+  <text x="330" y="173" class="got" text-anchor="middle">copy gets 480</text>
+  <line x1="386" y1="169" x2="784" y2="169" stroke="#bfdbfe" stroke-dasharray="4 4"/>
+
+  <text x="236" y="216" class="lane" text-anchor="end">page 2</text>
+  <rect x="250" y="196" width="490" height="30" rx="5" fill="#f2f4f7" stroke="#e4e7ec"/>
+  <text x="495" y="216" class="old" text-anchor="middle">450</text>
+  <rect x="586" y="230" width="108" height="22" rx="11" fill="#eff6ff" stroke="#2563eb"/>
+  <text x="640" y="245" class="got" text-anchor="middle">copy gets 450</text>
+  <line x1="696" y1="241" x2="784" y2="241" stroke="#bfdbfe" stroke-dasharray="4 4"/>
+
+  <text x="236" y="288" class="lane" text-anchor="end">page 3</text>
+  <rect x="250" y="268" width="290" height="30" rx="5" fill="#f2f4f7" stroke="#e4e7ec"/>
+  <text x="395" y="288" class="old" text-anchor="middle">300</text>
+  <rect x="540" y="268" width="200" height="30" rx="5" fill="#ffedd5" stroke="#fdba74"/>
+  <text x="640" y="288" class="new" text-anchor="middle">520</text>
+  <rect x="661" y="302" width="108" height="22" rx="11" fill="#eff6ff" stroke="#2563eb"/>
+  <text x="715" y="317" class="got" text-anchor="middle">copy gets 520</text>
+  <line x1="769" y1="313" x2="784" y2="313" stroke="#bfdbfe" stroke-dasharray="4 4"/>
+
+  <rect x="790" y="124" width="378" height="208" rx="10" fill="#fcfcfd" stroke="#d0d5dd"/>
+  <text x="812" y="150" class="lane">the copy, when it finishes</text>
+  <text x="812" y="174" class="got">page 1 at 480</text>
+  <text x="942" y="174" class="warn">read before the write</text>
+  <text x="812" y="246" class="got">page 2 at 450</text>
+  <text x="942" y="246" class="gloss">never written</text>
+  <text x="812" y="318" class="goodm">page 3 at 520</text>
+  <text x="942" y="318" class="good">read after the write</text>
+
+  <text x="250" y="368" class="gloss">grey: unchanged since the checkpoint, so 480, 450 and 300 are when each page was last touched, not how far behind it is.</text>
+</svg>

@@ -10,24 +10,24 @@
     .foot  { fill:#344054; font-size:15px; }
   </style>
   <rect width="1200" height="450" rx="14" fill="#ffffff"/>
-  <text x="32" y="40" class="title">What a commit waits for, and the commits in flight at 60,000 writes a second</text>
+  <text x="32" y="40" class="title">Illustrative commit latency and concurrency at 60,000 independent commits/s</text>
 
-  <text x="32" y="100" class="rt">a quorum of zones, one region</text>
+  <text x="32" y="100" class="rt">local quorum, assumed 1 ms</text>
   <text x="32" y="124" class="rs">60 commits in flight</text>
   <rect x="380" y="86" width="11" height="32" rx="3" fill="#2563eb"/>
   <text x="404" y="110" class="ms">1 ms</text>
 
-  <text x="32" y="192" class="rt">a quorum of three nearby regions</text>
-  <text x="32" y="216" class="rs">720 commits in flight, and RPO is zero</text>
+  <text x="32" y="192" class="rt">two of three region voters</text>
+  <text x="32" y="216" class="rs">720 in flight; requires safe consensus election</text>
   <rect x="380" y="178" width="127" height="32" rx="3" fill="#2563eb"/>
   <text x="520" y="202" class="ms">12 ms</text>
 
-  <text x="32" y="284" class="rt">synchronous to one far region</text>
+  <text x="32" y="284" class="rt">remote path, assumed 70 ms</text>
   <text x="32" y="308" class="rs">4,200 commits in flight, for the same work</text>
   <rect x="380" y="270" width="740" height="32" rx="3" fill="#c2410c"/>
   <text x="750" y="294" text-anchor="middle" class="msw">70 ms</text>
 
   <rect x="32" y="350" width="1136" height="76" rx="10" fill="#f9fafb" stroke="#e4e7ec"/>
-  <text x="600" y="380" text-anchor="middle" class="foot">3,900 km at 200,000 km/s in fibre is a 39 ms round trip, and real paths measure 60 to 70 ms.</text>
-  <text x="600" y="408" text-anchor="middle" class="foot">No protocol removes that. A third nearby region replaces the distance with the second-nearest one.</text>
+  <text x="600" y="380" text-anchor="middle" class="foot">Illustrative latencies: 1, 12 and 70 ms. Concurrency = rate × latency; these are not throughput benchmarks.</text>
+  <text x="600" y="408" text-anchor="middle" class="foot">A 3,900 km path at 200,000 km/s has a 39 ms round-trip propagation floor, before equipment and routing.</text>
 </svg>

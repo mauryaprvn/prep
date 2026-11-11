@@ -35,7 +35,7 @@
   <rect x="840" y="174" width="300" height="80" rx="10" fill="#eff6ff" stroke="#bfdbfe"/>
   <text x="990" y="202" text-anchor="middle" class="box">leader B</text>
   <text x="990" y="230" text-anchor="middle" class="mono">96000  ·  ts 12:00:00.090</text>
-  <text x="990" y="276" text-anchor="middle" class="sub">this write is later in real time, and leader B's clock is 200 ms behind</text>
+  <text x="990" y="276" text-anchor="middle" class="sub">later write; B’s clock is behind</text>
 
   <rect x="32" y="318" width="552" height="160" rx="12" fill="#ffffff" stroke="#fdba74"/>
   <text x="308" y="352" text-anchor="middle" class="ptl">last-write-wins by timestamp</text>
@@ -43,13 +43,13 @@
   <text x="174" y="400" text-anchor="middle" class="mono">97500 kept</text>
   <rect x="332" y="370" width="220" height="48" rx="8" fill="#fff7ed" stroke="#fdba74"/>
   <text x="442" y="400" text-anchor="middle" class="strike">96000</text>
-  <text x="308" y="452" text-anchor="middle" class="bad">the 40.00 payment is gone, and no error says so</text>
+  <text x="308" y="452" text-anchor="middle" class="bad">the balance omits the 40.00 debit</text>
 
   <rect x="616" y="318" width="552" height="160" rx="12" fill="#ffffff" stroke="#86efac"/>
   <text x="892" y="352" text-anchor="middle" class="ptl">version vector, siblings kept</text>
   <rect x="648" y="370" width="220" height="48" rx="8" fill="#ecfdf5" stroke="#86efac"/>
-  <text x="758" y="400" text-anchor="middle" class="mono">97500  [A:1]</text>
+  <text x="758" y="400" text-anchor="middle" class="mono">97500  [A:1,B:0]</text>
   <rect x="916" y="370" width="220" height="48" rx="8" fill="#ecfdf5" stroke="#86efac"/>
-  <text x="1026" y="400" text-anchor="middle" class="mono">96000  [B:1]</text>
-  <text x="892" y="452" text-anchor="middle" class="good">neither vector covers the other, so the application merges them</text>
+  <text x="1026" y="400" text-anchor="middle" class="mono">96000  [A:0,B:1]</text>
+  <text x="892" y="452" text-anchor="middle" class="good">concurrent values retained; application needs a merge rule</text>
 </svg>

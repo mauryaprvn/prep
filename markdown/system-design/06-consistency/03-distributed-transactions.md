@@ -1,10 +1,10 @@
 # Distributed Transactions
 
-A single database hands you four guarantees you have stopped noticing. **ACID** is atomicity, consistency, isolation and durability, and one `BEGIN … COMMIT` delivers all four on one machine for free.
+A local transaction gives you one place to commit coupled changes. **ACID** is atomicity, consistency, isolation and durability, and a local transaction can provide those properties under the database's isolation, constraint, and durability configuration. The application still defines and preserves its business invariants.
 
-![ACID: what one machine's commit gives you for free, and which letters this note fights for](./assets/distributed-transactions/00-acid-properties.svg)
+![ACID: local transaction properties, and which letters this note fights for](./assets/distributed-transactions/00-acid-properties.svg)
 
-The moment your data spans two machines, two shards, two services, a database plus a broker, that gift is gone: there is no shared log, no single fsync, no process that can see both sides at once, and either side can crash or be partitioned independently. Atomicity is the first casualty (a half-done money transfer, section 1); Isolation is the second (a reader that sees a torn cross-shard state, section 12). This note rebuilds those two across the gap, shows exactly how each protocol fails, and ends on the judgement that matters most under interview pressure: knowing when the right answer is to not have a distributed transaction at all.
+When coupled writes span independent transaction managers, such as two shards or a database and a broker, a local commit cannot decide both outcomes: there is no shared log, no single fsync, no process that can see both sides at once, and either side can crash or be partitioned independently. Atomicity is the first casualty (a half-done money transfer, section 1); Isolation is the second (a reader that sees a torn cross-shard state, section 12). Atomic commit coordinates the outcomes; isolation controls what concurrent operations may observe. First check whether you can keep the coupled writes in one local transaction.
 
 Three notes sit underneath this one:
 
@@ -73,9 +73,9 @@ The atomic commit problem has a precise specification, due to Gray and later sha
 
 AC1–AC4 are **safety**: nothing bad happens. AC5 is **liveness**: something good eventually happens. The cruel result you will spend sections 7 to 9 on:
 
-Two-Phase Commit satisfies AC1–AC4 always, but satisfies AC5 only when the coordinator stays up. A single coordinator failure can violate termination. Participants block, holding locks, unable to decide.
+Two-Phase Commit satisfies AC1–AC4 always, but satisfies AC5 only while the necessary coordinator and participants can recover and communicate. A single coordinator failure can violate termination. Participants block, holding locks, unable to decide.
 
-This is not a quality-of-implementation issue. It is fundamental, and it rhymes with the FLP impossibility result and the consensus story in the [consensus note](05-consensus-leases-and-fencing.md): you cannot have a non-blocking atomic commit protocol that tolerates failures using a single decision-maker. The fix is to make the *decision itself* fault-tolerant, which is consensus (section 9). Hold that thought; first, the mechanism everyone actually ships.
+This is not a quality-of-implementation issue. It is fundamental, and it rhymes with the FLP impossibility result and the consensus story in the [consensus note](05-consensus-leases-and-fencing.md): a prepared participant cannot safely invent an outcome while the durable decision is unavailable. The fix is to make the *decision itself* fault-tolerant, which is consensus (section 9). Hold that thought; first, the mechanism everyone actually ships.
 
 
 ## 4. Two-Phase Commit
@@ -91,7 +91,7 @@ Phase 1, voting (also called prepare). The coordinator sends `PREPARE` to every 
 
 A `VOTE-NO` (or a timeout waiting for a vote) lets the coordinator decide `ABORT` immediately.
 
-**Phase 2, Decision.** If and only if every participant voted Yes, the coordinator force-writes a `COMMIT` record to its own log. That write is the commit point: the instant the transaction is irrevocably committed, before any participant has been told. It then sends `COMMIT` to all participants. Each applies its prepared changes, releases locks, force-writes a `COMMIT` record, and replies `ACK`. Once all acks arrive, the coordinator writes an `END` record and forgets the transaction.
+**Phase 2, Decision.** If and only if every participant voted Yes, the coordinator force-writes a `COMMIT` record to its own log. That write is the commit point: the instant the transaction is irrevocably committed, before any participant has been told. It then sends `COMMIT` to all participants. Each durably records the commit outcome before exposing committed changes and releasing transactional locks, then replies `ACK`. The exact redo and visibility mechanics depend on the engine. Once all acks arrive, the coordinator writes an `END` record and forgets the transaction.
 
 For Alice's transfer, the happy path is:
 
@@ -101,12 +101,12 @@ A: lock Alice's row, log prepare, reply VOTE-YES
 B: lock Bob's row,   log prepare, reply VOTE-YES
 Coordinator: all YES → force-write COMMIT  (★ commit point)
 Coordinator → A: COMMIT          Coordinator → B: COMMIT
-A: apply debit, release lock, log commit, ACK
-B: apply credit, release lock, log commit, ACK
+A: durably log commit, expose debit, release lock, ACK
+B: durably log commit, expose credit, release lock, ACK
 Coordinator: all ACK → write END
 ```
 
-Two properties make this work where the naive code failed. First, between the two phases, both mutations are simultaneously provisional: locked, logged, but not applied. That is the window the dual-write never had. Second, the outcome is decided in exactly one place at one instant: the coordinator's `COMMIT` log write, so AC1 (agreement) is structural: there is only one decision to agree on.
+Two properties make this work where the naive code failed. First, between the two phases, both mutations are simultaneously provisional: locked and durably recoverable, with changes not yet committed or externally visible. That is the window the dual-write never had. Second, the outcome is decided in exactly one place at one instant: the coordinator's `COMMIT` log write, so AC1 (agreement) is structural: there is only one decision to agree on.
 
 The thing that makes 2PC actually correct under crashes is not the message flow, it's what "prepared" means and what each log record lets a recovering process conclude. That is section 5.
 
@@ -122,7 +122,7 @@ That is why the prepare record is force-written (fsync'd) before the Yes vote le
 
 Three consequences fall out of this, and each is a staff-level talking point:
 
-1. Locks are held across the network round trip, not just across local work. On one machine, a row lock lives for microseconds. In 2PC, a row stays locked from `PREPARE` until `COMMIT` is applied, which spans the slowest participant's prepare, the coordinator's decision fsync, and the commit broadcast. Lock-hold time is now a network-and-fsync quantity, not a CPU quantity. Section 11 turns this into a throughput ceiling.
+1. Locks are held across the network round trip, not just across local work. On one machine, a row lock lasts until the transaction ends; its duration depends on the work inside that transaction. In 2PC, a row stays locked from `PREPARE` until `COMMIT` is applied, which spans the slowest participant's prepare, the coordinator's decision fsync, and the commit broadcast. Lock-hold time is now a network-and-fsync quantity, not a CPU quantity. Section 11 turns this into a throughput ceiling.
 
 2. The coordinator's log is the system's memory. Everything hinges on the coordinator durably recording the decision before announcing it. If the coordinator can lose that log (single disk, no replication), the whole protocol's safety rests on one disk. Section 9 replaces that disk with a consensus group precisely because of this.
 
@@ -185,10 +185,11 @@ The phases become:
 
 The payoff: a recovery coordinator (elected after the original dies) can run a **termination rule** that 2PC could not. It polls the reachable participants:
 
-- If anyone is in `PRE-COMMIT`, then everyone passed the CanCommit gate → commit.
-- If no one is in `PRE-COMMIT`, no participant can possibly have committed → abort.
+- A known terminal decision must be preserved.
+- A pre-committed state provides evidence that all participants voted Yes. Recovery must bring the surviving participants through the required state transitions before commit.
+- With only waiting states and no terminal or pre-committed evidence, recovery can abort under the protocol's synchronous failure assumptions.
 
-Because there is now a buffer state between "agreed to commit" and "committed," a new coordinator can always deduce a safe outcome from whatever states it finds. Under a synchronous network with fail-stop crashes (no partitions), 3PC is non-blocking. That's the theorem, and it's why 3PC shows up in textbooks.
+Because there is now a buffer state between "agreed to commit" and "committed," a termination protocol can use the reachable states together with the synchronous failure assumptions to reach a safe outcome. Polling arbitrary reachable nodes is not sufficient under partitions. Under a synchronous network with fail-stop crashes (no partitions), 3PC is non-blocking. That's the theorem, and it's why 3PC shows up in textbooks.
 
 So why does essentially no production system ship 3PC? Two reasons, and stating both is the staff-level answer:
 
@@ -284,7 +285,7 @@ The linchpin: the outcome is an atomic compare-and-set on one replicated key. A 
 
 CockroachDB uses **HLC** + a max clock offset; Spanner uses **TrueTime** + commit-wait (the bridge to section 12).
 
-A modern distributed transaction is 2PC for the agreement, Raft/Paxos for the durability of every step. That composition, not a new protocol, makes it non-blocking. The price is latency (section 11).
+A common distributed database design combines cross-shard atomic commit with consensus replication inside shards. That composition tolerates coordinator-process failures while the required replica quorums remain available. Loss of a necessary quorum can still block progress. The price is latency (section 11).
 
 
 ## 11. The cost: round trips, fsyncs, and the lock-hold ceiling
@@ -310,14 +311,14 @@ replicated_commit_latency ≈ 2 × RTT(coordinator↔leaders)
 
 Now substitute real network numbers and the design space appears:
 
-| Topology | One-way RTT | Rough 2PC-over-consensus commit |
+| Illustrative topology | Assumed round-trip time | Illustrative 2PC-over-consensus commit |
 | --- | --- | --- |
 | Same availability zone | ~0.3–0.5 ms | ~1–3 ms |
 | Cross-AZ, one region | ~1–2 ms | ~4–10 ms |
 | Cross-region (e.g. us-east ↔ us-west) | ~30–70 ms | ~120–300 ms |
 | Intercontinental | ~70–150 ms | ~300–600 ms |
 
-The cross-region row is the whole game. A distributed transaction that spans regions is 4–6× the cross-region RTT, because you pay for two 2PC phases *and* each phase waits on a cross-region consensus quorum. This is why Spanner is engineered to keep a transaction's participant leaders in the same region whenever possible, and why "just make it strongly consistent across regions" is a sentence that should make you flinch about latency.
+These are illustrative estimates, not vendor limits or measured benchmarks. Protocol overlap, coordinator placement, quorum placement, batching, and acknowledgment policy change the critical path. A 4–6× RTT budget can describe a serialized WAN path; it is not a universal multiplier for cross-region transactions. This is why Spanner is engineered to keep a transaction's participant leaders in the same region whenever possible, and why "just make it strongly consistent across regions" is a sentence that should make you flinch about latency.
 
 The lock-hold ceiling, the number that actually bounds your design. Recall section 5: locks are held from prepare to commit-applied, i.e. for the entire `commit_latency`. For any single contended key, transactions serialize, so:
 
@@ -333,7 +334,7 @@ Make it concrete. A hot row (a popular seller's inventory count, a shared counte
 
 That ceiling is invisible in a load test that spreads writes across many keys and lethal the moment real traffic concentrates on one. It is the single most important number in distributed-transaction design, and the reason the rest of the note is about *avoiding* contended distributed commits: co-locate the contended data on one shard (section 16), or relax the consistency model (sections 13 to 15) so the hot key isn't held across a network round trip.
 
-The CAP framing, stated correctly so you don't get dinged: 2PC chooses C over A. Under a partition that isolates the coordinator or a participant majority, it blocks. It sacrifices availability to preserve agreement. That is the right default for money and inventory and the wrong default for a "like" count.
+Under a partition, 2PC can block to preserve atomic agreement. CAP's consistency property is linearizability; atomic commit alone does not establish it. State the required isolation and read behavior separately, especially for money or inventory.
 
 
 ## 12. A snapshot that spans shards
@@ -391,7 +392,7 @@ Orchestration, a central orchestrator drives every step. A **saga orchestrator**
 - **Good:** the whole flow lives in one observable, testable place; participants stay decoupled; complex branching and compensation are explicit.
 - **Bad:** the orchestrator is one more service to build and operate, and there is a pull toward a fat orchestrator with anemic participants.
 
-An orchestrator is not a 2PC coordinator. It holds no locks and prepares nothing. It only sequences commands between independent, already-committed local transactions. Losing it *pauses* progress; it never blocks anyone's rows (contrast section 7).
+An orchestrator is not a 2PC coordinator. The orchestrator itself holds no database prepare locks across services. It only sequences commands between independent, already-committed local transactions. Losing it *pauses* progress; it never blocks anyone's rows (contrast section 7).
 
 | Choose | When |
 | --- | --- |
@@ -402,7 +403,7 @@ The default beyond a handful of steps is orchestration: in production, "where is
 
 Compensations must be designed, not assumed. A compensation is rarely a perfect inverse. You cannot un-send an email; you send an apology. You cannot un-ship a package; you start a return. Compensations are semantic, idempotent, and must themselves never fail-and-stay-failed (if `C2` can fail, it needs its own retry/forward-recovery, or the saga gets stuck half-undone). The retries lean directly on [idempotency tokens](04-idempotency-tokens.md) and the at-least-once delivery machinery in the [messaging note](../08-async/01-messaging-and-streams.md).
 
-A saga gives you A, C, D but not I: atomicity (eventually, via compensation), consistency (each local txn preserves invariants), durability (each commits), but no isolation. That missing I is not a footnote. It is section 14.
+A saga composes durable local transactions with business compensations. It does not provide the all-or-nothing rollback or isolation of one ACID transaction. A refund is a new visible operation, and compensation can fail or need manual repair. Cross-service invariants require application design. Section 14 explains those visible intermediate states.
 
 
 ## 14. The isolation a saga does not give you
@@ -533,7 +534,7 @@ The old coordinator was paused, not dead, usually by a long GC pause, and woke u
 Signal: p99 commit latency steps up and stays there; contended-key throughput collapses at the same moment.
 
 <details><summary>Cause and fix</summary>
-A transaction quietly began spanning regions, usually because a participant leader moved or a new shard joined the transaction (section 11). Commit latency is roughly four to six times the cross-region round trip, and the contended-key ceiling of `1 / commit_latency` falls with it. Pin participant leaders to one region, alert when a transaction's participants span regions at all, and capacity-plan contended keys by lock-hold time rather than by CPU.
+A transaction quietly began spanning regions, usually because a participant leader moved or a new shard joined the transaction (section 11). Commit latency depends on the sequential WAN and consensus waits on this transaction's critical path, and the contended-key ceiling of `1 / commit_latency` falls with it. Pin participant leaders to one region, alert when a transaction's participants span regions at all, and capacity-plan contended keys by lock-hold time rather than by CPU.
 </details>
 
 ### External consistency breaks while every node reports healthy
@@ -557,7 +558,7 @@ A compensation failed and stayed failed, so the saga is stranded part-way throug
 Signal: a customer was billed, notified, or shipped for an order that was subsequently cancelled by a compensation.
 
 <details><summary>Cause and fix</summary>
-A saga's intermediate state was visible and another actor read it before it was compensated away, which is the dirty read sagas structurally permit (section 14). No isolation level helps, because the transaction spans services. Add a semantic lock so the in-progress state is explicit and other readers branch on it, and reorder the saga so the riskiest update happens as late as possible.
+A saga's intermediate state was visible and another actor read it before it was compensated away, which is the dirty read sagas structurally permit (section 14). Local isolation levels do not isolate the whole workflow across services. Add a semantic lock so the in-progress state is explicit and other readers branch on it, and reorder the saga so the riskiest update happens as late as possible.
 </details>
 
 ### Events stop arriving while the database looks fine
@@ -570,12 +571,12 @@ The relay fell behind or died (section 15). The business writes are committing c
 
 ## 18. What this does not solve
 
-- Two-Phase Commit does not give you termination. It satisfies AC1 to AC4 unconditionally and AC5 only while the coordinator is reachable, which is the blocking problem and is inherent to a single decision-maker rather than a gap in any implementation.
+- Two-Phase Commit does not give you termination. It satisfies AC1 to AC4 unconditionally and AC5 only while the necessary coordinator and participants can recover and communicate, which is the blocking problem and is inherent to a single decision-maker rather than a gap in any implementation.
 - Replicating the participants does not make 2PC non-blocking. Shards replicate anyway, and a replicated participant was never what stranded the transaction. Only replicating the decision does it.
 - Three-Phase Commit does not fix blocking under the failures that actually occur. Its non-blocking proof assumes a synchronous network with no partitions; add a partition and it produces committed-here, aborted-there instead.
 - Atomic commit does not give isolation. Its agreement covers the outcome rather than the instant each participant applies it, so a reader crossing shards between those instants sees a cut no shard disagrees with. Ruling that out needs a manufactured shared timeline (section 12).
 - A global commit timestamp is not free. It costs a wait, a hop to a sequencer, a restart, or a pre-ordering, and the choice among those is the design decision.
-- A saga does not give isolation at all. It gives A, C and D, and the intermediate states are visible by construction. Application-level countermeasures are the only isolation available.
+- A saga does not automatically provide global ACID atomicity or isolation. Local steps are atomic and durable; global consistency depends on reservations, compensations, retries, and reconciliation.
 - The outbox does not make publishing atomic with the database write. It makes the promise to publish atomic, then delivers that promise at least once.
 - Nothing here gives exactly-once delivery, because it does not exist over an unreliable network. At-least-once plus an idempotent consumer is observationally equivalent and is the achievable thing.
 
@@ -583,8 +584,8 @@ Where these protocols fail, they fail in a chosen direction, and the choice is t
 
 | Decision | Choice |
 |---|---|
-| Partition isolates a participant majority, money involved | 2PC blocks. It chooses C over A, which is correct here |
-| Partition isolates a minority under consensus commit | The minority blocks, the majority proceeds. Never diverge |
+| Partition isolates a participant majority, money involved | Preserve atomic agreement by waiting for recovery; separately define read isolation |
+| Partition isolates a minority under consensus commit | A required shard without quorum blocks the transaction, even if other shards retain their majorities |
 | An in-doubt branch has blocked past any reasonable SLO | Abort the waiters, never heuristically resolve the branch |
 | Clock uncertainty exceeds the assumed bound | Refuse to commit rather than commit on a bound you do not trust |
 | A compensation has failed repeatedly | Dead-letter and escalate. Do not retry forever and do not silently give up |
@@ -610,7 +611,7 @@ Five questions that change the design, worth asking before you pick a mechanism:
 | Why not 3PC? | It is more round trips | A concrete partition that yields committed-here and aborted-there, and the framing that it trades a liveness failure for a safety failure |
 | What does Spanner do differently? | It uses Paxos | 2PC across shards for agreement, consensus within each shard for durability, so every force-write becomes a majority rather than one disk |
 | How fast can a contended row go? | It depends on the network | `1 / commit_latency`, computed out loud: 150 ms cross-region gives about 6.7 TPS on that key regardless of hardware |
-| Is a saga a distributed transaction? | It achieves the same outcome | That it has A, C, D and no I, that an orchestrator holds no locks and so cannot block anyone, and what the missing isolation costs |
+| Is a saga a distributed transaction? | It achieves the same outcome | That compensation is a new business operation, local commits remain visible, and semantic reservations or failed compensation can delay other workflows |
 | Can you do exactly-once? | No | The contract actually shipped: at-least-once delivery plus a consumer that dedups on a stable event ID |
 | When would you not use any of this? | When eventual consistency is fine | Co-location as the first move, since the highest-leverage fix is making the atomic part local |
 
@@ -631,6 +632,10 @@ The problems that use this note: [Distributed Coordination](../10-problems/11-wo
 8. A PM asks for "exactly-once order events to the analytics service." Write the one-line contract you'd actually commit to, and describe the producer-side and consumer-side mechanisms that make it true.
 9. You join a team where two microservices perform XA 2PC against each other on nearly every request and on-call is miserable. Frame the fix as a team-boundary / data-colocation argument (S3), not just a code change.
 
+
+### Apply the mechanism
+
+A transfer succeeds on two shards, then one shard loses its quorum. Distinguish the durable transaction outcome from the availability of a subsequent read. Explain which evidence recovers the outcome and which quorums must return. Explain your choice aloud with a drawing in 90 seconds, including the invariant, source of truth, and failure behavior.
 
 ## 20. Quick Reference
 
@@ -655,13 +660,13 @@ The fix = consensus:
   Paxos Commit: replicate votes/decision across 2F+1 acceptors. Survives F failures.
   2PC = Paxos Commit with F=0 (one acceptor) → that's exactly why it blocks.
   Spanner/CockroachDB: 2PC across shards, each shard a Raft/Paxos group; prepared writes
-  (intents) and the txn record are majority-replicated → non-blocking in practice.
+  (intents) and the txn record are majority-replicated → able to recover coordinator-process failures while required quorums remain available.
 
 Cost:
   commit ≈ 2×RTT + fsyncs; replicated ≈ 2×RTT(leaders) + 2×RTT(consensus).
-  cross-region = 4–6× the cross-region RTT (~120–600 ms).
+  cross-region: derive the sequential WAN waits; 4–6× RTT is only an illustrative budget.
   LOCK-HOLD CEILING: max TPS per contended key ≈ 1 / commit_latency. Hot key + WAN = single digits.
-  2PC chooses C over A: blocks under partition.
+  2PC preserves atomic agreement by blocking; CAP consistency additionally concerns linearizability.
 
 Isolation across shards:
   per-shard MVCC doesn't compose → torn reads. Need a shared timeline:
@@ -669,11 +674,11 @@ Isolation across shards:
   pre-ordering (Calvin). A consistent cross-shard read is never free.
 
 Escape hatches:
-  Saga = local txns + compensations. No distributed lock. A,C,D but NO isolation.
+  Saga = local txns + compensations. No distributed lock. local ACID steps; compensation is not global ACID rollback.
     structure: [compensatable...] → PIVOT → [retriable...]; countermeasure = semantic lock.
     orchestration (central, default) vs choreography (event-driven).
   Outbox = business write + "publish" row in ONE local txn; relay (poll/CDC) ships it.
-    exactly-once = at-least-once delivery + idempotent consumer. Nothing else is real.
+    exactly-once = at-least-once delivery + idempotent consumer. State the effect and deduplication boundary explicitly.
 
 Decision ladder (stop at first that holds):
   1 co-locate on one shard → local txn      2 idempotent single write + retry
@@ -709,3 +714,5 @@ Papers and books, in the order they are useful:
 - Thomson et al., *Calvin* (2012): agreeing on order before execution instead of on outcome after it.
 - CockroachDB design docs: write intents, the transaction record, Parallel Commit, HLC uncertainty intervals.
 - Kleppmann, *Designing Data-Intensive Applications*, chapter 9.
+
+Protocol sources: [Gray and Lamport, Consensus on Transaction Commit](https://www.microsoft.com/en-us/research/publication/consensus-on-transaction-commit/), [Spanner paper](https://research.google/pubs/spanner-googles-globally-distributed-database/), and [Saga pattern and its isolation countermeasures](https://learn.microsoft.com/en-us/azure/architecture/patterns/saga).

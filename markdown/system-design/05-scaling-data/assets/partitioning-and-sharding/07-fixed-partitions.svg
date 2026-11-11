@@ -12,9 +12,9 @@
     .note  { fill:#344054; font-size:15px; }
   </style>
   <rect width="1200" height="540" rx="14" fill="#ffffff"/>
-  <text x="32" y="40" class="title">Two maps, and only the second one ever moves</text>
+  <text x="32" y="40" class="title">Stable key-to-partition mapping and changeable machine ownership</text>
 
-  <text x="32" y="82" class="lab">key &#8594; partition<tspan class="sub">   hash(key) % 16</tspan></text>
+  <text x="32" y="82" class="lab">key &#8594; partition<tspan class="sub" dx="12">hash(key) % 16</tspan></text>
   <rect x="42" y="96" width="64" height="40" rx="6" fill="#eff6ff" stroke="#bfdbfe"/>
   <text x="74" y="122" text-anchor="middle" class="chip">p0</text>
   <rect x="112" y="96" width="64" height="40" rx="6" fill="#eff6ff" stroke="#bfdbfe"/>
@@ -48,9 +48,9 @@
   <rect x="1092" y="96" width="64" height="40" rx="6" fill="#eff6ff" stroke="#bfdbfe"/>
   <text x="1124" y="122" text-anchor="middle" class="chip">p15</text>
   <path d="M42,150 L42,158 M42,158 L1156,158 M1156,158 L1156,150" fill="none" stroke="#86efac" stroke-width="2"/>
-  <text x="599" y="180" text-anchor="middle" class="good">fixed for the life of the system, so a key never changes partition</text>
+  <text x="599" y="180" text-anchor="middle" class="good">stable while machines change, so each key keeps its partition</text>
 
-  <text x="32" y="202" class="lab">partition &#8594; machine<tspan class="sub">   four machines, four partitions each</tspan></text>
+  <text x="32" y="202" class="lab">partition &#8594; machine<tspan class="sub" dx="12">four machines, four partitions each</tspan></text>
   <rect x="32" y="210" width="272" height="92" rx="10" fill="#ffffff" stroke="#d0d5dd"/>
   <text x="168" y="236" text-anchor="middle" class="mname">machine 1</text>
   <rect x="44" y="254" width="56" height="34" rx="6" fill="#f2f4f7" stroke="#d0d5dd"/>
@@ -92,7 +92,7 @@
   <rect x="1100" y="254" width="56" height="34" rx="6" fill="#f2f4f7" stroke="#d0d5dd"/>
   <text x="1128" y="277" text-anchor="middle" class="chipg">p15</text>
 
-  <text x="32" y="342" class="lab">a fifth machine joins<tspan class="sub">   it takes three whole partitions, one from each of three machines</tspan></text>
+  <text x="32" y="342" class="lab">a fifth machine joins<tspan class="sub" dx="12">it takes three whole partitions, one from each of three machines</tspan></text>
   <rect x="36" y="350" width="214" height="92" rx="10" fill="#ffffff" stroke="#d0d5dd"/>
   <text x="143" y="376" text-anchor="middle" class="mname">machine 1</text>
   <rect x="68" y="394" width="46" height="34" rx="6" fill="#f2f4f7" stroke="#d0d5dd"/>
@@ -137,5 +137,5 @@
   <text x="1107" y="417" text-anchor="middle" class="chipw">p11</text>
 
   <rect x="32" y="460" width="1136" height="56" rx="10" fill="#f9fafb" stroke="#e4e7ec"/>
-  <text x="600" y="494" text-anchor="middle" class="note">3 of 16 partitions move, which is about 1/N. Every key keeps the partition number it has always had.</text>
+  <text x="600" y="494" text-anchor="middle" class="note">3 of 16 partitions move to machine 5. Key-to-partition mapping stays unchanged; data transfer still needs a protocol.</text>
 </svg>

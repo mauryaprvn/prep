@@ -60,5 +60,5 @@
   <text x="896" y="341" text-anchor="middle" class="bad">C was never written, so the read returns 100000</text>
 
   <rect x="32" y="390" width="1136" height="56" rx="10" fill="#eff6ff" stroke="#bfdbfe"/>
-  <text x="600" y="424" text-anchor="middle" class="foot">R + W &gt; N forces the read set and the write set to share at least one replica. Equality gives no such guarantee.</text>
+  <text x="600" y="424" text-anchor="middle" class="foot">A completed W=2 write overlaps every R=2 read here. Partial writes need additional protocol rules.</text>
 </svg>

@@ -15,7 +15,7 @@
   <defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#4b5563"/></marker></defs>
 
   <text x="600" y="30" text-anchor="middle" class="title">Three phases, because the external call cannot join the transaction</text>
-  <text x="600" y="52" text-anchor="middle" class="sub">a crash at any point leaves exactly one row, in a state recovery knows how to resolve</text>
+  <text x="600" y="52" text-anchor="middle" class="sub">after claim commit, pending preserves identity while the external outcome is unresolved</text>
 
   <!-- phases -->
   <rect x="50" y="90" width="300" height="86" rx="10" class="txn"/>
@@ -30,7 +30,7 @@
 
   <rect x="850" y="90" width="300" height="86" rx="10" class="txn"/>
   <text x="870" y="118" class="lane">3. Record</text>
-  <text x="870" y="142" class="mono">UPDATE status=done, response</text>
+  <text x="870" y="142" class="mono">record confirmed outcome</text>
   <text x="870" y="164" class="mono">COMMIT</text>
 
   <path d="M350,133 L440,133" class="flow"/>
@@ -50,8 +50,8 @@
 
   <rect x="620" y="326" width="530" height="66" rx="8" class="state"/>
   <text x="640" y="352" class="mono">status = pending</text>
-  <text x="640" y="376" class="note">the charge exists but is unrecorded: ask, then finish it forward</text>
+  <text x="640" y="376" class="note">outcome may be unknown: resolve, then finalize atomically</text>
 
-  <text x="50" y="424" class="note">Both crashes produce the same row in the same state, which is the point: recovery has one question to ask, never a guess to make.</text>
+  <text x="50" y="424" class="note">Both crashes leave pending. Use provider evidence or same-key replay within the guaranteed replay window.</text>
   <text x="50" y="444" class="note">Deleting the row, or assuming failure, is what turns a recoverable state into a second charge or a phantom refund.</text>
 </svg>

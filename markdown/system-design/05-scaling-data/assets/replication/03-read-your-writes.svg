@@ -36,7 +36,7 @@
   <text x="400" y="152" text-anchor="middle" class="msg">1 · <tspan class="mono">COMMIT</tspan>: pay 2500 from account 42</text>
   <line x1="204" y1="166" x2="594" y2="166" stroke="#475467" stroke-width="2" marker-end="url(#mg)"/>
 
-  <text x="400" y="206" text-anchor="middle" class="good">2 · 201 Created, commit LSN <tspan class="mono">0x1A/40</tspan></text>
+  <text x="400" y="206" text-anchor="middle" class="good">2 · 201 Created, commit LSN <tspan class="mono">0/1A40</tspan></text>
   <line x1="596" y1="220" x2="206" y2="220" stroke="#15803d" stroke-width="2" marker-end="url(#mv)"/>
 
   <text x="800" y="260" text-anchor="middle" class="note">3 · the WAL for this commit is still in flight, and arrives 8 ms later</text>
@@ -45,12 +45,12 @@
   <text x="600" y="314" text-anchor="middle" class="msg">4 · <tspan class="mono">SELECT balance_cents FROM accounts WHERE id = 42</tspan></text>
   <line x1="204" y1="328" x2="994" y2="328" stroke="#475467" stroke-width="2" marker-end="url(#mg)"/>
 
-  <text x="600" y="368" text-anchor="middle" class="bad">5 · <tspan class="mono">100000</tspan>, the balance before the payment, because replay is at <tspan class="mono">0x1A/18</tspan></text>
+  <text x="600" y="368" text-anchor="middle" class="bad">5 · <tspan class="mono">100000</tspan>, the balance before the payment, because replay is at <tspan class="mono">0/1A18</tspan></text>
   <line x1="996" y1="382" x2="206" y2="382" stroke="#c2410c" stroke-width="2" marker-end="url(#mo)"/>
 
   <rect x="820" y="410" width="340" height="44" rx="8" fill="#f9fafb" stroke="#d0d5dd"/>
-  <text x="990" y="438" text-anchor="middle" class="msg">6 · replay reaches <tspan class="mono">0x1A/40</tspan>, now <tspan class="mono">97500</tspan></text>
+  <text x="990" y="438" text-anchor="middle" class="msg">6 · replay reaches <tspan class="mono">0/1A40</tspan>, now <tspan class="mono">97500</tspan></text>
 
   <rect x="32" y="486" width="1136" height="56" rx="10" fill="#eff6ff" stroke="#bfdbfe"/>
-  <text x="600" y="520" text-anchor="middle" class="fix">The fix sends <tspan class="mono">0x1A/40</tspan> with the read, and the follower waits for its own replay to pass that position before it answers.</text>
+  <text x="600" y="520" text-anchor="middle" class="fix">The fix sends <tspan class="mono">0/1A40</tspan> with the read, and the follower waits for its own replay to pass that position before it answers.</text>
 </svg>
