@@ -32,3 +32,6 @@ reader-next/site/
 
 # python bytecode
 __pycache__/
+
+# scratch and archived generated output
+tmp/
