@@ -1,26 +1,6 @@
 # Decision Audit: Hashing
 
-Companion to: `hashing.md` (sections 2 to 9, 11), `pitfall-patterns.md` (P2, P6, P17, P52, P53), `decision-archaeology/decision-archaeology-hashing.md`
-
-Every counterexample below was run against a brute-force checker over all small inputs. Each input is the smallest one that breaks the wrong choice (shortest array, then smallest values). Rows marked "safe" had no failing input, so they are alternatives that also work.
-
----
-
-## 0. Choice Map
-
-| Family | What the map stores | Decision that is easy to get wrong | Problem |
-|---|---|---|---|
-| Seen before | value to index | probe before or after the write, how a missing key is detected | LC 1 |
-| Frequency | character to count | which checks the counting needs | LC 242 |
-| Canonical key | key to group | the key must be exactly as fine as the equivalence | LC 49 |
-| Set of candidates | value present or absent | where a run starts, what is walked | LC 128 |
-| Prefix, count | prefix to number of times seen | seed, order of probe and write, partner direction | LC 560, LC 974 |
-| Prefix, locate | prefix to first index | seed, first or latest index | LC 525 |
-| Map plus array | value to slot | order of the swap-delete steps | LC 380 |
-
-Every fork below is a place where the other column plausibly fits.
-
----
+Companion to: `hashing.md` (sections 2 to 9, 11), `pitfall-patterns.md` (P2, P6, P17, P52, P53)
 
 ## 1. Two Sum (LC 1)
 
@@ -464,3 +444,19 @@ Argument: the slot of `val` takes the last value, the map points that value to t
 
 > [!TIP]
 > After writing any hashing loop, run four inputs: an empty or one-element input, `[0]` with `k = 0`, two equal elements, and an input with a negative value. These hit most forks above.
+
+---
+
+## Choice map
+
+| Family | What the map stores | Decision that is easy to get wrong | Problem |
+|---|---|---|---|
+| Seen before | value to index | probe before or after the write, how a missing key is detected | LC 1 |
+| Frequency | character to count | which checks the counting needs | LC 242 |
+| Canonical key | key to group | the key must be exactly as fine as the equivalence | LC 49 |
+| Set of candidates | value present or absent | where a run starts, what is walked | LC 128 |
+| Prefix, count | prefix to number of times seen | seed, order of probe and write, partner direction | LC 560, LC 974 |
+| Prefix, locate | prefix to first index | seed, first or latest index | LC 525 |
+| Map plus array | value to slot | order of the swap-delete steps | LC 380 |
+
+Each row is one section above.

@@ -1,14 +1,82 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="720" height="190" viewBox="0 0 720 190" role="img" aria-labelledby="title desc">
-  <title id="title">Weighted interval scheduling DP</title>
-  <desc id="desc">Weights break greedy selection, so sort by end and use binary search plus dynamic programming.</desc>
-  <defs><style>
-    .t{font:700 16px system-ui,sans-serif;fill:#0f172a}.s{font:12px system-ui,sans-serif;fill:#475569}.job{fill:#dbeafe;stroke:#2563eb;stroke-width:2;rx:6}.dp{fill:#f8fafc;stroke:#7c3aed;stroke-width:2;rx:8}
-  </style></defs>
-  <text x="28" y="30" class="t">Weight tweak: earliest finish is not enough when intervals have profit</text>
-  <g transform="translate(58 72)">
-    <rect class="job" x="30" y="16" width="120" height="24"/><text x="58" y="33" class="s">job A: +20</text>
-    <rect class="job" x="90" y="58" width="180" height="24"/><text x="128" y="75" class="s">job B: +100</text>
-    <rect class="job" x="290" y="16" width="120" height="24"/><text x="318" y="33" class="s">job C: +30</text>
-    <rect class="dp" x="460" y="18" width="170" height="72"/><text x="482" y="44" class="s">dp[i] = max(skip,</text><text x="512" y="68" class="s">take + compatible)</text>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="530" viewBox="0 0 1200 530" role="img" aria-labelledby="title desc">
+  <title id="title">Maximum Profit in Job Scheduling</title>
+  <desc id="desc">dp grows 50, 50, 90, 120.</desc>
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600; }
+      .sub { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; }
+      .lab { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .col { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; text-anchor: middle; }
+      .code { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; }
+      .note { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .res { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 700; }
+      .idx { fill: #a8a29e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; text-anchor: middle; }
+      .ck { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; text-anchor: middle; dominant-baseline: central; }
+      .cw { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+      .cd { fill: #a8a29e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; text-anchor: middle; dominant-baseline: central; }
+    </style>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 10 5 0 10z" fill="#78716c"/>
+    </marker>
+    <marker id="aht" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 10 5 0 10z" fill="#9a4d30"/>
+    </marker>
+  </defs>
+  <text class="h" x="40" y="38">Maximum Profit in Job Scheduling</text>
+  <text class="sub" x="40" y="62">startTime = [1,2,3,3], endTime = [3,4,5,6], profit = [50,10,40,70].</text>
+  <text class="lab" x="40" y="104">jobs by end</text>
+  <rect x="228.57142857142856" y="84" width="157.14285714285717" height="22" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="ck" x="307.1428571428571" y="95.0" style="font-size:13px">[1,3] $50</text>
+  <rect x="307.1428571428571" y="112" width="157.14285714285717" height="22" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="ck" x="385.71428571428567" y="123.0" style="font-size:13px">[2,4] $10</text>
+  <rect x="385.7142857142857" y="140" width="157.14285714285717" height="22" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="ck" x="464.28571428571433" y="151.0" style="font-size:13px">[3,5] $40</text>
+  <rect x="385.7142857142857" y="168" width="235.71428571428572" height="22" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="ck" x="503.57142857142856" y="179.0" style="font-size:13px">[3,6] $70</text>
+  <line x1="150" y1="210" x2="700" y2="210" stroke="#a8a29e" stroke-width="1.5"/>
+  <line x1="150.0" y1="206" x2="150.0" y2="214" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="150.0" y="230">0</text>
+  <line x1="228.57142857142856" y1="206" x2="228.57142857142856" y2="214" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="228.57142857142856" y="230">1</text>
+  <line x1="307.1428571428571" y1="206" x2="307.1428571428571" y2="214" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="307.1428571428571" y="230">2</text>
+  <line x1="385.7142857142857" y1="206" x2="385.7142857142857" y2="214" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="385.7142857142857" y="230">3</text>
+  <line x1="464.2857142857143" y1="206" x2="464.2857142857143" y2="214" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="464.2857142857143" y="230">4</text>
+  <line x1="542.8571428571429" y1="206" x2="542.8571428571429" y2="214" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="542.8571428571429" y="230">5</text>
+  <line x1="621.4285714285714" y1="206" x2="621.4285714285714" y2="214" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="621.4285714285714" y="230">6</text>
+  <line x1="700.0" y1="206" x2="700.0" y2="214" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="700.0" y="230">7</text>
+  <text class="col" style="text-anchor:start" x="40" y="260" text-anchor="start">job</text>
+  <text class="col" style="text-anchor:start" x="200" y="260" text-anchor="start">compatible prefix</text>
+  <text class="col" style="text-anchor:start" x="420" y="260" text-anchor="start">take</text>
+  <text class="col" style="text-anchor:start" x="620" y="260" text-anchor="start">skip</text>
+  <text class="col" style="text-anchor:start" x="800" y="260" text-anchor="start">best</text>
+  <line x1="40" y1="270" x2="1160" y2="270" stroke="#d6d3d1" stroke-width="1"/>
+  <text class="lab" x="40" y="302" text-anchor="start">[1,3] $50</text>
+  <text class="lab" x="200" y="302" text-anchor="start">0 jobs end &lt;= 1</text>
+  <text class="lab" x="420" y="302" text-anchor="start">dp[0] + 50 = 50</text>
+  <text class="lab" x="620" y="302" text-anchor="start">dp[0] = 0</text>
+  <text class="res" x="800" y="302" text-anchor="start">dp[1] = 50</text>
+  <text class="lab" x="40" y="342" text-anchor="start">[2,4] $10</text>
+  <text class="lab" x="200" y="342" text-anchor="start">0 jobs end &lt;= 2</text>
+  <text class="lab" x="420" y="342" text-anchor="start">dp[0] + 10 = 10</text>
+  <text class="lab" x="620" y="342" text-anchor="start">dp[1] = 50</text>
+  <text class="res" x="800" y="342" text-anchor="start">dp[2] = 50</text>
+  <text class="lab" x="40" y="382" text-anchor="start">[3,5] $40</text>
+  <text class="lab" x="200" y="382" text-anchor="start">1 job end &lt;= 3</text>
+  <text class="lab" x="420" y="382" text-anchor="start">dp[1] + 40 = 90</text>
+  <text class="lab" x="620" y="382" text-anchor="start">dp[2] = 50</text>
+  <text class="res" x="800" y="382" text-anchor="start">dp[3] = 90</text>
+  <text class="lab" x="40" y="422" text-anchor="start">[3,6] $70</text>
+  <text class="lab" x="200" y="422" text-anchor="start">1 job end &lt;= 3</text>
+  <text class="lab" x="420" y="422" text-anchor="start">dp[1] + 70 = 120</text>
+  <text class="lab" x="620" y="422" text-anchor="start">dp[3] = 90</text>
+  <text class="res" x="800" y="422" text-anchor="start">dp[4] = 120</text>
+  <text class="note" x="40" y="462">dp[i] is the best profit using the first i jobs by end time. Taking job i adds its profit to the best</text>
+  <text class="note" x="40" y="486">over the jobs that end by its start; skipping keeps dp[i]. Answer 120: [1,3] and [3,6].</text>
 </svg>

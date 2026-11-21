@@ -1,14 +1,6 @@
 # Decision Audit: Non-overlapping Intervals
 
-Audience: staff interview prep
 Companion to: `greedy-staff-interview-prep-go.md` section 2, `merge-intervals-line-sweep.md` section 11
-Goal: take one already-solved problem and make every rejected decision explicit, so you remember why each wrong choice fails as well as you remember the solution.
-
-Most tutorials show the one comparator that works, not the ones that were rejected or the boundary values that break the working one. This note picks a single problem, **Non-overlapping Intervals** ([LeetCode 435](https://leetcode.com/problems/non-overlapping-intervals/)), and walks every fork a developer plausibly hits while deriving the greedy solution: the sort key, the scan direction, the comparator strictness, the tie-break, the sentinel value, the framing (keep vs remove), and the correctness method (greedy vs DP).
-
-The process matters more than this one problem: for any greedy or interval problem, name the fork, name the counterexample that kills the wrong branch, and name the invariant that saves the right one.
-
----
 
 ## 0. The Problem And The Accepted Solution
 

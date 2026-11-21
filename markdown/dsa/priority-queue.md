@@ -1,30 +1,10 @@
 # Priority Queue And Heap In Go
 
-Audience: senior and staff interviews
-Language: Go 1.22
-Goal: learn priority queues as a sequence of small changes, then practice with complete Go solutions.
-
-This tutorial has two halves:
-
-1. Incremental pattern builder: each variation shows only what changed from the previous pattern.
-2. Full problem solutions: the problem statement, pattern fit, and complete Go code, after the pattern sections.
-
-Source scan used for this tutorial:
-
-- [LeetCode Heap / Priority Queue problem list](https://leetcode.com/problem-list/heap-priority-queue/) for the interview problem surface.
-- [AlgoMonster heap introduction](https://algo.monster/problems/heap_intro) and heap-tagged pattern writeups for framing.
-- [TakeUForward priority queue using binary heaps](https://takeuforward.org/data-structure/introduction-to-priority-queues-using-binary-heaps/) for prerequisite heap operations and common variations.
-- [Go `container/heap`](https://pkg.go.dev/container/heap) for the exact Go API.
-
-Before reaching for a heap, answer these:
-
 ```text
 What does one heap entry represent?
 What does the root prove?
 What invariant must remain true after every push/pop?
 ```
-
----
 
 ## Part 1: Incremental Pattern Builder
 

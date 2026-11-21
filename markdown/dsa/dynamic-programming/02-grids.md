@@ -1,24 +1,6 @@
 # Grids / 2-D DP
 
-Continues the series from [`dynamic-programming.md`](00-start.md) (the pipeline) and [`dynamic-programming-1d.md`](01-1d.md) (1-D problems). The pipeline is unchanged — `recursion → memoization → tabulation → space optimization` — but the **state now has two indices** `(i, j)`, so the recursion tree becomes a grid of cells and the index inversion flips **both** loops.
-
-The one move that defines this whole family:
-
-![A cell collects from above and from the left](assets/grids/grid-2d-recurrence.svg)
-
-A cell `(i, j)` is reached only from the cell **above** `(i-1, j)` and the cell to the **left** `(i, j-1)`. Counting problems **sum** those two; optimization problems take **min/max** and add the cell's own cost.
-
-| Problem | One dimension changed | New idea |
-| --- | --- | --- |
-| Unique Paths | 1-D → **2 indices** | 2-D table, 2-D index inversion, collapse to one row |
-| Unique Paths II | add **obstacles** | blocked cells contribute 0 |
-| Minimum Path Sum | count → **min** + cost | optimization on a weighted grid |
-| Triangle | rectangle → **variable width**, fixed apex | base = last row, build **upward**, 2 directions |
-| Minimum Falling Path Sum | fixed start → **free start/end** | 3 directions, scan a whole row for the answer |
-
-> Go 1.21+ has builtin `min`/`max`; `const INF = 1 << 30` is used for "impossible".
-
----
+> `const INF = 1 << 30` marks "impossible".
 
 ## Problem 1: Unique Paths
 

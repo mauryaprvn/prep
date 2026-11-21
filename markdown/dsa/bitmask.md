@@ -1,12 +1,5 @@
 # Bit Manipulation And Bitmasks In Go
 
-Audience: Senior and staff interviews
-Language: Go 1.22
-
-Sections 1 to 9 work on one integer. Sections 10 to 14 XOR many integers. Sections 15 to 19 use an integer as a set.
-
----
-
 ## 1. Binary representation
 
 Each position in a binary number holds 0 or 1. Position `k`, counted from the right starting at 0, is worth `2^k`. A number's value is the sum of the positions that hold 1.

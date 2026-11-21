@@ -1,58 +1,151 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="700" height="286" viewBox="0 0 700 286" role="img" aria-labelledby="t d">
-  <title id="t">Variation 5 stack view at the pop of the valley floor</title>
-  <desc id="d">Snapshot of the decreasing stack the instant h[i]=3 arrives at i=2. The stack (bottom to top) holds i=0 h=4 and i=1 h=1. The arriving 3 pops the top (i=1, the valley floor), which exposes i=0 as the previous greater wall on the left and reads the current i=2 as the next greater wall on the right. Depth equals min(4, 3) minus 1 equals 2; width equals 2 minus 0 minus 1 equals 1; water equals 2 times 1 equals 2.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="788" viewBox="0 0 1200 788" role="img" aria-labelledby="title desc">
+  <title id="title">The decreasing stack on [4, 2, 0, 3, 2, 5]</title>
+  <desc id="desc">Each pop adds (min(left wall, right wall) − floor) × width.</desc>
   <defs>
-    <marker id="pa" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8a94a0"/></marker>
     <style>
-      .bg{fill:#fbfaf7}.card{fill:#fff;stroke:#e6e1d5;stroke-width:1.2}
-      .stkbox{fill:#f4f2ec;stroke:#c9c1a8;stroke-width:1.4}
-      .stktop{fill:#dfe5ea;stroke:#c58b82;stroke-width:2.4}
-      .stkin{fill:#e2edd9;stroke:#6f9a4e;stroke-width:2}
-      .t{font-family:Inter,system-ui,sans-serif;fill:#26323d}
-      .title{font-size:16px;font-weight:700}
-      .lab{font-size:12.5px;fill:#6a7480}
-      .val{font-size:15px;font-weight:700}
-      .idx{font-size:12px;fill:#6a7480}
-      .rb{font-size:12px;font-weight:700;fill:#9c5a51}
-      .gb{font-size:12px;font-weight:700;fill:#2f7d5c}
-      .wb{font-size:12.5px;font-weight:700;fill:#2f6ea6}
-      .c{text-anchor:middle;dominant-baseline:middle}
-      .pop-arrow{stroke:#8a94a0;stroke-width:2;fill:none;marker-end:url(#pa)}
-      .call{stroke:#8a94a0;stroke-width:1.4;fill:none;stroke-dasharray:4 3}
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600; }
+      .sub { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; }
+      .lab { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .col { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; text-anchor: middle; }
+      .code { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; }
+      .note { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .res { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 700; }
+      .idx { fill: #a8a29e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; text-anchor: middle; }
+      .ck { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; text-anchor: middle; dominant-baseline: central; }
+      .cw { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+      .cd { fill: #a8a29e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; text-anchor: middle; dominant-baseline: central; }
     </style>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 10 5 0 10z" fill="#78716c"/>
+    </marker>
+    <marker id="aht" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 10 5 0 10z" fill="#9a4d30"/>
+    </marker>
   </defs>
-  <rect class="bg" width="700" height="286"/>
-  <rect class="card" x="8" y="8" width="684" height="270" rx="12"/>
-  <text class="t title" x="26" y="34">Variation 5 &#183; stack at i = 2, the arriving 3 pops the floor</text>
-
-  <text class="t lab c" x="205" y="62">stack contents (bottom &#8594; top)</text>
-  <text class="t idx c" x="145" y="80">bottom</text>
-  <text class="t idx c" x="265" y="80">top (about to pop, valley floor)</text>
-
-  <rect class="stkbox" x="90" y="88" width="110" height="72" rx="6"/>
-  <text class="t val c" x="145" y="114">i = 0</text>
-  <text class="t val c" x="145" y="136">h = 4</text>
-
-  <rect class="stktop" x="210" y="88" width="110" height="72" rx="6"/>
-  <text class="t val c" x="265" y="114">i = 1</text>
-  <text class="t val c" x="265" y="136">h = 1</text>
-
-  <path class="pop-arrow" d="M334 124 L436 124"/>
-  <text class="t lab c" x="385" y="114">pops top</text>
-
-  <text class="t idx c" x="503" y="80">current i (arriving)</text>
-  <rect class="stkin" x="448" y="88" width="110" height="72" rx="6"/>
-  <text class="t val c" x="503" y="114">i = 2</text>
-  <text class="t val c" x="503" y="136">h = 3</text>
-
-  <path class="call" d="M145 168 v14"/>
-  <text class="t gb c" x="145" y="196">new top after pop</text>
-  <text class="t gb c" x="145" y="212">= previous greater (idx 0)</text>
-
-  <path class="call" d="M503 168 v14"/>
-  <text class="t gb c" x="503" y="196">current i</text>
-  <text class="t gb c" x="503" y="212">= next greater (idx 2)</text>
-
-  <text class="t wb c" x="350" y="242">depth = min(h[left], h[i]) &#8722; h[floor] = min(4, 3) &#8722; 1 = 2</text>
-  <text class="t wb c" x="350" y="262">width = i &#8722; left &#8722; 1 = 2 &#8722; 0 &#8722; 1 = 1   &#183;   water = 2 &#215; 1 = 2</text>
+  <text class="h" x="40" y="38">The decreasing stack on [4, 2, 0, 3, 2, 5]</text>
+  <text class="sub" x="40" y="62">A taller bar pops the lower floors; each pop fills one layer of water.</text>
+  <text class="col" x="196.0" y="104">heights</text>
+  <text class="col" x="620" y="104">stack after (heights)</text>
+  <text class="col" x="870" y="104">what this step did</text>
+  <text class="col" x="1127.0" y="104">water</text>
+  <rect x="40" y="124" width="46" height="44" rx="6" fill="#ffffff" stroke-width="3" stroke="#44403c"/><text class="ck" x="63.0" y="146.0">4</text>
+  <text class="idx" x="63.0" y="184">0</text>
+  <rect x="92" y="124" width="46" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="115.0" y="146.0">2</text>
+  <text class="idx" x="115.0" y="184">1</text>
+  <rect x="144" y="124" width="46" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="167.0" y="146.0">0</text>
+  <text class="idx" x="167.0" y="184">2</text>
+  <rect x="196" y="124" width="46" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="219.0" y="146.0">3</text>
+  <text class="idx" x="219.0" y="184">3</text>
+  <rect x="248" y="124" width="46" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="271.0" y="146.0">2</text>
+  <text class="idx" x="271.0" y="184">4</text>
+  <rect x="300" y="124" width="46" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="323.0" y="146.0">5</text>
+  <text class="idx" x="323.0" y="184">5</text>
+  <rect x="500" y="124" width="56" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="528.0" y="146.0">4</text>
+  <text class="idx" x="528.0" y="184">i0</text>
+  <text class="sub" x="560" y="151">◂ top</text>
+  <text class="sub" x="770" y="142">lower than the top: push</text>
+  <rect x="1090.0" y="124" width="70.0" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="1125.0" y="146.0">0</text>
+  <rect x="40" y="220" width="46" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="63.0" y="242.0">4</text>
+  <text class="idx" x="63.0" y="280">0</text>
+  <rect x="92" y="220" width="46" height="44" rx="6" fill="#ffffff" stroke-width="3" stroke="#44403c"/><text class="ck" x="115.0" y="242.0">2</text>
+  <text class="idx" x="115.0" y="280">1</text>
+  <rect x="144" y="220" width="46" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="167.0" y="242.0">0</text>
+  <text class="idx" x="167.0" y="280">2</text>
+  <rect x="196" y="220" width="46" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="219.0" y="242.0">3</text>
+  <text class="idx" x="219.0" y="280">3</text>
+  <rect x="248" y="220" width="46" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="271.0" y="242.0">2</text>
+  <text class="idx" x="271.0" y="280">4</text>
+  <rect x="300" y="220" width="46" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="323.0" y="242.0">5</text>
+  <text class="idx" x="323.0" y="280">5</text>
+  <rect x="500" y="220" width="56" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="528.0" y="242.0">4</text>
+  <text class="idx" x="528.0" y="280">i0</text>
+  <rect x="562" y="220" width="56" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="590.0" y="242.0">2</text>
+  <text class="idx" x="590.0" y="280">i1</text>
+  <text class="sub" x="622" y="247">◂ top</text>
+  <text class="sub" x="770" y="238">lower than the top: push</text>
+  <rect x="1090.0" y="220" width="70.0" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="1125.0" y="242.0">0</text>
+  <rect x="40" y="316" width="46" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="63.0" y="338.0">4</text>
+  <text class="idx" x="63.0" y="376">0</text>
+  <rect x="92" y="316" width="46" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="115.0" y="338.0">2</text>
+  <text class="idx" x="115.0" y="376">1</text>
+  <rect x="144" y="316" width="46" height="44" rx="6" fill="#ffffff" stroke-width="3" stroke="#44403c"/><text class="ck" x="167.0" y="338.0">0</text>
+  <text class="idx" x="167.0" y="376">2</text>
+  <rect x="196" y="316" width="46" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="219.0" y="338.0">3</text>
+  <text class="idx" x="219.0" y="376">3</text>
+  <rect x="248" y="316" width="46" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="271.0" y="338.0">2</text>
+  <text class="idx" x="271.0" y="376">4</text>
+  <rect x="300" y="316" width="46" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="323.0" y="338.0">5</text>
+  <text class="idx" x="323.0" y="376">5</text>
+  <rect x="500" y="316" width="56" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="528.0" y="338.0">4</text>
+  <text class="idx" x="528.0" y="376">i0</text>
+  <rect x="562" y="316" width="56" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="590.0" y="338.0">2</text>
+  <text class="idx" x="590.0" y="376">i1</text>
+  <rect x="624" y="316" width="56" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="652.0" y="338.0">0</text>
+  <text class="idx" x="652.0" y="376">i2</text>
+  <text class="sub" x="684" y="343">◂ top</text>
+  <text class="sub" x="770" y="334">lower than the top: push</text>
+  <rect x="1090.0" y="316" width="70.0" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="1125.0" y="338.0">0</text>
+  <rect x="40" y="412" width="46" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="63.0" y="434.0">4</text>
+  <text class="idx" x="63.0" y="472">0</text>
+  <rect x="92" y="412" width="46" height="44" rx="6" fill="#6f8c75" stroke="#506b56" stroke-width="1.5"/><text class="cw" x="115.0" y="434.0">2</text>
+  <text class="idx" x="115.0" y="472">1</text>
+  <rect x="144" y="412" width="46" height="44" rx="6" fill="#6f8c75" stroke="#506b56" stroke-width="1.5"/><text class="cw" x="167.0" y="434.0">0</text>
+  <text class="idx" x="167.0" y="472">2</text>
+  <rect x="196" y="412" width="46" height="44" rx="6" fill="#ffffff" stroke-width="3" stroke="#44403c"/><text class="ck" x="219.0" y="434.0">3</text>
+  <text class="idx" x="219.0" y="472">3</text>
+  <rect x="248" y="412" width="46" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="271.0" y="434.0">2</text>
+  <text class="idx" x="271.0" y="472">4</text>
+  <rect x="300" y="412" width="46" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="323.0" y="434.0">5</text>
+  <text class="idx" x="323.0" y="472">5</text>
+  <rect x="500" y="412" width="56" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="528.0" y="434.0">4</text>
+  <text class="idx" x="528.0" y="472">i0</text>
+  <rect x="562" y="412" width="56" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="590.0" y="434.0">3</text>
+  <text class="idx" x="590.0" y="472">i3</text>
+  <text class="sub" x="622" y="439">◂ top</text>
+  <text class="res" x="770" y="430">pop floor 0: walls 1, 3; 2 × 1 = 2</text>
+  <text class="res" x="770" y="450">pop floor 2: walls 0, 3; 1 × 2 = 2</text>
+  <rect x="1090.0" y="412" width="70.0" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="1125.0" y="434.0">4</text>
+  <rect x="40" y="508" width="46" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="63.0" y="530.0">4</text>
+  <text class="idx" x="63.0" y="568">0</text>
+  <rect x="92" y="508" width="46" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="115.0" y="530.0">2</text>
+  <text class="idx" x="115.0" y="568">1</text>
+  <rect x="144" y="508" width="46" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="167.0" y="530.0">0</text>
+  <text class="idx" x="167.0" y="568">2</text>
+  <rect x="196" y="508" width="46" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="219.0" y="530.0">3</text>
+  <text class="idx" x="219.0" y="568">3</text>
+  <rect x="248" y="508" width="46" height="44" rx="6" fill="#ffffff" stroke-width="3" stroke="#44403c"/><text class="ck" x="271.0" y="530.0">2</text>
+  <text class="idx" x="271.0" y="568">4</text>
+  <rect x="300" y="508" width="46" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="323.0" y="530.0">5</text>
+  <text class="idx" x="323.0" y="568">5</text>
+  <rect x="500" y="508" width="56" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="528.0" y="530.0">4</text>
+  <text class="idx" x="528.0" y="568">i0</text>
+  <rect x="562" y="508" width="56" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="590.0" y="530.0">3</text>
+  <text class="idx" x="590.0" y="568">i3</text>
+  <rect x="624" y="508" width="56" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="652.0" y="530.0">2</text>
+  <text class="idx" x="652.0" y="568">i4</text>
+  <text class="sub" x="684" y="535">◂ top</text>
+  <text class="sub" x="770" y="526">lower than the top: push</text>
+  <rect x="1090.0" y="508" width="70.0" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="1125.0" y="530.0">4</text>
+  <rect x="40" y="604" width="46" height="44" rx="6" fill="#6f8c75" stroke="#506b56" stroke-width="1.5"/><text class="cw" x="63.0" y="626.0">4</text>
+  <text class="idx" x="63.0" y="664">0</text>
+  <rect x="92" y="604" width="46" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="115.0" y="626.0">2</text>
+  <text class="idx" x="115.0" y="664">1</text>
+  <rect x="144" y="604" width="46" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="167.0" y="626.0">0</text>
+  <text class="idx" x="167.0" y="664">2</text>
+  <rect x="196" y="604" width="46" height="44" rx="6" fill="#6f8c75" stroke="#506b56" stroke-width="1.5"/><text class="cw" x="219.0" y="626.0">3</text>
+  <text class="idx" x="219.0" y="664">3</text>
+  <rect x="248" y="604" width="46" height="44" rx="6" fill="#6f8c75" stroke="#506b56" stroke-width="1.5"/><text class="cw" x="271.0" y="626.0">2</text>
+  <text class="idx" x="271.0" y="664">4</text>
+  <rect x="300" y="604" width="46" height="44" rx="6" fill="#ffffff" stroke-width="3" stroke="#44403c"/><text class="ck" x="323.0" y="626.0">5</text>
+  <text class="idx" x="323.0" y="664">5</text>
+  <rect x="500" y="604" width="56" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="528.0" y="626.0">5</text>
+  <text class="idx" x="528.0" y="664">i5</text>
+  <text class="sub" x="560" y="631">◂ top</text>
+  <text class="res" x="770" y="622">pop floor 2: walls 3, 5; 1 × 1 = 1</text>
+  <text class="res" x="770" y="642">pop floor 3: walls 0, 5; 1 × 4 = 4</text>
+  <text class="sub" x="770" y="662">pop floor 0: no left wall, water spills</text>
+  <rect x="1090.0" y="604" width="70.0" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="1125.0" y="626.0">9</text>
+  <text class="note" x="40" y="724">Depth is the lower wall minus the floor; width is the gap between the walls. The 3 at index 3 fills</text>
+  <text class="note" x="40" y="748">the layer above 0 and above 2; the 5 at index 5 fills the layer above 2 and then above 3.</text>
 </svg>

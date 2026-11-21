@@ -82,6 +82,18 @@ failure of the previous tool (brute-force cost, a counterexample), so the reader
 sees why the new idea exists. The start page of a series stays a short reading
 order.
 
+## Note Openers
+
+A note opens directly with its first section. Between the title and the first
+`##` heading, keep only what later code needs (a helper, a constant, a type)
+and, in a decision audit, the problem it audits. No opening paragraph. Leave out `Audience`, `Language` and `Goal` lines, section
+guides ("Sections 1 to 6 cover..."), reading-order tables, `a -> b -> c` flow
+blocks, source lists, and series breadcrumbs: the reader's library rail already
+shows the order and the sections. Put recall tables (a decision audit's choice
+map, a practice list) at the end of the note. A decision audit keeps its
+`Companion to:` line, because the reader uses its first path to list the audit
+under that note.
+
 ## Layered Sections
 
 Build a tutorial in layers. Each section changes exactly one thing from the
@@ -217,3 +229,26 @@ Follow the root diagram rules. These choices worked for specific topics:
   for counting problems, a start-by-end triangle grid coloured by which cells
   the algorithm counts.
 - Run the note's own Go code on the sample before you draw it.
+
+## Pitfall Catalog
+
+`pitfall-patterns.md` collects the shapes of wrong turns that recur across
+solved problems.
+
+- Take an entry from a decision audit, after its counterexample has been run.
+  Do not write a pattern in the abstract.
+- Add a new `P#` only when the shape has shown up in at least two problems, or
+  is clearly general enough that it will. A mistake specific to one problem
+  stays in that problem's audit.
+- Match on shape, not surface: "sorting by the wrong field" and "picking the
+  wrong greedy key" are one entry even when one is about intervals and the
+  other about coins. A match adds a line to that entry's "Seen in" list.
+- Keep each entry short, in this form:
+
+```text
+### P# — Name
+**The instinct:** what a reasonable candidate reaches for, and why it feels right.
+**Why it fails:** the mechanism, not just "it's wrong."
+**Seen in:** problem — one-line description of the concrete counterexample.
+**The tell:** the question that catches this before you commit to code.
+```

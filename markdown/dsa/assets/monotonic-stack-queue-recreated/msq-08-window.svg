@@ -1,39 +1,254 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="700" height="240" viewBox="0 0 700 240" role="img" aria-labelledby="t d">
-  <title id="t">Variation 1: the front expires by distance</title>
-  <desc id="d">Sliding window maximum with k=3 over 1,3,-1,-3,5. Index 1 has left the window so the front pops it; 5 dominates the smaller tail so the back pops those; the front holds the window maximum 5.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="884" viewBox="0 0 1200 884" role="img" aria-labelledby="title desc">
+  <title id="title">Sliding Window Maximum on [1, 3, -1, -3, 5, 3, 6, 7], k = 3</title>
+  <desc id="desc">Front expires by index, back pops smaller values.</desc>
   <defs>
     <style>
-      .bg{fill:#fbfaf7}.card{fill:#fff;stroke:#e6e1d5;stroke-width:1.2}
-      .win{fill:#eef4fb;stroke:#b9cbe0;stroke-width:1.4}
-      .b{fill:#eaeef2;stroke:#9fb1c3;stroke-width:1.4}.own{fill:#d9ece0;stroke:#479a74;stroke-width:1.9}.wall{fill:#f3e2df;stroke:#c58b82;stroke-width:1.6}
-      .dim{opacity:.4}
-      .t{font-family:Inter,system-ui,sans-serif;fill:#26323d}.title{font-size:16px;font-weight:700}.lab{font-size:12.5px;fill:#6a7480}.val{font-size:16px;font-weight:700}.tag{font-size:11.5px;fill:#6a7480}
-      .gb{font-size:11.5px;font-weight:700;fill:#2f7d5c}.rb{font-size:11.5px;font-weight:700;fill:#9c5a51}.bb{font-size:11.5px;font-weight:700;fill:#356394}
-      .c{text-anchor:middle;dominant-baseline:middle}
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600; }
+      .sub { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; }
+      .lab { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .col { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; text-anchor: middle; }
+      .code { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; }
+      .note { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .res { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 700; }
+      .idx { fill: #a8a29e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; text-anchor: middle; }
+      .ck { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; text-anchor: middle; dominant-baseline: central; }
+      .cw { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+      .cd { fill: #a8a29e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; text-anchor: middle; dominant-baseline: central; }
     </style>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 10 5 0 10z" fill="#78716c"/>
+    </marker>
+    <marker id="aht" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 10 5 0 10z" fill="#9a4d30"/>
+    </marker>
   </defs>
-  <rect class="bg" width="700" height="240"/>
-  <rect class="card" x="8" y="8" width="684" height="224" rx="12"/>
-  <text class="t title" x="26" y="34">Variation 1: the front expires by distance</text>
-
-  <rect class="win" x="266" y="92" width="228" height="60" rx="10"/>
-  <text class="t bb c" x="380" y="82">window, k = 3</text>
-
-  <g class="dim"><rect class="b" x="120" y="100" width="64" height="44" rx="6"/><text class="t val c" x="152" y="123">1</text></g>
-  <g class="dim"><rect class="b" x="196" y="100" width="64" height="44" rx="6"/><text class="t val c" x="228" y="123">3</text></g>
-  <rect class="wall" x="272" y="100" width="64" height="44" rx="6"/><text class="t val c" x="304" y="123">-1</text>
-  <rect class="wall" x="348" y="100" width="64" height="44" rx="6"/><text class="t val c" x="380" y="123">-3</text>
-  <rect class="own"  x="424" y="100" width="64" height="44" rx="6"/><text class="t val c" x="456" y="123">5</text>
-
-  <text class="t tag c" x="152" y="160">0</text>
-  <text class="t tag c" x="228" y="160">1</text>
-  <text class="t tag c" x="304" y="160">2</text>
-  <text class="t tag c" x="380" y="160">3</text>
-  <text class="t tag c" x="456" y="160">4</text>
-
-  <text class="t rb c" x="206" y="84">front pop: expired</text>
-  <text class="t bb c" x="340" y="184">back pop: dominated</text>
-  <text class="t gb c" x="456" y="184">front = max</text>
-
-  <text class="t lab" x="26" y="216">Front rule: an index is gone once it leaves the width-k window (dq[0] &lt;= i-k). Back rule: the stack move.</text>
+  <text class="h" x="40" y="38">Sliding Window Maximum on [1, 3, -1, -3, 5, 3, 6, 7], k = 3</text>
+  <text class="sub" x="40" y="62">Sage is the window. The deque keeps decreasing values; its front is the window's max.</text>
+  <text class="col" x="248.0" y="104">nums, window in sage</text>
+  <text class="col" x="620" y="104">deque after (front left)</text>
+  <text class="col" x="870" y="104">what this step did</text>
+  <text class="col" x="1085.0" y="104">output</text>
+  <rect x="40" y="124" width="46" height="44" rx="6" fill="#6f8c75" stroke-width="3" stroke="#44403c"/><text class="cw" x="63.0" y="146.0">1</text>
+  <text class="idx" x="63.0" y="184">0</text>
+  <rect x="92" y="124" width="46" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="115.0" y="146.0">3</text>
+  <text class="idx" x="115.0" y="184">1</text>
+  <rect x="144" y="124" width="46" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="167.0" y="146.0">-1</text>
+  <text class="idx" x="167.0" y="184">2</text>
+  <rect x="196" y="124" width="46" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="219.0" y="146.0">-3</text>
+  <text class="idx" x="219.0" y="184">3</text>
+  <rect x="248" y="124" width="46" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="271.0" y="146.0">5</text>
+  <text class="idx" x="271.0" y="184">4</text>
+  <rect x="300" y="124" width="46" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="323.0" y="146.0">3</text>
+  <text class="idx" x="323.0" y="184">5</text>
+  <rect x="352" y="124" width="46" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="375.0" y="146.0">6</text>
+  <text class="idx" x="375.0" y="184">6</text>
+  <rect x="404" y="124" width="46" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="427.0" y="146.0">7</text>
+  <text class="idx" x="427.0" y="184">7</text>
+  <rect x="500" y="124" width="56" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="528.0" y="146.0">1</text>
+  <text class="idx" x="528.0" y="184">i0</text>
+  <text class="sub" x="560" y="151">◂ back</text>
+  <text class="sub" x="770" y="142">push</text>
+  <rect x="1000.0" y="124" width="24.333333333333332" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="1012.1666666666666" y="146.0"></text>
+  <rect x="1028.3333333333333" y="124" width="24.333333333333332" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="1040.5" y="146.0"></text>
+  <rect x="1056.6666666666667" y="124" width="24.333333333333332" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="1068.8333333333335" y="146.0"></text>
+  <rect x="1085.0" y="124" width="24.333333333333332" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="1097.1666666666667" y="146.0"></text>
+  <rect x="1113.3333333333333" y="124" width="24.333333333333332" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="1125.5" y="146.0"></text>
+  <rect x="1141.6666666666667" y="124" width="24.333333333333332" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="1153.8333333333335" y="146.0"></text>
+  <rect x="40" y="208" width="46" height="44" rx="6" fill="#6f8c75" stroke="#506b56" stroke-width="1.5"/><text class="cw" x="63.0" y="230.0">1</text>
+  <text class="idx" x="63.0" y="268">0</text>
+  <rect x="92" y="208" width="46" height="44" rx="6" fill="#6f8c75" stroke-width="3" stroke="#44403c"/><text class="cw" x="115.0" y="230.0">3</text>
+  <text class="idx" x="115.0" y="268">1</text>
+  <rect x="144" y="208" width="46" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="167.0" y="230.0">-1</text>
+  <text class="idx" x="167.0" y="268">2</text>
+  <rect x="196" y="208" width="46" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="219.0" y="230.0">-3</text>
+  <text class="idx" x="219.0" y="268">3</text>
+  <rect x="248" y="208" width="46" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="271.0" y="230.0">5</text>
+  <text class="idx" x="271.0" y="268">4</text>
+  <rect x="300" y="208" width="46" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="323.0" y="230.0">3</text>
+  <text class="idx" x="323.0" y="268">5</text>
+  <rect x="352" y="208" width="46" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="375.0" y="230.0">6</text>
+  <text class="idx" x="375.0" y="268">6</text>
+  <rect x="404" y="208" width="46" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="427.0" y="230.0">7</text>
+  <text class="idx" x="427.0" y="268">7</text>
+  <rect x="500" y="208" width="56" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="528.0" y="230.0">3</text>
+  <text class="idx" x="528.0" y="268">i1</text>
+  <text class="sub" x="560" y="235">◂ back</text>
+  <text class="lab" x="770" y="226">back: pop 1 (smaller than 3)</text>
+  <rect x="1000.0" y="208" width="24.333333333333332" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="1012.1666666666666" y="230.0"></text>
+  <rect x="1028.3333333333333" y="208" width="24.333333333333332" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="1040.5" y="230.0"></text>
+  <rect x="1056.6666666666667" y="208" width="24.333333333333332" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="1068.8333333333335" y="230.0"></text>
+  <rect x="1085.0" y="208" width="24.333333333333332" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="1097.1666666666667" y="230.0"></text>
+  <rect x="1113.3333333333333" y="208" width="24.333333333333332" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="1125.5" y="230.0"></text>
+  <rect x="1141.6666666666667" y="208" width="24.333333333333332" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="1153.8333333333335" y="230.0"></text>
+  <rect x="40" y="292" width="46" height="44" rx="6" fill="#6f8c75" stroke="#506b56" stroke-width="1.5"/><text class="cw" x="63.0" y="314.0">1</text>
+  <text class="idx" x="63.0" y="352">0</text>
+  <rect x="92" y="292" width="46" height="44" rx="6" fill="#6f8c75" stroke="#506b56" stroke-width="1.5"/><text class="cw" x="115.0" y="314.0">3</text>
+  <text class="idx" x="115.0" y="352">1</text>
+  <rect x="144" y="292" width="46" height="44" rx="6" fill="#6f8c75" stroke-width="3" stroke="#44403c"/><text class="cw" x="167.0" y="314.0">-1</text>
+  <text class="idx" x="167.0" y="352">2</text>
+  <rect x="196" y="292" width="46" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="219.0" y="314.0">-3</text>
+  <text class="idx" x="219.0" y="352">3</text>
+  <rect x="248" y="292" width="46" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="271.0" y="314.0">5</text>
+  <text class="idx" x="271.0" y="352">4</text>
+  <rect x="300" y="292" width="46" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="323.0" y="314.0">3</text>
+  <text class="idx" x="323.0" y="352">5</text>
+  <rect x="352" y="292" width="46" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="375.0" y="314.0">6</text>
+  <text class="idx" x="375.0" y="352">6</text>
+  <rect x="404" y="292" width="46" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="427.0" y="314.0">7</text>
+  <text class="idx" x="427.0" y="352">7</text>
+  <rect x="500" y="292" width="56" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="528.0" y="314.0">3</text>
+  <text class="idx" x="528.0" y="352">i1</text>
+  <rect x="562" y="292" width="56" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="590.0" y="314.0">-1</text>
+  <text class="idx" x="590.0" y="352">i2</text>
+  <text class="sub" x="622" y="319">◂ back</text>
+  <text class="res" x="770" y="310">window max = front = 3</text>
+  <rect x="1000.0" y="292" width="24.333333333333332" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="1012.1666666666666" y="314.0">3</text>
+  <rect x="1028.3333333333333" y="292" width="24.333333333333332" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="1040.5" y="314.0"></text>
+  <rect x="1056.6666666666667" y="292" width="24.333333333333332" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="1068.8333333333335" y="314.0"></text>
+  <rect x="1085.0" y="292" width="24.333333333333332" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="1097.1666666666667" y="314.0"></text>
+  <rect x="1113.3333333333333" y="292" width="24.333333333333332" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="1125.5" y="314.0"></text>
+  <rect x="1141.6666666666667" y="292" width="24.333333333333332" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="1153.8333333333335" y="314.0"></text>
+  <rect x="40" y="376" width="46" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="63.0" y="398.0">1</text>
+  <text class="idx" x="63.0" y="436">0</text>
+  <rect x="92" y="376" width="46" height="44" rx="6" fill="#6f8c75" stroke="#506b56" stroke-width="1.5"/><text class="cw" x="115.0" y="398.0">3</text>
+  <text class="idx" x="115.0" y="436">1</text>
+  <rect x="144" y="376" width="46" height="44" rx="6" fill="#6f8c75" stroke="#506b56" stroke-width="1.5"/><text class="cw" x="167.0" y="398.0">-1</text>
+  <text class="idx" x="167.0" y="436">2</text>
+  <rect x="196" y="376" width="46" height="44" rx="6" fill="#6f8c75" stroke-width="3" stroke="#44403c"/><text class="cw" x="219.0" y="398.0">-3</text>
+  <text class="idx" x="219.0" y="436">3</text>
+  <rect x="248" y="376" width="46" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="271.0" y="398.0">5</text>
+  <text class="idx" x="271.0" y="436">4</text>
+  <rect x="300" y="376" width="46" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="323.0" y="398.0">3</text>
+  <text class="idx" x="323.0" y="436">5</text>
+  <rect x="352" y="376" width="46" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="375.0" y="398.0">6</text>
+  <text class="idx" x="375.0" y="436">6</text>
+  <rect x="404" y="376" width="46" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="427.0" y="398.0">7</text>
+  <text class="idx" x="427.0" y="436">7</text>
+  <rect x="500" y="376" width="56" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="528.0" y="398.0">3</text>
+  <text class="idx" x="528.0" y="436">i1</text>
+  <rect x="562" y="376" width="56" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="590.0" y="398.0">-1</text>
+  <text class="idx" x="590.0" y="436">i2</text>
+  <rect x="624" y="376" width="56" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="652.0" y="398.0">-3</text>
+  <text class="idx" x="652.0" y="436">i3</text>
+  <text class="sub" x="684" y="403">◂ back</text>
+  <text class="res" x="770" y="394">window max = front = 3</text>
+  <rect x="1000.0" y="376" width="24.333333333333332" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="1012.1666666666666" y="398.0">3</text>
+  <rect x="1028.3333333333333" y="376" width="24.333333333333332" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="1040.5" y="398.0">3</text>
+  <rect x="1056.6666666666667" y="376" width="24.333333333333332" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="1068.8333333333335" y="398.0"></text>
+  <rect x="1085.0" y="376" width="24.333333333333332" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="1097.1666666666667" y="398.0"></text>
+  <rect x="1113.3333333333333" y="376" width="24.333333333333332" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="1125.5" y="398.0"></text>
+  <rect x="1141.6666666666667" y="376" width="24.333333333333332" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="1153.8333333333335" y="398.0"></text>
+  <rect x="40" y="460" width="46" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="63.0" y="482.0">1</text>
+  <text class="idx" x="63.0" y="520">0</text>
+  <rect x="92" y="460" width="46" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="115.0" y="482.0">3</text>
+  <text class="idx" x="115.0" y="520">1</text>
+  <rect x="144" y="460" width="46" height="44" rx="6" fill="#6f8c75" stroke="#506b56" stroke-width="1.5"/><text class="cw" x="167.0" y="482.0">-1</text>
+  <text class="idx" x="167.0" y="520">2</text>
+  <rect x="196" y="460" width="46" height="44" rx="6" fill="#6f8c75" stroke="#506b56" stroke-width="1.5"/><text class="cw" x="219.0" y="482.0">-3</text>
+  <text class="idx" x="219.0" y="520">3</text>
+  <rect x="248" y="460" width="46" height="44" rx="6" fill="#6f8c75" stroke-width="3" stroke="#44403c"/><text class="cw" x="271.0" y="482.0">5</text>
+  <text class="idx" x="271.0" y="520">4</text>
+  <rect x="300" y="460" width="46" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="323.0" y="482.0">3</text>
+  <text class="idx" x="323.0" y="520">5</text>
+  <rect x="352" y="460" width="46" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="375.0" y="482.0">6</text>
+  <text class="idx" x="375.0" y="520">6</text>
+  <rect x="404" y="460" width="46" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="427.0" y="482.0">7</text>
+  <text class="idx" x="427.0" y="520">7</text>
+  <rect x="500" y="460" width="56" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="528.0" y="482.0">5</text>
+  <text class="idx" x="528.0" y="520">i4</text>
+  <text class="sub" x="560" y="487">◂ back</text>
+  <text class="lab" x="770" y="478">front 1 left the window</text>
+  <text class="lab" x="770" y="498">back: pop -3, -1 (smaller than 5)</text>
+  <text class="res" x="770" y="518">window max = front = 5</text>
+  <rect x="1000.0" y="460" width="24.333333333333332" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="1012.1666666666666" y="482.0">3</text>
+  <rect x="1028.3333333333333" y="460" width="24.333333333333332" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="1040.5" y="482.0">3</text>
+  <rect x="1056.6666666666667" y="460" width="24.333333333333332" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="1068.8333333333335" y="482.0">5</text>
+  <rect x="1085.0" y="460" width="24.333333333333332" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="1097.1666666666667" y="482.0"></text>
+  <rect x="1113.3333333333333" y="460" width="24.333333333333332" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="1125.5" y="482.0"></text>
+  <rect x="1141.6666666666667" y="460" width="24.333333333333332" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="1153.8333333333335" y="482.0"></text>
+  <rect x="40" y="544" width="46" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="63.0" y="566.0">1</text>
+  <text class="idx" x="63.0" y="604">0</text>
+  <rect x="92" y="544" width="46" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="115.0" y="566.0">3</text>
+  <text class="idx" x="115.0" y="604">1</text>
+  <rect x="144" y="544" width="46" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="167.0" y="566.0">-1</text>
+  <text class="idx" x="167.0" y="604">2</text>
+  <rect x="196" y="544" width="46" height="44" rx="6" fill="#6f8c75" stroke="#506b56" stroke-width="1.5"/><text class="cw" x="219.0" y="566.0">-3</text>
+  <text class="idx" x="219.0" y="604">3</text>
+  <rect x="248" y="544" width="46" height="44" rx="6" fill="#6f8c75" stroke="#506b56" stroke-width="1.5"/><text class="cw" x="271.0" y="566.0">5</text>
+  <text class="idx" x="271.0" y="604">4</text>
+  <rect x="300" y="544" width="46" height="44" rx="6" fill="#6f8c75" stroke-width="3" stroke="#44403c"/><text class="cw" x="323.0" y="566.0">3</text>
+  <text class="idx" x="323.0" y="604">5</text>
+  <rect x="352" y="544" width="46" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="375.0" y="566.0">6</text>
+  <text class="idx" x="375.0" y="604">6</text>
+  <rect x="404" y="544" width="46" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="427.0" y="566.0">7</text>
+  <text class="idx" x="427.0" y="604">7</text>
+  <rect x="500" y="544" width="56" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="528.0" y="566.0">5</text>
+  <text class="idx" x="528.0" y="604">i4</text>
+  <rect x="562" y="544" width="56" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="590.0" y="566.0">3</text>
+  <text class="idx" x="590.0" y="604">i5</text>
+  <text class="sub" x="622" y="571">◂ back</text>
+  <text class="res" x="770" y="562">window max = front = 5</text>
+  <rect x="1000.0" y="544" width="24.333333333333332" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="1012.1666666666666" y="566.0">3</text>
+  <rect x="1028.3333333333333" y="544" width="24.333333333333332" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="1040.5" y="566.0">3</text>
+  <rect x="1056.6666666666667" y="544" width="24.333333333333332" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="1068.8333333333335" y="566.0">5</text>
+  <rect x="1085.0" y="544" width="24.333333333333332" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="1097.1666666666667" y="566.0">5</text>
+  <rect x="1113.3333333333333" y="544" width="24.333333333333332" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="1125.5" y="566.0"></text>
+  <rect x="1141.6666666666667" y="544" width="24.333333333333332" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="1153.8333333333335" y="566.0"></text>
+  <rect x="40" y="628" width="46" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="63.0" y="650.0">1</text>
+  <text class="idx" x="63.0" y="688">0</text>
+  <rect x="92" y="628" width="46" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="115.0" y="650.0">3</text>
+  <text class="idx" x="115.0" y="688">1</text>
+  <rect x="144" y="628" width="46" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="167.0" y="650.0">-1</text>
+  <text class="idx" x="167.0" y="688">2</text>
+  <rect x="196" y="628" width="46" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="219.0" y="650.0">-3</text>
+  <text class="idx" x="219.0" y="688">3</text>
+  <rect x="248" y="628" width="46" height="44" rx="6" fill="#6f8c75" stroke="#506b56" stroke-width="1.5"/><text class="cw" x="271.0" y="650.0">5</text>
+  <text class="idx" x="271.0" y="688">4</text>
+  <rect x="300" y="628" width="46" height="44" rx="6" fill="#6f8c75" stroke="#506b56" stroke-width="1.5"/><text class="cw" x="323.0" y="650.0">3</text>
+  <text class="idx" x="323.0" y="688">5</text>
+  <rect x="352" y="628" width="46" height="44" rx="6" fill="#6f8c75" stroke-width="3" stroke="#44403c"/><text class="cw" x="375.0" y="650.0">6</text>
+  <text class="idx" x="375.0" y="688">6</text>
+  <rect x="404" y="628" width="46" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="427.0" y="650.0">7</text>
+  <text class="idx" x="427.0" y="688">7</text>
+  <rect x="500" y="628" width="56" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="528.0" y="650.0">6</text>
+  <text class="idx" x="528.0" y="688">i6</text>
+  <text class="sub" x="560" y="655">◂ back</text>
+  <text class="lab" x="770" y="646">back: pop 3, 5 (smaller than 6)</text>
+  <text class="res" x="770" y="666">window max = front = 6</text>
+  <rect x="1000.0" y="628" width="24.333333333333332" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="1012.1666666666666" y="650.0">3</text>
+  <rect x="1028.3333333333333" y="628" width="24.333333333333332" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="1040.5" y="650.0">3</text>
+  <rect x="1056.6666666666667" y="628" width="24.333333333333332" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="1068.8333333333335" y="650.0">5</text>
+  <rect x="1085.0" y="628" width="24.333333333333332" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="1097.1666666666667" y="650.0">5</text>
+  <rect x="1113.3333333333333" y="628" width="24.333333333333332" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="1125.5" y="650.0">6</text>
+  <rect x="1141.6666666666667" y="628" width="24.333333333333332" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="1153.8333333333335" y="650.0"></text>
+  <rect x="40" y="712" width="46" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="63.0" y="734.0">1</text>
+  <text class="idx" x="63.0" y="772">0</text>
+  <rect x="92" y="712" width="46" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="115.0" y="734.0">3</text>
+  <text class="idx" x="115.0" y="772">1</text>
+  <rect x="144" y="712" width="46" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="167.0" y="734.0">-1</text>
+  <text class="idx" x="167.0" y="772">2</text>
+  <rect x="196" y="712" width="46" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="219.0" y="734.0">-3</text>
+  <text class="idx" x="219.0" y="772">3</text>
+  <rect x="248" y="712" width="46" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="271.0" y="734.0">5</text>
+  <text class="idx" x="271.0" y="772">4</text>
+  <rect x="300" y="712" width="46" height="44" rx="6" fill="#6f8c75" stroke="#506b56" stroke-width="1.5"/><text class="cw" x="323.0" y="734.0">3</text>
+  <text class="idx" x="323.0" y="772">5</text>
+  <rect x="352" y="712" width="46" height="44" rx="6" fill="#6f8c75" stroke="#506b56" stroke-width="1.5"/><text class="cw" x="375.0" y="734.0">6</text>
+  <text class="idx" x="375.0" y="772">6</text>
+  <rect x="404" y="712" width="46" height="44" rx="6" fill="#6f8c75" stroke-width="3" stroke="#44403c"/><text class="cw" x="427.0" y="734.0">7</text>
+  <text class="idx" x="427.0" y="772">7</text>
+  <rect x="500" y="712" width="56" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="528.0" y="734.0">7</text>
+  <text class="idx" x="528.0" y="772">i7</text>
+  <text class="sub" x="560" y="739">◂ back</text>
+  <text class="lab" x="770" y="730">back: pop 6 (smaller than 7)</text>
+  <text class="res" x="770" y="750">window max = front = 7</text>
+  <rect x="1000.0" y="712" width="24.333333333333332" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="1012.1666666666666" y="734.0">3</text>
+  <rect x="1028.3333333333333" y="712" width="24.333333333333332" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="1040.5" y="734.0">3</text>
+  <rect x="1056.6666666666667" y="712" width="24.333333333333332" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="1068.8333333333335" y="734.0">5</text>
+  <rect x="1085.0" y="712" width="24.333333333333332" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="1097.1666666666667" y="734.0">5</text>
+  <rect x="1113.3333333333333" y="712" width="24.333333333333332" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="1125.5" y="734.0">6</text>
+  <rect x="1141.6666666666667" y="712" width="24.333333333333332" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="1153.8333333333335" y="734.0">7</text>
+  <text class="note" x="40" y="820">Front exit: the front's index is outside the last k. Back exit: the stack rule, a smaller earlier value</text>
+  <text class="note" x="40" y="844">can never be the max of a window that also holds the newer value. Output [3, 3, 5, 5, 6, 7].</text>
 </svg>

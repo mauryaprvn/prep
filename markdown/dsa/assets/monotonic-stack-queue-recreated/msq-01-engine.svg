@@ -1,32 +1,48 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="640" height="250" viewBox="0 0 640 250" role="img" aria-labelledby="t d">
-  <title id="t">The engine: a value resolves what it beats</title>
-  <desc id="d">A new value 5 arrives at a stack holding 2, 4, 7 top to bottom. It pops 2 and 4, which are now answered, and 7 stays.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="280" viewBox="0 0 1200 280" role="img" aria-labelledby="title desc">
+  <title id="title">A new value pops the waiting values it beats</title>
+  <desc id="desc">Stack 7, 4, 2. Value 5 arrives, pops 2 and 4 and becomes their answer, then sits on 7.</desc>
   <defs>
-    <marker id="ao" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#d29a3d"/></marker>
     <style>
-      .bg{fill:#fbfaf7}.card{fill:#fff;stroke:#e6e1d5;stroke-width:1.2}
-      .b{fill:#eaeef2;stroke:#9fb1c3;stroke-width:1.4}.ans{fill:#d9ece0;stroke:#479a74;stroke-width:1.8}.cur{fill:#fbe7c6;stroke:#d29a3d;stroke-width:1.8}
-      .t{font-family:Inter,system-ui,sans-serif;fill:#26323d}.title{font-size:16px;font-weight:700}.lab{font-size:12.5px;fill:#6a7480}.val{font-size:17px;font-weight:700}
-      .c{text-anchor:middle;dominant-baseline:middle}
-      .dash{stroke:#d29a3d;stroke-width:1.8;stroke-dasharray:5 5;fill:none;marker-end:url(#ao)}
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600; }
+      .sub { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; }
+      .lab { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .col { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; text-anchor: middle; }
+      .code { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; }
+      .note { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .res { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 700; }
+      .idx { fill: #a8a29e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; text-anchor: middle; }
+      .ck { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; text-anchor: middle; dominant-baseline: central; }
+      .cw { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+      .cd { fill: #a8a29e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; text-anchor: middle; dominant-baseline: central; }
     </style>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 10 5 0 10z" fill="#78716c"/>
+    </marker>
+    <marker id="aht" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 10 5 0 10z" fill="#9a4d30"/>
+    </marker>
   </defs>
-  <rect class="bg" width="640" height="250"/>
-  <rect class="card" x="8" y="8" width="624" height="234" rx="12"/>
-  <text class="t title" x="26" y="38">The engine: a value resolves what it beats</text>
-
-  <text class="t lab" x="64" y="74">pending stack</text>
-  <rect class="ans" x="60" y="88" width="82" height="40" rx="6"/><text class="t val c" x="101" y="109">2</text>
-  <rect class="ans" x="60" y="132" width="82" height="40" rx="6"/><text class="t val c" x="101" y="153">4</text>
-  <rect class="b"   x="60" y="176" width="82" height="40" rx="6"/><text class="t val c" x="101" y="197">7</text>
-  <text class="t lab" x="152" y="197">7 stays, not beaten</text>
-
-  <rect class="cur" x="322" y="132" width="82" height="40" rx="6"/><text class="t val c" x="363" y="153">5</text>
-  <text class="t lab c" x="363" y="118">new value arrives</text>
-
-  <text class="t lab c" x="262" y="80">5 resolves 2 and 4 (both green)</text>
-  <path class="dash" d="M320 148 C 250 156, 210 156, 146 154"/>
-  <path class="dash" d="M322 140 C 240 104, 210 104, 146 112"/>
-
-  <text class="t lab" x="26" y="228">5 pops 2 and 4; they just found their answer. 7 stays. This one pop rule powers every variation below.</text>
+  <text class="h" x="40" y="38">A new value pops the waiting values it beats</text>
+  <text class="sub" x="40" y="62">The stack holds values still waiting for a bigger value to their right.</text>
+  <text class="col" x="150" y="104">stack before</text>
+  <text class="col" x="430" y="104">arrives</text>
+  <text class="col" x="700" y="104">pops: these found their answer</text>
+  <text class="col" x="1010" y="104">stack after</text>
+  <rect x="60" y="130" width="56" height="50" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="88.0" y="155.0">7</text>
+  <rect x="122" y="130" width="56" height="50" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="150.0" y="155.0">4</text>
+  <rect x="184" y="130" width="56" height="50" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="212.0" y="155.0">2</text>
+  <text class="sub" x="246" y="160">◂ top</text>
+  <line x1="300" y1="155" x2="390" y2="155" stroke="#78716c" stroke-width="1.5" marker-end="url(#ah)"/>
+  <rect x="400" y="130" width="60" height="50" rx="6" fill="#ffffff" stroke-width="3" stroke="#44403c"/><text class="ck" style="font-size:20px" x="430.0" y="155.0">5</text>
+  <line x1="470" y1="155" x2="560" y2="155" stroke="#78716c" stroke-width="1.5" marker-end="url(#ah)"/>
+  <rect x="600" y="130" width="56" height="50" rx="6" fill="#6f8c75" stroke="#506b56" stroke-width="1.5"/><text class="cw" x="628.0" y="155.0">2</text>
+  <text class="res" x="628" y="202" text-anchor="middle">answer 5</text>
+  <rect x="720" y="130" width="56" height="50" rx="6" fill="#6f8c75" stroke="#506b56" stroke-width="1.5"/><text class="cw" x="748.0" y="155.0">4</text>
+  <text class="res" x="748" y="202" text-anchor="middle">answer 5</text>
+  <rect x="960" y="130" width="56" height="50" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="988.0" y="155.0">7</text>
+  <rect x="1022" y="130" width="56" height="50" rx="6" fill="#ffffff" stroke-width="3" stroke="#44403c"/><text class="ck" x="1050.0" y="155.0">5</text>
+  <text class="sub" x="1084" y="160">◂ top</text>
+  <text class="note" x="40" y="230">5 is bigger than 2 and 4, which were waiting for a bigger value: pop them and record 5 as their answer.</text>
+  <text class="note" x="40" y="254">5 is smaller than 7, so 7 keeps waiting and 5 goes on top of it. The stack stays decreasing.</text>
 </svg>

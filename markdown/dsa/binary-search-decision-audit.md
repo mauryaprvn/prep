@@ -1,12 +1,6 @@
 # Decision Audit: Find First and Last Position of Element in Sorted Array
 
-Audience: staff interview prep
 Companion to: `binary-search.md` sections 3, 4, 7, 9, 12, 16; `pitfall-patterns.md`
-Goal: take one already-solved binary search problem and make every rejected decision explicit, the same way `interval-scheduling-decision-audit.md` does for greedy interval scheduling , so you remember why each wrong choice fails as well as you remember the working solution.
-
-`binary-search.md` already gives you the templates. This note picks one of them and asks, at every line, "what if a developer had written the other thing here instead?" , then checks the answer by running the buggy version. The problem is **Find First and Last Position of Element in Sorted Array** ([LeetCode 34](https://leetcode.com/problems/find-first-and-last-position-of-element-in-sorted-array/)), because its accepted solution is two calls to the same primitive (`lowerBound`), which makes every fork below isolate cleanly to one line of that primitive.
-
----
 
 ## 0. The Problem And The Accepted Solution
 

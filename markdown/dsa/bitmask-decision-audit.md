@@ -2,26 +2,6 @@
 
 Companion to: `bitmask.md` (sections 3 to 19), `pitfall-patterns.md` (P46, P52, P53)
 
-Every counterexample below was run in Go against a brute-force checker over all small inputs. Each input is the smallest one that breaks the wrong choice, except where the LeetCode sample is shown for comparison. Rows marked "safe" had no failing input. Go `int` is 64 bits.
-
----
-
-## 0. Choice Map
-
-| Question | Operation | Chosen over | Problem |
-|---|---|---|---|
-| Visit only the 1-bits | `n &= n-1` | shift and test | LC 191, 231 |
-| Keep the common high bits | clear low bits of `right` | AND every number | LC 201 |
-| Cancel equal values | XOR | sum, count | LC 136, 268, 260 |
-| Cancel values seen `k` times | column count mod `k` | XOR | LC 137 |
-| Decide the answer bit by bit | top bit first, with the bits already won | low bit first | LC 421 |
-| Treat an integer as a set | `1<<j` per member, `\|` to add | `+` to add | LC 78, 318 |
-| Remember a parity state per prefix | XOR mask, map from mask to first index or count | one parity bit | LC 1371, 1915 |
-
-Every fork below is a place where the other column plausibly fits.
-
----
-
 ## 1. Counting Bits And Powers (LC 191, 231, 342)
 
 **Problem ([LC 191 Number of 1 Bits](https://leetcode.com/problems/number-of-1-bits/)):** count the 1-bits of `n`.
@@ -569,3 +549,19 @@ func wonderfulSubstrings(word string) int64 {
 
 > [!TIP]
 > Before submitting a bit problem, run these inputs: `0`, `1`, `-1`, a power of two, a number one less than a power of two, and a single-element array. These hit most boundary forks above.
+
+---
+
+## Choice map
+
+| Question | Operation | Chosen over | Problem |
+|---|---|---|---|
+| Visit only the 1-bits | `n &= n-1` | shift and test | LC 191, 231 |
+| Keep the common high bits | clear low bits of `right` | AND every number | LC 201 |
+| Cancel equal values | XOR | sum, count | LC 136, 268, 260 |
+| Cancel values seen `k` times | column count mod `k` | XOR | LC 137 |
+| Decide the answer bit by bit | top bit first, with the bits already won | low bit first | LC 421 |
+| Treat an integer as a set | `1<<j` per member, `\|` to add | `+` to add | LC 78, 318 |
+| Remember a parity state per prefix | XOR mask, map from mask to first index or count | one parity bit | LC 1371, 1915 |
+
+Each row is one section above.

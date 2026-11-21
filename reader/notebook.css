@@ -8,18 +8,6 @@ body.study-reader .crumb { font-family: var(--sans); letter-spacing: 0; }
 body.study-reader .rail { padding: 20px 16px 32px; background: color-mix(in srgb, var(--panel-2) 45%, var(--bg)); border-right: 1px solid var(--line); }
 body.study-reader .searchbtn { margin-bottom: 16px; background: transparent; }
 body.study-reader .rail-label { display: none; }
-#study-nav-switch { display: flex; gap: 20px; border-bottom: 1px solid var(--line); margin-bottom: 22px; }
-#study-nav-switch button { border: 0; border-bottom: 2px solid transparent; background: none; color: var(--muted); padding: 8px 0; font: 500 13px var(--sans); cursor: pointer; }
-#study-nav-switch button[aria-pressed="true"] { color: var(--ink); border-bottom-color: var(--topic); }
-body.study-reader:not(.study-library) #topics,
-body.study-reader.study-library #study-contents,
-body:not(.study-reader) :is(#study-contents, #study-nav-switch) { display: none; }
-.study-contents-title { font: 600 14px/1.5 var(--sans); color: var(--ink); margin: 0 6px 16px; }
-#study-contents .rail-sections { margin: 0; padding: 0; border: 0; }
-#study-contents .rail-sec { font-size: 12.5px; line-height: 1.45; padding: 8px 7px; margin-bottom: 2px; border-left: 2px solid transparent; border-radius: 0; }
-#study-contents .rail-sec.on { background: var(--accent-bg); border-left-color: var(--topic); }
-#study-contents .rail-sub { display: none; }
-#study-contents .rail-sec-group.far { opacity: 1; }
 
 /* One column: prose, figures and code all take the same width. */
 body.study-reader .doc[data-topic="system-design"] {
@@ -72,7 +60,6 @@ body.study-reader .doc .study-example .copy { display: none; }
   body.study-reader .doc-head h1 { font-size: 30px; }
 }
 @media print {
-  body.study-reader #study-nav-switch { display: none; }
   body.study-reader .doc[data-topic="system-design"] { --col: 100%; padding: 0; }
 }
 /* Keep heading margins on the same baseline, including folded headings. */

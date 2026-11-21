@@ -1,7 +1,5 @@
 # Part 3: Shortest Paths
 
-[Part 1, section 4](01-traversal.md) showed why BFS distances are right: the queue holds nodes of distance `d` and then `d + 1`, because every edge adds exactly 1. Sections 1 to 3 keep that and change where the search starts and ends. From section 4 on, edges have costs, and each section fixes the loop for the costs the one before it gets wrong.
-
 ## 1. Many starting points
 
 **Problem ([LC 994 Rotting Oranges](https://leetcode.com/problems/rotting-oranges/)):** in a grid, `2` is a rotten orange, `1` a fresh one and `0` an empty cell. Every minute, each fresh orange next to a rotten one rots. Return the minutes until no fresh orange is left, or `-1` if some never rot.
@@ -293,7 +291,7 @@ Output: 2
 
 The answer is the largest shortest-path distance from `k`. With costs other than 0 and 1, a deque no longer keeps nodes in distance order, so use a structure that always hands you the smallest distance: a min-heap.
 
-Why is that enough? When you pop the node `u` with the smallest `dist` of anything in the heap, any other route to `u` must leave through some node still in the heap, which already costs at least as much, and costs can't be negative. So `dist[u]` is final the moment it is popped. This is Dijkstra's algorithm.
+Why is that enough? Say `u` is popped with the smallest `dist` in the heap. Any other route to `u` has to pass through some node that has not been popped yet. That node's `dist` is at least `dist[u]`, because `u` was the smallest, and the rest of the route only adds costs that are not negative. So no other route can be cheaper, and `dist[u]` is final the moment `u` is popped. This is Dijkstra's algorithm.
 
 **What we tweak:** section 4's deque becomes a min-heap of `(node, dist)` pairs. The relax step is the same, and every improvement pushes a new pair. Go's `container/heap` has no way to lower the value of an entry already in the heap, so the old, larger pair for the same node stays behind. When it is popped later its `dist` is bigger than `dist[u]`, and the loop skips it.
 
@@ -491,7 +489,7 @@ Input:  n = 3, edges = [[0,1,4],[0,2,5],[2,1,-3]], src = 0
 Output: dist = [0, 2, 5]        (0 → 2 → 1 costs 5 - 3 = 2)
 ```
 
-Dijkstra would pop node 1 at cost 4 and call it final before it sees the `-3` edge. Without an order you can trust, drop the order: relax every edge, and repeat.
+Dijkstra would pop node 1 at cost 4 and call it final before it sees the `-3` edge. With negative edges there is no safe order to settle nodes in, so Bellman-Ford does not pick one. It relaxes every edge, then does it again.
 
 After one round over all edges, every node whose shortest path has 1 edge has its final distance. After the second round, every node whose shortest path has at most 2 edges does, because its path is a 1-edge path plus one more edge, and that edge was relaxed in round 2. A shortest path never repeats a node, so it has at most `V - 1` edges, and `V - 1` rounds are enough.
 

@@ -81,11 +81,11 @@ Each node is pushed once and popped once. Popping `u` scans `g[u]`, which has `d
 > [!WARNING]
 > Mark `seen[v]` when you push `v`, not when you pop it. If you mark on pop, a node with many already-found neighbors gets pushed once per neighbor before it is ever popped. The answer is still right here, but the stack can grow to `O(E)`.
 
-The only choice this loop leaves open is which node to take from the frontier next. Taking the newest and taking the oldest visit the same nodes, in very different orders, and each order answers different questions. The next two sections take them in turn.
+The loop leaves one choice open: which node to take from the frontier next. Taking the newest gives depth-first search (section 3), and taking the oldest gives breadth-first search (section 4). Both visit the same nodes, but in different orders, and each order answers different questions.
 
 ## 3. Depth-first search
 
-Section 2's loop always takes the newest node off the stack, so it keeps moving away from the start and only comes back when it runs out of new nodes. Written with recursion, that walk is depth-first search (DFS), and recursion shows you something the slice stack hides.
+Section 2's loop always takes the newest node off the stack, so it keeps moving away from the start and only comes back when it runs out of new nodes. That walk is depth-first search (DFS). Written with recursion, it also tells you when a node is finished, which the slice stack cannot.
 
 **What we tweak:** section 2's slice stack becomes Go's call stack. Pushing `v` becomes calling `dfs(v)`, and the call returns only after everything it leads to has been explored. That return gives each node a second moment: `u` is finished.
 
@@ -112,13 +112,11 @@ func dfs(g [][]int, u int, seen []bool) {
 
 On the running example, the walk goes 0, 1, 3, 2. Node 2's neighbors 0 and 3 are both seen, so 2 finishes first. Back at 3 it goes on to 4, which finishes, then 3 finishes, then 1, then 0. The edge `0 – 2` is never walked, because 2 was reached through 3 first.
 
-This shape gives DFS three properties, and every DFS algorithm in the later parts uses one of them.
+Every DFS algorithm in the later parts relies on one of these three facts:
 
-The calls that have not returned yet are exactly the path from the start to the current node. When 2 is being explored, the open calls are 0, 1, 3, 2. So an edge from the current node to a node whose call is still open leads back up this path and closes a cycle. [Part 2](02-ordering-and-cycles.md) detects cycles this way.
-
-When `dfs(u)` returns, every node reachable from `u` is finished. Code placed after the loop can use results from all of them. Recording nodes as they finish gives a dependency order in Part 2, and comparing how far each part of the tree can climb back up gives bridges in [Part 4](04-connectivity-mst.md).
-
-DFS finishes one branch completely before starting the next. If you clear `seen[u]` in the finish slot, a node can be visited again through a different path, and the walk tries every path from the start. That is backtracking, and it costs exponential time.
+1. The calls that have not returned yet form the path from the start to the current node. While 2 is being explored, the open calls are 0, 1, 3, 2. An edge from the current node to a node whose call is still open leads back up this path, so it closes a cycle. [Part 2](02-ordering-and-cycles.md) finds cycles this way.
+2. When `dfs(u)` returns, every node reachable from `u` has finished, so code after the loop can use all of their results. Recording nodes as they finish gives a dependency order in Part 2. Comparing how far up the tree each subtree can reach gives bridges in [Part 4](04-connectivity-mst.md).
+3. DFS finishes one branch before it starts the next. If you clear `seen[u]` when `u` finishes, a node can be visited again along a different path, and the walk tries every path from the start. That is backtracking, and it takes exponential time.
 
 > [!NOTE]
 > Section 2's slice stack pops `u` before visiting any of `u`'s neighbors, so nothing tells you when they are all done. It has no finish moment, and nodes marked on push are not the current path either. The workaround pushes each node twice, once for "arrive" and once underneath for "finish". Recursion does this for you, so use recursion whenever you need the finish moment or the current path.
@@ -177,7 +175,7 @@ This is breadth-first search (BFS). Why is the first `dist[v]` it writes the sma
 
 ![BFS from node 0 reaches the nodes in layers of equal distance](assets/traversal/bfs-layers.svg)
 
-BFS gives you nodes in order of their distance from the start, which the later parts use in three ways:
+BFS hands out nodes in order of their distance from the start. The later parts use that order in three ways:
 
 - Fewest edges, fewest moves, fewest steps: the first time you reach the target is the answer.
 - Nearest of many starting points: put all of them in the queue first ([Part 3, section 1](03-shortest-paths.md)).

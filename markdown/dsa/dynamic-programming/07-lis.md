@@ -1,13 +1,5 @@
 # Longest Increasing Subsequence
 
-Continues the series ([hub](00-start.md) · [subsequences](03-subsequences.md) · [stocks](06-stocks.md)). LIS is the **take/skip subsequence** move from House Robber, but whether you can take an element now depends on **what you took last**. Several named problems are the same idea: the longest chain under some rule about the previous element.
-
-![The LIS family](assets/lis/lis-map.svg)
-
-> Go 1.21+ has builtin `min`/`max`. The variants use `import "sort"`.
-
----
-
 ## Problem 1: Longest Increasing Subsequence — O(n²)
 
 > **Problem.** Given `nums`, return the length of the longest strictly increasing subsequence. ([LeetCode 300](https://leetcode.com/problems/longest-increasing-subsequence/).)

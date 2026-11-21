@@ -1,12 +1,5 @@
 # Hash Maps And Hashing In Go
 
-Audience: Senior and staff interviews
-Language: Go 1.22
-
-Sections 1 to 6 use a map to remember what was seen, counted, or grouped. Sections 7 to 10 store running values (prefix sums, last positions) as keys. Section 11 pairs a map with a slice. Sections 12 and 13 open the map up and build one.
-
----
-
 ## 1. Sets and maps in Go
 
 A hash map stores key-value pairs and finds a key in `O(1)` time on average, whatever its size. A set is a map where only the keys matter. Go has no set type, so a set is `map[T]bool` or `map[T]struct{}`.
@@ -83,9 +76,9 @@ Output: [0,1]
   }
 ```
 
-For each `x`, its partner must be `target - x`. If an earlier number was the partner, the map has it.
-
 ![Two Sum on 2, 7, 11, 15, target 9](assets/hashing/two-sum-trace.svg)
+
+Each number asks before it is stored. Storing first would let `x` find itself: with `target = 6`, a lone `3` would ask for `3` and get its own index back.
 
 ```go
 func twoSum(nums []int, target int) []int {
@@ -154,7 +147,7 @@ Input:  nums = [1,1,1,2,2,3], k = 2
 Output: [1,2]
 ```
 
-**What we tweak:** section 3 counted and stopped. Here the counts are then inverted: `buckets[c]` lists the values seen `c` times. No count can exceed `n`, so the buckets are a slice of length `n + 1`, and reading them from the top gives values in order of frequency without sorting.
+**What we tweak:** section 3 counted and stopped. Here each value then goes into `buckets[c]`, the slot for its count `c`, and the answer is read by walking the slots from the top.
 
 ```diff
   count := map[int]int{}
@@ -168,6 +161,8 @@ Output: [1,2]
 ```
 
 ![Top 2 frequent in 1, 1, 1, 2, 2, 3](assets/hashing/top-k-buckets.svg)
+
+A value cannot appear more often than the array is long, so `n + 1` slots cover every count; slot 0 is there only so that `buckets[c]` needs no `c - 1`. The loop appends a whole slot at a time, which is why it ends with `out[:k]`. LeetCode guarantees the answer is unique, so a tie never straddles the cut.
 
 ```go
 func topKFrequent(nums []int, k int) []int {
@@ -187,7 +182,7 @@ func topKFrequent(nums []int, k int) []int {
 }
 ```
 
-This is `O(n)`. A min-heap of size `k` over the counts is the other standard answer, at `O(n log k)` ([priority queue](priority-queue.md)).
+Each value is placed once and the walk visits at most `n + 1` slots, so this is `O(n)`. A min-heap of size `k` over the counts is the other standard answer, at `O(n log k)` ([priority queue](priority-queue.md)).
 
 ---
 
@@ -225,7 +220,7 @@ func groupAnagrams(strs []string) [][]string {
 Building each key is `O(L)` for a string of length `L`, so the total is `O(nL)`. Sorting each string to make the key (`"eat"` → `"aet"`) also works, at `O(nL log L)`.
 
 > [!IMPORTANT]
-> Go map keys must be comparable. Arrays like `[26]int` and structs of comparable fields can be keys. Slices, maps and functions can't. To key by a slice, convert it to an array or a string first.
+> `map[[]int][]string` does not compile. An array is a value, so `groups[key]` stores a copy of `key` and compares the stored copies with `==`; a slice is a reference to shared memory, so Go gives it no `==`. Maps and functions can't be keys either.
 
 ---
 
@@ -277,13 +272,22 @@ The inner loop looks like it could make this `O(n²)`. It doesn't, because only 
 ```text
 Input:  nums = [1,1,1], k = 2
 Output: 2
+
+Input:  nums = [1,-1,1], k = 1
+Output: 3          ([1], [1] and [1,-1,1])
 ```
 
-Negative values rule out a sliding window, because growing the window can shrink the sum. Use prefix sums instead: with `P[i]` the sum of the first `i` numbers, `sum(nums[i..j]) = P[j+1] - P[i]`. A subarray summing to `k` is a pair of prefix sums whose difference is `k`.
+Negative values rule out a sliding window, because growing the window can shrink the sum.
 
-![Subarray Sum Equals K on 1, 1, 1, k = 2](assets/hashing/prefix-pairs.svg)
+Keep a running total instead (the prefix sum, `prefix` in the code), and write it down at every gap between numbers, starting with `0` before the first number. On `[1, 1, 1]` the totals are `0, 1, 2, 3`. The sum of any stretch is the total at its end minus the total just before it starts: the last two numbers end at total `3` and start after total `1`, so they sum to `3 - 1 = 2`.
 
-**What we tweak:** that pair search is section 2's Two Sum on the prefix sums. For each prefix `p`, look up the partner `p - k` among earlier prefixes. Two changes: the map counts how many times each prefix appeared, because every earlier match is a different subarray, and it starts with `{0: 1}` for the empty prefix `P[0]`.
+Now stand at a gap whose total is `p`. A stretch that ends here sums to `k` exactly when the total just before it started was `p - k`. So the stretches ending here that sum to `k` are the earlier gaps whose total was `p - k`, and only two pieces of state are needed: the running total, and how many times each total has been seen so far.
+
+![Subarray Sum Equals K on 1, -1, 1](assets/hashing/prefix-pairs.svg)
+
+The tally starts with total `0` seen once, for the gap before the first number; without it the stretch `[1]` at the start has no earlier gap to match. Each row then looks up `p - k` before recording `p`, as in Two Sum, so a stretch never ends where it starts. In the last row the total is `0` at two earlier gaps, so one lookup adds 2, which is why the tally counts how many times each total was seen instead of only marking it.
+
+**What we tweak:** that look-back is section 2's Two Sum on the running totals: for each total `p`, look up the partner `p - k` among earlier totals. Two changes: the map counts how many times each total appeared, because every earlier match starts a different subarray, and it starts with `{0: 1}` for the total `0` before the first number.
 
 ```diff
 - index := map[int]int{}
@@ -315,7 +319,7 @@ func subarraySum(nums []int, k int) int {
 ```
 
 > [!WARNING]
-> Without the `{0: 1}` seed, subarrays that start at index 0 are never counted. On `[1, 1, 1]` with `k = 2`, the subarray `[1, 1]` at the start needs `P[0] = 0`.
+> Without the `{0: 1}` seed, subarrays that start at index 0 are never counted. On `[1, 1, 1]` with `k = 2`, the subarray `[1, 1]` at the start needs the total `0` before the first number.
 
 ---
 
@@ -382,7 +386,15 @@ Input:  nums = [4,5,0,-2,-3,1], k = 5
 Output: 7
 ```
 
-**What we tweak:** section 7 looked for two prefixes that differ by exactly `k`. Here they only need to differ by a multiple of `k`, which happens when both leave the same remainder mod `k`. So the key becomes `prefix mod k`, and the partner is the same remainder.
+As in section 7, a subarray's sum is the running total at its end minus the running total before it starts. Here that difference only has to be a multiple of `k`, not exactly `k`.
+
+Split each total into a multiple of `k` plus a remainder: `a = k·m + r` and `b = k·n + s`, with `r` and `s` in `0..k-1`. Then `b - a = k·(n - m) + (s - r)`. The first part is always a multiple of `k`, so the difference is a multiple of `k` exactly when `s - r` is. Both remainders lie in `0..k-1`, so `s - r` lies in `-(k-1)..k-1`, and the only multiple of `k` in that range is `0`. Two totals mark a divisible subarray exactly when they leave the same remainder.
+
+![Subarray Sums Divisible by K on 4, 5, 0, -2, -3, 1](assets/hashing/divisible-remainders.svg)
+
+In the figure, totals `9` and `4` both leave remainder `4`, and the subarray between them, `[-2, -3]`, sums to `-5`. Every pair of totals inside one remainder group is one such subarray, so the answer is the number of pairs per group.
+
+**What we tweak:** section 7's tally counted each total and asked for `p - k`. Here it counts each remainder and asks for the same remainder, so the key becomes `prefix mod k` and the partner is the key itself.
 
 ```diff
 - prefix += x
@@ -420,6 +432,8 @@ Output: 3          ("abc")
 ```
 
 Keep a window `[left, right]` with no repeats. When `s[right]` already appears inside the window, the window must restart just after that earlier copy. A map from character to its last index tells you where that copy is, so `left` jumps there in one step.
+
+![Longest Substring Without Repeating Characters on abcabcbb](assets/hashing/longest-substring.svg)
 
 ```go
 func lengthOfLongestSubstring(s string) int {

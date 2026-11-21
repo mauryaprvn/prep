@@ -1,45 +1,11 @@
 # Binary Search In Go
 
-Audience: Senior and staff interviews
-Language: Go 1.22
-Goal: learn one rule, then solve each LeetCode / InterviewBit problem as a small change to it.
-
-Binary search works on more than sorted arrays. Every problem in this note uses the same four steps:
-
 ```text
 Maintain a search space guaranteed to contain the answer.
 Ask one monotone yes/no question at the midpoint.
 The answer to that question deletes the half that provably cannot hold the answer.
 Repeat until one candidate remains.
 ```
-
-The flow of the note is:
-
-```text
-search space -> monotone predicate -> one template -> variation -> problem family -> code
-```
-
-Read it in this order. Each row changes one thing about the basic search, and the problems come from those changes. You don't need to memorize the names.
-
-| Step | Boundary question | Variation created |
-| --- | --- | --- |
-| 1 | What is the search space: array indices, a value range, or a function's domain? | choosing the space |
-| 2 | Is there a monotone predicate `F F F T T T` over that space? | the core rule |
-| 3 | `lo < hi` converge, `lo <= hi` with an `ans`, or `lo + 1 < hi` exclusive bounds? | the three templates |
-| 4 | Do I want the **first** true or the **last** true? | lower_bound vs upper_bound |
-| 5 | Is the array fully sorted, or only piecewise (rotated)? | rotated search |
-| 6 | Is there no target at all, only a local shape? | peak / mountain |
-| 7 | Is the array unsorted, but the **answer** is monotone? | binary search on the answer |
-| 8 | Is the input unsorted but I can **count** `<= x` fast? | binary search on a value range |
-| 9 | Is the structure 2D? | matrix search / staircase |
-| 10 | Does binary search sit **inside** another algorithm? | BS + DP (LIS), partition (median) |
-
-![Binary search finds the boundary of a monotone predicate](assets/binary-search/predicate-boundary.svg)
-
-> [!NOTE]
-> In an interview, Look for the point where a yes/no question changes from no to yes. Once you can write the problem as `F F F T T T`, the code follows directly.
-
----
 
 ## 1. The Main Theorem: A Monotone Predicate
 
@@ -54,6 +20,8 @@ So if you ask the question at every candidate in order, you get a run of no's fo
 F F F F F T T T T T T      (find the FIRST true  -> lower_bound)
 T T T T T F F F F F F      (find the LAST  true  -> upper-style)
 ```
+
+![Binary search finds the boundary of a monotone predicate](assets/binary-search/predicate-boundary.svg)
 
 Binary search finds the point where the **no's end and the yes's start** **or vice versa** , in `O(log |S|)` checks. For a plain sorted-array search, the predicate is:
 

@@ -1,122 +1,59 @@
 # Merge Intervals And Line Sweep In Go
 
-Audience: senior and staff interviews
-Language: Go 1.22
-Goal: learn interval problems as a sequence of state changes over ordered boundaries.
+## 0. Events and the active count
 
-This note builds up from one idea:
+An interval matters at only two coordinates: its start, where it begins to cover the line, and its end, where it stops. Line sweep turns every interval into those two events, sorts the events by coordinate, and walks them left to right with one counter.
 
 ```text
-boundary events -> one small state change -> problem family created -> code delta -> full Go solution
+Input:  intervals = [[1,3],[2,6],[8,10],[15,18]]     (LC 56 Example 1)
 ```
 
-Source scan used:
+![Events and the active count for [[1,3],[2,6],[8,10],[15,18]]](assets/merge-intervals-line-sweep/00-sweep-count.svg)
 
-- [Mastering the Sweep Line Algorithm: From LeetCode to Real-World](https://medium.com/@hanxuyang0826/mastering-the-sweep-line-algorithm-from-leetcode-to-real-world-a3ae111e61bb) for the event-array intuition and scheduling framing.
-- [LeetCode Discuss: Line Sweep Algorithms](https://leetcode.com/discuss/post/2166045/line-sweep-algorithms-by-c0d3m-8ebq/) for the broader sweep-line problem surface.
-- LeetCode GraphQL scrape on 2026-05-13:
-  - `question(titleSlug: "merge-intervals")` similar questions.
-  - `questionList(filters: { tags: ["line-sweep"] })`.
-  - `questionList(filters: { searchKeywords: "interval" })`.
-  - selected ordered-set/calendar/range problems whose titles or tags make them interval problems.
-
-Important scrape finding:
-
-```text
-LeetCode does not have one canonical "intervals" topic tag.
-Merge Intervals itself is tagged Array + Sorting, while several true interval problems are tagged
-Sweep Line, Ordered Set, Heap, Prefix Sum, Greedy, Binary Search, or Segment Tree.
-```
-
-So the practice list below is curated by invariant, not by one LeetCode tag.
-
----
-
-## 0. Put Every Boundary On One Timeline
-
-An interval only changes the world at two coordinates:
-
-```text
-at start: something becomes active
-at end:   something stops being active
-```
-
-Line sweep turns intervals into boundary events, sorts them, then walks left to right.
-Read the visual in two passes: first create the event row, then sweep that row to decide where covered time starts and ends.
-
-![Split intervals into sorted events](assets/merge-intervals-line-sweep/00-split-sort-events.svg)
-
-![Sweep active count into merged output](assets/merge-intervals-line-sweep/00-sweep-count-output.svg)
-
-Base event shape:
+The counter, `active`, is the number of intervals that cover the current point. It can only change at an event, so everything a coverage problem asks (is this point covered, how many intervals overlap here, where are the gaps) can be read at the events alone.
 
 ```go
 type Event struct {
 	x     int
-	delta int
+	delta int // +1 at a start, -1 at an end
 }
-```
 
-Base skeleton:
-
-```go
 events := make([]Event, 0, len(intervals)*2)
-for _, interval := range intervals {
-	events = append(events, Event{x: interval[0], delta: +1})
-	events = append(events, Event{x: interval[1], delta: -1})
+for _, iv := range intervals {
+	events = append(events, Event{iv[0], +1}, Event{iv[1], -1})
 }
-sort.Slice(events, func(i, j int) bool {
-	return events[i].x < events[j].x
-})
+sort.Slice(events, func(i, j int) bool { return events[i].x < events[j].x })
 
 active := 0
-for _, event := range events {
-	active += event.delta
-	// read answer from active
+for _, e := range events {
+	active += e.delta
+	// read the answer from active here
 }
 ```
 
-The invariant:
+Sections 2 to 7 keep this loop and change only what they read from `active`:
 
-```text
-Between two neighboring event coordinates, active is constant.
-Therefore every answer about coverage or overlap can only change at an event coordinate.
-```
-
-From this one primitive, changing what you read from `active` creates the first problem family:
-
-| State read from sweep | Problems created |
+| Read from `active` | Problem |
 |---|---|
-| `active > 0` | Merge Intervals by sweep: output regions covered by at least one interval |
-| `active == 0` between covered blocks | Employee Free Time: output gaps between busy regions |
-| `max(active)` | Meeting Rooms II / Groups: output peak overlap |
-| `active > capacity` | Car Pooling: reject when running load exceeds capacity |
+| where it leaves 0 and returns to 0 | merged blocks (section 2) |
+| its largest value | rooms or groups needed (section 5) |
+| whether it ever exceeds a limit | Car Pooling (section 6) |
+| where it is 0 between busy blocks | free time (section 7) |
 
-Problem this creates: given intervals on a timeline, determine the merged union, the peak overlap, or the uncovered gaps.
+## 1. Ties at a shared endpoint
 
-## 1. First Decide What Touching Means
-
-Sometimes the whole problem is decided by what happens at one shared endpoint. The first change is to what the intervals mean, not to the data structure.
-
-At the same coordinate, should an end happen before a start, or should a start happen before an end?
-
-![Boundary tie rules](assets/merge-intervals-line-sweep/01-boundary-ties.svg)
-
-Closed merge intervals:
+**Problem ([LC 56 Merge Intervals](https://leetcode.com/problems/merge-intervals/) against [LC 252 Meeting Rooms](https://leetcode.com/problems/meeting-rooms/)):** do `[1,4]` and `[4,5]` overlap?
 
 ```text
-[1,4] and [4,5] overlap at point 4.
-At coordinate 4, process start before end so active never falls to 0.
+Input:  [[1,4],[4,5]]
+Output: LC 56 merges them into [1,5]; in LC 252 they do not conflict
 ```
 
-Half-open meeting intervals:
+![The tie at x = 4 decides whether [1,4] and [4,5] touch](assets/merge-intervals-line-sweep/01-boundary-ties.svg)
 
-```text
-[1,4) and [4,5) do not overlap.
-At coordinate 4, process end before start so the room is reusable.
-```
+Both problems produce the same two events at `x = 4`, an end and a start. The sort in section 0 leaves their order to chance, so the answer depends on the comparator. Closed intervals (LC 56, LC 2406) share the point 4, so the start goes first and the count never touches 0. Half-open meetings (LC 252, LC 253) end at 4 and the next one may start at 4, so the end goes first.
 
-Code delta from the base skeleton:
+**What we tweak:** the comparator breaks ties by `delta`.
 
 ```diff
  sort.Slice(events, func(i, j int) bool {
@@ -124,666 +61,400 @@ Code delta from the base skeleton:
 +    if events[i].x != events[j].x {
 +        return events[i].x < events[j].x
 +    }
-+    return events[i].delta > events[j].delta // closed merge: start before end
++    return events[i].delta > events[j].delta // closed: start (+1) before end (-1)
  })
 ```
 
-For meeting rooms:
+For half-open intervals, flip the last comparison to `events[i].delta < events[j].delta`.
 
-```diff
-- return events[i].delta > events[j].delta
-+ return events[i].delta < events[j].delta // half-open meetings: end before start
-```
+> [!CAUTION]
+> Decide the tie rule from the problem statement before writing the loop. With the wrong rule, LC 56 splits `[1,4],[4,5]` into two blocks and LC 253 asks for a room too many.
 
-Problem set created:
+## 2. Merged blocks from the count
 
-- Merge Intervals ([LeetCode 56](https://leetcode.com/problems/merge-intervals/)): merge `[1,4]` and `[4,5]` into `[1,5]` because closed intervals share endpoint `4`.
-- Meeting Rooms ([LeetCode 252](https://leetcode.com/problems/meeting-rooms/)): decide whether a person can attend all meetings, where `[1,4)` and `[4,5)` do not conflict.
-- Divide Intervals Into Minimum Number of Groups ([LeetCode 2406](https://leetcode.com/problems/divide-intervals-into-minimum-number-of-groups/)): place inclusive intervals into the fewest groups, so `[1,4]` conflicts with `[4,6]`.
-
-Problem this creates: given intervals that touch at one endpoint, decide whether they should be treated as connected or separate.
-
-## 2. Turn Active Count Into Merged Blocks
-
-Sometimes you will be asked not just whether intervals overlap, but what the final covered timeline looks like. The base sweep only tells you how many intervals are active. Merge Intervals needs something more concrete: the actual block of timeline that is currently covered.
-
-So the change is: keep the count, but also remember where the current covered block began.
+**Problem ([LC 56 Merge Intervals](https://leetcode.com/problems/merge-intervals/)):** merge all overlapping intervals.
 
 ```text
-componentStart = coordinate where active changes 0 -> positive
-emit [componentStart, x] when active changes positive -> 0
+Input:  intervals = [[1,3],[2,6],[8,10],[15,18]]
+Output: [[1,6],[8,10],[15,18]]
 ```
 
-![Covered component sweep](assets/merge-intervals-line-sweep/02-covered-component.svg)
+![Merged blocks from the active count on [[1,3],[2,6],[8,10],[15,18]]](assets/merge-intervals-line-sweep/02-covered-component.svg)
 
-Code delta:
+While `active > 0`, some interval covers the line, so the covered stretch is one merged block. It starts at the event where the count leaves 0 and ends at the event where it returns to 0.
+
+**What we tweak:** section 0's loop remembers where the count left 0 and emits a block when it returns. The comparator from section 1 puts starts first, so touching intervals stay in one block.
 
 ```diff
  active := 0
-+componentStart := 0
++blockStart := 0
 +res := [][]int{}
- for _, event := range events {
-+    if active == 0 && event.delta > 0 {
-+        componentStart = event.x
+ for _, e := range events {
++    if active == 0 && e.delta > 0 {
++        blockStart = e.x // 0 -> 1: a block starts
 +    }
-     active += event.delta
+     active += e.delta
 +    if active == 0 {
-+        res = append(res, []int{componentStart, event.x})
++        res = append(res, []int{blockStart, e.x}) // 1 -> 0: the block ends
 +    }
  }
 ```
 
-Problem set created:
+## 3. Merge by keeping the last block
 
-- Merge Intervals by line sweep ([LeetCode 56](https://leetcode.com/problems/merge-intervals/)): return the union of all input intervals.
-- Summary Ranges ([LeetCode 228](https://leetcode.com/problems/summary-ranges/)): continuously report disjoint ranges after numbers arrive from a stream.
-- Covered ranges in a bounded domain: return the portions of a fixed range covered by at least one interval.
+**Problem:** LC 56 again, with less machinery.
 
-Problem this creates: given closed intervals, return the smallest sorted list of intervals that covers every input point.
+![Merge Intervals on [[1,3],[2,6],[8,10],[15,18]]](assets/merge-intervals-line-sweep/03-last-merged-block.svg)
 
-Why line sweep solves it:
+Plain merging never needs the depth of the overlap, only where blocks start and end. Sort the intervals by start instead of splitting them. An interval can then overlap only the last block in `res`, because every earlier block ends before the last one starts. So each interval either extends the last block or starts a new one.
 
-```text
-While active > 0, the number line is covered by at least one interval.
-When active returns to 0, no active interval can extend the current component.
-```
-
-## 3. Shortcut For Merge: Keep The Last Merged Block
-
-Sometimes the prompt is the classic Merge Intervals problem: just return the union, no peak count, no query points, no online updates. In that case, you can simplify the event sweep. Plain Merge Intervals does not need to physically split every interval into events.
-
-Because every interval has a start and an end, sorting by start gives the same connected blocks with less machinery. Instead of tracking `active`, keep the last merged block in the answer and decide whether the next interval extends it.
-
-![Start sorted last-block merge](assets/merge-intervals-line-sweep/03-last-merged-block.svg)
-
-Invariant:
-
-```text
-res is sorted and non-overlapping.
-Only res[len(res)-1], the last merged block, can still grow.
-If next.start > lastBlock.end, that last block is finished forever.
-```
-
-Code delta from event sweep:
+**What we tweak:** section 2's event list goes away. The sort is by start, and the count is replaced by a comparison with the last block's end.
 
 ```diff
--events := split every interval into (start,+1), (end,-1)
+-events := split every interval into (start, +1), (end, -1)
 -sort.Slice(events, byCoordinateThenTie)
--active := 0
--for _, event := range events { open/close component }
-+sort.Slice(intervals, byStart)
-+for _, interval := range intervals {
-+    if interval.start <= last.end {
-+        last.end = max(last.end, interval.end)
+-for _, e := range events { open or close a block on active }
++sort.Slice(intervals, func(i, j int) bool { return intervals[i][0] < intervals[j][0] })
++for _, iv := range intervals {
++    if len(res) > 0 && iv[0] <= res[len(res)-1][1] {
++        res[len(res)-1][1] = max(res[len(res)-1][1], iv[1]) // extend the last block
 +    } else {
-+        append a new merged block
++        res = append(res, iv) // a new block
 +    }
 +}
 ```
 
-Problem set created:
+The `max` matters: an interval inside the last block, like `[2,3]` after `[1,6]`, must not shrink its end.
 
-- Merge Intervals ([LeetCode 56](https://leetcode.com/problems/merge-intervals/)): sort intervals and merge every overlapping/touching block.
-- Insert Interval ([LeetCode 57](https://leetcode.com/problems/insert-interval/)): insert one new interval into an already sorted disjoint list.
-- Count Ways to Group Overlapping Ranges ([LeetCode 2580](https://leetcode.com/problems/count-ways-to-group-overlapping-ranges/)): first merge overlapping ranges, then count independent merged blocks.
-- Count Days Without Meetings ([LeetCode 3169](https://leetcode.com/problems/count-days-without-meetings/)): merge meeting days, then count days outside the merged busy blocks.
-- Minimize Connected Groups by Inserting Interval ([LeetCode 3323](https://leetcode.com/problems/minimize-connected-groups-by-inserting-interval/)): find how one inserted interval can connect existing merged groups.
+Same scan: [LC 2580 Count Ways to Group Overlapping Ranges](https://leetcode.com/problems/count-ways-to-group-overlapping-ranges/) counts the blocks, and [LC 3169 Count Days Without Meetings](https://leetcode.com/problems/count-days-without-meetings/) subtracts their total length from the number of days.
 
-Problem this creates: given unsorted intervals, merge all overlapping intervals and return sorted disjoint intervals.
+## 4. Insert into a sorted, disjoint list
 
-This is still the sweep idea, compressed:
+**Problem ([LC 57 Insert Interval](https://leetcode.com/problems/insert-interval/)):** insert `newInterval` into a sorted list of non-overlapping intervals and merge where needed.
 
 ```text
-start-sorted interval scan = event sweep where you only care about connected components,
-not the exact overlap depth inside the component.
+Input:  intervals = [[1,2],[3,5],[6,7],[8,10],[12,16]], newInterval = [4,8]
+Output: [[1,2],[3,10],[12,16]]
 ```
 
-## 4. Insert One Interval Into An Already Clean List
+![Insert Interval [4,8] into [[1,2],[3,5],[6,7],[8,10],[12,16]]](assets/merge-intervals-line-sweep/04-insert-three-zones.svg)
 
-Sometimes you will be given a stronger input guarantee: the existing list is already sorted and disjoint, and only one new interval arrives.
+The list is already sorted and disjoint, so section 3's sort is wasted work. One pass meets three runs in order: intervals that end before the new one starts, intervals that overlap it, and intervals that start after it ends. Only the middle run changes, and each interval in it widens the new interval.
 
-That input guarantee removes the global sort. Instead of comparing every interval against an output list, let the new interval grow as it absorbs anything it overlaps.
+**What we tweak:** section 3's loop without the sort, split into the three runs.
 
-The new interval splits the scan into three zones:
+```go
+i, n := 0, len(intervals)
+res := [][]int{}
+for i < n && intervals[i][1] < newInterval[0] { // left: ends before the new start
+	res = append(res, intervals[i])
+	i++
+}
+for i < n && intervals[i][0] <= newInterval[1] { // middle: overlaps, absorb it
+	newInterval[0] = min(newInterval[0], intervals[i][0])
+	newInterval[1] = max(newInterval[1], intervals[i][1])
+	i++
+}
+res = append(res, newInterval)
+res = append(res, intervals[i:]...) // right: starts after the new end
+```
+
+The middle test compares with the current end of the new interval, which grows as it absorbs. After `[6,7]` the end is still 8, so `[8,10]` (start 8) is absorbed and the end becomes 10. Then `[12,16]` starts after 10 and the run stops.
+
+## 5. Peak overlap
+
+**Problem ([LC 253 Meeting Rooms II](https://leetcode.com/problems/meeting-rooms-ii/)):** the fewest rooms that hold all meetings.
 
 ```text
-left:    intervals ending before new.start
-middle: intervals overlapping new
-right:   intervals starting after merged new.end
+Input:  intervals = [[0,30],[5,10],[15,20]]
+Output: 2
 ```
 
-![Insert interval three zones](assets/merge-intervals-line-sweep/04-insert-three-zones.svg)
+![Meeting Rooms II on [[0,30],[5,10],[15,20]]](assets/merge-intervals-line-sweep/04-counter-peak.svg)
 
-Code delta from Merge Intervals:
+The number of rooms in use at a time is the active count, so the answer is its largest value. Meetings are half-open, so the tie rule from section 1 applies ends first: a meeting ending at 10 frees its room for one starting at 10.
+
+**What we tweak:** section 2's block bookkeeping becomes a running maximum.
 
 ```diff
--sort.Slice(intervals, byStart)
--for each interval:
--    compare with last output interval
-+i := 0
-+copy all intervals with interval.end < new.start
-+absorb all intervals with interval.start <= new.end
-+append merged new interval
-+copy the remaining right side
-```
-
-Problem set created:
-
-- Insert Interval ([LeetCode 57](https://leetcode.com/problems/insert-interval/)): insert one interval into a clean list and merge only the intervals it touches.
-- One-off calendar insertion: place a new appointment into an already clean schedule.
-- Minimize Connected Groups by Inserting Interval ([LeetCode 3323](https://leetcode.com/problems/minimize-connected-groups-by-inserting-interval/)): use one new interval to connect as many existing groups as possible.
-
-Problem this creates: given a sorted disjoint list and one new interval, insert it so the result remains sorted and disjoint.
-
-Why not line sweep here:
-
-```text
-Appending the new interval and re-sorting works, but throws away the strongest input guarantee.
-The clean-list invariant gives an O(n) three-zone scan.
-```
-
-## 5. Count Peak Overlap For Rooms And Groups
-
-Sometimes the output is not the merged timeline at all. If the prompt asks "how many at once?", do not emit intervals.
-
-Keep the running `active` count and track its maximum. This changes the output from "which blocks are covered?" to "how crowded does the timeline ever get?"
-
-![Counter sweep for peak overlap](assets/merge-intervals-line-sweep/04-counter-peak.svg)
-
-Code delta from covered component:
-
-```diff
--componentStart := 0
--res := [][]int{}
+-blockStart, res := 0, [][]int{}
 +best := 0
- for _, event := range events {
--    if active == 0 && event.delta > 0 { componentStart = event.x }
-     active += event.delta
--    if active == 0 { res = append(res, []int{componentStart, event.x}) }
-+    if active > best { best = active }
+ for _, e := range events {
+     active += e.delta
+-    if active == 0 { res = append(res, []int{blockStart, e.x}) }
++    best = max(best, active)
  }
--return res
-+return best
 ```
 
-Problem set created:
+[LC 2406 Divide Intervals Into Minimum Number of Groups](https://leetcode.com/problems/divide-intervals-into-minimum-number-of-groups/) is the same count on closed intervals: `[1,4]` and `[4,6]` conflict. Put the end event at `right + 1` and the plain ends-first order works. [LC 1854 Maximum Population Year](https://leetcode.com/problems/maximum-population-year/) asks where the peak happens instead of its height.
 
-- Meeting Rooms II ([LeetCode 253](https://leetcode.com/problems/meeting-rooms-ii/)): return how many rooms are needed at the busiest moment.
-- Divide Intervals Into Minimum Number of Groups ([LeetCode 2406](https://leetcode.com/problems/divide-intervals-into-minimum-number-of-groups/)): return the maximum number of inclusive intervals that overlap.
-- My Calendar III ([LeetCode 732](https://leetcode.com/problems/my-calendar-iii/)): after each booking, return the maximum booking depth seen so far.
-- Maximum Population Year ([LeetCode 1854](https://leetcode.com/problems/maximum-population-year/)): find the year with the largest active population.
-- Maximum Team Size with Overlapping Intervals ([LeetCode 3893](https://leetcode.com/problems/maximum-team-size-with-overlapping-intervals/)): find the largest set of intervals sharing a common time.
+## 6. Small coordinates: a difference array
 
-Problem this creates: given intervals, return the maximum number of intervals active at the same time.
-
-Boundary detail:
+**Problem ([LC 1094 Car Pooling](https://leetcode.com/problems/car-pooling/)):** `trips[i] = [people, from, to]`. Can a car with `capacity` seats do every trip?
 
 ```text
-Meeting Rooms II uses half-open intervals: [start,end).
-Divide Intervals Into Groups uses inclusive intervals: [left,right], so an interval ending at 4
-conflicts with one starting at 4. Model the end event at right+1.
+Input:  trips = [[2,1,5],[3,3,7]], capacity = 4
+Output: false
 ```
 
-## 6. Dense Timelines: Use A Difference Array
+![Car Pooling on trips [[2,1,5],[3,3,7]], capacity 4](assets/merge-intervals-line-sweep/05-difference-array.svg)
 
-Sometimes the coordinates are small integers, like stops `0..1000` or flights `1..n`. If coordinates are small and bounded, they can be array indexes, and array indexes are already in sorted order.
+Stops are integers up to 1000, so a stop can be an array index, and indexes are already in order. Each trip writes its change straight into the array, and the running sum over the array is the load between stops: the same `active` as section 0, with no event objects and no sort.
 
-So instead of creating event objects `{x, delta int}` and sorting them, write the event changes directly into an array. This is the same sweep; the array indexes provide the order.
-
-```text
-diff[start] += weight
-diff[end]   -= weight
-prefix sum diff left to right
-```
-
-![Difference array sweep](assets/merge-intervals-line-sweep/05-difference-array.svg)
-
-Code delta from event sweep:
+**What we tweak:** the event list and sort become writes into `diff`, and the event loop becomes a loop over indexes.
 
 ```diff
--events := append(events, Event{x:start, delta:+w}, Event{x:end, delta:-w})
+-events = append(events, Event{from, +people}, Event{to, -people})
 -sort.Slice(events, byX)
--for _, event := range events { active += event.delta }
-+diff[start] += w
-+diff[end] -= w
-+for x := range diff { active += diff[x] }
+-for _, e := range events { active += e.delta }
++diff[from] += people
++diff[to] -= people
++for x := range diff { active += diff[x]; if active > capacity { return false } }
 ```
 
-Problem set created:
+[LC 1109 Corporate Flight Bookings](https://leetcode.com/problems/corporate-flight-bookings/) and [LC 370 Range Addition](https://leetcode.com/problems/range-addition/) use the same array with inclusive ranges, so the minus goes at `last + 1`.
 
-- Car Pooling ([LeetCode 1094](https://leetcode.com/problems/car-pooling/)): add passengers at pickup stops, remove them at drop-off stops, and check capacity.
-- Corporate Flight Bookings ([LeetCode 1109](https://leetcode.com/problems/corporate-flight-bookings/)): add seats to every flight in an inclusive booking range.
-- Range Addition ([LeetCode 370](https://leetcode.com/problems/range-addition/)): apply many range increments and return the final array.
-- Points That Intersect With Cars ([LeetCode 2848](https://leetcode.com/problems/points-that-intersect-with-cars/)): count integer points covered by at least one car interval.
-- Check if All Integers in a Range Are Covered ([LeetCode 1893](https://leetcode.com/problems/check-if-all-the-integers-in-a-range-are-covered/)): verify every integer in a target range has positive coverage.
+> [!CAUTION]
+> The array costs memory for every coordinate, used or not. When coordinates go up to `10⁹` with only `n` intervals, sort the `2n` events as in section 0 instead.
 
-Problem this creates: given range updates on a small integer axis, compute the active load or final value at each point.
+## 7. Free time between busy blocks
 
-When not to use it:
+**Problem ([LC 759 Employee Free Time](https://leetcode.com/problems/employee-free-time/)):** each employee has a sorted list of busy intervals. Return the finite intervals when everyone is free.
 
 ```text
-If coordinates can be 1e9 and only n boundaries exist, use an event map or sorted event array.
+Input:  schedule = [[[1,2],[5,6]],[[1,3]],[[4,10]]]
+Output: [[3,4]]
 ```
 
-## 7. Free Time Is The Gap Between Busy Blocks
+![Employee Free Time on [[[1,2],[5,6]],[[1,3]],[[4,10]]]](assets/merge-intervals-line-sweep/06-gap-complement.svg)
 
-Sometimes the prompt asks for where intervals are **not** active. Gaps are the complement of merged busy time.
+Who is busy does not matter, only that someone is. So flatten all the lists and run section 3's merge. A gap appears exactly where section 3 would start a new block: the next start is past the current busy end, and the space between them is free.
 
-First merge all busy intervals into busy blocks. Then change only the output: emit the space between one busy block's end and the next busy block's start.
-
-![Gaps as complement of busy time](assets/merge-intervals-line-sweep/06-gap-complement.svg)
-
-Code delta from last-block merge:
+**What we tweak:** section 3's "start a new block" branch emits the gap instead.
 
 ```diff
--if start < curEnd {
--    append a new merged busy component
+-if iv[0] <= busyEnd {
+-    busyEnd = max(busyEnd, iv[1])
+-} else {
+-    res = append(res, iv)
 -}
-+if start > curEnd {
-+    free = append(free, []int{curEnd, start})
-+    curEnd = end
++if iv[0] > busyEnd {
++    free = append(free, []int{busyEnd, iv[0]}) // nobody is busy in between
 +}
++busyEnd = max(busyEnd, iv[1])
 ```
 
-That `start > curEnd` condition is deliberate. Here we are detecting a **gap**, not detecting overlap:
+Time before the first busy interval and after the last one is not reported, because it has no finite end.
+
+## 8. Two sorted lists: two pointers
+
+**Problem ([LC 986 Interval List Intersections](https://leetcode.com/problems/interval-list-intersections/)):** two lists, each sorted and disjoint. Return their intersection.
 
 ```text
-if start <= curEnd: busy blocks overlap or touch, so extend curEnd if needed
-if start > curEnd:  there is free time from curEnd to start
+Input:  firstList  = [[0,2],[5,10],[13,23],[24,25]]
+        secondList = [[1,5],[8,12],[15,24],[25,26]]
+Output: [[1,2],[5,5],[8,10],[15,23],[24,24],[25,25]]
 ```
 
-If you were writing the merge condition, you would ask `start <= curEnd`.
-But this section is changing the output from "append merged busy blocks" to "append the empty space between busy blocks," so the branch fires on the opposite condition: `start > curEnd`.
+![Interval List Intersections](assets/merge-intervals-line-sweep/07-two-cursors.svg)
 
-Problem set created:
+Each list is already in order, so keep one pointer in each. The two current intervals overlap on `[max of starts, min of ends]` when that range is not empty. Then the interval that ends first is finished: everything after it in the other list starts later still, so it cannot overlap anything more.
 
-- Employee Free Time ([LeetCode 759](https://leetcode.com/problems/employee-free-time/)): merge everyone's busy time, then return the finite gaps between busy blocks.
-- Count Days Without Meetings ([LeetCode 3169](https://leetcode.com/problems/count-days-without-meetings/)): merge meeting days, then count days not covered by any meeting.
-- Available working windows: inside a fixed workday boundary, return the gaps between occupied intervals.
+**What we tweak:** section 3's single scan becomes a merge of two scans.
 
-Problem this creates: given busy intervals, return finite intervals where nobody is busy.
+```go
+for i < len(A) && j < len(B) {
+	lo := max(A[i][0], B[j][0])
+	hi := min(A[i][1], B[j][1])
+	if lo <= hi {
+		res = append(res, []int{lo, hi})
+	}
+	if A[i][1] < B[j][1] { // the one that ends first is done
+		i++
+	} else {
+		j++
+	}
+}
+```
 
-Interview detail:
+A sweep over tagged events from both lists also works, but it ignores the sorted input and brings back the tie rules from section 1. [LC 1229 Meeting Scheduler](https://leetcode.com/problems/meeting-scheduler/) is the same walk, returning the first overlap that lasts at least `duration`.
+
+## 9. Point queries: the best active interval
+
+**Problem ([LC 1851 Minimum Interval to Include Each Query](https://leetcode.com/problems/minimum-interval-to-include-each-query/)):** for each query `q`, return the size of the smallest interval containing it, or `-1`.
 
 ```text
-Do not return free time before the first busy interval or after the last busy interval
-unless the prompt gives a global domain boundary.
+Input:  intervals = [[1,4],[2,4],[3,6],[4,4]], queries = [2,3,4,5]
+Output: [3,3,1,4]
 ```
 
-## 8. Two Clean Lists: Walk Both With Two Pointers
+![Minimum Interval to Include Each Query](assets/merge-intervals-line-sweep/08-heap-query-sweep.svg)
 
-Sometimes there are two already-clean interval lists, such as two calendars or two lists of available slots. Two clean interval lists do not need a global event array.
+A count is no longer enough, because the answer names one interval among the active ones. So the sweep keeps the active intervals themselves, in a min-heap by size. Sort the intervals by start and the queries by value, and sweep the queries. Before answering `q`, push every interval that has started (`start <= q`), then pop from the top while the top has already ended (`end < q`). The top is the answer.
 
-Use two pointers. At each step, the current interval from list A and the current interval from list B are the only pair that can produce the next intersection.
-
-![Two sorted interval streams](assets/merge-intervals-line-sweep/07-two-cursors.svg)
-
-Current pair:
-
-```text
-a = firstList[i]
-b = secondList[j]
-overlap = [max(a.start,b.start), min(a.end,b.end)]
-```
-
-Move the interval that ends first.
-
-Code delta from one last-block scan:
+**What we tweak:** section 5's counter becomes a heap, and the sweep points are the queries.
 
 ```diff
--for _, interval := range intervals {
--    compare interval with the last merged block
--}
-+for i < len(A) && j < len(B) {
-+    lo := max(A[i].start, B[j].start)
-+    hi := min(A[i].end, B[j].end)
-+    if lo <= hi { emit [lo,hi] }
-+    advance the interval with smaller end
-+}
-```
-
-Problem set created:
-
-- Interval List Intersections ([LeetCode 986](https://leetcode.com/problems/interval-list-intersections/)): return every overlap between two sorted disjoint interval lists.
-- Meeting Scheduler ([LeetCode 1229](https://leetcode.com/problems/meeting-scheduler/)): return the earliest overlap long enough for a requested duration.
-- Multiple sorted availability streams: generalize the same idea to find common available time.
-
-Problem this creates: given two sorted disjoint interval lists, return every interval where both lists are active.
-
-Call it correctly:
-
-```text
-Yes, this can be solved with sweep line:
-split both lists into tagged events, track whether list A is active and list B is active,
-and emit regions where both are active.
-
-But because both lists are already sorted and disjoint, two pointers use that guarantee directly.
-It is simpler, avoids event tie bugs, and runs in O(n+m).
-```
-
-## 9. Point Queries: Keep The Best Active Interval In A Heap
-
-Some prompts ask:
-
-```text
-At query q, which active interval is best?
-```
-
-Now the sweep line carries a heap of active intervals. The count alone is not enough because the query asks for the smallest, tallest, cheapest, or otherwise best interval among the active ones.
-
-![Offline query sweep with heap](assets/merge-intervals-line-sweep/08-heap-query-sweep.svg)
-
-Invariant:
-
-```text
-Before answering query q:
-1. every interval with start <= q has been pushed
-2. every interval with end < q has been popped
-3. heap root is the best active interval by the prompt metric
-```
-
-Code delta from peak counter:
-
-```diff
--active += delta
+-active += e.delta
 -best = max(best, active)
-+push intervals whose start <= query
-+pop intervals whose end < query
-+answer from heap root
++for k < len(intervals) && intervals[k][0] <= q { push intervals[k]; k++ }
++for heap not empty && top.end < q { pop }
++answer[q] = top.size, or -1 if the heap is empty
 ```
 
-Problem set created:
+An interval that ends below `q` also ends below every later query, so popping it is final. An interval that has ended but sits below the top can stay: it is removed when it reaches the top. Each interval is pushed and popped at most once, so the sweep costs `O((n + q) log n)` after sorting.
 
-- Minimum Interval to Include Each Query ([LeetCode 1851](https://leetcode.com/problems/minimum-interval-to-include-each-query/)): for each query point, return the smallest interval covering it.
-- Smallest Range Covering Elements from K Lists ([LeetCode 632](https://leetcode.com/problems/smallest-range-covering-elements-from-k-lists/)): keep one active candidate from each list and minimize the covered range.
-- Skyline Problem ([LeetCode 218](https://leetcode.com/problems/the-skyline-problem/)): sweep building edges while a heap tells you the tallest active building.
+[LC 218 The Skyline Problem](https://leetcode.com/problems/the-skyline-problem/) keeps a max-heap of active heights the same way (section 14).
 
-Problem this creates: for each query point, return the size of the smallest interval containing that point.
+## 10. Point queries: counts by binary search
 
-Why this is still line sweep:
+**Problem ([LC 2251 Number of Flowers in Full Bloom](https://leetcode.com/problems/number-of-flowers-in-full-bloom/)):** `flowers[i] = [start, end]`, inclusive. For each person's arrival time, how many flowers are blooming?
 
 ```text
-The sweep coordinate is the query value.
-The heap is the active set, not just an active count.
+Input:  flowers = [[1,6],[3,7],[9,12],[4,13]], people = [2,3,7,11]
+Output: [1,2,2,2]
 ```
 
-## 10. Point Queries: Count Starts And Ends
+![Number of Flowers in Full Bloom](assets/merge-intervals-line-sweep/09-query-binary-search.svg)
 
-Sometimes each query only asks for a count, not the best interval itself. Line sweep works here: sort the queries with the interval events, walk left to right, and record the active count at each query.
+Here each query needs only a count. A flower blooms at `t` when it has started and has not ended before `t`, so the count is the starts at or before `t` minus the ends before `t`. Neither count needs the intervals paired up, so sort the starts and the ends as two separate arrays and answer each query with two binary searches.
 
-There is also a shorter offline version. Sort starts and ends separately, then answer each query by binary search. This is still the same event idea: an interval is active at `q` if it has started but has not already ended.
+**What we tweak:** section 9's heap is dropped, because no interval has to be named.
 
-![Endpoint counts by binary search](assets/merge-intervals-line-sweep/09-query-binary-search.svg)
+```go
+sort.Ints(starts)
+sort.Ints(ends)
+for i, t := range people {
+	started := sort.SearchInts(starts, t+1) // starts <= t
+	ended := sort.SearchInts(ends, t)       // ends < t
+	res[i] = started - ended
+}
+```
 
-For inclusive intervals `[start,end]`:
+`sort.SearchInts(a, x)` returns the first index with `a[i] >= x`, so searching for `t + 1` counts the values `<= t`. The queries keep their original order, so no sorting of `people` is needed.
+
+## 11. Choosing intervals: sort by end
+
+**Problem ([LC 435 Non-overlapping Intervals](https://leetcode.com/problems/non-overlapping-intervals/)):** remove the fewest intervals so the rest do not overlap.
 
 ```text
-active at q = count(starts <= q) - count(ends < q)
+Input:  intervals = [[1,2],[2,3],[3,4],[1,3]]
+Output: 1
 ```
 
-Code delta from heap query sweep:
+![Non-overlapping Intervals on [[1,2],[2,3],[3,4],[1,3]]](assets/merge-intervals-line-sweep/10-end-sorted-selection.svg)
 
-```diff
--sort queries and sweep them with a heap
--answer from active heap root
-+if you only need counts, drop the heap
-+sort starts[]
-+sort ends[]
-+for each query q:
-+    answer = upper_bound(starts, q) - lower_bound(ends, q)
-```
+The active count tells you that `[1,3]` overlaps something, but not which interval to give up. That is a choice, and it is decided by an exchange argument. Among intervals that fit after the last one kept, keep the one that ends first. Any solution that keeps a different one can swap in the earlier-ending interval without losing anything, because it leaves at least as much room afterwards.
 
-Problem set created:
-
-- Number of Flowers in Full Bloom ([LeetCode 2251](https://leetcode.com/problems/number-of-flowers-in-full-bloom/)): for each person time, count flowers whose inclusive bloom interval contains it.
-- Active interval counts at query times: return how many intervals cover each query point.
-- Find Right Interval ([LeetCode 436](https://leetcode.com/problems/find-right-interval/)): for each interval, binary-search the smallest start that is at least its end.
-
-Problem this creates: for each query time, return how many closed intervals contain it.
-
-Call it correctly:
-
-```text
-This is line-sweep logic in a binary-search form.
-Instead of walking all queries in sorted order, each query asks:
-"how many starts have I passed, and how many ends have I passed?"
-```
-
-## 11. Choosing Intervals: Switch To End-Sorted Greedy
-
-Sometimes the prompt asks which intervals to keep, not what the timeline looks like.
-
-That is where line sweep stops being the main solution. You can use a sweep to detect overlap, but it will not choose the best interval to keep.
-
-![End sorted interval selection](assets/merge-intervals-line-sweep/10-end-sorted-selection.svg)
-
-Greedy invariant:
-
-```text
-Sort by end.
-Among all ways to keep the same number of intervals so far,
-the greedy set has the smallest possible lastEnd.
-```
-
-Code delta from start-sorted merge:
+**What we tweak:** section 3's sort by start becomes a sort by end, and "extend the block" becomes "skip it".
 
 ```diff
 -sort by start
--if start <= lastBlock.end { lastBlock.end = max(lastBlock.end, end) }
+-if iv[0] <= last.end { last.end = max(last.end, iv[1]) } else { append }
 +sort by end
-+if start >= lastEnd { keep interval; lastEnd = end }
-+else { remove or skip interval }
++if iv[0] >= lastEnd { lastEnd = iv[1]; kept++ } else { removed++ }
 ```
 
-Problem set created:
+[LC 452 Minimum Number of Arrows to Burst Balloons](https://leetcode.com/problems/minimum-number-of-arrows-to-burst-balloons/) is the same scan: one arrow at each kept interval's end bursts every balloon that starts at or before it, so balloons that touch share an arrow and the test is `iv[0] > lastEnd`.
 
-- Non-overlapping Intervals ([LeetCode 435](https://leetcode.com/problems/non-overlapping-intervals/)): remove the fewest intervals so the remaining intervals do not overlap.
-- Minimum Number of Arrows to Burst Balloons ([LeetCode 452](https://leetcode.com/problems/minimum-number-of-arrows-to-burst-balloons/)): choose the fewest points that hit all interval balloons.
-- Set Intersection Size At Least Two ([LeetCode 757](https://leetcode.com/problems/set-intersection-size-at-least-two/)): choose points so every interval contains at least two chosen points.
-- Maximum Number of Events That Can Be Attended ([LeetCode 1353](https://leetcode.com/problems/maximum-number-of-events-that-can-be-attended/)): each day, attend the available event ending soonest.
+## 12. Bookings that arrive one at a time
 
-Problem this creates: given intervals, remove the minimum number so the rest are non-overlapping.
-
-Why not line sweep:
+**Problem ([LC 729 My Calendar I](https://leetcode.com/problems/my-calendar-i/)):** `Book(start, end)` adds `[start, end)` and returns `true` if it overlaps no earlier booking; otherwise it returns `false` and adds nothing.
 
 ```text
-An active counter can tell there is overlap.
-It cannot tell which interval should survive.
-Selection needs an exchange argument or DP.
+Book(10, 20)  → true
+Book(15, 25)  → false
+Book(20, 30)  → true
 ```
 
-## 12. Online Bookings: Check Neighbor Intervals
+![My Calendar I: book(10,20), book(15,25), book(20,30)](assets/merge-intervals-line-sweep/11-online-neighbors.svg)
 
-Sometimes intervals are not all available upfront. Offline intervals can be sorted once.
+Each call must answer before the next arrives, so there is no single sort. Keep the accepted bookings sorted and disjoint instead. A new booking can then overlap only its neighbours: the booking that starts just before it, if that one ends after the new start, and the booking that starts just after it, if that one starts before the new end. Anything further away is blocked by those two.
 
-Online intervals arrive one call at a time. If the saved bookings are already sorted and non-overlapping, a new booking can only conflict with the interval immediately before it or immediately after it.
-
-![Online booking neighbor checks](assets/merge-intervals-line-sweep/11-online-neighbors.svg)
-
-Invariant for no-overlap calendars:
-
-```text
-bookings are sorted and disjoint.
-A new interval can only conflict with its predecessor or successor by start.
-```
-
-Code delta from Insert Interval:
+**What we tweak:** section 4's three-run scan becomes a binary search for the insert position plus two checks.
 
 ```diff
--scan left zone, overlap zone, right zone
+-scan the left run, the overlapping run, the right run
 +idx := first booking with start >= new.start
-+check predecessor end > new.start
-+check successor start < new.end
-+insert at idx if both checks pass
++if idx > 0 && bookings[idx-1].end > new.start { return false }
++if idx < len(bookings) && bookings[idx].start < new.end { return false }
++insert at idx
 ```
 
-Problem set created:
+Go has no ordered map, so a sorted slice with `sort.Search` is the clear interview version. Each insert shifts the slice, `O(n)`. A balanced tree or a skip list brings it to `O(log n)`. [LC 731](https://leetcode.com/problems/my-calendar-ii/) and [LC 732 My Calendar III](https://leetcode.com/problems/my-calendar-iii/) allow overlap, so they keep a map of `+1`/`-1` events and re-run section 5's count after each booking.
 
-- My Calendar I: accept a booking only if it does not overlap existing bookings.
-- My Calendar II and III: allow limited overlap or return maximum overlap after each booking.
-- Range Module: add, remove, and query covered ranges online.
-- Count Integers in Intervals: maintain disjoint intervals and return total covered integers.
-- Data Stream as Disjoint Intervals: insert numbers one at a time and return merged ranges.
-- Amount of New Area Painted Each Day: add painted ranges and report newly covered length each day.
+## 13. Weighted intervals: DP
 
-Problem this creates: implement `Book(start,end)` and accept it only if it does not violate previously accepted intervals.
-
-Go note:
+**Problem ([LC 1235 Maximum Profit in Job Scheduling](https://leetcode.com/problems/maximum-profit-in-job-scheduling/)):** choose non-overlapping jobs with the largest total profit.
 
 ```text
-Go has no standard TreeMap.
-For interview clarity, use a sorted slice first; discuss replacing it with a balanced tree,
-treap, skip list, or segment tree when constraints require O(log n) mutation.
+Input:  startTime = [1,2,3,3], endTime = [3,4,5,6], profit = [50,10,40,70]
+Output: 120          (jobs [1,3] and [3,6])
 ```
 
-## 13. Weighted Intervals: Use DP Instead Of Greedy
+![Maximum Profit in Job Scheduling](assets/merge-intervals-line-sweep/12-weighted-dp.svg)
 
-Sometimes each interval has a value or profit. Weights break earliest-finish greedy.
+Section 11's greedy keeps `[1,3]`, then `[3,5]` because it ends before `[3,6]`, and scores 90. With profits, ending first is not always best, so each job needs a real decision: take it, or skip it. Sort jobs by end, and let `dp[i]` be the best profit from the first `i` jobs. Taking job `i` adds its profit to the best total over the jobs that end by its start, and those jobs are a prefix of the sorted order, found by binary search.
 
-Sorting differently doesn't help. The state has to remember the best profit so far, because a short early interval may be much worse than a longer profitable interval.
-
-![Weighted interval scheduling DP](assets/merge-intervals-line-sweep/12-weighted-dp.svg)
-
-DP invariant:
-
-```text
-Sort jobs by end.
-dp[i] = best profit using the first i jobs.
-For job i, binary search how many earlier jobs end <= job.start.
-```
-
-Code delta from end-sorted greedy:
+**What we tweak:** section 11's single `lastEnd` becomes a `dp` array, because the best set so far depends on where you stop.
 
 ```diff
--if job.start >= lastEnd { keep job }
-+compatibleCount := first index with end > job.start
-+take := dp[compatibleCount] + job.profit
-+skip := dp[i]
-+dp[i+1] = max(take, skip)
+-if job.start >= lastEnd { keep job; lastEnd = job.end }
++c := number of jobs (in end order, before i) with end <= job.start   // binary search
++dp[i+1] = max(dp[i], dp[c] + job.profit)                              // skip, or take
 ```
 
-Problem set created:
+The whole run is the four rows of the figure: `dp` grows 50, 50, 90, 120.
 
-- Maximum Profit in Job Scheduling: choose compatible jobs with maximum total profit.
-- Maximum Score of Non-overlapping Intervals: choose a bounded number of non-overlapping intervals for maximum score.
-- Weighted activity selection variants: any version where intervals have different values and compatibility matters.
+## 14. Rectangles: sweep x, measure y
 
-Problem this creates: given jobs with start, end, and profit, choose non-overlapping jobs with maximum total profit.
-
-Why not line sweep:
+**Problem ([LC 850 Rectangle Area II](https://leetcode.com/problems/rectangle-area-ii/)):** the total area covered by a list of rectangles, counting overlaps once.
 
 ```text
-The sweep sees overlap count.
-The objective needs the best compatible profit subset.
+Input:  rectangles = [[0,0,2,2],[1,0,2,3],[1,0,3,1]]
+Output: 6
 ```
 
-## 14. Second Dimension: Sweep X, Measure Y
+![Rectangle Area II on [[0,0,2,2],[1,0,2,3],[1,0,3,1]]](assets/merge-intervals-line-sweep/14-sweep-measure-y.svg)
 
-Sometimes the input is rectangles, not intervals. A rectangle changes the world along **two vertical edges**: its left edge turns a y-interval on, its right edge turns it off. That is the same open/close event as before, except each event now carries a whole y-interval instead of a `+1/-1` scalar.
+A rectangle's left edge starts covering a y-range and its right edge stops. Those are section 0's events, sorted by x, but each one carries a y-interval instead of `+1`. Between two neighbouring x edges the set of active rectangles is fixed, so the covered height of that vertical slab is fixed too, and the slab adds `covered height × width`. The covered height is section 2's merge, run on the active y-intervals.
 
-![Rectangle becomes two vertical edge events](assets/merge-intervals-line-sweep/14-rect-to-x-events.svg)
-
-So the outer loop does not change: sort the vertical edges by x and walk left to right. What changes is the state you keep at each event. Between two neighboring x-events the active set of y-intervals is constant, so within that vertical slab the covered height is constant too.
-
-The invariant:
-
-```text
-Between two neighboring x coordinates, the active set of y-intervals does not change.
-So the slab is a fixed shape, and it contributes (covered y) x (delta x) to the answer.
-```
-
-![Sweep x and measure covered y per slab](assets/merge-intervals-line-sweep/14-sweep-measure-y.svg)
-
-The y-measure is a **1D problem run inside the slab**. Covered y-length is the §2 union merge; the tallest active edge is the §5 peak. The second dimension adds no new idea; it runs the 1D sweep you already have inside each slab.
-
-Code delta from the §5 peak counter:
+**What we tweak:** section 0's counter becomes the set of active y-intervals, and the area is added before applying each event.
 
 ```diff
--active := 0                       // a scalar count
--for _, event := range events {
--    active += event.delta
--    if active > best { best = active }
--}
-+active := [][2]int{}              // the set of active y-intervals
-+for _, e := range xEvents {       // events sorted by x
-+    if e.x > prevX {
-+        area += coveredY(active) * (e.x - prevX)   // 1D measure on the y-axis
-+        prevX = e.x
-+    }
-+    if e.open { add e.yInterval } else { remove e.yInterval }
+-active := 0
+-for _, e := range events { active += e.delta }
++active := [][2]int{}                      // y-intervals of the open rectangles
++for _, e := range xEvents {               // sorted by x
++    area += coveredY(active) * (e.x - prevX)
++    prevX = e.x
++    if e.open { add e.y } else { remove e.y }
 +}
 ```
 
-Just like §0, changing what you read off the active y-set gives a different problem:
+Reading something else from the active y-intervals gives the other two classic problems. [LC 218 The Skyline Problem](https://leetcode.com/problems/the-skyline-problem/) reads the tallest active height from a max-heap and outputs a point each time it changes. [LC 391 Perfect Rectangle](https://leetcode.com/problems/perfect-rectangle/) checks that every slab's y-intervals tile the full height exactly once.
 
-![Three problems from one x-sweep](assets/merge-intervals-line-sweep/14-three-y-readings.svg)
+> [!WARNING]
+> When several edges share an x, apply all of them before reading the measure, or order them in the comparator. Skyline reads the height after each edge, so at a shared x it needs opens before closes and taller opens first; otherwise it outputs a point for a height that exists for zero width.
 
-| What you read on y | Problem created |
-|---|---|
-| union length of active y-intervals | Rectangle Area II: total area of the union |
-| max top of active y-intervals | The Skyline Problem: emit a contour point when the max changes |
-| does the active set tile `[ymin,ymax]` exactly and once | Perfect Rectangle: do the pieces form an exact cover |
+## 15. Choosing the pattern
 
-Problem set created:
-
-- Rectangle Area II: sweep x; per slab add `coveredY × Δx`, where `coveredY` is the §2 union merge run on the active y-intervals.
-- The Skyline Problem: sweep x; keep active heights in a max-heap; whenever the heap top changes, the contour has a key point at the current x.
-- Perfect Rectangle: sweep x; in every slab the active y-intervals must tile `[ymin,ymax]` with no gap and no overlap, otherwise the cover is not exact.
-
-Problem this creates: given axis-aligned rectangles, compute the area of their union, their outer skyline, or whether they tile a region exactly.
-
-One template choice matters here: where do you store the x-events?
-
-![Priority queue batches ties, a vector must order them](assets/merge-intervals-line-sweep/14-pq-vs-vector.svg)
-
-```text
-Heap of events by x: pop every event sharing the same x in one batch, apply all of them,
-then read the measure once. Tie order between open and close is irrelevant. (Skyline.)
-
-Sorted vector read one at a time: the measure is read after each event, so the tie rule must
-live in the comparator, e.g. open before close at equal x. (Rectangle Area II.)
-```
-
-Why this is still line sweep:
-
-```text
-The sweep coordinate is still x and you still walk open/close events left to right.
-Only the per-event state grew from a counter to a 1D measure over the active y-intervals.
-```
-
-Geometry note:
-
-```text
-True computational-geometry sweeps (closest pair of points, segment intersection, convex hull
-via 587 Erect the Fence) also sweep a line, but they need orientation and distance primitives.
-They are a separate topic from this interval-and-rectangle note.
-```
-
-## 15. How To Choose The Pattern
-
-![Merge interval pattern map](assets/merge-intervals-line-sweep/13-pattern-map.svg)
-
-Use this table under pressure.
-
-| Prompt asks for | Main state | Pattern |
+| The problem asks for | State kept | Section |
 |---|---|---|
-| merged coverage | covered block or last merged block | line sweep or start-sort merge |
-| insert one interval into clean list | one growing new interval | three-zone scan |
-| remove one interval from clean list | local split | interval subtraction |
-| peak overlap | active counter | event sweep / min heap |
-| dense range updates | prefix sum over diff array | difference array |
-| common gaps | merged busy blocks | complement of busy union |
-| two clean lists | two current intervals | two pointers |
-| best interval for each query point | active heap | offline query sweep |
-| count active intervals per query | sorted starts and ends | binary search |
-| choose max compatible subset | last kept end | end-sorted greedy |
-| online insert/query | predecessor/successor or delta map | ordered structure / segment tree |
-| weighted compatible subset | DP over end order | binary search + DP |
-| rectangle union / skyline / exact cover | active y-intervals as a measure or max-heap | 2D sweep: sweep x, measure y |
+| the merged union | last merged block | 3 (or 2) |
+| insert into a sorted, disjoint list | the growing new interval | 4 |
+| how many overlap at the peak | active count, maximum | 5 |
+| range updates on small integer coordinates | difference array, running sum | 6 |
+| everyone's free time | busy end of the merged blocks | 7 |
+| intersection of two sorted lists | one pointer per list | 8 |
+| the best interval covering each query | heap of active intervals | 9 |
+| how many intervals cover each query | sorted starts and ends | 10 |
+| the most non-overlapping intervals kept | last kept end, sorted by end | 11 |
+| bookings arriving one at a time | sorted bookings, neighbour checks | 12 |
+| the best total weight of compatible intervals | `dp` over end order | 13 |
+| union area, skyline or exact cover of rectangles | active y-intervals per slab | 14 |
 
-## 16. LeetCode Problem Surface From Scrape
-
-The scrape was noisy because `searchKeywords: "interval"` returns both true interval problems and unrelated words like "integer" and "interleaving". This is the curated interval surface after filtering by title, tags, and known interval mechanics.
+## 16. LeetCode problems by pattern
 
 | Pattern | LeetCode problems |
 |---|---|

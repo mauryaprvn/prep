@@ -1,30 +1,10 @@
 # Sliding Window In Go
 
-Sliding window is a way to maintain state over a contiguous range while scanning once.
-
-The pattern is built from one primitive:
-
 ```text
 right moves forward exactly once.
 window state is updated when right enters.
 left either is derived from right, or moves forward to repair the window.
 ```
-
-Read the note in this order:
-
-| Step | Boundary question | Pattern created |
-| --- | --- | --- |
-| 1 | Is the length fixed? | only `right` moves; `left = right-k+1` |
-| 2 | Can `left` repair violations? | variable window |
-| 3 | Do we want the longest valid range? | shrink after invalid, record after repair |
-| 4 | Do we want the shortest valid range? | record while valid, then shrink |
-| 5 | Do we count windows instead of returning one? | count valid starts, valid ends, or exact K |
-
-After that, the pattern is mostly about what state the window carries: sum, counts, last-seen indexes, frequency debt, a deque, a bitmask, or prefix sums.
-
-![On [2,3,1,2,4,3] a fixed window slides rigidly, the longest window is repaired then recorded, the shortest is recorded then shrunk; left and right only move forward](assets/sliding-window/window-invariant.svg)
-
----
 
 ## 1. Fixed Window: Only `right` Really Moves
 

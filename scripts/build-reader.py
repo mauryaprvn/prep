@@ -52,6 +52,42 @@ GROUP_LABELS = {
 
 ORDER_PREFIX = re.compile(r"^(\d+)-")
 
+# The study order of a topic's notes in the rail, by file stem or group folder.
+# A numeric file-name prefix does the same job, but renaming a note breaks the
+# links to it and its assets folder, so topics with long-lived file names list
+# their order here. Notes missing from a list follow it, sorted by title.
+READING_ORDER = {
+    "dsa": [
+        "hashing",
+        "two-pointers",
+        "sliding-window",
+        "binary-search",
+        "linked-list",
+        "stack-queue-staff-interview-prep-go",
+        "monotonic-stack-queue-recreated",
+        "priority-queue",
+        "merge-intervals-line-sweep",
+        "greedy-staff-interview-prep-go",
+        "recursive-patterns",
+        "binary-tree-recreated",
+        "bst-staff-interview-prep-go",
+        "trie-staff-interview-prep-go",
+        "bitmask",
+        "union-find-disjoint-set",
+        "graphs",
+        "dynamic-programming",
+        "b-plus-tree",
+        "pitfall-patterns",
+        "networking",
+    ],
+}
+
+# A decision audit names the note it audits on its "Companion to:" line. The
+# rail lists the audit under that note instead of as a note of its own.
+AUDIT_SUFFIX = "-decision-audit"
+AUDIT_PREFIX = re.compile(r"^Decision Audit:\s*", re.I)
+COMPANION_LINE = re.compile(r"^Companion to:\s*`([^`]+\.md)`", re.M)
+
 LABS = ROOT / "labs"
 LAB_LINK = re.compile(r"\]\(([^)\s]*labs/[^)\s#]*)")
 LAB_SKIP_DIRS = {"node_modules", "vendor", "bin", "dist", "build"}
@@ -143,6 +179,15 @@ def parse_note(path: Path) -> dict:
 
     words = len(raw.split())
 
+    companion = ""
+    if path.stem.endswith(AUDIT_SUFFIX):
+        hit = COMPANION_LINE.search(raw)
+        target = (path.parent / hit.group(1)).resolve() if hit else None
+        if target and target.is_file():
+            companion = str(target.relative_to(SRC).with_suffix("")).replace(os.sep, "/")
+        else:
+            print("warning: %s names no companion note; listed on its own" % rel, file=sys.stderr)
+
     return {
         "id": doc_id,
         "path": "markdown/" + str(rel).replace(os.sep, "/"),
@@ -160,6 +205,7 @@ def parse_note(path: Path) -> dict:
         "modified": time.strftime("%Y-%m-%d", time.localtime(path.stat().st_mtime)),
         "mermaid": "```mermaid" in raw,
         "images": len(IMAGE.findall(raw)),
+        **({"companion": companion} if companion else {}),
     }, raw
 
 
@@ -320,15 +366,44 @@ def build() -> int:
         notes.append(note)
         bodies[note["id"]] = raw
 
-    def sort_key(n):
-        # A numeric file-name prefix ("03-strings.md") sets the reading order
-        # inside a folder; other notes keep sorting by title.
-        # The same prefix on a group folder ("03-data-modeling/") orders the groups.
-        hit = ORDER_PREFIX.match(n["path"].rsplit("/", 1)[-1])
+    by_id = {n["id"]: n for n in notes}
+
+    def base_key(n):
+        # READING_ORDER, when the topic has one, ranks notes and group folders.
+        # Inside that, a numeric file-name prefix ("03-strings.md") sets the
+        # order within a folder, and the same prefix on a group folder
+        # ("03-data-modeling/") orders the groups. Ties sort by title.
+        name = n["path"].rsplit("/", 1)[-1]
+        listed = READING_ORDER.get(n["topic"])
+        rank = 0
+        if listed:
+            slot = n["group"] or name[:-3]
+            rank = listed.index(slot) if slot in listed else len(listed)
+        hit = ORDER_PREFIX.match(name)
         order = int(hit.group(1)) if hit else float("inf")
         group_hit = ORDER_PREFIX.match(n["group"])
         group_order = int(group_hit.group(1)) if group_hit else float("inf")
-        return (n["topic"], n["group"] != "", group_order, n["group"], order, n["title"].lower())
+        return (n["topic"], rank, n["group"] != "", group_order, n["group"], order, n["title"].lower())
+
+    def sort_key(n):
+        # An audit sorts directly after its companion note.
+        companion = by_id.get(n.get("companion", ""))
+        if companion:
+            return base_key(companion) + (1, n["title"].lower())
+        return base_key(n) + (0, "")
+
+    # Label each audit by what it adds to its companion: a note with one audit
+    # shows "Decision audit"; a note with several names each one.
+    audits = {}
+    for n in notes:
+        if n.get("companion") in by_id:
+            audits.setdefault(n["companion"], []).append(n)
+        else:
+            n.pop("companion", None)
+    for group in audits.values():
+        for n in group:
+            rest = AUDIT_PREFIX.sub("", n["title"])
+            n["railTitle"] = "Decision audit" if len(group) == 1 else "Decision audit: " + rest
 
     notes.sort(key=sort_key)
     labs = find_labs(notes, bodies)

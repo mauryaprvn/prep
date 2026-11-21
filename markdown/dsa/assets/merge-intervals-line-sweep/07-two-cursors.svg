@@ -1,15 +1,107 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="720" height="190" viewBox="0 0 720 190" role="img" aria-labelledby="title desc">
-  <title id="title">Two sorted interval streams</title>
-  <desc id="desc">For two already sorted interval lists, compare current intervals and advance the one that ends first.</desc>
-  <defs><style>
-    .t{font:700 16px system-ui,sans-serif;fill:#0f172a}.s{font:12px system-ui,sans-serif;fill:#475569}.a{fill:#dbeafe;stroke:#2563eb;stroke-width:2;rx:6}.b{fill:#ede9fe;stroke:#7c3aed;stroke-width:2;rx:6}.x{fill:#dcfce7;stroke:#16a34a;stroke-width:2;rx:6}.axis{stroke:#64748b;stroke-width:2}
-  </style></defs>
-  <text x="28" y="30" class="t">Input tweak: two clean streams are better served by two cursors</text>
-  <g transform="translate(60 72)">
-    <line class="axis" x1="0" y1="58" x2="590" y2="58"/>
-    <rect class="a" x="40" y="18" width="190" height="24"/><text x="106" y="35" class="s">A [1,6]</text>
-    <rect class="b" x="130" y="74" width="170" height="24"/><text x="190" y="91" class="s">B [3,8]</text>
-    <rect class="x" x="130" y="42" width="100" height="32"/><text x="150" y="63" class="s">emit [3,6]</text>
-    <text x="330" y="62" class="s">advance interval with smaller end</text>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="626" viewBox="0 0 1200 626" role="img" aria-labelledby="title desc">
+  <title id="title">Interval List Intersections</title>
+  <desc id="desc">Seven steps produce six overlaps.</desc>
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600; }
+      .sub { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; }
+      .lab { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .col { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; text-anchor: middle; }
+      .code { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; }
+      .note { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .res { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 700; }
+      .idx { fill: #a8a29e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; text-anchor: middle; }
+      .ck { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; text-anchor: middle; dominant-baseline: central; }
+      .cw { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+      .cd { fill: #a8a29e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; text-anchor: middle; dominant-baseline: central; }
+    </style>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 10 5 0 10z" fill="#78716c"/>
+    </marker>
+    <marker id="aht" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 10 5 0 10z" fill="#9a4d30"/>
+    </marker>
+  </defs>
+  <text class="h" x="40" y="38">Interval List Intersections</text>
+  <text class="sub" x="40" y="62">One pointer per list; take the overlap of the two current intervals, then drop the one that ends first.</text>
+  <text class="lab" x="40" y="104">A</text>
+  <text class="lab" x="40" y="140">B</text>
+  <rect x="150.0" y="88" width="71.85185185185185" height="24" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="ck" x="185.92592592592592" y="100.0" style="font-size:13px">[0,2]</text>
+  <rect x="329.6296296296296" y="88" width="179.62962962962962" height="24" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="ck" x="419.44444444444446" y="100.0" style="font-size:13px">[5,10]</text>
+  <rect x="617.037037037037" y="88" width="359.25925925925935" height="24" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="ck" x="796.6666666666666" y="100.0" style="font-size:13px">[13,23]</text>
+  <rect x="1012.2222222222222" y="88" width="35.925925925926094" height="24" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="ck" x="1054.1481481481483" y="100.0" style="font-size:13px;text-anchor:start">[24,25]</text>
+  <rect x="185.92592592592592" y="124" width="143.7037037037037" height="24" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="ck" x="257.77777777777777" y="136.0" style="font-size:13px">[1,5]</text>
+  <rect x="437.4074074074074" y="124" width="143.7037037037037" height="24" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="ck" x="509.25925925925924" y="136.0" style="font-size:13px">[8,12]</text>
+  <rect x="688.8888888888889" y="124" width="323.33333333333326" height="24" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="ck" x="850.5555555555555" y="136.0" style="font-size:13px">[15,24]</text>
+  <rect x="1048.1481481481483" y="124" width="35.92592592592564" height="24" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="ck" x="1090.074074074074" y="136.0" style="font-size:13px;text-anchor:start">[25,26]</text>
+  <rect x="185.92592592592592" y="160" width="35.925925925925924" height="14" rx="5" fill="#6f8c75" stroke="#506b56" stroke-width="1.5"/>
+  <text class="cw" x="203.88888888888889" y="167.0" style="font-size:13px"></text>
+  <rect x="329.6296296296296" y="160" width="4" height="14" rx="5" fill="#6f8c75" stroke="#506b56" stroke-width="1.5"/>
+  <text class="cw" x="331.6296296296296" y="167.0" style="font-size:13px"></text>
+  <rect x="437.4074074074074" y="160" width="71.85185185185185" height="14" rx="5" fill="#6f8c75" stroke="#506b56" stroke-width="1.5"/>
+  <text class="cw" x="473.3333333333333" y="167.0" style="font-size:13px"></text>
+  <rect x="688.8888888888889" y="160" width="287.4074074074074" height="14" rx="5" fill="#6f8c75" stroke="#506b56" stroke-width="1.5"/>
+  <text class="cw" x="832.5925925925926" y="167.0" style="font-size:13px"></text>
+  <rect x="1012.2222222222222" y="160" width="4" height="14" rx="5" fill="#6f8c75" stroke="#506b56" stroke-width="1.5"/>
+  <text class="cw" x="1014.2222222222222" y="167.0" style="font-size:13px"></text>
+  <rect x="1048.1481481481483" y="160" width="4" height="14" rx="5" fill="#6f8c75" stroke="#506b56" stroke-width="1.5"/>
+  <text class="cw" x="1050.1481481481483" y="167.0" style="font-size:13px"></text>
+  <text class="lab" x="40" y="172">both</text>
+  <line x1="150" y1="200" x2="1120" y2="200" stroke="#a8a29e" stroke-width="1.5"/>
+  <line x1="150.0" y1="196" x2="150.0" y2="204" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="150.0" y="220">0</text>
+  <line x1="329.6296296296296" y1="196" x2="329.6296296296296" y2="204" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="329.6296296296296" y="220">5</text>
+  <line x1="509.25925925925924" y1="196" x2="509.25925925925924" y2="204" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="509.25925925925924" y="220">10</text>
+  <line x1="688.8888888888889" y1="196" x2="688.8888888888889" y2="204" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="688.8888888888889" y="220">15</text>
+  <line x1="868.5185185185185" y1="196" x2="868.5185185185185" y2="204" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="868.5185185185185" y="220">20</text>
+  <line x1="1048.1481481481483" y1="196" x2="1048.1481481481483" y2="204" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="1048.1481481481483" y="220">25</text>
+  <text class="col" style="text-anchor:start" x="40" y="250" text-anchor="start">A pointer</text>
+  <text class="col" style="text-anchor:start" x="240" y="250" text-anchor="start">B pointer</text>
+  <text class="col" style="text-anchor:start" x="440" y="250" text-anchor="start">overlap = [max start, min end]</text>
+  <text class="col" style="text-anchor:start" x="760" y="250" text-anchor="start">advance</text>
+  <line x1="40" y1="260" x2="1160" y2="260" stroke="#d6d3d1" stroke-width="1"/>
+  <text class="lab" x="40" y="292" text-anchor="start">A[0] = [0,2]</text>
+  <text class="lab" x="240" y="292" text-anchor="start">B[0] = [1,5]</text>
+  <text class="res" x="440" y="292" text-anchor="start">[1,2]</text>
+  <text class="lab" x="760" y="292" text-anchor="start">A ends first: i++</text>
+  <text class="lab" x="40" y="330" text-anchor="start">A[1] = [5,10]</text>
+  <text class="lab" x="240" y="330" text-anchor="start">B[0] = [1,5]</text>
+  <text class="res" x="440" y="330" text-anchor="start">[5,5]</text>
+  <text class="lab" x="760" y="330" text-anchor="start">B ends first: j++</text>
+  <text class="lab" x="40" y="368" text-anchor="start">A[1] = [5,10]</text>
+  <text class="lab" x="240" y="368" text-anchor="start">B[1] = [8,12]</text>
+  <text class="res" x="440" y="368" text-anchor="start">[8,10]</text>
+  <text class="lab" x="760" y="368" text-anchor="start">A ends first: i++</text>
+  <text class="lab" x="40" y="406" text-anchor="start">A[2] = [13,23]</text>
+  <text class="lab" x="240" y="406" text-anchor="start">B[1] = [8,12]</text>
+  <text class="sub" x="440" y="406" text-anchor="start">no overlap</text>
+  <text class="lab" x="760" y="406" text-anchor="start">B ends first: j++</text>
+  <text class="lab" x="40" y="444" text-anchor="start">A[2] = [13,23]</text>
+  <text class="lab" x="240" y="444" text-anchor="start">B[2] = [15,24]</text>
+  <text class="res" x="440" y="444" text-anchor="start">[15,23]</text>
+  <text class="lab" x="760" y="444" text-anchor="start">A ends first: i++</text>
+  <text class="lab" x="40" y="482" text-anchor="start">A[3] = [24,25]</text>
+  <text class="lab" x="240" y="482" text-anchor="start">B[2] = [15,24]</text>
+  <text class="res" x="440" y="482" text-anchor="start">[24,24]</text>
+  <text class="lab" x="760" y="482" text-anchor="start">B ends first: j++</text>
+  <text class="lab" x="40" y="520" text-anchor="start">A[3] = [24,25]</text>
+  <text class="lab" x="240" y="520" text-anchor="start">B[3] = [25,26]</text>
+  <text class="res" x="440" y="520" text-anchor="start">[25,25]</text>
+  <text class="lab" x="760" y="520" text-anchor="start">A ends first: i++</text>
+  <text class="note" x="40" y="558">The interval that ends first cannot overlap anything later in the other list, so it is done.</text>
+  <text class="note" x="40" y="582">Output [[1,2],[5,5],[8,10],[15,23],[24,24],[25,25]].</text>
 </svg>

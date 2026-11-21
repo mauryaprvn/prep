@@ -1,28 +1,9 @@
 # Digit DP
 
-Continues the series ([hub](00-start.md) · [bitmask](10-bitmask.md) · [tree](11-tree.md)). Digit DP answers *"how many integers in `[L, R]` have some **digit** property?"* when `R` is very large (up to `10¹⁸`), so you cannot loop over the numbers. The approach: **build the number one digit at a time, most-significant first**, and memoize on the position plus whatever the property needs to remember.
-
-![The digit DP family](assets/digit/digit-map.svg)
-
-Two reductions set everything up:
-
-1. **Range → prefix.** Counting in `[L, R]` is `solve(R) − solve(L−1)`, where `solve(N)` counts valid integers in `[0, N]`. So you only ever solve the one-sided "≤ N" problem.
-2. **≤ N, digit by digit.** Write `N` as its digit string. Fill positions left to right; at each position you may place any digit `0..9`, except while the digits so far still match `N`'s, where the digit is capped by `N`'s digit there.
-
-That cap is what the **`tight`** flag tracks:
-
-![Each node: the prefix so far, which digits are still legal, and the three flags](assets/digit/digit-build.svg)
-
 ```text
 tight = true  : the prefix so far EQUALS N's prefix, so this digit is capped at N[pos]
 tight = false : the prefix is already strictly less than N, so this digit is free 0..9
 ```
-
-The moment you place a digit **below** `N`'s digit, every later position is unconstrained (`tight` turns off and stays off) — and *those* are the states worth memoizing, because they no longer depend on `N` at all. A second flag, **`started`**, tracks whether we have placed a first non-zero digit yet, so leading zeros don't get mistaken for real digits.
-
-> Go: `strconv.Itoa` turns `N` into its digit string. `const` flags `tight`/`started` are passed down the recursion; the memo table is keyed only on the *bound-independent* part of the state.
-
----
 
 ## Problem 1: Count integers ≤ N with all-distinct digits
 

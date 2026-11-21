@@ -1,19 +1,5 @@
 # DP on Squares
 
-The final note in the series ([hub](00-start.md) · [grids](02-grids.md) · [partition](08-partition.md)). This is a **grid DP** with two indices `(i, j)` and the same pipeline, plus one invariant that reduces the "largest / count of all-ones squares" problems to a single recurrence.
-
-![One invariant, two readouts](assets/squares/squares-map.svg)
-
-The whole family rests on one definition:
-
-> **`dp[i][j]` = the side length of the largest all-ones square whose *bottom-right corner* sits exactly at `(i, j)`.**
-
-The key step is anchoring the square at its **bottom-right corner**. It turns a 2-D "find a square somewhere" search into a local recurrence that reads only the three already-computed neighbours **up**, **left**, and **diagonal-up-left**.
-
-> Go 1.21+ has builtin `min`/`max`. Both problems read a `[][]byte` or `[][]int` grid of 0/1.
-
----
-
 ## The invariant — why three neighbours, why `min`
 
 A cell that is `0` can be the corner of no square, so `dp[i][j] = 0`. The interesting case is a `1`: how large a square can end here?

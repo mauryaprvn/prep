@@ -1,29 +1,5 @@
 # Strings
 
-Continues the series ([hub](00-start.md) · [1-D](01-1d.md) · [grids](02-grids.md) · [subsequences](03-subsequences.md) · [string state shapes](05-string-state-shape.md)). This note covers the **two-prefix string DP** family: the state is a pair `(i, j)`, meaning "first `i` characters of one string, first `j` characters of the other." The decision is usually driven by comparing the two current last characters, `A[i-1]` and `B[j-1]`.
-
-![Match takes the diagonal; mismatch takes the best skip](assets/strings/lcs-match-mismatch.svg)
-
-- **Match** (`A[i-1] == B[j-1]`): consume both characters and move diagonally to `(i-1, j-1)`.
-- **Mismatch**: decide which prefix can shrink, then combine the available subproblems.
-
-Instead of memorizing LCS, use this checklist:
-
-| Question | What changes across problems |
-| --- | --- |
-| What does `f(i, j)` measure? | length, edit cost, boolean match, or number of ways |
-| What does a character match prove? | add 1, pay 0, use the source char, or just continue |
-| What are the legal mismatch moves? | skip either side, edit one side, or skip only the source |
-| What does the empty prefix mean? | 0 length, `i/j` edits, 1 empty way, or impossible |
-
-The problems below are siblings in this two-prefix family. LCS is the cleanest root pattern, but not every string DP is LCS in disguise:
-
-![Two-prefix string DP variants](assets/strings/string-map.svg)
-
-> Go 1.21+ has builtin `min`/`max` (variadic for ordered types).
-
----
-
 ## Problem 1: Longest Common Subsequence (LCS)
 
 > **Problem.** Given strings `A` and `B`, return the length of their longest common subsequence: characters appearing left-to-right in both, not necessarily contiguous. ([LeetCode 1143](https://leetcode.com/problems/longest-common-subsequence/); the root of the two-prefix subsequence family.)

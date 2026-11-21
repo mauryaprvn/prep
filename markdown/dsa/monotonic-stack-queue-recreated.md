@@ -1,20 +1,10 @@
 # Monotonic Stack And Queue
 
-Audience: Senior and staff interviews  
-Language: Go 1.22  
-Goal: learn the invariant first, then see named problems as variations of the same mechanism.
-
-Each section states the invariant first, then the problems that follow from it:
-
-```text
-definition -> invariant -> variation -> problem family -> code
-```
-
 ## Monotonic Stack: Definition
 
-A monotonic stack holds the indexes whose answer is still pending, ordered by value so the one candidate that can still matter sits on top. The engine is a single rule: when a new value arrives, it resolves every pending entry it beats. Pop those; they just found their answer.
+A monotonic stack holds the indexes whose answer is still pending, ordered by value. One rule drives it: when a new value arrives, it resolves every pending entry it beats. Pop those entries, because the new value gives them their answer.
 
-![The engine: a value resolves what it beats](assets/monotonic-stack-queue-recreated/msq-01-engine.svg)
+![The loop: a value resolves what it beats](assets/monotonic-stack-queue-recreated/msq-01-engine.svg)
 
 Every problem below runs the same loop:
 
@@ -25,16 +15,22 @@ for each index i in scan order:
     push i
 ```
 
-Two habits before the variations:
+> [!IMPORTANT]
+> Store indexes, not values. An index gives `a[i]` and also the position, which distance, width, and expiry need.
 
-- Store indexes, not values. An index still gives you `a[i]`, and it also gives the position, which distance, width, and expiry need. A bare value does not.
-- The direction of the stack picks greater or smaller. A stack kept decreasing (pop while `a[top] < a[i]`) hunts the next *greater*; flip the operator to `>` and the same code hunts the next *smaller*. That one character is the only difference, so the rest of this note stays on *greater* and you flip when you want *smaller*.
-
-The next two variations answer the remaining questions: who resolves whom, and which way you walk.
+> [!TIP]
+> A stack kept decreasing (pop while `a[top] < a[i]`) finds the next *greater*. Flip the operator to `>` and the same code finds the next *smaller*, so the rest of this note stays on *greater*.
 
 ## Stack Variation 1: the current resolves the stack
 
-Start with the simplest use of the engine, walking left to right. When the current value pops the shorter bars under it, it is sitting to their right and it is bigger, so it is exactly their **next greater**. Write the answer the moment you pop.
+**Problem ([LC 496 Next Greater Element I](https://leetcode.com/problems/next-greater-element-i/), single-array form):** for each index, return the first value to its right that is strictly greater, or `-1`.
+
+```text
+Input:  a = [2,1,2,4,3]
+Output: [4,2,4,-1,-1]
+```
+
+Start with the simplest use of the loop, walking left to right. When the current value pops the shorter bars under it, it is sitting to their right and it is bigger, so it is exactly their **next greater**. Write the answer the moment you pop.
 
 ![Variation 1: the current resolves the stack, giving next](assets/monotonic-stack-queue-recreated/msq-02-next.svg)
 
@@ -50,20 +46,28 @@ for i := 0; i < n; i++ {
 }
 ```
 
-What you write is a free choice. Daily Temperatures keeps this loop untouched and writes the distance instead of the value:
+Daily Temperatures keeps this loop and writes the distance instead of the value:
 
 ```diff
 - ans[j] = a[i]     // next greater value
 + ans[j] = i - j    // days until warmer
 ```
 
-Whatever is still on the stack at the end never met a bigger value, so give those the default (`-1`, or `0` for Daily Temperatures).
+> [!WARNING]
+> Indexes still on the stack at the end never met a bigger value. Give them the default: `-1`, or `0` for Daily Temperatures.
 
-**Problems:** Next Greater Element, Next Smaller Element (flip to `>`), Daily Temperatures.
+**Problems:** [LC 496 Next Greater Element I](https://leetcode.com/problems/next-greater-element-i/), Next Smaller Element (flip to `>`), [LC 739 Daily Temperatures](https://leetcode.com/problems/daily-temperatures/).
 
 ## Stack Variation 2: the survivor resolves the current
 
-Same walk, same stack. Change one line: stop writing the answer when you pop. Pop the tops that are too short to matter, and when the popping stops, whoever survives on top is the nearest taller bar to the current index's **left**. That survivor is the current index's **previous greater**.
+**Problem:** for each index, return the nearest value to its left that is strictly greater, or `-1`.
+
+```text
+Input:  a = [2,1,2,4,3]
+Output: [-1,2,-1,-1,4]
+```
+
+Keep the walk and the stack. Stop writing the answer on the pop, and pop equal values too. When the popping stops, the entry left on top is the nearest taller bar to the current index's **left**. That survivor is the current index's **previous greater**.
 
 ![Variation 2: the survivor resolves the current, giving previous](assets/monotonic-stack-queue-recreated/msq-03-prev.svg)
 
@@ -74,7 +78,7 @@ for i := 0; i < n; i++ {
 		st = st[:len(st)-1]  // too short to be a wall; discard, don't answer
 	}
 	if len(st) > 0 {
-		ans[i] = st[len(st)-1]  // survivor is i's previous-greater
+		ans[i] = a[st[len(st)-1]]  // survivor is i's previous-greater
 	} else {
 		ans[i] = -1
 	}
@@ -82,16 +86,17 @@ for i := 0; i < n; i++ {
 }
 ```
 
-Two things change when the answer flows the other way:
+> [!IMPORTANT]
+> A pop no longer means "answered." In Variation 1 a pop handed an index its answer. Here a pop discards a candidate that can never be a left wall.
 
-- A pop no longer means "answered." In Variation 1 a pop handed an index its answer. Here a pop just throws away a candidate that can never be a left wall.
-- Ties flip `<` to `<=`. Variation 1 popped on strict `<`, so equal values wait and never answer each other. Here you pop on `<=`, clearing equal tops so the survivor is strictly greater. Later, when a problem counts subarrays (Variation 6), you deliberately keep one side strict and the other non-strict so a run of equal values has exactly one owner and nothing is double counted.
+> [!WARNING]
+> Ties flip `<` to `<=`. Variation 1 popped on strict `<`, so equal values wait and never answer each other. Here `<=` clears equal tops so the survivor is strictly greater.
 
 **Problems:** Previous Greater and Previous Smaller. These are the left and right walls that Histogram and Rain Water are built on.
 
 ## The mirror: walk the other way
 
-Both variations walked left to right, so the stack was always your left history. Turn around. Nothing in the engine changes, but the stack is now your *right* history, and the two roles swap sides:
+Both variations walked left to right, so the stack was always your left history. Turn around. Nothing in the loop changes, but the stack is now your *right* history, and the two roles swap sides:
 
 ![Same mechanic, opposite walk: next and previous swap](assets/monotonic-stack-queue-recreated/msq-04-mirror.svg)
 
@@ -102,11 +107,18 @@ Next and previous are the same two mechanics walked in opposite directions, so e
 
 ## Stack Variation 3: circular reach
 
+**Problem ([LC 503 Next Greater Element II](https://leetcode.com/problems/next-greater-element-ii/)):** the array is circular. For each index, return the next strictly greater value, or `-1`.
+
+```text
+Input:  a = [1,2,1]
+Output: [2,-1,2]
+```
+
 Keep Variation 1 exactly: the current resolves the stack, giving next greater. Change one thing, the reach. In a normal array an index that never meets a bigger value simply has no answer. In a circular array it keeps looking past the end, wrapping to the front.
 
 ![Variation 3: circular reach, an index wraps to the front](assets/monotonic-stack-queue-recreated/msq-05-circular.svg)
 
-The trick is to pretend the array is written twice and walk `2n` positions, mapping each one back with `idx := i % n`. The second lap is the wrap: it gives every index still waiting one more chance to be resolved.
+Walk `2n` positions and map each one back with `idx := i % n`. The second lap is the wrap: it gives every index still waiting one more chance to be resolved.
 
 ```text
 real cells:  a = [1, 2, 1]
@@ -135,7 +147,8 @@ for i := 0; i < 2*n; i++ {
 
 Trace on `a = [1, 2, 1]`: index 0 is resolved by the 2 on the first lap; index 2 (value 1) survives the first lap, then the wrap re-shows the 2 and resolves it. Anything still waiting after `2n` steps has no larger value anywhere, so it keeps the `-1`.
 
-Next has two routes (the mirror above), so you can also walk right to left with Variation 2's survivor mechanic: the virtual lap scanned first preloads the wrapped right side, then the real lap reads each survivor. Same answer; pick whichever reads clearer to you.
+> [!TIP]
+> You can also walk right to left with Variation 2's survivor mechanic. The virtual lap scanned first preloads the wrapped right side, then the real lap reads each survivor.
 
 ```go
 st := make([]int, 0, n)          // ans pre-filled with -1
@@ -151,9 +164,14 @@ for i := 2*n - 1; i >= 0; i-- {
 }
 ```
 
-**Problem:** Next Greater Element II.
-
 ## Stack Variation 4: one pop, both boundaries
+
+**Problem ([LC 84 Largest Rectangle in Histogram](https://leetcode.com/problems/largest-rectangle-in-histogram/)):** each bar has width `1`. Return the area of the largest rectangle inside the histogram.
+
+```text
+Input:  h = [2,1,5,6,2,3]
+Output: 10
+```
 
 A single pop gives both boundaries of the popped bar (previous and next smaller, or previous and next greater). Largest Rectangle in Histogram needs exactly that.
 
@@ -162,7 +180,7 @@ Keep an increasing stack of bar indices: push while bars rise. When a shorter ba
 - the current bar `i` is the first shorter bar to its right, so it is `top`'s **next smaller** (right boundary).
 - the bar left exposed underneath is the nearest shorter bar to its left, so it is `top`'s **previous smaller** (left boundary).
 
-Both walls, from one event. So `top` is the tallest a rectangle can stand across the strip strictly between them:
+One pop fixes both walls, so `top` is the tallest a rectangle can stand across the strip strictly between them:
 
 ```text
 width = right - left - 1 = i - left - 1
@@ -171,11 +189,12 @@ area  = h[top] * width
 
 ![Variation 4: one pop reveals both boundaries](assets/monotonic-stack-queue-recreated/msq-11-histogram.svg)
 
-The same event on the stack: `h[i] = 2` arrives, the top (`i = 2, h = 5`) pops, and the entry underneath (`i = 0, h = 3`) surfaces as the popped bar's left wall.
+The same event on the stack: `h[4] = 2` arrives and pops the 6 at index 3, then the 5 at index 2. After the 5 is off, the entry underneath (index 1, height 1) is its left wall, so the rectangle of height 5 spans indexes 2 and 3: `5 × 2 = 10`, the answer.
 
 ![Variation 4: stack view at the pop of index 2](assets/monotonic-stack-queue-recreated/msq-13-histogram-stack.svg)
 
-In the previous/next language from before: in an increasing stack, the current element is the popped bar's next-smaller, and the newly exposed top is its previous-smaller. The rectangle can even run *under* taller bars: in `[3, 6, 5, 2]`, popping the 5 gives left wall 3 and right wall 2, so its height-5 rectangle spans the 6 as well, width 2, area 10.
+> [!NOTE]
+> The rectangle can run under taller bars. In `[3, 6, 5, 2]`, popping the 5 gives left wall 3 and right wall 2, so its height-5 rectangle spans the 6 as well: width 2, area 10.
 
 > [!TIP]
 > Walk one extra step with a virtual height of `0`, so the last standing bars still get popped and bounded.
@@ -201,11 +220,18 @@ for i := 0; i <= len(h); i++ {
 }
 ```
 
-**Problems:** Largest Rectangle in Histogram, Maximal Rectangle (run this once per row), Subarray With Elements Greater Than Threshold.
+**Problems:** [LC 84 Largest Rectangle in Histogram](https://leetcode.com/problems/largest-rectangle-in-histogram/), [LC 85 Maximal Rectangle](https://leetcode.com/problems/maximal-rectangle/) (run this once per row), [LC 2334 Subarray With Elements Greater Than Varying Threshold](https://leetcode.com/problems/subarray-with-elements-greater-than-varying-threshold/).
 
 ## Stack Variation 5: the mirror, trapping rain water
 
-Flip Variation 4. Histogram hunted *smaller* walls around a *tall* bar, and the bar was the rectangle's height. Rain water hunts *taller* walls around a *low* floor, and the floor holds water up to the shorter wall. Same one-pop-both-boundaries move, with a decreasing stack instead of an increasing one.
+**Problem ([LC 42 Trapping Rain Water](https://leetcode.com/problems/trapping-rain-water/)):** each bar has width `1`. Return the total water trapped after rain.
+
+```text
+Input:  h = [4,2,0,3,2,5]
+Output: 9
+```
+
+Flip Variation 4. Histogram found *smaller* walls around a *tall* bar, and the bar was the rectangle's height. Rain water finds *taller* walls around a *low* floor, and the floor holds water up to the shorter wall. Same one-pop-both-boundaries move, with a decreasing stack instead of an increasing one.
 
 Keep a decreasing stack: push while bars fall. When a taller bar `h[i]` arrives, it pops the low bars, the valley floors. For each popped floor:
 
@@ -215,7 +241,7 @@ Keep a decreasing stack: push while bars fall. When a taller bar `h[i]` arrives,
 
 ![Variation 5: the mirror, trapping rain water](assets/monotonic-stack-queue-recreated/msq-12-rainwater.svg)
 
-The same event on the stack: `h[i] = 3` arrives, the top (`i = 1, h = 1`, the floor) pops, and the entry underneath (`i = 0, h = 4`) surfaces as the left wall.
+The same events on the stack: `h[3] = 3` arrives and pops the floor 0 at index 2, with left wall index 1 (height 2): `(2 − 0) × 1 = 2`. It then pops the floor 2 at index 1, with left wall index 0 (height 4): `(3 − 2) × 2 = 2`. The 5 at index 5 fills the remaining layers the same way, for a total of 9.
 
 ![Variation 5: stack view at the pop of the valley floor](assets/monotonic-stack-queue-recreated/msq-14-rainwater-stack.svg)
 
@@ -248,122 +274,120 @@ for i := 0; i < len(h); i++ {
 }
 ```
 
-**Problem:** Trapping Rain Water.
+> [!WARNING]
+> Stop when the stack is empty after a pop. That floor has no left wall, so it holds no water, and reading the top of an empty stack panics.
 
-### One run or two: the duplicate question
+### Equal heights: aggregates and exact counts
 
-The single run works here because histogram and rain water only want an *aggregate*, the largest area or the total water. A tie between equal heights cannot move that total, so you never care which of two equal bars owns a shared strip. Popping on strict `>` (or `<`) and letting the last equal bar sweep the full width is fine.
+A tie needs no special rule here because histogram and rain water only want an *aggregate*, the largest area or the total water. A tie between equal heights cannot move that total, so you never care which of two equal bars owns a shared strip. Popping on strict `>` (or `<`) and letting the first equal bar take the full width is fine.
 
-The moment each element must own an *exact* region, that tolerance breaks. In the next section you count, for every index, how many subarrays it is the minimum of. Now a run of equal values would have two bars both claim the shared subarrays, and you would double count. So you stop using one run and take two: a next-smaller pass and a previous-smaller pass, with one comparison strict (`<`) and the other non-strict (`<=`), so a run of equal values has exactly one owner. Variation 6 is built on that asymmetry.
+> [!IMPORTANT]
+> The next section counts subarrays per index, so each subarray must belong to exactly one index. That needs one strict side (`<`) and one non-strict side (`<=`).
 
 ## Stack Variation 6: count the subarrays an index owns
 
-Variations 1 and 2 already give every index its nearest smaller value on each side, and Variation 4 folded that pair into one rectangle's width. Read the pair differently here. Those two smaller neighbors are the farthest a subarray can stretch and still keep `a[i]` as its minimum: reach past the smaller value on either side and something smaller takes over. Here the two boundaries give two independent amounts of room.
-
-![Variation 6: the subarrays an index is the minimum of](assets/monotonic-stack-queue-recreated/msq-06-contribution.svg)
-
-The same event on the next-smaller stack. `h[i] = 1` arrives at `i = 4` and unwinds the stack: it pops `i = 3, h = 5` first, then `i = 2, h = 3` (the ownership target). After 3 is off, the entry underneath (`i = 0, h = 1`) is 3's previous smaller, and the arriving `i = 4` is its next smaller. Both walls are locked in the same event.
-
-![Variation 6: stack view at index 2's finalization](assets/monotonic-stack-queue-recreated/msq-15-contribution-stack.svg)
-
-Count that room. The start can sit anywhere from just past the left smaller value up to `i`, and the end anywhere from `i` up to just before the right smaller value. The distance to each smaller neighbor is exactly how many positions that endpoint has, so multiply the two:
+**Problem ([LC 907 Sum of Subarray Minimums](https://leetcode.com/problems/sum-of-subarray-minimums/)):** return the sum of the minimum of every contiguous subarray, modulo `1_000_000_007`.
 
 ```text
-left choices  = i - prevSmaller(i)   // start room; if none on the left,  prevSmaller = -1
-right choices = nextSmaller(i) - i   // end room;   if none on the right, nextSmaller = n
-owned         = left choices * right choices
+Input:  a = [3,1,2,4]
+Output: 17
 ```
 
-The `-1` and `n` are sentinel positions just off each end of the array, treated as smaller than any value. They sit on opposite sides, so a missing boundary is `-1` on the left but `n` on the right (never `-1` there, which would make the right count negative).
+**What we tweak:** Variation 4's pop read both walls and computed one width. Here the same pop counts the subarrays between the walls and adds `value × count`.
 
-Every owned subarray has `a[i]` as its minimum, so `a[i]` adds `a[i] * left * right` to a sum over all subarray minimums. Total it across all indexes and you are done.
+```diff
+- for len(st) > 0 && h[st[len(st)-1]] > curr {
++ for len(st) > 0 && a[st[len(st)-1]] >= curr {
+      ...
+-     width := i - left - 1
+-     best = max(best, h[top]*width)
++     ans += a[top] * (top - left) * (i - top)
+  }
+```
+
+Group the subarrays by the index that holds their minimum. The cells of one index form a rectangle, so its count is `starts × ends`.
+
+![Grid of all subarrays of 3, 1, 2, 4 by start and end, coloured by owner](assets/monotonic-stack-queue-recreated/msq-06-contribution.svg)
+
+The walls set the sides of that rectangle, and one pop fixes both walls.
+
+![The walls, starts and ends of each index, with the pop that fixes them](assets/monotonic-stack-queue-recreated/msq-15-contribution-stack.svg)
+
+```text
+starts = i - leftWall
+ends   = rightWall - i
+sum   += a[i] * starts * ends
+```
+
+> [!WARNING]
+> A missing left wall is `-1` and a missing right wall is `n`. Using `-1` on the right makes `ends` negative.
 
 ```go
-// prevLess (strict) and nextLessEq come from the Variation 1 and 2 loops
-for i := 0; i < n; i++ {
-	left := i - prevLess[i]
-	right := nextLessEq[i] - i
-	ans += a[i] * left * right   // add modulo for Sum of Subarray Minimums
+for i := 0; i <= n; i++ {
+	curr := 0
+	if i < n {
+		curr = a[i]              // a virtual 0 past the end flushes the stack (LC 907 has a[i] >= 1)
+	}
+	for len(st) > 0 && a[st[len(st)-1]] >= curr {
+		top := st[len(st)-1]
+		st = st[:len(st)-1]
+		left := -1               // no smaller value to the left
+		if len(st) > 0 {
+			left = st[len(st)-1]
+		}
+		ans += a[top] * (top - left) * (i - top)   // add modulo for LC 907
+	}
+	st = append(st, i)
 }
 ```
 
-Counting is what makes this fast. Brute force visits all `O(n^2)` subarrays and takes each minimum. Here each index is visited once and asked "how many subarrays do I win?" for `O(n)` total.
+> [!NOTE]
+> Brute force visits all `O(n^2)` subarrays. Here each index is pushed and popped once, for `O(n)` total.
 
-Repeated values need one more rule. Take `a = [1, 1]`, which has three subarrays. If every `1` looks for a *strictly* smaller value on both sides, each one sees open space in both directions and grabs the shared subarray:
+Equal values can make two indexes claim the same subarray.
 
-```text
-a = [1, 1]     subarrays: (0,0)=[1]  (1,1)=[1]  (0,1)=[1,1]
-               nothing is strictly smaller than 1, so on both sides
-               prevSmaller = -1  and  nextSmaller = n = 2  for every index
+![Subarrays of 1, 1 counted twice with strict walls and once when popping on greater or equal](assets/monotonic-stack-queue-recreated/msq-16-contribution-ties.svg)
 
-i = 0:  left = 0 - (-1) = 1,  right = 2 - 0 = 2,  owned = 1 * 2 = 2   -> (0,0), (0,1)
-i = 1:  left = 1 - (-1) = 2,  right = 2 - 1 = 1,  owned = 2 * 1 = 2   -> (0,1), (1,1)
+> [!IMPORTANT]
+> Keep one side strict and the other non-strict. Popping on `>=` gives the left wall strictly smaller and the right wall smaller or equal, so the rightmost equal value owns the shared subarrays.
 
-total owned = 4, but there are only 3 subarrays: (0,1) is claimed by both
-```
+> [!TIP]
+> Swap smaller for larger and the same code sums subarray maximums.
 
-Break the tie by making one side strict and the other not: previous strictly smaller (`<`) on the left, next smaller-or-equal (`<=`) on the right. Now an equal neighbor blocks one direction, so only the rightmost `1` in a run keeps the shared subarray:
-
-```text
-prevSmaller keeps < (strict)      -> still -1 for both
-nextSmaller now uses <= (equal counts) -> nextSmaller(0) = 1,  nextSmaller(1) = 2
-
-i = 0:  left = 0 - (-1) = 1,  right = 1 - 0 = 1,  owned = 1 * 1 = 1   -> (0,0)
-i = 1:  left = 1 - (-1) = 2,  right = 2 - 1 = 1,  owned = 2 * 1 = 2   -> (0,1), (1,1)
-
-total owned = 3, each subarray once
-```
-
-Exactly one equal element owns each subarray. Swap smaller for larger and the same asymmetry flips the whole thing to maximums.
-
-**Problems:** Sum of Subarray Minimums, Sum of Subarray Maximums, Sum of Subarray Ranges (max sum minus min sum), Maximum Subarray Min-Product.
+**Problems:** [LC 907 Sum of Subarray Minimums](https://leetcode.com/problems/sum-of-subarray-minimums/), Sum of Subarray Maximums, [LC 2104 Sum of Subarray Ranges](https://leetcode.com/problems/sum-of-subarray-ranges/) (max sum minus min sum), [LC 1856 Maximum Subarray Min-Product](https://leetcode.com/problems/maximum-subarray-min-product/).
 
 ## Stack Variation 7: answer a stream with compressed summaries
 
-**What we tweak:** the input model.
-
-So far, the array was available all at once. The stack could store indexes and fill `ans[j]` later when a resolver arrived.
-
-In an online problem, values arrive one at a time and the caller expects an answer immediately. You cannot wait for a later full pass, and you often do not need to remember every dominated item individually.
-
-The stack changes from:
+**Problem ([LC 901 Online Stock Span](https://leetcode.com/problems/online-stock-span/)):** `Next(price)` returns how many consecutive days ending today have a price less than or equal to today's price.
 
 ```text
-index stack:
-  store unresolved positions
-  pop index j
-  write ans[j]
+Next(100) → 1
+Next(80)  → 1
+Next(60)  → 1
+Next(70)  → 2
+Next(60)  → 1
+Next(75)  → 4
+Next(85)  → 6
 ```
 
-to:
+**What we tweak:** Variation 1's loop stored indexes and wrote `ans[j]` when a later value popped `j`. Here each entry stores `(price, span)` and a pop adds the old span to today's answer, so `Next` can return before any later price arrives.
 
-```text
-summary stack:
-  store compressed survivor groups
-  pop a group
-  merge its summary into the current answer
+```diff
+- for len(st) > 0 && a[st[len(st)-1]] < a[i] {
+-     j := st[len(st)-1]
+-     st = st[:len(st)-1]
+-     ans[j] = a[i]
++ for len(st) > 0 && st[len(st)-1].price <= price {
++     span += st[len(st)-1].span
++     st = st[:len(st)-1]
+  }
+- st = append(st, i)
++ st = append(st, stockEntry{price: price, span: span})
 ```
 
-This solves streaming problems where each new value asks: "how far back can I absorb dominated history?"
-
-Stock Span is the canonical example. It keeps a decreasing stack of `(price, span)` entries. When today's price dominates an older compressed entry, it pops that entry and adds the entry's `span` to today's answer. The returned answer is available immediately.
+Values arrive one at a time and the caller expects an answer immediately, so the stack cannot wait for a later pass. It keeps a decreasing stack of `(price, span)` entries, and each entry stands for a run of older days. When today's price dominates an older entry, the code pops that entry and adds its `span` to today's answer.
 
 ![Stock span compressed runs](assets/monotonic-stack-queue-recreated/stock-span-compressed-runs.svg)
-
-**Problem sets created**
-
-- Online Stock Span
-- Asteroid Collision
-- Remove K Digits
-- Remove Duplicate Letters
-
-The common idea is survivor compression. The stack stores enough summary data to answer the current query without keeping every old element.
-
-> **Question answered by the code**
->
-> For today's `price`, how many consecutive days ending today have price `<= price`?
-
-Code segment:
 
 ```go
 span := 1
@@ -374,22 +398,16 @@ for len(st) > 0 && st[len(st)-1].price <= price {
 st = append(st, stockEntry{price: price, span: span})
 ```
 
-Diff from index stack:
-
-```diff
-- st []int
-- pop old index and write ans[old]
-+ st []stockEntry
-+ pop old summary and add old span to today's answer
-```
-
 ## Stack Problem Set: Code
 
 ### Next Greater Element
 
-> **Problem statement**
->
-> Given an integer array `a`, return an array where each position contains the first value to its right that is strictly greater than `a[i]`; use `-1` if no such value exists.
+> **Problem statement.** *[LC 496 Next Greater Element I](https://leetcode.com/problems/next-greater-element-i/), single-array form.* Given an integer array `a`, return an array where each position contains the first value to its right that is strictly greater than `a[i]`; use `-1` if no such value exists.
+
+```text
+Input:  a = [2,1,2,4,3]
+Output: [4,2,4,-1,-1]
+```
 
 ```go
 func nextGreater(a []int) []int {
@@ -414,9 +432,12 @@ func nextGreater(a []int) []int {
 
 ### Daily Temperatures
 
-> **Problem statement**
->
-> Given daily temperatures `t`, return how many days each index must wait for a strictly warmer temperature; use `0` if no warmer day exists.
+> **Problem statement.** *[LC 739 Daily Temperatures](https://leetcode.com/problems/daily-temperatures/).* Given daily temperatures `t`, return how many days each index must wait for a strictly warmer temperature; use `0` if no warmer day exists.
+
+```text
+Input:  t = [73,74,75,71,69,72,76,73]
+Output: [1,1,4,2,1,1,0,0]
+```
 
 ```go
 func dailyTemperatures(t []int) []int {
@@ -438,9 +459,12 @@ func dailyTemperatures(t []int) []int {
 
 ### Next Greater Element II
 
-> **Problem statement**
->
-> Given a circular integer array `a`, return the next strictly greater value for each index while moving right and wrapping at most once; use `-1` if none exists.
+> **Problem statement.** *[LC 503 Next Greater Element II](https://leetcode.com/problems/next-greater-element-ii/).* Given a circular integer array `a`, return the next strictly greater value for each index while moving right and wrapping at most once; use `-1` if none exists.
+
+```text
+Input:  a = [1,2,1]
+Output: [2,-1,2]
+```
 
 ```go
 func nextGreaterCircular(a []int) []int {
@@ -467,9 +491,12 @@ func nextGreaterCircular(a []int) []int {
 
 ### Largest Rectangle In Histogram
 
-> **Problem statement**
->
-> Given histogram heights `h`, where each bar has width `1`, return the largest rectangle area that can be formed inside the histogram.
+> **Problem statement.** *[LC 84 Largest Rectangle in Histogram](https://leetcode.com/problems/largest-rectangle-in-histogram/).* Given histogram heights `h`, where each bar has width `1`, return the largest rectangle area that can be formed inside the histogram.
+
+```text
+Input:  h = [2,1,5,6,2,3]
+Output: 10
+```
 
 ```go
 func largestRectangleArea(h []int) int {
@@ -503,26 +530,15 @@ func largestRectangleArea(h []int) int {
 }
 ```
 
-Notes:
+> [!NOTE]
+> `make([]int, 0, len(h)+1)` reserves room for the sentinel pass. `make([]int, 0, len(h))` is also correct, because Go grows the slice as needed.
 
-- `st := make([]int, 0, len(h)+1)` starts with length `0` and reserves capacity for up to `n+1` indices.
-- The `+1` matches the sentinel pass:
+> [!WARNING]
+> Without the sentinel pass or a cleanup loop, increasing inputs such as `[2, 3, 4]` return the wrong answer, because no smaller bar arrives to pop the stack.
 
-```go
-for i := 0; i <= len(h); i++ {
-```
+> [!IMPORTANT]
+> If an element's answer depends on a future element arriving, the elements left at the end need a sentinel pass, a cleanup loop, or a default answer.
 
-- When `i == len(h)`, `curr` becomes `0`. This fake trailing bar forces all remaining taller bars to pop, so rectangles that extend to the end of the histogram are counted.
-- `make([]int, 0, len(h))` is also correct, because Go grows the slice as needed. Capacity does not affect correctness; the sentinel pass or an explicit cleanup loop does.
-- If the loop changes to `i < len(h)` and there is no cleanup loop, the code is wrong for monotonic increasing inputs such as `[2, 3, 4]`, because no smaller future bar arrives to pop the stack.
-
-General rule:
-
-- Do not decide cleanup based only on increasing versus decreasing, or stack versus queue.
-- Ask: does an element's answer depend on a future breaker element arriving?
-- If yes, unresolved elements left at the end need a sentinel pass, cleanup loop, or default answer.
-
-Examples:
 
 | Problem | Structure | Example leftover case | End handling |
 |---|---|---|---|
@@ -563,9 +579,12 @@ for len(st) > 0 {
 
 ### Trapping Rain Water
 
-> **Problem statement**
->
-> Given elevation heights `h`, where each bar has width `1`, return the total units of water trapped after rain.
+> **Problem statement.** *[LC 42 Trapping Rain Water](https://leetcode.com/problems/trapping-rain-water/).* Given elevation heights `h`, where each bar has width `1`, return the total units of water trapped after rain.
+
+```text
+Input:  h = [4,2,0,3,2,5]
+Output: 9
+```
 
 ```go
 func trap(h []int) int {
@@ -596,9 +615,12 @@ func trap(h []int) int {
 
 ### Sum Of Subarray Minimums
 
-> **Problem statement**
->
-> Given an integer array `a`, return the sum of the minimum value of every contiguous subarray, modulo `1_000_000_007`.
+> **Problem statement.** *[LC 907 Sum of Subarray Minimums](https://leetcode.com/problems/sum-of-subarray-minimums/).* Given an integer array `a`, return the sum of the minimum value of every contiguous subarray, modulo `1_000_000_007`.
+
+```text
+Input:  a = [3,1,2,4]
+Output: 17
+```
 
 ```go
 const mod int64 = 1_000_000_007
@@ -646,9 +668,17 @@ func sumSubarrayMins(a []int) int {
 
 ### Online Stock Span
 
-> **Problem statement**
->
-> Design a stream processor where `Next(price)` returns the number of consecutive days ending today whose prices are less than or equal to today's price.
+> **Problem statement.** *[LC 901 Online Stock Span](https://leetcode.com/problems/online-stock-span/).* Design a stream processor where `Next(price)` returns the number of consecutive days ending today whose prices are less than or equal to today's price.
+
+```text
+Next(100) → 1
+Next(80)  → 1
+Next(60)  → 1
+Next(70)  → 2
+Next(60)  → 1
+Next(75)  → 4
+Next(85)  → 6
+```
 
 ```go
 type StockSpanner struct {
@@ -683,22 +713,27 @@ A monotonic stack had one exit. A new value arrived, popped the tail it dominate
 
 So there are two independent removals, and only one of them is new:
 
-- Back pop keeps the order monotonic. It is identical to the stack. A new arrival drops the tail candidates it dominates, because they can never be the answer again. If you understood the stack, you already own this half.
+- Back pop keeps the order monotonic. It is identical to the stack. A new arrival drops the tail candidates it dominates, because they can never be the answer again.
 - Front pop keeps the answer valid. The front is the current answer, but it is usable only while it is still allowed. Drop it the moment it has gone out.
 
-The front rule is what changes from problem to problem. What "gone out" means ranges from trivial to subtle:
+The front rule changes from problem to problem:
 
-| Problem | The front has gone out when… | How hard |
-| --- | --- | --- |
-| Fixed window (V1) | its index falls outside the last `k` | trivial |
-| Shortest subarray ≥ K (V2) | it has already produced its shortest subarray | subtle |
-| DP transition window (V3) | its index leaves the transition range | trivial |
+| Problem | The front has gone out when… |
+| --- | --- |
+| Fixed window (V1) | its index falls outside the last `k` |
+| Shortest subarray ≥ K (V2) | it has already produced its shortest subarray |
+| DP transition window (V3) | its index leaves the transition range |
 
 For a maximum query the deque decreases front to back, so the front holds the current maximum. Read the answer there, but only after confirming it has not gone out.
 
 ## Queue Variation 1: expire by distance
 
-Sliding-window maximum: report the max of every window of width `k`. This is the easy front rule.
+**Problem ([LC 239 Sliding Window Maximum](https://leetcode.com/problems/sliding-window-maximum/)):** return the maximum of every window of width `k`.
+
+```text
+Input:  nums = [1,3,-1,-3,5,3,6,7], k = 3
+Output: [3,3,5,5,6,7]
+```
 
 The back is pure stack. A new value pops smaller tail values, because a smaller earlier value can never be the maximum of any window that also holds the newer, larger one. The front is new but trivial: the max sits at the front, and it is gone the instant its index slips out of the window.
 
@@ -719,28 +754,39 @@ for i := 0; i < n; i++ {
 }
 ```
 
-**Problems:** Sliding Window Maximum, Sliding Window Minimum (flip the back comparison to `>`).
+> [!WARNING]
+> Expire on `dq[0] <= i-k`. Writing `<` keeps one extra element, so the window holds `k + 1` entries.
+
+**Problems:** [LC 239 Sliding Window Maximum](https://leetcode.com/problems/sliding-window-maximum/), Sliding Window Minimum (flip the back comparison to `>`).
 
 ## Queue Variation 2: expire by usefulness
 
-Here the front rule is about usefulness, not distance.
+**Problem ([LC 862 Shortest Subarray with Sum at Least K](https://leetcode.com/problems/shortest-subarray-with-sum-at-least-k/)):** return the length of the shortest non-empty subarray of `nums` (values may be negative) with sum at least `K`, or `-1` if none exists.
 
-> Shortest non-empty subarray of `nums` (values may be negative) with sum at least `K`. Return `-1` if none exists.
+```text
+Input:  nums = [2,-1,2], K = 3
+Output: 3
 
-With only non-negative numbers, two pointers work: extending right grows the sum, shrinking left shrinks it, so you chase the threshold in one direction. A single negative number kills that, because extending right can now *shrink* the sum, so "grow until valid, then shrink" no longer has a direction.
+Input:  nums = [2,-1,2,1], K = 3   (used by the figure and trace)
+Output: 2
+```
+
+> [!CAUTION]
+> Two pointers work only with non-negative numbers. A single negative number means extending right can *shrink* the sum, so "grow until valid, then shrink" gives wrong answers.
 
 Prefix sums turn every subarray into two points. Let `P[0] = 0` and `P[i] = nums[0] + ... + nums[i-1]`. Then the sum of `nums[j..i-1]` is just `P[i] - P[j]`. Fix the end at prefix index `i`. You want the closest earlier `j` with `P[i] - P[j] >= K`, that is, `P[j] <= P[i] - K`. Closest start means shortest subarray.
 
 ![Variation 2: the front expires by usefulness](assets/monotonic-stack-queue-recreated/msq-09-shortest.svg)
 
-The deque balances two goals. To clear the threshold you want a small `P[j]`; to stay short you want `j` close to `i`. A deque of candidate starts serves both, and both removals are the ones you already know:
+The deque balances two goals. To clear the threshold you want a small `P[j]`; to stay short you want `j` close to `i`. A deque of candidate starts serves both:
 
 - Back pop is the stack move. Before pushing `i` as a future start, drop any tail `j` with `P[j] >= P[i]`. Index `i` is later (shorter windows) and its prefix is smaller-or-equal (easier to clear `K`), so it beats `j` as a start for every future end. `j` is dominated, exactly like a stack. This leaves prefixes increasing front to back.
 - Front pop is new: the front is used up, not expired. The front holds the smallest surviving prefix, so it is the easiest start to clear `K`. At end `i`:
   - if `P[i] - P[front] < K`, nobody behind can clear it either (their prefixes are larger), so stop.
-  - if `P[i] - P[front] >= K`, record the length `i - front`, then retire the front. It did not fall out of a window. It just handed in the shortest subarray it will ever produce, because any later end is farther away and only longer. Then check the next front, which is closer to `i` and gives a shorter length if it also clears `K`.
+  - if `P[i] - P[front] >= K`, record the length `i - front`, then retire the front, because any later end gives a longer subarray. Then check the next front, which is closer to `i` and gives a shorter length if it also clears `K`.
 
-Retire-on-success is the difference from Variation 1: there the front expired by *position*, here it expires by *usefulness*.
+> [!IMPORTANT]
+> In Variation 1 the front expired by *position*. Here it retires by *usefulness*, as soon as it succeeds.
 
 Trace, `nums = [2, -1, 2, 1]`, `K = 3`, so `P = [0, 2, 1, 3, 4]` (deque shown as `index:prefix`):
 
@@ -768,15 +814,24 @@ for i := 0; i <= n; i++ {
 }
 ```
 
-**Problems:** Shortest Subarray with Sum at Least K.
+> [!WARNING]
+> Pop the front with `for`, not `if`. One end can clear `K` for several starts: `[1,2]`, `K = 2` returns 2 with `if`, and the answer is 1.
 
 ## Queue Variation 3: the front feeds the next state
 
-The front rule is easy again (expire by distance). What is new is where the front's value comes from: it is a `dp` state you computed earlier, and the current state is built from it. So this variation is really "how a DP recurrence turns into a deque problem." Do the DP first; the deque comes last.
+**Problem ([LC 1425 Constrained Subsequence Sum](https://leetcode.com/problems/constrained-subsequence-sum/)):** choose a non-empty subsequence of `nums` where consecutive chosen indices are at most `k` apart, and maximize its sum.
 
-Constrained Subsequence Sum: choose a non-empty subsequence of `nums` where consecutive chosen indices are at most `k` apart, and maximize its sum.
+```text
+Input:  nums = [10,2,-10,5,20], k = 2
+Output: 37
+```
 
-Define the state carefully. The tempting definition, "dp[i] = best sum using indices 0..i," cannot hold the constraint, because the rule is about the *gap between consecutive chosen elements* and "0..i" forgets which element was actually taken last. So pin the last element down:
+The front rule is easy again (expire by distance). The front's value is now a `dp` state computed earlier, and the current state is built from it. So this variation is really "how a DP recurrence turns into a deque problem." Do the DP first; the deque comes last.
+
+> [!CAUTION]
+> "dp[i] = best sum using indices 0..i" cannot hold the constraint. The rule is about the *gap between consecutive chosen elements*, and "0..i" forgets which element was taken last.
+
+Pin the last element down:
 
 > dp[i] = best constrained-subsequence sum that **ends exactly at i**, with i included.
 
@@ -786,13 +841,16 @@ Now the constraint is expressible. Since i is taken, the previous chosen index j
 dp[i] = nums[i] + max(0, best dp[j])   over  i-k <= j < i
 ```
 
-The `max(0, ...)` is "begin a fresh subsequence at i" when every reachable predecessor is negative. The answer is `max(dp)` over all i, since the subsequence may end anywhere. (Drop the distance limit and this collapses to "just take every positive number," greedy rather than DP. The limit is exactly what creates the lookup below.)
+The `max(0, ...)` is "begin a fresh subsequence at i" when every reachable predecessor is negative.
+
+> [!IMPORTANT]
+> The answer is `max(dp)` over all i, since the subsequence may end anywhere.
 
 Now read the transition again: every i asks the same question, "what is the largest dp[j] in the window of the last k indices?" As i moves right, that window slides by one. That is Sliding Window Maximum, Variation 1, run on the `dp` array instead of the raw array.
 
 ![Variation 3: the deque serves the recurrence's max](assets/monotonic-stack-queue-recreated/msq-10-dp-window.svg)
 
-The deque does not change the recurrence. It only answers that max in O(1) amortized. Order it by `dp`, decreasing front to back, so the front is the best predecessor still in range. Its two exits keep their Variation 1 meanings, now measured on `dp`:
+The deque answers that max in O(1) amortized. Order it by `dp`, decreasing front to back, so the front is the best predecessor still in range. Its two exits keep their Variation 1 meanings, now measured on `dp`:
 
 - front pop: `dq[0] < i-k`, the predecessor has left the window (distance, same as V1).
 - back pop: `dp[back] <= dp[i]`, the new state dominates weaker tail states (the stack move).
@@ -813,15 +871,18 @@ for i := 0; i < n; i++ {
 }
 ```
 
-**Problems:** Constrained Subsequence Sum, Jump Game VI.
+**Problems:** [LC 1425 Constrained Subsequence Sum](https://leetcode.com/problems/constrained-subsequence-sum/), [LC 1696 Jump Game VI](https://leetcode.com/problems/jump-game-vi/).
 
 ## Queue Problem Set: Code
 
 ### Sliding Window Maximum
 
-> **Problem statement**
->
-> Given an integer array `a` and a window size `k`, return the maximum value in every contiguous window of length `k`.
+> **Problem statement.** *[LC 239 Sliding Window Maximum](https://leetcode.com/problems/sliding-window-maximum/).* Given an integer array `a` and a window size `k`, return the maximum value in every contiguous window of length `k`.
+
+```text
+Input:  a = [1,3,-1,-3,5,3,6,7], k = 3
+Output: [3,3,5,5,6,7]
+```
 
 ```go
 func maxSlidingWindow(a []int, k int) []int {
@@ -852,9 +913,15 @@ func maxSlidingWindow(a []int, k int) []int {
 
 ### Shortest Subarray With Sum At Least K
 
-> **Problem statement**
->
-> Given an integer array `nums`, possibly with negative values, and an integer `k`, return the length of the shortest non-empty contiguous subarray whose sum is at least `k`; return `-1` if no such subarray exists.
+> **Problem statement.** *[LC 862 Shortest Subarray with Sum at Least K](https://leetcode.com/problems/shortest-subarray-with-sum-at-least-k/).* Given an integer array `nums`, possibly with negative values, and an integer `k`, return the length of the shortest non-empty contiguous subarray whose sum is at least `k`; return `-1` if no such subarray exists.
+
+```text
+Input:  nums = [2,-1,2], k = 3
+Output: 3
+
+Input:  nums = [2,-1,2,1], k = 3
+Output: 2
+```
 
 ```go
 func shortestSubarray(nums []int, k int) int {
@@ -891,9 +958,12 @@ func shortestSubarray(nums []int, k int) int {
 
 ### Constrained Subsequence Sum
 
-> **Problem statement**
->
-> Given an integer array `nums` and an integer `k`, choose a non-empty subsequence such that the distance between adjacent chosen indexes is at most `k`; return the maximum possible subsequence sum.
+> **Problem statement.** *[LC 1425 Constrained Subsequence Sum](https://leetcode.com/problems/constrained-subsequence-sum/).* Given an integer array `nums` and an integer `k`, choose a non-empty subsequence such that the distance between adjacent chosen indexes is at most `k`; return the maximum possible subsequence sum.
+
+```text
+Input:  nums = [10,2,-10,5,20], k = 2
+Output: 37
+```
 
 ```go
 func constrainedSubsetSum(nums []int, k int) int {
@@ -931,7 +1001,7 @@ The inner loop does not make the algorithm quadratic.
 For both stack and deque:
 
 - each index is inserted once,
-- each index is removed at most once from a given side,
+- each index is removed at most once,
 - every removal spends work created by an earlier insertion.
 
 So the total number of pushes and pops is linear.
@@ -948,5 +1018,3 @@ So the total number of pushes and pops is linear.
 | fixed-size window max or min | monotonic deque |
 | signed numbers and shortest valid subarray | prefix-sum deque |
 | DP needs best value in last `k` indexes | deque as transition optimizer |
-
-Recognize the variation first; the problem name follows from it.

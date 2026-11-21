@@ -1,42 +1,153 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="700" height="230" viewBox="0 0 700 230" role="img" aria-labelledby="t d">
-  <title id="t">Variation 3: circular reach</title>
-  <desc id="d">Index 2 of the array 1,2,1 finds nothing bigger to its right, so it wraps into a second lap of the same cells and is resolved by the 2 at index 1.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="680" viewBox="0 0 1200 680" role="img" aria-labelledby="title desc">
+  <title id="title">Next greater in the circular array [1, 2, 1]</title>
+  <desc id="desc">Index 2 is resolved on the second lap by the 2 at position 1.</desc>
   <defs>
-    <marker id="ag" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#479a74"/></marker>
     <style>
-      .bg{fill:#fbfaf7}.card{fill:#fff;stroke:#e6e1d5;stroke-width:1.2}
-      .b{fill:#eaeef2;stroke:#9fb1c3;stroke-width:1.4}.g{fill:#d9ece0;stroke:#479a74;stroke-width:1.8}.cur{fill:#fbe7c6;stroke:#d29a3d;stroke-width:1.8}
-      .dim{opacity:.42}
-      .t{font-family:Inter,system-ui,sans-serif;fill:#26323d}.title{font-size:16px;font-weight:700}.lab{font-size:12.5px;fill:#6a7480}.val{font-size:17px;font-weight:700}.tag{font-size:11.5px;fill:#6a7480}.gb{font-size:13px;font-weight:700;fill:#2f7d5c}
-      .c{text-anchor:middle;dominant-baseline:middle}
-      .seam{stroke:#c4b9a6;stroke-width:1.5;stroke-dasharray:4 4}
-      .arg{stroke:#479a74;stroke-width:2.3;fill:none;marker-end:url(#ag)}
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600; }
+      .sub { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; }
+      .lab { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .col { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; text-anchor: middle; }
+      .code { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; }
+      .note { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .res { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 700; }
+      .idx { fill: #a8a29e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; text-anchor: middle; }
+      .ck { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; text-anchor: middle; dominant-baseline: central; }
+      .cw { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+      .cd { fill: #a8a29e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; text-anchor: middle; dominant-baseline: central; }
     </style>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 10 5 0 10z" fill="#78716c"/>
+    </marker>
+    <marker id="aht" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 10 5 0 10z" fill="#9a4d30"/>
+    </marker>
   </defs>
-  <rect class="bg" width="700" height="230"/>
-  <rect class="card" x="8" y="8" width="684" height="214" rx="12"/>
-  <text class="t title" x="26" y="36">Variation 3: circular reach (an index wraps to the front)</text>
-
-  <text class="t gb c" x="378" y="66">next greater(2) = 2, across the wrap</text>
-  <path class="arg" d="M307 78 C 342 48, 414 48, 449 78"/>
-
-  <rect class="b"   x="150" y="82" width="58" height="48" rx="6"/><text class="t val c" x="179" y="106">1</text>
-  <rect class="b"   x="214" y="82" width="58" height="48" rx="6"/><text class="t val c" x="243" y="106">2</text>
-  <rect class="cur" x="278" y="82" width="58" height="48" rx="6"/><text class="t val c" x="307" y="106">1</text>
-
-  <line class="seam" x1="347" y1="70" x2="347" y2="142"/>
-
-  <g class="dim"><rect class="b" x="358" y="82" width="58" height="48" rx="6"/><text class="t val c" x="387" y="106">1</text></g>
-  <rect class="g" x="422" y="82" width="58" height="48" rx="6"/><text class="t val c" x="451" y="106">2</text>
-
-  <text class="t tag c" x="179" y="146">0</text>
-  <text class="t tag c" x="243" y="146">1</text>
-  <text class="t tag c" x="307" y="146">2</text>
-  <text class="t tag c" x="387" y="146">0</text>
-  <text class="t tag c" x="451" y="146">1</text>
-
-  <text class="t tag c" x="243" y="168">first lap</text>
-  <text class="t tag c" x="419" y="168">second lap = same cells, i % n</text>
-
-  <text class="t lab" x="26" y="204">Index 2 has no bigger value to its right, so it wraps and finds 2. Walk 2n, map with i % n, push only on lap one.</text>
+  <text class="h" x="40" y="38">Next greater in the circular array [1, 2, 1]</text>
+  <text class="sub" x="40" y="62">Walk the array twice; the second lap only pops, so index 2 can find the 2 after wrapping.</text>
+  <text class="col" x="196.0" y="104">a written twice: positions 0..5</text>
+  <text class="col" x="620" y="104">stack after (values)</text>
+  <text class="col" x="870" y="104">what this step did</text>
+  <text class="col" x="1085.0" y="104">next greater</text>
+  <rect x="40" y="124" width="46" height="44" rx="6" fill="#ffffff" stroke-width="3" stroke="#44403c"/><text class="ck" x="63.0" y="146.0">1</text>
+  <text class="idx" x="63.0" y="184">0</text>
+  <rect x="92" y="124" width="46" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="115.0" y="146.0">2</text>
+  <text class="idx" x="115.0" y="184">1</text>
+  <rect x="144" y="124" width="46" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="167.0" y="146.0">1</text>
+  <text class="idx" x="167.0" y="184">2</text>
+  <rect x="196" y="124" width="46" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="219.0" y="146.0">1</text>
+  <text class="idx" x="219.0" y="184">3</text>
+  <rect x="248" y="124" width="46" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="271.0" y="146.0">2</text>
+  <text class="idx" x="271.0" y="184">4</text>
+  <rect x="300" y="124" width="46" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="323.0" y="146.0">1</text>
+  <text class="idx" x="323.0" y="184">5</text>
+  <rect x="500" y="124" width="56" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="528.0" y="146.0">1</text>
+  <text class="idx" x="528.0" y="184">i0</text>
+  <text class="sub" x="560" y="151">◂ top</text>
+  <text class="sub" x="770" y="142">push 0</text>
+  <rect x="1000.0" y="124" width="52.666666666666664" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="1026.3333333333333" y="146.0"></text>
+  <rect x="1056.6666666666667" y="124" width="52.666666666666664" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="1083.0" y="146.0"></text>
+  <rect x="1113.3333333333333" y="124" width="52.666666666666664" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="1139.6666666666665" y="146.0"></text>
+  <rect x="40" y="206" width="46" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="63.0" y="228.0">1</text>
+  <text class="idx" x="63.0" y="266">0</text>
+  <rect x="92" y="206" width="46" height="44" rx="6" fill="#ffffff" stroke-width="3" stroke="#44403c"/><text class="ck" x="115.0" y="228.0">2</text>
+  <text class="idx" x="115.0" y="266">1</text>
+  <rect x="144" y="206" width="46" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="167.0" y="228.0">1</text>
+  <text class="idx" x="167.0" y="266">2</text>
+  <rect x="196" y="206" width="46" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="219.0" y="228.0">1</text>
+  <text class="idx" x="219.0" y="266">3</text>
+  <rect x="248" y="206" width="46" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="271.0" y="228.0">2</text>
+  <text class="idx" x="271.0" y="266">4</text>
+  <rect x="300" y="206" width="46" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="323.0" y="228.0">1</text>
+  <text class="idx" x="323.0" y="266">5</text>
+  <rect x="500" y="206" width="56" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="528.0" y="228.0">2</text>
+  <text class="idx" x="528.0" y="266">i1</text>
+  <text class="sub" x="560" y="233">◂ top</text>
+  <text class="res" x="770" y="224">pop 0 (1): next greater 2</text>
+  <text class="sub" x="770" y="244">push 1</text>
+  <rect x="1000.0" y="206" width="52.666666666666664" height="44" rx="6" fill="#6f8c75" stroke="#506b56" stroke-width="1.5"/><text class="cw" x="1026.3333333333333" y="228.0">2</text>
+  <rect x="1056.6666666666667" y="206" width="52.666666666666664" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="1083.0" y="228.0"></text>
+  <rect x="1113.3333333333333" y="206" width="52.666666666666664" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="1139.6666666666665" y="228.0"></text>
+  <rect x="40" y="288" width="46" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="63.0" y="310.0">1</text>
+  <text class="idx" x="63.0" y="348">0</text>
+  <rect x="92" y="288" width="46" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="115.0" y="310.0">2</text>
+  <text class="idx" x="115.0" y="348">1</text>
+  <rect x="144" y="288" width="46" height="44" rx="6" fill="#ffffff" stroke-width="3" stroke="#44403c"/><text class="ck" x="167.0" y="310.0">1</text>
+  <text class="idx" x="167.0" y="348">2</text>
+  <rect x="196" y="288" width="46" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="219.0" y="310.0">1</text>
+  <text class="idx" x="219.0" y="348">3</text>
+  <rect x="248" y="288" width="46" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="271.0" y="310.0">2</text>
+  <text class="idx" x="271.0" y="348">4</text>
+  <rect x="300" y="288" width="46" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="323.0" y="310.0">1</text>
+  <text class="idx" x="323.0" y="348">5</text>
+  <rect x="500" y="288" width="56" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="528.0" y="310.0">2</text>
+  <text class="idx" x="528.0" y="348">i1</text>
+  <rect x="562" y="288" width="56" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="590.0" y="310.0">1</text>
+  <text class="idx" x="590.0" y="348">i2</text>
+  <text class="sub" x="622" y="315">◂ top</text>
+  <text class="sub" x="770" y="306">push 2</text>
+  <rect x="1000.0" y="288" width="52.666666666666664" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="1026.3333333333333" y="310.0">2</text>
+  <rect x="1056.6666666666667" y="288" width="52.666666666666664" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="1083.0" y="310.0"></text>
+  <rect x="1113.3333333333333" y="288" width="52.666666666666664" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="1139.6666666666665" y="310.0"></text>
+  <rect x="40" y="370" width="46" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="63.0" y="392.0">1</text>
+  <text class="idx" x="63.0" y="430">0</text>
+  <rect x="92" y="370" width="46" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="115.0" y="392.0">2</text>
+  <text class="idx" x="115.0" y="430">1</text>
+  <rect x="144" y="370" width="46" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="167.0" y="392.0">1</text>
+  <text class="idx" x="167.0" y="430">2</text>
+  <rect x="196" y="370" width="46" height="44" rx="6" fill="#ffffff" stroke-width="3" stroke="#44403c"/><text class="ck" x="219.0" y="392.0">1</text>
+  <text class="idx" x="219.0" y="430">3</text>
+  <rect x="248" y="370" width="46" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="271.0" y="392.0">2</text>
+  <text class="idx" x="271.0" y="430">4</text>
+  <rect x="300" y="370" width="46" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="323.0" y="392.0">1</text>
+  <text class="idx" x="323.0" y="430">5</text>
+  <rect x="500" y="370" width="56" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="528.0" y="392.0">2</text>
+  <text class="idx" x="528.0" y="430">i1</text>
+  <rect x="562" y="370" width="56" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="590.0" y="392.0">1</text>
+  <text class="idx" x="590.0" y="430">i2</text>
+  <text class="sub" x="622" y="397">◂ top</text>
+  <text class="sub" x="770" y="388">second lap: no push</text>
+  <rect x="1000.0" y="370" width="52.666666666666664" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="1026.3333333333333" y="392.0">2</text>
+  <rect x="1056.6666666666667" y="370" width="52.666666666666664" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="1083.0" y="392.0"></text>
+  <rect x="1113.3333333333333" y="370" width="52.666666666666664" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="1139.6666666666665" y="392.0"></text>
+  <rect x="40" y="452" width="46" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="63.0" y="474.0">1</text>
+  <text class="idx" x="63.0" y="512">0</text>
+  <rect x="92" y="452" width="46" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="115.0" y="474.0">2</text>
+  <text class="idx" x="115.0" y="512">1</text>
+  <rect x="144" y="452" width="46" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="167.0" y="474.0">1</text>
+  <text class="idx" x="167.0" y="512">2</text>
+  <rect x="196" y="452" width="46" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="219.0" y="474.0">1</text>
+  <text class="idx" x="219.0" y="512">3</text>
+  <rect x="248" y="452" width="46" height="44" rx="6" fill="#ffffff" stroke-width="3" stroke="#44403c"/><text class="ck" x="271.0" y="474.0">2</text>
+  <text class="idx" x="271.0" y="512">4</text>
+  <rect x="300" y="452" width="46" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="323.0" y="474.0">1</text>
+  <text class="idx" x="323.0" y="512">5</text>
+  <rect x="500" y="452" width="56" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="528.0" y="474.0">2</text>
+  <text class="idx" x="528.0" y="512">i1</text>
+  <text class="sub" x="560" y="479">◂ top</text>
+  <text class="res" x="770" y="470">pop 2 (1): next greater 2</text>
+  <text class="sub" x="770" y="490">second lap: no push</text>
+  <rect x="1000.0" y="452" width="52.666666666666664" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="1026.3333333333333" y="474.0">2</text>
+  <rect x="1056.6666666666667" y="452" width="52.666666666666664" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="1083.0" y="474.0"></text>
+  <rect x="1113.3333333333333" y="452" width="52.666666666666664" height="44" rx="6" fill="#6f8c75" stroke="#506b56" stroke-width="1.5"/><text class="cw" x="1139.6666666666665" y="474.0">2</text>
+  <rect x="40" y="534" width="46" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="63.0" y="556.0">1</text>
+  <text class="idx" x="63.0" y="594">0</text>
+  <rect x="92" y="534" width="46" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="115.0" y="556.0">2</text>
+  <text class="idx" x="115.0" y="594">1</text>
+  <rect x="144" y="534" width="46" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="167.0" y="556.0">1</text>
+  <text class="idx" x="167.0" y="594">2</text>
+  <rect x="196" y="534" width="46" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="219.0" y="556.0">1</text>
+  <text class="idx" x="219.0" y="594">3</text>
+  <rect x="248" y="534" width="46" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="271.0" y="556.0">2</text>
+  <text class="idx" x="271.0" y="594">4</text>
+  <rect x="300" y="534" width="46" height="44" rx="6" fill="#ffffff" stroke-width="3" stroke="#44403c"/><text class="ck" x="323.0" y="556.0">1</text>
+  <text class="idx" x="323.0" y="594">5</text>
+  <rect x="500" y="534" width="56" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="528.0" y="556.0">2</text>
+  <text class="idx" x="528.0" y="594">i1</text>
+  <text class="sub" x="560" y="561">◂ top</text>
+  <text class="sub" x="770" y="552">second lap: no push</text>
+  <rect x="1000.0" y="534" width="52.666666666666664" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="1026.3333333333333" y="556.0">2</text>
+  <rect x="1056.6666666666667" y="534" width="52.666666666666664" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="1083.0" y="556.0"></text>
+  <rect x="1113.3333333333333" y="534" width="52.666666666666664" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="1139.6666666666665" y="556.0">2</text>
+  <text class="note" x="40" y="640">Positions 3 to 5 are the same cells again (i % 3). Index 1 is never popped: nothing is bigger than 2, so it keeps -1.</text>
 </svg>

@@ -1,18 +1,8 @@
 # Start Here
 
-Dynamic programming is **recursion that never solves the same subproblem twice**. If you can write the brute-force recursion, you already have most of the answer. The rest follows the same four steps every time:
-
 ```text
 brute force (recursion)  ->  memoization (top-down)  ->  tabulation (bottom-up)  ->  space optimization
 ```
-
-You get a DP by working from the recursion: write the plain recursion, notice it recomputes the same states, cache them, turn the cache into a loop, then drop the parts of the loop you no longer read. Every problem in this note follows those four steps, so the only thinking left per problem is *"what is the state, and what are the choices?"*
-
-![The four-step DP recipe](assets/start/dp-recipe.svg)
-
-> Code here is Go to match the rest of this repo, but the **method** is language-agnostic. The recurrence, the index inversion, and the space trick read the same in C++ or Java.
-
----
 
 ## Is it even a DP problem? (two signals)
 

@@ -1,12 +1,5 @@
 # Linked Lists In Go
 
-Audience: Senior and staff interviews
-Language: Go 1.22
-
-Sections 1 to 4 cover the node, walking, and deleting. Sections 5 to 7 reverse. Sections 8 to 14 use two pointers. Sections 15 to 21 build new lists. Section 22 is the doubly linked list behind an LRU cache.
-
----
-
 ## 1. Nodes and pointers
 
 A linked list is a chain of nodes. Each node holds a value and a pointer to the next node. The last node points to `nil`. You hold the list by a pointer to its first node, `head`.
