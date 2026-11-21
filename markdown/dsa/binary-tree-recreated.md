@@ -1,9 +1,5 @@
 # Binary Tree, Recreated From One Recursion (Go)
 
-
-
----
-
 ## The One Mechanism
 
 Every binary-tree solution in the tag is a single function:

@@ -86,7 +86,7 @@
 }
 [data-skin="chalk"] body.study-reader .doc-head h1 { line-height: 1.1; }
 [data-skin="chalk"] body.study-reader .doc-head .kicker { font-family: var(--hand); font-size: 17px; letter-spacing: .02em; }
-[data-skin="chalk"] body.study-reader #study-contents .rail-sec.on {
+[data-skin="chalk"] body.study-reader .rail-sections .rail-sec.on {
   background: none; border-left-color: var(--accent); color: var(--accent);
 }
 

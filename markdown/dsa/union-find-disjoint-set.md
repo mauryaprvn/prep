@@ -1,40 +1,11 @@
 # Union-Find: Components that remember
 
-Audience: senior and staff interviews  
-Language: Go 1.22+
-
-Suppose five computers begin with no cables between them. At that moment there are five networks, each containing one computer. A cable joins `0` and `1`; another joins `3` and `4`. We now have three networks. When a cable later joins `1` and `4`, it does more than connect two computers: it joins the whole group containing `1` with the whole group containing `4`.
-
-![Components acquire a shared representative as edges join them](assets/union-find-disjoint-set/components-acquire-names.svg)
-
-Now ask whether `0` can reach `3`. A DFS would walk the cables until it found a route. That is reasonable once. It becomes wasteful when cables keep arriving and the same question is asked after every change. We would rather remember the groups we have already discovered.
-
-Give every group a name. Initially, each node names its own one-node group. When an edge joins two groups, keep one name for the merged group and retire the other. Then connectivity becomes a comparison:
-
 ```text
 find(x)       = the current name of x's group
 union(a, b)  = give both groups one shared name
 
 a and b are connected exactly when find(a) == find(b)
 ```
-
-That remembered partition is Union-Find, also called Disjoint Set Union (DSU). It does not remember every graph edge, and it cannot reconstruct a route from `a` to `b`. It remembers only which nodes currently belong together. That narrower promise is precisely why it can update and answer connectivity much faster than rerunning a traversal.
-
-## Journey map
-
-The tutorial grows outward from one promise: DSU remembers which items belong together after merges.
-
-| Stage | Question it answers |
-|---|---|
-| Build the structure | How can roots, balancing, and path compression maintain groups cheaply? |
-| Read union's result | Did an edge merge components, close a cycle, or reduce the group count? |
-| Choose the right model | Should nodes represent accounts, grid cells, coordinates, positions, or something else? |
-| Carry more information | Does each component need a size, payload, ratio, offset, or parity? |
-| Rearrange the work | Can sorting or reversing time turn changing connectivity into monotone additions? |
-
-Each later problem earns its place by changing one of those answers. Problems that use the same answer belong to the same pattern rather than receiving another full solution.
-
-The next question is the one that shapes the data structure: how can one group change its name without rewriting the name stored beside every member?
 
 ## Store the name as a parent forest
 

@@ -1,24 +1,82 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="720" height="190" viewBox="0 0 720 190" role="img" aria-labelledby="title desc">
-  <title id="title">Boundary tie rules</title>
-  <desc id="desc">Closed intervals process starts before ends at the same coordinate. Half-open intervals process ends before starts.</desc>
-  <defs><style>
-    .t{font:700 16px system-ui,sans-serif;fill:#0f172a}.s{font:12px system-ui,sans-serif;fill:#475569}.b{font:700 12px system-ui,sans-serif}
-    .box{fill:#f8fafc;stroke:#cbd5e1;rx:8}.good{fill:#dcfce7;stroke:#16a34a;rx:5}.bad{fill:#fee2e2;stroke:#dc2626;rx:5}
-    .iv{fill:#dbeafe;stroke:#2563eb;stroke-width:2;rx:6}.mt{fill:#ede9fe;stroke:#7c3aed;stroke-width:2;rx:6}
-  </style></defs>
-  <text x="28" y="30" class="t">Same coordinate events encode interval semantics</text>
-  <g transform="translate(42 58)">
-    <rect class="box" x="0" y="0" width="300" height="104"/>
-    <text x="16" y="24" class="b" fill="#0f172a">Closed merge</text>
-    <rect class="iv" x="36" y="42" width="86" height="22"/><text x="60" y="57" class="s">[1,4]</text>
-    <rect class="iv" x="122" y="42" width="86" height="22"/><text x="146" y="57" class="s">[4,6]</text>
-    <rect class="good" x="16" y="74" width="250" height="22"/><text x="28" y="89" class="s">at 4: start before end -> stays connected</text>
-  </g>
-  <g transform="translate(378 58)">
-    <rect class="box" x="0" y="0" width="300" height="104"/>
-    <text x="16" y="24" class="b" fill="#0f172a">Half-open meetings</text>
-    <rect class="mt" x="36" y="42" width="86" height="22"/><text x="58" y="57" class="s">[1,4)</text>
-    <rect class="mt" x="122" y="42" width="86" height="22"/><text x="144" y="57" class="s">[4,6)</text>
-    <rect class="good" x="16" y="74" width="250" height="22"/><text x="28" y="89" class="s">at 4: end before start -> room is reused</text>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="568" viewBox="0 0 1200 568" role="img" aria-labelledby="title desc">
+  <title id="title">The tie at x = 4 decides whether [1,4] and [4,5] touch</title>
+  <desc id="desc">Start-first keeps the count at 1 and merges into [1,5]; end-first drops it to 0, so a room is reused.</desc>
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600; }
+      .sub { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; }
+      .lab { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .col { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; text-anchor: middle; }
+      .code { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; }
+      .note { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .res { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 700; }
+      .idx { fill: #a8a29e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; text-anchor: middle; }
+      .ck { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; text-anchor: middle; dominant-baseline: central; }
+      .cw { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+      .cd { fill: #a8a29e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; text-anchor: middle; dominant-baseline: central; }
+    </style>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 10 5 0 10z" fill="#78716c"/>
+    </marker>
+    <marker id="aht" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 10 5 0 10z" fill="#9a4d30"/>
+    </marker>
+  </defs>
+  <text class="h" x="40" y="38">The tie at x = 4 decides whether [1,4] and [4,5] touch</text>
+  <text class="sub" x="40" y="62">Green events share the coordinate 4; only their order differs.</text>
+  <text class="h" style="font-size:15px" x="40" y="100">closed [1,4] and [4,5]: start before end</text>
+  <rect x="211.66666666666666" y="116" width="184.99999999999997" height="24" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="ck" x="304.16666666666663" y="128.0" style="font-size:13px">[1,4]</text>
+  <rect x="396.66666666666663" y="146" width="61.666666666666686" height="24" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="ck" x="427.5" y="158.0" style="font-size:13px">[4,5]</text>
+  <line x1="150" y1="190" x2="520" y2="190" stroke="#a8a29e" stroke-width="1.5"/>
+  <line x1="150.0" y1="186" x2="150.0" y2="194" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="150.0" y="210">0</text>
+  <line x1="211.66666666666666" y1="186" x2="211.66666666666666" y2="194" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="211.66666666666666" y="210">1</text>
+  <line x1="273.3333333333333" y1="186" x2="273.3333333333333" y2="194" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="273.3333333333333" y="210">2</text>
+  <line x1="335.0" y1="186" x2="335.0" y2="194" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="335.0" y="210">3</text>
+  <line x1="396.66666666666663" y1="186" x2="396.66666666666663" y2="194" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="396.66666666666663" y="210">4</text>
+  <line x1="458.3333333333333" y1="186" x2="458.3333333333333" y2="194" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="458.3333333333333" y="210">5</text>
+  <line x1="520.0" y1="186" x2="520.0" y2="194" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="520.0" y="210">6</text>
+  <text class="col" x="600" y="130" text-anchor="start">events in order, count after each</text>
+  <rect x="600" y="144" width="120" height="34" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="660.0" y="161.0">1+  → 1</text>
+  <rect x="730" y="144" width="120" height="34" rx="6" fill="#6f8c75" stroke="#506b56" stroke-width="1.5"/><text class="cw" x="790.0" y="161.0">4+  → 2</text>
+  <rect x="860" y="144" width="120" height="34" rx="6" fill="#6f8c75" stroke="#506b56" stroke-width="1.5"/><text class="cw" x="920.0" y="161.0">4−  → 1</text>
+  <rect x="990" y="144" width="120" height="34" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="1050.0" y="161.0">5−  → 0</text>
+  <text class="res" x="600" y="206">count stays 1 at x = 4: one block [1,5]</text>
+  <text class="h" style="font-size:15px" x="40" y="300">half-open [1,4) and [4,5): end before start</text>
+  <rect x="211.66666666666666" y="316" width="184.99999999999997" height="24" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="ck" x="304.16666666666663" y="328.0" style="font-size:13px">[1,4]</text>
+  <rect x="396.66666666666663" y="346" width="61.666666666666686" height="24" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="ck" x="427.5" y="358.0" style="font-size:13px">[4,5]</text>
+  <line x1="150" y1="390" x2="520" y2="390" stroke="#a8a29e" stroke-width="1.5"/>
+  <line x1="150.0" y1="386" x2="150.0" y2="394" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="150.0" y="410">0</text>
+  <line x1="211.66666666666666" y1="386" x2="211.66666666666666" y2="394" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="211.66666666666666" y="410">1</text>
+  <line x1="273.3333333333333" y1="386" x2="273.3333333333333" y2="394" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="273.3333333333333" y="410">2</text>
+  <line x1="335.0" y1="386" x2="335.0" y2="394" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="335.0" y="410">3</text>
+  <line x1="396.66666666666663" y1="386" x2="396.66666666666663" y2="394" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="396.66666666666663" y="410">4</text>
+  <line x1="458.3333333333333" y1="386" x2="458.3333333333333" y2="394" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="458.3333333333333" y="410">5</text>
+  <line x1="520.0" y1="386" x2="520.0" y2="394" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="520.0" y="410">6</text>
+  <text class="col" x="600" y="330" text-anchor="start">events in order, count after each</text>
+  <rect x="600" y="344" width="120" height="34" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="660.0" y="361.0">1+  → 1</text>
+  <rect x="730" y="344" width="120" height="34" rx="6" fill="#6f8c75" stroke="#506b56" stroke-width="1.5"/><text class="cw" x="790.0" y="361.0">4−  → 0</text>
+  <rect x="860" y="344" width="120" height="34" rx="6" fill="#6f8c75" stroke="#506b56" stroke-width="1.5"/><text class="cw" x="920.0" y="361.0">4+  → 1</text>
+  <rect x="990" y="344" width="120" height="34" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="1050.0" y="361.0">5−  → 0</text>
+  <text class="res" x="600" y="406">count drops to 0 at x = 4: the room is free again</text>
+  <text class="note" x="40" y="500">At x = 4 one interval ends and one starts. The tie rule in the sort decides which is applied first,</text>
+  <text class="note" x="40" y="524">and with it whether the two intervals count as touching (merge) or as back to back (reuse).</text>
 </svg>

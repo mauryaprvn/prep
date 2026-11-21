@@ -1,19 +1,5 @@
 # Trie: Staff Interview Prep (Go)
 
-Audience: Senior and staff interviews
-Language: Go 1.22
-Goal: learn the **prefix-path invariant** first, then solve each named LeetCode problem as a small change to it.
-
-The note follows this order:
-
-```text
-invariant -> variation -> why this variation creates the problem -> implementation
-```
-
-If you're unsure of the invariant, your code may pass small inputs and then fail on the edge cases the interviewer adds. Once the invariant is clear, the implementation is short.
-
----
-
 ## 1. The Trie Invariant
 
 A trie is a tree where **each edge is labeled with one symbol** from the alphabet, and the string at any node is the concatenation of edge labels from the root to that node. One bit per node tells you "yes, the prefix I represent is a stored word."

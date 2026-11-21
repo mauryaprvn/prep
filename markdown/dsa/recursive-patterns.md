@@ -1,15 +1,5 @@
 # Recursive Patterns
 
-Audience: Senior and staff interviews
-Language: Go 1.22
-Goal: learn the recursion **contract** first, then see named problems as variations of the same mechanism.
-
-The note starts from two basic templates, and each section changes one thing in the previous section's code:
-
-```text
-contract -> seed template -> variation (one tweak) -> problem family -> code
-```
-
 ## The Recursion Contract
 
 A recursive function is a contract you trust before it is implemented:

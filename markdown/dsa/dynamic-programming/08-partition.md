@@ -1,19 +1,6 @@
 # Partition DP / MCM
 
-Continues the series ([hub](00-start.md) · [strings](04-strings.md) · [LIS](07-lis.md)). Partition DP answers problems of the form *"chop this sequence into pieces optimally."* The whole family rests on one idea: **pick a split point `k` that makes the two sides independent**, then recurse on each side.
-
-![The partition DP family](assets/partition/partition-map.svg)
-
-There are two state shapes, and most of the work is recognising which one you need:
-
-![Front partition vs interval partition](assets/partition/partition-front-vs-interval.svg)
-
-- **Interval partition** `f(i, j)` splits a *range* `[i..j]` at an interior `k` into `[i..k]` and `[k+1..j]`. 2-D, triangular, filled by length. (MCM, Burst Balloons, Cut a Stick.)
-- **Front partition** `f(i)` splits the *last chunk* off a prefix `[0..i]`. 1-D, filled left to right. (Palindrome Partitioning II, Max-Sum Partition; also Word Break / Decode Ways from the [string-state-shape note](05-string-state-shape.md).)
-
-> Go 1.21+ has builtin `min`/`max`. `const INF = 1 << 60`. The stick variant uses `import "sort"`.
-
----
+> `const INF = 1 << 60` marks "impossible".
 
 ## Problem 1: Matrix Chain Multiplication
 

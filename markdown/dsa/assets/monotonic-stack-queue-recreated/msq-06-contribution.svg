@@ -1,44 +1,101 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="700" height="278" viewBox="0 0 700 278" role="img" aria-labelledby="t d">
-  <title id="t">Variation 6: the subarrays an index owns</title>
-  <desc id="d">In the array 1,4,3,5,1 the value 3 at index 2 is the minimum of every subarray bounded by the smaller 1s on each side. Its start can be index 1 or 2 and its end index 2 or 3, so it owns 2 by 2 equals 4 subarrays.</desc>
-  <defs>
-    <style>
-      .bg{fill:#fbfaf7}.card{fill:#fff;stroke:#e6e1d5;stroke-width:1.2}
-      .b{fill:#eaeef2;stroke:#9fb1c3;stroke-width:1.4}.own{fill:#d9ece0;stroke:#479a74;stroke-width:1.9}.wall{fill:#f3e2df;stroke:#c58b82;stroke-width:1.6}
-      .band{fill:#479a74;opacity:.10}
-      .t{font-family:Inter,system-ui,sans-serif;fill:#26323d}.title{font-size:16px;font-weight:700}.lab{font-size:12.5px;fill:#6a7480}.val{font-size:16px;font-weight:700}.tag{font-size:11.5px;fill:#6a7480}
-      .gb{font-size:12.5px;font-weight:700;fill:#2f7d5c}.wl{font-size:11px;font-weight:700;fill:#a9635a}
-      .bl{stroke:#4a7fb5;stroke-width:2;fill:none}.blb{font-size:12px;font-weight:700;fill:#356394}
-      .am{stroke:#c98a2f;stroke-width:2;fill:none}.amb{font-size:12px;font-weight:700;fill:#a8730f}
-      .c{text-anchor:middle;dominant-baseline:middle}
-    </style>
-  </defs>
-  <rect class="bg" width="700" height="278"/>
-  <rect class="card" x="8" y="8" width="684" height="262" rx="12"/>
-  <text class="t title" x="26" y="34">Variation 6: the subarrays an index owns</text>
-
-  <rect class="band" x="166" y="62" width="294" height="108" rx="6"/>
-  <text class="t gb c" x="268" y="76">3 is the smallest here</text>
-
-  <rect class="wall" x="100" y="152" width="62" height="18" rx="5"/><text class="t val c" x="131" y="161">1</text>
-  <rect class="b"    x="190" y="98"  width="62" height="72" rx="5"/><text class="t val c" x="221" y="134">4</text>
-  <rect class="own"  x="280" y="116" width="62" height="54" rx="5"/><text class="t val c" x="311" y="143">3</text>
-  <rect class="b"    x="370" y="80"  width="62" height="90" rx="5"/><text class="t val c" x="401" y="125">5</text>
-  <rect class="wall" x="460" y="152" width="62" height="18" rx="5"/><text class="t val c" x="491" y="161">1</text>
-
-  <text class="t wl c" x="131" y="144">smaller wall</text>
-  <text class="t wl c" x="491" y="144">smaller wall</text>
-
-  <text class="t tag c" x="131" y="184">index 0</text>
-  <text class="t tag c" x="221" y="184">index 1</text>
-  <text class="t tag c" x="311" y="184">index 2</text>
-  <text class="t tag c" x="401" y="184">index 3</text>
-  <text class="t tag c" x="491" y="184">index 4</text>
-
-  <path class="bl" d="M221 200 v6 M221 200 H311 M311 200 v6"/>
-  <text class="t blb c" x="266" y="216">start = index 1 or 2  (2 choices)</text>
-  <path class="am" d="M311 226 v6 M311 226 H401 M401 226 v6"/>
-  <text class="t amb c" x="356" y="248">end = index 2 or 3  (2 choices)</text>
-
-  <text class="t lab" x="26" y="264">3 is the minimum of 2 &#215; 2 = 4 subarrays, so it adds 3 &#215; 2 &#215; 2 = 12. Count each index once, not each subarray.</text>
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="480" viewBox="0 0 1200 480" role="img" aria-labelledby="title desc"><title id="title">Sum of Subarray Minimums on [3, 1, 2, 4]: who owns each subarray</title><desc id="desc">A grid of all ten subarrays by start and end, coloured by the index that holds the minimum. Index 1 owns a rectangle of 2 starts by 3 ends. The contributions 3, 6, 4 and 4 total 17.</desc><defs><style>
+text{white-space:pre}
+.h{fill:#44403c;font-family:ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif;font-size:17px;font-weight:600}
+.s{fill:#78716c;font-family:ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif;font-size:12px}
+.l{fill:#57534e;font-family:ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif;font-size:13px}
+.b{fill:#44403c;font-family:ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif;font-size:13px;font-weight:600}
+.r{fill:#9a4d30;font-family:ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif;font-size:14px;font-weight:700}
+.c{fill:#44403c;font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:14px}
+.cs{fill:#78716c;font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:12px}
+.cb{fill:#44403c;font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:15px;font-weight:700}
+</style></defs>
+<text class="h" x="40" y="36">Who owns each subarray of [3, 1, 2, 4]</text>
+<text class="s" x="40" y="58">Each cell is one subarray. Its colour is the index that holds the minimum.</text>
+<text class="s" x="347.0" y="88" text-anchor="middle">subarray end</text>
+<text class="s" x="40" y="166">subarray</text>
+<text class="s" x="40" y="182">start</text>
+<text class="cs" x="182.0" y="114" text-anchor="middle">end 0</text>
+<text class="cs" x="292.0" y="114" text-anchor="middle">end 1</text>
+<text class="cs" x="402.0" y="114" text-anchor="middle">end 2</text>
+<text class="cs" x="512.0" y="114" text-anchor="middle">end 3</text>
+<text class="cs" x="118" y="170.0" text-anchor="end">0</text>
+<text class="cs" x="118" y="244.0" text-anchor="end">1</text>
+<text class="cs" x="118" y="318.0" text-anchor="end">2</text>
+<text class="cs" x="118" y="392.0" text-anchor="end">3</text>
+<rect x="130" y="132" width="104" height="68" rx="7" fill="#78716c" stroke="#57534e" stroke-width="2"/>
+<text class="c" x="182.0" y="161" text-anchor="middle" style="fill:#fff">3</text>
+<text class="cs" x="182.0" y="183" text-anchor="middle" style="fill:#fff">min 3</text>
+<rect x="240" y="132" width="104" height="68" rx="7" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+<text class="c" x="292.0" y="161" text-anchor="middle" style="fill:#fff">3 1</text>
+<text class="cs" x="292.0" y="183" text-anchor="middle" style="fill:#fff">min 1</text>
+<rect x="350" y="132" width="104" height="68" rx="7" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+<text class="c" x="402.0" y="161" text-anchor="middle" style="fill:#fff">3 1 2</text>
+<text class="cs" x="402.0" y="183" text-anchor="middle" style="fill:#fff">min 1</text>
+<rect x="460" y="132" width="104" height="68" rx="7" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+<text class="c" x="512.0" y="161" text-anchor="middle" style="fill:#fff">3 1 2 4</text>
+<text class="cs" x="512.0" y="183" text-anchor="middle" style="fill:#fff">min 1</text>
+<rect x="240" y="206" width="104" height="68" rx="7" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+<text class="c" x="292.0" y="235" text-anchor="middle" style="fill:#fff">1</text>
+<text class="cs" x="292.0" y="257" text-anchor="middle" style="fill:#fff">min 1</text>
+<rect x="350" y="206" width="104" height="68" rx="7" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+<text class="c" x="402.0" y="235" text-anchor="middle" style="fill:#fff">1 2</text>
+<text class="cs" x="402.0" y="257" text-anchor="middle" style="fill:#fff">min 1</text>
+<rect x="460" y="206" width="104" height="68" rx="7" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+<text class="c" x="512.0" y="235" text-anchor="middle" style="fill:#fff">1 2 4</text>
+<text class="cs" x="512.0" y="257" text-anchor="middle" style="fill:#fff">min 1</text>
+<rect x="350" y="280" width="104" height="68" rx="7" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+<text class="c" x="402.0" y="309" text-anchor="middle" style="fill:#fff">2</text>
+<text class="cs" x="402.0" y="331" text-anchor="middle" style="fill:#fff">min 2</text>
+<rect x="460" y="280" width="104" height="68" rx="7" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+<text class="c" x="512.0" y="309" text-anchor="middle" style="fill:#fff">2 4</text>
+<text class="cs" x="512.0" y="331" text-anchor="middle" style="fill:#fff">min 2</text>
+<rect x="460" y="354" width="104" height="68" rx="7" fill="#e7e5e4" stroke="#78716c" stroke-width="2"/>
+<text class="c" x="512.0" y="383" text-anchor="middle" style="fill:#44403c">4</text>
+<text class="cs" x="512.0" y="405" text-anchor="middle" style="fill:#44403c">min 4</text>
+<rect x="235" y="127" width="334" height="152" rx="11" fill="none" stroke="#44403c" stroke-width="3"/>
+<text class="b" x="130" y="304">Index 1 owns a rectangle:</text>
+<text class="l" x="130" y="326">starts 0, 1  ×  ends 1, 2, 3</text>
+<text class="r" x="130" y="350">2 × 3 = 6 subarrays</text>
+<text class="l" x="40" y="450">Any allowed start pairs with any allowed end, so the cells of one index always form a rectangle.</text>
+<text class="s" x="650" y="132" text-anchor="start">owner</text>
+<text class="s" x="835" y="132" text-anchor="middle">starts</text>
+<text class="s" x="910" y="132" text-anchor="middle">ends</text>
+<text class="s" x="990" y="132" text-anchor="middle">owned</text>
+<text class="s" x="1105" y="132" text-anchor="middle">value × owned</text>
+<path d="M650 144 L1160 144" stroke="#d6d3d1" stroke-width="1.5" stroke-linecap="round" fill="none"/>
+<rect x="650" y="159" width="34" height="34" rx="7" fill="#78716c" stroke="#57534e" stroke-width="2"/>
+<text class="c" x="667" y="181" text-anchor="middle" style="fill:#fff">3</text>
+<text class="l" x="698" y="181">index 0</text>
+<text class="c" x="835" y="182" text-anchor="middle">1</text>
+<text class="c" x="910" y="182" text-anchor="middle">1</text>
+<text class="cb" x="990" y="182" text-anchor="middle">1</text>
+<text class="c" x="1105" y="182" text-anchor="middle">3 × 1 = 3</text>
+<path d="M650 203 L1160 203" stroke="#e7e5e4" stroke-width="1" stroke-linecap="round" fill="none"/>
+<rect x="650" y="215" width="34" height="34" rx="7" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+<text class="c" x="667" y="237" text-anchor="middle" style="fill:#fff">1</text>
+<text class="l" x="698" y="237">index 1</text>
+<text class="c" x="835" y="238" text-anchor="middle">2</text>
+<text class="c" x="910" y="238" text-anchor="middle">3</text>
+<text class="cb" x="990" y="238" text-anchor="middle">6</text>
+<text class="c" x="1105" y="238" text-anchor="middle">1 × 6 = 6</text>
+<path d="M650 259 L1160 259" stroke="#e7e5e4" stroke-width="1" stroke-linecap="round" fill="none"/>
+<rect x="650" y="271" width="34" height="34" rx="7" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+<text class="c" x="667" y="293" text-anchor="middle" style="fill:#fff">2</text>
+<text class="l" x="698" y="293">index 2</text>
+<text class="c" x="835" y="294" text-anchor="middle">1</text>
+<text class="c" x="910" y="294" text-anchor="middle">2</text>
+<text class="cb" x="990" y="294" text-anchor="middle">2</text>
+<text class="c" x="1105" y="294" text-anchor="middle">2 × 2 = 4</text>
+<path d="M650 315 L1160 315" stroke="#e7e5e4" stroke-width="1" stroke-linecap="round" fill="none"/>
+<rect x="650" y="327" width="34" height="34" rx="7" fill="#e7e5e4" stroke="#78716c" stroke-width="2"/>
+<text class="c" x="667" y="349" text-anchor="middle" style="fill:#44403c">4</text>
+<text class="l" x="698" y="349">index 3</text>
+<text class="c" x="835" y="350" text-anchor="middle">1</text>
+<text class="c" x="910" y="350" text-anchor="middle">1</text>
+<text class="cb" x="990" y="350" text-anchor="middle">1</text>
+<text class="c" x="1105" y="350" text-anchor="middle">4 × 1 = 4</text>
+<path d="M650 371 L1160 371" stroke="#e7e5e4" stroke-width="1" stroke-linecap="round" fill="none"/>
+<text class="b" x="650" y="406">total</text>
+<text class="cb" x="990" y="406" text-anchor="middle">10</text>
+<text class="r" x="1105" y="406" text-anchor="middle">sum = 17</text>
 </svg>

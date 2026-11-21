@@ -1,9 +1,5 @@
 # Greedy algorithms, staff interview prep, in Go
 
-Audience: senior and staff interviews
-Language: Go 1.22
-Goal: know when a locally best choice is provably safe, say that proof in one sentence, and recognize the problems where no such proof exists.
-
 ## One choice, kept forever
 
 A greedy algorithm builds the answer one committed choice at a time. Once it makes a choice, it never looks back. DP is the opposite habit: try every choice, keep the best.

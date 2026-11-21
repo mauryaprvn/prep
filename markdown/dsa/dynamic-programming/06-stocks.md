@@ -1,20 +1,8 @@
 # Stocks
 
-Continues the series ([hub](00-start.md) · [1-D](01-1d.md) · [grids](02-grids.md) · [subsequences](03-subsequences.md) · [strings](04-strings.md) · [string state shapes](05-string-state-shape.md)). The stock problems are a clear example of **DP on a state machine**: the state is an index plus *which state you are in*, and each day you choose a transition.
-
-![The buy/sell state machine](assets/stocks/stock-state-machine.svg)
-
-Two states, **OUT** (holding cash) and **IN** (holding stock). Each day you pick a transition: *buy* (`OUT → IN`, pay the price), *sell* (`IN → OUT`, collect the price), or do nothing (*rest* / *hold*). Profit is only realized back in OUT, so the answer is `f(0, OUT)`.
-
-Every variant in this note is this same machine with one edited transition:
-
-![The stock DP family](assets/stocks/stock-map.svg)
-
-> Go 1.21+ has builtin `min`/`max`. Throughout, `holding` is `0` (OUT) or `1` (IN) so it can index a 2-wide array.
+> `holding` is `0` (OUT) or `1` (IN) so it can index a 2-wide array.
 
 > **Buy/Sell I (single transaction, [LeetCode 121](https://leetcode.com/problems/best-time-to-buy-and-sell-stock/))** is the degenerate case and is *not* really DP: scan once, track the minimum price so far, and keep the best `price - minSoFar`. It's `O(n)`/`O(1)` greedy. The DP machine starts when *multiple* transactions are allowed.
-
----
 
 ## Problem 1: Buy and Sell II (infinite transactions)
 

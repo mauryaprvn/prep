@@ -1,13 +1,5 @@
 # BST Staff Interview Prep In Go
 
-Audience: senior and staff interviews
-Language: Go 1.22+
-Goal: learn binary search tree problems as a small set of problem families built from BST ordering.
-
-This note is split from the broader binary-tree tutorial. Keep the general DFS/BFS/LCA patterns in [binary-tree-recreated.md](binary-tree-recreated.md); use this note when the tree has the BST ordering guarantee.
-
----
-
 ## The Core Rule
 
 A BST is a binary tree with this extra rule:
@@ -317,8 +309,6 @@ After the target is found, the only real question is: what subtree root should r
 | return old left subtree | attach old right subtree to rightmost node of old left subtree | old left subtree root |
 | copy successor value | copy successor value into current node, then delete successor from right subtree | current `root` |
 | iterative parent rewire | no recursive return path exists, so carry `parent` and assign `parent.Left` or `parent.Right` directly | original root, via dummy root if needed |
-
-
 
 #### Repair Delta 1: Return Old Right Subtree
 

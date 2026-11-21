@@ -2,26 +2,6 @@
 
 Companion to: `priority-queue.md` (fixed-size top-k, two heaps, k-way merge, eligible set, best-first search), `pitfall-patterns.md`
 
-Every counterexample below was run against a brute-force checker over all small inputs. Each input is the smallest one that breaks the wrong choice. Rows marked "safe" had no failing input, so they are alternatives that also work.
-
-Heap types (`MinHeap`, `MaxHeap`, cursor and state heaps) are the ones defined in `priority-queue.md`. Only the loop that makes the decisions is repeated here.
-
----
-
-## 0. Choice Map
-
-| Family | What the root proves | Decision that is easy to get wrong | Problem |
-|---|---|---|---|
-| Fixed-size top-k | the root is the weakest of the k kept values | min-heap or max-heap, when to evict, the starting heap | LC 215, LC 703 |
-| Two heaps | the roots are the two middle values | which push, which rebalance, how to average | LC 295 |
-| Cursor heap | the root is the smallest unmerged value | nil nodes, advancing the cursor, tie-breaking | LC 23 |
-| Eligible set | the root is the best task that may run now | heap direction, when a cooldown ends, when to stop | LC 621 |
-| Best-first search | the root is the closest unsettled node | stale entries, when a node is final, weights | LC 743 |
-
-A heap gives the extreme value only. Each fork below is a place where a different heap direction, size or timing also looks plausible.
-
----
-
 ## 1. Kth Largest Element (LC 215)
 
 **Problem ([LC 215 Kth Largest Element in an Array](https://leetcode.com/problems/kth-largest-element-in-an-array/)):** return the kth largest element of `nums`. Duplicates count separately.
@@ -369,3 +349,17 @@ The checker uses Bellman-Ford on every 3-node graph with weights 1 to 3 (4096 gr
 
 > [!TIP]
 > After writing any heap solution, run three inputs: one element, all elements equal, and all elements negative. They hit the fill value, the tie rule and the eviction bound.
+
+---
+
+## Choice map
+
+| Family | What the root proves | Decision that is easy to get wrong | Problem |
+|---|---|---|---|
+| Fixed-size top-k | the root is the weakest of the k kept values | min-heap or max-heap, when to evict, the starting heap | LC 215, LC 703 |
+| Two heaps | the roots are the two middle values | which push, which rebalance, how to average | LC 295 |
+| Cursor heap | the root is the smallest unmerged value | nil nodes, advancing the cursor, tie-breaking | LC 23 |
+| Eligible set | the root is the best task that may run now | heap direction, when a cooldown ends, when to stop | LC 621 |
+| Best-first search | the root is the closest unsettled node | stale entries, when a node is final, weights | LC 743 |
+
+A heap gives the extreme value only. Each fork above is a place where a different heap direction, size or timing also looks plausible.

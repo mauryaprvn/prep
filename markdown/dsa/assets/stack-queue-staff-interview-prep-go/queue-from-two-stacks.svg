@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="380" viewBox="0 0 1200 380" role="img" aria-labelledby="title desc">
-  <title id="title">Queue from two stacks: pouring reverses the order</title>
-  <desc id="desc">Pushing 1, 2, 3 stacks them in the in stack with 3 on top. When out is empty, popping from in and pushing to out gives out the order 3, 2, 1 with 1 on top, so Pop returns 1 first. Later pushes wait in in until out is empty again.</desc>
+  <title id="title">Queue from two stacks: moving reverses the order</title>
+  <desc id="desc">Pushing 1, 2, 3 stacks them in input with 3 on top. When output is empty, popping from input and pushing to output gives output the order 3, 2, 1 with 1 on top, so Pop returns 1 first. Later pushes wait in input until output is empty again.</desc>
   <defs>
     <style>
       .heading { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600; }
@@ -43,15 +43,15 @@
     </marker>
   </defs>
   <text class="heading" x="40" y="36">1. Push 1, 2, 3</text>
-  <text class="small" x="40" y="58">All pushes go to in.</text>
-  <text class="heading" x="420" y="36">2. Pop with out empty</text>
-  <text class="small" x="420" y="58">Pour in into out: the order flips.</text>
+  <text class="small" x="40" y="58">All pushes go to input.</text>
+  <text class="heading" x="420" y="36">2. Pop with output empty</text>
+  <text class="small" x="420" y="58">Move input onto output: the order flips.</text>
   <text class="heading" x="820" y="36">3. Later operations</text>
-  <text class="small" x="820" y="58">Pour only when out is empty.</text>
+  <text class="small" x="820" y="58">Move only when output is empty.</text>
   <path class="sep" d="M395 18 V362"/>
   <path class="sep" d="M795 18 V362"/>
-  <text class="smallD" x="110" y="112" text-anchor="middle">in</text>
-  <text class="smallD" x="290" y="112" text-anchor="middle">out</text>
+  <text class="smallD" x="110" y="112" text-anchor="middle">input</text>
+  <text class="smallD" x="290" y="112" text-anchor="middle">output</text>
   <rect class="bWait" x="70" y="218" width="80" height="32" rx="6"/>
   <text class="code" x="110" y="234" text-anchor="middle" dominant-baseline="central">1</text>
   <rect class="bWait" x="70" y="180" width="80" height="32" rx="6"/>
@@ -63,8 +63,8 @@
   <text class="dim" x="290" y="234" text-anchor="middle" dominant-baseline="central">empty</text>
   <path class="floor" d="M238 255 H342"/>
   <text class="small" x="40" y="290">Pop would need 1, but 1 is at the bottom.</text>
-  <text class="smallD" x="480" y="112" text-anchor="middle">in</text>
-  <text class="smallD" x="700" y="112" text-anchor="middle">out</text>
+  <text class="smallD" x="480" y="112" text-anchor="middle">input</text>
+  <text class="smallD" x="700" y="112" text-anchor="middle">output</text>
   <rect class="bDash" x="440" y="218" width="80" height="32" rx="6"/>
   <text class="dim" x="480" y="234" text-anchor="middle" dominant-baseline="central">empty</text>
   <path class="floor" d="M428 255 H532"/>
@@ -75,11 +75,11 @@
   <rect class="bDone" x="660" y="142" width="80" height="32" rx="6"/>
   <text class="codeW" x="700" y="158" text-anchor="middle" dominant-baseline="central">1</text>
   <path class="floor" d="M648 255 H752"/>
-  <text class="small" x="590" y="196" text-anchor="middle">pop in, push out</text>
+  <text class="small" x="590" y="196" text-anchor="middle">pop input, push output</text>
   <path class="lnT" d="M535 210 L645 210" marker-end="url(#tipT)"/>
   <text class="code" x="700" y="290" text-anchor="middle">Pop() returns 1</text>
-  <text class="smallD" x="880" y="112" text-anchor="middle">in</text>
-  <text class="smallD" x="1060" y="112" text-anchor="middle">out</text>
+  <text class="smallD" x="880" y="112" text-anchor="middle">input</text>
+  <text class="smallD" x="1060" y="112" text-anchor="middle">output</text>
   <rect class="bTop" x="840" y="218" width="80" height="32" rx="6"/>
   <text class="codeW" x="880" y="234" text-anchor="middle" dominant-baseline="central">4</text>
   <path class="floor" d="M828 255 H932"/>
@@ -88,8 +88,8 @@
   <rect class="bDone" x="1020" y="180" width="80" height="32" rx="6"/>
   <text class="codeW" x="1060" y="196" text-anchor="middle" dominant-baseline="central">2</text>
   <path class="floor" d="M1008 255 H1112"/>
-  <text class="small" x="820" y="290">Push(4) waits in in.</text>
-  <text class="small" x="820" y="308">Pop() reads the top of out: 2.</text>
+  <text class="small" x="820" y="290">Push(4) waits in input.</text>
+  <text class="small" x="820" y="308">Pop() reads the top of output: 2.</text>
   <path class="sep" d="M820 328 H1170"/>
-  <text class="small" x="820" y="350">Each element moves at most twice: amortized O(1).</text>
+  <text class="small" x="820" y="350">Each value moves between stacks once: amortized O(1).</text>
 </svg>

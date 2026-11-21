@@ -59,7 +59,7 @@
   font-family:var(--study-h-font); font-size:19px; font-weight:800; letter-spacing:-.04em;
 }
 [data-skin="cut-paste"] body.study-reader .rail { background:color-mix(in srgb,var(--panel-2) 55%,var(--bg)); }
-[data-skin="cut-paste"] body.study-reader #study-contents .rail-sec.on {
+[data-skin="cut-paste"] body.study-reader .rail-sections .rail-sec.on {
   background:var(--paper-marker); color:var(--ink); border:1px solid var(--paper-edge);
   box-shadow:2px 2px 0 var(--paper-shadow); border-radius:0;
 }

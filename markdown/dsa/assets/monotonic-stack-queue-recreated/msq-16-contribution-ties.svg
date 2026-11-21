@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="450" viewBox="0 0 1200 450" role="img" aria-labelledby="title desc"><title id="title">Equal values on [1, 1]: one subarray counted twice, then once</title><desc id="desc">Left: with strictly smaller walls on both sides, the subarray from 0 to 1 is counted by both indexes for a total of 4. Right: popping on greater or equal gives index 0 one subarray and index 1 two, for a total of 3.</desc><defs><style>
+text{white-space:pre}
+.h{fill:#44403c;font-family:ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif;font-size:17px;font-weight:600}
+.s{fill:#78716c;font-family:ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif;font-size:12px}
+.l{fill:#57534e;font-family:ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif;font-size:13px}
+.b{fill:#44403c;font-family:ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif;font-size:13px;font-weight:600}
+.r{fill:#9a4d30;font-family:ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif;font-size:14px;font-weight:700}
+.c{fill:#44403c;font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:14px}
+.cs{fill:#78716c;font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:12px}
+.cb{fill:#44403c;font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:15px;font-weight:700}
+</style></defs>
+<text class="h" x="40" y="36">Equal values on [1, 1]</text>
+<text class="s" x="40" y="58">[1, 1] has three subarrays. Each one needs exactly one owner.</text>
+<path d="M600 84 L600 420" stroke="#d6d3d1" stroke-width="1.5" stroke-linecap="round" fill="none"/>
+<text class="b" x="40" y="100">Both walls strictly smaller</text>
+<text class="s" x="40" y="120">Nothing is strictly smaller than 1, so both indexes reach both edges.</text>
+<text class="cs" x="170.0" y="158" text-anchor="middle">end 0</text>
+<text class="cs" x="296.0" y="158" text-anchor="middle">end 1</text>
+<text class="cs" x="98" y="205.0" text-anchor="end">start 0</text>
+<text class="cs" x="98" y="281.0" text-anchor="end">start 1</text>
+<rect x="110" y="166" width="120" height="70" rx="7" fill="#78716c" stroke="#57534e" stroke-width="2"/>
+<text class="c" x="170.0" y="196" text-anchor="middle" style="fill:#fff">1</text>
+<text class="s" x="170.0" y="218" text-anchor="middle" style="fill:#fff">index 0</text>
+<rect x="236" y="166" width="120" height="70" rx="7" fill="#78716c" stroke="#44403c" stroke-width="2.5"/>
+<path d="M349 167 Q355 167 355 173 L355 229 Q355 235 349 235 L243 235 Z" fill="#c96f4a"/>
+<rect x="236" y="166" width="120" height="70" rx="7" fill="none" stroke="#44403c" stroke-width="2.5"/>
+<text class="c" x="296.0" y="196" text-anchor="middle" style="fill:#fff">1 1</text>
+<text class="s" x="296.0" y="218" text-anchor="middle" style="fill:#fff">counted twice</text>
+<rect x="236" y="242" width="120" height="70" rx="7" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+<text class="c" x="296.0" y="272" text-anchor="middle" style="fill:#fff">1</text>
+<text class="s" x="296.0" y="294" text-anchor="middle" style="fill:#fff">index 1</text>
+<rect x="40" y="327" width="16" height="16" rx="3" fill="#78716c" stroke="#57534e" stroke-width="1.5"/>
+<text class="l" x="66" y="340">index 0: walls -1 and 2, 1 start × 2 ends = 2</text>
+<rect x="40" y="351" width="16" height="16" rx="3" fill="#c96f4a" stroke="#9a4d30" stroke-width="1.5"/>
+<text class="l" x="66" y="364">index 1: walls -1 and 2, 2 starts × 1 end = 2</text>
+<text class="r" x="40" y="394">total 4, but only 3 subarrays exist</text>
+<text class="b" x="640" y="100">Pop on &gt;=</text>
+<text class="s" x="640" y="120">The second 1 pops the first, so index 1 is the right wall of index 0.</text>
+<text class="cs" x="770.0" y="158" text-anchor="middle">end 0</text>
+<text class="cs" x="896.0" y="158" text-anchor="middle">end 1</text>
+<text class="cs" x="698" y="205.0" text-anchor="end">start 0</text>
+<text class="cs" x="698" y="281.0" text-anchor="end">start 1</text>
+<rect x="710" y="166" width="120" height="70" rx="7" fill="#78716c" stroke="#57534e" stroke-width="2"/>
+<text class="c" x="770.0" y="196" text-anchor="middle" style="fill:#fff">1</text>
+<text class="s" x="770.0" y="218" text-anchor="middle" style="fill:#fff">index 0</text>
+<rect x="836" y="166" width="120" height="70" rx="7" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+<text class="c" x="896.0" y="196" text-anchor="middle" style="fill:#fff">1 1</text>
+<text class="s" x="896.0" y="218" text-anchor="middle" style="fill:#fff">index 1</text>
+<rect x="836" y="242" width="120" height="70" rx="7" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+<text class="c" x="896.0" y="272" text-anchor="middle" style="fill:#fff">1</text>
+<text class="s" x="896.0" y="294" text-anchor="middle" style="fill:#fff">index 1</text>
+<rect x="640" y="327" width="16" height="16" rx="3" fill="#78716c" stroke="#57534e" stroke-width="1.5"/>
+<text class="l" x="666" y="340">index 0: walls -1 and 1, 1 start × 1 end = 1</text>
+<rect x="640" y="351" width="16" height="16" rx="3" fill="#c96f4a" stroke="#9a4d30" stroke-width="1.5"/>
+<text class="l" x="666" y="364">index 1: walls -1 and 2, 2 starts × 1 end = 2</text>
+<text class="r" x="640" y="394">total 3, and each subarray has one owner</text>
+</svg>

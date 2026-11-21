@@ -1,55 +1,135 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="500" viewBox="0 0 1080 500">
-  <title>Replace Words: stop at first terminal along the walk</title>
-  <desc>Find shortest root prefix by walking the trie and stopping at the first end=true node.</desc>
-  <rect width="1080" height="500" fill="#ffffff"/>
-  <text x="36" y="44" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="28" font-weight="700" fill="#0f172a">Variation: stop at the first terminal -> shortest matching prefix</text>
-  <text x="36" y="72" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="16" fill="#475569">Roots {cat, catt, cattle}. Word "cattle". Walk along c, a, t -> first end at "cat", stop early.</text>
-
-  <rect x="36" y="102" width="540" height="368" rx="14" fill="#f8fafc" stroke="#d6dde8" stroke-width="1.5"/>
-  <rect x="596" y="102" width="448" height="368" rx="14" fill="#fffbeb" stroke="#fde68a" stroke-width="1.5"/>
-
-  <text x="62" y="134" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="18" font-weight="700" fill="#111827">Walking "cattle"</text>
-  <text x="620" y="134" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="18" font-weight="700" fill="#111827">Why stop at the first '*'</text>
-
-  <line x1="306" y1="180" x2="306" y2="232" stroke="#94a3b8" stroke-width="2"/>
-  <line x1="306" y1="232" x2="306" y2="290" stroke="#94a3b8" stroke-width="2"/>
-  <line x1="306" y1="290" x2="306" y2="348" stroke="#94a3b8" stroke-width="2"/>
-  <line x1="306" y1="348" x2="306" y2="406" stroke="#d1d5db" stroke-width="2" stroke-dasharray="4 3"/>
-  <line x1="306" y1="406" x2="306" y2="450" stroke="#d1d5db" stroke-width="2" stroke-dasharray="4 3"/>
-
-  <text x="318" y="218" font-family="SFMono-Regular,Consolas,monospace" font-size="12" font-weight="700" fill="#0f172a">c</text>
-  <text x="318" y="266" font-family="SFMono-Regular,Consolas,monospace" font-size="12" font-weight="700" fill="#0f172a">a</text>
-  <text x="318" y="324" font-family="SFMono-Regular,Consolas,monospace" font-size="12" font-weight="700" fill="#0f172a">t</text>
-  <text x="320" y="380" font-family="SFMono-Regular,Consolas,monospace" font-size="12" fill="#94a3b8">t (skipped)</text>
-  <text x="320" y="436" font-family="SFMono-Regular,Consolas,monospace" font-size="12" fill="#94a3b8">l, e (skipped)</text>
-
-  <circle cx="306" cy="180" r="20" fill="#ffffff" stroke="#475569" stroke-width="2"/>
-  <text x="306" y="186" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="11" fill="#0f172a">root</text>
-  <circle cx="306" cy="232" r="20" fill="#dbeafe" stroke="#2563eb" stroke-width="2.5"/>
-  <text x="306" y="238" text-anchor="middle" font-family="SFMono-Regular,Consolas,monospace" font-size="12" fill="#0f172a">c</text>
-  <circle cx="306" cy="290" r="20" fill="#dbeafe" stroke="#2563eb" stroke-width="2.5"/>
-  <text x="306" y="296" text-anchor="middle" font-family="SFMono-Regular,Consolas,monospace" font-size="12" fill="#0f172a">a</text>
-  <circle cx="306" cy="348" r="24" fill="#fde68a" stroke="#d97706" stroke-width="4"/>
-  <text x="306" y="354" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="11" font-weight="700" fill="#0f172a">cat*</text>
-  <text x="340" y="354" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="12" font-weight="700" fill="#d97706">return "cat"</text>
-  <circle cx="306" cy="406" r="20" fill="#fde68a" stroke="#cbd5e1" stroke-width="2"/>
-  <text x="306" y="412" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="10" font-weight="700" fill="#94a3b8">catt*</text>
-  <circle cx="306" cy="450" r="20" fill="#fde68a" stroke="#cbd5e1" stroke-width="2"/>
-  <text x="306" y="456" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="9" font-weight="700" fill="#94a3b8">cattle*</text>
-
-  <text x="620" y="172" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" fill="#334155">Problem: replace every word in a sentence</text>
-  <text x="620" y="192" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" fill="#334155">by its shortest dictionary root prefix.</text>
-
-  <text x="620" y="230" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" fill="#334155">The trie compresses the dictionary along</text>
-  <text x="620" y="250" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" fill="#334155">shared prefixes. Walking the word from</text>
-  <text x="620" y="270" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" fill="#334155">root touches each root candidate exactly</text>
-  <text x="620" y="290" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" fill="#334155">once, in increasing length order.</text>
-
-  <text x="620" y="324" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" fill="#334155">Invariant tweak:</text>
-  <text x="620" y="346" font-family="SFMono-Regular,Consolas,monospace" font-size="13" fill="#0f172a">if cur.end: return path so far</text>
-  <text x="620" y="368" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" fill="#334155">This converts "exists?" into "shortest".</text>
-
-  <text x="620" y="408" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" fill="#475569">Related: longest matching prefix is the</text>
-  <text x="620" y="426" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" fill="#475569">opposite tweak: keep walking, remember</text>
-  <text x="620" y="444" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" fill="#475569">the last terminal you saw.</text>
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="500" viewBox="0 0 1200 500" role="img" aria-labelledby="title desc"><title id="title">Replace Words: roots {cat, bat, rat}</title><desc id="desc">A trie of three roots and a table of seven sentence words showing where each walk stops.</desc><defs><style>text{white-space:pre}
+.h{fill:#44403c;font-family:ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif;font-size:17px;font-weight:600}
+.h2{fill:#44403c;font-family:ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif;font-size:14px;font-weight:600}
+.s{fill:#78716c;font-family:ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif;font-size:12px}
+.l{fill:#57534e;font-family:ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif;font-size:13px}
+.r{fill:#9a4d30;font-family:ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif;font-size:14px;font-weight:700}
+.g{fill:#506b56;font-family:ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif;font-size:14px;font-weight:700}
+.c{fill:#44403c;font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:13px}
+.cs{fill:#78716c;font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:12px}
+.cb{fill:#44403c;font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:14px;font-weight:700}
+.e{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:14px;font-weight:700;paint-order:stroke;stroke:#fff;stroke-width:5px;stroke-linejoin:round}
+</style><marker id="tip" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0 L8 5 L0 10" fill="none" stroke="#9a4d30" stroke-width="2"/></marker><marker id="tipw" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0 L8 5 L0 10" fill="none" stroke="#fff" stroke-width="2"/></marker></defs>
+<text class="h" x="40" y="36">Replace Words: roots {cat, bat, rat}</text>
+<text class="s" x="40" y="58">Each word walks the trie and stops at the first stored root. The letters after that root are never read.</text>
+<path d="M225.0 120 L70.0 204" stroke="#a8a29e" stroke-width="2" stroke-linecap="round" fill="none"/>
+<text class="e" x="134.5" y="162.0" text-anchor="middle" style="fill:#57534e">b</text>
+<path d="M225.0 120 L225.0 204" stroke="#c96f4a" stroke-width="3.4" stroke-linecap="round" fill="none"/>
+<text class="e" x="239.0" y="167.0" text-anchor="middle" style="fill:#9a4d30">c</text>
+<path d="M225.0 120 L380.0 204" stroke="#a8a29e" stroke-width="2" stroke-linecap="round" fill="none"/>
+<text class="e" x="315.5" y="162.0" text-anchor="middle" style="fill:#57534e">r</text>
+<path d="M225.0 204 L225.0 288" stroke="#c96f4a" stroke-width="3.4" stroke-linecap="round" fill="none"/>
+<text class="e" x="239.0" y="251.0" text-anchor="middle" style="fill:#9a4d30">a</text>
+<path d="M225.0 288 L225.0 372" stroke="#c96f4a" stroke-width="3.4" stroke-linecap="round" fill="none"/>
+<text class="e" x="239.0" y="335.0" text-anchor="middle" style="fill:#9a4d30">t</text>
+<path d="M70.0 204 L70.0 288" stroke="#a8a29e" stroke-width="2" stroke-linecap="round" fill="none"/>
+<text class="e" x="84.0" y="251.0" text-anchor="middle" style="fill:#57534e">a</text>
+<path d="M70.0 288 L70.0 372" stroke="#a8a29e" stroke-width="2" stroke-linecap="round" fill="none"/>
+<text class="e" x="84.0" y="335.0" text-anchor="middle" style="fill:#57534e">t</text>
+<path d="M380.0 204 L380.0 288" stroke="#a8a29e" stroke-width="2" stroke-linecap="round" fill="none"/>
+<text class="e" x="394.0" y="251.0" text-anchor="middle" style="fill:#57534e">a</text>
+<path d="M380.0 288 L380.0 372" stroke="#a8a29e" stroke-width="2" stroke-linecap="round" fill="none"/>
+<text class="e" x="394.0" y="335.0" text-anchor="middle" style="fill:#57534e">t</text>
+<circle cx="70.0" cy="372" r="24" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+<text class="cs" x="70.0" y="376.5" text-anchor="middle" style="fill:#fff">bat</text>
+<circle cx="70.0" cy="288" r="24" fill="#fff" stroke="#78716c" stroke-width="1.8"/>
+<text class="cs" x="70.0" y="292.5" text-anchor="middle" style="fill:#44403c">ba</text>
+<circle cx="70.0" cy="204" r="24" fill="#fff" stroke="#78716c" stroke-width="1.8"/>
+<text class="cs" x="70.0" y="208.5" text-anchor="middle" style="fill:#44403c">b</text>
+<circle cx="225.0" cy="372" r="24" fill="#6f8c75" stroke="#c96f4a" stroke-width="3.6"/>
+<text class="cs" x="225.0" y="376.5" text-anchor="middle" style="fill:#fff">cat</text>
+<circle cx="225.0" cy="288" r="24" fill="#fff" stroke="#c96f4a" stroke-width="3.2"/>
+<text class="cs" x="225.0" y="292.5" text-anchor="middle" style="fill:#9a4d30">ca</text>
+<circle cx="225.0" cy="204" r="24" fill="#fff" stroke="#c96f4a" stroke-width="3.2"/>
+<text class="cs" x="225.0" y="208.5" text-anchor="middle" style="fill:#9a4d30">c</text>
+<circle cx="380.0" cy="372" r="24" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+<text class="cs" x="380.0" y="376.5" text-anchor="middle" style="fill:#fff">rat</text>
+<circle cx="380.0" cy="288" r="24" fill="#fff" stroke="#78716c" stroke-width="1.8"/>
+<text class="cs" x="380.0" y="292.5" text-anchor="middle" style="fill:#44403c">ra</text>
+<circle cx="380.0" cy="204" r="24" fill="#fff" stroke="#78716c" stroke-width="1.8"/>
+<text class="cs" x="380.0" y="208.5" text-anchor="middle" style="fill:#44403c">r</text>
+<circle cx="225.0" cy="120" r="24" fill="#fff" stroke="#c96f4a" stroke-width="3.2"/>
+<text class="cs" x="225.0" y="124.5" text-anchor="middle" style="fill:#9a4d30">root</text>
+<text class="s" x="70" y="420">The highlighted walk is "cattle".</text>
+<path d="M450 84 L450 480" stroke="#d6d3d1" stroke-width="1.5" stroke-linecap="round" fill="none"/>
+<text class="s" x="485" y="100">word</text>
+<text class="s" x="790" y="100">what the walk did</text>
+<text class="s" x="1065" y="100">output</text>
+<path d="M485 110 L1160 110" stroke="#d6d3d1" stroke-width="1.5" stroke-linecap="round" fill="none"/>
+<rect x="485" y="122" width="33" height="33" rx="5" fill="#78716c" stroke="#57534e" stroke-width="1.6"/>
+<text class="c" x="501.5" y="143.0" text-anchor="middle" style="fill:#fff">t</text>
+<rect x="523" y="122" width="33" height="33" rx="5" fill="#fff" stroke="#d6d3d1" stroke-width="1.6" stroke-dasharray="4 3"/>
+<text class="c" x="539.5" y="143.0" text-anchor="middle" style="fill:#a8a29e">h</text>
+<rect x="561" y="122" width="33" height="33" rx="5" fill="#fff" stroke="#d6d3d1" stroke-width="1.6" stroke-dasharray="4 3"/>
+<text class="c" x="577.5" y="143.0" text-anchor="middle" style="fill:#a8a29e">e</text>
+<text class="l" x="790" y="144">no child t: keep the word</text>
+<text class="cb" x="1065" y="144">the</text>
+<rect x="485" y="170" width="33" height="33" rx="5" fill="#c96f4a" stroke="#9a4d30" stroke-width="1.6"/>
+<text class="c" x="501.5" y="191.0" text-anchor="middle" style="fill:#fff">c</text>
+<rect x="523" y="170" width="33" height="33" rx="5" fill="#c96f4a" stroke="#9a4d30" stroke-width="1.6"/>
+<text class="c" x="539.5" y="191.0" text-anchor="middle" style="fill:#fff">a</text>
+<rect x="561" y="170" width="33" height="33" rx="5" fill="#c96f4a" stroke="#9a4d30" stroke-width="1.6"/>
+<text class="c" x="577.5" y="191.0" text-anchor="middle" style="fill:#fff">t</text>
+<rect x="599" y="170" width="33" height="33" rx="5" fill="#fff" stroke="#d6d3d1" stroke-width="1.6" stroke-dasharray="4 3"/>
+<text class="c" x="615.5" y="191.0" text-anchor="middle" style="fill:#a8a29e">t</text>
+<rect x="637" y="170" width="33" height="33" rx="5" fill="#fff" stroke="#d6d3d1" stroke-width="1.6" stroke-dasharray="4 3"/>
+<text class="c" x="653.5" y="191.0" text-anchor="middle" style="fill:#a8a29e">l</text>
+<rect x="675" y="170" width="33" height="33" rx="5" fill="#fff" stroke="#d6d3d1" stroke-width="1.6" stroke-dasharray="4 3"/>
+<text class="c" x="691.5" y="191.0" text-anchor="middle" style="fill:#a8a29e">e</text>
+<text class="l" x="790" y="192">cat is a root: stop</text>
+<text class="r" x="1065" y="192">cat</text>
+<rect x="485" y="218" width="33" height="33" rx="5" fill="#78716c" stroke="#57534e" stroke-width="1.6"/>
+<text class="c" x="501.5" y="239.0" text-anchor="middle" style="fill:#fff">w</text>
+<rect x="523" y="218" width="33" height="33" rx="5" fill="#fff" stroke="#d6d3d1" stroke-width="1.6" stroke-dasharray="4 3"/>
+<text class="c" x="539.5" y="239.0" text-anchor="middle" style="fill:#a8a29e">a</text>
+<rect x="561" y="218" width="33" height="33" rx="5" fill="#fff" stroke="#d6d3d1" stroke-width="1.6" stroke-dasharray="4 3"/>
+<text class="c" x="577.5" y="239.0" text-anchor="middle" style="fill:#a8a29e">s</text>
+<text class="l" x="790" y="240">no child w: keep the word</text>
+<text class="cb" x="1065" y="240">was</text>
+<rect x="485" y="266" width="33" height="33" rx="5" fill="#c96f4a" stroke="#9a4d30" stroke-width="1.6"/>
+<text class="c" x="501.5" y="287.0" text-anchor="middle" style="fill:#fff">r</text>
+<rect x="523" y="266" width="33" height="33" rx="5" fill="#c96f4a" stroke="#9a4d30" stroke-width="1.6"/>
+<text class="c" x="539.5" y="287.0" text-anchor="middle" style="fill:#fff">a</text>
+<rect x="561" y="266" width="33" height="33" rx="5" fill="#c96f4a" stroke="#9a4d30" stroke-width="1.6"/>
+<text class="c" x="577.5" y="287.0" text-anchor="middle" style="fill:#fff">t</text>
+<rect x="599" y="266" width="33" height="33" rx="5" fill="#fff" stroke="#d6d3d1" stroke-width="1.6" stroke-dasharray="4 3"/>
+<text class="c" x="615.5" y="287.0" text-anchor="middle" style="fill:#a8a29e">t</text>
+<rect x="637" y="266" width="33" height="33" rx="5" fill="#fff" stroke="#d6d3d1" stroke-width="1.6" stroke-dasharray="4 3"/>
+<text class="c" x="653.5" y="287.0" text-anchor="middle" style="fill:#a8a29e">l</text>
+<rect x="675" y="266" width="33" height="33" rx="5" fill="#fff" stroke="#d6d3d1" stroke-width="1.6" stroke-dasharray="4 3"/>
+<text class="c" x="691.5" y="287.0" text-anchor="middle" style="fill:#a8a29e">e</text>
+<rect x="713" y="266" width="33" height="33" rx="5" fill="#fff" stroke="#d6d3d1" stroke-width="1.6" stroke-dasharray="4 3"/>
+<text class="c" x="729.5" y="287.0" text-anchor="middle" style="fill:#a8a29e">d</text>
+<text class="l" x="790" y="288">rat is a root: stop</text>
+<text class="r" x="1065" y="288">rat</text>
+<rect x="485" y="314" width="33" height="33" rx="5" fill="#c96f4a" stroke="#9a4d30" stroke-width="1.6"/>
+<text class="c" x="501.5" y="335.0" text-anchor="middle" style="fill:#fff">b</text>
+<rect x="523" y="314" width="33" height="33" rx="5" fill="#78716c" stroke="#57534e" stroke-width="1.6"/>
+<text class="c" x="539.5" y="335.0" text-anchor="middle" style="fill:#fff">y</text>
+<text class="l" x="790" y="336">no child y: keep the word</text>
+<text class="cb" x="1065" y="336">by</text>
+<rect x="485" y="362" width="33" height="33" rx="5" fill="#78716c" stroke="#57534e" stroke-width="1.6"/>
+<text class="c" x="501.5" y="383.0" text-anchor="middle" style="fill:#fff">t</text>
+<rect x="523" y="362" width="33" height="33" rx="5" fill="#fff" stroke="#d6d3d1" stroke-width="1.6" stroke-dasharray="4 3"/>
+<text class="c" x="539.5" y="383.0" text-anchor="middle" style="fill:#a8a29e">h</text>
+<rect x="561" y="362" width="33" height="33" rx="5" fill="#fff" stroke="#d6d3d1" stroke-width="1.6" stroke-dasharray="4 3"/>
+<text class="c" x="577.5" y="383.0" text-anchor="middle" style="fill:#a8a29e">e</text>
+<text class="l" x="790" y="384">no child t: keep the word</text>
+<text class="cb" x="1065" y="384">the</text>
+<rect x="485" y="410" width="33" height="33" rx="5" fill="#c96f4a" stroke="#9a4d30" stroke-width="1.6"/>
+<text class="c" x="501.5" y="431.0" text-anchor="middle" style="fill:#fff">b</text>
+<rect x="523" y="410" width="33" height="33" rx="5" fill="#c96f4a" stroke="#9a4d30" stroke-width="1.6"/>
+<text class="c" x="539.5" y="431.0" text-anchor="middle" style="fill:#fff">a</text>
+<rect x="561" y="410" width="33" height="33" rx="5" fill="#c96f4a" stroke="#9a4d30" stroke-width="1.6"/>
+<text class="c" x="577.5" y="431.0" text-anchor="middle" style="fill:#fff">t</text>
+<rect x="599" y="410" width="33" height="33" rx="5" fill="#fff" stroke="#d6d3d1" stroke-width="1.6" stroke-dasharray="4 3"/>
+<text class="c" x="615.5" y="431.0" text-anchor="middle" style="fill:#a8a29e">t</text>
+<rect x="637" y="410" width="33" height="33" rx="5" fill="#fff" stroke="#d6d3d1" stroke-width="1.6" stroke-dasharray="4 3"/>
+<text class="c" x="653.5" y="431.0" text-anchor="middle" style="fill:#a8a29e">e</text>
+<rect x="675" y="410" width="33" height="33" rx="5" fill="#fff" stroke="#d6d3d1" stroke-width="1.6" stroke-dasharray="4 3"/>
+<text class="c" x="691.5" y="431.0" text-anchor="middle" style="fill:#a8a29e">r</text>
+<rect x="713" y="410" width="33" height="33" rx="5" fill="#fff" stroke="#d6d3d1" stroke-width="1.6" stroke-dasharray="4 3"/>
+<text class="c" x="729.5" y="431.0" text-anchor="middle" style="fill:#a8a29e">y</text>
+<text class="l" x="790" y="432">bat is a root: stop</text>
+<text class="r" x="1065" y="432">bat</text>
 </svg>

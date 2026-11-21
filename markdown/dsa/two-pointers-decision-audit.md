@@ -2,25 +2,6 @@
 
 Companion to: `two-pointers.md` (sections 1 to 7), `container-with-most-water-decision-audit.md` (the shorter-wall choice), `pitfall-patterns.md`
 
-Every counterexample below was run against a brute-force checker over all small inputs. Each input is the smallest one that breaks the wrong choice. Rows marked "safe" had no failing input, so they are alternatives that also work.
-
----
-
-## 0. Choice Map
-
-| Family | Pointer rule | Decision that is easy to get wrong | Problem |
-|---|---|---|---|
-| Converging on sorted input | the comparison removes a row or a column | which pointer moves, `<` or `<=` in the loop | LC 167, LC 15, LC 42 |
-| Converging with a skip | both move on a match, junk is skipped | skip guard, what counts as a character | LC 125 |
-| Read and write | `write` marks the end of the kept prefix | what `a[read]` is compared with, swap or assign | LC 26, LC 80, LC 283 |
-| Three regions | `mid` classifies the unknown zone | which swap lets `mid` advance | LC 75 |
-| One pointer per input | fill from the end, advance on a match | fill direction, draining the leftover | LC 88, LC 392 |
-| Fast and slow | the gap between pointers is the signal | speeds, the check after the loop, the gap size | LC 141, LC 142, LC 876, LC 19 |
-
-Every fork below is a place where the other column plausibly fits.
-
----
-
 ## 1. Two Sum II, Sorted Input (LC 167)
 
 **Problem ([LC 167 Two Sum II](https://leetcode.com/problems/two-sum-ii-input-array-is-sorted/)):** `numbers` is sorted ascending. Return the 1-indexed pair that adds to `target`. Exactly one solution exists.
@@ -679,3 +660,18 @@ Argument: after `n` steps, `fast` is `n` nodes ahead of `slow`. When `fast` is o
 
 > [!TIP]
 > After writing any two-pointer loop, run three inputs: the empty or one-element input, a two-element input where the answer is the whole array, and an input where every element is equal. These hit most boundary forks above.
+
+---
+
+## Choice map
+
+| Family | Pointer rule | Decision that is easy to get wrong | Problem |
+|---|---|---|---|
+| Converging on sorted input | the comparison removes a row or a column | which pointer moves, `<` or `<=` in the loop | LC 167, LC 15, LC 42 |
+| Converging with a skip | both move on a match, junk is skipped | skip guard, what counts as a character | LC 125 |
+| Read and write | `write` marks the end of the kept prefix | what `a[read]` is compared with, swap or assign | LC 26, LC 80, LC 283 |
+| Three regions | `mid` classifies the unknown zone | which swap lets `mid` advance | LC 75 |
+| One pointer per input | fill from the end, advance on a match | fill direction, draining the leftover | LC 88, LC 392 |
+| Fast and slow | the gap between pointers is the signal | speeds, the check after the loop, the gap size | LC 141, LC 142, LC 876, LC 19 |
+
+Each row is one section above.

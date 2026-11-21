@@ -1,7 +1,5 @@
 # Part 4: Connectivity and Minimum Spanning Trees
 
-Parts 1 to 3 answer "are `u` and `v` connected?" by walking the graph. That is fine for one question on a graph that doesn't change. When edges arrive one at a time and the question follows each one, a fresh walk per question costs `O(V + E)` every time. Sections 1 to 4 keep the answer up to date instead, and sections 5 and 6 use that to connect everything at the lowest cost. Sections 7 to 9 go back to DFS for questions that need its finish moment: which edges and nodes hold the graph together.
-
 ## 1. Union-find
 
 **Problem ([LC 684 Redundant Connection](https://leetcode.com/problems/redundant-connection/)):** a tree with nodes `1` to `n` had one extra edge added. Given the edges in order, return an edge you can remove to get a tree back. If several work, return the one that appears last.
@@ -391,6 +389,8 @@ Run a DFS. [Part 2, section 8](02-ordering-and-cycles.md) showed that an undirec
 
 To test that, number nodes in the order the DFS enters them: `disc[u]`. Then let `low[u]` be the smallest `disc` that `u`'s part of the tree can reach using one back edge. The tree edge `u → v` is a bridge exactly when `low[v] > disc[u]`: nothing below `v` reaches back to `u` or above.
 
+On the example, the DFS enters 0, 1, 2 with `disc` 0, 1, 2. Node 2 has a back edge to 0, so `low[2] = 0`, and that value passes up to `low[1] = 0`. Node 3 is entered next with `disc[3] = 3` and has no back edge, so `low[3] = 3`. For the tree edge `1 → 3`, `low[3] = 3 > disc[1] = 1`, so it is a bridge. For `1 → 2`, `low[2] = 0` is not greater than `disc[1] = 1`, because the back edge `2 → 0` gives another route.
+
 ![disc and low for the LC 1192 example; low of 3 is greater than disc of 1, so 1-3 is a bridge](assets/connectivity/bridges.svg)
 
 **What we tweak:** [Part 2's cycle DFS](02-ordering-and-cycles.md) with a parent, plus two slices. `disc` replaces `seen`, with `-1` meaning unseen. On a back edge, `low[u]` takes the neighbor's `disc`. After a child returns, `low[u]` takes the child's `low`, and that is where the bridge test goes.
@@ -546,7 +546,9 @@ Nodes on a common cycle, like 0, 1 and 2, are in one component. Node 3 is reacha
 
 Section 1's union-find can't help here: it treats every edge as two-way, so it would put all five nodes in one group. A walk from every node, recording who reaches whom, works but costs `O(V × (V + E))`.
 
-Tarjan's algorithm finds all of them in one DFS with the `disc` and `low` from section 7. Push each node on a stack when the DFS enters it. When `u` finishes with `low[u] == disc[u]`, nothing below `u` reaches above it, so `u` is the first node entered in its component. Every node above `u` on the stack is in the same component, so pop them all, down to and including `u`.
+Tarjan's algorithm finds all of them in one DFS with the `disc` and `low` from section 7. Push each node on a stack when the DFS enters it. When `u` finishes with `low[u] == disc[u]`, nothing below `u` reaches above it, so `u` is the first node entered in its component.
+
+The nodes above `u` on the stack were all entered after `u`, from inside its subtree. Any of them that started a component of its own has already been popped. The ones left can each reach back to `u` (otherwise they would have been popped), and `u` reaches them through the tree. So they form `u`'s component: pop them all, down to and including `u`.
 
 **What we tweak:** section 7's `dfs` for a directed graph. There is no parent to skip, because in a directed graph the reverse edge is not automatically there. An explicit stack and an `onStack` flag are added. `low` is updated only through edges to nodes still on the stack. A node already popped belongs to a finished component that cannot reach back. The bridge test is replaced by the pop when `low[u] == disc[u]`.
 

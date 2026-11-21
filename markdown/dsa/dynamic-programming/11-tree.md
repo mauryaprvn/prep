@@ -1,23 +1,11 @@
 # Tree DP
 
-Continues the series ([hub](00-start.md) · [1-D](01-1d.md) · [bitmask](10-bitmask.md)). Tree DP is the same pipeline with the state living on the nodes of a tree instead of cells of an array. The one structural change: there is no linear index to run a loop over, so the "fill order" is a post-order DFS, in which a node is solved only after all of its children. In a tree, the recursion *is* the tabulation: a DFS that returns a value to its parent already visits children before parents, which is exactly the dependency order a bottom-up table needs.
-
-![The tree DP family](assets/tree/tree-map.svg)
-
-The mental model: every node hands its parent a small summary computed from its children's summaries. Leaves are the base cases; values flow up to the root. Often the summary is a *pair*, "best if I take this node" against "best if I don't", and the parent picks.
-
-![Values flow up: leaves are the base, each node combines its children](assets/tree/tree-post-order.svg)
-
-> Go 1.21+ has builtin `min`/`max`; `math.MinInt` (from `math`) seeds a running maximum. Binary-tree problems use the usual `TreeNode`; general-tree problems take an adjacency list and pass a `parent` to avoid walking back up an edge.
-
 ```go
 type TreeNode struct {
     Val         int
     Left, Right *TreeNode
 }
 ```
-
----
 
 ## Problem 1: House Robber III (two states per node)
 

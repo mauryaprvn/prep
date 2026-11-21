@@ -1,69 +1,75 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="400" viewBox="0 0 960 400" role="img" aria-labelledby="title desc">
-  <title id="title">Binary search on the answer using a feasibility predicate</title>
-  <desc id="desc">When the input is not sorted but a larger budget is always at least as easy to satisfy, feasibility is monotone over the candidate answers. Binary search finds the smallest feasible budget, such as the smallest ship capacity that finishes within the deadline.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="554" viewBox="0 0 1200 554" role="img" aria-labelledby="title desc">
+  <title id="title">Capacity To Ship Packages on weights = [1, 2, 3], days = 2</title>
+  <desc id="desc">Range 3..6. Probe 4: 1+2 | 3 is 2 days, hi = 4. Probe 3: 1+2 | 3 is 2 days, hi = 3. Answer 3.</desc>
   <defs>
-    <marker id="af-arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
-      <path d="M0,0 L0,6 L9,3 z" fill="#334155"/>
-    </marker>
     <style>
-      .title { font: 600 18px system-ui, -apple-system, Segoe UI, sans-serif; fill: #0f172a; }
-      .small { font: 13px system-ui, -apple-system, Segoe UI, sans-serif; fill: #475569; }
-      .mono  { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #334155; }
-      .no    { fill: #fee2e2; stroke: #ef4444; stroke-width: 1.4; }
-      .yes   { fill: #dcfce7; stroke: #16a34a; stroke-width: 1.4; }
-      .ans   { fill: #fff7ed; stroke: #f97316; stroke-width: 2.6; }
-      .cell  { font: 700 15px ui-monospace, monospace; fill: #0f172a; }
-      .arrow { stroke: #334155; stroke-width: 1.8; marker-end: url(#af-arrow); fill: none; }
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600; }
+      .sub { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; }
+      .lab { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .col { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; text-anchor: middle; }
+      .code { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; }
+      .note { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .res { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 700; }
+      .idx { fill: #a8a29e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; text-anchor: middle; }
+      .ck { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; text-anchor: middle; dominant-baseline: central; }
+      .cw { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+      .cd { fill: #a8a29e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; text-anchor: middle; dominant-baseline: central; }
     </style>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 10 5 0 10z" fill="#78716c"/>
+    </marker>
+    <marker id="aht" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 10 5 0 10z" fill="#9a4d30"/>
+    </marker>
   </defs>
-  <rect fill="#ffffff" width="960" height="400"/>
-  <text x="40" y="38" class="title">Binary search on the answer — smallest ship capacity to ship in D days</text>
-  <text x="40" y="62" class="small">The weights are not sorted, but feasible(cap) = "can we finish within D days at this capacity?" only flips from no to yes once.</text>
-
-  <!-- candidate answer line -->
-  <g transform="translate(70 110)">
-    <rect class="no"  x="0"   y="0" width="72" height="56" rx="6"/>
-    <rect class="no"  x="74"  y="0" width="72" height="56" rx="6"/>
-    <rect class="no"  x="148" y="0" width="72" height="56" rx="6"/>
-    <rect class="ans" x="222" y="0" width="72" height="56" rx="6"/>
-    <rect class="yes" x="296" y="0" width="72" height="56" rx="6"/>
-    <rect class="yes" x="370" y="0" width="72" height="56" rx="6"/>
-    <rect class="yes" x="444" y="0" width="72" height="56" rx="6"/>
-    <rect class="yes" x="518" y="0" width="72" height="56" rx="6"/>
-    <g class="cell" text-anchor="middle">
-      <text x="36"  y="34">10</text>
-      <text x="110" y="34">12</text>
-      <text x="184" y="34">14</text>
-      <text x="258" y="34">15</text>
-      <text x="332" y="34">16</text>
-      <text x="406" y="34">17</text>
-      <text x="480" y="34">18</text>
-      <text x="554" y="34">..</text>
-    </g>
-    <g class="small" text-anchor="middle">
-      <text x="36"  y="80" fill="#b91c1c">no</text>
-      <text x="110" y="80" fill="#b91c1c">no</text>
-      <text x="184" y="80" fill="#b91c1c">no</text>
-      <text x="258" y="80" fill="#c2410c">YES</text>
-      <text x="332" y="80" fill="#15803d">yes</text>
-      <text x="406" y="80" fill="#15803d">yes</text>
-      <text x="480" y="80" fill="#15803d">yes</text>
-    </g>
-    <text x="-12" y="34" class="mono" text-anchor="end">cap:</text>
-  </g>
-
-  <text x="70" y="240" class="small">Search space bounds are forced by the problem, not the data order:</text>
-  <text x="70" y="266" class="mono" fill="#1e3a5f">lo = max(weights)   // one item must fit in a single day</text>
-  <text x="70" y="288" class="mono" fill="#1e3a5f">hi = sum(weights)   // one day carries everything</text>
-
-  <path class="arrow" d="M258 360 L258 178"/>
-  <text x="258" y="384" class="title" text-anchor="middle" fill="#c2410c">smallest feasible capacity = the answer</text>
-
-  <rect x="640" y="100" width="288" height="170" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
-  <text x="662" y="130" class="title" font-size="15">The reusable recipe</text>
-  <text x="662" y="158" class="small">1. What value am I guessing?</text>
-  <text x="662" y="180" class="small">2. feasible(x): greedily check in O(n)</text>
-  <text x="662" y="202" class="small">3. Monotone? bigger x is never harder</text>
-  <text x="662" y="224" class="small">4. lower_bound on feasible</text>
-  <text x="662" y="252" class="mono" fill="#c2410c">total: O(n log(hi - lo))</text>
+  <text class="h" x="40" y="38">Capacity To Ship Packages on weights = [1, 2, 3], days = 2</text>
+  <text class="sub" x="40" y="62">Search the capacity, not the array: feasible(cap) is false, then true from the answer on.</text>
+  <text class="col" x="250" y="104">capacity; sage = ships in 2 days</text>
+  <text class="col" x="650" y="104">feasible(cap): fill days in order</text>
+  <text class="col" x="1040" y="104">move</text>
+  <rect x="60" y="144" width="54" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="87.0" y="166.0">1</text>
+  <rect x="122" y="144" width="54" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="149.0" y="166.0">2</text>
+  <rect x="184" y="144" width="54" height="44" rx="6" fill="#6f8c75" stroke="#506b56" stroke-width="1.5"/><text class="cw" x="211.0" y="166.0">3</text>
+  <rect x="246" y="144" width="54" height="44" rx="6" fill="#6f8c75" stroke="#506b56" stroke-width="1.5"/><text class="cw" x="273.0" y="166.0">4</text>
+  <rect x="308" y="144" width="54" height="44" rx="6" fill="#6f8c75" stroke="#506b56" stroke-width="1.5"/><text class="cw" x="335.0" y="166.0">5</text>
+  <rect x="370" y="144" width="54" height="44" rx="6" fill="#6f8c75" stroke="#506b56" stroke-width="1.5"/><text class="cw" x="397.0" y="166.0">6</text>
+  <rect x="246" y="144" width="54" height="44" rx="6" fill="#6f8c75" stroke-width="3" stroke="#44403c"/><text class="cw" x="273.0" y="166.0">4</text>
+  <path d="M211.0 194 l-7 12 h14 z" fill="#44403c"/>
+  <text class="code" x="211.0" y="222" text-anchor="middle">lo</text>
+  <path d="M273.0 194 l-7 12 h14 z" fill="#44403c"/>
+  <text class="code" x="273.0" y="222" text-anchor="middle">mid</text>
+  <path d="M397.0 194 l-7 12 h14 z" fill="#44403c"/>
+  <text class="code" x="397.0" y="222" text-anchor="middle">hi</text>
+  <rect x="530" y="144" width="240" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" style="font-size:16px" x="650.0" y="166.0">cap 4: 1+2 | 3</text>
+  <text class="lab" x="650" y="210" text-anchor="middle">2 days: yes</text>
+  <text class="code" x="1040" y="172" text-anchor="middle">hi = mid = 4</text>
+  <rect x="60" y="264" width="54" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="87.0" y="286.0">1</text>
+  <rect x="122" y="264" width="54" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="149.0" y="286.0">2</text>
+  <rect x="184" y="264" width="54" height="44" rx="6" fill="#6f8c75" stroke="#506b56" stroke-width="1.5"/><text class="cw" x="211.0" y="286.0">3</text>
+  <rect x="246" y="264" width="54" height="44" rx="6" fill="#6f8c75" stroke="#506b56" stroke-width="1.5"/><text class="cw" x="273.0" y="286.0">4</text>
+  <rect x="308" y="264" width="54" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="335.0" y="286.0">5</text>
+  <rect x="370" y="264" width="54" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="397.0" y="286.0">6</text>
+  <rect x="184" y="264" width="54" height="44" rx="6" fill="#6f8c75" stroke-width="3" stroke="#44403c"/><text class="cw" x="211.0" y="286.0">3</text>
+  <path d="M211.0 314 l-7 12 h14 z" fill="#44403c"/>
+  <text class="code" x="211.0" y="342" text-anchor="middle">lo, mid</text>
+  <path d="M211.0 314 l-7 12 h14 z" fill="#44403c"/>
+  <text class="code" x="211.0" y="342" text-anchor="middle">lo, mid</text>
+  <path d="M273.0 314 l-7 12 h14 z" fill="#44403c"/>
+  <text class="code" x="273.0" y="342" text-anchor="middle">hi</text>
+  <rect x="530" y="264" width="240" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" style="font-size:16px" x="650.0" y="286.0">cap 3: 1+2 | 3</text>
+  <text class="lab" x="650" y="330" text-anchor="middle">2 days: yes</text>
+  <text class="code" x="1040" y="292" text-anchor="middle">hi = mid = 3</text>
+  <rect x="60" y="384" width="54" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="87.0" y="406.0">1</text>
+  <rect x="122" y="384" width="54" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="149.0" y="406.0">2</text>
+  <rect x="184" y="384" width="54" height="44" rx="6" fill="#6f8c75" stroke="#506b56" stroke-width="1.5"/><text class="cw" x="211.0" y="406.0">3</text>
+  <rect x="246" y="384" width="54" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="273.0" y="406.0">4</text>
+  <rect x="308" y="384" width="54" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="335.0" y="406.0">5</text>
+  <rect x="370" y="384" width="54" height="44" rx="6" fill="none" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="5 4"/><text class="cd" x="397.0" y="406.0">6</text>
+  <rect x="184" y="384" width="54" height="44" rx="6" fill="#6f8c75" stroke-width="3" stroke="#44403c"/><text class="cw" x="211.0" y="406.0">3</text>
+  <path d="M211.0 434 l-7 12 h14 z" fill="#44403c"/>
+  <text class="code" x="211.0" y="462" text-anchor="middle">lo = hi</text>
+  <text class="res" x="650" y="412" text-anchor="middle">smallest capacity = 3</text>
+  <text class="note" x="40" y="504">lo starts at max(weights) = 3 because a package cannot be split; hi starts at sum(weights) = 6, one day for all.</text>
+  <text class="note" x="40" y="528">Capacities 1 and 2 are outside the range: cap 2 needs 3 days (1 | 2 | 3). A bigger ship never needs more days.</text>
 </svg>

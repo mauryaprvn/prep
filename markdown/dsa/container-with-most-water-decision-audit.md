@@ -2,16 +2,12 @@
 
 Companion to: `two-pointers.md` (Container With Most Water), `pitfall-patterns.md` (P2, P8)
 
-Every counterexample below was run against a brute-force `O(n²)` checker. Values are the smallest arrays that break each wrong choice.
-
 **Problem ([LC 11 Container With Most Water](https://leetcode.com/problems/container-with-most-water/)):** pick two indexes `i < j` that maximise `min(h[i], h[j]) * (j - i)`.
 
 ```text
 Input:  height = [1,8,6,2,5,4,8,3,7]
 Output: 49
 ```
-
----
 
 ## 0. The Accepted Solution
 

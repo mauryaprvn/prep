@@ -43,9 +43,9 @@
     </marker>
   </defs>
   <text class="heading" x="40" y="36">1. State</text>
-  <text class="small" x="40" y="58">cap = 6, slots 0 to 5 in a circle.</text>
+  <text class="small" x="40" y="58">capacity = 6, slots 0 to 5 in a circle.</text>
   <text class="heading" x="420" y="36">2. EnQueue(6), then DeQueue()</text>
-  <text class="small" x="420" y="58">tail wraps to 0, head moves to 3.</text>
+  <text class="small" x="420" y="58">items[5] is filled, then head moves to 3.</text>
   <text class="heading" x="820" y="36">3. Details</text>
   <path class="sep" d="M395 18 V482"/>
   <path class="sep" d="M795 18 V482"/>
@@ -65,11 +65,11 @@
   <circle class="bNew" cx="130.326" cy="204" r="26"/>
   <text class="tiny" x="90.4885" y="181" text-anchor="middle" dominant-baseline="central">5</text>
   <text class="code" x="210" y="244" text-anchor="middle">size 3</text>
-  <text class="small" x="210" y="264" text-anchor="middle">cap 6</text>
+  <text class="small" x="210" y="264" text-anchor="middle">capacity 6</text>
   <circle class="bTop" cx="48" cy="428" r="6"/>
   <text class="smallD" x="64" y="432">head = 2, oldest (3)</text>
   <circle class="bNew" cx="48" cy="452" r="6"/>
-  <text class="smallD" x="64" y="456">tail = 5, next write slot</text>
+  <text class="smallD" x="64" y="456">free slot = (2 + 3) % 6 = 5</text>
   <circle class="bNew" cx="600" cy="158" r="26"/>
   <text class="tiny" x="600" y="112" text-anchor="middle" dominant-baseline="central">0</text>
   <circle class="bGhost" cx="679.674" cy="204" r="26"/>
@@ -86,22 +86,22 @@
   <text class="code" x="520.326" y="204" text-anchor="middle" dominant-baseline="central">6</text>
   <text class="tiny" x="480.488" y="181" text-anchor="middle" dominant-baseline="central">5</text>
   <text class="code" x="600" y="244" text-anchor="middle">size 3</text>
-  <text class="small" x="600" y="264" text-anchor="middle">cap 6</text>
-  <text class="code" x="420" y="428">EnQueue: buf[5] = 6, tail = (5 + 1) % 6 = 0</text>
+  <text class="small" x="600" y="264" text-anchor="middle">capacity 6</text>
+  <text class="code" x="420" y="428">EnQueue: tail = (2 + 3) % 6 = 5, items[5] = 6</text>
   <text class="code" x="420" y="452">DeQueue: head = (2 + 1) % 6 = 3</text>
   <text class="code" x="420" y="476">size: 3 + 1 − 1 = 3</text>
   <text class="labelB" x="820" y="106">EnQueue x</text>
-  <text class="code" x="820" y="130">buf[tail] = x</text>
-  <text class="code" x="820" y="152">tail = (tail + 1) % cap</text>
+  <text class="code" x="820" y="130">tail := (head + size) % capacity</text>
+  <text class="code" x="820" y="152">items[tail] = x</text>
   <text class="code" x="820" y="174">size++</text>
   <text class="labelB" x="820" y="220">DeQueue</text>
-  <text class="code" x="820" y="244">head = (head + 1) % cap</text>
+  <text class="code" x="820" y="244">head = (head + 1) % capacity</text>
   <text class="code" x="820" y="266">size--</text>
   <path class="sep" d="M820 310 H1170"/>
   <text class="smallD" x="820" y="334">Why store size?</text>
-  <text class="small" x="820" y="354">head == tail means empty or full.</text>
-  <text class="small" x="820" y="372">size tells them apart.</text>
-  <text class="smallD" x="820" y="412">Why (tail − 1 + cap) % cap for Rear?</text>
-  <text class="small" x="820" y="432">tail is the next write slot, not the last</text>
-  <text class="small" x="820" y="450">one written. + cap keeps % non-negative.</text>
+  <text class="small" x="820" y="354">With only head and tail, head == tail can</text>
+  <text class="small" x="820" y="372">mean empty or full. size tells them apart.</text>
+  <text class="smallD" x="820" y="412">Where is the newest item?</text>
+  <text class="code" x="820" y="434">(head + size - 1) % capacity</text>
+  <text class="small" x="820" y="450">It is size - 1 positions after the oldest item.</text>
 </svg>

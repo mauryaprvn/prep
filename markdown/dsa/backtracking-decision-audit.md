@@ -2,8 +2,6 @@
 
 Companion to: `recursive-patterns.md` (Seed B and B1 to B7), `pitfall-patterns.md`
 
-Every counterexample below is the smallest input found by exhaustive search over small inputs, compared with a brute-force enumerator. The Python rows mirror the Go code line for line. The two rows marked `Go` were run in Go, because the failure depends on Go slice behaviour.
-
 | Problem | Link |
 |---|---|
 | Subsets | [LC 78](https://leetcode.com/problems/subsets/) |
@@ -14,8 +12,6 @@ Every counterexample below is the smallest input found by exhaustive search over
 | Permutations / II | [LC 46](https://leetcode.com/problems/permutations/), [LC 47](https://leetcode.com/problems/permutations-ii/) |
 | N-Queens | [LC 51](https://leetcode.com/problems/n-queens/) |
 | Palindrome Partitioning | [LC 131](https://leetcode.com/problems/palindrome-partitioning/) |
-
----
 
 ## 0. The Accepted Template
 

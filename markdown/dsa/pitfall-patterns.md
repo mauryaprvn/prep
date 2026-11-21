@@ -1,32 +1,5 @@
 # DSA Pitfall Patterns: A Growing Catalog
 
-This file is not a checklist. A checklist implies the list is complete; it isn't, and it never will be. It's an append-only catalog, grown one dissection at a time, of the *shapes* of mistakes that keep recurring when candidates (including past-you) take a wrong turn on a solved problem.
-
-## Where entries come from
-
-Every entry here was extracted from a problem-specific dissection in `decision-archaeology.md` (the greedy tutorial) or `stack-queue-decision-archaeology.md` (the stack/queue tutorial), which walk through how a candidate would arrive at a solution: first instinct, why it's attractive, the counterexample that breaks it, the next instinct, and so on. A pattern goes in this file only once it has shown up in **at least two** problems with a similar shape, or once it's clearly general enough that it will. A one-off mistake that's specific to a single problem stays in that problem's dissection and doesn't get promoted here. (P2 and P4 below are exceptions: each has one instance so far but is general enough to keep as its own entry. A second instance would confirm them.)
-
-This catalog is shared across every tutorial's decision-archaeology note. A pattern from a greedy problem and one from a stack problem go in the same entry when the underlying shape matches, whatever data structure it showed up in.
-
-## How to add to this file
-
-1. Finish a dissection in `decision-archaeology.md` first. Don't invent a pattern in the abstract — extract it from a concrete wrong turn you just verified.
-2. Check whether the wrong turn matches an existing entry's *shape*, not just its surface. "Sorting by the wrong field" and "picking the wrong greedy key" are the same shape even if one is about intervals and the other about coin denominations.
-3. If it matches, add a line to that entry's "Seen in" list. If it doesn't, give it the next `P#` and write it up using the template below.
-4. Keep each entry short: the instinct, why it's wrong, one *verified* counterexample or a pointer to one, and the tell that would have caught it before writing code.
-
-## Entry template
-
-```
-### P# — Name
-**The instinct:** what a reasonable candidate reaches for, and why it feels right.
-**Why it fails:** the mechanism, not just "it's wrong."
-**Seen in:** problem — one-line description of the concrete counterexample.
-**The tell:** the question that catches this before you commit to code.
-```
-
----
-
 ## Catalog
 
 ### P1 — Sort by the item's own property, not its effect on what's left

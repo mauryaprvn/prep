@@ -451,7 +451,9 @@
           }
         }
         var item = document.createElement('button');
-        item.className = 'note-item';
+        // An audit follows its companion note in the index, so it is drawn
+        // as that note's child, the way a code lab is.
+        item.className = note.companion ? 'note-item audit-item' : 'note-item';
         item.dataset.id = note.id;
         item.textContent = note.railTitle || note.title;
         item.addEventListener('click', function () {
@@ -2702,19 +2704,16 @@
     markSpy();
   }
 
-  /* The open note lists its sections under its entry in the library rail:
-     the section being read with its h3s, and two sections either side. The
-     window follows the scroll; "All sections" shows every h2. A click on a
-     section scrolls to it; a click on the open note folds or unfolds the list. */
+  /* The open note lists every h2 under its own entry in the library rail, so
+     the sections and the other notes are one list and nothing needs a switch.
+     The section being read shows its h3s and is highlighted as the page
+     scrolls. A click on a section scrolls to it; a click on the open note
+     folds or unfolds the list. */
   function buildRailSections(note) {
-    var oldContents = $('study-contents');
-    if (oldContents) oldContents.remove();
-    var oldSwitch = $('study-nav-switch');
-    if (oldSwitch) oldSwitch.remove();
     var item = el.topics.querySelector('.note-item[data-id="' + CSS.escape(note.id) + '"]');
     if (!item) return;
     var box = document.createElement('div');
-    box.className = 'rail-sections';
+    box.className = 'rail-sections all';
     var group = null;
     state.headings.forEach(function (h) {
       if (h.tagName !== 'H3' || !group) {
@@ -2734,42 +2733,8 @@
         document.body.classList.remove('rail-open');
       });
     });
-    var all = document.createElement('button');
-    all.type = 'button';
-    all.className = 'rail-sec-all';
-    all.textContent = 'All ' + box.children.length + ' sections';
-    all.addEventListener('click', function () {
-      var on = box.classList.toggle('all');
-      all.textContent = on ? 'Nearby sections' : 'All ' + box.querySelectorAll('.rail-sec-group').length + ' sections';
-      updateRailSections(markSpy.last);
-    });
-    box.appendChild(all);
-    {
-      var switcher = document.createElement('div');
-      switcher.id = 'study-nav-switch';
-      switcher.setAttribute('role', 'group');
-      switcher.setAttribute('aria-label', 'Navigation view');
-      switcher.innerHTML = '<button type="button" aria-pressed="true">This note</button><button type="button" aria-pressed="false">Library</button>';
-      var contents = document.createElement('nav');
-      contents.id = 'study-contents';
-      contents.setAttribute('aria-label', 'On this page');
-      var title = document.createElement('p');
-      title.className = 'study-contents-title';
-      title.textContent = note.title;
-      contents.appendChild(title);
-      contents.appendChild(box);
-      all.remove();
-      box.classList.add('all');
-      switcher.querySelectorAll('button').forEach(function (button, index) {
-        button.addEventListener('click', function () {
-          document.body.classList.toggle('study-library', index === 1);
-          switcher.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', String(b === button)); });
-          el.rail.scrollTop = 0;
-        });
-      });
-      el.topics.before(switcher, contents);
-      el.rail.scrollTop = 0;
-    }
+    if (!box.children.length) return;
+    item.after(box);
   }
 
   function toggleRailSections() {
@@ -2800,7 +2765,7 @@
     });
     // Keep the current section in view inside the rail without moving the page.
     var on = box.querySelector('.rail-sec.on:last-of-type') || box.querySelector('.rail-sec.on');
-    if (on && !box.hidden && !document.body.classList.contains('study-reader')) {
+    if (on && !box.hidden) {
       var r = on.getBoundingClientRect(), v = el.rail.getBoundingClientRect();
       if (r.top < v.top + 60 || r.bottom > v.bottom - 20) el.rail.scrollTop += r.top - v.top - v.height / 3;
     }
@@ -3104,7 +3069,6 @@
     state.current = note;
     document.body.classList.remove('code-mode');
     document.body.classList.add('study-reader');
-    document.body.classList.remove('study-library');
     closeSymPop();
     store(LS.last, id);
     document.title = note.title + ' · Prep Reader';
@@ -3273,7 +3237,7 @@
     document.title = lab.title + ' · Prep Reader';
     el.crumb.innerHTML = '<b>' + escapeHtml(lab.title) + '</b><span class="crumb-sec"></span>';
     document.body.classList.add('code-mode');
-    document.body.classList.remove('study-reader', 'study-library');
+    document.body.classList.remove('study-reader');
     el.outline.classList.remove('note-outline');
     el.doc.textContent = '';
     el.doc.dataset.topic = lab.topic;

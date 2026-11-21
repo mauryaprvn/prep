@@ -1,16 +1,86 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="720" height="190" viewBox="0 0 720 190" role="img" aria-labelledby="title desc">
-  <title id="title">Gaps as complement of busy time</title>
-  <desc id="desc">After merging busy intervals, free time is the gap between consecutive busy components.</desc>
-  <defs><style>
-    .t{font:700 16px system-ui,sans-serif;fill:#0f172a}.s{font:12px system-ui,sans-serif;fill:#475569}.axis{stroke:#64748b;stroke-width:2}
-    .busy{fill:#dbeafe;stroke:#2563eb;stroke-width:2;rx:6}.gap{fill:#dcfce7;stroke:#16a34a;stroke-width:2;rx:6}
-  </style></defs>
-  <text x="28" y="30" class="t">Output tweak: emit gaps instead of covered components</text>
-  <g transform="translate(62 82)">
-    <line class="axis" x1="0" y1="50" x2="580" y2="50"/>
-    <rect class="busy" x="40" y="28" width="170" height="30"/><text x="92" y="48" class="s">busy [1,5]</text>
-    <rect class="gap" x="220" y="28" width="90" height="30"/><text x="246" y="48" class="s">free</text>
-    <rect class="busy" x="320" y="28" width="160" height="30"/><text x="368" y="48" class="s">busy [8,12]</text>
-    <text x="214" y="92" class="s">gap = previous busy end to next busy start</text>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="550" viewBox="0 0 1200 550" role="img" aria-labelledby="title desc">
+  <title id="title">Employee Free Time on [[[1,2],[5,6]],[[1,3]],[[4,10]]]</title>
+  <desc id="desc">Busy until 3, then 4 starts: free [3,4]. Busy until 10 after that.</desc>
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600; }
+      .sub { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; }
+      .lab { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .col { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; text-anchor: middle; }
+      .code { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; }
+      .note { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .res { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 700; }
+      .idx { fill: #a8a29e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; text-anchor: middle; }
+      .ck { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; text-anchor: middle; dominant-baseline: central; }
+      .cw { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+      .cd { fill: #a8a29e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; text-anchor: middle; dominant-baseline: central; }
+    </style>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 10 5 0 10z" fill="#78716c"/>
+    </marker>
+    <marker id="aht" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 10 5 0 10z" fill="#9a4d30"/>
+    </marker>
+  </defs>
+  <text class="h" x="40" y="38">Employee Free Time on [[[1,2],[5,6]],[[1,3]],[[4,10]]]</text>
+  <text class="sub" x="40" y="62">Merge everyone's busy time; a start beyond the current busy end leaves a gap.</text>
+  <text class="lab" x="40" y="104">employee 0</text>
+  <rect x="238.1818181818182" y="88" width="88.18181818181819" height="24" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="ck" x="282.27272727272725" y="100.0" style="font-size:13px">[1,2]</text>
+  <rect x="590.909090909091" y="88" width="88.18181818181813" height="24" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="ck" x="635.0" y="100.0" style="font-size:13px">[5,6]</text>
+  <text class="lab" x="40" y="138">employee 1</text>
+  <rect x="238.1818181818182" y="122" width="176.36363636363637" height="24" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="ck" x="326.3636363636364" y="134.0" style="font-size:13px">[1,3]</text>
+  <text class="lab" x="40" y="172">employee 2</text>
+  <rect x="502.72727272727275" y="156" width="529.0909090909092" height="24" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="ck" x="767.2727272727274" y="168.0" style="font-size:13px">[4,10]</text>
+  <rect x="414.54545454545456" y="80" width="88.18181818181819" height="104" fill="#6f8c75" fill-opacity="0.35"/>
+  <text class="res" x="458.6363636363636" y="206" text-anchor="middle">free [3,4]</text>
+  <line x1="150" y1="230" x2="1120" y2="230" stroke="#a8a29e" stroke-width="1.5"/>
+  <line x1="150.0" y1="226" x2="150.0" y2="234" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="150.0" y="250">0</text>
+  <line x1="238.1818181818182" y1="226" x2="238.1818181818182" y2="234" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="238.1818181818182" y="250">1</text>
+  <line x1="326.3636363636364" y1="226" x2="326.3636363636364" y2="234" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="326.3636363636364" y="250">2</text>
+  <line x1="414.54545454545456" y1="226" x2="414.54545454545456" y2="234" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="414.54545454545456" y="250">3</text>
+  <line x1="502.72727272727275" y1="226" x2="502.72727272727275" y2="234" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="502.72727272727275" y="250">4</text>
+  <line x1="590.909090909091" y1="226" x2="590.909090909091" y2="234" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="590.909090909091" y="250">5</text>
+  <line x1="679.0909090909091" y1="226" x2="679.0909090909091" y2="234" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="679.0909090909091" y="250">6</text>
+  <line x1="767.2727272727273" y1="226" x2="767.2727272727273" y2="234" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="767.2727272727273" y="250">7</text>
+  <line x1="855.4545454545455" y1="226" x2="855.4545454545455" y2="234" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="855.4545454545455" y="250">8</text>
+  <line x1="943.6363636363636" y1="226" x2="943.6363636363636" y2="234" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="943.6363636363636" y="250">9</text>
+  <line x1="1031.818181818182" y1="226" x2="1031.818181818182" y2="234" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="1031.818181818182" y="250">10</text>
+  <line x1="1120.0" y1="226" x2="1120.0" y2="234" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="1120.0" y="250">11</text>
+  <text class="col" style="text-anchor:start" x="40" y="280" text-anchor="start">next (sorted by start)</text>
+  <text class="col" style="text-anchor:start" x="240" y="280" text-anchor="start">test</text>
+  <text class="col" style="text-anchor:start" x="620" y="280" text-anchor="start">busy until</text>
+  <text class="col" style="text-anchor:start" x="800" y="280" text-anchor="start">free</text>
+  <line x1="40" y1="290" x2="1160" y2="290" stroke="#d6d3d1" stroke-width="1"/>
+  <text class="lab" x="40" y="322" text-anchor="start">[1,2]</text>
+  <text class="lab" x="240" y="322" text-anchor="start">first busy interval</text>
+  <text class="lab" x="620" y="322" text-anchor="start">2</text>
+  <text class="lab" x="40" y="362" text-anchor="start">[1,3]</text>
+  <text class="lab" x="240" y="362" text-anchor="start">1 &lt;= 2: busy, extend</text>
+  <text class="lab" x="620" y="362" text-anchor="start">3</text>
+  <text class="lab" x="40" y="402" text-anchor="start">[4,10]</text>
+  <text class="res" x="240" y="402" text-anchor="start">4 &gt; 3: gap [3,4]</text>
+  <text class="lab" x="620" y="402" text-anchor="start">10</text>
+  <text class="res" x="800" y="402" text-anchor="start">[3,4]</text>
+  <text class="lab" x="40" y="442" text-anchor="start">[5,6]</text>
+  <text class="lab" x="240" y="442" text-anchor="start">5 &lt;= 10: busy, extend</text>
+  <text class="lab" x="620" y="442" text-anchor="start">10</text>
+  <text class="note" x="40" y="482">This is the merge scan with the output flipped: when the next start is past the busy end,</text>
+  <text class="note" x="40" y="506">the space between them is free. Nothing before 1 or after 10 is reported.</text>
 </svg>

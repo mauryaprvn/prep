@@ -57,7 +57,7 @@
 [data-skin="night-journal"] body.study-reader .wordmark {
   font-family:var(--serif); font-size:21px; font-weight:500; letter-spacing:-.02em;
 }
-[data-skin="night-journal"] body.study-reader #study-contents .rail-sec.on {
+[data-skin="night-journal"] body.study-reader .rail-sections .rail-sec.on {
   background:color-mix(in srgb,var(--accent) 12%,var(--bg)); border-left-color:var(--accent); color:var(--accent);
 }
 [data-skin="night-journal"] body.study-reader .doc[data-topic] { letter-spacing:.005em; }

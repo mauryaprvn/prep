@@ -1,24 +1,133 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="720" height="220" viewBox="0 0 720 220" role="img" aria-labelledby="title desc">
-  <title id="title">Binary search endpoint counts</title>
-  <desc id="desc">For a query coordinate, count intervals that have started and subtract intervals that have already ended.</desc>
-  <defs><style>
-    .t{font:700 16px system-ui,sans-serif;fill:#0f172a}.s{font:12px system-ui,sans-serif;fill:#475569}.cell{fill:#f8fafc;stroke:#cbd5e1}.hit{fill:#dcfce7}.past{fill:#fee2e2}.q{fill:#ede9fe;stroke:#7c3aed;rx:8}
-  </style></defs>
-  <text x="28" y="30" class="t">Count query coverage without sweeping queries one by one</text>
-  <g transform="translate(62 68)">
-    <rect class="q" x="430" y="32" width="190" height="64"/><text x="452" y="58" class="s">query q = 6</text><text x="452" y="82" class="s">started - already ended</text>
-    <text x="0" y="21" class="s">starts</text>
-    <rect class="cell hit" x="70" y="0" width="46" height="28"/><text x="88" y="19" class="s">1</text>
-    <rect class="cell hit" x="116" y="0" width="46" height="28"/><text x="134" y="19" class="s">3</text>
-    <rect class="cell hit" x="162" y="0" width="46" height="28"/><text x="180" y="19" class="s">6</text>
-    <rect class="cell" x="208" y="0" width="46" height="28"/><text x="226" y="19" class="s">9</text>
-    <text x="272" y="19" class="s">starts &lt;= 6: 3</text>
-    <text x="0" y="76" class="s">ends</text>
-    <rect class="cell past" x="70" y="55" width="46" height="28"/><text x="88" y="74" class="s">2</text>
-    <rect class="cell past" x="116" y="55" width="46" height="28"/><text x="134" y="74" class="s">5</text>
-    <rect class="cell" x="162" y="55" width="46" height="28"/><text x="180" y="74" class="s">8</text>
-    <rect class="cell" x="208" y="55" width="46" height="28"/><text x="226" y="74" class="s">12</text>
-    <text x="272" y="74" class="s">ends &lt; 6: 2</text>
-    <text x="70" y="130" class="s">active at q = 3 - 2 = 1</text>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="594" viewBox="0 0 1200 594" role="img" aria-labelledby="title desc">
+  <title id="title">Number of Flowers in Full Bloom</title>
+  <desc id="desc">At t=7: 3 started, 1 ended, so 2 bloom.</desc>
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600; }
+      .sub { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; }
+      .lab { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .col { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; text-anchor: middle; }
+      .code { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; }
+      .note { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .res { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 700; }
+      .idx { fill: #a8a29e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; text-anchor: middle; }
+      .ck { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; text-anchor: middle; dominant-baseline: central; }
+      .cw { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+      .cd { fill: #a8a29e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; text-anchor: middle; dominant-baseline: central; }
+    </style>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 10 5 0 10z" fill="#78716c"/>
+    </marker>
+    <marker id="aht" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 10 5 0 10z" fill="#9a4d30"/>
+    </marker>
+  </defs>
+  <text class="h" x="40" y="38">Number of Flowers in Full Bloom</text>
+  <text class="sub" x="40" y="62">flowers = [[1,6],[3,7],[9,12],[4,13]], people = [2,3,7,11].</text>
+  <text class="lab" x="40" y="104">flowers</text>
+  <rect x="219.28571428571428" y="84" width="346.4285714285715" height="20" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="ck" x="392.5" y="94.0" style="font-size:13px">[1,6]</text>
+  <rect x="357.8571428571429" y="110" width="277.1428571428571" height="20" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="ck" x="496.42857142857144" y="120.0" style="font-size:13px">[3,7]</text>
+  <rect x="773.5714285714286" y="136" width="207.8571428571429" height="20" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="ck" x="877.5" y="146.0" style="font-size:13px">[9,12]</text>
+  <rect x="427.14285714285717" y="162" width="623.5714285714287" height="20" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="ck" x="738.9285714285716" y="172.0" style="font-size:13px">[4,13]</text>
+  <line x1="150" y1="200" x2="1120" y2="200" stroke="#a8a29e" stroke-width="1.5"/>
+  <line x1="150.0" y1="196" x2="150.0" y2="204" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="150.0" y="220">0</text>
+  <line x1="219.28571428571428" y1="196" x2="219.28571428571428" y2="204" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="219.28571428571428" y="220">1</text>
+  <line x1="288.57142857142856" y1="196" x2="288.57142857142856" y2="204" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="288.57142857142856" y="220">2</text>
+  <line x1="357.8571428571429" y1="196" x2="357.8571428571429" y2="204" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="357.8571428571429" y="220">3</text>
+  <line x1="427.14285714285717" y1="196" x2="427.14285714285717" y2="204" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="427.14285714285717" y="220">4</text>
+  <line x1="496.42857142857144" y1="196" x2="496.42857142857144" y2="204" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="496.42857142857144" y="220">5</text>
+  <line x1="565.7142857142858" y1="196" x2="565.7142857142858" y2="204" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="565.7142857142858" y="220">6</text>
+  <line x1="635.0" y1="196" x2="635.0" y2="204" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="635.0" y="220">7</text>
+  <line x1="704.2857142857143" y1="196" x2="704.2857142857143" y2="204" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="704.2857142857143" y="220">8</text>
+  <line x1="773.5714285714286" y1="196" x2="773.5714285714286" y2="204" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="773.5714285714286" y="220">9</text>
+  <line x1="842.8571428571429" y1="196" x2="842.8571428571429" y2="204" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="842.8571428571429" y="220">10</text>
+  <line x1="912.1428571428571" y1="196" x2="912.1428571428571" y2="204" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="912.1428571428571" y="220">11</text>
+  <line x1="981.4285714285714" y1="196" x2="981.4285714285714" y2="204" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="981.4285714285714" y="220">12</text>
+  <line x1="1050.7142857142858" y1="196" x2="1050.7142857142858" y2="204" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="1050.7142857142858" y="220">13</text>
+  <line x1="1120.0" y1="196" x2="1120.0" y2="204" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="1120.0" y="220">14</text>
+  <path d="M288.57142857142856 226 l-6 10 h12 z" fill="#44403c"/>
+  <text class="code" x="288.57142857142856" y="254" text-anchor="middle">t=2</text>
+  <path d="M357.8571428571429 226 l-6 10 h12 z" fill="#44403c"/>
+  <text class="code" x="357.8571428571429" y="254" text-anchor="middle">t=3</text>
+  <path d="M635.0 226 l-6 10 h12 z" fill="#44403c"/>
+  <text class="code" x="635.0" y="254" text-anchor="middle">t=7</text>
+  <path d="M912.1428571428571 226 l-6 10 h12 z" fill="#44403c"/>
+  <text class="code" x="912.1428571428571" y="254" text-anchor="middle">t=11</text>
+  <text class="col" style="text-anchor:start" x="40" y="300" text-anchor="start">person</text>
+  <text class="col" style="text-anchor:start" x="150" y="300" text-anchor="start">starts (&lt;= t green)</text>
+  <text class="col" style="text-anchor:start" x="370" y="300" text-anchor="start">#</text>
+  <text class="col" style="text-anchor:start" x="430" y="300" text-anchor="start">ends (&lt; t green)</text>
+  <text class="col" style="text-anchor:start" x="650" y="300" text-anchor="start">#</text>
+  <text class="col" style="text-anchor:start" x="720" y="300" text-anchor="start">blooming = # starts − # ends</text>
+  <line x1="40" y1="310" x2="1160" y2="310" stroke="#d6d3d1" stroke-width="1"/>
+  <text class="lab" x="40" y="342" text-anchor="start">t = 2</text>
+  <rect x="150" y="322" width="40" height="32" rx="6" fill="#6f8c75" stroke="#506b56" stroke-width="1.5"/><text class="cw" x="170.0" y="338.0">1</text>
+  <rect x="196" y="322" width="40" height="32" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="216.0" y="338.0">3</text>
+  <rect x="242" y="322" width="40" height="32" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="262.0" y="338.0">4</text>
+  <rect x="288" y="322" width="40" height="32" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="308.0" y="338.0">9</text>
+  <text class="lab" x="370" y="342" text-anchor="start">1</text>
+  <rect x="430" y="322" width="40" height="32" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="450.0" y="338.0">6</text>
+  <rect x="476" y="322" width="40" height="32" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="496.0" y="338.0">7</text>
+  <rect x="522" y="322" width="40" height="32" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="542.0" y="338.0">12</text>
+  <rect x="568" y="322" width="40" height="32" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="588.0" y="338.0">13</text>
+  <text class="lab" x="650" y="342" text-anchor="start">0</text>
+  <text class="res" x="720" y="342" text-anchor="start">1</text>
+  <text class="lab" x="40" y="388" text-anchor="start">t = 3</text>
+  <rect x="150" y="368" width="40" height="32" rx="6" fill="#6f8c75" stroke="#506b56" stroke-width="1.5"/><text class="cw" x="170.0" y="384.0">1</text>
+  <rect x="196" y="368" width="40" height="32" rx="6" fill="#6f8c75" stroke="#506b56" stroke-width="1.5"/><text class="cw" x="216.0" y="384.0">3</text>
+  <rect x="242" y="368" width="40" height="32" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="262.0" y="384.0">4</text>
+  <rect x="288" y="368" width="40" height="32" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="308.0" y="384.0">9</text>
+  <text class="lab" x="370" y="388" text-anchor="start">2</text>
+  <rect x="430" y="368" width="40" height="32" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="450.0" y="384.0">6</text>
+  <rect x="476" y="368" width="40" height="32" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="496.0" y="384.0">7</text>
+  <rect x="522" y="368" width="40" height="32" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="542.0" y="384.0">12</text>
+  <rect x="568" y="368" width="40" height="32" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="588.0" y="384.0">13</text>
+  <text class="lab" x="650" y="388" text-anchor="start">0</text>
+  <text class="res" x="720" y="388" text-anchor="start">2</text>
+  <text class="lab" x="40" y="434" text-anchor="start">t = 7</text>
+  <rect x="150" y="414" width="40" height="32" rx="6" fill="#6f8c75" stroke="#506b56" stroke-width="1.5"/><text class="cw" x="170.0" y="430.0">1</text>
+  <rect x="196" y="414" width="40" height="32" rx="6" fill="#6f8c75" stroke="#506b56" stroke-width="1.5"/><text class="cw" x="216.0" y="430.0">3</text>
+  <rect x="242" y="414" width="40" height="32" rx="6" fill="#6f8c75" stroke="#506b56" stroke-width="1.5"/><text class="cw" x="262.0" y="430.0">4</text>
+  <rect x="288" y="414" width="40" height="32" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="308.0" y="430.0">9</text>
+  <text class="lab" x="370" y="434" text-anchor="start">3</text>
+  <rect x="430" y="414" width="40" height="32" rx="6" fill="#6f8c75" stroke="#506b56" stroke-width="1.5"/><text class="cw" x="450.0" y="430.0">6</text>
+  <rect x="476" y="414" width="40" height="32" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="496.0" y="430.0">7</text>
+  <rect x="522" y="414" width="40" height="32" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="542.0" y="430.0">12</text>
+  <rect x="568" y="414" width="40" height="32" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="588.0" y="430.0">13</text>
+  <text class="lab" x="650" y="434" text-anchor="start">1</text>
+  <text class="res" x="720" y="434" text-anchor="start">2</text>
+  <text class="lab" x="40" y="480" text-anchor="start">t = 11</text>
+  <rect x="150" y="460" width="40" height="32" rx="6" fill="#6f8c75" stroke="#506b56" stroke-width="1.5"/><text class="cw" x="170.0" y="476.0">1</text>
+  <rect x="196" y="460" width="40" height="32" rx="6" fill="#6f8c75" stroke="#506b56" stroke-width="1.5"/><text class="cw" x="216.0" y="476.0">3</text>
+  <rect x="242" y="460" width="40" height="32" rx="6" fill="#6f8c75" stroke="#506b56" stroke-width="1.5"/><text class="cw" x="262.0" y="476.0">4</text>
+  <rect x="288" y="460" width="40" height="32" rx="6" fill="#6f8c75" stroke="#506b56" stroke-width="1.5"/><text class="cw" x="308.0" y="476.0">9</text>
+  <text class="lab" x="370" y="480" text-anchor="start">4</text>
+  <rect x="430" y="460" width="40" height="32" rx="6" fill="#6f8c75" stroke="#506b56" stroke-width="1.5"/><text class="cw" x="450.0" y="476.0">6</text>
+  <rect x="476" y="460" width="40" height="32" rx="6" fill="#6f8c75" stroke="#506b56" stroke-width="1.5"/><text class="cw" x="496.0" y="476.0">7</text>
+  <rect x="522" y="460" width="40" height="32" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="542.0" y="476.0">12</text>
+  <rect x="568" y="460" width="40" height="32" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="588.0" y="476.0">13</text>
+  <text class="lab" x="650" y="480" text-anchor="start">2</text>
+  <text class="res" x="720" y="480" text-anchor="start">2</text>
+  <text class="note" x="40" y="526">A flower blooms at t when it has started (start &lt;= t) and has not already ended (end &lt; t is false).</text>
+  <text class="note" x="40" y="550">Both counts are binary searches on sorted arrays. Answers [1, 2, 2, 2].</text>
 </svg>

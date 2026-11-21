@@ -1,18 +1,99 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="720" height="190" viewBox="0 0 720 190" role="img" aria-labelledby="title desc">
-  <title id="title">Start sorted last merged block</title>
-  <desc id="desc">After sorting by start, only the last merged block in the output can still grow.</desc>
-  <defs><style>
-    .t{font:700 16px system-ui,sans-serif;fill:#0f172a}.s{font:12px system-ui,sans-serif;fill:#475569}
-    .done{fill:#e2e8f0;stroke:#64748b;rx:6}.front{fill:#dbeafe;stroke:#2563eb;stroke-width:2;rx:6}.next{fill:#ede9fe;stroke:#7c3aed;stroke-width:2;rx:6}
-    .arr{stroke:#64748b;stroke-width:2;marker-end:url(#a);fill:none}
-  </style><marker id="a" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 Z" fill="#64748b"/></marker></defs>
-  <text x="28" y="30" class="t">Optimization: keep the last merged block instead of all events</text>
-  <g transform="translate(54 78)">
-    <rect class="done" x="0" y="34" width="92" height="28"/><text x="18" y="52" class="s">final [1,2]</text>
-    <rect class="front" x="126" y="34" width="150" height="28"/><text x="146" y="52" class="s">last block [4,9]</text>
-    <rect class="next" x="310" y="34" width="116" height="28"/><text x="336" y="52" class="s">next [7,11]</text>
-    <path class="arr" d="M434 48 H520"/>
-    <rect class="front" x="536" y="34" width="138" height="28"/><text x="552" y="52" class="s">last block [4,11]</text>
-    <text x="126" y="92" class="s">if next.start &lt;= lastBlock.end, extend only the right edge</text>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="504" viewBox="0 0 1200 504" role="img" aria-labelledby="title desc">
+  <title id="title">Merge Intervals on [[1,3],[2,6],[8,10],[15,18]]</title>
+  <desc id="desc">[2,6] extends [1,3] to [1,6]; [8,10] and [15,18] start new blocks.</desc>
+  <defs>
+    <style>
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600; }
+      .sub { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; }
+      .lab { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .col { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; text-anchor: middle; }
+      .code { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; }
+      .note { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .res { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 700; }
+      .idx { fill: #a8a29e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; text-anchor: middle; }
+      .ck { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; text-anchor: middle; dominant-baseline: central; }
+      .cw { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+      .cd { fill: #a8a29e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; text-anchor: middle; dominant-baseline: central; }
+    </style>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 10 5 0 10z" fill="#78716c"/>
+    </marker>
+    <marker id="aht" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 10 5 0 10z" fill="#9a4d30"/>
+    </marker>
+  </defs>
+  <text class="h" x="40" y="38">Merge Intervals on [[1,3],[2,6],[8,10],[15,18]]</text>
+  <text class="sub" x="40" y="62">Each interval either extends the last merged block or starts a new one.</text>
+  <text class="lab" x="40" y="100">sorted by start</text>
+  <rect x="201.05263157894737" y="84" width="102.10526315789471" height="24" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="ck" x="252.10526315789474" y="96.0" style="font-size:13px">[1,3]</text>
+  <rect x="252.10526315789474" y="114" width="204.21052631578948" height="24" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="ck" x="354.2105263157895" y="126.0" style="font-size:13px">[2,6]</text>
+  <rect x="558.421052631579" y="84" width="102.1052631578948" height="24" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="ck" x="609.4736842105264" y="96.0" style="font-size:13px">[8,10]</text>
+  <rect x="915.7894736842105" y="114" width="153.15789473684197" height="24" rx="5" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="ck" x="992.3684210526314" y="126.0" style="font-size:13px">[15,18]</text>
+  <line x1="150" y1="156" x2="1120" y2="156" stroke="#a8a29e" stroke-width="1.5"/>
+  <line x1="150.0" y1="152" x2="150.0" y2="160" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="150.0" y="176">0</text>
+  <line x1="201.05263157894737" y1="152" x2="201.05263157894737" y2="160" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="201.05263157894737" y="176">1</text>
+  <line x1="252.10526315789474" y1="152" x2="252.10526315789474" y2="160" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="252.10526315789474" y="176">2</text>
+  <line x1="303.1578947368421" y1="152" x2="303.1578947368421" y2="160" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="303.1578947368421" y="176">3</text>
+  <line x1="354.2105263157895" y1="152" x2="354.2105263157895" y2="160" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="354.2105263157895" y="176">4</text>
+  <line x1="405.2631578947369" y1="152" x2="405.2631578947369" y2="160" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="405.2631578947369" y="176">5</text>
+  <line x1="456.3157894736842" y1="152" x2="456.3157894736842" y2="160" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="456.3157894736842" y="176">6</text>
+  <line x1="507.36842105263156" y1="152" x2="507.36842105263156" y2="160" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="507.36842105263156" y="176">7</text>
+  <line x1="558.421052631579" y1="152" x2="558.421052631579" y2="160" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="558.421052631579" y="176">8</text>
+  <line x1="609.4736842105262" y1="152" x2="609.4736842105262" y2="160" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="609.4736842105262" y="176">9</text>
+  <line x1="660.5263157894738" y1="152" x2="660.5263157894738" y2="160" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="660.5263157894738" y="176">10</text>
+  <line x1="711.578947368421" y1="152" x2="711.578947368421" y2="160" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="711.578947368421" y="176">11</text>
+  <line x1="762.6315789473684" y1="152" x2="762.6315789473684" y2="160" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="762.6315789473684" y="176">12</text>
+  <line x1="813.6842105263158" y1="152" x2="813.6842105263158" y2="160" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="813.6842105263158" y="176">13</text>
+  <line x1="864.7368421052631" y1="152" x2="864.7368421052631" y2="160" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="864.7368421052631" y="176">14</text>
+  <line x1="915.7894736842105" y1="152" x2="915.7894736842105" y2="160" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="915.7894736842105" y="176">15</text>
+  <line x1="966.8421052631579" y1="152" x2="966.8421052631579" y2="160" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="966.8421052631579" y="176">16</text>
+  <line x1="1017.8947368421053" y1="152" x2="1017.8947368421053" y2="160" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="1017.8947368421053" y="176">17</text>
+  <line x1="1068.9473684210525" y1="152" x2="1068.9473684210525" y2="160" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="1068.9473684210525" y="176">18</text>
+  <line x1="1120.0" y1="152" x2="1120.0" y2="160" stroke="#a8a29e" stroke-width="1.5"/>
+  <text class="idx" x="1120.0" y="176">19</text>
+  <text class="col" style="text-anchor:start" x="40" y="210" text-anchor="start">next interval</text>
+  <text class="col" style="text-anchor:start" x="200" y="210" text-anchor="start">compare with the last block</text>
+  <text class="col" style="text-anchor:start" x="720" y="210" text-anchor="start">res (last block green)</text>
+  <line x1="40" y1="220" x2="1160" y2="220" stroke="#d6d3d1" stroke-width="1"/>
+  <text class="lab" x="40" y="252" text-anchor="start">[1,3]</text>
+  <text class="lab" x="200" y="252" text-anchor="start">first interval: new block</text>
+  <rect x="720" y="232" width="66" height="32" rx="6" fill="#6f8c75" stroke="#506b56" stroke-width="1.5"/><text class="cw" x="753.0" y="248.0">[1,3]</text>
+  <text class="lab" x="40" y="298" text-anchor="start">[2,6]</text>
+  <text class="res" x="200" y="298" text-anchor="start">2 &lt;= 3: extend last block to end 6</text>
+  <rect x="720" y="278" width="66" height="32" rx="6" fill="#6f8c75" stroke="#506b56" stroke-width="1.5"/><text class="cw" x="753.0" y="294.0">[1,6]</text>
+  <text class="lab" x="40" y="344" text-anchor="start">[8,10]</text>
+  <text class="lab" x="200" y="344" text-anchor="start">starts after the last block ends: new block</text>
+  <rect x="720" y="324" width="66" height="32" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="753.0" y="340.0">[1,6]</text>
+  <rect x="792" y="324" width="66" height="32" rx="6" fill="#6f8c75" stroke="#506b56" stroke-width="1.5"/><text class="cw" x="825.0" y="340.0">[8,10]</text>
+  <text class="lab" x="40" y="390" text-anchor="start">[15,18]</text>
+  <text class="lab" x="200" y="390" text-anchor="start">starts after the last block ends: new block</text>
+  <rect x="720" y="370" width="66" height="32" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="753.0" y="386.0">[1,6]</text>
+  <rect x="792" y="370" width="66" height="32" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="825.0" y="386.0">[8,10]</text>
+  <rect x="864" y="370" width="66" height="32" rx="6" fill="#6f8c75" stroke="#506b56" stroke-width="1.5"/><text class="cw" x="897.0" y="386.0">[15,18]</text>
+  <text class="note" x="40" y="436">Sorted by start, an interval can only overlap the block before it: every earlier block ends before</text>
+  <text class="note" x="40" y="460">that block starts. So only the last block of res can still grow.</text>
 </svg>

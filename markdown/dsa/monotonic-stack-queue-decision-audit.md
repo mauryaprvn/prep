@@ -2,53 +2,6 @@
 
 Companion to: `monotonic-stack-queue-recreated.md`, `sliding-window.md`, `pitfall-patterns.md` (P4, P10, P13, P14, P15)
 
-Every failing input below was found by exhaustive search against a brute-force checker. Arrays are tried shortest first, then in lexicographic order, so each one is the smallest array that breaks that choice. A row marked "safe" survived every array up to the stated length.
-
-| # | Problem | Fork | Wrong choice | Smallest failing input | Right | Wrong |
-|---|---|---|---|---|---|---|
-| 1 | Daily Temperatures | stack order | increasing stack | `[0,1]` | `[1,0]` | `[0,0]` |
-| 2 | Daily Temperatures | pop comparator | pop on `<=` | `[0,0]` | `[0,0]` | `[1,0]` |
-| 3 | Daily Temperatures | scan right to left | pop on `<` | `[1,1]` | `[0,0]` | `[1,0]` |
-| 4 | Next Greater II | no-answer default | `ans` left at `0` | `[5]` | `[-1]` | `[0]` |
-| 5 | Next Greater II | laps | one pass | `[1,0]` | `[-1,1]` | `[-1,-1]` |
-| 6 | Next Greater II | wrap tie | pop on `<` | `[5]` | `[-1]` | `[5]` |
-| 7 | Largest Rectangle | end of input | no sentinel | `[1]` | 1 | 0 |
-| 8 | Largest Rectangle | width | `i - top` | `[3,2]` | 4 | 3 |
-| 9 | Largest Rectangle | empty-stack left | `left = 0` | `[1]` | 1 | 0 |
-| 10 | Largest Rectangle | width | `i - left` | `[1]` | 1 | 2 |
-| 11 | Largest Rectangle | right bound | area at push time | `[2,3]` | 4 | 3 |
-| 12 | Largest Rectangle | stack order | decreasing stack | `[0,1]` | 1 | 2 |
-| 13 | Largest Rectangle | tie | pop on `>=` or `>` | none up to `n = 7` | safe | safe |
-| 14 | Trapping Rain | empty stack | no `break` | `[0,1]` | 0 | panic |
-| 15 | Trapping Rain | water level | wall is `h[left]` only | `[2,0,1]` | 1 | 2 |
-| 16 | Trapping Rain | water level | no floor subtracted | `[1,1,2]` | 0 | 1 |
-| 17 | Trapping Rain | width | `i - left` | `[1,0,1]` | 1 | 2 |
-| 18 | Trapping Rain | one-sided max | left max only | `[1,0]` | 0 | 1 |
-| 19 | Trapping Rain | two pointers | move the taller side | `[0,0,1]` | 0 | 1 |
-| 20 | Trapping Rain | tie | pop on `<` or `<=` | none up to `n = 7` | safe | safe |
-| 21 | Trapping Rain | negative heights | same stack | none up to `n = 6` | safe | safe |
-| 22 | Sum Of Subarray Minimums | ownership | both sides strict | `[1,1]` | 3 | 2 |
-| 23 | Sum Of Subarray Minimums | ownership | both sides non-strict | `[1,1]` | 3 | 4 |
-| 24 | Sum Of Subarray Minimums | count | `next - prev` | `[1]` | 1 | 2 |
-| 25 | Sum Of Subarray Minimums | negative values | Go `%` | `[-2]` | 1000000005 | -2 |
-| 26 | Sliding Window Max | expiry | `dq[0] < i-k` | `[0,-2]`, `k=1` | `[0,-2]` | `[0,0]` |
-| 27 | Sliding Window Max | expiry | front never expires | `[0,-2]`, `k=1` | `[0,-2]` | `[0,0]` |
-| 28 | Sliding Window Max | emit | `i >= k` | `[-2]`, `k=1` | `[-2]` | `[]` |
-| 29 | Sliding Window Max | deque order | increasing deque | `[-2,0]`, `k=2` | `[0]` | `[-2]` |
-| 30 | Sliding Window Max | state | one running max | `[1,0,-2]`, `k=2` | `[1,0]` | `[1,-2]` |
-| 31 | Sliding Window Max | tie on values | pop on `<=` | none up to `n = 7` | safe | safe |
-| 32 | Sliding Window Max | tie on indexes | pop on `<=`, leftmost index asked | `[-2,-2]`, `k=2` | `[0]` | `[1]` |
-| 33 | Shortest Subarray | negatives | shrink-window two pointers | `[-2,1]`, `k=1` | 1 | -1 |
-| 34 | Shortest Subarray | state | deque over raw values | `[1,1]`, `k=2` | 2 | -1 |
-| 35 | Shortest Subarray | prefix | start at `p[1]` | `[1]`, `k=1` | 1 | -1 |
-| 36 | Shortest Subarray | back pop | none | `[-2,1]`, `k=1` | 1 | -1 |
-| 37 | Shortest Subarray | front pop | `if` instead of `for` | `[1,2]`, `k=2` | 1 | 2 |
-| 38 | Shortest Subarray | tie | back pop on `>` | none up to `n = 7` | safe | safe |
-
-Rows 1 to 3 are in section 1, 4 to 6 in section 2, 7 to 13 in section 3, 14 to 21 in section 4, 22 to 25 in section 5, 26 to 32 in section 6, 33 to 38 in section 7.
-
----
-
 ## 1. Daily Temperatures
 
 **Problem ([LC 739 Daily Temperatures](https://leetcode.com/problems/daily-temperatures/)):** for each day, count the days until a strictly warmer one, or `0` if none.
@@ -74,14 +27,14 @@ func dailyTemperatures(t []int) []int {
 }
 ```
 
-Argument: an index on the stack is still waiting for a warmer day. When `t[i]` arrives, every waiting index colder than `t[i]` is answered by `i` and can never be answered again. What stays is the waiting set, and it is non-increasing: a colder waiting index below a warmer one would already have been popped.
+Argument: an index on the stack is still waiting for a warmer day. When `t[i]` arrives, every waiting index colder than `t[i]` is answered by `i` and can never be answered again. The remaining indexes are still waiting, and their temperatures never increase from bottom to top: a colder waiting index below a warmer one would already have been popped.
 
 Stack order (row 1). An increasing stack pops when the new value is smaller. That answers "next colder day". On the sample it returns `[3,2,1,1,0,0,1,0]`. The stack order is chosen by what the stack waits for, and a stack that waits for a warmer day must hold the waiting indexes from warmest at the bottom.
 
 Pop comparator (row 2). "Strictly warmer" means an equal day does not answer. Popping on `<=` answers an index with an equal temperature. `[0,0]` gives `[1,0]`; the right answer is `[0,0]`.
 
 > [!WARNING]
-> The sample has no two equal temperatures that sit next to a decision. `<=` returns the right answer on it. Test the comparator with a repeated value.
+> The sample never compares two equal temperatures. `<=` returns the right answer on it. Test the comparator with a repeated value.
 
 Scan direction (row 3). Scanning right to left, each index looks at the stack for its answer and the stack holds candidates to the right. A candidate equal to `t[i]` is not warmer, so it must be popped: pop on `<=`. Popping on `<` keeps the equal one, and `[1,1]` gives `[1,0]`. The comparator flips with the direction because the thing being decided changes. Left to right, the popped element is the one being answered. Right to left, the popped element is a candidate being rejected.
 
@@ -140,7 +93,7 @@ Right bound (row 11). Computing `h[i] * (i - prevSmaller)` when `i` is pushed as
 
 Stack order (row 12). A decreasing stack answers next greater, so its pops report taller neighbours. A taller neighbour does not limit a rectangle. `[0,1]` gives 2 where the answer is 1.
 
-Tie (row 13). Popping on `>` or `>=` is safe. With `>=`, a bar popped by an equal bar reports a width that stops at that bar, which is too short. The equal bar that stays has the same left neighbour on the stack, so when it is popped its width covers the whole run and the maximum is still found. A tie is free here because the answer is one maximum. Sum Of Subarray Minimums (section 5) counts every subarray, so a tie must be split there.
+Tie (row 13). Popping on `>` or `>=` is safe. With `>=`, a bar popped by an equal bar reports a width that stops at that bar, which is too short. The equal bar that stays has the same left neighbour on the stack, so when it is popped its width covers the whole run and the maximum is still found. A tie cannot change the result here because the answer is one maximum. Sum Of Subarray Minimums (section 5) counts every subarray, so a tie must be split there.
 
 A sentinel of `-1` instead of `0` is also safe, because the constraints give `h[i] >= 0`.
 
@@ -230,7 +183,7 @@ Deque order (row 29). The back pops an older value that is smaller than the new 
 
 One running max (row 30). Keeping a single maximum and its index is not enough: when the maximum expires, the second best is not stored. `[1,0,-2]`, `k=2`: the window `[0,-2]` has maximum 0, but the stored state was reset to `-2`. The deque is the minimal state that keeps the next candidate.
 
-Tie on values (row 31). Popping on `<=` or `<` returns the same values. With `<`, equal values stay in the deque and the older one expires first, which leaves the newer one. With `<=`, the older one is dropped immediately, which is safe because the newer one lives longer.
+Tie on values (row 31). Popping on `<=` or `<` returns the same values. With `<`, equal values stay in the deque and the older one expires first, which leaves the newer one. With `<=`, the older one is dropped immediately, which is safe because the newer one stays in the window longer.
 
 Tie on indexes (row 32). Popping on `<=` is not safe when the question asks for the leftmost index of the maximum. `[-2,-2]`, `k=2`: the leftmost maximum is index 0, and the `<=` deque keeps index 1. With `<` the leftmost equal index stays at the front.
 
@@ -318,3 +271,48 @@ These return the right answer on the LeetCode sample used in this note and fail 
 11. Negative values: is the argument built from comparisons only, or from a monotonic sum?
 12. Prefix sums: include p[0], use 64 bits, and pop the front with for, not if.
 ```
+
+---
+
+## Choice map
+
+| # | Problem | Fork | Wrong choice | Smallest failing input | Right | Wrong |
+|---|---|---|---|---|---|---|
+| 1 | Daily Temperatures | stack order | increasing stack | `[0,1]` | `[1,0]` | `[0,0]` |
+| 2 | Daily Temperatures | pop comparator | pop on `<=` | `[0,0]` | `[0,0]` | `[1,0]` |
+| 3 | Daily Temperatures | scan right to left | pop on `<` | `[1,1]` | `[0,0]` | `[1,0]` |
+| 4 | Next Greater II | no-answer default | `ans` left at `0` | `[5]` | `[-1]` | `[0]` |
+| 5 | Next Greater II | laps | one pass | `[1,0]` | `[-1,1]` | `[-1,-1]` |
+| 6 | Next Greater II | wrap tie | pop on `<` | `[5]` | `[-1]` | `[5]` |
+| 7 | Largest Rectangle | end of input | no sentinel | `[1]` | 1 | 0 |
+| 8 | Largest Rectangle | width | `i - top` | `[3,2]` | 4 | 3 |
+| 9 | Largest Rectangle | empty-stack left | `left = 0` | `[1]` | 1 | 0 |
+| 10 | Largest Rectangle | width | `i - left` | `[1]` | 1 | 2 |
+| 11 | Largest Rectangle | right bound | area at push time | `[2,3]` | 4 | 3 |
+| 12 | Largest Rectangle | stack order | decreasing stack | `[0,1]` | 1 | 2 |
+| 13 | Largest Rectangle | tie | pop on `>=` or `>` | none up to `n = 7` | safe | safe |
+| 14 | Trapping Rain | empty stack | no `break` | `[0,1]` | 0 | panic |
+| 15 | Trapping Rain | water level | wall is `h[left]` only | `[2,0,1]` | 1 | 2 |
+| 16 | Trapping Rain | water level | no floor subtracted | `[1,1,2]` | 0 | 1 |
+| 17 | Trapping Rain | width | `i - left` | `[1,0,1]` | 1 | 2 |
+| 18 | Trapping Rain | one-sided max | left max only | `[1,0]` | 0 | 1 |
+| 19 | Trapping Rain | two pointers | move the taller side | `[0,0,1]` | 0 | 1 |
+| 20 | Trapping Rain | tie | pop on `<` or `<=` | none up to `n = 7` | safe | safe |
+| 21 | Trapping Rain | negative heights | same stack | none up to `n = 6` | safe | safe |
+| 22 | Sum Of Subarray Minimums | ownership | both sides strict | `[1,1]` | 3 | 2 |
+| 23 | Sum Of Subarray Minimums | ownership | both sides non-strict | `[1,1]` | 3 | 4 |
+| 24 | Sum Of Subarray Minimums | count | `next - prev` | `[1]` | 1 | 2 |
+| 25 | Sum Of Subarray Minimums | negative values | Go `%` | `[-2]` | 1000000005 | -2 |
+| 26 | Sliding Window Max | expiry | `dq[0] < i-k` | `[0,-2]`, `k=1` | `[0,-2]` | `[0,0]` |
+| 27 | Sliding Window Max | expiry | front never expires | `[0,-2]`, `k=1` | `[0,-2]` | `[0,0]` |
+| 28 | Sliding Window Max | emit | `i >= k` | `[-2]`, `k=1` | `[-2]` | `[]` |
+| 29 | Sliding Window Max | deque order | increasing deque | `[-2,0]`, `k=2` | `[0]` | `[-2]` |
+| 30 | Sliding Window Max | state | one running max | `[1,0,-2]`, `k=2` | `[1,0]` | `[1,-2]` |
+| 31 | Sliding Window Max | tie on values | pop on `<=` | none up to `n = 7` | safe | safe |
+| 32 | Sliding Window Max | tie on indexes | pop on `<=`, leftmost index asked | `[-2,-2]`, `k=2` | `[0]` | `[1]` |
+| 33 | Shortest Subarray | negatives | shrink-window two pointers | `[-2,1]`, `k=1` | 1 | -1 |
+| 34 | Shortest Subarray | state | deque over raw values | `[1,1]`, `k=2` | 2 | -1 |
+| 35 | Shortest Subarray | prefix | start at `p[1]` | `[1]`, `k=1` | 1 | -1 |
+| 36 | Shortest Subarray | back pop | none | `[-2,1]`, `k=1` | 1 | -1 |
+| 37 | Shortest Subarray | front pop | `if` instead of `for` | `[1,2]`, `k=2` | 1 | 2 |
+| 38 | Shortest Subarray | tie | back pop on `>` | none up to `n = 7` | safe | safe |

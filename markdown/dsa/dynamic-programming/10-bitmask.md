@@ -1,9 +1,5 @@
 # Bitmask DP
 
-Continues the series ([hub](00-start.md) · [subsequences](03-subsequences.md) · [partition](08-partition.md)).
-
-Bitmask DP is DP where "which items are already used" matters. Three definitions are used throughout:
-
 ```text
 mask            = the used set, encoded as an integer
 popcount(mask)  = how many are used
@@ -84,7 +80,7 @@ Every pattern below answers the same five questions before showing code:
 4. What is the recurrence?
 5. Where is the answer?
 
-> Go 1.21+ has builtin `min`/`max`; `const INF = 1 << 60` throughout.
+> `const INF = 1 << 60` marks "impossible".
 
 ---
 

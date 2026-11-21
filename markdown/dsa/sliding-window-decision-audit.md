@@ -2,22 +2,6 @@
 
 Companion to: `sliding-window.md` (sections 3 to 10, 15), `pitfall-patterns.md` (P4, P17, P18, P19, P27)
 
-Every counterexample below was run against a brute-force checker over all small inputs. Each input is the smallest one that breaks the wrong choice. Rows marked "safe" had no failing input.
-
----
-
-## 0. Choice Map
-
-| Goal | Window rule | Record when | Problem |
-|---|---|---|---|
-| Shortest valid | shrink `while` valid | inside the shrink loop, before `left++` | LC 209, LC 76 |
-| Longest valid | shrink `while` invalid | after the shrink loop | LC 1004, LC 424, LC 3 |
-| Count valid | add `right - left + 1` after repair | every `right` | LC 713, LC 992 |
-
-Every fork below is a place where the other column plausibly fits.
-
----
-
 ## 1. Shortest Subarray With Sum At Least Target (LC 209)
 
 **Problem ([LC 209 Minimum Size Subarray Sum](https://leetcode.com/problems/minimum-size-subarray-sum/)):** all `nums[i] > 0`. Return the minimum length of a subarray with sum `>= target`, or `0`.
@@ -389,3 +373,15 @@ func atMostK(nums []int, k int) int {
 
 > [!TIP]
 > After writing any window, run three one-element inputs: `[x]` with a threshold equal to `x`, one with the threshold above `x`, and one with the threshold below `x`. These hit most boundary forks above.
+
+---
+
+## Choice map
+
+| Goal | Window rule | Record when | Problem |
+|---|---|---|---|
+| Shortest valid | shrink `while` valid | inside the shrink loop, before `left++` | LC 209, LC 76 |
+| Longest valid | shrink `while` invalid | after the shrink loop | LC 1004, LC 424, LC 3 |
+| Count valid | add `right - left + 1` after repair | every `right` | LC 713, LC 992 |
+
+Each row is one section above.

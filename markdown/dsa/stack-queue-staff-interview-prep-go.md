@@ -1,17 +1,5 @@
 # Stack And Queue (Non-Monotonic)
 
-Audience: Senior and staff interviews
-Language: Go 1.22
-Goal: learn what a pop and a dequeue tell you, then solve each named problem as a small change.
-
-This note deliberately excludes:
-
-- monotonic stack and monotonic deque (covered in `monotonic-stack-queue-recreated.md`)
-- priority queue / heap (covered in `priority-queue.md`)
-- sliding window arithmetic (covered in `sliding-window.md`)
-
-What remains is the rest. A stack holds work that cannot finish yet. A queue holds work that has to finish in the order it arrived. Each section below changes one thing about that definition.
-
 ## Part I: Stack
 
 ### S0. A stack holds paused work; each entry is called a frame
@@ -62,7 +50,9 @@ For structured frames, declare a small named type at the top of the function. Re
 
 ```go
 type frame struct {
+    // text built before this level opened
     prev []byte
+    // repeat count for this level
     k    int
 }
 var st []frame
@@ -104,19 +94,24 @@ Output: false
 
 ```go
 func isValid(s string) bool {
+    // maps each closer to the opener it must match
     pair := map[byte]byte{')': '(', ']': '[', '}': '{'}
     var st []byte
     for i := 0; i < len(s); i++ {
         c := s[i]
+        // openers wait on the stack for their closers
         if c == '(' || c == '[' || c == '{' {
             st = append(st, c)
             continue
         }
+        // a closer needs its matching opener on top; an empty stack has none
         if len(st) == 0 || st[len(st)-1] != pair[c] {
             return false
         }
+        // the top opener is now matched, so remove it
         st = st[:len(st)-1]
     }
+    // any opener left on the stack was never closed
     return len(st) == 0
 }
 ```
@@ -250,6 +245,7 @@ func scoreOfParentheses(s string) int {
             st = append(st, 0)     // new pair: nothing completed inside it yet
             continue
         }
+        // score collected inside the pair that just closed
         inner := st[len(st)-1]
         st = st[:len(st)-1]        // this pair is now closed
         contribution := 1          // empty pair () → 1
@@ -298,9 +294,7 @@ Nothing else moves. To remember the family: **each `(` opens a box; on close, tr
 
 ### S3. When each frame is a struct with several fields
 
-Same loop again. The frame is now a small struct — it carries multiple things you'll need at pop time (a partial buffer, a multiplier, a pending sign).
-
-![Decode String: nested frames carry prev and k](assets/stack-queue-staff-interview-prep-go/nested-decode-frames.svg)
+Same loop again. The frame is now a small struct, because a close needs several values saved from before its box opened (a partial buffer, a multiplier, a pending sign).
 
 **Problems**
 
@@ -320,7 +314,24 @@ Input:  s = "3[a]2[bc]"
 Output: "aaabcbc"
 ```
 
-The merge rule is "repeat the closed frame's text `k` times and append into the parent". The frame stores what it needs so pop can run:
+LC 1190 closes every box the same way, so its frame only needs the letters. Here the close needs a count, and the count arrives before the `[`. The simplest stack that keeps all of this is a stack of charac	ters: push everything except `]`. On `3[a2[c]]`, the left column shows the stack just before the first `]` runs:
+
+![Decode String: just before the first closing bracket runs, the character stack splits at each opening bracket into segments of letters and a count, which become frames holding prev and k, each waiting for the text of the open box](assets/stack-queue-staff-interview-prep-go/decode-fields-from-char-stack.svg)
+
+The character stack gives the right answer. Each `]` pops letters down to the nearest `[`, pops the digits under it, and pushes the repeated text back. Both runs come off in reverse, and the digits need a second loop to find where the number starts, so every `]` parses characters the scan has already read.
+
+Each `[` cuts the stack into segments with one shape: the letters built at that level, then the count for the box that opens next. Segment `a2` records that the text so far is `a` and the next box repeats 2 times. Parsing the segment at `[` replaces those characters with two fields, `prev` and `k`. The right column reads a frame as an unfinished expression, `prev + k × ?`, where `?` is the text of the open box. At `]` that text is in `cur`, so the code evaluates the expression and the result becomes the text of the outer level.
+
+To choose the fields on a new problem, list the variables the scan updates at one nesting level. LC 394 has two: `cur`, the text built at this level, and `k`, the number being read. A new level must start with both empty, and the matching `]` needs the outer values of both.
+
+> [!IMPORTANT]
+> The frame holds every scan variable that the opener resets. The opener pushes those variables and resets them. The matching closer pops them and combines them with the finished inner result.
+
+LC 1190 has one such variable, the letter buffer, so its frame is a plain buffer. The buffer below the top in S2 holds the same text as `prev` here, and `k` is the one new field.
+
+The trace gives each variable one colour: `cur` is terracotta, `prev` is green, and `k` is blue. A frame is one saved outer level, `{prev, k}`. The first `[` pushes `{"", 3}`, and the second pushes `{"a", 2}`. The `3` is on the stack before the `2` is read, so the `2` cannot overwrite it. Each `]` pops the top frame and folds `cur` into it: repeat `cur` `k` times, then append the result to that frame's `prev`. The result becomes the new `cur`, which is the text of the level below:
+
+![Decode String stack trace with one colour per variable: each opening bracket pushes cur and k as a frame and resets both; letters append to cur; digits build k; each closing bracket pops prev and k and sets cur to prev plus cur repeated k times, ending at accaccacc](assets/stack-queue-staff-interview-prep-go/nested-decode-frames.svg)
 
 ```go
 type frame struct {
@@ -329,23 +340,32 @@ type frame struct {
 }
 
 func decodeString(s string) string {
+    // outer levels waiting for an inner box to finish
     var st []frame
+    // text built at the current nesting level
     cur := []byte{}
+    // repeat count being read; it applies to the next '['
     k := 0
     for i := 0; i < len(s); i++ {
         c := s[i]
         switch {
         case c >= '0' && c <= '9':
+            // add one digit, so "12" reads as 1*10 + 2
             k = k*10 + int(c-'0')
         case c == '[':
+            // save the outer text and the count for the box opening now
             st = append(st, frame{prev: cur, k: k})
+            // the new box starts with no text and no count
             cur = []byte{}
             k = 0
         case c == ']':
+            // take back the outer level that waited for this box
             top := st[len(st)-1]
             st = st[:len(st)-1]
+            // outer text + this box's text repeated k times
             cur = append(top.prev, bytes.Repeat(cur, top.k)...)
         default:
+            // a letter belongs to the current level
             cur = append(cur, c)
         }
     }
@@ -353,9 +373,10 @@ func decodeString(s string) string {
 }
 ```
 
-Why `prev` and `k` are stored at push time and not pop time: at pop time, `cur` is the inner result you just finished and `k` belongs to the *outer* level. If you tried to grab them at pop time they'd already be gone.
+> [!WARNING]
+> Reset `k` at `[`. Without `k = 0`, the digit `2` in `3[a2[c]]` extends the old count, and the inner box repeats `32` times.
 
-The Basic Calculator family shares this skeleton with different fields:
+The Basic Calculator family follows the same rule. In LC 224 the scan keeps a running sum and the sign before the next number, and `(` resets both, so the frame holds both:
 
 ```text
 LC 394 frame:  { prev []byte, k int }
@@ -383,15 +404,20 @@ A single Basic Calculator that handles `+ - * /` and nested parens:
 
 ```go
 func calculate(s string) int {
+    // signed terms; their sum is the answer
     var st []int
     sign := byte('+')       // the sign that applies to the next number
+    // number being read
     num := 0
+    // apply folds one finished number into the terms
     apply := func(op byte, n int) {
         switch op {
+        // + and - start a new signed term
         case '+':
             st = append(st, n)
         case '-':
             st = append(st, -n)
+        // * and / bind tighter, so they change the latest term
         case '*':
             st[len(st)-1] *= n
         case '/':
@@ -403,20 +429,28 @@ func calculate(s string) int {
     for i < len(s) {
         c := s[i]
         switch {
+        // spaces change nothing
         case c == ' ':
         case c >= '0' && c <= '9':
+            // add one digit to the number being read
             num = num*10 + int(c-'0')
         case c == '(':
+            // j is the index of the ')' that closes this '('
             j := matchingParen(s, i)
+            // the inner result acts like a number that was just read
             num = calculate(s[i+1 : j])
+            // resume at the ')'; the i++ below moves past it
             i = j
         default:
+            // an operator ends the previous number, so apply that number
             apply(sign, num)
+            // this operator applies to the next number
             sign = c
             num = 0
         }
         i++
     }
+    // * and / are already folded, so only addition remains
     sum := 0
     for _, v := range st {
         sum += v
@@ -455,34 +489,42 @@ Input:  asteroids = [8,-8]
 Output: []
 ```
 
-A positive asteroid flies right, a negative one flies left. They only meet when a negative arrives and finds a positive on top of the stack. Smaller magnitude explodes; equal magnitudes explode both.
+A positive asteroid flies right, a negative one flies left. They only meet when a negative arrives and finds a positive on top of the stack. Each arrival has two steps. A left-moving asteroid first destroys every smaller right-moving top. The top that remains then decides the outcome:
+
+| State after the inner loop | Result | Code |
+|---|---|---|
+| `incoming` moves right, the stack is empty, or the top moves left | no collision | push `incoming` |
+| the top has the same size as `incoming` | both are destroyed | pop the top |
+| the top is larger than `incoming` | `incoming` is destroyed | no change |
 
 ```go
-func asteroidCollision(a []int) []int {
-    var st []int
-    for _, x := range a {
-        alive := true
-        for alive && x < 0 && len(st) > 0 && st[len(st)-1] > 0 {
-            top := st[len(st)-1]
-            switch {
-            case top < -x:
-                st = st[:len(st)-1]   // top dies, x keeps going
-            case top == -x:
-                st = st[:len(st)-1]   // both die
-                alive = false
-            default:
-                alive = false         // x dies
-            }
+func asteroidCollision(asteroids []int) []int {
+    stack := make([]int, 0, len(asteroids))
+    for _, incoming := range asteroids {
+        // A left-moving asteroid destroys every smaller right-moving top.
+        // -incoming is the size, because incoming is negative in this loop.
+        for incoming < 0 && len(stack) > 0 &&
+            stack[len(stack)-1] > 0 && stack[len(stack)-1] < -incoming {
+            stack = stack[:len(stack)-1]
         }
-        if alive {
-            st = append(st, x)
+
+        switch {
+        // incoming moves right, no top remains, or the top also moves left
+        case incoming > 0 || len(stack) == 0 || stack[len(stack)-1] < 0:
+            stack = append(stack, incoming) // no collision
+        // here the top moves right and incoming moves left
+        case stack[len(stack)-1] == -incoming:
+            stack = stack[:len(stack)-1] // equal sizes destroy both
         }
+        // In the remaining case, a larger top destroys incoming.
     }
-    return st
+    return stack
 }
 ```
 
-The inner while looks like it could blow up the runtime, but each frame is pushed once and popped once across the whole scan. Total work stays O(n).
+`-incoming` is the size of a left-moving asteroid. The second `case` needs no sign check, because the first `case` has already handled every state except a right-moving top and a left-moving `incoming`.
+
+The inner loop can pop many tops for one asteroid, but each asteroid is pushed at most once and popped at most once across the whole scan. Total work stays O(n).
 
 **Problem ([LC 1209 Remove All Adjacent Duplicates in String II](https://leetcode.com/problems/remove-all-adjacent-duplicates-in-string-ii/)):** Repeatedly remove any `k` adjacent equal characters until no more can be removed.
 
@@ -497,7 +539,7 @@ Output: "ps"
 Same skeleton with a different collision rule: the "collision" is character equality, and the frame holds a counter that resets to 1 or grows and pops when it hits `k`:
 
 ```diff
-- if alive { st = append(st, x) }
+- stack = append(stack, incoming)
 + if len(st) > 0 && st[len(st)-1].ch == c {
 +     st[len(st)-1].count++
 +     if st[len(st)-1].count == k {
@@ -537,18 +579,24 @@ Output: "/home"
 ```go
 func simplifyPath(p string) string {
     var st []string
+    // "/a//b/" splits into "", "a", "", "b", ""
     for _, part := range strings.Split(p, "/") {
         switch part {
+        // an empty part comes from repeated slashes; "." means this directory
         case "", ".":
             // skip
+        // ".." leaves the current directory
         case "..":
+            // ".." at the root stays at the root
             if len(st) > 0 {
                 st = st[:len(st)-1]
             }
         default:
+            // a directory name goes one level deeper
             st = append(st, part)
         }
     }
+    // the leading slash is added here, so an empty stack returns "/"
     return "/" + strings.Join(st, "/")
 }
 ```
@@ -589,18 +637,23 @@ Push respects it (`mins.append(min(top, x))`), pop respects it (both stacks pop 
 
 ```go
 type MinStack struct {
+    // every pushed value
     data []int
+    // mins[i] is the minimum of data[0..i]
     mins []int
 }
 
 func (s *MinStack) Push(x int) {
     s.data = append(s.data, x)
+    // x is the new minimum
     if len(s.mins) == 0 || x < s.mins[len(s.mins)-1] {
         s.mins = append(s.mins, x)
     } else {
+        // the minimum is unchanged; repeat it so both stacks stay the same length
         s.mins = append(s.mins, s.mins[len(s.mins)-1])
     }
 }
+// pop both stacks so the top of mins still describes data
 func (s *MinStack) Pop()        { s.data = s.data[:len(s.data)-1]; s.mins = s.mins[:len(s.mins)-1] }
 func (s *MinStack) Top() int    { return s.data[len(s.data)-1] }
 func (s *MinStack) GetMin() int { return s.mins[len(s.mins)-1] }
@@ -616,42 +669,47 @@ Pop() → 5
 Pop() → 4
 ```
 
-Same idea generalized: instead of one auxiliary stack you keep a *family of stacks indexed by frequency*. Push increments the element's frequency `f` and appends it to `groups[f]`. Pop always reads the top of `groups[maxFreq]` and decrements.
+Pop ranks values by two keys: count first, then push time. The figure gives each key one axis. Every pushed copy goes into a grid, where its column is the push order and its row is the value's count after that push. The third `5` goes to row 3 because it is the third copy of `5`. Pop takes the rightmost cell of the highest non-empty row: the highest row has the largest count, and the rightmost cell in that row is the most recent push.
 
-![Maximum Frequency Stack as one stack per frequency: pushing 5,7,5,7,4,5 puts each value's k-th copy into groups[k], so 5 climbs freq 1 to 2 to 3; pop peels the top of the highest non-empty group, returning 5,7,5,4 as maxFreq steps 3,2,2,1](assets/stack-queue-staff-interview-prep-go/freq-stack-groups.svg)
+![Maximum Frequency Stack grid: pushing 5, 7, 5, 7, 4, 5 places each copy by its count and push order; each pop takes the rightmost cell of the highest non-empty row, returning 5, 7, 5, then 4](assets/stack-queue-staff-interview-prep-go/freq-stack-groups.svg)
 
-On `push 5, 7, 5, 7, 4, 5`, each value's k-th copy lands in `groups[k]`, so `5` climbs `freq 1 → 2 → 3`. Then `pop` peels the top of the highest non-empty group — `5` (group 3), `7`, `5` (group 2), `4` (group 1) — and `maxFreq` steps down as each group empties.
+Each row is one stack, `groups[g]`: a push appends on the right, and a pop removes from the right. Popping `5` from row 3 leaves its copies in rows 1 and 2, so its count falls to 2 and its next copy is already in the correct row. `maxFreq` falls by at most one per pop, because a value in row `g` also has a copy in row `g-1`.
 
 ```go
 type FreqStack struct {
+    // current count of each value
     freq    map[int]int
+    // groups[g] holds the values that reached count g, in push order
     groups  map[int][]int
+    // highest count that currently has a value
     maxFreq int
 }
 
 func (f *FreqStack) Push(x int) {
     f.freq[x]++
+    // x has now reached count g
     g := f.freq[x]
     if g > f.maxFreq { f.maxFreq = g }
+    // older copies of x stay in their lower groups
     f.groups[g] = append(f.groups[g], x)
 }
 func (f *FreqStack) Pop() int {
+    // the most frequent values are here; the last one is the most recent
     g := f.groups[f.maxFreq]
     x := g[len(g)-1]
     f.groups[f.maxFreq] = g[:len(g)-1]
+    // an emptied group means the next highest count is exactly one lower
     if len(f.groups[f.maxFreq]) == 0 { f.maxFreq-- }
     f.freq[x]--
     return x
 }
 ```
 
-Each occurrence of `x` sits in a *different* group `g = freq[x]`, in the order it arrived. Reading from `groups[maxFreq]` therefore gives the most recent occurrence of the most-frequent element , which is what the problem asks for.
-
 ---
 
 ### S7. Two stacks used together
 
-One stack is LIFO. Chain two, and you can simulate FIFO, or a back/forward history — anything with two directions.
+One stack is LIFO. Chain two, and you can simulate FIFO or a back/forward history.
 
 ![Queue from two stacks: pour in→out flips the order](assets/stack-queue-staff-interview-prep-go/queue-from-two-stacks.svg)
 
@@ -659,7 +717,7 @@ One stack is LIFO. Chain two, and you can simulate FIFO, or a back/forward histo
 
 - [LC 232](https://leetcode.com/problems/implement-queue-using-stacks/) Implement Queue using Stacks
 - [LC 1472](https://leetcode.com/problems/design-browser-history/) Design Browser History
-- [LC 173](https://leetcode.com/problems/binary-search-tree-iterator/) BST Iterator (single stack, covered in S8 — same amortized argument)
+- [LC 173](https://leetcode.com/problems/binary-search-tree-iterator/) BST Iterator (single stack, covered in S8, with the same amortized argument)
 
 **Problem ([LC 232 Implement Queue using Stacks](https://leetcode.com/problems/implement-queue-using-stacks/)):** Support `push(x)`, `pop`, `peek`, `empty` on a FIFO queue using only two stacks.
 
@@ -667,39 +725,54 @@ One stack is LIFO. Chain two, and you can simulate FIFO, or a back/forward histo
 Push(1)
 Push(2)
 Push(3)
-Pop()   → 1              (out was empty, so 1, 2, 3 are poured from in)
-Push(4)                  (waits in "in")
+Pop()   → 1              (output was empty, so 1, 2, 3 move from input)
+Push(4)                  (waits in input)
 Pop()   → 2
 Peek()  → 3
 Empty() → false
 ```
 
-`in` receives pushes; `out` serves pops. Whenever `out` runs dry, **pour** all of `in` into `out` — reversing order once. Every element moves at most twice, so each operation is amortized O(1).
+`input` receives every push, and the top of `output` is the front of the queue. Moving all of `input` onto `output` reverses the values, so the oldest value ends on top. The move happens only when `output` is empty, because values already in `output` are older than everything in `input`. Each value is pushed once, moved once, and popped once, so each operation is amortized O(1).
 
 ```go
 type MyQueue struct {
-    in, out []int
+    input  []int // receives every push
+    output []int // its top is the front of the queue
 }
-func (q *MyQueue) Push(x int) { q.in = append(q.in, x) }
-func (q *MyQueue) move() {
-    for len(q.in) > 0 {
-        n := len(q.in) - 1
-        q.out = append(q.out, q.in[n])
-        q.in = q.in[:n]
+
+func (q *MyQueue) Push(x int) {
+    q.input = append(q.input, x)
+}
+
+func (q *MyQueue) Pop() int {
+    front := q.Peek() // Peek also refills output when needed
+    q.output = q.output[:len(q.output)-1]
+    return front
+}
+
+func (q *MyQueue) Peek() int {
+    q.refillOutput()
+    return q.output[len(q.output)-1]
+}
+
+func (q *MyQueue) Empty() bool {
+    return len(q.input) == 0 && len(q.output) == 0
+}
+
+// refillOutput moves input onto output only when output has no older values.
+func (q *MyQueue) refillOutput() {
+    if len(q.output) > 0 {
+        return
+    }
+    for len(q.input) > 0 {
+        last := len(q.input) - 1
+        q.output = append(q.output, q.input[last])
+        q.input = q.input[:last]
     }
 }
-func (q *MyQueue) Pop() int {
-    if len(q.out) == 0 { q.move() }
-    x := q.out[len(q.out)-1]
-    q.out = q.out[:len(q.out)-1]
-    return x
-}
-func (q *MyQueue) Peek() int {
-    if len(q.out) == 0 { q.move() }
-    return q.out[len(q.out)-1]
-}
-func (q *MyQueue) Empty() bool { return len(q.in) == 0 && len(q.out) == 0 }
 ```
+
+LC 232 guarantees that `Pop` and `Peek` are called only on a non-empty queue, so the code has no empty-queue branch.
 
 **Problem ([LC 1472 Design Browser History](https://leetcode.com/problems/design-browser-history/)):** Support `visit(url)` (drops forward history), `back(steps)`, `forward(steps)`.
 
@@ -719,16 +792,20 @@ Same shape: `back` holds pages behind the current one, `fwd` holds pages ahead. 
 
 ```go
 type BrowserHistory struct {
+    // back holds pages before cur; fwd holds pages after cur
     back, fwd []string
     cur       string
 }
 func (b *BrowserHistory) Visit(url string) {
     b.back = append(b.back, b.cur)
     b.cur = url
+    // a new visit removes the forward history
     b.fwd = b.fwd[:0]
 }
 func (b *BrowserHistory) Back(steps int) string {
+    // stop early when no earlier page exists
     for steps > 0 && len(b.back) > 0 {
+        // cur becomes the nearest forward page
         b.fwd = append(b.fwd, b.cur)
         b.cur = b.back[len(b.back)-1]
         b.back = b.back[:len(b.back)-1]
@@ -738,6 +815,7 @@ func (b *BrowserHistory) Back(steps int) string {
 }
 func (b *BrowserHistory) Forward(steps int) string {
     for steps > 0 && len(b.fwd) > 0 {
+        // cur becomes the nearest back page
         b.back = append(b.back, b.cur)
         b.cur = b.fwd[len(b.fwd)-1]
         b.fwd = b.fwd[:len(b.fwd)-1]
@@ -776,6 +854,7 @@ Output: Next() → 3, 7, 9, 15, 20; HasNext() → false
 A frame on the stack means "I've already emitted everything in your left subtree, but not you yet." Popping the top emits its value; then descend into the popped node's right subtree and push its left spine.
 
 ```go
+// st holds nodes not returned yet; the top is the next smallest
 type BSTIterator struct{ st []*TreeNode }
 
 func Constructor(root *TreeNode) BSTIterator {
@@ -783,6 +862,7 @@ func Constructor(root *TreeNode) BSTIterator {
     it.pushLeftSpine(root)
     return it
 }
+// push n and its left descendants, so the smallest ends on top
 func (it *BSTIterator) pushLeftSpine(n *TreeNode) {
     for n != nil {
         it.st = append(it.st, n)
@@ -792,6 +872,7 @@ func (it *BSTIterator) pushLeftSpine(n *TreeNode) {
 func (it *BSTIterator) Next() int {
     n := it.st[len(it.st)-1]
     it.st = it.st[:len(it.st)-1]
+    // n's right subtree comes before any ancestor still on the stack
     it.pushLeftSpine(n.Right)
     return n.Val
 }
@@ -814,6 +895,7 @@ The frame generalizes from "tree node" to "iterator over a list". The pop happen
 
 ```go
 type NestedIterator struct {
+    // each entry is the unread part of one list
     st [][]*NestedInteger
 }
 
@@ -823,11 +905,13 @@ func ConstructorN(list []*NestedInteger) *NestedIterator {
 func (it *NestedIterator) HasNext() bool {
     for len(it.st) > 0 {
         top := it.st[len(it.st)-1]
+        // this list is finished, so return to its parent list
         if len(top) == 0 {
             it.st = it.st[:len(it.st)-1]
             continue
         }
         head := top[0]
+        // the next integer is at the front of the top list
         if head.IsInteger() {
             return true
         }
@@ -837,9 +921,11 @@ func (it *NestedIterator) HasNext() bool {
     return false
 }
 func (it *NestedIterator) Next() int {
+    // move to the next integer in case the caller skipped HasNext
     it.HasNext()
     top := it.st[len(it.st)-1]
     head := top[0]
+    // consume the integer
     it.st[len(it.st)-1] = top[1:]
     return head.GetInteger()
 }
@@ -851,9 +937,7 @@ The stack here acts as a hand-written generator. In a language with coroutines y
 
 ### S9. When frames record time on a log of start/end events
 
-Same engine as S3, but the input is a log of `start` / `end` events instead of characters. A `start` opens a frame; an `end` closes the top frame and commits its running time.
-
-![Exclusive Time: each open event pushes; each end event commits](assets/stack-queue-staff-interview-prep-go/exclusive-time-frames.svg)
+Same engine as S3, but the input is a log of `start` / `end` events instead of characters. A `start` pushes a function and an `end` pops it.
 
 **Problems**
 
@@ -868,37 +952,78 @@ Input:  n = 2, logs = ["0:start:0","1:start:2","1:end:5","0:end:6"]
 Output: [3,4]            (function 0 ran units 0, 1, 6; function 1 ran units 2 to 5)
 ```
 
-Each frame is `{ funcID, startTime }`. On a `start` at time `t`, credit the currently running function with `t - prev` and push a fresh frame. On an `end`, credit the top frame with `t - prev + 1` and pop.
+The figure traces both solutions on the sample. Tab 1 is simpler: its stack holds only function ids, and one `prev` value marks the first unit not yet charged. Tab 2 uses the fold from S2 and S3.
 
+![Exclusive Time on the sample, traced two ways: charging elapsed units to the running function with prev, and folding each finished call's total into the frame below](assets/stack-queue-staff-interview-prep-go/exclusive-time-frames.svg)
+
+:: tab Charge the running function
 ```go
-type frame struct{ id, start int }
-
 func exclusiveTime(n int, logs []string) []int {
-    res := make([]int, n)
-    var st []frame
-    prev := 0
+    exclusive := make([]int, n)
+    var running []int // function ids; the top is running now
+    prev := 0         // first time unit not yet charged
+
     for _, log := range logs {
         parts := strings.Split(log, ":")
         id, _ := strconv.Atoi(parts[0])
-        t, _ := strconv.Atoi(parts[2])
+        timestamp, _ := strconv.Atoi(parts[2])
+
         if parts[1] == "start" {
-            if len(st) > 0 {
-                res[st[len(st)-1].id] += t - prev
+            // The paused function owns the units before this start.
+            if len(running) > 0 {
+                exclusive[running[len(running)-1]] += timestamp - prev
             }
-            st = append(st, frame{id, t})
-            prev = t
+            running = append(running, id)
+            prev = timestamp
         } else {
-            top := st[len(st)-1]
-            st = st[:len(st)-1]
-            res[top.id] += t - prev + 1
-            prev = t + 1
+            // An end time is inclusive, so this function also owns that unit.
+            exclusive[id] += timestamp - prev + 1
+            running = running[:len(running)-1]
+            prev = timestamp + 1
         }
     }
-    return res
+    return exclusive
 }
 ```
 
-`prev` is not the top frame's start time. It's the timestamp when the top frame most recently started running (which resets every time another function pauses it). This off-by-one is the most common mistake on this problem.
+:: tab Fold into the caller
+```go
+// frame is one call that has started and has not ended.
+type frame struct {
+    id        int
+    start     int // time this call started
+    childTime int // total time of calls nested directly inside this call
+}
+
+func exclusiveTime(n int, logs []string) []int {
+    exclusive := make([]int, n)
+    var stack []frame
+
+    for _, log := range logs {
+        parts := strings.Split(log, ":")
+        id, _ := strconv.Atoi(parts[0])
+        timestamp, _ := strconv.Atoi(parts[2])
+
+        if parts[1] == "start" {
+            stack = append(stack, frame{id: id, start: timestamp})
+            continue
+        }
+
+        top := stack[len(stack)-1]
+        stack = stack[:len(stack)-1]
+
+        // End times are inclusive, so a call from 2 to 5 lasts 4 units.
+        total := timestamp - top.start + 1
+        exclusive[top.id] += total - top.childTime
+
+        // Add the whole total: the caller was paused for all of it.
+        if len(stack) > 0 {
+            stack[len(stack)-1].childTime += total
+        }
+    }
+    return exclusive
+}
+```
 
 ---
 
@@ -932,7 +1057,7 @@ Reslicing is fine when total enqueues are bounded by `n`. For long-lived structu
 
 ### Q1. Fixed capacity: ring buffer
 
-Give the queue a hard cap and reuse the backing array in a circle. Track `head`, `tail`, `size` and everything else follows.
+Give the queue a hard cap and reuse the backing array in a circle. Store `head` and `size`; every other position follows from those two.
 
 ![Ring buffer: head, tail, size in a fixed-capacity circle](assets/stack-queue-staff-interview-prep-go/ring-buffer.svg)
 
@@ -948,8 +1073,8 @@ Give the queue a hard cap and reuse the backing array in a circle. Track `head`,
 MyCircularQueue(6)
 EnQueue(1) … EnQueue(5)  → true (five times)
 DeQueue()  → true
-DeQueue()  → true        (head = 2, tail = 5, holds 3, 4, 5)
-EnQueue(6) → true        (buf[5] = 6, tail wraps to 0)
+DeQueue()  → true        (head = 2, size = 3, holds 3, 4, 5)
+EnQueue(6) → true        (items[5] = 6, size = 4)
 DeQueue()  → true        (head = 3)
 Front()    → 4
 Rear()     → 6
@@ -959,51 +1084,72 @@ IsFull()   → false
 Invariant:
 
 ```text
-head : index of the oldest element
-tail : index where the next enqueue will write
-size : number of valid elements
+head : index of the oldest item
+size : number of items in the queue
 
-EnQueue x: buf[tail]=x; tail=(tail+1)%cap; size++
-DeQueue:   head=(head+1)%cap; size--
+oldest item : head
+newest item : (head + size - 1) % capacity
+free slot   : (head + size) % capacity
 ```
 
 ```go
 type MyCircularQueue struct {
-    buf []int
-    head, tail, size, cap int
+    items []int // fixed storage; len(items) is the capacity
+    head  int   // index of the oldest item
+    size  int   // number of items in the queue
 }
+
 func ConstructorCQ(k int) MyCircularQueue {
-    return MyCircularQueue{buf: make([]int, k), cap: k}
+    return MyCircularQueue{items: make([]int, k)}
 }
-func (q *MyCircularQueue) EnQueue(v int) bool {
-    if q.size == q.cap { return false }
-    q.buf[q.tail] = v
-    q.tail = (q.tail + 1) % q.cap
+
+func (q *MyCircularQueue) EnQueue(value int) bool {
+    if q.IsFull() {
+        return false
+    }
+    // The free slot is right after the newest item, wrapping past the last index.
+    tail := (q.head + q.size) % len(q.items)
+    q.items[tail] = value
     q.size++
     return true
 }
+
 func (q *MyCircularQueue) DeQueue() bool {
-    if q.size == 0 { return false }
-    q.head = (q.head + 1) % q.cap
+    if q.IsEmpty() {
+        return false
+    }
+    // The old value stays in items, but the queue no longer reaches it.
+    q.head = (q.head + 1) % len(q.items)
     q.size--
     return true
 }
+
 func (q *MyCircularQueue) Front() int {
-    if q.size == 0 { return -1 }
-    return q.buf[q.head]
+    if q.IsEmpty() {
+        return -1
+    }
+    return q.items[q.head]
 }
+
 func (q *MyCircularQueue) Rear() int {
-    if q.size == 0 { return -1 }
-    return q.buf[(q.tail-1+q.cap)%q.cap]
+    if q.IsEmpty() {
+        return -1
+    }
+    // The newest item is size-1 positions after the oldest item.
+    newest := (q.head + q.size - 1) % len(q.items)
+    return q.items[newest]
 }
-func (q *MyCircularQueue) IsEmpty() bool { return q.size == 0 }
-func (q *MyCircularQueue) IsFull() bool  { return q.size == q.cap }
+
+func (q *MyCircularQueue) IsEmpty() bool {
+    return q.size == 0
+}
+
+func (q *MyCircularQueue) IsFull() bool {
+    return q.size == len(q.items)
+}
 ```
 
-Two details to explain:
-
-- **Why store `size`?** `head == tail` means empty *or* full otherwise. Storing `size` disambiguates and gives you the full capacity.
-- **Why `(tail-1+cap)%cap` for `Rear`?** `tail` is the write slot, not the last written index. The `+cap` keeps `%` non-negative in Go (Go's `%` takes the sign of the dividend).
+`head` and `size` are the only positions the queue stores. A separate `tail` would have to stay in step with them, and `head == tail` could mean either an empty queue or a full one. `% len(q.items)` sends an index past the last slot back to the start. `Rear` returns early on an empty queue, so `head + size - 1` is never negative.
 
 **Problem ([LC 346 Moving Average from Data Stream](https://leetcode.com/problems/moving-average-from-data-stream/)):** Fixed window size `k`. `next(val)` returns the average of the last `k` values seen (or fewer at the start).
 
@@ -1015,31 +1161,31 @@ Next(3)  → 4.66667       ((1 + 10 + 3) / 3)
 Next(5)  → 6.0           ((10 + 3 + 5) / 3, the 1 was evicted)
 ```
 
-Same ring with the job downgraded — just carry a running sum, subtract the evicted element:
-
-```diff
-- respond to Front / Rear
-+ maintain sum; on overflow, sum -= buf[head] before overwriting
-```
+The same ring keeps the last `k` values. `next` is the slot to write. Once the window is full, that slot holds the oldest value, so the oldest value leaves `sum` before the write replaces it.
 
 ```go
 type MovingAverage struct {
-    buf  []float64
-    head, size, cap int
-    sum  float64
+    window []int // the last values; len(window) is the window size
+    next   int   // slot for the next value
+    count  int   // number of values in the window
+    sum    int   // sum of the values in the window
 }
-func (m *MovingAverage) Next(v int) float64 {
-    fv := float64(v)
-    if m.size < m.cap {
-        m.buf[(m.head+m.size)%m.cap] = fv
-        m.size++
+
+func ConstructorMA(size int) MovingAverage {
+    return MovingAverage{window: make([]int, size)}
+}
+
+func (m *MovingAverage) Next(val int) float64 {
+    if m.count == len(m.window) {
+        m.sum -= m.window[m.next] // the oldest value leaves the full window
     } else {
-        m.sum -= m.buf[m.head]
-        m.buf[m.head] = fv
-        m.head = (m.head + 1) % m.cap
+        m.count++
     }
-    m.sum += fv
-    return m.sum / float64(m.size)
+
+    m.window[m.next] = val
+    m.sum += val
+    m.next = (m.next + 1) % len(m.window)
+    return float64(m.sum) / float64(m.count)
 }
 ```
 
@@ -1073,10 +1219,13 @@ type RecentCounter struct{ q []int }
 
 func (r *RecentCounter) Ping(t int) int {
     r.q = append(r.q, t)
+    // pings before this time are outside the last 3000 ms
     cutoff := t - 3000
+    // times increase, so every stale ping is at the front
     for len(r.q) > 0 && r.q[0] < cutoff {
         r.q = r.q[1:]
     }
+    // the queue now holds exactly the pings in the window
     return len(r.q)
 }
 ```
@@ -1116,6 +1265,7 @@ Two coding shapes, use whichever the question needs:
 
 ```go
 for len(q) > 0 {
+    // the queue currently holds exactly this level
     width := len(q)
     for i := 0; i < width; i++ {
         n := q[0]; q = q[1:]
@@ -1128,6 +1278,7 @@ for len(q) > 0 {
 **B — distance carried in the frame** (when nodes enter the queue at different levels):
 
 ```go
+// store each node with its depth
 type frame struct{ node *TreeNode; d int }
 q := []frame{{root, 0}}
 for len(q) > 0 {
@@ -1151,17 +1302,22 @@ Grid BFS:
 ```go
 func shortestPathBinaryMatrix(g [][]int) int {
     n := len(g)
+    // a blocked start or end has no path
     if g[0][0] == 1 || g[n-1][n-1] == 1 { return -1 }
     type cell struct{ r, c, d int }
+    // path length counts cells, so the start has distance 1
     q := []cell{{0, 0, 1}}
+    // mark on enqueue so no cell enters the queue twice
     g[0][0] = 1
     dirs := [8][2]int{{-1,-1},{-1,0},{-1,1},{0,-1},{0,1},{1,-1},{1,0},{1,1}}
     for len(q) > 0 {
         f := q[0]; q = q[1:]
+        // BFS reaches cells in distance order, so the first arrival is shortest
         if f.r == n-1 && f.c == n-1 { return f.d }
         for _, d := range dirs {
             nr, nc := f.r+d[0], f.c+d[1]
             if nr >= 0 && nr < n && nc >= 0 && nc < n && g[nr][nc] == 0 {
+                // mark now, before another cell can enqueue this one
                 g[nr][nc] = 1
                 q = append(q, cell{nr, nc, f.d + 1})
             }
@@ -1222,13 +1378,16 @@ func orangesRotting(g [][]int) int {
     }
     minutes := 0
     dirs := [4][2]int{{-1,0},{1,0},{0,-1},{0,1}}
+    // stop once nothing is fresh, so an extra minute is not counted
     for len(q) > 0 && fresh > 0 {
+        // every orange queued now spreads rot during this minute
         width := len(q)
         for i := 0; i < width; i++ {
             f := q[0]; q = q[1:]
             for _, d := range dirs {
                 nr, nc := f.r+d[0], f.c+d[1]
                 if nr >= 0 && nr < rows && nc >= 0 && nc < cols && g[nr][nc] == 1 {
+                    // mark now so this orange is counted and queued once
                     g[nr][nc] = 2
                     fresh--
                     q = append(q, cell{nr, nc})
@@ -1237,6 +1396,7 @@ func orangesRotting(g [][]int) int {
         }
         minutes++
     }
+    // a remaining fresh orange cannot be reached by any rotten one
     if fresh > 0 { return -1 }
     return minutes
 }
@@ -1283,13 +1443,17 @@ func openLock(deadends []string, target string) int {
     q := []string{"0000"}
     steps := 0
     for len(q) > 0 {
+        // every state found in this pass is one move farther
         steps++
+        // process only the states at the previous distance
         width := len(q)
         for i := 0; i < width; i++ {
             cur := q[0]; q = q[1:]
             for _, nxt := range neighbors(cur) {
                 if dead[nxt] || seen[nxt] { continue }
+                // BFS finds target first along a shortest path
                 if nxt == target { return steps }
+                // mark on enqueue so each state enters the queue once
                 seen[nxt] = true
                 q = append(q, nxt)
             }
@@ -1301,11 +1465,15 @@ func neighbors(s string) []string {
     out := make([]string, 0, 8)
     b := []byte(s)
     for i := 0; i < 4; i++ {
+        // remember the digit so the next wheel starts from the original string
         orig := b[i]
+        // +1 turns the wheel up; +9 mod 10 turns it down
         for _, delta := range [2]byte{1, 9} {
+            // convert to 0-9, turn the wheel, then convert back to a byte
             b[i] = (orig-'0'+delta)%10 + '0'
             out = append(out, string(b))
         }
+        // restore this wheel before changing the next one
         b[i] = orig
     }
     return out
@@ -1371,6 +1539,7 @@ func minCost(grid [][]int) int {
     type cell struct{ r, c int }
     dq := []cell{{0, 0}}
 
+    // arrowDir[v] is the move for grid value v; index 0 is unused
     arrowDir := [5][2]int{{}, {0,1}, {0,-1}, {1,0}, {-1,0}}
     dirs := [4][2]int{{0,1},{0,-1},{1,0},{-1,0}}
     for len(dq) > 0 {
@@ -1378,11 +1547,14 @@ func minCost(grid [][]int) int {
         for _, d := range dirs {
             nr, nc := f.r+d[0], f.c+d[1]
             if nr < 0 || nr >= rows || nc < 0 || nc >= cols { continue }
+            // following the cell's arrow is free; any other direction costs one change
             cost := 1
             if d == arrowDir[grid[f.r][f.c]] { cost = 0 }
             nd := dist[f.r][f.c] + cost
+            // keep only a cheaper route to this cell
             if nd < dist[nr][nc] {
                 dist[nr][nc] = nd
+                // a cost-0 move stays at this distance, so it is processed before cost-1 moves
                 if cost == 0 {
                     dq = append([]cell{{nr, nc}}, dq...) // front
                 } else {
@@ -1427,11 +1599,13 @@ One queue, expensive push:
 type MyStack struct{ q []int }
 func (s *MyStack) Push(x int) {
     s.q = append(s.q, x)
+    // move older items behind x, so x reaches the front
     for i := 0; i < len(s.q)-1; i++ {
         s.q = append(s.q, s.q[0])
         s.q = s.q[1:]
     }
 }
+// the front of q is the top of the stack
 func (s *MyStack) Pop() int    { v := s.q[0]; s.q = s.q[1:]; return v }
 func (s *MyStack) Top() int    { return s.q[0] }
 func (s *MyStack) Empty() bool { return len(s.q) == 0 }
@@ -1453,15 +1627,19 @@ Two queues of senator indices, one per party. Whichever front is smaller votes f
 
 ```go
 func predictPartyVictory(senate string) string {
+    // queues of senator positions for each party
     var r, d []int
     n := len(senate)
     for i := 0; i < n; i++ {
         if senate[i] == 'R' { r = append(r, i) } else { d = append(d, i) }
     }
     for len(r) > 0 && len(d) > 0 {
+        // the senator with the smaller position acts first
         rf, df := r[0], d[0]
+        // both leave the front: one acts and the other is banned
         r, d = r[1:], d[1:]
         if rf < df {
+            // adding n places the winner in the next round
             r = append(r, rf+n)
         } else {
             d = append(d, df+n)
@@ -1501,14 +1679,18 @@ The trick is to run the **inverse procedure** on a queue of positions. Enqueue p
 
 ```go
 func deckRevealedIncreasing(deck []int) []int {
+    // cards must be revealed from smallest to largest
     sort.Ints(deck)
     n := len(deck)
+    // q holds result positions in the order the deck process visits them
     q := make([]int, n)
     for i := range q { q[i] = i }
     res := make([]int, n)
     for _, card := range deck {
+        // the next revealed position receives the next smallest card
         idx := q[0]; q = q[1:]
         res[idx] = card
+        // the next position moves to the bottom without being revealed
         if len(q) > 0 {
             q = append(q, q[0])
             q = q[1:]
@@ -1536,7 +1718,7 @@ Every row is one tweak away from a neighbor.
 | S6 Aux stack | parallel stat | mirror stack | derived stat at this depth no longer needed |
 | S7 Two stacks | two engines | element | element moved to its serving stack |
 | S8 Iterative recursion | frame is a call frame | tree node / iterator | left spine already emitted; now me |
-| S9 Timed frames | events, not chars | `{ id, start }` | a function ended; commit its time |
+| S9 Timed frames | events, not chars | `id`, or `{ id, start, childTime }` | a call ended; charge its time |
 | Q1 Ring | fixed capacity | element + head/tail | oldest commitment honored |
 | Q2 Time window | eviction by clock | `{ ts }` | stale commitment expired |
 | Q3 BFS frontier | elements are nodes | node or `{ node, d }` | layer at distance d done |

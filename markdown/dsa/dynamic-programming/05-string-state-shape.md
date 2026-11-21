@@ -1,48 +1,8 @@
 # String State Shapes
 
-Continues the DP series ([hub](00-start.md) · [strings](04-strings.md)). The strings note goes deep on the two-prefix alignment family: LCS, LPS, Edit Distance, and Distinct Subsequences. This note answers the question that comes next:
-
-> When a string problem is not LCS, what pattern is it?
-
-Identify the state shape, then ask what last move created that state.
-
-![String DP state shapes](assets/string-state-shape/state-shape-map.svg)
-
-The same DP recipe still applies:
-
 ```text
 recursion  ->  memoization  ->  tabulation  ->  space optimization
 ```
-
-> Go snippets assume Go 1.21+ built-in `min` and `max`.
-
-What changes is the shape of one cell:
-
-| State shape | Meaning of one cell | Fill order |
-| --- | --- | --- |
-| `dp[i]` | answer for prefix `s[0..i-1]` | left to right |
-| `dp[i][j]` | answer for two prefixes | top-left to bottom-right |
-| `dp[l][r]` | answer for substring interval `s[l..r]` | increasing interval length |
-| `dp[i][j]` with target `i+j` | merge two prefixes into one target | grid order |
-
-That is what "state shape" means: **what one cell represents, and which smaller cells can legally feed it.**
-
-## LeetCode practice map
-
-Use the links below while reading. They aren't a practice order; notice which state shape each problem needs.
-
-| Pattern | Practice questions |
-| --- | --- |
-| Two-prefix alignment | [1143. Longest Common Subsequence](https://leetcode.com/problems/longest-common-subsequence/), [516. Longest Palindromic Subsequence](https://leetcode.com/problems/longest-palindromic-subsequence/), [72. Edit Distance](https://leetcode.com/problems/edit-distance/), [115. Distinct Subsequences](https://leetcode.com/problems/distinct-subsequences/) |
-| Substring reset | [718. Maximum Length of Repeated Subarray](https://leetcode.com/problems/maximum-length-of-repeated-subarray/) uses the same reset DP shape as Longest Common Substring |
-| Pattern alignment | [44. Wildcard Matching](https://leetcode.com/problems/wildcard-matching/), [10. Regular Expression Matching](https://leetcode.com/problems/regular-expression-matching/) |
-| Prefix segmentation | [139. Word Break](https://leetcode.com/problems/word-break/), [91. Decode Ways](https://leetcode.com/problems/decode-ways/), [2707. Extra Characters in a String](https://leetcode.com/problems/extra-characters-in-a-string/) |
-| Merge-prefix grid | [97. Interleaving String](https://leetcode.com/problems/interleaving-string/) |
-| Interval string DP | [131. Palindrome Partitioning](https://leetcode.com/problems/palindrome-partitioning/), [132. Palindrome Partitioning II](https://leetcode.com/problems/palindrome-partitioning-ii/), [87. Scramble String](https://leetcode.com/problems/scramble-string/) |
-
-LeetCode does not have a primary, canonical two-string "Longest Common Substring" problem in the same way it has LCS. Treat 718 as the official practice stand-in for the reset recurrence: if the current pair differs, the run ending here becomes `0`.
-
----
 
 ## Beat 1: the translation never changes
 
@@ -850,3 +810,20 @@ Planned follow-up notes:
 - `dynamic-programming-string-pattern-matching.md`
 - `dynamic-programming-string-segmentation.md`
 - `dynamic-programming-interval-strings.md`
+
+---
+
+## Practice problems
+
+Each problem needs one of the state shapes above.
+
+| Pattern | Practice questions |
+| --- | --- |
+| Two-prefix alignment | [1143. Longest Common Subsequence](https://leetcode.com/problems/longest-common-subsequence/), [516. Longest Palindromic Subsequence](https://leetcode.com/problems/longest-palindromic-subsequence/), [72. Edit Distance](https://leetcode.com/problems/edit-distance/), [115. Distinct Subsequences](https://leetcode.com/problems/distinct-subsequences/) |
+| Substring reset | [718. Maximum Length of Repeated Subarray](https://leetcode.com/problems/maximum-length-of-repeated-subarray/) uses the same reset DP shape as Longest Common Substring |
+| Pattern alignment | [44. Wildcard Matching](https://leetcode.com/problems/wildcard-matching/), [10. Regular Expression Matching](https://leetcode.com/problems/regular-expression-matching/) |
+| Prefix segmentation | [139. Word Break](https://leetcode.com/problems/word-break/), [91. Decode Ways](https://leetcode.com/problems/decode-ways/), [2707. Extra Characters in a String](https://leetcode.com/problems/extra-characters-in-a-string/) |
+| Merge-prefix grid | [97. Interleaving String](https://leetcode.com/problems/interleaving-string/) |
+| Interval string DP | [131. Palindrome Partitioning](https://leetcode.com/problems/palindrome-partitioning/), [132. Palindrome Partitioning II](https://leetcode.com/problems/palindrome-partitioning-ii/), [87. Scramble String](https://leetcode.com/problems/scramble-string/) |
+
+LeetCode does not have a primary, canonical two-string "Longest Common Substring" problem in the same way it has LCS. Treat 718 as the official practice stand-in for the reset recurrence: if the current pair differs, the run ending here becomes `0`.

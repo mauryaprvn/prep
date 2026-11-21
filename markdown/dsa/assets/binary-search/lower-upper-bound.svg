@@ -1,67 +1,61 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="380" viewBox="0 0 960 380" role="img" aria-labelledby="title desc">
-  <title id="title">Lower bound and upper bound as two boundaries on the same array</title>
-  <desc id="desc">On a sorted array with duplicate targets, lower bound is the first index whose value is at least the target, and upper bound is the first index whose value is strictly greater. First and last occurrence are read from these two boundaries.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="500" viewBox="0 0 1200 500" role="img" aria-labelledby="title desc">
+  <title id="title">First and Last Position of 8 in [5, 7, 7, 8, 8, 10]</title>
+  <desc id="desc">A[i] &gt;= 8 first turns true at 3; A[i] &gt; 8 first turns true at 5. Answer [3, 4].</desc>
   <defs>
-    <marker id="lub-arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
-      <path d="M0,0 L0,6 L9,3 z" fill="#334155"/>
-    </marker>
     <style>
-      .title { font: 600 18px system-ui, -apple-system, Segoe UI, sans-serif; fill: #0f172a; }
-      .small { font: 13px system-ui, -apple-system, Segoe UI, sans-serif; fill: #475569; }
-      .mono  { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #334155; }
-      .cell  { font: 700 19px system-ui, sans-serif; fill: #0f172a; }
-      .lt    { fill: #eef2f7; stroke: #94a3b8; stroke-width: 1.4; }
-      .eq    { fill: #dcfce7; stroke: #16a34a; stroke-width: 1.6; }
-      .gt    { fill: #e0ecf8; stroke: #3b7dbd; stroke-width: 1.4; }
-      .arrowL{ stroke: #16a34a; stroke-width: 2.2; marker-end: url(#lub-arrow); fill: none; }
-      .arrowU{ stroke: #c2410c; stroke-width: 2.2; marker-end: url(#lub-arrow); fill: none; }
+      text { white-space: pre; }
+      .h { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600; }
+      .sub { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; }
+      .lab { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .col { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; text-anchor: middle; }
+      .code { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; }
+      .note { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .res { fill: #9a4d30; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 700; }
+      .idx { fill: #a8a29e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; text-anchor: middle; }
+      .ck { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; text-anchor: middle; dominant-baseline: central; }
+      .cw { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+      .cd { fill: #a8a29e; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; text-anchor: middle; dominant-baseline: central; }
     </style>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 10 5 0 10z" fill="#78716c"/>
+    </marker>
+    <marker id="aht" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 10 5 0 10z" fill="#9a4d30"/>
+    </marker>
   </defs>
-  <rect fill="#ffffff" width="960" height="380"/>
-  <text x="40" y="40" class="title">Two boundaries on one sorted array — target = 5</text>
-  <text x="40" y="64" class="small">Pick the predicate, and the same machine returns first occurrence, last occurrence, or insertion point.</text>
-
-  <!-- array -->
-  <g transform="translate(96 110)">
-    <rect class="lt" x="0"   y="0" width="68" height="60" rx="8"/>
-    <rect class="lt" x="70"  y="0" width="68" height="60" rx="8"/>
-    <rect class="eq" x="140" y="0" width="68" height="60" rx="8"/>
-    <rect class="eq" x="210" y="0" width="68" height="60" rx="8"/>
-    <rect class="eq" x="280" y="0" width="68" height="60" rx="8"/>
-    <rect class="gt" x="350" y="0" width="68" height="60" rx="8"/>
-    <rect class="gt" x="420" y="0" width="68" height="60" rx="8"/>
-    <rect class="gt" x="490" y="0" width="68" height="60" rx="8"/>
-    <g class="cell" text-anchor="middle">
-      <text x="34"  y="38">1</text>
-      <text x="104" y="38">3</text>
-      <text x="174" y="38">5</text>
-      <text x="244" y="38">5</text>
-      <text x="314" y="38">5</text>
-      <text x="384" y="38">7</text>
-      <text x="454" y="38">8</text>
-      <text x="524" y="38">9</text>
-    </g>
-    <g class="mono" text-anchor="middle">
-      <text x="34"  y="84">0</text>
-      <text x="104" y="84">1</text>
-      <text x="174" y="84">2</text>
-      <text x="244" y="84">3</text>
-      <text x="314" y="84">4</text>
-      <text x="384" y="84">5</text>
-      <text x="454" y="84">6</text>
-      <text x="524" y="84">7</text>
-    </g>
-  </g>
-
-  <!-- lower bound arrow to idx 2 -->
-  <path class="arrowL" d="M270 300 L270 184"/>
-  <text x="270" y="324" class="title" text-anchor="middle" fill="#16a34a">lower_bound = 2</text>
-  <text x="270" y="346" class="mono" text-anchor="middle" fill="#15803d">P(x): A[x] &gt;= 5   first occurrence</text>
-
-  <!-- upper bound arrow to idx 5 -->
-  <path class="arrowU" d="M690 300 L690 184"/>
-  <text x="690" y="324" class="title" text-anchor="middle" fill="#c2410c">upper_bound = 5</text>
-  <text x="690" y="346" class="mono" text-anchor="middle" fill="#9a3412">P(x): A[x] &gt; 5   last occurrence = upper-1</text>
-
-  <text x="620" y="120" class="small">count of 5s = upper_bound - lower_bound = 3</text>
+  <text class="h" x="40" y="38">First and Last Position of 8 in [5, 7, 7, 8, 8, 10]</text>
+  <text class="sub" x="40" y="62">Two predicates over the same array; each one's first true is a boundary of the run of 8s.</text>
+  <rect x="160" y="124" width="54" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="187.0" y="146.0">5</text>
+  <text class="idx" x="187.0" y="118">0</text>
+  <rect x="222" y="124" width="54" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="249.0" y="146.0">7</text>
+  <text class="idx" x="249.0" y="118">1</text>
+  <rect x="284" y="124" width="54" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="311.0" y="146.0">7</text>
+  <text class="idx" x="311.0" y="118">2</text>
+  <rect x="346" y="124" width="54" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="373.0" y="146.0">8</text>
+  <text class="idx" x="373.0" y="118">3</text>
+  <rect x="408" y="124" width="54" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="435.0" y="146.0">8</text>
+  <text class="idx" x="435.0" y="118">4</text>
+  <rect x="470" y="124" width="54" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="497.0" y="146.0">10</text>
+  <text class="idx" x="497.0" y="118">5</text>
+  <text class="lab" x="40" y="152">nums</text>
+  <text class="code" x="40" y="238">A[i] &gt;= 8</text>
+  <rect x="160" y="210" width="54" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="187.0" y="232.0">F</text>
+  <rect x="222" y="210" width="54" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="249.0" y="232.0">F</text>
+  <rect x="284" y="210" width="54" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="311.0" y="232.0">F</text>
+  <rect x="346" y="210" width="54" height="44" rx="6" fill="#6f8c75" stroke-width="3" stroke="#44403c"/><text class="cw" x="373.0" y="232.0">T</text>
+  <rect x="408" y="210" width="54" height="44" rx="6" fill="#6f8c75" stroke="#506b56" stroke-width="1.5"/><text class="cw" x="435.0" y="232.0">T</text>
+  <rect x="470" y="210" width="54" height="44" rx="6" fill="#6f8c75" stroke="#506b56" stroke-width="1.5"/><text class="cw" x="497.0" y="232.0">T</text>
+  <path d="M373.0 260 l-7 12 h14 z" fill="#44403c"/>
+  <text class="res" x="562" y="238">lower bound = 3: first 8</text>
+  <text class="code" x="40" y="348">A[i] &gt; 8</text>
+  <rect x="160" y="320" width="54" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="187.0" y="342.0">F</text>
+  <rect x="222" y="320" width="54" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="249.0" y="342.0">F</text>
+  <rect x="284" y="320" width="54" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="311.0" y="342.0">F</text>
+  <rect x="346" y="320" width="54" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="373.0" y="342.0">F</text>
+  <rect x="408" y="320" width="54" height="44" rx="6" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5"/><text class="ck" x="435.0" y="342.0">F</text>
+  <rect x="470" y="320" width="54" height="44" rx="6" fill="#6f8c75" stroke-width="3" stroke="#44403c"/><text class="cw" x="497.0" y="342.0">T</text>
+  <path d="M497.0 370 l-7 12 h14 z" fill="#44403c"/>
+  <text class="res" x="562" y="348">upper bound = 5: last 8 is at 5 − 1 = 4</text>
+  <text class="note" x="40" y="450">Both are the same first-true search with a different predicate. The 8s fill indexes 3 to 4, so the answer is [3, 4],</text>
+  <text class="note" x="40" y="474">and upper − lower = 2 is how many 8s there are.</text>
 </svg>

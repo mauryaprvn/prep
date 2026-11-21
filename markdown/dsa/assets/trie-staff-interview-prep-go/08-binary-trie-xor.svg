@@ -1,78 +1,129 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="560" viewBox="0 0 1080 560">
-  <title>Binary trie: greedy walk maximises XOR bit by bit</title>
-  <desc>Change the alphabet from a-z to {0,1}. At each bit, prefer the opposite-bit child to maximise XOR.</desc>
-  <rect width="1080" height="560" fill="#ffffff"/>
-  <text x="36" y="44" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="28" font-weight="700" fill="#0f172a">Variation: alphabet = {0, 1} -> Maximum XOR</text>
-  <text x="36" y="72" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="16" fill="#475569">Insert each number bit-by-bit (MSB first). For a query x, greedily take the opposite-bit child when it exists.</text>
-
-  <rect x="36" y="102" width="640" height="432" rx="14" fill="#f8fafc" stroke="#d6dde8" stroke-width="1.5"/>
-  <rect x="696" y="102" width="348" height="432" rx="14" fill="#fdf4ff" stroke="#f5d0fe" stroke-width="1.5"/>
-
-  <text x="62" y="134" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="18" font-weight="700" fill="#111827">Binary trie of {3 (011), 10 (1010), 5 (0101)} (4-bit)</text>
-  <text x="720" y="134" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="18" font-weight="700" fill="#111827">Query x = 25 ... but bit-by-bit</text>
-
-  <!-- Tree: root with 0/1, etc. We'll draw 4 levels with sample subset of paths. -->
-  <g>
-    <line x1="360" y1="180" x2="220" y2="240" stroke="#94a3b8" stroke-width="2"/>
-    <line x1="360" y1="180" x2="500" y2="240" stroke="#94a3b8" stroke-width="2"/>
-    <line x1="220" y1="240" x2="160" y2="304" stroke="#94a3b8" stroke-width="2"/>
-    <line x1="220" y1="240" x2="280" y2="304" stroke="#94a3b8" stroke-width="2"/>
-    <line x1="500" y1="240" x2="500" y2="304" stroke="#94a3b8" stroke-width="2"/>
-    <line x1="160" y1="304" x2="160" y2="368" stroke="#94a3b8" stroke-width="2"/>
-    <line x1="280" y1="304" x2="280" y2="368" stroke="#94a3b8" stroke-width="2"/>
-    <line x1="500" y1="304" x2="500" y2="368" stroke="#94a3b8" stroke-width="2"/>
-    <line x1="160" y1="368" x2="160" y2="432" stroke="#94a3b8" stroke-width="2"/>
-    <line x1="280" y1="368" x2="280" y2="432" stroke="#94a3b8" stroke-width="2"/>
-    <line x1="500" y1="368" x2="500" y2="432" stroke="#94a3b8" stroke-width="2"/>
-
-    <text x="278" y="222" font-family="SFMono-Regular,Consolas,monospace" font-size="13" font-weight="700" fill="#0f172a">0</text>
-    <text x="442" y="222" font-family="SFMono-Regular,Consolas,monospace" font-size="13" font-weight="700" fill="#0f172a">1</text>
-    <text x="178" y="286" font-family="SFMono-Regular,Consolas,monospace" font-size="13" font-weight="700" fill="#0f172a">0</text>
-    <text x="258" y="286" font-family="SFMono-Regular,Consolas,monospace" font-size="13" font-weight="700" fill="#0f172a">1</text>
-    <text x="510" y="286" font-family="SFMono-Regular,Consolas,monospace" font-size="13" font-weight="700" fill="#0f172a">0</text>
-    <text x="168" y="350" font-family="SFMono-Regular,Consolas,monospace" font-size="13" font-weight="700" fill="#0f172a">1</text>
-    <text x="288" y="350" font-family="SFMono-Regular,Consolas,monospace" font-size="13" font-weight="700" fill="#0f172a">1</text>
-    <text x="510" y="350" font-family="SFMono-Regular,Consolas,monospace" font-size="13" font-weight="700" fill="#0f172a">1</text>
-    <text x="168" y="414" font-family="SFMono-Regular,Consolas,monospace" font-size="13" font-weight="700" fill="#0f172a">1</text>
-    <text x="288" y="414" font-family="SFMono-Regular,Consolas,monospace" font-size="13" font-weight="700" fill="#0f172a">1</text>
-    <text x="510" y="414" font-family="SFMono-Regular,Consolas,monospace" font-size="13" font-weight="700" fill="#0f172a">0</text>
-
-    <circle cx="360" cy="180" r="20" fill="#ffffff" stroke="#475569" stroke-width="2.5"/>
-    <text x="360" y="186" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="11" fill="#0f172a">root</text>
-
-    <circle cx="220" cy="240" r="18" fill="#ffffff" stroke="#64748b" stroke-width="2"/><text x="220" y="245" text-anchor="middle" font-family="SFMono-Regular,Consolas,monospace" font-size="12">0</text>
-    <circle cx="500" cy="240" r="18" fill="#e9d5ff" stroke="#9333ea" stroke-width="3"/><text x="500" y="245" text-anchor="middle" font-family="SFMono-Regular,Consolas,monospace" font-size="12">1</text>
-    <circle cx="160" cy="304" r="18" fill="#ffffff" stroke="#64748b" stroke-width="2"/><text x="160" y="309" text-anchor="middle" font-family="SFMono-Regular,Consolas,monospace" font-size="11">00</text>
-    <circle cx="280" cy="304" r="18" fill="#ffffff" stroke="#64748b" stroke-width="2"/><text x="280" y="309" text-anchor="middle" font-family="SFMono-Regular,Consolas,monospace" font-size="11">01</text>
-    <circle cx="500" cy="304" r="18" fill="#e9d5ff" stroke="#9333ea" stroke-width="3"/><text x="500" y="309" text-anchor="middle" font-family="SFMono-Regular,Consolas,monospace" font-size="11">10</text>
-    <circle cx="160" cy="368" r="18" fill="#ffffff" stroke="#64748b" stroke-width="2"/><text x="160" y="373" text-anchor="middle" font-family="SFMono-Regular,Consolas,monospace" font-size="10">001</text>
-    <circle cx="280" cy="368" r="18" fill="#ffffff" stroke="#64748b" stroke-width="2"/><text x="280" y="373" text-anchor="middle" font-family="SFMono-Regular,Consolas,monospace" font-size="10">011</text>
-    <circle cx="500" cy="368" r="18" fill="#e9d5ff" stroke="#9333ea" stroke-width="3"/><text x="500" y="373" text-anchor="middle" font-family="SFMono-Regular,Consolas,monospace" font-size="10">101</text>
-    <circle cx="160" cy="432" r="22" fill="#fde68a" stroke="#d97706" stroke-width="3"/><text x="160" y="438" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="10" font-weight="700">0011=3</text>
-    <circle cx="280" cy="432" r="22" fill="#fde68a" stroke="#d97706" stroke-width="3"/><text x="280" y="438" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="10" font-weight="700">0111=7</text>
-    <circle cx="500" cy="432" r="24" fill="#e9d5ff" stroke="#9333ea" stroke-width="4"/><text x="500" y="438" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="10" font-weight="700">1010=10</text>
-  </g>
-
-  <text x="100" y="488" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" fill="#334155">Walking purple: query bits 1,1,1,1. At each step the opposite-bit child exists, so we take it.</text>
-  <text x="100" y="510" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" fill="#334155">Greedy choice secures the largest possible XOR bit-by-bit: bit i contributes 2^i if flippable.</text>
-
-  <!-- right side -->
-  <text x="720" y="170" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" fill="#334155">For each bit i from MSB to LSB:</text>
-  <rect x="720" y="184" width="304" height="120" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
-  <text x="734" y="208" font-family="SFMono-Regular,Consolas,monospace" font-size="12" fill="#0f172a">b := (x &gt;&gt; i) &amp; 1</text>
-  <text x="734" y="228" font-family="SFMono-Regular,Consolas,monospace" font-size="12" fill="#0f172a">want := 1 - b</text>
-  <text x="734" y="248" font-family="SFMono-Regular,Consolas,monospace" font-size="12" fill="#0f172a">if node.kids[want]:</text>
-  <text x="734" y="268" font-family="SFMono-Regular,Consolas,monospace" font-size="12" fill="#0f172a">  best |= (1 &lt;&lt; i); go want</text>
-  <text x="734" y="288" font-family="SFMono-Regular,Consolas,monospace" font-size="12" fill="#0f172a">else: go b</text>
-
-  <text x="720" y="338" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" fill="#334155">Cost: O(B) per query, B = bit width</text>
-  <text x="720" y="358" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" fill="#334155">(usually 32). Beats O(n) per query.</text>
-
-  <text x="720" y="396" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" font-weight="700" fill="#7e22ce">Reusable move:</text>
-  <text x="720" y="416" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" fill="#334155">"At each level, can I afford the better</text>
-  <text x="720" y="434" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" fill="#334155">option?" is the same shape as range</text>
-  <text x="720" y="452" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" fill="#334155">XOR queries with persistent tries.</text>
-
-  <text x="720" y="490" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" fill="#475569">Storing a subtree count at each node</text>
-  <text x="720" y="508" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" fill="#475569">enables: "how many y with x XOR y &gt; k?"</text>
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="590" viewBox="0 0 1200 590" role="img" aria-labelledby="title desc"><title id="title">Maximum XOR on [3, 10, 5, 25, 2, 8]: query x = 5</title><desc id="desc">A binary trie of six numbers with the walk for 5 ending at 25, and a table of the five bit decisions.</desc><defs><style>text{white-space:pre}
+.h{fill:#44403c;font-family:ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif;font-size:17px;font-weight:600}
+.h2{fill:#44403c;font-family:ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif;font-size:14px;font-weight:600}
+.s{fill:#78716c;font-family:ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif;font-size:12px}
+.l{fill:#57534e;font-family:ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif;font-size:13px}
+.r{fill:#9a4d30;font-family:ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif;font-size:14px;font-weight:700}
+.g{fill:#506b56;font-family:ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif;font-size:14px;font-weight:700}
+.c{fill:#44403c;font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:13px}
+.cs{fill:#78716c;font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:12px}
+.cb{fill:#44403c;font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:14px;font-weight:700}
+.e{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:14px;font-weight:700;paint-order:stroke;stroke:#fff;stroke-width:5px;stroke-linejoin:round}
+</style><marker id="tip" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0 L8 5 L0 10" fill="none" stroke="#9a4d30" stroke-width="2"/></marker><marker id="tipw" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0 L8 5 L0 10" fill="none" stroke="#fff" stroke-width="2"/></marker></defs>
+<text class="h" x="40" y="36">Maximum XOR on [3, 10, 5, 25, 2, 8]: query x = 5</text>
+<text class="s" x="40" y="58">Numbers are inserted from the top bit. At each level the walk takes the opposite bit when that child exists.</text>
+<path d="M487.75 104 L335.5 180" stroke="#a8a29e" stroke-width="2" stroke-linecap="round" fill="none"/>
+<text class="e" x="398.625" y="142.0" text-anchor="middle" style="fill:#57534e">0</text>
+<path d="M487.75 104 L640.0 180" stroke="#c96f4a" stroke-width="3.4" stroke-linecap="round" fill="none"/>
+<text class="e" x="576.875" y="142.0" text-anchor="middle" style="fill:#9a4d30">1</text>
+<path d="M335.5 180 L205.0 256" stroke="#a8a29e" stroke-width="2" stroke-linecap="round" fill="none"/>
+<text class="e" x="257.25" y="218.0" text-anchor="middle" style="fill:#57534e">0</text>
+<path d="M335.5 180 L466.0 256" stroke="#a8a29e" stroke-width="2" stroke-linecap="round" fill="none"/>
+<text class="e" x="413.75" y="218.0" text-anchor="middle" style="fill:#57534e">1</text>
+<path d="M205.0 256 L118.0 332" stroke="#a8a29e" stroke-width="2" stroke-linecap="round" fill="none"/>
+<text class="e" x="148.5" y="294.0" text-anchor="middle" style="fill:#57534e">0</text>
+<path d="M205.0 256 L292.0 332" stroke="#a8a29e" stroke-width="2" stroke-linecap="round" fill="none"/>
+<text class="e" x="261.5" y="294.0" text-anchor="middle" style="fill:#57534e">1</text>
+<path d="M118.0 332 L118.0 408" stroke="#a8a29e" stroke-width="2" stroke-linecap="round" fill="none"/>
+<text class="e" x="132.0" y="375.0" text-anchor="middle" style="fill:#57534e">1</text>
+<path d="M118.0 408 L60.0 484" stroke="#a8a29e" stroke-width="2" stroke-linecap="round" fill="none"/>
+<text class="e" x="76.0" y="446.0" text-anchor="middle" style="fill:#57534e">0</text>
+<path d="M118.0 408 L176.0 484" stroke="#a8a29e" stroke-width="2" stroke-linecap="round" fill="none"/>
+<text class="e" x="160.0" y="446.0" text-anchor="middle" style="fill:#57534e">1</text>
+<path d="M466.0 256 L466.0 332" stroke="#a8a29e" stroke-width="2" stroke-linecap="round" fill="none"/>
+<text class="e" x="480.0" y="299.0" text-anchor="middle" style="fill:#57534e">0</text>
+<path d="M466.0 332 L408.0 408" stroke="#a8a29e" stroke-width="2" stroke-linecap="round" fill="none"/>
+<text class="e" x="424.0" y="370.0" text-anchor="middle" style="fill:#57534e">0</text>
+<path d="M466.0 332 L524.0 408" stroke="#a8a29e" stroke-width="2" stroke-linecap="round" fill="none"/>
+<text class="e" x="508.0" y="370.0" text-anchor="middle" style="fill:#57534e">1</text>
+<path d="M524.0 408 L524.0 484" stroke="#a8a29e" stroke-width="2" stroke-linecap="round" fill="none"/>
+<text class="e" x="538.0" y="451.0" text-anchor="middle" style="fill:#57534e">0</text>
+<path d="M292.0 332 L292.0 408" stroke="#a8a29e" stroke-width="2" stroke-linecap="round" fill="none"/>
+<text class="e" x="306.0" y="375.0" text-anchor="middle" style="fill:#57534e">0</text>
+<path d="M292.0 408 L292.0 484" stroke="#a8a29e" stroke-width="2" stroke-linecap="round" fill="none"/>
+<text class="e" x="306.0" y="451.0" text-anchor="middle" style="fill:#57534e">1</text>
+<path d="M640.0 180 L640.0 256" stroke="#c96f4a" stroke-width="3.4" stroke-linecap="round" fill="none"/>
+<text class="e" x="654.0" y="223.0" text-anchor="middle" style="fill:#9a4d30">1</text>
+<path d="M640.0 256 L640.0 332" stroke="#c96f4a" stroke-width="3.4" stroke-linecap="round" fill="none"/>
+<text class="e" x="654.0" y="299.0" text-anchor="middle" style="fill:#9a4d30">0</text>
+<path d="M640.0 332 L640.0 408" stroke="#c96f4a" stroke-width="3.4" stroke-linecap="round" fill="none"/>
+<text class="e" x="654.0" y="375.0" text-anchor="middle" style="fill:#9a4d30">0</text>
+<path d="M640.0 408 L640.0 484" stroke="#c96f4a" stroke-width="3.4" stroke-linecap="round" fill="none"/>
+<text class="e" x="654.0" y="451.0" text-anchor="middle" style="fill:#9a4d30">1</text>
+<path d="M408.0 408 L408.0 484" stroke="#a8a29e" stroke-width="2" stroke-linecap="round" fill="none"/>
+<text class="e" x="422.0" y="451.0" text-anchor="middle" style="fill:#57534e">0</text>
+<circle cx="60.0" cy="484" r="12" fill="#fff" stroke="#78716c" stroke-width="1.8"/>
+<circle cx="176.0" cy="484" r="12" fill="#fff" stroke="#78716c" stroke-width="1.8"/>
+<circle cx="118.0" cy="408" r="12" fill="#fff" stroke="#78716c" stroke-width="1.8"/>
+<circle cx="118.0" cy="332" r="12" fill="#fff" stroke="#78716c" stroke-width="1.8"/>
+<circle cx="292.0" cy="484" r="12" fill="#fff" stroke="#78716c" stroke-width="1.8"/>
+<circle cx="292.0" cy="408" r="12" fill="#fff" stroke="#78716c" stroke-width="1.8"/>
+<circle cx="292.0" cy="332" r="12" fill="#fff" stroke="#78716c" stroke-width="1.8"/>
+<circle cx="205.0" cy="256" r="12" fill="#fff" stroke="#78716c" stroke-width="1.8"/>
+<circle cx="408.0" cy="484" r="12" fill="#fff" stroke="#78716c" stroke-width="1.8"/>
+<circle cx="408.0" cy="408" r="12" fill="#fff" stroke="#78716c" stroke-width="1.8"/>
+<circle cx="524.0" cy="484" r="12" fill="#fff" stroke="#78716c" stroke-width="1.8"/>
+<circle cx="524.0" cy="408" r="12" fill="#fff" stroke="#78716c" stroke-width="1.8"/>
+<circle cx="466.0" cy="332" r="12" fill="#fff" stroke="#78716c" stroke-width="1.8"/>
+<circle cx="466.0" cy="256" r="12" fill="#fff" stroke="#78716c" stroke-width="1.8"/>
+<circle cx="335.5" cy="180" r="12" fill="#fff" stroke="#78716c" stroke-width="1.8"/>
+<circle cx="640.0" cy="484" r="12" fill="#c96f4a" stroke="#9a4d30" stroke-width="2.4"/>
+<circle cx="640.0" cy="408" r="12" fill="#fff" stroke="#c96f4a" stroke-width="3.2"/>
+<circle cx="640.0" cy="332" r="12" fill="#fff" stroke="#c96f4a" stroke-width="3.2"/>
+<circle cx="640.0" cy="256" r="12" fill="#fff" stroke="#c96f4a" stroke-width="3.2"/>
+<circle cx="640.0" cy="180" r="12" fill="#fff" stroke="#c96f4a" stroke-width="3.2"/>
+<circle cx="487.75" cy="104" r="12" fill="#fff" stroke="#c96f4a" stroke-width="3.2"/>
+<text class="cb" x="176.0" y="516" text-anchor="middle">3</text>
+<text class="cb" x="524.0" y="516" text-anchor="middle">10</text>
+<text class="cb" x="292.0" y="516" text-anchor="middle">5</text>
+<text class="cb" x="640.0" y="516" text-anchor="middle" style="fill:#9a4d30">25</text>
+<text class="cb" x="60.0" y="516" text-anchor="middle">2</text>
+<text class="cb" x="408.0" y="516" text-anchor="middle">8</text>
+<text class="s" x="40" y="560">Only the low 5 bits are drawn. The higher bits of these numbers are 0.</text>
+<path d="M690 84 L690 560" stroke="#d6d3d1" stroke-width="1.5" stroke-linecap="round" fill="none"/>
+<text class="h2" x="720" y="100">Bit decisions for x = 5 (00101)</text>
+<text class="s" x="720" y="130">bit</text>
+<text class="s" x="775" y="130">x</text>
+<text class="s" x="820" y="130">want</text>
+<text class="s" x="885" y="130">child exists</text>
+<text class="s" x="990" y="130">take</text>
+<text class="s" x="1050" y="130">adds</text>
+<path d="M720 140 L1160 140" stroke="#d6d3d1" stroke-width="1.5" stroke-linecap="round" fill="none"/>
+<text class="c" x="720" y="172">4</text>
+<text class="c" x="775" y="172">0</text>
+<text class="cb" x="820" y="172">1</text>
+<text class="c" x="885" y="172" style="fill:#506b56">yes</text>
+<text class="c" x="990" y="172">1</text>
+<text class="cb" x="1050" y="172">16</text>
+<path d="M720 188 L1160 188" stroke="#e7e5e4" stroke-width="1" stroke-linecap="round" fill="none"/>
+<text class="c" x="720" y="218">3</text>
+<text class="c" x="775" y="218">0</text>
+<text class="cb" x="820" y="218">1</text>
+<text class="c" x="885" y="218" style="fill:#506b56">yes</text>
+<text class="c" x="990" y="218">1</text>
+<text class="cb" x="1050" y="218">8</text>
+<path d="M720 234 L1160 234" stroke="#e7e5e4" stroke-width="1" stroke-linecap="round" fill="none"/>
+<text class="c" x="720" y="264">2</text>
+<text class="c" x="775" y="264">1</text>
+<text class="cb" x="820" y="264">0</text>
+<text class="c" x="885" y="264" style="fill:#506b56">yes</text>
+<text class="c" x="990" y="264">0</text>
+<text class="cb" x="1050" y="264">4</text>
+<path d="M720 280 L1160 280" stroke="#e7e5e4" stroke-width="1" stroke-linecap="round" fill="none"/>
+<text class="c" x="720" y="310">1</text>
+<text class="c" x="775" y="310">0</text>
+<text class="cb" x="820" y="310">1</text>
+<text class="c" x="885" y="310" style="fill:#9a4d30">no</text>
+<text class="c" x="990" y="310">0</text>
+<text class="c" x="1050" y="310">0</text>
+<path d="M720 326 L1160 326" stroke="#e7e5e4" stroke-width="1" stroke-linecap="round" fill="none"/>
+<text class="c" x="720" y="356">0</text>
+<text class="c" x="775" y="356">1</text>
+<text class="cb" x="820" y="356">0</text>
+<text class="c" x="885" y="356" style="fill:#9a4d30">no</text>
+<text class="c" x="990" y="356">1</text>
+<text class="c" x="1050" y="356">0</text>
+<path d="M720 372 L1160 372" stroke="#e7e5e4" stroke-width="1" stroke-linecap="round" fill="none"/>
+<text class="r" x="720" y="412">16 + 8 + 4 = 28, reached at the leaf 25.</text>
+<text class="c" x="720" y="442">5 XOR 25 = 00101 XOR 11001 = 11100 = 28</text>
 </svg>

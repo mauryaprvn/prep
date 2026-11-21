@@ -1,7 +1,5 @@
 # Part 2: Ordering and Cycles
 
-[Part 1, section 5](01-traversal.md) ended on what DFS knows that BFS does not: the current path, and the moment a node is finished. A cycle is a question about the current path, and an order where every task follows its prerequisites is a question about finishing, so most of this part is DFS. Sections 4 and 7 show where a queue works too.
-
 ## 1. A cycle in an undirected graph
 
 **Problem ([LC 261 Graph Valid Tree](https://leetcode.com/problems/graph-valid-tree/)):** given `n` nodes and a list of undirected edges, is the graph a tree? A tree is connected and has no cycle.
@@ -14,7 +12,9 @@ Input:  n = 5, edges = [[0,1],[1,2],[2,3],[1,3],[1,4]]
 Output: false        (1 → 2 → 3 → 1 is a cycle)
 ```
 
-Walk the graph with DFS. If you ever reach a node that is already seen, some other path already led there, so there are two routes to it and the edges form a loop. There is one exception. An undirected edge `u – v` is stored at both ends, so standing at `v` you always see `u` in `g[v]`. That is the edge you just came down, not a cycle. So the rule is: a seen neighbor that is not your parent means a cycle.
+Walk the graph with DFS. If a neighbor is already seen, some other path already led to it, so there are two routes to that node and the edges between them form a loop.
+
+One seen neighbor does not count. An undirected edge `u – v` is stored at both ends, so when you stand at `v`, `u` is always in `g[v]`: it is the edge you just came down. So the rule is: a seen neighbor that is not your parent means a cycle.
 
 **What we tweak:** Part 1's recursive `dfs` skipped seen neighbors. Now it passes the parent down and returns `true` when a seen neighbor is not the parent.
 
@@ -216,7 +216,7 @@ func findOrder(numCourses int, prerequisites [][]int) []int {
 
 **Problem:** LC 210 again, solved the way you would by hand.
 
-Section 3 needs recursion, and its order appears only after the whole walk, reversed. It also can't answer "how many semesters" or "the smallest valid order", because finish times say nothing about which courses could be taken together. Plain BFS doesn't help either. With edges `0 → 1`, `1 → 2`, `2 → 3` and `0 → 3`, BFS from 0 outputs 0, 1, 3, 2: course 3 is reached directly from 0 before its prerequisite 2.
+Section 3 needs recursion, and its order appears only after the whole walk, reversed. It also can't answer "how many semesters" or "the smallest valid order", because finish times do not show which courses could be taken at the same time. Plain BFS doesn't help either. With edges `0 → 1`, `1 → 2`, `2 → 3` and `0 → 3`, BFS from 0 outputs 0, 1, 3, 2: course 3 is reached directly from 0 before its prerequisite 2.
 
 By hand, you would first take every course with no prerequisites. Taking a course removes it as a prerequisite from the courses that need it. Any course whose prerequisites are now all taken becomes available. Repeat until nothing is available.
 

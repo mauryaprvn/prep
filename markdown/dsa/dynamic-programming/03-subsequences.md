@@ -1,29 +1,6 @@
 # Subsequences / Knapsack
 
-Continues the series ([hub](00-start.md) · [1-D](01-1d.md) · [grids](02-grids.md)). This family builds on the take / skip move from House Robber, now with a second state: a remaining capacity (a target, a weight budget, an amount).
-
-The state is a pair `(index, capacity)`, and at every item you make the same decision:
-
-![Take or skip at item i, carrying a remaining target](assets/subsequences/take-skip-2state.svg)
-
-- **Skip** item `i`: move to `(i-1, capacity)`, with the capacity unchanged.
-- **Take** item `i` (only if it fits): move to `(i-1, capacity - weight[i])`, with the capacity shrunk.
-
-How you *combine* the two branches is the only thing that varies across the whole family:
-
-![The subsequence / knapsack family](assets/subsequences/subseq-map.svg)
-
-| Problem | Combine | Item reuse |
-| --- | --- | --- |
-| Subset Sum = target | boolean OR | once (0/1) |
-| Partition Equal Subset | reduce to Subset Sum | once |
-| 0/1 Knapsack | max value | once (0/1) |
-| Coin Change (min) | min count | unlimited (unbounded) |
-| Coin Change 2 (count) | sum of ways | unlimited (unbounded) |
-
-> Go 1.21+ has builtin `min`/`max`; `const INF = 1 << 30`.
-
----
+> `const INF = 1 << 30` marks "impossible".
 
 ## Problem 1: Subset Sum equal to target
 

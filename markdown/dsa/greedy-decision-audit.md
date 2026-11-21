@@ -2,25 +2,6 @@
 
 Companion to: `greedy-staff-interview-prep-go.md` (sections 1, 3, 4, 5, 8), `interval-scheduling-decision-audit.md` (sort by end), `container-with-most-water-decision-audit.md` (shorter wall)
 
-Every counterexample below was run against a brute-force checker over all small inputs. Each input is the smallest one that breaks the wrong choice. Rows marked "safe" had no failing input, so they are alternatives that also work.
-
----
-
-## 0. Choice Map
-
-| Family | Greedy rule | Decision that is easy to get wrong | Problem |
-|---|---|---|---|
-| Sort, then match | smallest resource that satisfies the neediest demand | which array to sort, which side moves on a failed match | LC 455 |
-| Comparator | the order of a neighbor pair decides the order of the whole list | sort key, comparator direction, all-zero input | LC 179 |
-| Two ends of a sorted list | the extreme is settled each step | which two people share a boat, loop bound, what moves on a miss | LC 881 |
-| One running number | farthest reach so far | what the number is, when it updates, when it is checked | LC 55, LC 45 |
-| Running number with a reset | a failure disqualifies every start before it | reset point, total check, tie in the test | LC 134 |
-| Stack of provisional choices | pop what the next element proves wrong | pop condition, leftover budget, edge cleanup | LC 402, LC 316 |
-
-Each greedy has one proof (a swap or staying ahead). Every wrong choice below breaks that proof at a specific input.
-
----
-
 ## 1. Assign Cookies (LC 455)
 
 **Problem ([LC 455 Assign Cookies](https://leetcode.com/problems/assign-cookies/)):** child `i` is content with a cookie of size `s[j] >= g[i]`. Each child gets at most one cookie, and each cookie goes to at most one child. Maximize content children.
@@ -473,3 +454,18 @@ Argument: a larger letter on the stack is replaced by a smaller one that arrives
 
 > [!TIP]
 > After writing any greedy, run three inputs: the smallest input (one element, or a budget of zero), an input where every element is equal, and the input that is already in the best order. These hit most boundary forks above.
+
+---
+
+## Choice map
+
+| Family | Greedy rule | Decision that is easy to get wrong | Problem |
+|---|---|---|---|
+| Sort, then match | smallest resource that satisfies the neediest demand | which array to sort, which side moves on a failed match | LC 455 |
+| Comparator | the order of a neighbor pair decides the order of the whole list | sort key, comparator direction, all-zero input | LC 179 |
+| Two ends of a sorted list | the extreme is settled each step | which two people share a boat, loop bound, what moves on a miss | LC 881 |
+| One running number | farthest reach so far | what the number is, when it updates, when it is checked | LC 55, LC 45 |
+| Running number with a reset | a failure disqualifies every start before it | reset point, total check, tie in the test | LC 134 |
+| Stack of provisional choices | pop what the next element proves wrong | pop condition, leftover budget, edge cleanup | LC 402, LC 316 |
+
+Each greedy has one proof (a swap or staying ahead). Every wrong choice above breaks that proof at a specific input.

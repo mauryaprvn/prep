@@ -47,7 +47,7 @@
   <text class="heading" x="420" y="36">2. −5 arrives on [10, 2, 3]</text>
   <text class="small" x="420" y="58">Compare with the top until it dies.</text>
   <text class="heading" x="820" y="36">3. The collision loop</text>
-  <text class="small" x="820" y="58">Repeat while x &lt; 0 and top &gt; 0.</text>
+  <text class="small" x="820" y="58">Pop smaller tops, then read the top that remains.</text>
   <path class="sep" d="M395 18 V362"/>
   <path class="sep" d="M795 18 V362"/>
   <rect class="bWait" x="40" y="100" width="64" height="44" rx="8"/>
@@ -95,14 +95,14 @@
   <text class="code" x="710" y="300" text-anchor="middle">10 &gt; 5</text>
   <text class="small" x="710" y="320" text-anchor="middle">-5 dies</text>
   <text class="small" x="420" y="362">The stack that remains is the answer.</text>
-  <text class="code" x="820" y="106">top &lt; |x|</text>
+  <text class="code" x="820" y="106">top &lt; size</text>
   <text class="small" x="920" y="106">pop the top, keep going</text>
-  <text class="code" x="820" y="136">top = |x|</text>
+  <text class="code" x="820" y="136">top = size</text>
   <text class="small" x="920" y="136">pop the top, both die</text>
-  <text class="code" x="820" y="166">top &gt; |x|</text>
-  <text class="small" x="920" y="166">x dies, stop</text>
-  <text class="small" x="820" y="212">otherwise x survives:</text>
-  <text class="code" x="960" y="212">push x</text>
+  <text class="code" x="820" y="166">top &gt; size</text>
+  <text class="small" x="920" y="166">incoming dies, stop</text>
+  <text class="small" x="820" y="212">otherwise incoming lands:</text>
+  <text class="code" x="985" y="212">push incoming</text>
   <path class="sep" d="M820 244 H1170"/>
   <text class="small" x="820" y="268">Each asteroid is pushed once and popped</text>
   <text class="small" x="820" y="286">at most once, so the scan is O(n).</text>

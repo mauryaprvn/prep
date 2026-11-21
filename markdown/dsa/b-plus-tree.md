@@ -1,12 +1,5 @@
 # B+ Trees
 
-Audience: senior and staff interviews  
-Language: Go 1.22+
-
-Sections 1 and 2 build the tree from sorted pages and state its invariants. Sections 3 to 5 read: routing, `Get`, `Range`. Sections 6 to 9 insert and split. Sections 10 and 11 delete and rebalance. Section 12 has the complete code in one block, section 13 tests it, and section 14 gives the costs. Sections 15 to 17 map the tree onto database pages and indexes. Section 18 holds interview questions with answers, and section 19 is the recall sheet.
-
----
-
 ## 1. From sorted pages to a tree
 
 **Problem (design, no LeetCode version):** build an ordered map from `int` keys to `string` values with `Put`, `Get`, `Delete`, and `Range(lo, hi)`. Reading one node is the expensive step: a disk page read in a database, a cache miss in memory.
