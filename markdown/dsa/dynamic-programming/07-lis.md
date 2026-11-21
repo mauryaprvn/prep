@@ -1,13 +1,13 @@
 # Longest Increasing Subsequence
 
-## Problem 1: Longest Increasing Subsequence — O(n²)
+## Problem 1: Longest Increasing Subsequence in O(n²)
 
 > **Problem.** Given `nums`, return the length of the longest strictly increasing subsequence. ([LeetCode 300](https://leetcode.com/problems/longest-increasing-subsequence/).)
-> **Example.** `nums = [10, 9, 2, 5, 3, 7, 101, 18]` → `4` — one such LIS is `[2, 3, 7, 101]`.
+> **Example.** `nums = [10, 9, 2, 5, 3, 7, 101, 18]` → `4`, the length of the LIS `[2, 3, 7, 101]`.
 
 There are two ways to frame the state. The first connects to subsequence DP; the second is the one to memorize.
 
-### Framing A — take/skip with a `prev` (the honest recursion)
+### Framing A: take/skip with a `prev`
 
 1. **State.** `f(i, prev)` = best LIS length from index `i` onward, given the index `prev` of the last element already picked (`-1` = nothing picked yet).
 2. **Choices.** *Skip* `i`, or *take* `i` if it's larger than `nums[prev]`.
@@ -32,14 +32,14 @@ func lengthOfLIS(nums []int) int {
 }
 ```
 
-The state has two moving parts, `i` and `prev`, so cache on both. `prev` runs from `-1` (nothing picked) up to `n-1`, and an array can't hold index `-1`, so shift it by `+1` to get columns `0..n` — hence a `[n][n+1]` table. The one rule to hold onto: **add the `+1` only when you index the array; everywhere else `prev` stays its true value.**
+The state has two moving parts, `i` and `prev`, so cache on both. `prev` runs from `-1` (nothing picked) up to `n-1`, and an array can't hold index `-1`, so shift it by `+1` to get columns `0..n`, which makes the table `[n][n+1]`. The one rule to hold onto: **add the `+1` only when you index the array; everywhere else `prev` stays its true value.**
 
 ```text
 prev  = -1, 0, 1, ..., n-1     real index (or -1 = none)  →  pass as-is:  f(i+1, i),  nums[prev]
 prev+1 =  0, 1, 2, ..., n      array column only           →  shift here:  memo[i][prev+1]
 ```
 
-Only the cache lookup/store lines are new — the recursion body is unchanged:
+Only the cache lookup/store lines are new, and the recursion body is unchanged:
 
 ```go
 func lengthOfLIS(nums []int) int {
@@ -73,15 +73,15 @@ func lengthOfLIS(nums []int) int {
 
 `O(n²)` states × O(1) each → `O(n²)` time and space. The same table, filled bottom-up instead of on demand, is the tabulation.
 
-### Framing A, tabulated — the recursion copied into a table
+### Framing A, tabulated: the recursion copied into a table
 
 Fill the table row by row, and one picture carries the whole idea. When you fill row `i`, both candidates come from the row below:
 
 ![Skip moves with the column; take is a fixed cell at column i+1](assets/lis/lis-tabulation.svg)
 
-**Skip** is the cell straight below — it moves with you as you sweep the row. **Take** is a single fixed cell, column `i+1`, the *same* target for every column in the row (picking `i` makes `i` the new prev, so the column is always `i+1`, never "one past the skip"). Each cell keeps the larger of the two.
+**Skip** is the cell straight below, so it moves with you as you sweep the row. **Take** is a single fixed cell, column `i+1`, the *same* target for every column in the row (picking `i` makes `i` the new prev, so the column is always `i+1`, never "one past the skip"). Each cell keeps the larger of the two.
 
-The base `f(n, ·) = 0` is the whole bottom row, so fill `i` from `n-1` up to `0`. Both cells a row reads live in row `i+1`, already complete, so within a row `prev` can sweep either way — here it counts down over its valid range `-1 .. i-1`. The answer is `dp[0][0]`.
+The base `f(n, ·) = 0` is the whole bottom row, so fill `i` from `n-1` up to `0`. Both cells a row reads live in row `i+1`, already complete, so within a row `prev` can sweep either way; here it counts down over its valid range `-1 .. i-1`. The answer is `dp[0][0]`.
 
 ```go
 func lengthOfLIS(nums []int) int {
@@ -106,26 +106,26 @@ func lengthOfLIS(nums []int) int {
 }
 ```
 
-`O(n²)` time, `O(n²)` space. Each row reads only the row below, so two rolling rows cut it to `O(n)` — but the next framing does better by dropping `prev` from the state entirely.
+`O(n²)` time, `O(n²)` space. Each row reads only the row below, so two rolling rows cut it to `O(n)`. The next framing does better by dropping `prev` from the state entirely.
 
-### Framing B — "LIS ending at i" (the one to remember)
+### Framing B: "LIS ending at i"
 
-Framing A carried `prev` only to answer "is `nums[i]` big enough to take?" — you needed the last value picked. That parameter *is* the second dimension. Drop it by **changing what a cell means — anchor the subproblem to a fixed endpoint:**
+Framing A carried `prev` only to answer "is `nums[i]` big enough to take?", which needs the last value picked. That parameter *is* the second dimension. Drop it by changing what a cell means: anchor the subproblem to a fixed endpoint.
 
 ```text
 Framing A:  f(i, prev) = best from i onward, given the last pick was `prev`
 Framing B:  dp[i]      = longest increasing subsequence that ENDS exactly at i
 ```
 
-Once the chain must end at `i`, `nums[i]` *is* the last element — there is no free `prev` left to carry, because "prev" is now `i` itself. The element before `i` is some earlier `j` whose answer is already computed, so you *look it up* instead of *remembering* it:
+Once the chain must end at `i`, `nums[i]` *is* the last element, so there is no free `prev` left to carry, because "prev" is now `i` itself. The element before `i` is some earlier `j` whose answer is already computed, so you *look it up* instead of *remembering* it:
 
 ```text
 dp[i] = 1 + max( dp[j] for all j < i with nums[j] < nums[i] )   (or just 1)
 ```
 
-That inner scan over `j` is the old `prev` dimension reborn as a lookup among finished answers — which is why the table drops from 2-D to 1-D. The bill for removing the dimension: `dp[i]` only knows chains ending at `i`, and the LIS can end anywhere, so the answer is a `max` over every endpoint (the `best = max(best, dp[i])` line below), not a single root cell.
+That inner scan over `j` does the work the old `prev` dimension did, as a lookup among finished answers, which is why the table drops from 2-D to 1-D. Removing the dimension costs one thing: `dp[i]` only knows chains ending at `i`, and the LIS can end anywhere, so the answer is a `max` over every endpoint (the `best = max(best, dp[i])` line below), not a single root cell.
 
-> **Reusable reflex.** Whenever a state carries "the last thing I chose," redefine the subproblem to **end exactly at the current index** — the carried parameter collapses into the index, and you trade it for a max over endpoints. The same shape recurs everywhere:
+> **Reusable reflex.** Whenever a state carries "the last thing I chose," redefine the subproblem to end exactly at the current index. The carried parameter collapses into the index, and you trade it for a max over endpoints. The same shape recurs everywhere:
 >
 > ```text
 > Kadane / max subarray       dp[i]    = best subarray ENDING at i       answer = max dp[i]
@@ -134,7 +134,7 @@ That inner scan over `j` is the old `prev` dimension reborn as a lookup among fi
 > LIS                         dp[i]    = LIS ENDING at i                 answer = max dp[i]
 > ```
 >
-> Longest Bitonic below applies it *twice* — `inc[i]` and `dec[i]`, each an LIS ending at `i` from one side.
+> Longest Bitonic below applies it *twice*, as `inc[i]` and `dec[i]`, each an LIS ending at `i` from one side.
 
 ![O(n²) LIS: longest chain ending at i](assets/lis/lis-dp-fill.svg)
 
@@ -159,38 +159,38 @@ func lengthOfLIS(nums []int) int {
 }
 ```
 
-> **The subtle point:** the answer is `max(dp[i])`, **not** `dp[n-1]` — the LIS may end at any index, exactly like the substring-reset DP in the strings note. Returning the last cell is a classic bug here.
+> **The subtle point:** the answer is `max(dp[i])`, not `dp[n-1]`, because the LIS may end at any index, exactly like the substring-reset DP in the strings note. Returning the last cell is a classic bug here.
 
-The recursion→tabulation translation is the usual checklist, with that gotcha baked into the last line — `f(i)` depends only on earlier indices, so one left-to-right pass fills the table, but the answer is the **max over the whole array**:
+The recursion→tabulation translation is the usual checklist, with that gotcha in the last line: `f(i)` depends only on earlier indices, so one left-to-right pass fills the table, but the answer is the max over the whole array:
 
 ![LIS index inversion: fill left to right, but the answer is the max cell, not the last](assets/lis/lis-index-inversion.svg)
 
-`O(n²)` time, `O(n)` space. To **reconstruct** the actual subsequence, store a `parent[i]` pointer (shown in the variants below — the same trick prints any LIS).
+`O(n²)` time, `O(n)` space. To reconstruct the actual subsequence, store a `parent[i]` pointer (shown in the variants below, where the same trick prints any LIS).
 
 ---
 
-## Problem 2: LIS in O(n log n) — patience sorting
+## Problem 2: LIS in O(n log n) with patience sorting
 
-The `O(n²)` scan re-derives everything from scratch. The speed-up is noticing how little you actually need to keep. For each reachable length, remember only the **smallest value a chain of that length can end on**:
+The `O(n²)` scan re-derives everything from scratch. The speed-up is noticing how little you actually need to keep. For each reachable length, remember only the smallest value a chain of that length can end on:
 
 ```text
 tails[k] = smallest tail of an increasing subsequence of length k+1
 ```
 
-Why only the smallest? A smaller tail does everything a bigger one can and more — anything that extends a chain ending in `5` also extends one ending in `2`, never the other way. So one number per length is enough. And `tails` comes out **sorted** (a longer chain's smallest tail must exceed a shorter one's), which is exactly what lets you **binary-search** it — that's the `log n`.
+Why only the smallest? A smaller tail does everything a bigger one can and more, because anything that extends a chain ending in `5` also extends one ending in `2`, never the other way. So one number per length is enough. And `tails` comes out sorted (a longer chain's smallest tail must exceed a shorter one's), which is exactly what lets you binary-search it, and that search is the `log n`.
 
 Each new `x` does one of two things (find the first tail `≥ x`):
 
 - **`x` is bigger than every tail** → **append**. A longer chain just became possible; the length grows by one.
 - **a tail at index `p` is `≥ x`** → **overwrite** `tails[p] = x`.
 
-An overwrite only touches slot `p`, giving length-`(p+1)` chains a lower ending that is easier to extend; every longer tail to its right is left alone. Nothing is ever removed, so the array only holds or grows, and that is why `len(tails)` at any moment is the **longest increasing subsequence seen so far**.
+An overwrite only touches slot `p`, giving length-`(p+1)` chains a lower ending that is easier to extend; every longer tail to its right is left alone. Nothing is ever removed, so the array only holds or grows, and that is why `len(tails)` at any moment is the length of the longest increasing subsequence seen so far.
 
 Trace `nums = [10, 9, 2, 5, 1, 7, 101, 18]` (green = append, orange = overwrite):
 
 ![Patience sorting tails array on [10, 9, 2, 5, 1, 7, 101, 18]](assets/lis/lis-patience.svg)
 
-Watch `x = 1`: with `tails = [2, 5]`, the `1` overwrites the `2` at the **bottom** while the `5` on top is untouched. That's the tell that this is **not a monotonic stack** — a stack only ever changes its top, but here the edited slot is chosen by value and can sit anywhere inside. An interior, by-value edit needs random access, so `tails` is a binary-searched array, never a stack.
+Watch `x = 1`: with `tails = [2, 5]`, the `1` overwrites the `2` at the bottom while the `5` on top is untouched. That's the tell that this is not a monotonic stack: a stack only ever changes its top, but here the edited slot is chosen by value and can sit anywhere inside. An interior, by-value edit needs random access, so `tails` is a binary-searched array, never a stack.
 
 ```go
 func lengthOfLIS(nums []int) int {
@@ -218,23 +218,23 @@ func lengthOfLIS(nums []int) int {
 
 `O(n log n)` time. Two details to get right:
 
-- **`tails` isn't the subsequence — only its length is.** It holds best-tails that may never co-occur: above it ends `[1, 5, 7, 18]`, but the `1` came *after* the `5`, so that's not a real subsequence. Length `4` is correct; the contents are just bookkeeping. For the actual sequence, keep parent pointers.
+- **`tails` isn't the subsequence, only its length is.** It holds best-tails that may never co-occur: above it ends `[1, 5, 7, 18]`, but the `1` came *after* the `5`, so that's not a real subsequence. Length `4` is correct; the contents are just bookkeeping. For the actual sequence, keep parent pointers.
 - **Strict vs non-strict is one bound.** Strictly increasing → first tail **`≥ x`** (`lower_bound`); non-decreasing → first tail **`> x`** (`upper_bound`), so equal values extend instead of overwrite.
 
 **Recall card.** Rebuild it from one line, not memory:
 
-> *Keep the smallest tail per length; smaller wins because it's easier to extend. The array stays sorted, so binary-search each `x` — append if it's a new max, else overwrite the first tail `≥ it`. The answer is the length, not the array.*
+> *Keep the smallest tail per length; smaller wins because it's easier to extend. The array stays sorted, so binary-search each `x`, then append if it's a new max, else overwrite the first tail `≥ it`. The answer is the length, not the array.*
 
-And the image behind the name: deal each card onto the **leftmost pile whose top is `≥ it`**, or start a new pile if none fits. **Pile count = answer.**
+And the image behind the name: deal each card onto the leftmost pile whose top is `≥ it`, or start a new pile if none fits. The pile count is the answer.
 
 ---
 
 ## Problem 3: Number of Longest Increasing Subsequences
 
 > **Problem.** Count how many distinct subsequences have the maximum increasing length. ([LeetCode 673](https://leetcode.com/problems/number-of-longest-increasing-subsequence/).)
-> **Example.** `nums = [1, 3, 5, 4, 7]` → `2` — the LIS length is `4`, reached by both `[1,3,4,7]` and `[1,3,5,7]`.
+> **Example.** `nums = [1, 3, 5, 4, 7]` → `2`, because the LIS length is `4` and both `[1,3,4,7]` and `[1,3,5,7]` reach it.
 
-**The change:** carry a **count** alongside the length. When a longer chain is found, *restart* the count; when an equally-long chain is found, *accumulate* it.
+**The change:** carry a count alongside the length. When a longer chain is found, *restart* the count; when an equally-long chain is found, *accumulate* it.
 
 ```go
 func findNumberOfLIS(nums []int) int {
@@ -275,11 +275,11 @@ The "restart vs accumulate" branch is the key step, and the same shape counts op
 
 ## Problem 4: Sort + LIS variants
 
-Several famous problems are LIS after a **sort**, with the `nums[j] < nums[i]` test swapped for a different **predecessor rule**:
+Several famous problems are LIS after a sort, with the `nums[j] < nums[i]` test swapped for a different predecessor rule:
 
 ![LIS variants are sort plus a predecessor rule](assets/lis/lis-variants.svg)
 
-**Largest Divisible Subset** ([LeetCode 368](https://leetcode.com/problems/largest-divisible-subset/)) — sort, then chain by divisibility. This version also shows the **parent-pointer reconstruction** that prints any LIS-style answer:
+**Largest Divisible Subset** ([LeetCode 368](https://leetcode.com/problems/largest-divisible-subset/)) sorts first, then chains by divisibility. This version also shows the parent-pointer reconstruction that prints any LIS-style answer:
 
 > **Problem.** Return the largest subset in which *every* pair `(a, b)` satisfies `a % b == 0` or `b % a == 0`.
 > **Example.** `nums = [1, 2, 4, 8]` → `[1, 2, 4, 8]`; `nums = [1, 2, 3]` → `[1, 2]` (or `[1, 3]`).
@@ -314,10 +314,10 @@ func largestDivisibleSubset(nums []int) []int {
 }
 ```
 
-**Longest String Chain** ([LeetCode 1048](https://leetcode.com/problems/longest-string-chain/)) — sort by length; `w` extends a predecessor if deleting one character of `w` yields a known word:
+**Longest String Chain** ([LeetCode 1048](https://leetcode.com/problems/longest-string-chain/)) sorts by length, and `w` extends a predecessor if deleting one character of `w` yields a known word:
 
 > **Problem.** `wordA` precedes `wordB` if inserting exactly one letter into `wordA` (no reordering) gives `wordB`. Return the length of the longest chain of such words.
-> **Example.** `words = ["a", "b", "ba", "bca", "bda", "bdca"]` → `4` — the chain `a → ba → bda → bdca`.
+> **Example.** `words = ["a", "b", "ba", "bca", "bda", "bdca"]` → `4`, the length of the chain `a → ba → bda → bdca`.
 
 ```go
 func longestStrChain(words []string) int {
@@ -338,10 +338,10 @@ func longestStrChain(words []string) int {
 }
 ```
 
-**Longest Bitonic Subsequence** — increasing then decreasing. Run LIS **from the left** (`inc[i]`) and LIS **from the right** (`dec[i]`); the best peak is `inc[i] + dec[i] - 1`:
+**Longest Bitonic Subsequence** increases and then decreases. Run LIS **from the left** (`inc[i]`) and LIS **from the right** (`dec[i]`); the best peak is `inc[i] + dec[i] - 1`:
 
 > **Problem.** Return the length of the longest subsequence that first strictly increases, then strictly decreases.
-> **Example.** `nums = [1, 11, 2, 10, 4, 5, 2, 1]` → `6` — the bitonic run `1, 2, 10, 4, 2, 1` (peak `10`).
+> **Example.** `nums = [1, 11, 2, 10, 4, 5, 2, 1]` → `6`, the length of the bitonic run `1, 2, 10, 4, 2, 1` (peak `10`).
 
 ```go
 func longestBitonic(nums []int) int {
@@ -374,7 +374,7 @@ func longestBitonic(nums []int) int {
 
 ---
 
-## Recall card — LIS
+## Recall card: LIS
 
 ```text
 CORE       dp[i] = LIS length ENDING at i = 1 + max(dp[j] : j<i, a[j]<a[i])
@@ -399,5 +399,5 @@ PRINT      keep parent[i]; walk it back from the best index
 
 ## What's next
 
-- **Partition DP / MCM** — pick a split point `k` over an interval: Matrix Chain Multiplication, Burst Balloons, Min Cost to Cut a Stick, Palindrome Partitioning II.
-- **[DP on squares](09-squares.md)** — Maximal Square, Count Square Submatrices.
+- **Partition DP / MCM**: pick a split point `k` over an interval, in Matrix Chain Multiplication, Burst Balloons, Min Cost to Cut a Stick and Palindrome Partitioning II.
+- **[DP on squares](09-squares.md)**: Maximal Square, Count Square Submatrices.

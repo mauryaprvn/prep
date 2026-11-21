@@ -3,11 +3,11 @@
 ## Problem 1: Longest Common Subsequence (LCS)
 
 > **Problem.** Given strings `A` and `B`, return the length of their longest common subsequence: characters appearing left-to-right in both, not necessarily contiguous. ([LeetCode 1143](https://leetcode.com/problems/longest-common-subsequence/); the root of the two-prefix subsequence family.)
-> **Example.** `A = "abcde"`, `B = "ace"` → `3` — the common subsequence `"ace"`.
+> **Example.** `A = "abcde"`, `B = "ace"` → `3`, the length of the common subsequence `"ace"`.
 
 1. **State.** `f(i, j)` = LCS length of the prefixes `A[0..i-1]` and `B[0..j-1]`.
 2. **Choices.** If the last characters match, both are part of the LCS → `1 + f(i-1, j-1)`. Otherwise drop one → `max(f(i-1, j), f(i, j-1))`.
-3. **Combine.** Optimization → **max**.
+3. **Combine.** Optimization → max.
 
 ```text
 f(i, j) = 1 + f(i-1, j-1)              if A[i-1] == B[j-1]
@@ -17,7 +17,7 @@ base: f(i, 0) = f(0, j) = 0            (empty prefix → LCS 0)
 
 ### Step 1: Recursion
 
-Index from the **back** of each string; an exhausted string returns 0.
+Index from the back of each string; an exhausted string returns 0.
 
 ```go
 func lcs(a, b string) int {
@@ -37,7 +37,7 @@ func lcs(a, b string) int {
 
 ### Step 2: Memoization and the index shift
 
-The recursion's indices go **negative** at the base case, which a `dp` array cannot hold. The fix is the **1-based shift**: let `f(i, j)` mean "first `i` characters of `A`, first `j` of `B`", so the base case is `i == 0 || j == 0` and the character at step `i` is `A[i-1]`.
+The recursion's indices go negative at the base case, which a `dp` array cannot hold. The fix is the **1-based shift**: let `f(i, j)` mean "first `i` characters of `A`, first `j` of `B`", so the base case is `i == 0 || j == 0` and the character at step `i` is `A[i-1]`.
 
 One small detail: the memo table below uses `-1` only for non-base states. The base states are returned directly. In tabulation, those same base states become the visible row 0 and column 0.
 
@@ -74,7 +74,7 @@ func lcs(a, b string) int {
 
 ### Step 3: Tabulation (translate the memo)
 
-You don't re-derive the bottom-up version. It is a **direct translation** of the memoised recursion. Same comparison, same base case; only the indices **climb** instead of diving.
+You don't re-derive the bottom-up version. It is a direct translation of the memoised recursion. Same comparison, same base case; only the indices climb instead of diving.
 
 ![Translate the memoised string recursion into the table](assets/strings/strings-index-inversion.svg)
 
@@ -106,7 +106,7 @@ Filled out, the matches sit on diagonals and the value climbs to the bottom-righ
 
 ### Step 4: Space optimization
 
-A row needs only the **previous row**, so keep two rows for `O(m)` space.
+A row needs only the previous row, so keep two rows for `O(m)` space.
 
 ```go
 func lcs(a, b string) int {
@@ -127,16 +127,16 @@ func lcs(a, b string) int {
 }
 ```
 
-> To **reconstruct** the actual subsequence (LeetCode "print the LCS"), keep the full table and walk back from `dp[n][m]`: on a match step diagonally and emit the character, otherwise move toward the larger of up/left. Reconstruction needs the 2-D table, so the space-optimized version cannot print the answer.
+> To reconstruct the actual subsequence (LeetCode "print the LCS"), keep the full table and walk back from `dp[n][m]`: on a match step diagonally and emit the character, otherwise move toward the larger of up/left. Reconstruction needs the 2-D table, so the space-optimized version cannot print the answer.
 
 ---
 
 ## Problem 2: Longest Palindromic Subsequence (and LCS one-liners)
 
 > **Problem.** Return the length of the longest palindromic *subsequence* of `s`. ([LeetCode 516](https://leetcode.com/problems/longest-palindromic-subsequence/).)
-> **Example.** `s = "bbbab"` → `4` — the subsequence `"bbbb"`.
+> **Example.** `s = "bbbab"` → `4`, the length of the subsequence `"bbbb"`.
 
-**Pure reduction.** A palindrome reads the same forwards and backwards, so the longest palindromic subsequence of `s` is exactly the **LCS of `s` and its reverse**. The state and table do not change. You only choose the second string as `reverse(s)`.
+**Pure reduction.** A palindrome reads the same forwards and backwards, so the longest palindromic subsequence of `s` is exactly the LCS of `s` and its reverse. The state and table do not change. You only choose the second string as `reverse(s)`.
 
 ```go
 func longestPalindromeSubseq(s string) int {
@@ -156,10 +156,10 @@ Several insert/delete problems are one-line formulas on top of LCS:
 
 | Problem | Formula | Why |
 | --- | --- | --- |
-| Min **insertions** to make `s` a palindrome | `len(s) - LPS(s)` | keep the longest palindrome, insert mirrors for the rest |
-| Min **deletions** to make `s` a palindrome | `len(s) - LPS(s)` | same: delete everything outside the longest palindrome |
-| Min insertions **+** deletions to turn `A` into `B` | `n + m - 2·LCS(A,B)` | delete what's not common, insert what's missing |
-| **Shortest Common Supersequence** length | `n + m - LCS(A,B)` | shared part counted once |
+| Min insertions to make `s` a palindrome | `len(s) - LPS(s)` | keep the longest palindrome, insert mirrors for the rest |
+| Min deletions to make `s` a palindrome | `len(s) - LPS(s)` | same: delete everything outside the longest palindrome |
+| Min insertions and deletions to turn `A` into `B` | `n + m - 2·LCS(A,B)` | delete what's not common, insert what's missing |
+| Shortest Common Supersequence length | `n + m - LCS(A,B)` | shared part counted once |
 
 Before writing a new recurrence, ask whether the problem is really asking "what can I keep in both strings?" If yes, LCS is probably the hidden core. If the problem adds replacements, pattern operators, contiguity, or split points, the LCS reduction may no longer be the right tool.
 
@@ -168,9 +168,9 @@ Before writing a new recurrence, ask whether the problem is really asking "what 
 ## Problem 3: Edit Distance
 
 > **Problem.** Minimum number of insert / delete / replace operations to convert `A` into `B`. ([LeetCode 72](https://leetcode.com/problems/edit-distance/); the hard one of the family.)
-> **Example.** `A = "horse"`, `B = "ros"` → `3` — replace `h→r`, delete `r`, delete `e`.
+> **Example.** `A = "horse"`, `B = "ros"` → `3`: replace `h→r`, delete `r`, delete `e`.
 
-**The change from LCS:** `f(i, j)` still means "first `i` characters of `A`, first `j` characters of `B`", but the answer is now a **minimum cost**, not a maximum length. If the last characters match, there is nothing to fix at that position, so the diagonal is free. If they differ, repair that last position with one edit operation, then recurse on what remains.
+**The change from LCS:** `f(i, j)` still means "first `i` characters of `A`, first `j` characters of `B`", but the answer is now a minimum cost, not a maximum length. If the last characters match, there is nothing to fix at that position, so the diagonal is free. If they differ, repair that last position with one edit operation, then recurse on what remains.
 
 | Piece | LCS | Edit Distance |
 | --- | --- | --- |
@@ -179,13 +179,13 @@ Before writing a new recurrence, ask whether the problem is really asking "what 
 | Mismatch | skip one side, take `max` | insert/delete/replace, take `1 + min` |
 | Empty prefix | length is 0 | cost is remaining chars to insert/delete |
 
-The confusing part is **which index each operation consumes**. The rule that resolves it: *every operation is named for what it does to `A`* (the string being edited), and that decides which pointer moves.
+The confusing part is which index each operation consumes. The rule that resolves it: *every operation is named for what it does to `A`* (the string being edited), and that decides which pointer moves.
 
 ![Why each edit operation maps to that subproblem](assets/strings/edit-distance-why.svg)
 
-- **Insert** `B[j-1]` onto the end of `A`. The inserted character produces B's last position, but `A` still has all `i` of its own characters left to convert. So `j` shrinks, `i` stays → **`f(i, j-1)`**.
-- **Delete** `A[i-1]`. A's last character is gone; B is untouched. So `i` shrinks, `j` stays → **`f(i-1, j)`**.
-- **Replace** `A[i-1]` with `B[j-1]`. Both last characters now agree, so both are consumed → **`f(i-1, j-1)`**.
+- **Insert** `B[j-1]` onto the end of `A`. The inserted character produces B's last position, but `A` still has all `i` of its own characters left to convert. So `j` shrinks, `i` stays → `f(i, j-1)`.
+- **Delete** `A[i-1]`. A's last character is gone; B is untouched. So `i` shrinks, `j` stays → `f(i-1, j)`.
+- **Replace** `A[i-1]` with `B[j-1]`. Both last characters now agree, so both are consumed → `f(i-1, j-1)`.
 
 ```text
 f(i, j) = f(i-1, j-1)                                  if A[i-1] == B[j-1]   (free match)
@@ -196,13 +196,13 @@ base: f(i, 0) = i   (delete all i chars of A to reach empty B)
       f(0, j) = j   (insert all j chars of B onto empty A)
 ```
 
-A 30-second sanity check with `A = "ab"`, `B = "abc"`: the last chars `b` vs `c` differ. Inserting `c` onto A makes the tail match and leaves `"ab" -> "ab"` with zero further edits. That is `1 + f(2, 2) = 1`, the **insert** branch `f(i, j-1)`. The base cases agree with the directions: emptying A is all *deletes* (counts `i`), building B from nothing is all *inserts* (counts `j`).
+A 30-second sanity check with `A = "ab"`, `B = "abc"`: the last chars `b` vs `c` differ. Inserting `c` onto A makes the tail match and leaves `"ab" -> "ab"` with zero further edits. That is `1 + f(2, 2) = 1`, the insert branch `f(i, j-1)`. The base cases agree with the directions: emptying A is all *deletes* (counts `i`), building B from nothing is all *inserts* (counts `j`).
 
-Seen on the table, the three options are the cell to the **left** (insert), the cell **above** (delete), and the **diagonal** (replace):
+Seen on the table, the three options are the cell to the left (insert), the cell above (delete), and the diagonal (replace):
 
 ![Edit Distance moves in the dp table](assets/strings/edit-distance-ops.svg)
 
-Row 0 and column 0 are what's new: converting a prefix to/from the **empty string** costs one op per character, so they count *up* instead of staying 0.
+Row 0 and column 0 are what's new: converting a prefix to/from the empty string costs one op per character, so they count *up* instead of staying 0.
 
 The memo-to-table translation works the same way. When filling `dp[i][j]`, the needed cells are already available because the loops move top-left to bottom-right:
 
@@ -247,9 +247,9 @@ func editDistance(a, b string) int {
 ## Problem 4: Distinct Subsequences
 
 > **Problem.** Count how many distinct subsequences of `s` equal `t`. ([LeetCode 115](https://leetcode.com/problems/distinct-subsequences/).)
-> **Example.** `s = "rabbbit"`, `t = "rabbit"` → `3` — three ways to pick `"rabbit"` from the three `b`s.
+> **Example.** `s = "rabbbit"`, `t = "rabbit"` → `3`, because `"rabbit"` can be picked from the three `b`s in three ways.
 
-**The change from LCS:** combine by **sum** (count), not optimize. The two strings play different roles: `s` is the source string and `t` is the target pattern. Characters in `s` are optional because a subsequence can skip them. Characters in `t` are not optional because the final subsequence must equal all of `t`.
+**The change from LCS:** combine by sum (count), not optimize. The two strings play different roles: `s` is the source string and `t` is the target pattern. Characters in `s` are optional because a subsequence can skip them. Characters in `t` are not optional because the final subsequence must equal all of `t`.
 
 | Piece | LCS | Distinct Subsequences |
 | --- | --- | --- |
@@ -318,7 +318,7 @@ The two-prefix table covers many problems, but not all string DP. Forcing every 
 
 | Problem shape | State clue | What changes |
 | --- | --- | --- |
-| Longest Common **Substring** | common suffix ending at `(i, j)` | mismatch resets to 0; answer is a global max |
+| Longest Common Substring | common suffix ending at `(i, j)` | mismatch resets to 0; answer is a global max |
 | Wildcard / Regex Matching | prefix of text vs prefix of pattern | pattern operators like `*` own the recurrence |
 | Interleaving String | prefixes of `s1` and `s2` form prefix of `s3` | compare against `s3[i+j-1]`, not another independent pointer |
 | Word Break | one string prefix | choose a split point `k`; often `dp[i]` over prefixes |
@@ -329,10 +329,10 @@ The two-prefix table covers many problems, but not all string DP. Forcing every 
 These patterns share the same steps:
 
 1. Define a string-shaped state.
-2. Ask what the **last move** was before reaching that state.
+2. Ask what the last move was before reaching that state.
 3. Combine smaller states that make that last move valid.
 
-What changes is the **shape** of the state. LCS is one shape: two independent prefixes. LIS is usually not the parent for these problems; LIS is a single-sequence "best ending at index `i`" pattern where previous compatible indices feed the current index. Most string DP instead asks about prefixes, substrings, pattern operators, or interval splits.
+What changes is the shape of the state. LCS is one shape: two independent prefixes. LIS is usually not the parent for these problems; LIS is a single-sequence "best ending at index `i`" pattern where previous compatible indices feed the current index. Most string DP instead asks about prefixes, substrings, pattern operators, or interval splits.
 
 | Pattern | Closest base pattern | Canonical problems | Incremental diff |
 | --- | --- | --- | --- |
@@ -343,7 +343,7 @@ What changes is the **shape** of the state. LCS is one shape: two independent pr
 | **Merge-prefix DP** | Grid path DP with character guards | Interleaving String | `dp[i][j]` means prefixes of two sources form target prefix `i+j`; moves come from top/left if chars match target |
 | **Interval / palindrome DP** | Interval DP / partition DP | Palindrome Partitioning II, Scramble String | State is a substring range or two ranges; transition shrinks inward or tries split point `k` |
 
-So **the method is shared, but the recurrence is not**. Identify the state shape first, then start from the closest base pattern. The full bridge tutorial is [Dynamic Programming: String State Shapes](05-string-state-shape.md).
+So the method is shared, but the recurrence is not. Identify the state shape first, then start from the closest base pattern. The full bridge tutorial is [Dynamic Programming: String State Shapes](05-string-state-shape.md).
 
 ### Longest Common Substring: the important contrast
 

@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="420" viewBox="0 0 1200 420" role="img" aria-labelledby="title desc">
-  <title id="title">Exclusive Time of Functions: frames record when each function runs</title>
-  <desc id="desc">Logs 0:start:0, 1:start:2, 1:end:5, 0:end:6 with n = 2. Function 0 runs during units 0, 1 and 6 and function 1 runs during units 2 to 5. A start credits the running top frame with t minus prev and pushes. An end credits the top frame with t minus prev plus 1 and pops. The answer is [3, 4].</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="764" viewBox="0 0 1200 764" role="img" aria-labelledby="title desc">
+  <title id="title">Exclusive Time: two ways to read the same log</title>
+  <desc id="desc">On the sample log, the first method charges elapsed units to the running function at each event using prev. The second method pops a frame at each end, computes total minus childTime, and adds the total to the frame below. Both return 3 for function 0 and 4 for function 1.</desc>
   <defs>
     <style>
       .heading { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600; }
@@ -42,79 +42,185 @@
       <path d="M0 0 L8 5 L0 10" fill="none" stroke="#a8a29e" stroke-width="2"/>
     </marker>
   </defs>
-  <text class="heading" x="40" y="36">1. Logs on a timeline</text>
-  <text class="small" x="40" y="58">One CPU, time units 0 to 6.</text>
-  <text class="heading" x="420" y="36">2. The stack at each log</text>
-  <text class="small" x="420" y="58">prev = when the top frame last began running.</text>
-  <text class="heading" x="820" y="36">3. Two rules</text>
-  <text class="small" x="820" y="58">Credit the function that was running.</text>
-  <path class="sep" d="M395 18 V402"/>
-  <path class="sep" d="M795 18 V402"/>
-  <text class="tiny" x="63" y="108" text-anchor="middle">0</text>
-  <rect class="bTop" x="40" y="118" width="42" height="34" rx="6"/>
-  <text class="codeW" x="61" y="135" text-anchor="middle" dominant-baseline="central">0</text>
-  <text class="tiny" x="109" y="108" text-anchor="middle">1</text>
-  <rect class="bTop" x="86" y="118" width="42" height="34" rx="6"/>
-  <text class="codeW" x="107" y="135" text-anchor="middle" dominant-baseline="central">0</text>
-  <text class="tiny" x="155" y="108" text-anchor="middle">2</text>
-  <rect class="bDone" x="132" y="118" width="42" height="34" rx="6"/>
-  <text class="codeW" x="153" y="135" text-anchor="middle" dominant-baseline="central">1</text>
-  <text class="tiny" x="201" y="108" text-anchor="middle">3</text>
-  <rect class="bDone" x="178" y="118" width="42" height="34" rx="6"/>
-  <text class="codeW" x="199" y="135" text-anchor="middle" dominant-baseline="central">1</text>
-  <text class="tiny" x="247" y="108" text-anchor="middle">4</text>
-  <rect class="bDone" x="224" y="118" width="42" height="34" rx="6"/>
-  <text class="codeW" x="245" y="135" text-anchor="middle" dominant-baseline="central">1</text>
-  <text class="tiny" x="293" y="108" text-anchor="middle">5</text>
-  <rect class="bDone" x="270" y="118" width="42" height="34" rx="6"/>
-  <text class="codeW" x="291" y="135" text-anchor="middle" dominant-baseline="central">1</text>
-  <text class="tiny" x="339" y="108" text-anchor="middle">6</text>
-  <rect class="bTop" x="316" y="118" width="42" height="34" rx="6"/>
-  <text class="codeW" x="337" y="135" text-anchor="middle" dominant-baseline="central">0</text>
-  <circle class="bTop" cx="48" cy="184" r="6"/>
-  <text class="smallD" x="64" y="188">function 0</text>
-  <circle class="bDone" cx="168" cy="184" r="6"/>
-  <text class="smallD" x="184" y="188">function 1</text>
-  <text class="code" x="40" y="236">0:start:0</text>
-  <text class="code" x="40" y="260">1:start:2</text>
-  <text class="code" x="40" y="284">1:end:5</text>
-  <text class="code" x="40" y="308">0:end:6</text>
-  <path class="sep" d="M40 336 H380"/>
-  <text class="small" x="40" y="360">function 0 ran units 0, 1, 6: total 3</text>
-  <text class="small" x="40" y="378">function 1 ran units 2 to 5: total 4</text>
-  <text class="small" x="420" y="94">log</text>
-  <text class="small" x="540" y="94">stack (top on the right)</text>
-  <text class="code" x="420" y="136">0:start:0</text>
-  <rect class="bTop" x="600" y="118" width="32" height="28" rx="6"/>
-  <text class="codeW" x="616" y="132" text-anchor="middle" dominant-baseline="central">0</text>
-  <text class="code" x="700" y="136">prev = 0</text>
-  <text class="small" x="420" y="162">nothing running yet</text>
-  <text class="code" x="420" y="210">1:start:2</text>
-  <rect class="bWait" x="600" y="192" width="32" height="28" rx="6"/>
-  <text class="code" x="616" y="206" text-anchor="middle" dominant-baseline="central">0</text>
-  <rect class="bTop" x="638" y="192" width="32" height="28" rx="6"/>
-  <text class="codeW" x="654" y="206" text-anchor="middle" dominant-baseline="central">1</text>
-  <text class="code" x="700" y="210">prev = 2</text>
-  <text class="small" x="420" y="236">f0 += 2 − 0 = 2</text>
-  <text class="code" x="420" y="284">1:end:5</text>
-  <rect class="bTop" x="600" y="266" width="32" height="28" rx="6"/>
-  <text class="codeW" x="616" y="280" text-anchor="middle" dominant-baseline="central">0</text>
-  <text class="code" x="700" y="284">prev = 6</text>
-  <text class="small" x="420" y="310">f1 += 5 − 2 + 1 = 4</text>
-  <text class="code" x="420" y="358">0:end:6</text>
-  <text class="small" x="600" y="358">empty</text>
-  <text class="code" x="700" y="358">prev = 7</text>
-  <text class="small" x="420" y="384">f0 += 6 − 6 + 1 = 1</text>
-  <text class="labelB" x="820" y="106">start at t</text>
-  <text class="small" x="820" y="130">credit the top frame  t − prev</text>
-  <text class="small" x="820" y="150">push the new frame</text>
-  <text class="small" x="820" y="170">prev = t</text>
-  <text class="labelB" x="820" y="220">end at t</text>
-  <text class="small" x="820" y="244">credit the top frame  t − prev + 1</text>
-  <text class="small" x="820" y="264">pop it</text>
-  <text class="small" x="820" y="284">prev = t + 1</text>
-  <path class="sep" d="M820 322 H1170"/>
-  <text class="small" x="820" y="346">end:t includes unit t, hence the + 1.</text>
-  <text class="small" x="820" y="364">prev moves whenever a different frame</text>
-  <text class="small" x="820" y="382">starts or resumes running.</text>
+  <text class="heading" x="40" y="36">Exclusive Time: two ways to read the same log</text>
+  <text class="small" x="40" y="58">Function f0 runs units 0, 1, and 6. Function f1 runs units 2 to 5. Colours follow the function.</text>
+  <text class="small" x="40" y="106">time unit</text>
+  <text class="dim" x="204" y="86" text-anchor="middle">0</text>
+  <rect x="175" y="92" width="58" height="30" rx="4" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text x="204.0" y="107.0" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" fill="#ffffff">f0</text>
+  <text class="dim" x="266" y="86" text-anchor="middle">1</text>
+  <rect x="237" y="92" width="58" height="30" rx="4" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text x="266.0" y="107.0" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" fill="#ffffff">f0</text>
+  <text class="dim" x="328" y="86" text-anchor="middle">2</text>
+  <rect x="299" y="92" width="58" height="30" rx="4" fill="#5b7c99" stroke="#3f5d78" stroke-width="2"/>
+  <text x="328.0" y="107.0" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" fill="#ffffff">f1</text>
+  <text class="dim" x="390" y="86" text-anchor="middle">3</text>
+  <rect x="361" y="92" width="58" height="30" rx="4" fill="#5b7c99" stroke="#3f5d78" stroke-width="2"/>
+  <text x="390.0" y="107.0" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" fill="#ffffff">f1</text>
+  <text class="dim" x="452" y="86" text-anchor="middle">4</text>
+  <rect x="423" y="92" width="58" height="30" rx="4" fill="#5b7c99" stroke="#3f5d78" stroke-width="2"/>
+  <text x="452.0" y="107.0" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" fill="#ffffff">f1</text>
+  <text class="dim" x="514" y="86" text-anchor="middle">5</text>
+  <rect x="485" y="92" width="58" height="30" rx="4" fill="#5b7c99" stroke="#3f5d78" stroke-width="2"/>
+  <text x="514.0" y="107.0" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" fill="#ffffff">f1</text>
+  <text class="dim" x="576" y="86" text-anchor="middle">6</text>
+  <rect x="547" y="92" width="58" height="30" rx="4" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text x="576.0" y="107.0" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" fill="#ffffff">f0</text>
+  <text class="labelB" x="640" y="100">Output</text>
+  <text x="640" y="122" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" fill="#44403c" font-weight="700" xml:space="preserve">f0 = 3, f1 = 4</text>
+  <path class="sep" d="M40 142 H1170"/>
+  <text x="175" y="168" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="14" fill="#44403c" font-weight="700" xml:space="preserve">0:start:0</text>
+  <text x="430" y="168" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="14" fill="#44403c" font-weight="700" xml:space="preserve">1:start:2</text>
+  <text x="685" y="168" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="14" fill="#44403c" font-weight="700" xml:space="preserve">1:end:5</text>
+  <text x="940" y="168" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="14" fill="#44403c" font-weight="700" xml:space="preserve">0:end:6</text>
+  <text class="heading" x="40" y="204">Tab 1: charge the running function</text>
+  <text class="small" x="40" y="224">The top of the stack is running. Each event charges the units from prev up to that event to one function.</text>
+  <text class="small" x="40" y="296">stack</text>
+  <text class="small" x="40" y="366">units</text>
+  <text class="small" x="40" y="426">charge</text>
+  <text class="small" x="40" y="450">exclusive</text>
+  <rect x="175" y="284" width="92" height="30" rx="4" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text x="221.0" y="299.0" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" fill="#ffffff">f0</text>
+  <path class="floor" d="M171 319 H275"/>
+  <rect x="175" y="352" width="28" height="24" rx="4" fill="none" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text x="189.0" y="364.0" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" fill="#a8a29e">0</text>
+  <rect x="207" y="352" width="28" height="24" rx="4" fill="none" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text x="221.0" y="364.0" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" fill="#a8a29e">1</text>
+  <rect x="239" y="352" width="28" height="24" rx="4" fill="none" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text x="253.0" y="364.0" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" fill="#a8a29e">2</text>
+  <rect x="271" y="352" width="28" height="24" rx="4" fill="none" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text x="285.0" y="364.0" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" fill="#a8a29e">3</text>
+  <rect x="303" y="352" width="28" height="24" rx="4" fill="none" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text x="317.0" y="364.0" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" fill="#a8a29e">4</text>
+  <rect x="335" y="352" width="28" height="24" rx="4" fill="none" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text x="349.0" y="364.0" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" fill="#a8a29e">5</text>
+  <rect x="367" y="352" width="28" height="24" rx="4" fill="none" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text x="381.0" y="364.0" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" fill="#a8a29e">6</text>
+  <path d="M189 380 l-6 9 h12 z" fill="#44403c"/>
+  <text x="175" y="406" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" fill="#44403c" xml:space="preserve">prev = 0</text>
+  <text class="small" x="175" y="430">nothing is running yet</text>
+  <text x="175" y="454" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" fill="#44403c" xml:space="preserve">[0,0]</text>
+  <rect x="430" y="284" width="92" height="30" rx="4" fill="#f6e4db" stroke="#c96f4a" stroke-width="1.5"/>
+  <text x="476.0" y="299.0" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" fill="#44403c">f0</text>
+  <rect x="430" y="250" width="92" height="30" rx="4" fill="#5b7c99" stroke="#3f5d78" stroke-width="2"/>
+  <text x="476.0" y="265.0" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" fill="#ffffff">f1</text>
+  <path class="floor" d="M426 319 H530"/>
+  <rect x="430" y="352" width="28" height="24" rx="4" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text x="444.0" y="364.0" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" fill="#ffffff">0</text>
+  <rect x="462" y="352" width="28" height="24" rx="4" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text x="476.0" y="364.0" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" fill="#ffffff">1</text>
+  <rect x="494" y="352" width="28" height="24" rx="4" fill="none" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text x="508.0" y="364.0" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" fill="#a8a29e">2</text>
+  <rect x="526" y="352" width="28" height="24" rx="4" fill="none" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text x="540.0" y="364.0" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" fill="#a8a29e">3</text>
+  <rect x="558" y="352" width="28" height="24" rx="4" fill="none" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text x="572.0" y="364.0" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" fill="#a8a29e">4</text>
+  <rect x="590" y="352" width="28" height="24" rx="4" fill="none" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text x="604.0" y="364.0" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" fill="#a8a29e">5</text>
+  <rect x="622" y="352" width="28" height="24" rx="4" fill="none" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text x="636.0" y="364.0" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" fill="#a8a29e">6</text>
+  <path d="M508 380 l-6 9 h12 z" fill="#44403c"/>
+  <text x="430" y="406" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" fill="#44403c" xml:space="preserve">prev = 2</text>
+  <text x="430" y="430" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" fill="#9a4d30" font-weight="700" xml:space="preserve">f0 += 2 - 0 = 2</text>
+  <text x="430" y="454" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" fill="#44403c" xml:space="preserve">[2,0]</text>
+  <rect x="685" y="284" width="92" height="30" rx="4" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text x="731.0" y="299.0" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" fill="#ffffff">f0</text>
+  <path class="floor" d="M681 319 H785"/>
+  <rect x="685" y="352" width="28" height="24" rx="4" fill="#f6e4db" stroke="#c96f4a" stroke-width="1.5"/>
+  <text x="699.0" y="364.0" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" fill="#44403c">0</text>
+  <rect x="717" y="352" width="28" height="24" rx="4" fill="#f6e4db" stroke="#c96f4a" stroke-width="1.5"/>
+  <text x="731.0" y="364.0" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" fill="#44403c">1</text>
+  <rect x="749" y="352" width="28" height="24" rx="4" fill="#5b7c99" stroke="#3f5d78" stroke-width="2"/>
+  <text x="763.0" y="364.0" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" fill="#ffffff">2</text>
+  <rect x="781" y="352" width="28" height="24" rx="4" fill="#5b7c99" stroke="#3f5d78" stroke-width="2"/>
+  <text x="795.0" y="364.0" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" fill="#ffffff">3</text>
+  <rect x="813" y="352" width="28" height="24" rx="4" fill="#5b7c99" stroke="#3f5d78" stroke-width="2"/>
+  <text x="827.0" y="364.0" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" fill="#ffffff">4</text>
+  <rect x="845" y="352" width="28" height="24" rx="4" fill="#5b7c99" stroke="#3f5d78" stroke-width="2"/>
+  <text x="859.0" y="364.0" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" fill="#ffffff">5</text>
+  <rect x="877" y="352" width="28" height="24" rx="4" fill="none" stroke="#d6d3d1" stroke-width="1.5"/>
+  <text x="891.0" y="364.0" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" fill="#a8a29e">6</text>
+  <path d="M891 380 l-6 9 h12 z" fill="#44403c"/>
+  <text x="685" y="406" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" fill="#44403c" xml:space="preserve">prev = 6</text>
+  <text x="685" y="430" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" fill="#3f5d78" font-weight="700" xml:space="preserve">f1 += 5 - 2 + 1 = 4</text>
+  <text x="685" y="454" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" fill="#44403c" xml:space="preserve">[2,4]</text>
+  <path class="floor" d="M936 319 H1040"/>
+  <rect x="940" y="352" width="28" height="24" rx="4" fill="#f6e4db" stroke="#c96f4a" stroke-width="1.5"/>
+  <text x="954.0" y="364.0" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" fill="#44403c">0</text>
+  <rect x="972" y="352" width="28" height="24" rx="4" fill="#f6e4db" stroke="#c96f4a" stroke-width="1.5"/>
+  <text x="986.0" y="364.0" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" fill="#44403c">1</text>
+  <rect x="1004" y="352" width="28" height="24" rx="4" fill="#dfe8f0" stroke="#5b7c99" stroke-width="1.5"/>
+  <text x="1018.0" y="364.0" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" fill="#44403c">2</text>
+  <rect x="1036" y="352" width="28" height="24" rx="4" fill="#dfe8f0" stroke="#5b7c99" stroke-width="1.5"/>
+  <text x="1050.0" y="364.0" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" fill="#44403c">3</text>
+  <rect x="1068" y="352" width="28" height="24" rx="4" fill="#dfe8f0" stroke="#5b7c99" stroke-width="1.5"/>
+  <text x="1082.0" y="364.0" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" fill="#44403c">4</text>
+  <rect x="1100" y="352" width="28" height="24" rx="4" fill="#dfe8f0" stroke="#5b7c99" stroke-width="1.5"/>
+  <text x="1114.0" y="364.0" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" fill="#44403c">5</text>
+  <rect x="1132" y="352" width="28" height="24" rx="4" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text x="1146.0" y="364.0" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" fill="#ffffff">6</text>
+  <path d="M1178 380 l-6 9 h12 z" fill="#44403c"/>
+  <text x="940" y="406" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" fill="#44403c" xml:space="preserve">prev = 7</text>
+  <text x="940" y="430" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" fill="#9a4d30" font-weight="700" xml:space="preserve">f0 += 6 - 6 + 1 = 1</text>
+  <text x="940" y="454" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" fill="#44403c" xml:space="preserve">[3,4]</text>
+  <path class="sep" d="M40 474 H1170"/>
+  <text class="heading" x="40" y="508">Tab 2: fold each finished call into its caller</text>
+  <text class="small" x="40" y="528">A frame is one open call. When a call ends, its total time is added to childTime in the frame below.</text>
+  <text class="small" x="40" y="608">frames</text>
+  <text class="small" x="40" y="670">on end</text>
+  <text class="small" x="40" y="738">exclusive</text>
+  <rect x="175" y="596" width="46" height="36" rx="4" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text x="198.0" y="614.0" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" fill="#ffffff">f0</text>
+  <rect x="225" y="596" width="72" height="36" rx="4" fill="#f5f5f4" stroke="#78716c" stroke-width="1.5"/>
+  <text x="261.0" y="614.0" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" fill="#44403c">start 0</text>
+  <rect x="301" y="596" width="104" height="36" rx="4" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text x="353.0" y="614.0" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" fill="#ffffff">child 0</text>
+  <path class="floor" d="M171 638 H409"/>
+  <text class="small" x="175" y="664">push with childTime 0</text>
+  <text x="175" y="742" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" fill="#44403c" xml:space="preserve">[0,0]</text>
+  <rect x="430" y="596" width="46" height="36" rx="4" fill="#f6e4db" stroke="#c96f4a" stroke-width="1.5"/>
+  <text x="453.0" y="614.0" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" fill="#44403c">f0</text>
+  <rect x="480" y="596" width="72" height="36" rx="4" fill="#f5f5f4" stroke="#78716c" stroke-width="1.5"/>
+  <text x="516.0" y="614.0" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" fill="#44403c">start 0</text>
+  <rect x="556" y="596" width="104" height="36" rx="4" fill="#e4ece5" stroke="#6f8c75" stroke-width="1.5"/>
+  <text x="608.0" y="614.0" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" fill="#44403c">child 0</text>
+  <rect x="430" y="554" width="46" height="36" rx="4" fill="#5b7c99" stroke="#3f5d78" stroke-width="2"/>
+  <text x="453.0" y="572.0" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" fill="#ffffff">f1</text>
+  <rect x="480" y="554" width="72" height="36" rx="4" fill="#f5f5f4" stroke="#78716c" stroke-width="1.5"/>
+  <text x="516.0" y="572.0" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" fill="#44403c">start 2</text>
+  <rect x="556" y="554" width="104" height="36" rx="4" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text x="608.0" y="572.0" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" fill="#ffffff">child 0</text>
+  <path class="floor" d="M426 638 H664"/>
+  <text class="small" x="430" y="664">push with childTime 0</text>
+  <text x="430" y="742" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" fill="#44403c" xml:space="preserve">[0,0]</text>
+  <rect x="685" y="596" width="46" height="36" rx="4" fill="#f6e4db" stroke="#c96f4a" stroke-width="1.5"/>
+  <text x="708.0" y="614.0" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" fill="#44403c">f0</text>
+  <rect x="735" y="596" width="72" height="36" rx="4" fill="#f5f5f4" stroke="#78716c" stroke-width="1.5"/>
+  <text x="771.0" y="614.0" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" fill="#44403c">start 0</text>
+  <rect x="811" y="596" width="104" height="36" rx="4" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text x="863.0" y="614.0" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" fill="#ffffff">child 4</text>
+  <rect x="685" y="554" width="46" height="36" rx="4" fill="none" stroke="#5b7c99" stroke-width="2" stroke-dasharray="5 4"/>
+  <text x="708.0" y="572.0" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" fill="#3f5d78">f1</text>
+  <rect x="735" y="554" width="72" height="36" rx="4" fill="none" stroke="#78716c" stroke-width="2" stroke-dasharray="5 4"/>
+  <text x="771.0" y="572.0" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" fill="#57534e">start 2</text>
+  <rect x="811" y="554" width="104" height="36" rx="4" fill="none" stroke="#6f8c75" stroke-width="2" stroke-dasharray="5 4"/>
+  <text x="863.0" y="572.0" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" fill="#506b56">child 0</text>
+  <path d="M917 572 H928 V614 H919" fill="none" stroke="#6f8c75" stroke-width="2.5" marker-end="url(#tipG)"/>
+  <text x="915" y="546" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" fill="#506b56" font-weight="700" text-anchor="end" xml:space="preserve">total 4 folds down</text>
+  <path class="floor" d="M681 638 H919"/>
+  <text x="685" y="664" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" fill="#44403c" xml:space="preserve">total = 5 - 2 + 1 = 4</text>
+  <text x="685" y="686" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" fill="#3f5d78" font-weight="700" xml:space="preserve">f1 += 4 - 0 = 4</text>
+  <text x="685" y="708" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" fill="#506b56" font-weight="700" xml:space="preserve">child below += 4</text>
+  <text x="685" y="742" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" fill="#44403c" xml:space="preserve">[0,4]</text>
+  <rect x="940" y="596" width="46" height="36" rx="4" fill="none" stroke="#c96f4a" stroke-width="2" stroke-dasharray="5 4"/>
+  <text x="963.0" y="614.0" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" fill="#9a4d30">f0</text>
+  <rect x="990" y="596" width="72" height="36" rx="4" fill="none" stroke="#78716c" stroke-width="2" stroke-dasharray="5 4"/>
+  <text x="1026.0" y="614.0" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" fill="#57534e">start 0</text>
+  <rect x="1066" y="596" width="104" height="36" rx="4" fill="none" stroke="#6f8c75" stroke-width="2" stroke-dasharray="5 4"/>
+  <text x="1118.0" y="614.0" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" fill="#506b56">child 4</text>
+  <path class="floor" d="M936 638 H1174"/>
+  <text x="940" y="664" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" fill="#44403c" xml:space="preserve">total = 6 - 0 + 1 = 7</text>
+  <text x="940" y="686" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" fill="#9a4d30" font-weight="700" xml:space="preserve">f0 += 7 - 4 = 3</text>
+  <text class="small" x="940" y="708">no frame below</text>
+  <text x="940" y="742" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" fill="#44403c" xml:space="preserve">[3,4]</text>
 </svg>

@@ -1,10 +1,10 @@
 # DP on Squares
 
-## The invariant — why three neighbours, why `min`
+## The invariant: why three neighbours, why `min`
 
 A cell that is `0` can be the corner of no square, so `dp[i][j] = 0`. The interesting case is a `1`: how large a square can end here?
 
-A square of side `s+1` anchored at `(i, j)` is exactly three overlapping squares of side `s` — one ending at the cell **above**, one ending at the cell to the **left**, one ending at the **diagonal** cell — plus this corner cell itself. All three must be large enough simultaneously, so the **smallest of them is the bottleneck**:
+A square of side `s+1` anchored at `(i, j)` is exactly three overlapping squares of side `s`, one ending at the cell above, one ending at the cell to the left and one ending at the diagonal cell, plus this corner cell itself. All three must be large enough simultaneously, so the smallest of them is the bottleneck:
 
 ![Why the side is 1 + min of three neighbours](assets/squares/min-of-three.svg)
 
@@ -18,18 +18,18 @@ base: first row and first column = the cell value itself (no room to grow)
 
 Why `min` and not `max`? Because the new square has to fit inside *all three* directions at once. If the left neighbour can only support a `1×1` square, then growing past `2×2` would poke through the left edge no matter how tall the up/diagonal squares are. The most constrained direction wins. Every square recurrence uses this `min`, and that is what separates it from the additive [grid DPs](02-grids.md).
 
-> Contrast with grids: there a cell **combines** two neighbours (sum, or min-plus-cost). Here it is gated by **three** neighbours through a `min`, because we are bounding a 2-D extent, not accumulating a 1-D path.
+> Contrast with grids: there a cell combines two neighbours (sum, or min-plus-cost). Here it is gated by three neighbours through a `min`, because we are bounding a 2-D extent, not accumulating a 1-D path.
 
 ---
 
 ## Problem 1: Maximal Square
 
-> **Problem.** Given an `m × n` binary matrix, find the largest square containing only `1`s and return its **area**. ([LeetCode 221](https://leetcode.com/problems/maximal-square/).)
-> **Example.** `matrix = [["1","0","1","0","0"],["1","0","1","1","1"],["1","1","1","1","1"],["1","0","0","1","0"]]` → `4` — a `2×2` square of `1`s.
+> **Problem.** Given an `m × n` binary matrix, find the largest square containing only `1`s and return its area. ([LeetCode 221](https://leetcode.com/problems/maximal-square/).)
+> **Example.** `matrix = [["1","0","1","0","0"],["1","0","1","1","1"],["1","1","1","1","1"],["1","0","0","1","0"]]` → `4`, the area of a `2×2` square of `1`s.
 
-The state and recurrence are the invariant above. The answer is not a single `dp` cell — the best square can end anywhere — so we track the **maximum side seen** and square it at the end.
+The state and recurrence are the invariant above. The answer is not a single `dp` cell, because the best square can end anywhere, so we track the maximum side seen and square it at the end.
 
-### Step 1 — Recursion
+### Step 1: Recursion
 
 `f(i, j)` = side of the largest all-ones square ending at `(i, j)`. The corner cell drives everything; cells off the grid contribute `0`.
 
@@ -58,7 +58,7 @@ func maximalSquareRec(matrix [][]byte) int {
 
 Exponential: each `f(i, j)` fans out into three calls that overlap heavily (the diagonal neighbour of one cell is the up-neighbour of another).
 
-### Step 2 — Memoization
+### Step 2: Memoization
 
 Cache on the pair `(i, j)`. `O(m·n)` states, `O(1)` work each → `O(m·n)`.
 
@@ -96,9 +96,9 @@ func maximalSquareMemo(matrix [][]byte) int {
 }
 ```
 
-### Step 3 — Tabulation (translate the memo)
+### Step 3: Tabulation (translate the memo)
 
-`dp[i][j]` reads `dp[i-1][j]`, `dp[i][j-1]`, `dp[i-1][j-1]` — all **above or to the left**, so a plain row-major scan has every dependency ready. The index inversion is the usual one: recursion expands corners *down* to the edges, tabulation fills *up* from the top row and left column. The first row and column are their own base case (a square there can only be `1×1`).
+`dp[i][j]` reads `dp[i-1][j]`, `dp[i][j-1]` and `dp[i-1][j-1]`, all above or to the left, so a plain row-major scan has every dependency ready. The index inversion is the usual one: recursion expands corners *down* to the edges, tabulation fills *up* from the top row and left column. The first row and column are their own base case (a square there can only be `1×1`).
 
 ![Square-DP index inversion: both i and j flip, base is the top row and left column](assets/squares/squares-index-inversion.svg)
 
@@ -131,9 +131,9 @@ func maximalSquare(matrix [][]byte) int {
 
 `O(m·n)` time, `O(m·n)` space.
 
-### Step 4 — Space optimization
+### Step 4: Space optimization
 
-Every cell reads only the **previous row** and **the current row to the left**. The catch versus an ordinary grid: we also need `dp[i-1][j-1]`, the *old* value of the cell we are about to overwrite. Keep it in a single `prev` scalar before clobbering, and one row suffices.
+Every cell reads only the previous row and the current row to the left. The catch versus an ordinary grid: we also need `dp[i-1][j-1]`, the *old* value of the cell we are about to overwrite. Keep it in a single `prev` scalar before clobbering, and one row suffices.
 
 ```go
 func maximalSquare1Row(matrix [][]byte) int {
@@ -167,16 +167,16 @@ func maximalSquare1Row(matrix [][]byte) int {
 
 ## Problem 2: Count Square Submatrices with All Ones
 
-> **Problem.** Given an `m × n` binary matrix, count **how many** square submatrices have all `1`s — of every size. ([LeetCode 1277](https://leetcode.com/problems/count-square-submatrices-with-all-ones/).)
-> **Example.** `matrix = [[0,1,1,1],[1,1,1,1],[0,1,1,1]]` → `15` — ten `1×1`, four `2×2`, one `3×3`.
+> **Problem.** Given an `m × n` binary matrix, count how many square submatrices of every size have all `1`s. ([LeetCode 1277](https://leetcode.com/problems/count-square-submatrices-with-all-ones/).)
+> **Example.** `matrix = [[0,1,1,1],[1,1,1,1],[0,1,1,1]]` → `15`: ten `1×1`, four `2×2` and one `3×3`.
 
-This is the **contribution-counting** twin of Maximal Square: same `dp` table, different readout. One observation makes it work:
+This is the contribution-counting twin of Maximal Square: same `dp` table, different readout. One observation makes it work:
 
-> If `dp[i][j] = k`, then there is exactly one all-ones square of each side `1, 2, …, k` ending at `(i, j)` — so this corner contributes **`k`** squares.
+> If `dp[i][j] = k`, then there is exactly one all-ones square of each side `1, 2, …, k` ending at `(i, j)`, so this corner contributes **`k`** squares.
 
 Why? A square of side `k` ending here contains, nested in its bottom-right corner, a square of every smaller side also ending here. They are distinct (different sizes), and no square larger than `k` ends here by definition. So the count of squares with corner `(i, j)` *is* `dp[i][j]`. Total answer = **sum of the whole table**, not the max.
 
-![One table, two readouts — sum versus max](assets/squares/count-vs-max.svg)
+![One table, two readouts: sum versus max](assets/squares/count-vs-max.svg)
 
 ```go
 func countSquares(matrix [][]int) int {
@@ -219,7 +219,7 @@ This max-vs-sum pairing is the same axis you saw in counting grids (number of pa
 
 ---
 
-## Recall card — DP on squares
+## Recall card: DP on squares
 
 ```text
 INVARIANT  dp[i][j] = side of the largest all-ones square whose
@@ -246,21 +246,21 @@ LESSON     anchor 2-D shapes at a corner -> a local 3-neighbour recurrence;
 
 ## The core series, complete
 
-That closes the **core** dynamic-programming series. The arc, in one line each:
+That closes the core dynamic-programming series. The arc, in one line each:
 
-- **[Hub](00-start.md)** — the `recursion → memo → tabulation → space` pipeline and the index-inversion translation.
-- **[1-D](01-1d.md) · [Grids](02-grids.md)** — grow the state from one index to two.
-- **[Subsequences](03-subsequences.md) · [Strings](04-strings.md) · [String state shapes](05-string-state-shape.md)** — pick/skip and two-pointer states.
-- **[Stocks](06-stocks.md) · [LIS](07-lis.md)** — state machines and order constraints.
-- **[Partition / MCM](08-partition.md)** — split a range at `k`.
-- **DP on squares** (this note) — anchor a 2-D shape at its corner.
+- **[Hub](00-start.md)**: the `recursion → memo → tabulation → space` pipeline and the index-inversion translation.
+- **[1-D](01-1d.md) · [Grids](02-grids.md)**: grow the state from one index to two.
+- **[Subsequences](03-subsequences.md) · [Strings](04-strings.md) · [String state shapes](05-string-state-shape.md)**: pick/skip and two-pointer states.
+- **[Stocks](06-stocks.md) · [LIS](07-lis.md)**: state machines and order constraints.
+- **[Partition / MCM](08-partition.md)**: split a range at `k`.
+- **DP on squares** (this note): anchor a 2-D shape at its corner.
 
 Every note used the same four steps; only *the state* changed shape. Once you can answer "what is the state, and what are the choices?" quickly, the rest follows.
 
-## Going further — advanced state shapes
+## Going further: advanced state shapes
 
 Three more notes push the *shape of the state* past a plain index, while keeping the identical pipeline:
 
-- **[Bitmask DP](10-bitmask.md)** — the state is a **subset**, encoded as the bits of an integer (Assignment, Travelling Salesman).
-- **[Tree DP](11-tree.md)** — the state lives on the **nodes of a tree**; a post-order DFS *is* the tabulation (House Robber III, rerooting).
-- **[Digit DP](12-digit.md)** — the state is a **half-built number**, filled digit by digit (counting numbers in a range with a digit property).
+- **[Bitmask DP](10-bitmask.md)**: the state is a subset, encoded as the bits of an integer (Assignment, Travelling Salesman).
+- **[Tree DP](11-tree.md)**: the state lives on the nodes of a tree, and a post-order DFS *is* the tabulation (House Robber III, rerooting).
+- **[Digit DP](12-digit.md)**: the state is a half-built number, filled digit by digit (counting numbers in a range with a digit property).

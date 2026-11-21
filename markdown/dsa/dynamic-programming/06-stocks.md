@@ -4,14 +4,14 @@
 
 > **Buy/Sell I (single transaction, [LeetCode 121](https://leetcode.com/problems/best-time-to-buy-and-sell-stock/))** is the degenerate case and is *not* really DP: scan once, track the minimum price so far, and keep the best `price - minSoFar`. It's `O(n)`/`O(1)` greedy. The DP machine starts when *multiple* transactions are allowed.
 
-## Problem 1: Buy and Sell II — infinite transactions
+## Problem 1: Buy and Sell II (infinite transactions)
 
 > **Problem.** You may buy and sell as many times as you like (but hold at most one share at a time). Maximize profit. ([LeetCode 122](https://leetcode.com/problems/best-time-to-buy-and-sell-stock-ii/).)
-> **Example.** `prices = [7, 1, 5, 3, 6, 4]` → `7` — buy `1` sell `5` (`+4`), buy `3` sell `6` (`+3`).
+> **Example.** `prices = [7, 1, 5, 3, 6, 4]` → `7`: buy `1` sell `5` (`+4`), buy `3` sell `6` (`+3`).
 
 1. **State.** `f(i, holding)` = max profit achievable from day `i` onward, given whether you currently hold a share.
-2. **Choices.** From **IN** you may *sell* (`+price`, go OUT) or *hold*. From **OUT** you may *buy* (`-price`, go IN) or *rest*.
-3. **Combine.** Optimization → **max**.
+2. **Choices.** From IN you may *sell* (`+price`, go OUT) or *hold*. From OUT you may *buy* (`-price`, go IN) or *rest*.
+3. **Combine.** Optimization → max.
 
 ```text
 f(i, OUT) = max( -prices[i] + f(i+1, IN),   f(i+1, OUT) )   // buy or rest
@@ -19,9 +19,9 @@ f(i, IN)  = max(  prices[i] + f(i+1, OUT),  f(i+1, IN)  )   // sell or hold
 base: f(n, ·) = 0
 ```
 
-Notice the recurrence reads **`f(i+1, ·)`** — it looks *forward* in time. That decides the table fill order, as Step 3 shows.
+Notice the recurrence reads **`f(i+1, ·)`**, so it looks *forward* in time. That decides the table fill order, as Step 3 shows.
 
-### Step 1 — Recursion
+### Step 1: Recursion
 
 ```go
 func maxProfit(prices []int) int {
@@ -40,9 +40,9 @@ func maxProfit(prices []int) int {
 }
 ```
 
-### Step 2 — Memoization
+### Step 2: Memoization
 
-Cache on `(i, holding)` — an `n × 2` table.
+Cache on `(i, holding)`, which makes the table `n × 2`.
 
 ```go
 func maxProfit(prices []int) int {
@@ -69,9 +69,9 @@ func maxProfit(prices []int) int {
 }
 ```
 
-### Step 3 — Tabulation (translate the memo — but fill *backward*)
+### Step 3: Tabulation (translate the memo, but fill *backward*)
 
-The translation works a little differently here. In the prefix DPs, `f(i)` depended on *smaller* indices, so the table filled `0 → n`. Here `f(i)` depends on **`f(i+1)`** — a *larger* index — so the base case is the **last** day and the table must fill **`n → 0`**.
+The translation works a little differently here. In the prefix DPs, `f(i)` depended on *smaller* indices, so the table filled `0 → n`. Here `f(i)` depends on `f(i+1)`, a *larger* index, so the base case is the last day and the table must fill `n → 0`.
 
 ![The recurrence looks forward, so the table fills n → 0](assets/stocks/stock-translation.svg)
 
@@ -89,7 +89,7 @@ func maxProfit(prices []int) int {
 }
 ```
 
-### Step 4 — Space optimization
+### Step 4: Space optimization
 
 Each row reads only row `i+1`, so two `(OUT, IN)` pairs replace the table.
 
@@ -111,10 +111,10 @@ func maxProfit(prices []int) int {
 
 ## Problem 2: At most k transactions (Buy and Sell III & IV)
 
-> **Problem.** Complete **at most `k`** transactions. ([LeetCode 123](https://leetcode.com/problems/best-time-to-buy-and-sell-stock-iii/) is `k = 2`; [LeetCode 188](https://leetcode.com/problems/best-time-to-buy-and-sell-stock-iv/) is general `k`.)
-> **Example.** `prices = [3, 2, 6, 5, 0, 3]`, `k = 2` → `7` — buy `2` sell `6` (`+4`), buy `0` sell `3` (`+3`).
+> **Problem.** Complete at most `k` transactions. ([LeetCode 123](https://leetcode.com/problems/best-time-to-buy-and-sell-stock-iii/) is `k = 2`; [LeetCode 188](https://leetcode.com/problems/best-time-to-buy-and-sell-stock-iv/) is general `k`.)
+> **Example.** `prices = [3, 2, 6, 5, 0, 3]`, `k = 2` → `7`: buy `2` sell `6` (`+4`), buy `0` sell `3` (`+3`).
 
-**The change:** the state gains a third dimension — `cap`, the number of transactions still allowed. Spend one when a round trip *completes*; we charge it on the **sell**.
+**The change:** the state gains a third dimension, `cap`, the number of transactions still allowed. Spend one when a round trip *completes*; we charge it on the sell.
 
 ```text
 f(i, OUT, c) = max( -prices[i] + f(i+1, IN, c),   f(i+1, OUT, c) )   // buy or rest
@@ -147,8 +147,8 @@ func maxProfitK(k int, prices []int) int {
 
 ## Problem 3: With Cooldown
 
-> **Problem.** After you **sell**, you cannot **buy** the next day. ([LeetCode 309](https://leetcode.com/problems/best-time-to-buy-and-sell-stock-with-cooldown/).)
-> **Example.** `prices = [1, 2, 3, 0, 2]` → `3` — buy `1` sell `2`, cooldown, buy `0` sell `2`.
+> **Problem.** After you sell, you cannot buy the next day. ([LeetCode 309](https://leetcode.com/problems/best-time-to-buy-and-sell-stock-with-cooldown/).)
+> **Example.** `prices = [1, 2, 3, 0, 2]` → `3`: buy `1` sell `2`, cooldown, buy `0` sell `2`.
 
 **The change:** one transition. A sell can no longer hand control to day `i+1` (you'd be allowed to buy there), so it skips to **`i+2`**.
 
@@ -176,7 +176,7 @@ The only edit versus Problem 1 is `dp[i+1][0]` becoming `dp[i+2][0]` in the sell
 ## Problem 4: With Transaction Fee
 
 > **Problem.** Each completed transaction costs a flat `fee`. ([LeetCode 714](https://leetcode.com/problems/best-time-to-buy-and-sell-stock-with-transaction-fee/).)
-> **Example.** `prices = [1, 3, 2, 8, 4, 9]`, `fee = 2` → `8` — buy `1` sell `8` (`+5` after fee), buy `4` sell `9` (`+3` after fee).
+> **Example.** `prices = [1, 3, 2, 8, 4, 9]`, `fee = 2` → `8`: buy `1` sell `8` (`+5` after fee), buy `4` sell `9` (`+3` after fee).
 
 **The change:** the *reward*, not the structure. Charge the fee on the sell (charging once per round trip).
 
@@ -196,13 +196,13 @@ func maxProfitFee(prices []int, fee int) int {
 }
 ```
 
-The three variants side by side — each is a one-line edit to the same machine:
+The three variants side by side, each a one-line edit to the same machine:
 
 ![Three stock variants, each a one-line edit](assets/stocks/stock-variants.svg)
 
 ---
 
-## Recall card — stocks
+## Recall card: stocks
 
 ```text
 STATE       f(day i, holding)   holding in {OUT, IN}
@@ -225,6 +225,6 @@ VARIANTS    at most k  -> add cap dimension; sell does cap-1   O(n·k)
 
 ## What's next
 
-- **LIS family** — Longest Increasing Subsequence (`O(n²)` DP and the `O(n log n)` patience-sorting sharpening), count of LIS, longest divisible subset, longest string chain.
-- **Partition DP / MCM** — choosing a split point `k` over an interval: Matrix Chain Multiplication, Burst Balloons, Min Cost to Cut a Stick.
-- **[DP on squares](09-squares.md)** — Maximal Square, Count Square Submatrices.
+- **LIS family**: Longest Increasing Subsequence (`O(n²)` DP and the `O(n log n)` patience-sorting sharpening), count of LIS, longest divisible subset, longest string chain.
+- **Partition DP / MCM**: pick a split point `k` over an interval, in Matrix Chain Multiplication, Burst Balloons and Min Cost to Cut a Stick.
+- **[DP on squares](09-squares.md)**: Maximal Square, Count Square Submatrices.

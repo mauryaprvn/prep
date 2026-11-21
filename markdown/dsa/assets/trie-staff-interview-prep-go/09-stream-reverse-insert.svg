@@ -1,66 +1,105 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="500" viewBox="0 0 1080 500">
-  <title>Stream of characters: reverse-insert + walk backwards</title>
-  <desc>To match a stream suffix against a dictionary, insert words reversed and walk the most recent characters backwards.</desc>
-  <rect width="1080" height="500" fill="#ffffff"/>
-  <text x="36" y="44" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="28" font-weight="700" fill="#0f172a">Variation: insert reversed -> match a streaming suffix</text>
-  <text x="36" y="72" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="16" fill="#475569">Words {ab, cd, def}. Stream so far: ...a, b, c, d. Walking the trie backwards from latest char matches "cd".</text>
-
-  <rect x="36" y="102" width="540" height="368" rx="14" fill="#f8fafc" stroke="#d6dde8" stroke-width="1.5"/>
-  <rect x="596" y="102" width="448" height="368" rx="14" fill="#fff7ed" stroke="#fed7aa" stroke-width="1.5"/>
-
-  <text x="62" y="134" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="18" font-weight="700" fill="#111827">Reversed dictionary trie</text>
-  <text x="620" y="134" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="18" font-weight="700" fill="#111827">Stream walk</text>
-
-  <!-- Reversed trie of {ba, dc, fed} -->
-  <line x1="306" y1="180" x2="180" y2="244" stroke="#94a3b8" stroke-width="2"/>
-  <line x1="306" y1="180" x2="306" y2="244" stroke="#94a3b8" stroke-width="2"/>
-  <line x1="306" y1="180" x2="432" y2="244" stroke="#94a3b8" stroke-width="2"/>
-  <line x1="180" y1="244" x2="180" y2="312" stroke="#94a3b8" stroke-width="2"/>
-  <line x1="306" y1="244" x2="306" y2="312" stroke="#94a3b8" stroke-width="2"/>
-  <line x1="432" y1="244" x2="432" y2="312" stroke="#94a3b8" stroke-width="2"/>
-  <line x1="432" y1="312" x2="432" y2="378" stroke="#94a3b8" stroke-width="2"/>
-
-  <text x="220" y="222" font-family="SFMono-Regular,Consolas,monospace" font-size="13" font-weight="700" fill="#0f172a">b</text>
-  <text x="316" y="222" font-family="SFMono-Regular,Consolas,monospace" font-size="13" font-weight="700" fill="#0f172a">d</text>
-  <text x="380" y="222" font-family="SFMono-Regular,Consolas,monospace" font-size="13" font-weight="700" fill="#0f172a">f</text>
-  <text x="188" y="290" font-family="SFMono-Regular,Consolas,monospace" font-size="13" font-weight="700" fill="#0f172a">a</text>
-  <text x="316" y="290" font-family="SFMono-Regular,Consolas,monospace" font-size="13" font-weight="700" fill="#0f172a">c</text>
-  <text x="440" y="290" font-family="SFMono-Regular,Consolas,monospace" font-size="13" font-weight="700" fill="#0f172a">e</text>
-  <text x="440" y="358" font-family="SFMono-Regular,Consolas,monospace" font-size="13" font-weight="700" fill="#0f172a">d</text>
-
-  <circle cx="306" cy="180" r="22" fill="#ffffff" stroke="#475569" stroke-width="2.5"/>
-  <text x="306" y="186" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="11" fill="#0f172a">root</text>
-  <circle cx="180" cy="244" r="20" fill="#ffffff" stroke="#64748b" stroke-width="2"/>
-  <text x="180" y="250" text-anchor="middle" font-family="SFMono-Regular,Consolas,monospace" font-size="12">b</text>
-  <circle cx="306" cy="244" r="20" fill="#fed7aa" stroke="#ea580c" stroke-width="3"/>
-  <text x="306" y="250" text-anchor="middle" font-family="SFMono-Regular,Consolas,monospace" font-size="12">d</text>
-  <circle cx="432" cy="244" r="20" fill="#ffffff" stroke="#64748b" stroke-width="2"/>
-  <text x="432" y="250" text-anchor="middle" font-family="SFMono-Regular,Consolas,monospace" font-size="12">f</text>
-  <circle cx="180" cy="312" r="22" fill="#fde68a" stroke="#d97706" stroke-width="3"/>
-  <text x="180" y="318" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="11" font-weight="700">ba*</text>
-  <circle cx="306" cy="312" r="24" fill="#fde68a" stroke="#ea580c" stroke-width="4"/>
-  <text x="306" y="318" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="11" font-weight="700">dc*</text>
-  <circle cx="432" cy="312" r="20" fill="#ffffff" stroke="#64748b" stroke-width="2"/>
-  <text x="432" y="317" text-anchor="middle" font-family="SFMono-Regular,Consolas,monospace" font-size="11">fe</text>
-  <circle cx="432" cy="378" r="22" fill="#fde68a" stroke="#d97706" stroke-width="3"/>
-  <text x="432" y="384" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="10" font-weight="700">fed*</text>
-
-  <text x="68" y="432" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" fill="#334155">Insert "cd" reversed as "dc". Now newest stream char leads the path.</text>
-  <text x="68" y="452" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" fill="#334155">After query("d"): stream tail is ...a, b, c, d. Walk d -&gt; c hits dc*. Return true.</text>
-
-  <!-- right column -->
-  <text x="620" y="172" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" fill="#334155">Buffer the stream in a slice. On each</text>
-  <text x="620" y="192" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" fill="#334155">query(c): append c, then walk the trie</text>
-  <text x="620" y="212" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="14" fill="#334155">from root following buf in reverse order.</text>
-
-  <rect x="620" y="232" width="396" height="124" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
-  <text x="636" y="256" font-family="SFMono-Regular,Consolas,monospace" font-size="12" fill="#0f172a">cur := root</text>
-  <text x="636" y="276" font-family="SFMono-Regular,Consolas,monospace" font-size="12" fill="#0f172a">for i := len(buf)-1; i &gt;= 0; i--:</text>
-  <text x="636" y="296" font-family="SFMono-Regular,Consolas,monospace" font-size="12" fill="#0f172a">  ch, ok := cur.kids[buf[i]]</text>
-  <text x="636" y="316" font-family="SFMono-Regular,Consolas,monospace" font-size="12" fill="#0f172a">  if !ok: return false</text>
-  <text x="636" y="336" font-family="SFMono-Regular,Consolas,monospace" font-size="12" fill="#0f172a">  if ch.end: return true</text>
-
-  <text x="620" y="386" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" font-style="italic" fill="#475569">Trick: bound the walk by maxLen of any</text>
-  <text x="620" y="404" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" font-style="italic" fill="#475569">dictionary word. The buffer can also be a</text>
-  <text x="620" y="422" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" font-style="italic" fill="#475569">ring of size maxLen to keep memory O(W).</text>
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="540" viewBox="0 0 1200 540" role="img" aria-labelledby="title desc"><title id="title">Stream of Characters: words {cd, f, kl}</title><desc id="desc">A trie of reversed words and a table of six queries showing the buffer and the backward walk.</desc><defs><style>text{white-space:pre}
+.h{fill:#44403c;font-family:ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif;font-size:17px;font-weight:600}
+.h2{fill:#44403c;font-family:ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif;font-size:14px;font-weight:600}
+.s{fill:#78716c;font-family:ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif;font-size:12px}
+.l{fill:#57534e;font-family:ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif;font-size:13px}
+.r{fill:#9a4d30;font-family:ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif;font-size:14px;font-weight:700}
+.g{fill:#506b56;font-family:ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif;font-size:14px;font-weight:700}
+.c{fill:#44403c;font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:13px}
+.cs{fill:#78716c;font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:12px}
+.cb{fill:#44403c;font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:14px;font-weight:700}
+.e{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:14px;font-weight:700;paint-order:stroke;stroke:#fff;stroke-width:5px;stroke-linejoin:round}
+</style><marker id="tip" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0 L8 5 L0 10" fill="none" stroke="#9a4d30" stroke-width="2"/></marker><marker id="tipw" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0 L8 5 L0 10" fill="none" stroke="#fff" stroke-width="2"/></marker></defs>
+<text class="h" x="40" y="36">Stream of Characters: words {cd, f, kl}</text>
+<text class="s" x="40" y="58">Words are inserted reversed, so each query walks the trie from the newest character backwards.</text>
+<text class="c" x="40" y="100">cd → dc     f → f     kl → lk</text>
+<path d="M225.0 140 L70.0 232" stroke="#c96f4a" stroke-width="3.4" stroke-linecap="round" fill="none"/>
+<text class="e" x="134.5" y="186.0" text-anchor="middle" style="fill:#9a4d30">d</text>
+<path d="M225.0 140 L225.0 232" stroke="#a8a29e" stroke-width="2" stroke-linecap="round" fill="none"/>
+<text class="e" x="239.0" y="191.0" text-anchor="middle" style="fill:#57534e">f</text>
+<path d="M225.0 140 L380.0 232" stroke="#a8a29e" stroke-width="2" stroke-linecap="round" fill="none"/>
+<text class="e" x="315.5" y="186.0" text-anchor="middle" style="fill:#57534e">l</text>
+<path d="M70.0 232 L70.0 324" stroke="#c96f4a" stroke-width="3.4" stroke-linecap="round" fill="none"/>
+<text class="e" x="84.0" y="283.0" text-anchor="middle" style="fill:#9a4d30">c</text>
+<path d="M380.0 232 L380.0 324" stroke="#a8a29e" stroke-width="2" stroke-linecap="round" fill="none"/>
+<text class="e" x="394.0" y="283.0" text-anchor="middle" style="fill:#57534e">k</text>
+<circle cx="70.0" cy="324" r="24" fill="#6f8c75" stroke="#c96f4a" stroke-width="3.6"/>
+<text class="cs" x="70.0" y="328.5" text-anchor="middle" style="fill:#fff">dc</text>
+<circle cx="70.0" cy="232" r="24" fill="#fff" stroke="#c96f4a" stroke-width="3.2"/>
+<text class="cs" x="70.0" y="236.5" text-anchor="middle" style="fill:#9a4d30">d</text>
+<circle cx="225.0" cy="232" r="24" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+<text class="cs" x="225.0" y="236.5" text-anchor="middle" style="fill:#fff">f</text>
+<circle cx="380.0" cy="324" r="24" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+<text class="cs" x="380.0" y="328.5" text-anchor="middle" style="fill:#fff">lk</text>
+<circle cx="380.0" cy="232" r="24" fill="#fff" stroke="#78716c" stroke-width="1.8"/>
+<text class="cs" x="380.0" y="236.5" text-anchor="middle" style="fill:#44403c">l</text>
+<circle cx="225.0" cy="140" r="24" fill="#fff" stroke="#c96f4a" stroke-width="3.2"/>
+<text class="cs" x="225.0" y="144.5" text-anchor="middle" style="fill:#9a4d30">root</text>
+<text class="s" x="40" y="430">The highlighted walk is query("d").</text>
+<path d="M450 84 L450 510" stroke="#d6d3d1" stroke-width="1.5" stroke-linecap="round" fill="none"/>
+<text class="s" x="485" y="100">query</text>
+<text class="s" x="550" y="100">buffer, newest on the right</text>
+<text class="s" x="800" y="100">backward walk</text>
+<text class="s" x="1090" y="100">result</text>
+<path d="M485 110 L1160 110" stroke="#d6d3d1" stroke-width="1.5" stroke-linecap="round" fill="none"/>
+<text class="cb" x="500" y="148" text-anchor="middle">a</text>
+<rect x="550" y="124" width="33" height="33" rx="5" fill="#fff" stroke="#d6d3d1" stroke-width="1.6"/>
+<text class="c" x="566.5" y="145.0" text-anchor="middle" style="fill:#a8a29e">a</text>
+<text class="l" x="800" y="146">root has no child a</text>
+<text class="r" x="1090" y="146">false</text>
+<text class="cb" x="500" y="210" text-anchor="middle">b</text>
+<rect x="550" y="186" width="33" height="33" rx="5" fill="#fff" stroke="#d6d3d1" stroke-width="1.6"/>
+<text class="c" x="566.5" y="207.0" text-anchor="middle" style="fill:#a8a29e">a</text>
+<rect x="588" y="186" width="33" height="33" rx="5" fill="#fff" stroke="#d6d3d1" stroke-width="1.6"/>
+<text class="c" x="604.5" y="207.0" text-anchor="middle" style="fill:#a8a29e">b</text>
+<text class="l" x="800" y="208">root has no child b</text>
+<text class="r" x="1090" y="208">false</text>
+<text class="cb" x="500" y="272" text-anchor="middle">c</text>
+<rect x="550" y="248" width="33" height="33" rx="5" fill="#fff" stroke="#d6d3d1" stroke-width="1.6"/>
+<text class="c" x="566.5" y="269.0" text-anchor="middle" style="fill:#a8a29e">a</text>
+<rect x="588" y="248" width="33" height="33" rx="5" fill="#fff" stroke="#d6d3d1" stroke-width="1.6"/>
+<text class="c" x="604.5" y="269.0" text-anchor="middle" style="fill:#a8a29e">b</text>
+<rect x="626" y="248" width="33" height="33" rx="5" fill="#fff" stroke="#d6d3d1" stroke-width="1.6"/>
+<text class="c" x="642.5" y="269.0" text-anchor="middle" style="fill:#a8a29e">c</text>
+<text class="l" x="800" y="270">root has no child c</text>
+<text class="r" x="1090" y="270">false</text>
+<text class="cb" x="500" y="334" text-anchor="middle">d</text>
+<rect x="550" y="310" width="33" height="33" rx="5" fill="#fff" stroke="#d6d3d1" stroke-width="1.6"/>
+<text class="c" x="566.5" y="331.0" text-anchor="middle" style="fill:#a8a29e">a</text>
+<rect x="588" y="310" width="33" height="33" rx="5" fill="#fff" stroke="#d6d3d1" stroke-width="1.6"/>
+<text class="c" x="604.5" y="331.0" text-anchor="middle" style="fill:#a8a29e">b</text>
+<rect x="626" y="310" width="33" height="33" rx="5" fill="#c96f4a" stroke="#9a4d30" stroke-width="1.6"/>
+<text class="c" x="642.5" y="331.0" text-anchor="middle" style="fill:#fff">c</text>
+<rect x="664" y="310" width="33" height="33" rx="5" fill="#c96f4a" stroke="#9a4d30" stroke-width="1.6"/>
+<text class="c" x="680.5" y="331.0" text-anchor="middle" style="fill:#fff">d</text>
+<text class="l" x="800" y="332">reached dc, a stored word</text>
+<text class="g" x="1090" y="332">true</text>
+<text class="cb" x="500" y="396" text-anchor="middle">e</text>
+<rect x="550" y="372" width="33" height="33" rx="5" fill="#fff" stroke="#d6d3d1" stroke-width="1.6"/>
+<text class="c" x="566.5" y="393.0" text-anchor="middle" style="fill:#a8a29e">a</text>
+<rect x="588" y="372" width="33" height="33" rx="5" fill="#fff" stroke="#d6d3d1" stroke-width="1.6"/>
+<text class="c" x="604.5" y="393.0" text-anchor="middle" style="fill:#a8a29e">b</text>
+<rect x="626" y="372" width="33" height="33" rx="5" fill="#fff" stroke="#d6d3d1" stroke-width="1.6"/>
+<text class="c" x="642.5" y="393.0" text-anchor="middle" style="fill:#a8a29e">c</text>
+<rect x="664" y="372" width="33" height="33" rx="5" fill="#fff" stroke="#d6d3d1" stroke-width="1.6"/>
+<text class="c" x="680.5" y="393.0" text-anchor="middle" style="fill:#a8a29e">d</text>
+<rect x="702" y="372" width="33" height="33" rx="5" fill="#fff" stroke="#d6d3d1" stroke-width="1.6"/>
+<text class="c" x="718.5" y="393.0" text-anchor="middle" style="fill:#a8a29e">e</text>
+<text class="l" x="800" y="394">root has no child e</text>
+<text class="r" x="1090" y="394">false</text>
+<text class="cb" x="500" y="458" text-anchor="middle">f</text>
+<rect x="550" y="434" width="33" height="33" rx="5" fill="#fff" stroke="#d6d3d1" stroke-width="1.6"/>
+<text class="c" x="566.5" y="455.0" text-anchor="middle" style="fill:#a8a29e">a</text>
+<rect x="588" y="434" width="33" height="33" rx="5" fill="#fff" stroke="#d6d3d1" stroke-width="1.6"/>
+<text class="c" x="604.5" y="455.0" text-anchor="middle" style="fill:#a8a29e">b</text>
+<rect x="626" y="434" width="33" height="33" rx="5" fill="#fff" stroke="#d6d3d1" stroke-width="1.6"/>
+<text class="c" x="642.5" y="455.0" text-anchor="middle" style="fill:#a8a29e">c</text>
+<rect x="664" y="434" width="33" height="33" rx="5" fill="#fff" stroke="#d6d3d1" stroke-width="1.6"/>
+<text class="c" x="680.5" y="455.0" text-anchor="middle" style="fill:#a8a29e">d</text>
+<rect x="702" y="434" width="33" height="33" rx="5" fill="#fff" stroke="#d6d3d1" stroke-width="1.6"/>
+<text class="c" x="718.5" y="455.0" text-anchor="middle" style="fill:#a8a29e">e</text>
+<rect x="740" y="434" width="33" height="33" rx="5" fill="#c96f4a" stroke="#9a4d30" stroke-width="1.6"/>
+<text class="c" x="756.5" y="455.0" text-anchor="middle" style="fill:#fff">f</text>
+<text class="l" x="800" y="456">reached f, a stored word</text>
+<text class="g" x="1090" y="456">true</text>
 </svg>

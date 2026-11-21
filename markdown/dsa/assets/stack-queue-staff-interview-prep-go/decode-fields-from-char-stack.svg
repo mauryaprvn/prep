@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="360" viewBox="0 0 1200 360" role="img" aria-labelledby="title desc">
+  <title id="title">Decode String: prev and k come from the character stack</title>
+  <desc id="desc">Just before the first closing bracket of 3[a2[c]] runs, the character stack holds 3, [, a, 2, [, c. Each [ ends a segment of letters followed by a count, so the segments become frames with prev empty and k 3, and prev a and k 2, while cur is c. Each frame is the unfinished expression prev plus k times the open box.</desc>
+  <defs>
+    <style>
+      .heading { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 17px; font-weight: 600; }
+      .label { fill: #57534e; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+      .labelB { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; font-weight: 600; }
+      .small { fill: #78716c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .smallD { fill: #44403c; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; }
+      .code { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeL { fill: #44403c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; }
+      .codeW { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeT { fill: #9a4d30; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeG { fill: #506b56; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+      .codeXW { fill: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 24px; }
+      .dim { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+      .tiny { fill: #78716c; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; }
+      .sep { stroke: #d6d3d1; stroke-width: 1.5; }
+      .floor { stroke: #a8a29e; stroke-width: 2; stroke-linecap: round; }
+      .bTop { fill: #c96f4a; stroke: #9a4d30; stroke-width: 2; }
+      .bDone { fill: #6f8c75; stroke: #506b56; stroke-width: 2; }
+      .bStone { fill: #78716c; stroke: #57534e; stroke-width: 2; }
+      .bWait { fill: none; stroke: #78716c; stroke-width: 2; }
+      .bTopO { fill: none; stroke: #c96f4a; stroke-width: 2; }
+      .bDoneO { fill: none; stroke: #6f8c75; stroke-width: 2; }
+      .bGhost { fill: none; stroke: #d6d3d1; stroke-width: 1.5; }
+      .bDash { fill: none; stroke: #a8a29e; stroke-width: 1.5; stroke-dasharray: 5 4; }
+      .bNew { fill: none; stroke: #c96f4a; stroke-width: 2; stroke-dasharray: 5 4; }
+      .lnT { fill: none; stroke: #c96f4a; stroke-width: 3; stroke-linecap: round; }
+      .lnG { fill: none; stroke: #6f8c75; stroke-width: 3; stroke-linecap: round; }
+      .lnS { fill: none; stroke: #a8a29e; stroke-width: 1.5; stroke-linecap: round; }
+      .lnSd { fill: none; stroke: #a8a29e; stroke-width: 1.5; stroke-linecap: round; stroke-dasharray: 4 4; }
+    </style>
+    <marker id="tipT" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#c96f4a" stroke-width="2"/>
+    </marker>
+    <marker id="tipG" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#6f8c75" stroke-width="2"/>
+    </marker>
+    <marker id="tipS" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L8 5 L0 10" fill="none" stroke="#a8a29e" stroke-width="2"/>
+    </marker>
+  </defs>
+  <text class="heading" x="40" y="36">1. Stack just before the first ] runs</text>
+  <text class="small" x="40" y="58">The scan has read 3[a2[c. The ] has not run yet.</text>
+  <text class="heading" x="450" y="36">2. The same data as frames</text>
+  <text class="small" x="450" y="58">Each segment is parsed once, at its [.</text>
+  <text class="heading" x="810" y="36">3. What each frame waits for</text>
+  <text x="810" y="58" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" xml:space="preserve"><tspan fill="#506b56" font-weight="700">prev</tspan><tspan fill="#44403c"> + </tspan><tspan fill="#3f5d78" font-weight="700">k</tspan><tspan fill="#44403c"> × </tspan><tspan fill="#9a4d30" font-weight="700">cur</tspan><tspan fill="#44403c"> when the box closes</tspan></text>
+  <path class="sep" d="M425 18 V342"/>
+  <path class="sep" d="M785 18 V342"/>
+  <rect x="112" y="100" width="40" height="40" rx="5" fill="#dfe8f0" stroke="#5b7c99" stroke-width="1.5"/>
+  <text x="132.0" y="120.0" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" fill="#44403c">3</text>
+  <rect class="bStone" x="158" y="100" width="40" height="40" rx="6"/>
+  <text class="codeW" x="178" y="120" text-anchor="middle" dominant-baseline="central">[</text>
+  <rect x="204" y="100" width="40" height="40" rx="5" fill="#e4ece5" stroke="#6f8c75" stroke-width="1.5"/>
+  <text x="224.0" y="120.0" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" fill="#44403c">a</text>
+  <rect x="250" y="100" width="40" height="40" rx="5" fill="#dfe8f0" stroke="#5b7c99" stroke-width="1.5"/>
+  <text x="270.0" y="120.0" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" fill="#44403c">2</text>
+  <rect class="bStone" x="296" y="100" width="40" height="40" rx="6"/>
+  <text class="codeW" x="316" y="120" text-anchor="middle" dominant-baseline="central">[</text>
+  <rect x="342" y="100" width="40" height="40" rx="5" fill="#f6e4db" stroke="#c96f4a" stroke-width="1.5"/>
+  <text x="362.0" y="120.0" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" fill="#44403c">c</text>
+  <path class="lnS" d="M112 148 V158 H152 V148"/>
+  <path class="lnS" d="M204 148 V158 H290 V148"/>
+  <path class="lnS" d="M342 148 V158 H382 V148"/>
+  <text x="40" y="192" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" xml:space="preserve"><tspan fill="#506b56" font-weight="700">prev</tspan></text>
+  <text x="40" y="222" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" xml:space="preserve"><tspan fill="#3f5d78" font-weight="700">k</tspan></text>
+  <text x="132" y="192" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" xml:space="preserve" text-anchor="middle"><tspan fill="#506b56" font-weight="700">""</tspan></text>
+  <text x="132" y="222" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" xml:space="preserve" text-anchor="middle"><tspan fill="#3f5d78" font-weight="700">3</tspan></text>
+  <text x="247.0" y="192" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" xml:space="preserve" text-anchor="middle"><tspan fill="#506b56" font-weight="700">"a"</tspan></text>
+  <text x="247.0" y="222" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" xml:space="preserve" text-anchor="middle"><tspan fill="#3f5d78" font-weight="700">2</tspan></text>
+  <text x="362" y="192" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" xml:space="preserve" text-anchor="middle"><tspan fill="#9a4d30" font-weight="700">cur = "c"</tspan></text>
+  <text class="small" x="362" y="222" text-anchor="middle">still open</text>
+  <text class="small" x="40" y="282">Each [ ends a segment. A segment holds the letters</text>
+  <text class="small" x="40" y="300">built at that level, then the count for the next box.</text>
+  <rect x="475" y="96" width="270" height="34" rx="5" fill="#c96f4a" stroke="#9a4d30" stroke-width="2"/>
+  <text x="610.0" y="113.0" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" fill="#ffffff">cur = "c"</text>
+  <text class="small" x="610" y="150" text-anchor="middle">text of the open box, not on the stack</text>
+  <rect x="475" y="170" width="190" height="46" rx="5" fill="#e4ece5" stroke="#6f8c75" stroke-width="1.5"/>
+  <text x="570.0" y="193.0" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" fill="#44403c">prev = "a"</text>
+  <rect x="671" y="170" width="74" height="46" rx="5" fill="#dfe8f0" stroke="#5b7c99" stroke-width="1.5"/>
+  <text x="708.0" y="193.0" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" fill="#44403c">k = 2</text>
+  <rect x="475" y="222" width="190" height="46" rx="5" fill="#e4ece5" stroke="#6f8c75" stroke-width="1.5"/>
+  <text x="570.0" y="245.0" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" fill="#44403c">prev = ""</text>
+  <rect x="671" y="222" width="74" height="46" rx="5" fill="#dfe8f0" stroke="#5b7c99" stroke-width="1.5"/>
+  <text x="708.0" y="245.0" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" fill="#44403c">k = 3</text>
+  <path class="floor" d="M463 273 H757"/>
+  <text class="small" x="450" y="300">Two fields replace the characters of one segment.</text>
+  <text x="810" y="117" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="14" xml:space="preserve"><tspan fill="#44403c">? = </tspan><tspan fill="#9a4d30" font-weight="700">"c"</tspan></text>
+  <text x="810" y="197" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="14" xml:space="preserve"><tspan fill="#506b56" font-weight="700">"a"</tspan><tspan fill="#44403c"> + </tspan><tspan fill="#3f5d78" font-weight="700">2</tspan><tspan fill="#44403c"> × ?</tspan></text>
+  <text x="810" y="249" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="14" xml:space="preserve"><tspan fill="#506b56" font-weight="700">""</tspan><tspan fill="#44403c"> + </tspan><tspan fill="#3f5d78" font-weight="700">3</tspan><tspan fill="#44403c"> × ?</tspan></text>
+  <path class="sep" d="M810 276 H1170"/>
+  <text class="labelB" x="810" y="302">First ]</text>
+  <text x="880" y="302" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" xml:space="preserve"><tspan fill="#506b56" font-weight="700">"a"</tspan><tspan fill="#44403c"> + </tspan><tspan fill="#3f5d78" font-weight="700">2</tspan><tspan fill="#44403c"> × </tspan><tspan fill="#9a4d30" font-weight="700">"c"</tspan><tspan fill="#44403c"> = </tspan><tspan fill="#9a4d30" font-weight="700">"acc"</tspan></text>
+  <text class="labelB" x="810" y="328">Second ]</text>
+  <text x="880" y="328" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" xml:space="preserve"><tspan fill="#506b56" font-weight="700">""</tspan><tspan fill="#44403c"> + </tspan><tspan fill="#3f5d78" font-weight="700">3</tspan><tspan fill="#44403c"> × </tspan><tspan fill="#9a4d30" font-weight="700">"acc"</tspan><tspan fill="#44403c"> = </tspan><tspan fill="#9a4d30" font-weight="700">"accaccacc"</tspan></text>
+</svg>

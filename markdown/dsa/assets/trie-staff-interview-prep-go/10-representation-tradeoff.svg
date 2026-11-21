@@ -1,75 +1,140 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="500" viewBox="0 0 1080 500">
-  <title>Trie representation tradeoffs: array vs map vs compressed</title>
-  <desc>Three common Trie node representations: fixed-size array, hash map, and radix/compressed.</desc>
-  <rect width="1080" height="500" fill="#ffffff"/>
-  <text x="36" y="44" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="28" font-weight="700" fill="#0f172a">Choosing the children container is a staff-level decision</text>
-  <text x="36" y="72" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="16" fill="#475569">All three implement the same interface. Pick by alphabet size, sparsity, and ordering needs.</text>
-
-  <g>
-    <rect x="36" y="102" width="320" height="368" rx="14" fill="#f8fafc" stroke="#d6dde8" stroke-width="1.5"/>
-    <text x="56" y="134" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="17" font-weight="700" fill="#111827">[R]Node array</text>
-    <text x="56" y="158" font-family="SFMono-Regular,Consolas,monospace" font-size="13" fill="#0f172a">kids [26]*Node</text>
-    <rect x="56" y="172" width="280" height="60" rx="6" fill="#ffffff" stroke="#cbd5e1"/>
-    <g font-family="SFMono-Regular,Consolas,monospace" font-size="11" fill="#0f172a">
-      <text x="68" y="194">a</text><text x="98" y="194">b</text><text x="128" y="194">c</text><text x="158" y="194">d</text>
-      <text x="188" y="194">e</text><text x="218" y="194">.</text><text x="248" y="194">.</text><text x="278" y="194">z</text>
-      <text x="68" y="218">nil</text><text x="92" y="218">nil</text><text x="120" y="218">*</text>
-      <text x="148" y="218">*</text><text x="178" y="218">nil</text>
-    </g>
-    <text x="56" y="262" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" font-weight="700" fill="#16a34a">Pro</text>
-    <text x="56" y="282" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" fill="#334155">- O(1) child lookup, cache friendly.</text>
-    <text x="56" y="300" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" fill="#334155">- Natural lex order from index.</text>
-    <text x="56" y="324" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" font-weight="700" fill="#dc2626">Con</text>
-    <text x="56" y="344" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" fill="#334155">- Wastes memory if sparse.</text>
-    <text x="56" y="362" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" fill="#334155">- Bad for big alphabets (unicode).</text>
-    <text x="56" y="390" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" font-weight="700" fill="#7e22ce">Use when</text>
-    <text x="56" y="410" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" fill="#334155">- alphabet small (a-z, 0-9, 0/1)</text>
-    <text x="56" y="428" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" fill="#334155">- dictionary is dense per node.</text>
-  </g>
-
-  <g>
-    <rect x="380" y="102" width="320" height="368" rx="14" fill="#f8fafc" stroke="#d6dde8" stroke-width="1.5"/>
-    <text x="400" y="134" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="17" font-weight="700" fill="#111827">map[rune]*Node</text>
-    <text x="400" y="158" font-family="SFMono-Regular,Consolas,monospace" font-size="13" fill="#0f172a">kids map[rune]*Node</text>
-    <rect x="400" y="172" width="280" height="60" rx="6" fill="#ffffff" stroke="#cbd5e1"/>
-    <g font-family="SFMono-Regular,Consolas,monospace" font-size="12" fill="#0f172a">
-      <text x="412" y="194">'c' -&gt; *Node</text>
-      <text x="412" y="214">'d' -&gt; *Node</text>
-    </g>
-    <text x="400" y="262" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" font-weight="700" fill="#16a34a">Pro</text>
-    <text x="400" y="282" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" fill="#334155">- Sparse-friendly, any rune.</text>
-    <text x="400" y="300" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" fill="#334155">- Easy to extend (case, payload).</text>
-    <text x="400" y="324" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" font-weight="700" fill="#dc2626">Con</text>
-    <text x="400" y="344" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" fill="#334155">- Hash overhead, less cache friendly.</text>
-    <text x="400" y="362" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" fill="#334155">- Iteration is not sorted.</text>
-    <text x="400" y="390" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" font-weight="700" fill="#7e22ce">Use when</text>
-    <text x="400" y="410" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" fill="#334155">- alphabet unknown / unicode</text>
-    <text x="400" y="428" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" fill="#334155">- nodes are mostly sparse.</text>
-  </g>
-
-  <g>
-    <rect x="724" y="102" width="320" height="368" rx="14" fill="#f8fafc" stroke="#d6dde8" stroke-width="1.5"/>
-    <text x="744" y="134" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="17" font-weight="700" fill="#111827">Compressed (Radix)</text>
-    <text x="744" y="158" font-family="SFMono-Regular,Consolas,monospace" font-size="13" fill="#0f172a">edge label = string</text>
-    <g>
-      <line x1="824" y1="180" x2="784" y2="222" stroke="#94a3b8" stroke-width="2"/>
-      <line x1="824" y1="180" x2="884" y2="222" stroke="#94a3b8" stroke-width="2"/>
-      <text x="792" y="208" font-family="SFMono-Regular,Consolas,monospace" font-size="12" font-weight="700" fill="#0f172a">"car"</text>
-      <text x="876" y="208" font-family="SFMono-Regular,Consolas,monospace" font-size="12" font-weight="700" fill="#0f172a">"dog"</text>
-      <circle cx="824" cy="180" r="14" fill="#ffffff" stroke="#475569" stroke-width="2"/>
-      <circle cx="784" cy="232" r="18" fill="#fde68a" stroke="#d97706" stroke-width="3"/>
-      <text x="784" y="237" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="11" font-weight="700">car*</text>
-      <circle cx="884" cy="232" r="18" fill="#fde68a" stroke="#d97706" stroke-width="3"/>
-      <text x="884" y="237" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="11" font-weight="700">dog*</text>
-    </g>
-    <text x="744" y="282" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" font-weight="700" fill="#16a34a">Pro</text>
-    <text x="744" y="300" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" fill="#334155">- Fewer nodes; great memory.</text>
-    <text x="744" y="318" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" fill="#334155">- Common in IP routing, DBs.</text>
-    <text x="744" y="342" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" font-weight="700" fill="#dc2626">Con</text>
-    <text x="744" y="360" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" fill="#334155">- Insert/delete must split/merge.</text>
-    <text x="744" y="378" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" fill="#334155">- More code; rarely interview-needed.</text>
-    <text x="744" y="402" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" font-weight="700" fill="#7e22ce">Use when</text>
-    <text x="744" y="420" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" fill="#334155">- long shared substrings</text>
-    <text x="744" y="438" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13" fill="#334155">- memory matters more than code size</text>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="470" viewBox="0 0 1200 470" role="img" aria-labelledby="title desc"><title id="title">Three ways to store children, on {cat, car, card, dog}</title><desc id="desc">An array of 26 slots, a map with two entries, and a compressed trie of six nodes.</desc><defs><style>text{white-space:pre}
+.h{fill:#44403c;font-family:ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif;font-size:17px;font-weight:600}
+.h2{fill:#44403c;font-family:ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif;font-size:14px;font-weight:600}
+.s{fill:#78716c;font-family:ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif;font-size:12px}
+.l{fill:#57534e;font-family:ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif;font-size:13px}
+.r{fill:#9a4d30;font-family:ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif;font-size:14px;font-weight:700}
+.g{fill:#506b56;font-family:ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif;font-size:14px;font-weight:700}
+.c{fill:#44403c;font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:13px}
+.cs{fill:#78716c;font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:12px}
+.cb{fill:#44403c;font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:14px;font-weight:700}
+.e{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;font-size:14px;font-weight:700;paint-order:stroke;stroke:#fff;stroke-width:5px;stroke-linejoin:round}
+</style><marker id="tip" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0 L8 5 L0 10" fill="none" stroke="#9a4d30" stroke-width="2"/></marker><marker id="tipw" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0 L8 5 L0 10" fill="none" stroke="#fff" stroke-width="2"/></marker></defs>
+<text class="h" x="40" y="36">Three ways to store children, on {cat, car, card, dog}</text>
+<text class="s" x="40" y="58">The first two columns store the same root node, whose children are c and d. The third column compresses the whole trie.</text>
+<text class="h2" x="40" y="104">[26]*Node</text>
+<text class="s" x="40" y="124">One slot per letter</text>
+<text class="cs" x="51" y="141" text-anchor="middle">a</text>
+<rect x="40" y="146" width="22" height="30" rx="5" fill="#fff" stroke="#d6d3d1" stroke-width="1.6"/>
+<text class="c" x="51.0" y="165.5" text-anchor="middle" style="fill:#fff"></text>
+<text class="cs" x="76" y="141" text-anchor="middle">b</text>
+<rect x="65" y="146" width="22" height="30" rx="5" fill="#fff" stroke="#d6d3d1" stroke-width="1.6"/>
+<text class="c" x="76.0" y="165.5" text-anchor="middle" style="fill:#fff"></text>
+<text class="cs" x="101" y="141" text-anchor="middle">c</text>
+<rect x="90" y="146" width="22" height="30" rx="5" fill="#c96f4a" stroke="#9a4d30" stroke-width="1.6"/>
+<text class="c" x="101.0" y="165.5" text-anchor="middle" style="fill:#fff">•</text>
+<text class="cs" x="126" y="141" text-anchor="middle">d</text>
+<rect x="115" y="146" width="22" height="30" rx="5" fill="#c96f4a" stroke="#9a4d30" stroke-width="1.6"/>
+<text class="c" x="126.0" y="165.5" text-anchor="middle" style="fill:#fff">•</text>
+<text class="cs" x="151" y="141" text-anchor="middle">e</text>
+<rect x="140" y="146" width="22" height="30" rx="5" fill="#fff" stroke="#d6d3d1" stroke-width="1.6"/>
+<text class="c" x="151.0" y="165.5" text-anchor="middle" style="fill:#fff"></text>
+<text class="cs" x="176" y="141" text-anchor="middle">f</text>
+<rect x="165" y="146" width="22" height="30" rx="5" fill="#fff" stroke="#d6d3d1" stroke-width="1.6"/>
+<text class="c" x="176.0" y="165.5" text-anchor="middle" style="fill:#fff"></text>
+<text class="cs" x="201" y="141" text-anchor="middle">g</text>
+<rect x="190" y="146" width="22" height="30" rx="5" fill="#fff" stroke="#d6d3d1" stroke-width="1.6"/>
+<text class="c" x="201.0" y="165.5" text-anchor="middle" style="fill:#fff"></text>
+<text class="cs" x="226" y="141" text-anchor="middle">h</text>
+<rect x="215" y="146" width="22" height="30" rx="5" fill="#fff" stroke="#d6d3d1" stroke-width="1.6"/>
+<text class="c" x="226.0" y="165.5" text-anchor="middle" style="fill:#fff"></text>
+<text class="cs" x="251" y="141" text-anchor="middle">i</text>
+<rect x="240" y="146" width="22" height="30" rx="5" fill="#fff" stroke="#d6d3d1" stroke-width="1.6"/>
+<text class="c" x="251.0" y="165.5" text-anchor="middle" style="fill:#fff"></text>
+<text class="cs" x="276" y="141" text-anchor="middle">j</text>
+<rect x="265" y="146" width="22" height="30" rx="5" fill="#fff" stroke="#d6d3d1" stroke-width="1.6"/>
+<text class="c" x="276.0" y="165.5" text-anchor="middle" style="fill:#fff"></text>
+<text class="cs" x="301" y="141" text-anchor="middle">k</text>
+<rect x="290" y="146" width="22" height="30" rx="5" fill="#fff" stroke="#d6d3d1" stroke-width="1.6"/>
+<text class="c" x="301.0" y="165.5" text-anchor="middle" style="fill:#fff"></text>
+<text class="cs" x="326" y="141" text-anchor="middle">l</text>
+<rect x="315" y="146" width="22" height="30" rx="5" fill="#fff" stroke="#d6d3d1" stroke-width="1.6"/>
+<text class="c" x="326.0" y="165.5" text-anchor="middle" style="fill:#fff"></text>
+<text class="cs" x="351" y="141" text-anchor="middle">m</text>
+<rect x="340" y="146" width="22" height="30" rx="5" fill="#fff" stroke="#d6d3d1" stroke-width="1.6"/>
+<text class="c" x="351.0" y="165.5" text-anchor="middle" style="fill:#fff"></text>
+<text class="cs" x="51" y="203" text-anchor="middle">n</text>
+<rect x="40" y="208" width="22" height="30" rx="5" fill="#fff" stroke="#d6d3d1" stroke-width="1.6"/>
+<text class="c" x="51.0" y="227.5" text-anchor="middle" style="fill:#fff"></text>
+<text class="cs" x="76" y="203" text-anchor="middle">o</text>
+<rect x="65" y="208" width="22" height="30" rx="5" fill="#fff" stroke="#d6d3d1" stroke-width="1.6"/>
+<text class="c" x="76.0" y="227.5" text-anchor="middle" style="fill:#fff"></text>
+<text class="cs" x="101" y="203" text-anchor="middle">p</text>
+<rect x="90" y="208" width="22" height="30" rx="5" fill="#fff" stroke="#d6d3d1" stroke-width="1.6"/>
+<text class="c" x="101.0" y="227.5" text-anchor="middle" style="fill:#fff"></text>
+<text class="cs" x="126" y="203" text-anchor="middle">q</text>
+<rect x="115" y="208" width="22" height="30" rx="5" fill="#fff" stroke="#d6d3d1" stroke-width="1.6"/>
+<text class="c" x="126.0" y="227.5" text-anchor="middle" style="fill:#fff"></text>
+<text class="cs" x="151" y="203" text-anchor="middle">r</text>
+<rect x="140" y="208" width="22" height="30" rx="5" fill="#fff" stroke="#d6d3d1" stroke-width="1.6"/>
+<text class="c" x="151.0" y="227.5" text-anchor="middle" style="fill:#fff"></text>
+<text class="cs" x="176" y="203" text-anchor="middle">s</text>
+<rect x="165" y="208" width="22" height="30" rx="5" fill="#fff" stroke="#d6d3d1" stroke-width="1.6"/>
+<text class="c" x="176.0" y="227.5" text-anchor="middle" style="fill:#fff"></text>
+<text class="cs" x="201" y="203" text-anchor="middle">t</text>
+<rect x="190" y="208" width="22" height="30" rx="5" fill="#fff" stroke="#d6d3d1" stroke-width="1.6"/>
+<text class="c" x="201.0" y="227.5" text-anchor="middle" style="fill:#fff"></text>
+<text class="cs" x="226" y="203" text-anchor="middle">u</text>
+<rect x="215" y="208" width="22" height="30" rx="5" fill="#fff" stroke="#d6d3d1" stroke-width="1.6"/>
+<text class="c" x="226.0" y="227.5" text-anchor="middle" style="fill:#fff"></text>
+<text class="cs" x="251" y="203" text-anchor="middle">v</text>
+<rect x="240" y="208" width="22" height="30" rx="5" fill="#fff" stroke="#d6d3d1" stroke-width="1.6"/>
+<text class="c" x="251.0" y="227.5" text-anchor="middle" style="fill:#fff"></text>
+<text class="cs" x="276" y="203" text-anchor="middle">w</text>
+<rect x="265" y="208" width="22" height="30" rx="5" fill="#fff" stroke="#d6d3d1" stroke-width="1.6"/>
+<text class="c" x="276.0" y="227.5" text-anchor="middle" style="fill:#fff"></text>
+<text class="cs" x="301" y="203" text-anchor="middle">x</text>
+<rect x="290" y="208" width="22" height="30" rx="5" fill="#fff" stroke="#d6d3d1" stroke-width="1.6"/>
+<text class="c" x="301.0" y="227.5" text-anchor="middle" style="fill:#fff"></text>
+<text class="cs" x="326" y="203" text-anchor="middle">y</text>
+<rect x="315" y="208" width="22" height="30" rx="5" fill="#fff" stroke="#d6d3d1" stroke-width="1.6"/>
+<text class="c" x="326.0" y="227.5" text-anchor="middle" style="fill:#fff"></text>
+<text class="cs" x="351" y="203" text-anchor="middle">z</text>
+<rect x="340" y="208" width="22" height="30" rx="5" fill="#fff" stroke="#d6d3d1" stroke-width="1.6"/>
+<text class="c" x="351.0" y="227.5" text-anchor="middle" style="fill:#fff"></text>
+<text class="r" x="40" y="300">26 slots, 2 in use</text>
+<text class="l" x="40" y="328">Lookup reads one slot.</text>
+<text class="l" x="40" y="350">Scanning a to z gives sorted order.</text>
+<path d="M400 84 L400 440" stroke="#d6d3d1" stroke-width="1.5" stroke-linecap="round" fill="none"/>
+<text class="h2" x="430" y="104">map[byte]*Node</text>
+<text class="s" x="430" y="124">One entry per existing child</text>
+<rect x="430" y="150" width="60" height="36" rx="5" fill="#fff" stroke="#78716c" stroke-width="1.6"/>
+<text class="c" x="460.0" y="172.5" text-anchor="middle" style="fill:#44403c">'c'</text>
+<path d="M498 168 L560 168" stroke="#9a4d30" stroke-width="2" stroke-linecap="round" fill="none" marker-end="url(#tip)"/>
+<circle cx="590" cy="168" r="20" fill="#fff" stroke="#78716c" stroke-width="1.8"/>
+<text class="cs" x="590" y="172.5" text-anchor="middle" style="fill:#44403c">c</text>
+<rect x="430" y="202" width="60" height="36" rx="5" fill="#fff" stroke="#78716c" stroke-width="1.6"/>
+<text class="c" x="460.0" y="224.5" text-anchor="middle" style="fill:#44403c">'d'</text>
+<path d="M498 220 L560 220" stroke="#9a4d30" stroke-width="2" stroke-linecap="round" fill="none" marker-end="url(#tip)"/>
+<circle cx="590" cy="220" r="20" fill="#fff" stroke="#78716c" stroke-width="1.8"/>
+<text class="cs" x="590" y="224.5" text-anchor="middle" style="fill:#44403c">d</text>
+<text class="r" x="430" y="300">2 entries</text>
+<text class="l" x="430" y="328">Lookup hashes the key.</text>
+<text class="l" x="430" y="350">Iteration order is random.</text>
+<path d="M770 84 L770 440" stroke="#d6d3d1" stroke-width="1.5" stroke-linecap="round" fill="none"/>
+<text class="h2" x="800" y="104">Compressed (radix) trie</text>
+<text class="s" x="800" y="124">Edges hold strings, so single-child chains collapse</text>
+<path d="M960 160 L870 226" stroke="#a8a29e" stroke-width="2" stroke-linecap="round" fill="none"/>
+<text class="e" x="899.0" y="197.0" text-anchor="middle" style="fill:#57534e">ca</text>
+<path d="M870 226 L820 292" stroke="#a8a29e" stroke-width="2" stroke-linecap="round" fill="none"/>
+<text class="e" x="829.0" y="263.0" text-anchor="middle" style="fill:#57534e">t</text>
+<path d="M870 226 L920 292" stroke="#a8a29e" stroke-width="2" stroke-linecap="round" fill="none"/>
+<text class="e" x="913.0" y="263.0" text-anchor="middle" style="fill:#57534e">r</text>
+<path d="M920 292 L920 358" stroke="#a8a29e" stroke-width="2" stroke-linecap="round" fill="none"/>
+<text class="e" x="933.0" y="329.0" text-anchor="middle" style="fill:#57534e">d</text>
+<path d="M960 160 L1060 226" stroke="#a8a29e" stroke-width="2" stroke-linecap="round" fill="none"/>
+<text class="e" x="1028.0" y="197.0" text-anchor="middle" style="fill:#57534e">dog</text>
+<circle cx="960" cy="160" r="22" fill="#fff" stroke="#78716c" stroke-width="1.8"/>
+<text class="cs" x="960" y="164.5" text-anchor="middle" style="fill:#44403c">root</text>
+<circle cx="870" cy="226" r="22" fill="#fff" stroke="#78716c" stroke-width="1.8"/>
+<text class="cs" x="870" y="230.5" text-anchor="middle" style="fill:#44403c">ca</text>
+<circle cx="820" cy="292" r="22" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+<text class="cs" x="820" y="296.5" text-anchor="middle" style="fill:#fff">cat</text>
+<circle cx="920" cy="292" r="22" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+<text class="cs" x="920" y="296.5" text-anchor="middle" style="fill:#fff">car</text>
+<circle cx="920" cy="358" r="22" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+<text class="cs" x="920" y="362.5" text-anchor="middle" style="fill:#fff">card</text>
+<circle cx="1060" cy="226" r="22" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+<text class="cs" x="1060" y="230.5" text-anchor="middle" style="fill:#fff">dog</text>
+<text class="r" x="800" y="412">6 nodes instead of 9</text>
 </svg>
