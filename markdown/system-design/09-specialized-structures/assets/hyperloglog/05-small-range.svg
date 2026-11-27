@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 604" width="1200" height="604" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2430; white-space: pre; }
+  .t { font-size: 21px; font-weight: 600; }
+  .l { font-size: 17px; }
+  .s { font-size: 15px; fill: #8b919c; }
+  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 17px; }
+  .mb { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 24px; }
+  .ms { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; fill: #8b919c; }
+</style>
+<rect width="1200" height="604" fill="#ffffff"/>
+<text class="t" x="40" y="50" text-anchor="start">Average estimate against the true count, m = 1,024 registers, 200 runs per point</text>
+<line x1="120" y1="520.0" x2="880" y2="520.0" stroke="#f2f4f7" stroke-width="1.2"/>
+<text class="ms" x="106" y="525.0" text-anchor="end">0</text>
+<text class="ms" x="120.0" y="548" text-anchor="middle">0</text>
+<line x1="120" y1="415.0" x2="880" y2="415.0" stroke="#f2f4f7" stroke-width="1.2"/>
+<text class="ms" x="106" y="420.0" text-anchor="end">1,000</text>
+<text class="ms" x="310.0" y="548" text-anchor="middle">1,000</text>
+<line x1="120" y1="310.0" x2="880" y2="310.0" stroke="#f2f4f7" stroke-width="1.2"/>
+<text class="ms" x="106" y="315.0" text-anchor="end">2,000</text>
+<text class="ms" x="500.0" y="548" text-anchor="middle">2,000</text>
+<line x1="120" y1="205.0" x2="880" y2="205.0" stroke="#f2f4f7" stroke-width="1.2"/>
+<text class="ms" x="106" y="210.0" text-anchor="end">3,000</text>
+<text class="ms" x="690.0" y="548" text-anchor="middle">3,000</text>
+<line x1="120" y1="100.0" x2="880" y2="100.0" stroke="#f2f4f7" stroke-width="1.2"/>
+<text class="ms" x="106" y="105.0" text-anchor="end">4,000</text>
+<text class="ms" x="880.0" y="548" text-anchor="middle">4,000</text>
+<text class="s" x="500.0" y="580" text-anchor="middle">true distinct count n</text>
+<text class="s" x="120" y="74" text-anchor="middle">estimate</text>
+<line x1="606.4000000000001" y1="520.0" x2="606.4000000000001" y2="100.0" stroke="#8b919c" stroke-width="1.3" stroke-dasharray="4 6"/>
+<text class="ms" x="614.4000000000001" y="110.5" text-anchor="start">2.5 m = 2,560</text>
+<line x1="120.0" y1="520.0" x2="880.0" y2="100.0" stroke="#d9dde3" stroke-width="2"/>
+<polyline points="120.0,442.5 167.5,429.2 215.0,414.4 262.5,398.1 310.0,380.4 357.5,361.3 405.0,341.1 452.5,319.6 500.0,297.4 547.5,274.2 595.0,250.3 642.5,225.8 690.0,200.5 737.5,175.0 785.0,149.5 832.5,123.9 880.0,98.2" fill="none" stroke="#b8326a" stroke-width="3" stroke-linejoin="round"/>
+<polyline points="120.0,520.0 167.5,493.8 215.0,467.6 262.5,441.4 310.0,415.0 357.5,388.6 405.0,362.2 452.5,335.7 500.0,309.7 547.5,283.0 595.0,256.3" fill="none" stroke="#2c7a5b" stroke-width="3" stroke-linejoin="round"/>
+<circle cx="120.0" cy="442.51" r="5" fill="#b8326a"/>
+<line x1="126.0" y1="447.51" x2="262" y2="478" stroke="#b8326a" stroke-width="1.2"/>
+<text class="l" x="268" y="490" text-anchor="start" style="fill:#b8326a">empty sketch reads 738</text>
+<text class="l" x="910" y="160" text-anchor="start" style="fill:#b8326a">raw formula</text>
+<text class="s" x="910" y="184" text-anchor="start">too high when many</text>
+<text class="s" x="910" y="206" text-anchor="start">registers are still 0</text>
+<text class="l" x="910" y="270" text-anchor="start" style="fill:#2c7a5b">linear counting</text>
+<text class="m" x="910" y="294" text-anchor="start" style="fill:#2c7a5b">m · ln(m / V)</text>
+<text class="s" x="910" y="318" text-anchor="start">V = registers still 0</text>
+<text class="l" x="910" y="380" text-anchor="start" style="fill:#8b919c">grey diagonal:</text>
+<text class="s" x="910" y="404" text-anchor="start">a perfect estimate</text>
+
+</svg>

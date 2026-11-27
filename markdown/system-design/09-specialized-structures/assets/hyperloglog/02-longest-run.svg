@@ -1,0 +1,182 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 618" width="1200" height="618" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2430; white-space: pre; }
+  .t { font-size: 21px; font-weight: 600; }
+  .l { font-size: 17px; }
+  .s { font-size: 15px; fill: #8b919c; }
+  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 17px; }
+  .mb { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 24px; }
+  .ms { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; fill: #8b919c; }
+</style>
+<rect width="1200" height="618" fill="#ffffff"/>
+<text class="t" x="40" y="50" text-anchor="start">First 8 bits of each visitor's hash, and the longest run of leading zeros</text>
+<text class="m" x="40" y="119" text-anchor="start" style="fill:#1f2430">user:1</text>
+<rect x="230" y="92" width="30" height="40" rx="5" fill="#fcefd2" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="245.0" y="121" text-anchor="middle" style="fill:#c98a12">0</text>
+<rect x="264" y="92" width="30" height="40" rx="5" fill="#ffffff" stroke="#c98a12" stroke-width="1.6"/>
+<text class="mb" x="279.0" y="121" text-anchor="middle" style="fill:#1f2430">1</text>
+<rect x="298" y="92" width="30" height="40" rx="5" fill="#ffffff" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="313.0" y="121" text-anchor="middle" style="fill:#8b919c">0</text>
+<rect x="332" y="92" width="30" height="40" rx="5" fill="#ffffff" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="347.0" y="121" text-anchor="middle" style="fill:#8b919c">0</text>
+<rect x="366" y="92" width="30" height="40" rx="5" fill="#ffffff" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="381.0" y="121" text-anchor="middle" style="fill:#8b919c">1</text>
+<rect x="400" y="92" width="30" height="40" rx="5" fill="#ffffff" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="415.0" y="121" text-anchor="middle" style="fill:#8b919c">1</text>
+<rect x="434" y="92" width="30" height="40" rx="5" fill="#ffffff" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="449.0" y="121" text-anchor="middle" style="fill:#8b919c">0</text>
+<rect x="468" y="92" width="30" height="40" rx="5" fill="#ffffff" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="483.0" y="121" text-anchor="middle" style="fill:#8b919c">0</text>
+<text class="l" x="530" y="119" text-anchor="start" style="fill:#c98a12">1 zero</text>
+<text class="m" x="40" y="169" text-anchor="start" style="fill:#1f2430">user:2</text>
+<rect x="230" y="142" width="30" height="40" rx="5" fill="#fcefd2" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="245.0" y="171" text-anchor="middle" style="fill:#c98a12">0</text>
+<rect x="264" y="142" width="30" height="40" rx="5" fill="#ffffff" stroke="#c98a12" stroke-width="1.6"/>
+<text class="mb" x="279.0" y="171" text-anchor="middle" style="fill:#1f2430">1</text>
+<rect x="298" y="142" width="30" height="40" rx="5" fill="#ffffff" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="313.0" y="171" text-anchor="middle" style="fill:#8b919c">0</text>
+<rect x="332" y="142" width="30" height="40" rx="5" fill="#ffffff" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="347.0" y="171" text-anchor="middle" style="fill:#8b919c">1</text>
+<rect x="366" y="142" width="30" height="40" rx="5" fill="#ffffff" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="381.0" y="171" text-anchor="middle" style="fill:#8b919c">1</text>
+<rect x="400" y="142" width="30" height="40" rx="5" fill="#ffffff" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="415.0" y="171" text-anchor="middle" style="fill:#8b919c">0</text>
+<rect x="434" y="142" width="30" height="40" rx="5" fill="#ffffff" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="449.0" y="171" text-anchor="middle" style="fill:#8b919c">1</text>
+<rect x="468" y="142" width="30" height="40" rx="5" fill="#ffffff" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="483.0" y="171" text-anchor="middle" style="fill:#8b919c">1</text>
+<text class="l" x="530" y="169" text-anchor="start" style="fill:#c98a12">1 zero</text>
+<text class="m" x="40" y="219" text-anchor="start" style="fill:#1f2430">user:3</text>
+<rect x="230" y="192" width="30" height="40" rx="5" fill="#ffffff" stroke="#c98a12" stroke-width="1.6"/>
+<text class="mb" x="245.0" y="221" text-anchor="middle" style="fill:#1f2430">1</text>
+<rect x="264" y="192" width="30" height="40" rx="5" fill="#ffffff" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="279.0" y="221" text-anchor="middle" style="fill:#8b919c">1</text>
+<rect x="298" y="192" width="30" height="40" rx="5" fill="#ffffff" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="313.0" y="221" text-anchor="middle" style="fill:#8b919c">1</text>
+<rect x="332" y="192" width="30" height="40" rx="5" fill="#ffffff" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="347.0" y="221" text-anchor="middle" style="fill:#8b919c">0</text>
+<rect x="366" y="192" width="30" height="40" rx="5" fill="#ffffff" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="381.0" y="221" text-anchor="middle" style="fill:#8b919c">1</text>
+<rect x="400" y="192" width="30" height="40" rx="5" fill="#ffffff" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="415.0" y="221" text-anchor="middle" style="fill:#8b919c">1</text>
+<rect x="434" y="192" width="30" height="40" rx="5" fill="#ffffff" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="449.0" y="221" text-anchor="middle" style="fill:#8b919c">0</text>
+<rect x="468" y="192" width="30" height="40" rx="5" fill="#ffffff" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="483.0" y="221" text-anchor="middle" style="fill:#8b919c">0</text>
+<text class="l" x="530" y="219" text-anchor="start" style="fill:#8b919c">0 zeros</text>
+<text class="m" x="40" y="269" text-anchor="start" style="fill:#1f2430">user:4</text>
+<rect x="230" y="242" width="30" height="40" rx="5" fill="#ffffff" stroke="#c98a12" stroke-width="1.6"/>
+<text class="mb" x="245.0" y="271" text-anchor="middle" style="fill:#1f2430">1</text>
+<rect x="264" y="242" width="30" height="40" rx="5" fill="#ffffff" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="279.0" y="271" text-anchor="middle" style="fill:#8b919c">1</text>
+<rect x="298" y="242" width="30" height="40" rx="5" fill="#ffffff" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="313.0" y="271" text-anchor="middle" style="fill:#8b919c">1</text>
+<rect x="332" y="242" width="30" height="40" rx="5" fill="#ffffff" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="347.0" y="271" text-anchor="middle" style="fill:#8b919c">0</text>
+<rect x="366" y="242" width="30" height="40" rx="5" fill="#ffffff" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="381.0" y="271" text-anchor="middle" style="fill:#8b919c">0</text>
+<rect x="400" y="242" width="30" height="40" rx="5" fill="#ffffff" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="415.0" y="271" text-anchor="middle" style="fill:#8b919c">1</text>
+<rect x="434" y="242" width="30" height="40" rx="5" fill="#ffffff" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="449.0" y="271" text-anchor="middle" style="fill:#8b919c">0</text>
+<rect x="468" y="242" width="30" height="40" rx="5" fill="#ffffff" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="483.0" y="271" text-anchor="middle" style="fill:#8b919c">0</text>
+<text class="l" x="530" y="269" text-anchor="start" style="fill:#8b919c">0 zeros</text>
+<text class="m" x="40" y="319" text-anchor="start" style="fill:#1f2430">user:5</text>
+<rect x="230" y="292" width="30" height="40" rx="5" fill="#fcefd2" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="245.0" y="321" text-anchor="middle" style="fill:#c98a12">0</text>
+<rect x="264" y="292" width="30" height="40" rx="5" fill="#fcefd2" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="279.0" y="321" text-anchor="middle" style="fill:#c98a12">0</text>
+<rect x="298" y="292" width="30" height="40" rx="5" fill="#fcefd2" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="313.0" y="321" text-anchor="middle" style="fill:#c98a12">0</text>
+<rect x="332" y="292" width="30" height="40" rx="5" fill="#fcefd2" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="347.0" y="321" text-anchor="middle" style="fill:#c98a12">0</text>
+<rect x="366" y="292" width="30" height="40" rx="5" fill="#ffffff" stroke="#c98a12" stroke-width="1.6"/>
+<text class="mb" x="381.0" y="321" text-anchor="middle" style="fill:#1f2430">1</text>
+<rect x="400" y="292" width="30" height="40" rx="5" fill="#ffffff" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="415.0" y="321" text-anchor="middle" style="fill:#8b919c">1</text>
+<rect x="434" y="292" width="30" height="40" rx="5" fill="#ffffff" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="449.0" y="321" text-anchor="middle" style="fill:#8b919c">0</text>
+<rect x="468" y="292" width="30" height="40" rx="5" fill="#ffffff" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="483.0" y="321" text-anchor="middle" style="fill:#8b919c">0</text>
+<text class="l" x="530" y="319" text-anchor="start" style="fill:#c98a12">4 zeros</text>
+<text class="m" x="40" y="369" text-anchor="start" style="fill:#1f2430">user:6</text>
+<rect x="230" y="342" width="30" height="40" rx="5" fill="#fcefd2" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="245.0" y="371" text-anchor="middle" style="fill:#c98a12">0</text>
+<rect x="264" y="342" width="30" height="40" rx="5" fill="#ffffff" stroke="#c98a12" stroke-width="1.6"/>
+<text class="mb" x="279.0" y="371" text-anchor="middle" style="fill:#1f2430">1</text>
+<rect x="298" y="342" width="30" height="40" rx="5" fill="#ffffff" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="313.0" y="371" text-anchor="middle" style="fill:#8b919c">0</text>
+<rect x="332" y="342" width="30" height="40" rx="5" fill="#ffffff" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="347.0" y="371" text-anchor="middle" style="fill:#8b919c">1</text>
+<rect x="366" y="342" width="30" height="40" rx="5" fill="#ffffff" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="381.0" y="371" text-anchor="middle" style="fill:#8b919c">0</text>
+<rect x="400" y="342" width="30" height="40" rx="5" fill="#ffffff" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="415.0" y="371" text-anchor="middle" style="fill:#8b919c">1</text>
+<rect x="434" y="342" width="30" height="40" rx="5" fill="#ffffff" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="449.0" y="371" text-anchor="middle" style="fill:#8b919c">1</text>
+<rect x="468" y="342" width="30" height="40" rx="5" fill="#ffffff" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="483.0" y="371" text-anchor="middle" style="fill:#8b919c">0</text>
+<text class="l" x="530" y="369" text-anchor="start" style="fill:#c98a12">1 zero</text>
+<text class="m" x="40" y="419" text-anchor="start" style="fill:#1f2430">user:7</text>
+<rect x="230" y="392" width="30" height="40" rx="5" fill="#ffffff" stroke="#c98a12" stroke-width="1.6"/>
+<text class="mb" x="245.0" y="421" text-anchor="middle" style="fill:#1f2430">1</text>
+<rect x="264" y="392" width="30" height="40" rx="5" fill="#ffffff" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="279.0" y="421" text-anchor="middle" style="fill:#8b919c">1</text>
+<rect x="298" y="392" width="30" height="40" rx="5" fill="#ffffff" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="313.0" y="421" text-anchor="middle" style="fill:#8b919c">1</text>
+<rect x="332" y="392" width="30" height="40" rx="5" fill="#ffffff" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="347.0" y="421" text-anchor="middle" style="fill:#8b919c">0</text>
+<rect x="366" y="392" width="30" height="40" rx="5" fill="#ffffff" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="381.0" y="421" text-anchor="middle" style="fill:#8b919c">0</text>
+<rect x="400" y="392" width="30" height="40" rx="5" fill="#ffffff" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="415.0" y="421" text-anchor="middle" style="fill:#8b919c">0</text>
+<rect x="434" y="392" width="30" height="40" rx="5" fill="#ffffff" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="449.0" y="421" text-anchor="middle" style="fill:#8b919c">0</text>
+<rect x="468" y="392" width="30" height="40" rx="5" fill="#ffffff" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="483.0" y="421" text-anchor="middle" style="fill:#8b919c">1</text>
+<text class="l" x="530" y="419" text-anchor="start" style="fill:#8b919c">0 zeros</text>
+<text class="m" x="40" y="469" text-anchor="start" style="fill:#1f2430">user:8</text>
+<rect x="230" y="442" width="30" height="40" rx="5" fill="#ffffff" stroke="#c98a12" stroke-width="1.6"/>
+<text class="mb" x="245.0" y="471" text-anchor="middle" style="fill:#1f2430">1</text>
+<rect x="264" y="442" width="30" height="40" rx="5" fill="#ffffff" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="279.0" y="471" text-anchor="middle" style="fill:#8b919c">1</text>
+<rect x="298" y="442" width="30" height="40" rx="5" fill="#ffffff" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="313.0" y="471" text-anchor="middle" style="fill:#8b919c">1</text>
+<rect x="332" y="442" width="30" height="40" rx="5" fill="#ffffff" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="347.0" y="471" text-anchor="middle" style="fill:#8b919c">0</text>
+<rect x="366" y="442" width="30" height="40" rx="5" fill="#ffffff" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="381.0" y="471" text-anchor="middle" style="fill:#8b919c">1</text>
+<rect x="400" y="442" width="30" height="40" rx="5" fill="#ffffff" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="415.0" y="471" text-anchor="middle" style="fill:#8b919c">0</text>
+<rect x="434" y="442" width="30" height="40" rx="5" fill="#ffffff" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="449.0" y="471" text-anchor="middle" style="fill:#8b919c">0</text>
+<rect x="468" y="442" width="30" height="40" rx="5" fill="#ffffff" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="483.0" y="471" text-anchor="middle" style="fill:#8b919c">0</text>
+<text class="l" x="530" y="469" text-anchor="start" style="fill:#8b919c">0 zeros</text>
+<text class="m" x="40" y="519" text-anchor="start" style="fill:#8b919c">user:5 again</text>
+<rect x="230" y="492" width="30" height="40" rx="5" fill="#fcefd2" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="245.0" y="521" text-anchor="middle" style="fill:#c98a12">0</text>
+<rect x="264" y="492" width="30" height="40" rx="5" fill="#fcefd2" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="279.0" y="521" text-anchor="middle" style="fill:#c98a12">0</text>
+<rect x="298" y="492" width="30" height="40" rx="5" fill="#fcefd2" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="313.0" y="521" text-anchor="middle" style="fill:#c98a12">0</text>
+<rect x="332" y="492" width="30" height="40" rx="5" fill="#fcefd2" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="347.0" y="521" text-anchor="middle" style="fill:#c98a12">0</text>
+<rect x="366" y="492" width="30" height="40" rx="5" fill="#ffffff" stroke="#c98a12" stroke-width="1.6"/>
+<text class="mb" x="381.0" y="521" text-anchor="middle" style="fill:#1f2430">1</text>
+<rect x="400" y="492" width="30" height="40" rx="5" fill="#ffffff" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="415.0" y="521" text-anchor="middle" style="fill:#8b919c">1</text>
+<rect x="434" y="492" width="30" height="40" rx="5" fill="#ffffff" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="449.0" y="521" text-anchor="middle" style="fill:#8b919c">0</text>
+<rect x="468" y="492" width="30" height="40" rx="5" fill="#ffffff" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="483.0" y="521" text-anchor="middle" style="fill:#8b919c">0</text>
+<text class="l" x="530" y="519" text-anchor="start" style="fill:#c98a12">4 zeros</text>
+<text class="l" x="650" y="519" text-anchor="start" style="fill:#8b919c">same ID → same hash → nothing changes</text>
+<line x1="40" y1="558" x2="1160" y2="558" stroke="#d9dde3" stroke-width="1.5"/>
+<text class="l" x="40" y="592" text-anchor="start">Longest run kept:</text>
+<text class="mb" x="220" y="592" text-anchor="start" style="fill:#c98a12">4</text>
+<text class="l" x="270" y="592" text-anchor="start">→  estimate about 2⁴ = 16 distinct visitors.</text>
+<text class="l" x="700" y="592" text-anchor="start" style="fill:#b8326a">True answer: 8.</text>
+
+</svg>

@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 410" width="1200" height="410" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2430; white-space: pre; }
+  .t { font-size: 21px; font-weight: 600; }
+  .l { font-size: 17px; }
+  .s { font-size: 15px; fill: #8b919c; }
+  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 17px; }
+  .mb { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 24px; }
+  .ms { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; fill: #8b919c; }
+</style>
+<rect width="1200" height="410" fill="#ffffff"/>
+<text class="t" x="40" y="50" text-anchor="start">One hash, split in two: the first p = 4 bits pick a register, the rest feed the run</text>
+<text class="m" x="40" y="112" text-anchor="start">user:7</text>
+<rect x="170" y="86" width="30" height="40" rx="5" fill="#e4ebf4" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="185.0" y="115" text-anchor="middle" style="fill:#3d5a80">1</text>
+<rect x="204" y="86" width="30" height="40" rx="5" fill="#e4ebf4" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="219.0" y="115" text-anchor="middle" style="fill:#3d5a80">1</text>
+<rect x="238" y="86" width="30" height="40" rx="5" fill="#e4ebf4" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="253.0" y="115" text-anchor="middle" style="fill:#3d5a80">1</text>
+<rect x="272" y="86" width="30" height="40" rx="5" fill="#e4ebf4" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="287.0" y="115" text-anchor="middle" style="fill:#3d5a80">0</text>
+<rect x="306" y="86" width="30" height="40" rx="5" fill="#fcefd2" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="321.0" y="115" text-anchor="middle" style="fill:#c98a12">0</text>
+<rect x="340" y="86" width="30" height="40" rx="5" fill="#fcefd2" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="355.0" y="115" text-anchor="middle" style="fill:#c98a12">0</text>
+<rect x="374" y="86" width="30" height="40" rx="5" fill="#fcefd2" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="389.0" y="115" text-anchor="middle" style="fill:#c98a12">0</text>
+<rect x="408" y="86" width="30" height="40" rx="5" fill="#ffffff" stroke="#c98a12" stroke-width="1.6"/>
+<text class="mb" x="423.0" y="115" text-anchor="middle" style="fill:#1f2430">1</text>
+<rect x="442" y="86" width="30" height="40" rx="5" fill="#ffffff" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="457.0" y="115" text-anchor="middle" style="fill:#8b919c">1</text>
+<rect x="476" y="86" width="30" height="40" rx="5" fill="#ffffff" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="491.0" y="115" text-anchor="middle" style="fill:#8b919c">0</text>
+<rect x="510" y="86" width="30" height="40" rx="5" fill="#ffffff" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="525.0" y="115" text-anchor="middle" style="fill:#8b919c">1</text>
+<rect x="544" y="86" width="30" height="40" rx="5" fill="#ffffff" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="559.0" y="115" text-anchor="middle" style="fill:#8b919c">0</text>
+<rect x="578" y="86" width="30" height="40" rx="5" fill="#ffffff" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="593.0" y="115" text-anchor="middle" style="fill:#8b919c">1</text>
+<rect x="612" y="86" width="30" height="40" rx="5" fill="#ffffff" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="627.0" y="115" text-anchor="middle" style="fill:#8b919c">1</text>
+<rect x="646" y="86" width="30" height="40" rx="5" fill="#ffffff" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="661.0" y="115" text-anchor="middle" style="fill:#8b919c">0</text>
+<rect x="680" y="86" width="30" height="40" rx="5" fill="#ffffff" stroke="none" stroke-width="1.6"/>
+<text class="mb" x="695.0" y="115" text-anchor="middle" style="fill:#8b919c">1</text>
+<line x1="170" y1="140" x2="302" y2="140" stroke="#3d5a80" stroke-width="2"/>
+<text class="l" x="236" y="166" text-anchor="middle" style="fill:#3d5a80">index 1110 = 14</text>
+<line x1="306" y1="140" x2="714" y2="140" stroke="#c98a12" stroke-width="2"/>
+<text class="l" x="510" y="166" text-anchor="middle" style="fill:#c98a12">rest: 3 zeros, then 1  →  rank 4</text>
+<text class="s" x="730" y="112" text-anchor="start">… 64 bits in total</text>
+<text class="s" x="40" y="232" text-anchor="start">registers after user:1 to user:6</text>
+<rect x="40" y="250" width="60" height="54" rx="6" fill="#f2f4f7" stroke="none" stroke-width="1.8"/>
+<text class="mb" x="70" y="285" text-anchor="middle" style="fill:#1f2430">1</text>
+<text class="ms" x="70" y="330" text-anchor="middle" style="fill:#8b919c">0</text>
+<rect x="110" y="250" width="60" height="54" rx="6" fill="#f2f4f7" stroke="none" stroke-width="1.8"/>
+<text class="mb" x="140" y="285" text-anchor="middle" style="fill:#8b919c">0</text>
+<text class="ms" x="140" y="330" text-anchor="middle" style="fill:#8b919c">1</text>
+<rect x="180" y="250" width="60" height="54" rx="6" fill="#f2f4f7" stroke="none" stroke-width="1.8"/>
+<text class="mb" x="210" y="285" text-anchor="middle" style="fill:#8b919c">0</text>
+<text class="ms" x="210" y="330" text-anchor="middle" style="fill:#8b919c">2</text>
+<rect x="250" y="250" width="60" height="54" rx="6" fill="#f2f4f7" stroke="none" stroke-width="1.8"/>
+<text class="mb" x="280" y="285" text-anchor="middle" style="fill:#8b919c">0</text>
+<text class="ms" x="280" y="330" text-anchor="middle" style="fill:#8b919c">3</text>
+<rect x="320" y="250" width="60" height="54" rx="6" fill="#f2f4f7" stroke="none" stroke-width="1.8"/>
+<text class="mb" x="350" y="285" text-anchor="middle" style="fill:#1f2430">1</text>
+<text class="ms" x="350" y="330" text-anchor="middle" style="fill:#8b919c">4</text>
+<rect x="390" y="250" width="60" height="54" rx="6" fill="#f2f4f7" stroke="none" stroke-width="1.8"/>
+<text class="mb" x="420" y="285" text-anchor="middle" style="fill:#1f2430">2</text>
+<text class="ms" x="420" y="330" text-anchor="middle" style="fill:#8b919c">5</text>
+<rect x="460" y="250" width="60" height="54" rx="6" fill="#f2f4f7" stroke="none" stroke-width="1.8"/>
+<text class="mb" x="490" y="285" text-anchor="middle" style="fill:#8b919c">0</text>
+<text class="ms" x="490" y="330" text-anchor="middle" style="fill:#8b919c">6</text>
+<rect x="530" y="250" width="60" height="54" rx="6" fill="#f2f4f7" stroke="none" stroke-width="1.8"/>
+<text class="mb" x="560" y="285" text-anchor="middle" style="fill:#8b919c">0</text>
+<text class="ms" x="560" y="330" text-anchor="middle" style="fill:#8b919c">7</text>
+<rect x="600" y="250" width="60" height="54" rx="6" fill="#f2f4f7" stroke="none" stroke-width="1.8"/>
+<text class="mb" x="630" y="285" text-anchor="middle" style="fill:#8b919c">0</text>
+<text class="ms" x="630" y="330" text-anchor="middle" style="fill:#8b919c">8</text>
+<rect x="670" y="250" width="60" height="54" rx="6" fill="#f2f4f7" stroke="none" stroke-width="1.8"/>
+<text class="mb" x="700" y="285" text-anchor="middle" style="fill:#8b919c">0</text>
+<text class="ms" x="700" y="330" text-anchor="middle" style="fill:#8b919c">9</text>
+<rect x="740" y="250" width="60" height="54" rx="6" fill="#f2f4f7" stroke="none" stroke-width="1.8"/>
+<text class="mb" x="770" y="285" text-anchor="middle" style="fill:#8b919c">0</text>
+<text class="ms" x="770" y="330" text-anchor="middle" style="fill:#8b919c">10</text>
+<rect x="810" y="250" width="60" height="54" rx="6" fill="#f2f4f7" stroke="none" stroke-width="1.8"/>
+<text class="mb" x="840" y="285" text-anchor="middle" style="fill:#8b919c">0</text>
+<text class="ms" x="840" y="330" text-anchor="middle" style="fill:#8b919c">11</text>
+<rect x="880" y="250" width="60" height="54" rx="6" fill="#f2f4f7" stroke="none" stroke-width="1.8"/>
+<text class="mb" x="910" y="285" text-anchor="middle" style="fill:#8b919c">0</text>
+<text class="ms" x="910" y="330" text-anchor="middle" style="fill:#8b919c">12</text>
+<rect x="950" y="250" width="60" height="54" rx="6" fill="#f2f4f7" stroke="none" stroke-width="1.8"/>
+<text class="mb" x="980" y="285" text-anchor="middle" style="fill:#8b919c">0</text>
+<text class="ms" x="980" y="330" text-anchor="middle" style="fill:#8b919c">13</text>
+<rect x="1020" y="250" width="60" height="54" rx="6" fill="#fcefd2" stroke="#c98a12" stroke-width="1.8"/>
+<text class="m" x="1050" y="285" text-anchor="middle" style="fill:#1f2430">2 → 4</text>
+<text class="ms" x="1050" y="330" text-anchor="middle" style="fill:#3d5a80">14</text>
+<rect x="1090" y="250" width="60" height="54" rx="6" fill="#f2f4f7" stroke="none" stroke-width="1.8"/>
+<text class="mb" x="1120" y="285" text-anchor="middle" style="fill:#8b919c">0</text>
+<text class="ms" x="1120" y="330" text-anchor="middle" style="fill:#8b919c">15</text>
+<path d="M236,180 C236,215 1020,205 1020,246" fill="none" stroke="#3d5a80" stroke-width="1.6" stroke-dasharray="5 5"/>
+<text class="l" x="40" y="380" text-anchor="start">Register 14 keeps the larger of what it had (2) and the new rank (4). Every other register is untouched.</text>
+
+</svg>

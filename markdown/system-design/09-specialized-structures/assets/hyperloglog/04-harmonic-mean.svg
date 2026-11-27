@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 564" width="1200" height="564" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2430; white-space: pre; }
+  .t { font-size: 21px; font-weight: 600; }
+  .l { font-size: 17px; }
+  .s { font-size: 15px; fill: #8b919c; }
+  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 17px; }
+  .mb { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 24px; }
+  .ms { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; fill: #8b919c; }
+</style>
+<rect width="1200" height="564" fill="#ffffff"/>
+<text class="t" x="40" y="50" text-anchor="start">16 registers after 40 distinct visitors, and two ways to average them</text>
+<text class="l" x="40" y="114" text-anchor="start">register value M</text>
+<rect x="220" y="80" width="40" height="48" rx="6" fill="#f2f4f7" stroke="none" stroke-width="1.5"/>
+<text class="mb" x="240.0" y="113" text-anchor="middle" style="fill:#1f2430">3</text>
+<rect x="268" y="80" width="40" height="48" rx="6" fill="#f2f4f7" stroke="none" stroke-width="1.5"/>
+<text class="mb" x="288.0" y="113" text-anchor="middle" style="fill:#1f2430">2</text>
+<rect x="316" y="80" width="40" height="48" rx="6" fill="#f2f4f7" stroke="none" stroke-width="1.5"/>
+<text class="mb" x="336.0" y="113" text-anchor="middle" style="fill:#1f2430">3</text>
+<rect x="364" y="80" width="40" height="48" rx="6" fill="#f2f4f7" stroke="none" stroke-width="1.5"/>
+<text class="mb" x="384.0" y="113" text-anchor="middle" style="fill:#1f2430">1</text>
+<rect x="412" y="80" width="40" height="48" rx="6" fill="#f2f4f7" stroke="none" stroke-width="1.5"/>
+<text class="mb" x="432.0" y="113" text-anchor="middle" style="fill:#1f2430">5</text>
+<rect x="460" y="80" width="40" height="48" rx="6" fill="#f2f4f7" stroke="none" stroke-width="1.5"/>
+<text class="mb" x="480.0" y="113" text-anchor="middle" style="fill:#1f2430">2</text>
+<rect x="508" y="80" width="40" height="48" rx="6" fill="#f2f4f7" stroke="none" stroke-width="1.5"/>
+<text class="mb" x="528.0" y="113" text-anchor="middle" style="fill:#1f2430">1</text>
+<rect x="556" y="80" width="40" height="48" rx="6" fill="#f2f4f7" stroke="none" stroke-width="1.5"/>
+<text class="mb" x="576.0" y="113" text-anchor="middle" style="fill:#1f2430">1</text>
+<rect x="604" y="80" width="40" height="48" rx="6" fill="#f2f4f7" stroke="none" stroke-width="1.5"/>
+<text class="mb" x="624.0" y="113" text-anchor="middle" style="fill:#1f2430">2</text>
+<rect x="652" y="80" width="40" height="48" rx="6" fill="#f2f4f7" stroke="none" stroke-width="1.5"/>
+<text class="mb" x="672.0" y="113" text-anchor="middle" style="fill:#1f2430">1</text>
+<rect x="700" y="80" width="40" height="48" rx="6" fill="#f2f4f7" stroke="none" stroke-width="1.5"/>
+<text class="mb" x="720.0" y="113" text-anchor="middle" style="fill:#1f2430">2</text>
+<rect x="748" y="80" width="40" height="48" rx="6" fill="#f2f4f7" stroke="none" stroke-width="1.5"/>
+<text class="mb" x="768.0" y="113" text-anchor="middle" style="fill:#1f2430">4</text>
+<rect x="796" y="80" width="40" height="48" rx="6" fill="#f2f4f7" stroke="none" stroke-width="1.5"/>
+<text class="mb" x="816.0" y="113" text-anchor="middle" style="fill:#1f2430">1</text>
+<rect x="844" y="80" width="40" height="48" rx="6" fill="#f8e1eb" stroke="none" stroke-width="1.5"/>
+<text class="mb" x="864.0" y="113" text-anchor="middle" style="fill:#b8326a">11</text>
+<rect x="892" y="80" width="40" height="48" rx="6" fill="#f2f4f7" stroke="none" stroke-width="1.5"/>
+<text class="mb" x="912.0" y="113" text-anchor="middle" style="fill:#1f2430">5</text>
+<rect x="940" y="80" width="40" height="48" rx="6" fill="#f2f4f7" stroke="none" stroke-width="1.5"/>
+<text class="mb" x="960.0" y="113" text-anchor="middle" style="fill:#1f2430">3</text>
+<text class="m" x="40" y="260" text-anchor="start">2<tspan baseline-shift="super" font-size="12">M</tspan></text>
+<text class="s" x="40" y="286" text-anchor="start">arithmetic mean</text>
+<rect x="228" y="274.4" width="24" height="25.6" rx="3" fill="#d9dde3" stroke="none" stroke-width="1.5"/>
+<rect x="276" y="287.2" width="24" height="12.8" rx="3" fill="#d9dde3" stroke="none" stroke-width="1.5"/>
+<rect x="324" y="274.4" width="24" height="25.6" rx="3" fill="#d9dde3" stroke="none" stroke-width="1.5"/>
+<rect x="372" y="293.6" width="24" height="6.4" rx="3" fill="#d9dde3" stroke="none" stroke-width="1.5"/>
+<rect x="420" y="197.6" width="24" height="102.4" rx="3" fill="#d9dde3" stroke="none" stroke-width="1.5"/>
+<rect x="468" y="287.2" width="24" height="12.8" rx="3" fill="#d9dde3" stroke="none" stroke-width="1.5"/>
+<rect x="516" y="293.6" width="24" height="6.4" rx="3" fill="#d9dde3" stroke="none" stroke-width="1.5"/>
+<rect x="564" y="293.6" width="24" height="6.4" rx="3" fill="#d9dde3" stroke="none" stroke-width="1.5"/>
+<rect x="612" y="287.2" width="24" height="12.8" rx="3" fill="#d9dde3" stroke="none" stroke-width="1.5"/>
+<rect x="660" y="293.6" width="24" height="6.4" rx="3" fill="#d9dde3" stroke="none" stroke-width="1.5"/>
+<rect x="708" y="287.2" width="24" height="12.8" rx="3" fill="#d9dde3" stroke="none" stroke-width="1.5"/>
+<rect x="756" y="248.8" width="24" height="51.2" rx="3" fill="#d9dde3" stroke="none" stroke-width="1.5"/>
+<rect x="804" y="293.6" width="24" height="6.4" rx="3" fill="#d9dde3" stroke="none" stroke-width="1.5"/>
+<rect x="852" y="180" width="24" height="120" rx="3" fill="#b8326a" stroke="none" stroke-width="1.5"/>
+<text class="m" x="864.0" y="172" text-anchor="middle" style="fill:#b8326a">2048</text>
+<line x1="848" y1="230" x2="880" y2="220" stroke="#ffffff" stroke-width="5"/>
+<rect x="900" y="197.6" width="24" height="102.4" rx="3" fill="#d9dde3" stroke="none" stroke-width="1.5"/>
+<rect x="948" y="274.4" width="24" height="25.6" rx="3" fill="#d9dde3" stroke="none" stroke-width="1.5"/>
+<line x1="220" y1="300" x2="980" y2="300" stroke="#d9dde3" stroke-width="1.5"/>
+<text class="l" x="992" y="270" text-anchor="start" style="fill:#b8326a">2048 of 2178</text>
+<text class="s" x="992" y="292" text-anchor="start">from one register</text>
+<text class="m" x="40" y="430" text-anchor="start">1 / 2<tspan baseline-shift="super" font-size="12">M</tspan></text>
+<text class="s" x="40" y="456" text-anchor="start">harmonic mean</text>
+<rect x="228" y="440.0" width="24" height="30.0" rx="3" fill="#dcefe5" stroke="none" stroke-width="1.5"/>
+<rect x="228" y="440.0" width="24" height="30.0" rx="3" fill="none" stroke="#2c7a5b" stroke-width="1.2"/>
+<rect x="276" y="410.0" width="24" height="60.0" rx="3" fill="#dcefe5" stroke="none" stroke-width="1.5"/>
+<rect x="276" y="410.0" width="24" height="60.0" rx="3" fill="none" stroke="#2c7a5b" stroke-width="1.2"/>
+<rect x="324" y="440.0" width="24" height="30.0" rx="3" fill="#dcefe5" stroke="none" stroke-width="1.5"/>
+<rect x="324" y="440.0" width="24" height="30.0" rx="3" fill="none" stroke="#2c7a5b" stroke-width="1.2"/>
+<rect x="372" y="350.0" width="24" height="120.0" rx="3" fill="#dcefe5" stroke="none" stroke-width="1.5"/>
+<rect x="372" y="350.0" width="24" height="120.0" rx="3" fill="none" stroke="#2c7a5b" stroke-width="1.2"/>
+<rect x="420" y="462.5" width="24" height="7.5" rx="3" fill="#dcefe5" stroke="none" stroke-width="1.5"/>
+<rect x="420" y="462.5" width="24" height="7.5" rx="3" fill="none" stroke="#2c7a5b" stroke-width="1.2"/>
+<rect x="468" y="410.0" width="24" height="60.0" rx="3" fill="#dcefe5" stroke="none" stroke-width="1.5"/>
+<rect x="468" y="410.0" width="24" height="60.0" rx="3" fill="none" stroke="#2c7a5b" stroke-width="1.2"/>
+<rect x="516" y="350.0" width="24" height="120.0" rx="3" fill="#dcefe5" stroke="none" stroke-width="1.5"/>
+<rect x="516" y="350.0" width="24" height="120.0" rx="3" fill="none" stroke="#2c7a5b" stroke-width="1.2"/>
+<rect x="564" y="350.0" width="24" height="120.0" rx="3" fill="#dcefe5" stroke="none" stroke-width="1.5"/>
+<rect x="564" y="350.0" width="24" height="120.0" rx="3" fill="none" stroke="#2c7a5b" stroke-width="1.2"/>
+<rect x="612" y="410.0" width="24" height="60.0" rx="3" fill="#dcefe5" stroke="none" stroke-width="1.5"/>
+<rect x="612" y="410.0" width="24" height="60.0" rx="3" fill="none" stroke="#2c7a5b" stroke-width="1.2"/>
+<rect x="660" y="350.0" width="24" height="120.0" rx="3" fill="#dcefe5" stroke="none" stroke-width="1.5"/>
+<rect x="660" y="350.0" width="24" height="120.0" rx="3" fill="none" stroke="#2c7a5b" stroke-width="1.2"/>
+<rect x="708" y="410.0" width="24" height="60.0" rx="3" fill="#dcefe5" stroke="none" stroke-width="1.5"/>
+<rect x="708" y="410.0" width="24" height="60.0" rx="3" fill="none" stroke="#2c7a5b" stroke-width="1.2"/>
+<rect x="756" y="455.0" width="24" height="15.0" rx="3" fill="#dcefe5" stroke="none" stroke-width="1.5"/>
+<rect x="756" y="455.0" width="24" height="15.0" rx="3" fill="none" stroke="#2c7a5b" stroke-width="1.2"/>
+<rect x="804" y="350.0" width="24" height="120.0" rx="3" fill="#dcefe5" stroke="none" stroke-width="1.5"/>
+<rect x="804" y="350.0" width="24" height="120.0" rx="3" fill="none" stroke="#2c7a5b" stroke-width="1.2"/>
+<rect x="852" y="469.8828125" width="24" height="0.6" rx="3" fill="#b8326a" stroke="none" stroke-width="1.5"/>
+<rect x="900" y="462.5" width="24" height="7.5" rx="3" fill="#dcefe5" stroke="none" stroke-width="1.5"/>
+<rect x="900" y="462.5" width="24" height="7.5" rx="3" fill="none" stroke="#2c7a5b" stroke-width="1.2"/>
+<rect x="948" y="440.0" width="24" height="30.0" rx="3" fill="#dcefe5" stroke="none" stroke-width="1.5"/>
+<rect x="948" y="440.0" width="24" height="30.0" rx="3" fill="none" stroke="#2c7a5b" stroke-width="1.2"/>
+<line x1="220" y1="470" x2="980" y2="470" stroke="#d9dde3" stroke-width="1.5"/>
+<text class="l" x="992" y="440" text-anchor="start" style="fill:#2c7a5b">the 11 adds</text>
+<text class="s" x="992" y="462" text-anchor="start">0.0005 of 4.0005</text>
+<line x1="40" y1="508" x2="1160" y2="508" stroke="#d9dde3" stroke-width="1.5"/>
+<text class="l" x="40" y="538" text-anchor="start">Estimate from the arithmetic mean:</text>
+<text class="mb" x="380" y="538" text-anchor="start" style="fill:#b8326a">1,466</text>
+<text class="l" x="560" y="538" text-anchor="start">from the harmonic mean:</text>
+<text class="mb" x="790" y="538" text-anchor="start" style="fill:#2c7a5b">43</text>
+<text class="l" x="880" y="538" text-anchor="start" style="fill:#8b919c">true answer: 40</text>
+
+</svg>
