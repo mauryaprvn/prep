@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 430" font-family="monospace, sans-serif">
   <rect width="880" height="430" fill="#f8fafc" rx="12"/>
-  <text x="440" y="30" text-anchor="middle" fill="#0f172a" font-size="16" font-weight="bold">Channels Have Different Failure Modes — That Is the Whole Problem</text>
-  <text x="440" y="50" text-anchor="middle" fill="#475569" font-size="11">"One system, four channels" works only if each channel's quirk is handled. Naming these is the staff signal.</text>
+  <text x="440" y="30" text-anchor="middle" fill="#0f172a" font-size="16" font-weight="bold">Failure modes and cleanup job per channel</text>
+  <text x="440" y="50" text-anchor="middle" fill="#475569" font-size="11">Each adapter owns its channel's failure mode and the cleanup job that goes with it.</text>
 
   <!-- Push -->
   <rect x="30" y="76" width="200" height="320" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5" rx="10"/>
@@ -11,12 +11,12 @@
   <text x="130" y="146" text-anchor="middle" fill="#b91c1c" font-size="9" font-weight="bold">tokens rotate &amp; die</text>
   <text x="130" y="164" text-anchor="middle" fill="#1e3a8a" font-size="8.5">must process FEEDBACK</text>
   <text x="130" y="178" text-anchor="middle" fill="#1e3a8a" font-size="8.5">to prune dead tokens, or</text>
-  <text x="130" y="192" text-anchor="middle" fill="#1e3a8a" font-size="8.5">waste sends + hurt sender</text>
-  <text x="130" y="206" text-anchor="middle" fill="#1e3a8a" font-size="8.5">reputation</text>
+  <text x="130" y="192" text-anchor="middle" fill="#1e3a8a" font-size="8.5">every later send to them</text>
+  <text x="130" y="206" text-anchor="middle" fill="#1e3a8a" font-size="8.5">fails again</text>
   <text x="130" y="230" text-anchor="middle" fill="#475569" font-size="8.5">• payload size caps</text>
   <text x="130" y="248" text-anchor="middle" fill="#475569" font-size="8.5">• silent vs alert push</text>
   <text x="130" y="266" text-anchor="middle" fill="#475569" font-size="8.5">• one provider per OS</text>
-  <text x="130" y="284" text-anchor="middle" fill="#475569" font-size="8.5">• low cost, instant</text>
+  <text x="130" y="284" text-anchor="middle" fill="#475569" font-size="8.5">• low cost, seconds if online</text>
   <rect x="46" y="320" width="168" height="60" fill="#dbeafe" stroke="#3b82f6" rx="6"/>
   <text x="130" y="340" text-anchor="middle" fill="#1d4ed8" font-size="8.5" font-weight="bold">key job:</text>
   <text x="130" y="356" text-anchor="middle" fill="#1e3a8a" font-size="8.5">device-token registry</text>
@@ -50,7 +50,7 @@
   <text x="560" y="164" text-anchor="middle" fill="#9a3412" font-size="8.5">per-message charge +</text>
   <text x="560" y="178" text-anchor="middle" fill="#9a3412" font-size="8.5">carrier throughput caps</text>
   <text x="560" y="196" text-anchor="middle" fill="#9a3412" font-size="8.5">STOP / opt-out is</text>
-  <text x="560" y="210" text-anchor="middle" fill="#9a3412" font-size="8.5">LEGALLY mandated</text>
+  <text x="560" y="210" text-anchor="middle" fill="#9a3412" font-size="8.5">legally required</text>
   <text x="560" y="234" text-anchor="middle" fill="#475569" font-size="8.5">• country routing rules</text>
   <text x="560" y="252" text-anchor="middle" fill="#475569" font-size="8.5">• 160-char segments</text>
   <text x="560" y="270" text-anchor="middle" fill="#475569" font-size="8.5">• high open rate (OTP)</text>
@@ -65,11 +65,11 @@
   <text x="762" y="100" text-anchor="middle" fill="#15803d" font-size="12" font-weight="bold">IN-APP</text>
   <text x="762" y="116" text-anchor="middle" fill="#166534" font-size="9">inbox + badge</text>
   <line x1="691" y1="126" x2="834" y2="126" stroke="#bbf7d0"/>
-  <text x="762" y="146" text-anchor="middle" fill="#b91c1c" font-size="9" font-weight="bold">it's a feed, not a push</text>
+  <text x="762" y="146" text-anchor="middle" fill="#b91c1c" font-size="9" font-weight="bold">it's a feed write</text>
   <text x="762" y="164" text-anchor="middle" fill="#166534" font-size="8.5">per-user inbox = a</text>
-  <text x="762" y="178" text-anchor="middle" fill="#166534" font-size="8.5">read-heavy feed (B1)</text>
+  <text x="762" y="178" text-anchor="middle" fill="#166534" font-size="8.5">read-heavy feed</text>
   <text x="762" y="196" text-anchor="middle" fill="#166534" font-size="8.5">unread badge = counter</text>
-  <text x="762" y="220" text-anchor="middle" fill="#475569" font-size="8.5">• live update via B2</text>
+  <text x="762" y="220" text-anchor="middle" fill="#475569" font-size="8.5">• live update while open</text>
   <text x="762" y="238" text-anchor="middle" fill="#475569" font-size="8.5">• only while app open</text>
   <text x="762" y="256" text-anchor="middle" fill="#475569" font-size="8.5">• free, durable history</text>
   <rect x="691" y="320" width="143" height="60" fill="#dcfce7" stroke="#16a34a" rx="6"/>

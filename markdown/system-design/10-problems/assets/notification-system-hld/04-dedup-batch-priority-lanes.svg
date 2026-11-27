@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 420" font-family="monospace, sans-serif">
   <rect width="880" height="420" fill="#f8fafc" rx="12"/>
-  <text x="440" y="30" text-anchor="middle" fill="#0f172a" font-size="16" font-weight="bold">Dedup, Digest, and Priority Lanes — Respect the User and the OTP</text>
-  <text x="440" y="50" text-anchor="middle" fill="#475569" font-size="11">The difference between "helpful" and "uninstalled" is here: collapse noise, but never delay a 2FA code.</text>
+  <text x="440" y="30" text-anchor="middle" fill="#0f172a" font-size="16" font-weight="bold">Dedup, digests, caps and priority lanes</text>
+  <text x="440" y="50" text-anchor="middle" fill="#475569" font-size="11">Bulk traffic is collapsed, capped and deferred. Critical traffic skips all three.</text>
 
   <!-- dedup + digest -->
   <rect x="30" y="76" width="400" height="150" fill="#fefce8" stroke="#ca8a04" stroke-width="1.5" rx="10"/>
@@ -28,15 +28,15 @@
   <text x="650" y="126" text-anchor="middle" fill="#1e3a8a" font-size="9">• max N notifications per user per day per channel</text>
   <text x="650" y="146" text-anchor="middle" fill="#1e3a8a" font-size="9">• quiet hours by the user's TIMEZONE (no 3am buzz)</text>
   <text x="650" y="166" text-anchor="middle" fill="#1e3a8a" font-size="9">• per-category opt-ins (marketing vs social vs security)</text>
-  <text x="650" y="190" text-anchor="middle" fill="#475569" font-size="8.5">enforced in the eligibility stage, before templating —</text>
+  <text x="650" y="190" text-anchor="middle" fill="#475569" font-size="8.5">enforced in the eligibility stage, before templating:</text>
   <text x="650" y="204" text-anchor="middle" fill="#475569" font-size="8.5">cheaper to drop early than to render and then suppress</text>
 
   <!-- priority lanes -->
   <rect x="30" y="246" width="820" height="150" fill="#fef2f2" stroke="#dc2626" stroke-width="1.5" rx="10"/>
-  <text x="440" y="270" text-anchor="middle" fill="#b91c1c" font-size="12" font-weight="bold">Priority lanes — batching must NEVER touch transactional/critical</text>
+  <text x="440" y="270" text-anchor="middle" fill="#b91c1c" font-size="12" font-weight="bold">Priority lanes: batching never touches critical traffic</text>
 
   <rect x="60" y="286" width="360" height="90" fill="#fee2e2" stroke="#dc2626" rx="8"/>
-  <text x="240" y="308" text-anchor="middle" fill="#b91c1c" font-size="10" font-weight="bold">CRITICAL lane (bypass everything)</text>
+  <text x="240" y="308" text-anchor="middle" fill="#b91c1c" font-size="10" font-weight="bold">CRITICAL lane (skips batching)</text>
   <text x="240" y="328" text-anchor="middle" fill="#7f1d1d" font-size="8.5">OTP / 2FA codes, security alerts, "your ride is here"</text>
   <text x="240" y="344" text-anchor="middle" fill="#7f1d1d" font-size="8.5">→ skip digest, skip quiet hours, skip frequency cap</text>
   <text x="240" y="360" text-anchor="middle" fill="#7f1d1d" font-size="8.5">→ fastest channel, dedicated capacity, tightest SLO</text>
