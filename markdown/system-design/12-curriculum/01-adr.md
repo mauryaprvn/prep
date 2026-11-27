@@ -32,6 +32,7 @@ Do not create a `calibration/` folder or maintain C-nodes. External engineering 
 markdown/system-design/
   index.md                       start page: groups in reading order
   AGENTS.md
+  00-estimation/                 M4
   01-request-path/               F4, F17
   02-identity-and-access/        F4
   03-data-modeling/              F1, F2
@@ -46,7 +47,7 @@ markdown/system-design/
   12-curriculum/                 this record, rubric, prompt index
 ```
 
-A two-digit prefix on a folder or file sets reading order in the reader and the file tree. Each folder keeps note-scoped assets in `<folder>/assets/<note-name>/`. Folders group foundations by the part of a system they cover; the F-node IDs stay fixed, so dependencies below do not change.
+A two-digit prefix on a folder or file sets reading order in the reader and the file tree. Each folder keeps note-scoped assets in `<folder>/assets/<note-name>/`. Folders group foundations by the part of a system they cover; the F-node IDs stay fixed, so dependencies below do not change. A dependency that needs a series of notes, such as Redis, gets a subfolder inside the group of its main role (`04-storage/redis/`), with its own two-digit prefixes and `assets/` folder.
 
 ## Meta Nodes
 

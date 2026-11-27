@@ -48,7 +48,7 @@ Teach a correct mechanism in a sequence the reader can follow. Cover trade-offs,
 
 Use `12-curriculum/01-adr.md` as the source of truth for the learning DAG and curriculum decisions.
 
-- Keep notes in the numbered group folders listed in the ADR file layout: `01-request-path/` to `09-specialized-structures/` for foundations, `10-problems/` for design problems (B-nodes), `11-drills/`, and `12-curriculum/`.
+- Keep notes in the numbered group folders listed in the ADR file layout: `00-estimation/` to `09-specialized-structures/` for foundations, `10-problems/` for design problems (B-nodes), `11-drills/`, and `12-curriculum/`.
 - Put a new foundation in the group for the part of a system it covers, not by F-node number. Give it the next two-digit prefix in that folder, or a lower one when other notes there depend on it.
 - Keep note-scoped assets in the note's folder, for example `04-storage/assets/<note-name>/`.
 - When you add, move, or rename a note, update the table in `index.md`.
