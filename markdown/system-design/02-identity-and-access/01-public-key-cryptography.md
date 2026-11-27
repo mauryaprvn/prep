@@ -85,7 +85,7 @@ verify(public_key, message, signature)   ->  valid or invalid
 
 Only the private key holder can produce a signature. Anyone with the public key can check one, and the public key gives no ability to produce one.
 
-Federated identity is built on signatures for this reason. Every service that consumes an identity token has to verify it, and almost none of them have any business issuing one. [Sessions and JWTs](04-sessions-and-jwts.md) treats the choice between `HS256` and `RS256` the same way, as a question of which parties can mint rather than one of speed.
+Federated identity is built on signatures for this reason. Every service that consumes an identity token has to verify it, and almost none of them have any business issuing one. [JWTs](05-jwts.md) treats the choice between `HS256` and `RS256` the same way, as a question of which parties can mint rather than one of speed.
 
 Signatures cost far more per byte than a shared secret does, which is why shared secrets still protect almost all of the traffic that crosses a network.
 
@@ -281,6 +281,6 @@ post-quantum
 ## 11. Related Notes
 
 - [Certificates and TLS](02-certificates-and-tls.md): binding a public key to a name, which is the gap this note leaves open.
-- [API Keys and Request Signing](04-api-keys-and-request-signing.md): the HMAC and asymmetric signing choice from section 2, applied to machine callers.
-- [Sessions and JWTs](04-sessions-and-jwts.md): where `HS256` versus `RS256` becomes an architectural decision.
-- [Pre-Signed URLs](07-presigned-urls.md): a MAC used as a capability, with an expiry.
+- [API Keys and Request Signing](03-api-keys-and-request-signing.md): the HMAC and asymmetric signing choice from section 2, applied to machine callers.
+- [JWTs](05-jwts.md): where `HS256` versus `RS256` becomes an architectural decision.
+- [Pre-Signed URLs](08-presigned-urls.md): a MAC used as a capability, with an expiry.

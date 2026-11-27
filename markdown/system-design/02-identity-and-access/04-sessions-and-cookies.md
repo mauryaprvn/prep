@@ -37,7 +37,7 @@ auth_strength  password + phishing-resistant MFA
 
 Three costs follow from repeating the proof rather than remembering it.
 
-The password is handled on every request, so every surface named in [API Keys and Request Signing](04-api-keys-and-request-signing.md) section 6 is now a password leak path rather than a key leak path. The difference matters because a user reuses a password across sites and an API key is used in one place.
+The password is handled on every request, so every surface named in [API Keys and Request Signing](03-api-keys-and-request-signing.md) section 6 is now a password leak path rather than a key leak path. The difference matters because a user reuses a password across sites and an API key is used in one place.
 
 Nothing can end the login. There is no record to delete, so stopping one browser means changing the password, which stops every browser the person owns and every integration that held it.
 
@@ -87,7 +87,7 @@ The rules for the id are short and they are all about it carrying no information
 The hash is a plain SHA-256 with no salt, because the input is already 128 random bits. Lookup still works: the server hashes what arrived and reads by the digest. This is the same argument as the API key verifier, for the same reason. A `sessions` table that stores ids in the clear hands an attacker a list of live logins; one that stores `sha256(id)` hands them digests they cannot present, and that single line of the schema is the whole difference.
 
 > [!IMPORTANT]
-> The asymmetry is the design. A stolen handle grants access until the record is invalidated, and invalidating the record makes every copy of that handle useless at once. That recoverability is what distinguishes a session id from a credential that carries its own authority, which is [JWTs](06-jwts.md).
+> The asymmetry is the design. A stolen handle grants access until the record is invalidated, and invalidating the record makes every copy of that handle useless at once. That recoverability is what distinguishes a session id from a credential that carries its own authority, which is [JWTs](05-jwts.md).
 
 <details><summary>A team encodes the user id in the session id as user_8f3a.9f3c2a7e..., arguing that it makes sharded lookup easier. What did they give up?</summary>Opacity, and with it two things. An attacker now learns a valid internal user id from any captured session id, which is useful for enumeration and for support-desk social engineering. And the server is tempted to read the user id from the handle rather than from the record, which turns a tamper-proof field into an attacker-supplied one. Shard on a hash of the id instead; the routing works and the handle still says nothing.</details>
 
@@ -166,14 +166,14 @@ one attribute value        at most 1,024 octets, or that attribute is ignored
 lifetime                   should not exceed 400 days
 ```
 
-A 128-bit session id is 32 hex characters, so the 4,096-octet cap is irrelevant here. It becomes relevant the moment somebody proposes putting a token in a cookie, which [JWTs](06-jwts.md) section 10 returns to.
+A 128-bit session id is 32 hex characters, so the 4,096-octet cap is irrelevant here. It becomes relevant the moment somebody proposes putting a token in a cookie, which [JWTs](05-jwts.md) section 10 returns to.
 
 > [!WARNING]
 > `SameSite` is a browser-side control, so it is a defence you do not operate. An old browser, an embedded webview, or a client that is not a browser at all applies none of it, which is why section 5 adds a server-side check rather than relying on `Lax`.
 
 <details><summary>Your session cookie is set with Domain=example.com so it works on both app.example.com and www.example.com. What did that cost?</summary>Every subdomain of `example.com` now receives the session id on every request, including `blog.example.com` running a CMS somebody else patches, `status.example.com` from a vendor, and any hostname an attacker can get pointed at infrastructure you do not control. One XSS or one takeover on the least important subdomain reads the handle for the most important one. Issue a separate cookie per host, or put the two apps on one host.</details>
 
-<details><summary>The login flow returns from an identity provider by POSTing to your callback, and the session cookie set before the redirect is missing on arrival. Which attribute is it?</summary>`SameSite=Strict`, which withholds the cookie on a cross-site top-level navigation, including the POST back from the provider. `Lax` sends it on a top-level navigation but not on a cross-site POST, so a provider that uses form POST, as SAML does, needs a separate short-lived cookie set with `SameSite=None; Secure` for the login attempt itself, while the session cookie stays `Lax`. [OAuth, OIDC, and SAML](05-oauth-oidc-and-saml.md) covers what that cookie holds.</details>
+<details><summary>The login flow returns from an identity provider by POSTing to your callback, and the session cookie set before the redirect is missing on arrival. Which attribute is it?</summary>`SameSite=Strict`, which withholds the cookie on a cross-site top-level navigation, including the POST back from the provider. `Lax` sends it on a top-level navigation but not on a cross-site POST, so a provider that uses form POST, as SAML does, needs a separate short-lived cookie set with `SameSite=None; Secure` for the login attempt itself, while the session cookie stays `Lax`. [OAuth, OIDC, and SAML](06-oauth-oidc-and-saml.md) covers what that cookie holds.</details>
 
 `SameSite` is the browser's half of the problem, and it has gaps. A request the user never made can still be same-site enough to carry the cookie, and a client that ignores `SameSite` altogether carries it regardless. In both cases the cookie arrives and the server cannot tell the request apart from a real one, so the server needs a check of its own.
 
@@ -211,7 +211,7 @@ The token and the `Origin` check are the two that belong on every write, because
 
 <details><summary>A team concludes that SameSite=Lax has made CSRF tokens unnecessary and removes them. Name two ways that is wrong.</summary>First, `Lax` still sends the cookie on a cross-site top-level navigation, so a `GET` that changes state, or a `POST` the browser treats as a navigation in some versions, still carries it. Second, `SameSite` is same-site, not same-origin: a cookie set without `Domain` is still sent on requests from `blog.example.com`, so one compromised subdomain defeats it entirely. The token is checked by your server, which is why it survives both.</details>
 
-<details><summary>Your API is called by a mobile app that attaches the session id in an Authorization header rather than a cookie. Does it need CSRF protection?</summary>No, and the reason is worth being precise about: CSRF exists because the browser attaches the credential automatically. A header the client sets by hand is never attached by the browser on someone else's behalf, so there is no forged request to defend against. The same reasoning is why a pure-header API gives up on cookies and takes on the token-storage problem instead, which section 6 and [JWTs](06-jwts.md) section 10 cover.</details>
+<details><summary>Your API is called by a mobile app that attaches the session id in an Authorization header rather than a cookie. Does it need CSRF protection?</summary>No, and the reason is worth being precise about: CSRF exists because the browser attaches the credential automatically. A header the client sets by hand is never attached by the browser on someone else's behalf, so there is no forged request to defend against. The same reasoning is why a pure-header API gives up on cookies and takes on the token-storage problem instead, which section 6 and [JWTs](05-jwts.md) section 10 cover.</details>
 
 Every defence so far assumes the hostile request comes from somewhere else. A script running on your own page has the cookie's authority without ever reading the cookie, and it can read the CSRF token out of the DOM as easily as your own code can.
 
@@ -472,17 +472,17 @@ Signal: audit events from a user whose account was disabled a few seconds earlie
 
 Signal: a session id visible in a URL in a recorded support call or a screenshot in a ticket.
 
-<details><summary>Cause and fix</summary>Something accepts the session id from a URL parameter, which is usually a legacy fallback for clients without cookies. That is also a fixation vector, because it lets an attacker hand the victim a link that sets their session. Remove the fallback entirely; a client that cannot hold a cookie needs a header, and [API Keys and Request Signing](04-api-keys-and-request-signing.md) section 6 lists the six places a credential in a URL ends up.</details>
+<details><summary>Cause and fix</summary>Something accepts the session id from a URL parameter, which is usually a legacy fallback for clients without cookies. That is also a fixation vector, because it lets an attacker hand the victim a link that sets their session. Remove the fallback entirely; a client that cannot hold a cookie needs a header, and [API Keys and Request Signing](03-api-keys-and-request-signing.md) section 6 lists the six places a credential in a URL ends up.</details>
 
 ## 12. What this does not solve
 
 ### Identity across more than one application
 
-A session id from `app.example.com` means nothing to any other service, by design, because its meaning is a row in one database. Making it mean something elsewhere means every verifier calling that database on every request. [JWTs](06-jwts.md) is the design for the other shape, and it pays for portability with the revocation this note gets for free.
+A session id from `app.example.com` means nothing to any other service, by design, because its meaning is a row in one database. Making it mean something elsewhere means every verifier calling that database on every request. [JWTs](05-jwts.md) is the design for the other shape, and it pays for portability with the revocation this note gets for free.
 
 ### Who authenticated the user in the first place
 
-Sections 2 and 3 record that a login happened without ever describing how the person proved themselves. Passwords, passkeys, MFA factors and their enrolment are their own subject, and when the proof happens somewhere else entirely, [OAuth, OIDC, and SAML](05-oauth-oidc-and-saml.md) covers what comes back and how it is validated. Federation bootstraps the session in this note; it does not replace it.
+Sections 2 and 3 record that a login happened without ever describing how the person proved themselves. Passwords, passkeys, MFA factors and their enrolment are their own subject, and when the proof happens somewhere else entirely, [OAuth, OIDC, and SAML](06-oauth-oidc-and-saml.md) covers what comes back and how it is validated. Federation bootstraps the session in this note; it does not replace it.
 
 ### What the user may do
 
@@ -556,8 +556,8 @@ entropy      64 bits is the floor, 128 bits is the usual length
 ## 15. Related Notes
 
 - [Public-Key Cryptography](01-public-key-cryptography.md): what `Secure` depends on, and why the cookie is plaintext at every hop that terminates TLS.
-- [API Keys and Request Signing](04-api-keys-and-request-signing.md): the same handle-and-verifier pattern for a program, and section 6 there for where a credential leaks after termination.
-- [JWTs](06-jwts.md): the credential that carries its own claims, for verifiers that cannot read this note's record.
-- [OAuth, OIDC, and SAML](05-oauth-oidc-and-saml.md): where the login event in section 1 comes from when another system performs it.
+- [API Keys and Request Signing](03-api-keys-and-request-signing.md): the same handle-and-verifier pattern for a program, and section 6 there for where a credential leaks after termination.
+- [JWTs](05-jwts.md): the credential that carries its own claims, for verifiers that cannot read this note's record.
+- [OAuth, OIDC, and SAML](06-oauth-oidc-and-saml.md): where the login event in section 1 comes from when another system performs it.
 - [Redis Internals](../04-storage/05-redis-internals.md): the store most of these sessions live in, and why its TTL implements the idle clock.
 - [Idempotency Tokens](../06-consistency/04-idempotency-tokens.md): the mechanism behind the last row of section 5's defence table.

@@ -66,7 +66,7 @@ A design built around the socket loses messages as soon as the app is background
 
 - **A globally ordered message bus across all conversations.** Order is per-channel. Nothing needs cross-channel global order, and faking it is expensive.
 - **Ranked / algorithmic feeds.** That's read-heavy feeds (B1). Chat is chronological by seq.
-- **Media storage / transcoding.** Messages carry media *references*; bytes live in object storage + CDN (B4). (Image/voice-note upload = presigned URL, see [presigned-urls](../02-identity-and-access/07-presigned-urls.md).)
+- **Media storage / transcoding.** Messages carry media *references*; bytes live in object storage + CDN (B4). (Image/voice-note upload = presigned URL, see [presigned-urls](../02-identity-and-access/08-presigned-urls.md).)
 - **The cryptography primitives themselves.** We use the Signal protocol (X3DH and Double Ratchet) at the systems level: key distribution, multi-device support, and blind relay. We do not derive the curve math.
 - **Voice media processing** beyond routing (no server-side mixing/transcode in the baseline; an SFU forwards).
 - **Search over message content.** Inverted index (B5); and for E2EE it's client-side only (server sees ciphertext).

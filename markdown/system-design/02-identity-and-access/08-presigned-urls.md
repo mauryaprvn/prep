@@ -6,7 +6,7 @@ That design works until it meets volume. Every byte now arrives at your service 
 
 The way out is to keep the decision and give up the bytes. Your service signs a request that the client then sends to the store on its own, with no AWS credentials of its own and no SDK. This note is about how that signature is built, what the store does with it when the request lands, and the two things the design cannot do: bound the upload, and take one link back.
 
-It assumes [API Keys and Request Signing](04-api-keys-and-request-signing.md), which teaches the canonical request and the HMAC over it. The new idea here is handing that signed request to someone else.
+It assumes [API Keys and Request Signing](03-api-keys-and-request-signing.md), which teaches the canonical request and the HMAC over it. The new idea here is handing that signed request to someone else.
 
 ## 1. The alternatives to signing a URL
 
@@ -335,7 +335,7 @@ authority
 
 ## Related Notes
 
-- [API Keys and Request Signing](04-api-keys-and-request-signing.md): the canonical request and the HMAC over it, in the header case.
+- [API Keys and Request Signing](03-api-keys-and-request-signing.md): the canonical request and the HMAC over it, in the header case.
 - [Public-Key Cryptography](01-public-key-cryptography.md): HMAC, and why a keyed hash proves possession of a secret.
-- [Sessions and JWTs](04-sessions-and-jwts.md): the same stateless-versus-stored-state choice, for identity instead of one request.
-- [OCI Go SDK Request Signing](08-oci-go-sdk-request-signing.md): the signing path on the other cloud, including how its principals get their keys.
+- [JWTs](05-jwts.md): the same stateless-versus-stored-state choice, for identity instead of one request.
+- [OCI Go SDK Request Signing](09-oci-go-sdk-request-signing.md): the signing path on the other cloud, including how its principals get their keys.

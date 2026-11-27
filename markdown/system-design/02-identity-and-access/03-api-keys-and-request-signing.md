@@ -349,7 +349,7 @@ None of that stops browsers and mobile apps from calling APIs. It means the cred
 | a backend the team owns | a small server holds the confidential credentials and exposes a narrow API to the browser |
 | short-lived per-user tokens | the browser only ever holds minutes-old credentials |
 
-Both of those are the subject of their own notes: [Sessions and Cookies](05-sessions-and-cookies.md) and [JWTs](06-jwts.md). A key can still ride along in a browser as a public identifier for analytics or routing. It carries no authority.
+Both of those are the subject of their own notes: [Sessions and Cookies](04-sessions-and-cookies.md) and [JWTs](05-jwts.md). A key can still ride along in a browser as a public identifier for analytics or routing. It carries no authority.
 
 <details><summary>Your logs redact Authorization. A new integration sends X-Acme-Token. What breaks?</summary>Nothing visibly. The token is written to the access log in full, flows into the trace backend and the warehouse, and stays there for the retention period, while every dashboard says redaction is on. The wrong fix is adding `X-Acme-Token` to the list, because the next integration invents another name. Match `*-Token` and the type prefix instead, and audit the export path with a scan for the prefix rather than trusting the configuration.</details>
 
@@ -477,10 +477,10 @@ The same construction appears across the stack under other names:
 | Where | The mechanism |
 | --- | --- |
 | mTLS client certificates | this signature, built into the TLS handshake, covered in [Public-Key Cryptography](01-public-key-cryptography.md) section 8 |
-| `private_key_jwt` client authentication | this signature over a small JWT, in [OAuth, OIDC, and SAML](05-oauth-oidc-and-saml.md) |
+| `private_key_jwt` client authentication | this signature over a small JWT, in [OAuth, OIDC, and SAML](06-oauth-oidc-and-saml.md) |
 | provider-signed webhooks | the provider signs outbound; the receiver verifies with the public half |
 | DPoP-bound access tokens | a short signed JWT per call, proving possession of a bound key |
-| OCI request signing | an HTTP-signature profile of exactly this, walked through in [OCI Request Signing](08-oci-go-sdk-request-signing.md) |
+| OCI request signing | an HTTP-signature profile of exactly this, walked through in [OCI Request Signing](09-oci-go-sdk-request-signing.md) |
 
 > [!IMPORTANT]
 > Bearer is the default because it is ergonomic. Proof of possession is the upgrade when a leaked credential costs too much, and the upgrade path runs bearer, HMAC signature, private-key signature, in that order of cost to the caller.
@@ -531,11 +531,11 @@ Signal: a long run of 401s from one source, with response-time distributions tha
 
 ### Which process, and which person
 
-A key proves that the caller knows a secret. It does not say which machine sent the request, which process on that machine, or which human asked for it. Source networks, per-key rate limits and audit attribution are the layers that narrow that, and none of them turns a program's credential into a person's identity. When each request needs a specific user's permissions, one key per integration is the wrong shape, and [OAuth, OIDC, and SAML](05-oauth-oidc-and-saml.md) is the right one.
+A key proves that the caller knows a secret. It does not say which machine sent the request, which process on that machine, or which human asked for it. Source networks, per-key rate limits and audit attribution are the layers that narrow that, and none of them turns a program's credential into a person's identity. When each request needs a specific user's permissions, one key per integration is the wrong shape, and [OAuth, OIDC, and SAML](06-oauth-oidc-and-saml.md) is the right one.
 
 ### A human's login
 
-Keys carry no MFA, no logout, no idle timeout and no step-up. A long-lived human login built on an API key has none of the controls a session has, which is what [Sessions and Cookies](05-sessions-and-cookies.md) is about.
+Keys carry no MFA, no logout, no idle timeout and no step-up. A long-lived human login built on an API key has none of the controls a session has, which is what [Sessions and Cookies](04-sessions-and-cookies.md) is about.
 
 ### Delegated consent
 
@@ -607,8 +607,8 @@ skew window     5 minutes is the common published default
 ## 13. Related Notes
 
 - [Public-Key Cryptography](01-public-key-cryptography.md): what TLS establishes before any of this runs, and the hash-versus-MAC-versus-signature table that section 8 applies.
-- [Pre-Signed URLs](07-presigned-urls.md): HMAC request signing narrowed to one object and one expiry.
-- [OCI Request Signing](08-oci-go-sdk-request-signing.md): asymmetric request signing as a production SDK builds it, with the exact canonical bytes.
-- [Sessions and Cookies](05-sessions-and-cookies.md): the credential for a human in a browser, which section 6 says a key cannot be.
-- [JWTs](06-jwts.md): a credential that carries its own claims, for the case where the verifier cannot ask a central store.
-- [OAuth, OIDC, and SAML](05-oauth-oidc-and-saml.md): delegated access, which a shared secret between two companies cannot express.
+- [Pre-Signed URLs](08-presigned-urls.md): HMAC request signing narrowed to one object and one expiry.
+- [OCI Request Signing](09-oci-go-sdk-request-signing.md): asymmetric request signing as a production SDK builds it, with the exact canonical bytes.
+- [Sessions and Cookies](04-sessions-and-cookies.md): the credential for a human in a browser, which section 6 says a key cannot be.
+- [JWTs](05-jwts.md): a credential that carries its own claims, for the case where the verifier cannot ask a central store.
+- [OAuth, OIDC, and SAML](06-oauth-oidc-and-saml.md): delegated access, which a shared secret between two companies cannot express.

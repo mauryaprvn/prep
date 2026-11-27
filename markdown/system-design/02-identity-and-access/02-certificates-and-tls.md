@@ -694,6 +694,6 @@ key custody
 ## 15. Related Notes
 
 - [Public-Key Cryptography](01-public-key-cryptography.md): the signatures and key agreement this note binds to a name.
-- [API Keys and Request Signing](04-api-keys-and-request-signing.md): what the server still doesn't know about the client after the handshake.
-- [Sessions and JWTs](04-sessions-and-jwts.md): the credentials that ride inside the tunnel this note builds.
-- [Pre-Signed URLs](07-presigned-urls.md): handing out a narrow capability without handing over a key.
+- [API Keys and Request Signing](03-api-keys-and-request-signing.md): what the server still doesn't know about the client after the handshake.
+- [Sessions and Cookies](04-sessions-and-cookies.md) and [JWTs](05-jwts.md): the credentials that ride inside the tunnel this note builds.
+- [Pre-Signed URLs](08-presigned-urls.md): handing out a narrow capability without handing over a key.

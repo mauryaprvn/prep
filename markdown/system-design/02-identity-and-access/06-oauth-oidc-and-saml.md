@@ -899,7 +899,8 @@ SAML sharp edges
 
 ## 20. Related Notes
 
-- [Sessions and JWTs](04-sessions-and-jwts.md): the local session you create once federation hands you an identity.
-- [SSO in Production](06-sso-in-production.md): provisioning, logout, account linking and tenant routing.
+- [Sessions and Cookies](04-sessions-and-cookies.md): the local session you create once federation hands you an identity.
+- [JWTs](05-jwts.md): the validation gates and key discovery behind the ID and access tokens here.
+- [SSO in Production](07-sso-in-production.md): provisioning, logout, account linking and tenant routing.
 - [Public-Key Cryptography](01-public-key-cryptography.md): the signatures every assertion and token here depends on.
 - [Certificates and TLS](02-certificates-and-tls.md): how the signing keys get bound to an issuer you trust.

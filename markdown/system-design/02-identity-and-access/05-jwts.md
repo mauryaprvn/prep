@@ -14,11 +14,11 @@ This note builds the token in order, from the three segments and the signature t
 
 ## 1. Asking one service what the credential means
 
-Take the design [Sessions and Cookies](05-sessions-and-cookies.md) ends at and stretch it across a fleet. The browser still holds a session id, and now twelve services rather than one need to know what that id means, so each of them asks.
+Take the design [Sessions and Cookies](04-sessions-and-cookies.md) ends at and stretch it across a fleet. The browser still holds a session id, and now twelve services rather than one need to know what that id means, so each of them asks.
 
 ![Every verifier asks one service what the request's credential means](assets/jwts/02-ask-the-session-service.svg)
 
-A session id is a handle, so resolving it is the only thing a verifier can do with it. For a single application that's a feature, and [Sessions and Cookies](05-sessions-and-cookies.md) section 3 treats it as one: the meaning lives in a single row, so a single write changes it everywhere at once. Across twelve services the same property starts to look different.
+A session id is a handle, so resolving it is the only thing a verifier can do with it. For a single application that's a feature, and [Sessions and Cookies](04-sessions-and-cookies.md) section 3 treats it as one: the meaning lives in a single row, so a single write changes it everywhere at once. Across twelve services the same property starts to look different.
 
 ```text
 4,000 requests/second at the edge
@@ -346,9 +346,9 @@ In a browser the only question that separates the storage options is which of th
 | `sessionStorage` | per-tab lifetime | read by any script on the page |
 | IndexedDB | async, holds more | read by any script on the page |
 
-The cookie row carries a cost a session id never runs into. [Sessions and Cookies](05-sessions-and-cookies.md) section 5 mentions the 4,096-octet limit on a cookie's name and value and dismisses it as irrelevant for a 32-character handle, which it is. A token is not a handle. The one in section 2 runs to 680 octets under `RS256`, because a 2048-bit RSA signature is 256 bytes and base64url alone expands that to 342 characters; the same claims under `ES256` come to 424, since a P-256 signature is 64 bytes. Add group memberships, a tenant list or a permission set and the payload reaches a few kilobytes and stops fitting. If you find yourself splitting it across cookies to get under the cap, the claim set belongs behind a lookup rather than in the credential.
+The cookie row carries a cost a session id never runs into. [Sessions and Cookies](04-sessions-and-cookies.md) section 5 mentions the 4,096-octet limit on a cookie's name and value and dismisses it as irrelevant for a 32-character handle, which it is. A token is not a handle. The one in section 2 runs to 680 octets under `RS256`, because a 2048-bit RSA signature is 256 bytes and base64url alone expands that to 342 characters; the same claims under `ES256` come to 424, since a P-256 signature is 64 bytes. Add group memberships, a tenant list or a permission set and the payload reaches a few kilobytes and stops fitting. If you find yourself splitting it across cookies to get under the cap, the claim set belongs behind a lookup rather than in the credential.
 
-The bottom three differ in lifetime and ergonomics, and on the question that decides the matter they are identical: an injected script reads all of them. [Sessions and Cookies](05-sessions-and-cookies.md) section 7 works through what that costs for a session id, and a token is worse in one specific way. A stolen session id becomes useless the moment someone deletes the record. A stolen access token keeps working until `exp` no matter what anyone deletes, which is section 9 showing up again as a consequence of theft.
+The bottom three differ in lifetime and ergonomics, and on the question that decides the matter they are identical: an injected script reads all of them. [Sessions and Cookies](04-sessions-and-cookies.md) section 7 works through what that costs for a session id, and a token is worse in one specific way. A stolen session id becomes useless the moment someone deletes the record. A stolen access token keeps working until `exp` no matter what anyone deletes, which is section 9 showing up again as a consequence of theft.
 
 The in-memory variable is the option that gets oversold. It survives a reload badly, which is the whole point, but while the page is open a script on that page reads the variable as easily as it reads `localStorage`. It narrows the window without changing who can reach the token inside it.
 
@@ -363,7 +363,7 @@ The shape that removes the question is a backend you own:
 6. refresh tokens never leave the server
 ```
 
-Now the browser is back to the revocable handle from [Sessions and Cookies](05-sessions-and-cookies.md), the access and refresh tokens sit where no script can reach them, and the twelve services behind the gateway still verify locally. You pay for a backend on the path of every call: a service to run and a hop to fund.
+Now the browser is back to the revocable handle from [Sessions and Cookies](04-sessions-and-cookies.md), the access and refresh tokens sit where no script can reach them, and the twelve services behind the gateway still verify locally. You pay for a backend on the path of every call: a service to run and a hop to fund.
 
 A single-page app with no backend of its own can hold tokens, with the discipline that makes the exposure survivable: Authorization Code with PKCE as the login flow rather than implicit, access-token lifetimes short enough that a leak window stays small, refresh-token rotation if refresh tokens are issued to it at all, exact redirect-URI allowlisting at the authorization server, a Content Security Policy strict enough to make XSS hard to land, and logout that revokes server-side state rather than clearing client storage.
 
@@ -411,7 +411,7 @@ Signal: `sub`, `tenant` or `scope` values in a vendor dashboard nobody exported 
 
 ### Who authenticated the user, and how
 
-Every claim in section 2 is an assertion by the issuer about an event this note never watches. Whether `user_8f3a` proved themselves with a password, a passkey or a phishable code is in `amr` and `auth_time` if the issuer sets them, and [OAuth, OIDC, and SAML](05-oauth-oidc-and-saml.md) is where the login event itself is designed.
+Every claim in section 2 is an assertion by the issuer about an event this note never watches. Whether `user_8f3a` proved themselves with a password, a passkey or a phishable code is in `amr` and `auth_time` if the issuer sets them, and [OAuth, OIDC, and SAML](06-oauth-oidc-and-saml.md) is where the login event itself is designed.
 
 ### What the subject may do
 
@@ -419,7 +419,7 @@ Every claim in section 2 is an assertion by the issuer about an event this note 
 
 ### Theft
 
-A bearer token works for whoever holds it, and nothing in sections 2 to 8 tells the legitimate holder apart from a thief. Sender-constrained tokens add a proof of possession that this note's token does not carry, and [OAuth, OIDC, and SAML](05-oauth-oidc-and-saml.md) builds the two mechanisms. Short lifetimes bound the damage instead, which is a smaller and cheaper answer.
+A bearer token works for whoever holds it, and nothing in sections 2 to 8 tells the legitimate holder apart from a thief. Sender-constrained tokens add a proof of possession that this note's token does not carry, and [OAuth, OIDC, and SAML](06-oauth-oidc-and-saml.md) builds the two mechanisms. Short lifetimes bound the damage instead, which is a smaller and cheaper answer.
 
 ### A hostile device
 
@@ -494,6 +494,6 @@ browser      HttpOnly cookie to a backend that holds the tokens
 ## 15. Related Notes
 
 - [Public-Key Cryptography](01-public-key-cryptography.md): why `HS256` and `RS256` are an architectural choice rather than a performance one.
-- [API Keys and Request Signing](04-api-keys-and-request-signing.md): the same credential question for a program, and the signing input as a security boundary.
-- [Sessions and Cookies](05-sessions-and-cookies.md): the handle-and-record design this note trades away, and the store it keeps for browsers.
-- [OAuth, OIDC, and SAML](05-oauth-oidc-and-saml.md): where these three tokens come from when another system performs the login.
+- [API Keys and Request Signing](03-api-keys-and-request-signing.md): the same credential question for a program, and the signing input as a security boundary.
+- [Sessions and Cookies](04-sessions-and-cookies.md): the handle-and-record design this note trades away, and the store it keeps for browsers.
+- [OAuth, OIDC, and SAML](06-oauth-oidc-and-saml.md): where these three tokens come from when another system performs the login.

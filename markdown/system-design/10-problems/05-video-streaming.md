@@ -14,7 +14,7 @@ Every architectural choice below follows from those three claims.
 
 **Recognition signal (Beat 3):** you are in this bucket whenever the payload is *large immutable media* (video, audio, large images/files), reads dwarf writes, and the right answer is "serve the bytes from the edge, store metadata in a DB, and do the heavy work in an async pipeline." If the prompt is really about a clever data structure, it is a different bucket. If it is about *low-latency live ingest*, that is realtime (B2), not this.
 
-> **Foundations this leans on:** [Storage families](../04-storage/01-storage-families.md) (F3: object vs block vs DB), [Pre-signed URLs](../02-identity-and-access/07-presigned-urls.md) (F4: direct-to-store upload), [Caching & read scaling / CDNs](../07-read-path/01-caching-and-read-scaling.md) (F8), [Messaging & streams](../08-async/01-messaging-and-streams.md) (F9: the transcode queue + event bus), and [Partitioning & sharding](../05-scaling-data/02-partitioning-and-sharding.md) (F6: metadata sharding).
+> **Foundations this leans on:** [Storage families](../04-storage/01-storage-families.md) (F3: object vs block vs DB), [Pre-signed URLs](../02-identity-and-access/08-presigned-urls.md) (F4: direct-to-store upload), [Caching & read scaling / CDNs](../07-read-path/01-caching-and-read-scaling.md) (F8), [Messaging & streams](../08-async/01-messaging-and-streams.md) (F9: the transcode queue + event bus), and [Partitioning & sharding](../05-scaling-data/02-partitioning-and-sharding.md) (F6: metadata sharding).
 
 ---
 
