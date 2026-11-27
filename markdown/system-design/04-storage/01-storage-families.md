@@ -164,7 +164,7 @@ CREATE TABLE messages_by_room (
 
 `msg_id` is in the key so that two messages with the same timestamp do not overwrite each other.
 
-Engine and distribution: LSM (see [LSM Trees](03-lsm-trees.md)). Cassandra and ScyllaDB hash the partition key onto a token ring and replicate leaderlessly. Bigtable and HBase split rows into sorted key ranges, each served by one server at a time. Cassandra 5.0 added storage-attached indexes (SAI), which make some non-key filters practical, but a query that touches every node is still slow.
+Engine and distribution: LSM (see [LSM Trees](04-lsm-trees.md)). Cassandra and ScyllaDB hash the partition key onto a token ring and replicate leaderlessly. Bigtable and HBase split rows into sorted key ranges, each served by one server at a time. Cassandra 5.0 added storage-attached indexes (SAI), which make some non-key filters practical, but a query that touches every node is still slow.
 
 Systems: Cassandra, ScyllaDB, Bigtable, HBase. DynamoDB's partition key plus sort key gives the same modeling style.
 
@@ -198,7 +198,7 @@ Engine and distribution: hash tables and structures in RAM, with optional snapsh
 
 Systems: Redis, Valkey (the Linux Foundation fork of Redis 7.2), Memcached, Hazelcast.
 
-The hard parts of caching are invalidation and stampede protection, covered in [Caching and Read Scaling](../07-read-path/01-caching-and-read-scaling.md). Redis internals are in [Redis Internals](04-redis-internals.md).
+The hard parts of caching are invalidation and stampede protection, covered in [Caching and Read Scaling](../07-read-path/01-caching-and-read-scaling.md). Redis internals are in [Redis Internals](05-redis-internals.md).
 
 #### Search
 
@@ -279,7 +279,7 @@ The RUM conjecture (Athanassoulis et al., 2016): an access method has three over
 
 The same relational model runs on both engines: PostgreSQL on a B-tree, CockroachDB and TiDB on LSM engines (Pebble, RocksDB). MyRocks puts an LSM engine under MySQL in Percona Server and MariaDB.
 
-How each engine writes and reads, and the amplification numbers, are in [Database Storage Engines](02-database-storage-engines.md) and [LSM Trees](03-lsm-trees.md).
+How each engine writes and reads, and the amplification numbers, are in [Database Storage Engines](03-database-storage-engines.md) and [LSM Trees](04-lsm-trees.md).
 
 ### Step 4: distribution from scale and failure needs
 
@@ -553,9 +553,10 @@ column store       few columns, all rows     (OLAP)
 
 ## 12. Related Notes
 
-- [Database Storage Engines](02-database-storage-engines.md): pages, heap files, B-tree and LSM write and read paths, WAL, buffer pool.
-- [LSM Trees](03-lsm-trees.md): the write-optimized engine end to end.
-- [Redis Internals](04-redis-internals.md) and [Redis as a Distributed System](05-redis-as-a-distributed-system.md): the in-memory family in depth.
+- [Write-Ahead Logging and Crash Recovery](02-write-ahead-logging.md) for durable commits and recovery.
+- [Database Storage Engines](03-database-storage-engines.md) for heap pages, B-tree indexes, and the buffer pool.
+- [LSM Trees](04-lsm-trees.md): the write-optimized engine end to end.
+- [Redis Internals](05-redis-internals.md) and [Redis as a Distributed System](06-redis-as-a-distributed-system.md): the in-memory family in depth.
 - [Access Patterns and Keys](../03-data-modeling/01-access-patterns-and-keys.md) and [Index Fundamentals](../03-data-modeling/07-index-fundamentals.md): keys, partition keys, and indexes.
 - [Normalization and Denormalization](../03-data-modeling/05-normalization.md): embed or normalize.
 - [Replication](../05-scaling-data/01-replication.md) and [Partitioning and Sharding](../05-scaling-data/02-partitioning-and-sharding.md): the distribution step in depth.

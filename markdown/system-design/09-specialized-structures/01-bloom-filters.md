@@ -165,7 +165,7 @@ So much for the cost of the error. Section 6 is the cost of the error landing in
 
 A Bloom filter gates work. The `1%` is harmless when the gated work is something you were willing to do anyway, and it is a correctness bug when the gated work is the only thing that would have produced a correct result. The same structure, at the same `p`, is right in one position and wrong in the other.
 
-**The comfortable position: in front of a file that might hold the key.** An LSM-tree read has to decide which of many immutable files could contain a key. Each file carries a filter over its own keys, and a filter answering "definitely not present" removes that file from the search with no I/O. A false positive costs one block read that returns nothing, and the engine goes on to the next file and still returns the correct answer. The error rate here converts directly into wasted disk reads, so 10 bits per key is a comfortable default, and Cassandra relaxes `bloom_filter_fp_chance` from 0.01 to 0.1 under levelled compaction, where a key can be in at most one file per level and the fan-out being filtered is small to begin with. [LSM Trees](../04-storage/03-lsm-trees.md) covers that read path.
+**The comfortable position: in front of a file that might hold the key.** An LSM-tree read has to decide which of many immutable files could contain a key. Each file carries a filter over its own keys, and a filter answering "definitely not present" removes that file from the search with no I/O. A false positive costs one block read that returns nothing, and the engine goes on to the next file and still returns the correct answer. The error rate here converts directly into wasted disk reads, so 10 bits per key is a comfortable default, and Cassandra relaxes `bloom_filter_fp_chance` from 0.01 to 0.1 under levelled compaction, where a key can be in at most one file per level and the fan-out being filtered is small to begin with. [LSM Trees](../04-storage/04-lsm-trees.md) covers that read path.
 
 **The uncomfortable position: the crawler.** A false positive means a URL that was never fetched is recorded as seen and never fetched again. No later stage can repair it, because the only evidence that the page existed was the fetch that did not happen. At 1% over a billion URLs that is ten million pages missing from the index, with no log line anywhere saying so.
 
@@ -540,6 +540,6 @@ fail direction   the error fails towards extra work; an empty filter answers "de
 ## 15. Related Notes
 
 - [Data Structures for Scale](00-overview.md): which sketch answers which question, and where the membership filters sit among them.
-- [LSM Trees](../04-storage/03-lsm-trees.md): the per-file filter in section 6, inside the read path it exists to shorten.
+- [LSM Trees](../04-storage/04-lsm-trees.md): the per-file filter in section 6, inside the read path it exists to shorten.
 - [Caching and Read Scaling](../07-read-path/01-caching-and-read-scaling.md): the one-hit-wonder and negative-cache placements from section 10.
 - [Partitioning and Sharding](../05-scaling-data/02-partitioning-and-sharding.md): how a key reaches the shard whose filter in section 8 covers it.

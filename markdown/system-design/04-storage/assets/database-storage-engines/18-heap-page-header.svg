@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 568" width="900" height="511" role="img" aria-labelledby="title description" xml:space="preserve">
+  <title id="title">The 24-byte header of PostgreSQL heap page 1842</title>
+  <desc id="description">Bytes 0 through 23 hold eight fields. The page LSN is used for write-back and redo. pd_lower is 36 and pd_upper is 8032, leaving a free gap of 7996 bytes. pd_special equals the page size, 8192. pd_prune_xid is a hint for pruning old row versions.</desc>
+  <style>
+    text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; white-space: pre; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  </style>
+  <defs>
+  </defs>
+  <rect x="0" y="0" width="1000" height="568" rx="0" fill="#fff" stroke="none" stroke-width="1.25"/>
+  <rect x="18" y="15" width="964" height="537" rx="10" fill="#fff" stroke="#e2ded6" stroke-width="1.25"/>
+  <text x="38" y="46" font-size="19" fill="#1c1c1c" font-weight="650" text-anchor="start">Heap page 1842 · page header</text>
+  <text x="960" y="46" font-size="15" fill="#67645f" font-weight="550" text-anchor="end">PostgreSQL 18 · first 24 bytes of the page</text>
+  <text x="42" y="76" font-size="15" fill="#67645f" font-weight="550" text-anchor="start">Page bytes</text>
+  <text x="149" y="76" font-size="15" fill="#67645f" font-weight="550" text-anchor="start">Size</text>
+  <text x="218" y="76" font-size="15" fill="#67645f" font-weight="550" text-anchor="start">Header field</text>
+  <text x="440" y="76" font-size="15" fill="#67645f" font-weight="550" text-anchor="start">What the field tells PostgreSQL</text>
+  <rect x="32" y="86" width="936" height="49" rx="5" fill="#e0f4ee" stroke="none" stroke-width="1.25"/>
+  <text x="42" y="106" font-size="15" fill="#08745d" font-weight="600" text-anchor="start" class="mono">0–7</text>
+  <text x="149" y="106" font-size="15" fill="#08745d" font-weight="600" text-anchor="start" class="mono">8 B</text>
+  <text x="218" y="106" font-size="15" fill="#08745d" font-weight="600" text-anchor="start" class="mono">pd_lsn</text>
+  <text x="440" y="106" font-size="15" fill="#1c1c1c" font-weight="500" text-anchor="start">End of the WAL record for the last logged change to this page.</text>
+  <text x="440" y="125" font-size="15" fill="#67645f" font-weight="400" text-anchor="start">Page write-back waits for WAL through this position. Redo checks it.</text>
+  <rect x="32" y="139" width="936" height="29" rx="5" fill="#faf9f7" stroke="none" stroke-width="1.25"/>
+  <text x="42" y="159" font-size="15" fill="#1c1c1c" font-weight="600" text-anchor="start" class="mono">8–9</text>
+  <text x="149" y="159" font-size="15" fill="#1c1c1c" font-weight="600" text-anchor="start" class="mono">2 B</text>
+  <text x="218" y="159" font-size="15" fill="#1c1c1c" font-weight="600" text-anchor="start" class="mono">pd_checksum</text>
+  <text x="440" y="159" font-size="15" fill="#1c1c1c" font-weight="500" text-anchor="start">Helps detect damaged page bytes when data checksums are enabled.</text>
+  <rect x="32" y="172" width="936" height="49" rx="5" fill="#faf9f7" stroke="none" stroke-width="1.25"/>
+  <text x="42" y="192" font-size="15" fill="#1c1c1c" font-weight="600" text-anchor="start" class="mono">10–11</text>
+  <text x="149" y="192" font-size="15" fill="#1c1c1c" font-weight="600" text-anchor="start" class="mono">2 B</text>
+  <text x="218" y="192" font-size="15" fill="#1c1c1c" font-weight="600" text-anchor="start" class="mono">pd_flags</text>
+  <text x="440" y="192" font-size="15" fill="#1c1c1c" font-weight="500" text-anchor="start">VACUUM can set all-visible when every row is visible to all readers.</text>
+  <text x="440" y="211" font-size="15" fill="#67645f" font-weight="400" text-anchor="start">Other bits hint at a full page or a reusable slot.</text>
+  <rect x="32" y="225" width="936" height="29" rx="5" fill="#ebeafd" stroke="none" stroke-width="1.25"/>
+  <text x="42" y="245" font-size="15" fill="#4848b3" font-weight="600" text-anchor="start" class="mono">12–13</text>
+  <text x="149" y="245" font-size="15" fill="#4848b3" font-weight="600" text-anchor="start" class="mono">2 B</text>
+  <text x="218" y="245" font-size="15" fill="#4848b3" font-weight="600" text-anchor="start" class="mono">pd_lower</text>
+  <text x="440" y="245" font-size="15" fill="#1c1c1c" font-weight="500" text-anchor="start">36 · First free byte, just after the slot directory.</text>
+  <rect x="32" y="258" width="936" height="29" rx="5" fill="#ebeafd" stroke="none" stroke-width="1.25"/>
+  <text x="42" y="278" font-size="15" fill="#4848b3" font-weight="600" text-anchor="start" class="mono">14–15</text>
+  <text x="149" y="278" font-size="15" fill="#4848b3" font-weight="600" text-anchor="start" class="mono">2 B</text>
+  <text x="218" y="278" font-size="15" fill="#4848b3" font-weight="600" text-anchor="start" class="mono">pd_upper</text>
+  <text x="440" y="278" font-size="15" fill="#1c1c1c" font-weight="500" text-anchor="start">8,032 · First byte of the tuple area, just beyond the free gap.</text>
+  <rect x="32" y="291" width="936" height="29" rx="5" fill="#faf9f7" stroke="none" stroke-width="1.25"/>
+  <text x="42" y="311" font-size="15" fill="#1c1c1c" font-weight="600" text-anchor="start" class="mono">16–17</text>
+  <text x="149" y="311" font-size="15" fill="#1c1c1c" font-weight="600" text-anchor="start" class="mono">2 B</text>
+  <text x="218" y="311" font-size="15" fill="#1c1c1c" font-weight="600" text-anchor="start" class="mono">pd_special</text>
+  <text x="440" y="311" font-size="15" fill="#1c1c1c" font-weight="500" text-anchor="start">8,192 · End of this heap page. Index pages can reserve a tail area.</text>
+  <rect x="32" y="324" width="936" height="29" rx="5" fill="#faf9f7" stroke="none" stroke-width="1.25"/>
+  <text x="42" y="344" font-size="15" fill="#1c1c1c" font-weight="600" text-anchor="start" class="mono">18–19</text>
+  <text x="149" y="344" font-size="15" fill="#1c1c1c" font-weight="600" text-anchor="start" class="mono">2 B</text>
+  <text x="218" y="344" font-size="15" fill="#1c1c1c" font-weight="600" text-anchor="start" class="mono">pd_pagesize_version</text>
+  <text x="440" y="344" font-size="15" fill="#1c1c1c" font-weight="500" text-anchor="start">8 KiB · Layout version 4. PostgreSQL checks the page format.</text>
+  <rect x="32" y="357" width="936" height="49" rx="5" fill="#faf9f7" stroke="none" stroke-width="1.25"/>
+  <text x="42" y="377" font-size="15" fill="#1c1c1c" font-weight="600" text-anchor="start" class="mono">20–23</text>
+  <text x="149" y="377" font-size="15" fill="#1c1c1c" font-weight="600" text-anchor="start" class="mono">4 B</text>
+  <text x="218" y="377" font-size="15" fill="#1c1c1c" font-weight="600" text-anchor="start" class="mono">pd_prune_xid</text>
+  <text x="440" y="377" font-size="15" fill="#1c1c1c" font-weight="500" text-anchor="start">Oldest update or delete transaction ID tracked for pruning.</text>
+  <text x="440" y="396" font-size="15" fill="#67645f" font-weight="400" text-anchor="start">Hints when old row versions may be removable. Zero means no hint.</text>
+  <text x="38" y="437" font-size="19" fill="#1c1c1c" font-weight="650" text-anchor="start">Where the free-space offsets point</text>
+  <text x="960" y="437" font-size="15" fill="#67645f" font-weight="550" text-anchor="end">Page byte offsets · not to scale</text>
+  <rect x="40" y="472" width="135" height="34" rx="4" fill="#f1eee8" stroke="none" stroke-width="1.25"/>
+  <text x="108.5" y="494" font-size="15" fill="#1c1c1c" font-weight="650" text-anchor="middle">Header</text>
+  <rect x="177" y="472" width="148" height="34" rx="4" fill="#f1eee8" stroke="none" stroke-width="1.25"/>
+  <text x="252.0" y="494" font-size="15" fill="#1c1c1c" font-weight="650" text-anchor="middle">Slot directory</text>
+  <rect x="327" y="472" width="399" height="34" rx="4" fill="#ebeafd" stroke="none" stroke-width="1.25"/>
+  <text x="527.5" y="494" font-size="15" fill="#4848b3" font-weight="650" text-anchor="middle">Free gap · 7,996 B</text>
+  <rect x="728" y="472" width="231" height="34" rx="4" fill="#f1eee8" stroke="none" stroke-width="1.25"/>
+  <text x="844.5" y="494" font-size="15" fill="#1c1c1c" font-weight="650" text-anchor="middle">Tuple area</text>
+  <text x="40" y="463" font-size="14" fill="#67645f" font-weight="550" text-anchor="start" class="mono">0</text>
+  <text x="177" y="463" font-size="14" fill="#67645f" font-weight="550" text-anchor="middle" class="mono">24</text>
+  <text x="327" y="463" font-size="14" fill="#4848b3" font-weight="550" text-anchor="middle" class="mono">36 · pd_lower</text>
+  <text x="728" y="463" font-size="14" fill="#4848b3" font-weight="550" text-anchor="middle" class="mono">8,032 · pd_upper</text>
+  <text x="960" y="463" font-size="14" fill="#67645f" font-weight="550" text-anchor="end" class="mono">8,192 · pd_special</text>
+  <text x="500" y="533" font-size="16" fill="#4848b3" font-weight="650" text-anchor="middle" class="mono">pd_upper − pd_lower = 8,032 − 36 = 7,996 bytes</text>
+</svg>

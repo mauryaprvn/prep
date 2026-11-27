@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 316" width="900" height="284" role="img" aria-labelledby="title description" xml:space="preserve">
+  <title id="title">Checkpoint positions and the WAL replay range</title>
+  <desc id="description">The engine chooses LSN 100 as the recovery start and syncs pages needed to cover earlier changes. The update ends at 120 and the checkpoint completion record ends at 140. That record points back to 100. A full scan reads all the earlier WAL. With the checkpoint, recovery starts at 100 and reads through the commit at 160.</desc>
+  <style>
+    text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; white-space: pre; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  </style>
+  <defs>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M1,1 L9,5 L1,9" fill="none" stroke="#5b5bd6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M1,1 L9,5 L1,9" fill="none" stroke="#119c7d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <marker id="arrow-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M1,1 L9,5 L1,9" fill="none" stroke="#67645f" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="1000" height="316" rx="0" fill="#fff" stroke="none" stroke-width="1.25"/>
+  <rect x="18" y="14" width="964" height="281" rx="10" fill="#fff" stroke="#e2ded6" stroke-width="1.25"/>
+  <text x="39" y="44" font-size="19" fill="#1c1c1c" font-weight="650" text-anchor="start">WAL positions in order</text>
+  <rect x="39" y="66" width="108" height="93" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.25"/>
+  <text x="93" y="101" font-size="15" fill="#67645f" font-weight="600" text-anchor="middle">Earlier WAL</text>
+  <text x="93" y="125" font-size="14" fill="#67645f" text-anchor="middle" class="mono">… 80 …</text>
+  <rect x="155" y="66" width="194" height="93" rx="7" fill="#ebeafd" stroke="none" stroke-width="1.25"/>
+  <text x="252" y="91" font-size="19" fill="#4848b3" font-weight="650" text-anchor="middle" class="mono">100</text>
+  <text x="252" y="117" font-size="15" fill="#1c1c1c" font-weight="600" text-anchor="middle">Redo start</text>
+  <rect x="356" y="66" width="194" height="93" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.25"/>
+  <text x="453" y="91" font-size="19" fill="#1c1c1c" font-weight="650" text-anchor="middle" class="mono">120</text>
+  <text x="453" y="117" font-size="15" fill="#1c1c1c" font-weight="600" text-anchor="middle">Update ends</text>
+  <text x="453" y="141" font-size="13" fill="#67645f" font-weight="550" text-anchor="middle">42 → b@x</text>
+  <rect x="557" y="66" width="194" height="93" rx="7" fill="#ebeafd" stroke="none" stroke-width="1.25"/>
+  <text x="654" y="91" font-size="19" fill="#4848b3" font-weight="650" text-anchor="middle" class="mono">140</text>
+  <text x="654" y="117" font-size="15" fill="#1c1c1c" font-weight="600" text-anchor="middle">Checkpoint record ends</text>
+  <text x="654" y="141" font-size="13" fill="#67645f" font-weight="550" text-anchor="middle">Records redo start = 100</text>
+  <rect x="758" y="66" width="194" height="93" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.25"/>
+  <text x="855" y="91" font-size="19" fill="#1c1c1c" font-weight="650" text-anchor="middle" class="mono">160</text>
+  <text x="855" y="117" font-size="15" fill="#1c1c1c" font-weight="600" text-anchor="middle">Commit ends</text>
+  <text x="855" y="141" font-size="13" fill="#67645f" font-weight="550" text-anchor="middle">Transaction 150</text>
+  <line x1="649" y1="175" x2="257" y2="175" stroke="#5b5bd6" stroke-width="1.6" stroke-linecap="round" marker-end="url(#arrow-blue)"/>
+  <text x="453" y="195" font-size="15" fill="#67645f" font-weight="550" text-anchor="middle">Checkpoint record points back to 100</text>
+  <line x1="252" y1="272" x2="855" y2="272" stroke="#119c7d" stroke-width="1.6" stroke-linecap="round" marker-end="url(#arrow-green)"/>
+  <text x="551" y="264" font-size="15" fill="#08745d" font-weight="600" text-anchor="middle">With the checkpoint · read from 100</text>
+  <line x1="39" y1="229" x2="855" y2="229" stroke="#67645f" stroke-width="1.6" stroke-linecap="round" marker-end="url(#arrow-slate)"/>
+  <text x="453" y="221" font-size="15" fill="#67645f" font-weight="550" text-anchor="middle">Full scan · read all earlier WAL too</text>
+</svg>

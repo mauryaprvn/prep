@@ -552,4 +552,4 @@ Every failure in this list comes from trusting the index's candidates as the fin
 
 ---
 
-> **Related:** the [Ride-Matching HLD](../10-problems/04-ride-matching.md) puts this to work end-to-end (location pipeline, sharding, hot cells), and [LSM Trees](../04-storage/03-lsm-trees.md) shows the same "cheap filter in front of expensive work" pattern with Bloom filters instead of cells.
+> **Related:** the [Ride-Matching HLD](../10-problems/04-ride-matching.md) puts this to work end-to-end (location pipeline, sharding, hot cells), and [LSM Trees](../04-storage/04-lsm-trees.md) shows the same "cheap filter in front of expensive work" pattern with Bloom filters instead of cells.

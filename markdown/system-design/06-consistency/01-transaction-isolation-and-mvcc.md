@@ -1230,7 +1230,8 @@ Operational floor for any MVCC database at scale:
 - [Distributed Transactions](03-distributed-transactions.md): what atomicity and isolation cost once a transaction spans machines, and the anomalies a saga re-introduces at the business level.
 - [Idempotency Tokens](04-idempotency-tokens.md): the request-level version of the same problem, where the retry rather than the concurrent transaction is what duplicates the write.
 - [Consensus, Leases, and Fencing](05-consensus-leases-and-fencing.md): single-writer enforcement when the writers are separate processes.
-- [Database Storage Engines](../04-storage/02-database-storage-engines.md): the WAL and crash recovery under commit, and the on-disk form of version chains and undo records.
+- [Database Storage Engines](../04-storage/03-database-storage-engines.md) for the on-disk form of version chains and undo records.
+- [Write-Ahead Logging and Crash Recovery](../04-storage/02-write-ahead-logging.md) for commit durability.
 - [Operating Indexes](../03-data-modeling/10-operating-indexes.md): bloat, the visibility map, and index-only scans.
 
 Sources for implementation details: [PostgreSQL isolation](https://www.postgresql.org/docs/18/transaction-iso.html), [transaction IDs](https://www.postgresql.org/docs/18/transaction-id.html), and [vacuuming](https://www.postgresql.org/docs/18/routine-vacuuming.html). Operational thresholds above are examples, not vendor defaults.

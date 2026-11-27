@@ -708,7 +708,7 @@ write cost. A materialized view is the form the database manages for you.
 
 Enough optimizer literacy to survive follow-ups; depth lives in
 [Index Fundamentals](07-index-fundamentals.md) and
-[database-storage-engines.md](../04-storage/02-database-storage-engines.md).
+[database-storage-engines.md](../04-storage/03-database-storage-engines.md).
 
 ### 10.1 Sargability: can the predicate use an index?
 

@@ -1,66 +1,68 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 400" width="1200" height="400" xml:space="preserve">
-<style>
-  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; fill: #1f2328; white-space: pre; }
-  .t { font-size: 21px; font-weight: 650; }
-  .s { font-size: 14.5px; fill: #59636e; }
-  .h { font-size: 15.5px; font-weight: 650; }
-  .l { font-size: 14px; fill: #59636e; }
-  .lb { font-size: 14px; font-weight: 600; }
-  .k { font-size: 12px; font-weight: 650; fill: #59636e; letter-spacing: 0.6px; }
-  .n { font-size: 13px; font-weight: 700; fill: #ffffff; }
-  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13.5px; fill: #59636e; }
-  .mb { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; font-weight: 650; }
-  .ml { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
-  .halo { paint-order: stroke; stroke: #ffffff; stroke-width: 5px; stroke-linejoin: round; }
-</style>
-<defs><marker id="ai" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1f2328"/></marker><marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#0a58b8"/></marker><marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#b42318"/></marker><marker id="af" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#8c959f"/></marker><marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1a7f37"/></marker><marker id="aw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#8250df"/></marker><marker id="an" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#9a6700"/></marker></defs>
-<rect x="0" y="0" width="1200" height="400" rx="0" fill="#ffffff" stroke="none" stroke-width="1.2"/>
-<text class="t" x="32" y="42" text-anchor="start">Leaf split on INSERT 37 (four keys per leaf)</text>
-<text class="s" x="32" y="66" text-anchor="start">The leaf that 37 belongs to is full. Half its keys move to a new leaf, and a copy of the new leaf's first key goes up.</text>
-<line x1="32" y1="84" x2="1168" y2="84" stroke="#d1d9e0" stroke-width="1"/>
-<line x1="600" y1="104" x2="600" y2="372" stroke="#8c959f" stroke-width="1"/>
-<text class="k" x="32" y="120" text-anchor="start">BEFORE</text>
-<text class="k" x="632" y="120" text-anchor="start">AFTER</text>
-<rect x="226" y="146" width="160" height="42" rx="8" fill="#ddf4ff" stroke="#0a58b8" stroke-width="1.4"/>
-<text class="mb" x="306" y="173" text-anchor="middle">30 | 60</text>
-<rect x="40" y="256" width="150" height="46" rx="8" fill="#dafbe1" stroke="#1a7f37" stroke-width="1.4"/>
-<text class="ml" x="115" y="285" text-anchor="middle">10 15 20 25</text>
-<text class="l" x="40" y="248" text-anchor="start">L1</text>
-<line x1="246" y1="188" x2="115" y2="256" stroke="#8c959f" stroke-width="1.2"/>
-<rect x="225" y="256" width="150" height="46" rx="8" fill="#ffebe9" stroke="#b42318" stroke-width="2.2"/>
-<text class="ml" x="300" y="285" text-anchor="middle">30 35 40 45</text>
-<text class="l" x="225" y="248" text-anchor="start">L2</text>
-<line x1="306" y1="188" x2="300" y2="256" stroke="#8c959f" stroke-width="1.2"/>
-<rect x="410" y="256" width="150" height="46" rx="8" fill="#dafbe1" stroke="#1a7f37" stroke-width="1.4"/>
-<text class="ml" x="485" y="285" text-anchor="middle">60 70 80</text>
-<text class="l" x="410" y="248" text-anchor="start">L3</text>
-<line x1="366" y1="188" x2="485" y2="256" stroke="#8c959f" stroke-width="1.2"/>
-<line x1="191" y1="279" x2="224" y2="279" stroke="#1a7f37" stroke-width="1.3" marker-end="url(#ao)"/>
-<text class="lb" x="300" y="326" text-anchor="middle" style="fill:#b42318">L2 is full: 4 of 4</text>
-<text class="l" x="300" y="348" text-anchor="middle">37 belongs in L2 because 30 ≤ 37 &lt; 60</text>
-<rect x="784" y="146" width="220" height="42" rx="8" fill="#ddf4ff" stroke="#0a58b8" stroke-width="1.4"/>
-<text class="mb" x="894" y="173" text-anchor="middle">30 | 40 | 60</text>
-<rect x="632" y="256" width="118" height="46" rx="8" fill="#dafbe1" stroke="#1a7f37" stroke-width="1.4"/>
-<text class="ml" x="691" y="285" text-anchor="middle">10 15 20 25</text>
-<text class="l" x="632" y="248" text-anchor="start">L1</text>
-<line x1="800" y1="188" x2="691" y2="256" stroke="#8c959f" stroke-width="1.2"/>
-<rect x="762" y="256" width="118" height="46" rx="8" fill="#dafbe1" stroke="#1a7f37" stroke-width="1.4"/>
-<text class="ml" x="821" y="285" text-anchor="middle">30 35 37</text>
-<text class="l" x="762" y="248" text-anchor="start">L2</text>
-<line x1="860" y1="188" x2="821" y2="256" stroke="#8c959f" stroke-width="1.2"/>
-<rect x="892" y="256" width="118" height="46" rx="8" fill="#fff8c5" stroke="#9a6700" stroke-width="2.2"/>
-<text class="ml" x="951" y="285" text-anchor="middle">40 45</text>
-<text class="l" x="1010" y="248" text-anchor="end">R (new)</text>
-<line x1="930" y1="188" x2="951" y2="256" stroke="#8c959f" stroke-width="1.2"/>
-<rect x="1022" y="256" width="118" height="46" rx="8" fill="#dafbe1" stroke="#1a7f37" stroke-width="1.4"/>
-<text class="ml" x="1081" y="285" text-anchor="middle">60 70 80</text>
-<text class="l" x="1022" y="248" text-anchor="start">L3</text>
-<line x1="990" y1="188" x2="1081" y2="256" stroke="#8c959f" stroke-width="1.2"/>
-<line x1="751" y1="279" x2="761" y2="279" stroke="#1a7f37" stroke-width="1.3" marker-end="url(#ao)"/>
-<line x1="881" y1="279" x2="891" y2="279" stroke="#1a7f37" stroke-width="1.3" marker-end="url(#ao)"/>
-<line x1="1011" y1="279" x2="1021" y2="279" stroke="#1a7f37" stroke-width="1.3" marker-end="url(#ao)"/>
-<path d="M912,256 C912,230 900,210 896,192" fill="none" stroke="#9a6700" stroke-width="1.8" stroke-dasharray="5 4" marker-end="url(#an)"/>
-<text class="lb halo" x="800" y="228" text-anchor="start" style="fill:#9a6700">copy 40 up</text>
-<text class="l" x="900" y="336" text-anchor="middle">Parent gains one separator. If the parent were full,</text>
-<text class="l" x="900" y="358" text-anchor="middle">it would split the same way, up to the root.</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 369" width="900" height="332" role="img" aria-labelledby="title description" xml:space="preserve">
+  <title id="title">Inserting user ID 437 splits an index leaf</title>
+  <desc id="description">Index page 5 initially points to the full leaf at index page 22 and its neighbor at page 23. After the split, page 5 adds separator 400. The forward leaf links go from page 22 to page 72 to page 23 in user-key order. Entry 437 on page 72 points to heap page 1901, slot 1.</desc>
+  <style>
+    text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; white-space: pre; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  </style>
+  <defs>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#bd6b21"/>
+    </marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#3b6fd8"/>
+    </marker>
+    <marker id="arrow-slate" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#536071"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="1000" height="369" rx="0" fill="#fff" stroke="none" stroke-width="1.25"/>
+  <rect x="18" y="15" width="335" height="318" rx="10" fill="#f4f6fa" stroke="#d5dbe6" stroke-width="1.25"/>
+  <rect x="375" y="15" width="607" height="318" rx="10" fill="#f4f6fa" stroke="#d5dbe6" stroke-width="1.25"/>
+  <text x="39" y="47" font-size="19" fill="#1f2933" font-weight="650" text-anchor="start">Before inserting ID 437</text>
+  <text x="396" y="47" font-size="19" fill="#1f2933" font-weight="650" text-anchor="start">After splitting the full leaf</text>
+  <text x="185" y="72" font-size="15" fill="#536071" font-weight="550" text-anchor="middle">Index page 5 · parent</text>
+  <rect x="60.5" y="82" width="249" height="42" rx="21" fill="#fff" stroke="#c9ced6" stroke-width="1.25"/>
+  <text x="185" y="108" font-size="16" fill="#204e9d" font-weight="650" text-anchor="middle" class="mono">40  │  800</text>
+  <text x="679" y="72" font-size="15" fill="#536071" font-weight="550" text-anchor="middle">Index page 5 · parent</text>
+  <rect x="534.0" y="82" width="290" height="42" rx="21" fill="#fff" stroke="#c9ced6" stroke-width="1.25"/>
+  <text x="679" y="108" font-size="16" fill="#204e9d" font-weight="650" text-anchor="middle" class="mono">40  │  400  │  800</text>
+  <line x1="185" y1="124" x2="104" y2="175" stroke="#3b6fd8" stroke-width="1.8" marker-end="url(#arrow-blue)"/>
+  <line x1="185" y1="124" x2="267" y2="175" stroke="#3b6fd8" stroke-width="1.8" marker-end="url(#arrow-blue)"/>
+  <line x1="679" y1="124" x2="478" y2="175" stroke="#3b6fd8" stroke-width="1.8" marker-end="url(#arrow-blue)"/>
+  <line x1="679" y1="124" x2="679" y2="175" stroke="#3b6fd8" stroke-width="1.8" marker-end="url(#arrow-blue)"/>
+  <line x1="679" y1="124" x2="879" y2="175" stroke="#3b6fd8" stroke-width="1.8" marker-end="url(#arrow-blue)"/>
+  <rect x="39.0" y="180" width="130" height="54" rx="27" fill="#fff0df" stroke="#bd6b21" stroke-width="1.25"/>
+  <text x="104" y="201" font-size="15" fill="#536071" font-weight="400" text-anchor="middle">Full leaf</text>
+  <text x="104" y="220" font-size="16" fill="#85430e" font-weight="600" text-anchor="middle" class="mono">IDs 40–799</text>
+  <text x="104" y="257" font-size="15" fill="#536071" font-weight="550" text-anchor="middle">Index page 22</text>
+  <rect x="202.0" y="180" width="130" height="54" rx="27" fill="#fff" stroke="#c9ced6" stroke-width="1.25"/>
+  <text x="267" y="201" font-size="15" fill="#536071" font-weight="400" text-anchor="middle">Leaf</text>
+  <text x="267" y="220" font-size="16" fill="#1f2933" font-weight="600" text-anchor="middle" class="mono">From ID 800</text>
+  <text x="267" y="257" font-size="15" fill="#536071" font-weight="550" text-anchor="middle">Index page 23</text>
+  <rect x="399.0" y="180" width="158" height="54" rx="27" fill="#fff" stroke="#c9ced6" stroke-width="1.25"/>
+  <text x="478" y="201" font-size="15" fill="#536071" font-weight="400" text-anchor="middle">Leaf</text>
+  <text x="478" y="220" font-size="16" fill="#1f2933" font-weight="600" text-anchor="middle" class="mono">IDs 40–399</text>
+  <text x="478" y="257" font-size="15" fill="#536071" font-weight="550" text-anchor="middle">Index page 22</text>
+  <rect x="600.0" y="180" width="158" height="54" rx="27" fill="#eaf1ff" stroke="#3b6fd8" stroke-width="1.25"/>
+  <text x="679" y="201" font-size="15" fill="#536071" font-weight="400" text-anchor="middle">New leaf</text>
+  <text x="679" y="220" font-size="16" fill="#204e9d" font-weight="600" text-anchor="middle" class="mono">IDs 400–799</text>
+  <text x="679" y="257" font-size="15" fill="#536071" font-weight="550" text-anchor="middle">Index page 72</text>
+  <rect x="800.0" y="180" width="158" height="54" rx="27" fill="#fff" stroke="#c9ced6" stroke-width="1.25"/>
+  <text x="879" y="201" font-size="15" fill="#536071" font-weight="400" text-anchor="middle">Leaf</text>
+  <text x="879" y="220" font-size="16" fill="#1f2933" font-weight="600" text-anchor="middle" class="mono">From ID 800</text>
+  <text x="879" y="257" font-size="15" fill="#536071" font-weight="550" text-anchor="middle">Index page 23</text>
+  <line x1="169" y1="206" x2="197" y2="206" stroke="#536071" stroke-width="1.8" stroke-dasharray="5 4" marker-end="url(#arrow-slate)"/>
+  <line x1="557" y1="206" x2="595" y2="206" stroke="#536071" stroke-width="1.8" stroke-dasharray="5 4" marker-end="url(#arrow-slate)"/>
+  <line x1="758" y1="206" x2="795" y2="206" stroke="#536071" stroke-width="1.8" stroke-dasharray="5 4" marker-end="url(#arrow-slate)"/>
+  <line x1="39" y1="279" x2="68" y2="279" stroke="#3b6fd8" stroke-width="1.8" marker-end="url(#arrow-blue)"/>
+  <text x="80" y="284" font-size="15" fill="#536071" font-weight="400" text-anchor="start">Separator keys route to a child page</text>
+  <line x1="39" y1="301" x2="68" y2="301" stroke="#536071" stroke-width="1.8" stroke-dasharray="5 4" marker-end="url(#arrow-slate)"/>
+  <text x="80" y="306" font-size="15" fill="#536071" font-weight="400" text-anchor="start">Next leaf page in key order</text>
+  <line x1="744" y1="234" x2="744" y2="286" stroke="#bd6b21" stroke-width="1.8" marker-end="url(#arrow-amber)"/>
+  <text x="756" y="280" font-size="15" fill="#85430e" font-weight="650" text-anchor="start" class="mono">437 → TID (1901, 1)</text>
+  <text x="513" y="282" font-size="15" fill="#536071" font-weight="550" text-anchor="start">Heap page 1901</text>
+  <rect x="513" y="293" width="338" height="28" rx="8" fill="#f5f6f0" stroke="#d9dccf" stroke-width="1.25"/>
+  <text x="682" y="312" font-size="15" fill="#1f2933" font-weight="600" text-anchor="middle" class="mono">Slot 1 · ID 437 · email new@x</text>
+  <text x="38" y="355" font-size="15" fill="#536071" font-weight="550" text-anchor="start">Page numbers locate pages in users_pkey. The IDs inside the leaves are keys from users.</text>
 </svg>

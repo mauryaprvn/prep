@@ -89,5 +89,5 @@
 <rect class="box" x="30" y="422" width="26" height="18" rx="4"/>
 <text class="muted" font-size="15" x="66" y="437">records from sections 3 to 6</text>
 <rect class="box-new" x="30" y="454" width="26" height="18" rx="4"/>
-<text font-size="15" x="66" y="469">tombstone, new here</text>
+<text font-size="15" x="66" y="469">tombstone (delete marker)</text>
 </svg>

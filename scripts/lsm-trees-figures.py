@@ -1,4 +1,4 @@
-"""Figures for markdown/system-design/04-storage/03-lsm-trees.md, sections 1-3, 7 and 8.
+"""Figures for markdown/system-design/04-storage/04-lsm-trees.md, sections 1-3, 7 and 8.
 
 Sections 4 to 6 use figures exported from the HTML prototype; these use the
 same classes and colours: grey for parts from earlier sections, blue for parts

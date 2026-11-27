@@ -13,7 +13,7 @@
 - How much memory do 50 million sessions need?
 - Which commands are unsafe in a request path?
 
-This note covers one Redis process. Cluster slots, hash tags, replication, failover, multi-region, and fleet-level patterns are in [Redis as a Distributed System](05-redis-as-a-distributed-system.md).
+This note covers one Redis process. Cluster slots, hash tags, replication, failover, multi-region, and fleet-level patterns are in [Redis as a Distributed System](06-redis-as-a-distributed-system.md).
 
 ## 2. The Problem
 
@@ -223,7 +223,7 @@ Each member costs about 80 to 100 bytes plus the member string: the skiplist nod
 | Sliding-window rate limit | `z:rl:{user}` | `ZREMRANGEBYSCORE`, `ZADD`, `ZCARD` | One member per request: memory grows with the limit |
 | Recency list | `z:seen:{user}` | `ZADD`, `ZREMRANGEBYRANK` | Unbounded unless trimmed on every write |
 
-A sorted set is one key, so it lives on one shard and one thread. Sharding a leaderboard by region or bucket and merging top-K is in [Redis as a Distributed System](05-redis-as-a-distributed-system.md).
+A sorted set is one key, so it lives on one shard and one thread. Sharding a leaderboard by region or bucket and merging top-K is in [Redis as a Distributed System](06-redis-as-a-distributed-system.md).
 
 #### Streams
 
@@ -500,7 +500,7 @@ Name the role Redis plays, because each role fails differently:
 | Rate-limit ledger | Redis | Choose: fail open protects availability, fail closed protects the backend |
 | Coordination (lock, lease, dedupe) | Usually another system | Fail closed, and fence the resource |
 
-Patterns for each role (cache-aside, sessions, rate limiters, leaderboards, locks) are in [Redis as a Distributed System](05-redis-as-a-distributed-system.md) and [Caching and Read Scaling](../07-read-path/01-caching-and-read-scaling.md).
+Patterns for each role (cache-aside, sessions, rate limiters, leaderboards, locks) are in [Redis as a Distributed System](06-redis-as-a-distributed-system.md) and [Caching and Read Scaling](../07-read-path/01-caching-and-read-scaling.md).
 
 ## 9. Numbers
 
@@ -642,11 +642,11 @@ memory      MEMORY DOCTOR | MEMORY STATS
 
 ## 12. Related Notes
 
-- [Redis as a Distributed System](05-redis-as-a-distributed-system.md): Cluster slots and hash tags, replication and `WAIT`, failover, hot keys across shards, cache-aside, sessions, rate limiters, leaderboards, locks.
+- [Redis as a Distributed System](06-redis-as-a-distributed-system.md): Cluster slots and hash tags, replication and `WAIT`, failover, hot keys across shards, cache-aside, sessions, rate limiters, leaderboards, locks.
 - [Single-Threaded Servers](../01-request-path/02-single-threaded-servers.md): the event loop Redis runs.
 - [Caching and Read Scaling](../07-read-path/01-caching-and-read-scaling.md): cache patterns, stampedes, invalidation.
 - [Access Patterns and Keys](../03-data-modeling/01-access-patterns-and-keys.md): key choice in general.
-- [Database Storage Engines](02-database-storage-engines.md): WAL and `fsync` in a disk-first database, for comparison with AOF.
+- [Write-Ahead Logging and Crash Recovery](02-write-ahead-logging.md) for WAL and `fsync` in a disk-first database.
 - [Messaging and Streams](../08-async/01-messaging-and-streams.md): when a log broker replaces a Redis stream.
 - [Consensus, Leases, and Fencing](../06-consistency/05-consensus-leases-and-fencing.md): why a Redis lock needs a fencing token.
 - [Bloom Filters](../09-specialized-structures/01-bloom-filters.md) and [Geospatial Indexing](../09-specialized-structures/02-geospatial-indexing.md).

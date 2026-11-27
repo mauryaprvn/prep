@@ -1,73 +1,41 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 520" width="1200" height="520" xml:space="preserve">
-<style>
-  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; fill: #1f2328; white-space: pre; }
-  .t { font-size: 21px; font-weight: 650; }
-  .s { font-size: 14.5px; fill: #59636e; }
-  .h { font-size: 15.5px; font-weight: 650; }
-  .l { font-size: 14px; fill: #59636e; }
-  .lb { font-size: 14px; font-weight: 600; }
-  .k { font-size: 12px; font-weight: 650; fill: #59636e; letter-spacing: 0.6px; }
-  .n { font-size: 13px; font-weight: 700; fill: #ffffff; }
-  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13.5px; fill: #59636e; }
-  .mb { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; font-weight: 650; }
-  .ml { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
-  .halo { paint-order: stroke; stroke: #ffffff; stroke-width: 5px; stroke-linejoin: round; }
-</style>
-<defs><marker id="ai" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1f2328"/></marker><marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#0a58b8"/></marker><marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#b42318"/></marker><marker id="af" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#8c959f"/></marker><marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1a7f37"/></marker><marker id="aw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#8250df"/></marker><marker id="an" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#9a6700"/></marker></defs>
-<rect x="0" y="0" width="1200" height="520" rx="0" fill="#ffffff" stroke="none" stroke-width="1.2"/>
-<text class="t" x="32" y="42" text-anchor="start">Buffer pool: a fixed array of page frames</text>
-<text class="s" x="32" y="66" text-anchor="start">A hash table maps a page to its frame. On a miss, the clock hand picks a frame to reuse.</text>
-<line x1="32" y1="84" x2="1168" y2="84" stroke="#d1d9e0" stroke-width="1"/>
-<text class="k" x="32" y="116" text-anchor="start">PAGE TABLE</text>
-<text class="k" x="376" y="116" text-anchor="start">FRAME</text>
-<text class="k" x="438" y="116" text-anchor="start">PAGE</text>
-<text class="k" x="587" y="116" text-anchor="start">PIN</text>
-<text class="k" x="633" y="116" text-anchor="start">USAGE</text>
-<text class="k" x="960" y="116" text-anchor="start">DATA FILES</text>
-<rect x="360" y="130" width="470" height="38" rx="5" fill="#ddf4ff" stroke="#0a58b8" stroke-width="1.4"/>
-<text class="ml" x="376" y="155" text-anchor="start">0       index root         2     5</text>
-<rect x="32" y="134" width="240" height="30" rx="4" fill="#ffffff" stroke="#d1d9e0" stroke-width="1.2"/>
-<text class="ml" x="44" y="154" text-anchor="start">users_pkey/1   → 0</text>
-<line x1="273" y1="149" x2="358" y2="149" stroke="#8c959f" stroke-width="1.2" marker-end="url(#af)"/>
-<rect x="360" y="178" width="470" height="38" rx="5" fill="#ddf4ff" stroke="#0a58b8" stroke-width="1.4"/>
-<text class="ml" x="376" y="203" text-anchor="start">1       index page 5       0     5</text>
-<rect x="32" y="182" width="240" height="30" rx="4" fill="#ffffff" stroke="#d1d9e0" stroke-width="1.2"/>
-<text class="ml" x="44" y="202" text-anchor="start">users_pkey/5   → 1</text>
-<line x1="273" y1="197" x2="358" y2="197" stroke="#8c959f" stroke-width="1.2" marker-end="url(#af)"/>
-<rect x="360" y="226" width="470" height="38" rx="5" fill="#fff8c5" stroke="#9a6700" stroke-width="1.4"/>
-<text class="ml" x="376" y="251" text-anchor="start">2       heap 1842          1     3</text>
-<text class="lb" x="818" y="251" text-anchor="end" style="fill:#9a6700">dirty</text>
-<rect x="32" y="230" width="240" height="30" rx="4" fill="#ffffff" stroke="#d1d9e0" stroke-width="1.2"/>
-<text class="ml" x="44" y="250" text-anchor="start">users/1842     → 2</text>
-<line x1="273" y1="245" x2="358" y2="245" stroke="#8c959f" stroke-width="1.2" marker-end="url(#af)"/>
-<rect x="360" y="274" width="470" height="38" rx="5" fill="#ddf4ff" stroke="#0a58b8" stroke-width="1.4"/>
-<text class="ml" x="376" y="299" text-anchor="start">3       index leaf 22      0     1</text>
-<rect x="32" y="278" width="240" height="30" rx="4" fill="#ffffff" stroke="#d1d9e0" stroke-width="1.2"/>
-<text class="ml" x="44" y="298" text-anchor="start">users_pkey/22  → 3</text>
-<line x1="273" y1="293" x2="358" y2="293" stroke="#8c959f" stroke-width="1.2" marker-end="url(#af)"/>
-<rect x="360" y="322" width="470" height="38" rx="5" fill="#fbefff" stroke="#8250df" stroke-width="2.2"/>
-<text class="ml" x="376" y="347" text-anchor="start">4       heap 77            0     0</text>
-<rect x="32" y="326" width="240" height="30" rx="4" fill="#ffffff" stroke="#d1d9e0" stroke-width="1.2"/>
-<text class="ml" x="44" y="346" text-anchor="start">users/77       → 4</text>
-<line x1="273" y1="341" x2="358" y2="341" stroke="#8c959f" stroke-width="1.2" marker-end="url(#af)"/>
-<rect x="360" y="370" width="470" height="38" rx="5" fill="#fff8c5" stroke="#9a6700" stroke-width="1.4"/>
-<text class="ml" x="376" y="395" text-anchor="start">5       heap 903           0     2</text>
-<text class="lb" x="818" y="395" text-anchor="end" style="fill:#9a6700">dirty</text>
-<rect x="32" y="374" width="240" height="30" rx="4" fill="#ffffff" stroke="#d1d9e0" stroke-width="1.2"/>
-<text class="ml" x="44" y="394" text-anchor="start">users/903      → 5</text>
-<line x1="273" y1="389" x2="358" y2="389" stroke="#8c959f" stroke-width="1.2" marker-end="url(#af)"/>
-<path d="M842,250 C880,262 880,330 836,342" fill="none" stroke="#8250df" stroke-width="2" marker-end="url(#aw)"/>
-<text class="lb halo" x="856" y="300" text-anchor="start" style="fill:#8250df">clock hand</text>
-<rect x="960" y="130" width="208" height="278" rx="8" fill="#f6f8fa" stroke="#8c959f" stroke-width="1.4"/>
-<text class="ml" x="976" y="160" text-anchor="start">16407 (users)</text>
-<text class="ml" x="976" y="184" text-anchor="start">16412 (users_pkey)</text>
-<path d="M960,370 C920,370 890,350 836,346" fill="none" stroke="#8250df" stroke-width="1.6" marker-end="url(#aw)"/>
-<text class="l" x="976" y="366" text-anchor="start">miss: read 8 KB</text>
-<text class="l" x="976" y="386" text-anchor="start">into frame 4</text>
-<path d="M832,226 C890,226 920,236 958,236" fill="none" stroke="#9a6700" stroke-width="1.6" marker-end="url(#an)"/>
-<text class="l" x="976" y="232" text-anchor="start">write back dirty</text>
-<text class="l" x="976" y="252" text-anchor="start">page (WAL first, v3)</text>
-<text class="l" x="32" y="434" text-anchor="start">Clock sweep: skip pinned frames, decrement usage, reuse the first frame whose usage is 0 (frame 4).</text>
-<text class="l" x="32" y="458" text-anchor="start">Pin = a query is using the page, so it cannot be evicted. Latch = short mutex held while bytes are read or changed.</text>
-<text class="l" x="32" y="482" text-anchor="start">Dirty = changed in memory, not yet written to the data file.</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 215" width="900" height="194" role="img" aria-labelledby="title description" xml:space="preserve">
+  <title id="title">A hit reuses a cached page and a miss reuses a frame</title>
+  <desc id="description">The page map finds users/1842 in PostgreSQL buffer frame 2. A later request for users/1901 misses. PostgreSQL reads heap page 1901 from file 16407 into frame 4 and replaces the mapping for page 77.</desc>
+  <style>
+    text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; white-space: pre; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  </style>
+  <defs>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#bd6b21"/>
+    </marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#3b6fd8"/>
+    </marker>
+    <marker id="arrow-slate" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#536071"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="1000" height="215" rx="0" fill="#fff" stroke="none" stroke-width="1.25"/>
+  <rect x="18" y="14" width="964" height="76" rx="10" fill="#f4f6fa" stroke="#d5dbe6" stroke-width="1.25"/>
+  <rect x="18" y="103" width="964" height="98" rx="10" fill="#f4f6fa" stroke="#d5dbe6" stroke-width="1.25"/>
+  <circle cx="43" cy="52" r="11" fill="#1f2933"/>
+  <text x="43" y="56" font-size="13" fill="#fff" font-weight="650" text-anchor="middle">1</text>
+  <text x="64" y="58" font-size="19" fill="#1f2933" font-weight="650" text-anchor="start">Hit</text>
+  <text x="150" y="58" font-size="16" fill="#204e9d" font-weight="650" text-anchor="start" class="mono">users/1842 → frame 2</text>
+  <text x="610" y="38" font-size="15" fill="#536071" font-weight="550" text-anchor="start">Frame 2 · PostgreSQL buffer pool</text>
+  <rect x="610" y="46" width="349" height="31" rx="8" fill="#eaf1ff" stroke="#3b6fd8" stroke-width="1.25"/>
+  <text x="625" y="66" font-size="16" fill="#204e9d" font-weight="650" text-anchor="start">Already holds heap page 1842</text>
+  <line x1="436" y1="58" x2="605" y2="58" stroke="#3b6fd8" stroke-width="1.8" marker-end="url(#arrow-blue)"/>
+  <circle cx="43" cy="147" r="11" fill="#1f2933"/>
+  <text x="43" y="151" font-size="13" fill="#fff" font-weight="650" text-anchor="middle">2</text>
+  <text x="64" y="153" font-size="19" fill="#1f2933" font-weight="650" text-anchor="start">Miss</text>
+  <text x="150" y="153" font-size="16" fill="#536071" font-weight="500" text-anchor="start" class="mono">No users/1901</text>
+  <line x1="298" y1="147" x2="331" y2="147" stroke="#536071" stroke-width="1.8" marker-end="url(#arrow-slate)"/>
+  <text x="340" y="153" font-size="16" fill="#1f2933" font-weight="400" text-anchor="start">Read 8 KiB from heap file 16407</text>
+  <line x1="581" y1="147" x2="605" y2="147" stroke="#bd6b21" stroke-width="1.8" marker-end="url(#arrow-amber)"/>
+  <text x="610" y="128" font-size="15" fill="#536071" font-weight="550" text-anchor="start">Frame 4 · PostgreSQL buffer pool</text>
+  <rect x="610" y="136" width="349" height="33" rx="8" fill="#fff0df" stroke="#bd6b21" stroke-width="1.25"/>
+  <text x="625" y="157" font-size="16" fill="#85430e" font-weight="650" text-anchor="start">Load heap page 1901 here</text>
+  <text x="150" y="184" font-size="15" fill="#536071" font-weight="450" text-anchor="start" class="mono">Replace users/77 → frame 4 with users/1901 → frame 4.</text>
 </svg>

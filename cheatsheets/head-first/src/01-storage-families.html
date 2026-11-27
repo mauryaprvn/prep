@@ -161,7 +161,7 @@
       <dt>Can't I have one database that does both?</dt>
       <dd>That is HTAP (hybrid transactional/analytical processing). It works at small-to-mid scale. At large scale most shops still split the two and connect them with a change-data pipeline, because the hardware, tuning, and failure profiles diverge.</dd>
       <dt>Where are pages, heap files, and the B-Tree vs LSM write path?</dt>
-      <dd>In <a href="../../markdown/system-design/04-storage/02-database-storage-engines.md">Database Storage Engines</a>. This chapter stays at the selection layer.</dd>
+      <dd>In <a href="../../markdown/system-design/04-storage/03-database-storage-engines.md">Database Storage Engines</a>. This chapter stays at the selection layer.</dd>
     </dl>
   </div>
 </section>
@@ -246,7 +246,7 @@
   <div class="cards">
     <div class="card"><div class="hand">model · optimizes</div><p>Rows grouped under a <b>partition key</b>; inside a partition, rows are sorted by <b>clustering columns</b>; columns are sparse. A table is designed <i>per query</i>, not per entity.</p><p>Queries that match the partition key (and optionally a clustering range) are fast <b>at any scale</b>; it grows linearly by adding nodes.</p></div>
     <div class="card"><div class="hand">sweet spot · anti-pattern</div><p>✔ Very high sustained write throughput; time-ordered or grouped data within a partition (a user's activity feed, a device's readings); query patterns <i>known up front</i>; petabyte-scale linear growth.</p><p style="color:var(--red)">✘ Ad hoc queries, joins, and any access the partition key did not anticipate: those are full-cluster scans. Changing the query pattern later means <i>rewriting the data</i>.</p></div>
-    <div class="card"><div class="hand">engine · distribution · systems</div><p><b>LSM</b> (write-optimized, see <a href="../../markdown/system-design/04-storage/03-lsm-trees.md">LSM Trees</a>). Partition key → consistent hashing → leaderless (Cassandra, ScyllaDB) or range-sharded (Bigtable, HBase).</p><p class="small">Cassandra, ScyllaDB, Bigtable, HBase. DynamoDB single-table design is wide-column thinking in disguise.</p></div>
+    <div class="card"><div class="hand">engine · distribution · systems</div><p><b>LSM</b> (write-optimized, see <a href="../../markdown/system-design/04-storage/04-lsm-trees.md">LSM Trees</a>). Partition key → consistent hashing → leaderless (Cassandra, ScyllaDB) or range-sharded (Bigtable, HBase).</p><p class="small">Cassandra, ScyllaDB, Bigtable, HBase. DynamoDB single-table design is wide-column thinking in disguise.</p></div>
   </div>
 </section>
 
@@ -389,7 +389,7 @@ CLUSTERING ORDER BY ( ________ )
   </table>
   <div class="hf-say" data-who="you" data-name="YOU">So ticket #240 doesn't need a new data model. Same SQL, but MyRocks instead of InnoDB. The read/write ratio picks the engine, not the model.</div>
   <div class="hf-box" data-kind="remember" data-title="Interview compression">
-    <p>Read-heavy → B-Tree. Write-heavy → LSM. Latency-critical and reconstructable → in-memory. Full mechanics: <a href="../../markdown/system-design/04-storage/02-database-storage-engines.md">Database Storage Engines</a> and <a href="../../markdown/system-design/04-storage/03-lsm-trees.md">LSM Trees</a>.</p>
+    <p>Read-heavy → B-Tree. Write-heavy → LSM. Latency-critical and reconstructable → in-memory. Full mechanics: <a href="../../markdown/system-design/04-storage/03-database-storage-engines.md">Database Storage Engines</a> and <a href="../../markdown/system-design/04-storage/04-lsm-trees.md">LSM Trees</a>.</p>
   </div>
 </section>
 
@@ -433,7 +433,7 @@ W = 3, R = 1   → ______</pre>
 
 <section class="page">
   <div class="sticky tl"><b>Typical defaults (say "typical")</b>Relational → single-leader, scale up then shard. KV / wide-column → consistent-hash sharding, leaderless. Document → sharded by document key. Columnar → disaggregated compute/storage. Search / time-series → sharded + replicated. Every default has an exception: NewSQL is the relational model with sharded-with-consensus distribution.</div>
-  <p>CAP and replication mechanics live in <a href="../../markdown/system-design/05-scaling-data/03-multi-region-and-disaster-recovery.md">Multi-Region Design and Disaster Recovery</a> and <a href="../../markdown/system-design/04-storage/05-redis-as-a-distributed-system.md">Redis as a Distributed System</a>.</p>
+  <p>CAP and replication mechanics live in <a href="../../markdown/system-design/05-scaling-data/03-multi-region-and-disaster-recovery.md">Multi-Region Design and Disaster Recovery</a> and <a href="../../markdown/system-design/04-storage/06-redis-as-a-distributed-system.md">Redis as a Distributed System</a>.</p>
 
 <!-- ═══════════════ STEP 7 DECISION TREE ═══════════════ -->
   <div class="hf-here" data-steps="Three axes, OLTP/OLAP, Landscape, Families, Engine, Distribution, Decision tree, Polyglot" data-at="7" style="margin-top:30px"></div>
@@ -710,8 +710,8 @@ func deletePost(ctx context.Context, id string) error {
   <h3>Where to go next</h3>
   <ul>
     <li><a href="../../markdown/system-design/04-storage/01-storage-families.md">Storage Families</a>: the reference note this chapter retells.</li>
-    <li><a href="../../markdown/system-design/04-storage/02-database-storage-engines.md">Database Storage Engines</a>: pages, heap files, B-Tree, LSM, WAL, buffer pool, MVCC.</li>
-    <li><a href="../../markdown/system-design/04-storage/03-lsm-trees.md">LSM Trees</a>: the write-optimized engine, end to end.</li>
+    <li><a href="../../markdown/system-design/04-storage/03-database-storage-engines.md">Database Storage Engines</a>: pages, heap files, B-Tree, LSM, WAL, buffer pool, MVCC.</li>
+    <li><a href="../../markdown/system-design/04-storage/04-lsm-trees.md">LSM Trees</a>: the write-optimized engine, end to end.</li>
     <li><a href="../../markdown/system-design/03-data-modeling/03-index-design.md">Index Design</a>: key design, selectivity, composite and covering indexes.</li>
     <li><a href="../../markdown/system-design/06-consistency/01-transaction-isolation-and-mvcc.md">Transaction Isolation and MVCC</a>: what "ACID" actually buys.</li>
     <li><a href="../../markdown/system-design/07-read-path/01-caching-and-read-scaling.md">Caching and Read Scaling</a>: the cache layer, invalidation, stampede.</li>

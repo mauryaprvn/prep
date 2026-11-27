@@ -961,7 +961,7 @@ Permissions: allows short (10–60 s), invalidate on revoke, privileged actions 
 
 - [Index Fundamentals](../03-data-modeling/07-index-fundamentals.md): the check that comes before any cache.
 - [Access Patterns and Keys](../03-data-modeling/01-access-patterns-and-keys.md): key shapes and partition skew.
-- [Redis Internals](../04-storage/04-redis-internals.md) and [Redis as a Distributed System](../04-storage/05-redis-as-a-distributed-system.md): data structures, eviction policies, cluster slots, replica reads.
+- [Redis Internals](../04-storage/05-redis-internals.md) and [Redis as a Distributed System](../04-storage/06-redis-as-a-distributed-system.md): data structures, eviction policies, cluster slots, replica reads.
 - [Replication](../05-scaling-data/01-replication.md): replica lag, read-your-writes, monotonic reads, failover.
 - [Partitioning and Sharding](../05-scaling-data/02-partitioning-and-sharding.md): why one hot key stays on one shard.
 - [Consensus, Leases, and Fencing](../06-consistency/05-consensus-leases-and-fencing.md): why a lock lease alone does not stop a slow holder.

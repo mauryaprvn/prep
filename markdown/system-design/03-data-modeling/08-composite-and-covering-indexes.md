@@ -315,5 +315,5 @@ PostgreSQL index-only scans
 - [Index Fundamentals](07-index-fundamentals.md): selectivity, the planner, and the cost of the index you are ordering.
 - [Index Types](09-index-types.md): what to reach for when the ordered B+ tree is the wrong structure.
 - [Operating Indexes](10-operating-indexes.md): building these on a live table, and auditing the ones you have.
-- [Database Storage Engines](../04-storage/02-database-storage-engines.md): heap pages, slotted pages, TIDs and B+ tree mechanics.
+- [Database Storage Engines](../04-storage/03-database-storage-engines.md): heap pages, slotted pages, TIDs and B+ tree mechanics.
 - [Concurrency Control](../06-consistency/02-concurrency-control.md): MVCC and the tuple headers behind section 6.

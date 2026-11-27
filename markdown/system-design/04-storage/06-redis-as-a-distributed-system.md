@@ -17,7 +17,7 @@ Try these before you read. Each one is answered in the version named after it.
 5. One key gets 600,000 reads per second. Does adding shards help? (v5)
 6. Can a Redis lock guard a payment? (v6)
 
-Everything here applies to Redis 7.x and 8.x and to Valkey 8, which forked from Redis 7.2 and keeps the same replication, Sentinel, and Cluster protocols. Single-node internals (encodings, data-type costs, expiry and eviction algorithms, memory layout) are in [Redis Internals](04-redis-internals.md).
+Everything here applies to Redis 7.x and 8.x and to Valkey 8, which forked from Redis 7.2 and keeps the same replication, Sentinel, and Cluster protocols. Single-node internals (encodings, data-type costs, expiry and eviction algorithms, memory layout) are in [Redis Internals](05-redis-internals.md).
 
 ## 2. v0: One node with cache-aside
 
@@ -65,7 +65,7 @@ Stripe and GitHub both run their API limiters as scripts on sharded Redis ([Bran
 
 `EVALSHA` sends only the script's hash. A node that has not seen the script, such as a new primary after a failover, replies `NOSCRIPT`, and the client must resend the body. Functions (`FUNCTION LOAD`) are stored in RDB and AOF and replicated, so they avoid this.
 
-The same single thread makes one slow command a latency problem for every client of the node. `KEYS *`, `HGETALL` or `SMEMBERS` on a large collection, `DEL` of a large key, and unbounded `ZRANGE` belong off the request path; use `SCAN`, `HSCAN`, `UNLINK`, and bounded ranges. The cost of each command is in [Redis Internals](04-redis-internals.md).
+The same single thread makes one slow command a latency problem for every client of the node. `KEYS *`, `HGETALL` or `SMEMBERS` on a large collection, `DEL` of a large key, and unbounded `ZRANGE` belong off the request path; use `SCAN`, `HSCAN`, `UNLINK`, and bounded ranges. The cost of each command is in [Redis Internals](05-redis-internals.md).
 
 > [!CAUTION]
 > Breaks when: the node restarts or dies. The cache comes back empty and every request falls through to Postgres, and any state stored only in Redis is gone. Keep a second copy.
@@ -169,7 +169,7 @@ Sessions and rate limits now join the cache. They need a different eviction poli
 | `chat-cache` | profiles, channel metadata | `allkeys-lru` or `allkeys-lfu` | none | cold misses on Postgres |
 | `chat-state` | sessions, send-limit counters | `noeviction` | AOF `everysec` | users log in again; limits reset |
 
-With one shared instance, a memory spike from the cache evicts sessions and logs users out, and an eviction of a limit counter lets a user send past the limit. `noeviction` makes writes fail with `OOM` when memory is full, which an alert catches; silent eviction gives no signal. Each key in `chat-state` still has a TTL, so memory stays bounded. How each eviction policy chooses a victim is in [Redis Internals](04-redis-internals.md).
+With one shared instance, a memory spike from the cache evicts sessions and logs users out, and an eviction of a limit counter lets a user send past the limit. `noeviction` makes writes fail with `OOM` when memory is full, which an alert catches; silent eviction gives no signal. Each key in `chat-state` still has a TTL, so memory stays bounded. How each eviction policy chooses a victim is in [Redis Internals](05-redis-internals.md).
 
 GitHub moved persistent data out of Redis into MySQL so that Redis held only transient data and could be operated as a cache ([GitHub: Moving persistent data out of Redis](https://github.blog/engineering/infrastructure/moving-persistent-data-out-of-redis-at-github/)). The same split applies here: anything that must survive goes to the database, and Redis holds copies or short-lived state.
 
@@ -616,7 +616,7 @@ v7 two regions   home region; regional clusters; DB is truth; CDC → DEL
 
 ## 13. Related Notes
 
-- [Redis Internals](04-redis-internals.md): data-type encodings, command costs, expiry and eviction algorithms, memory layout.
+- [Redis Internals](05-redis-internals.md): data-type encodings, command costs, expiry and eviction algorithms, memory layout.
 - [Caching and Read Scaling](../07-read-path/01-caching-and-read-scaling.md): cache patterns, invalidation, stampede protection, hot keys at the cache layer.
 - [Replication](../05-scaling-data/01-replication.md): leader-follower replication, ack positions, and failover in general.
 - [Partitioning and Sharding](../05-scaling-data/02-partitioning-and-sharding.md): hash vs range partitioning, consistent hashing, resharding.

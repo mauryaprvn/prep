@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 224" width="900" height="202" role="img" aria-labelledby="title description" xml:space="preserve">
+  <title id="title">Updating page 1842 in RAM</title>
+  <desc id="description">The database loads page 1842 from users.dat into its page buffers if needed. The email changes from a@x to b@x in RAM. The file still holds a@x.</desc>
+  <style>
+    text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; white-space: pre; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  </style>
+  <defs>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M1,1 L9,5 L1,9" fill="none" stroke="#5b5bd6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <marker id="arrow-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M1,1 L9,5 L1,9" fill="none" stroke="#7d7a74" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="1000" height="224" rx="0" fill="#fff" stroke="none" stroke-width="1.25"/>
+  <rect x="22" y="18" width="270" height="156" rx="10" fill="#faf9f7" stroke="#e2ded6" stroke-width="1.25"/>
+  <rect x="441" y="18" width="537" height="156" rx="10" fill="#fff" stroke="#e2ded6" stroke-width="1.25"/>
+  <text x="42" y="52" font-size="19" fill="#1c1c1c" font-weight="650" text-anchor="start">Data file on storage</text>
+  <text x="461" y="52" font-size="19" fill="#1c1c1c" font-weight="650" text-anchor="start">Database page buffers in RAM</text>
+  <rect x="42" y="79" width="230" height="58" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.25"/>
+  <text x="56" y="102" font-size="17" fill="#1c1c1c" font-weight="650" text-anchor="start">users.dat · page 1842</text>
+  <text x="56" y="125" font-size="16" fill="#1c1c1c" font-weight="550" text-anchor="start" class="mono">user 42    a@x</text>
+  <rect x="461" y="79" width="206" height="58" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.25"/>
+  <text x="475" y="102" font-size="17" fill="#1c1c1c" font-weight="650" text-anchor="start">Page just loaded</text>
+  <text x="475" y="125" font-size="16" fill="#1c1c1c" font-weight="550" text-anchor="start" class="mono">user 42    a@x</text>
+  <rect x="750" y="79" width="208" height="58" rx="7" fill="#ebeafd" stroke="none" stroke-width="1.25"/>
+  <text x="764" y="102" font-size="17" fill="#1c1c1c" font-weight="650" text-anchor="start">Dirty page after edit</text>
+  <text x="764" y="125" font-size="16" fill="#4848b3" font-weight="550" text-anchor="start" class="mono">user 42    b@x</text>
+  <line x1="277" y1="112" x2="456" y2="112" stroke="#7d7a74" stroke-width="1.6" stroke-linecap="round" marker-end="url(#arrow-slate)"/>
+  <text x="366" y="91" font-size="15" fill="#67645f" font-weight="550" text-anchor="middle">Load page 1842</text>
+  <line x1="672" y1="112" x2="745" y2="112" stroke="#5b5bd6" stroke-width="1.6" stroke-linecap="round" marker-end="url(#arrow-blue)"/>
+  <text x="708" y="91" font-size="15" fill="#67645f" font-weight="550" text-anchor="middle">Edit</text>
+  <text x="42" y="200" font-size="15" fill="#67645f" font-weight="550" text-anchor="start">At this point the file still holds a@x.</text>
+</svg>

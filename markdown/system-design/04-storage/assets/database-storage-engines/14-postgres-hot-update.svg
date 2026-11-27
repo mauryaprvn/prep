@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 279" width="900" height="251" role="img" aria-labelledby="title description" xml:space="preserve">
+  <title id="title">A heap-only update adds a tuple to page 1842</title>
+  <desc id="description">The index entry remains 42 → (1842, 1). Before the update, slot 1 holds a@x and has xmin 100. The update sets xmax 150 on that tuple and points it to slot 4. Slot 4 holds b@x and was created by transaction 150. The separate WAL buffer holds the change record.</desc>
+  <style>
+    text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; white-space: pre; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  </style>
+  <defs>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#bd6b21"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="1000" height="279" rx="0" fill="#fff" stroke="none" stroke-width="1.25"/>
+  <text x="23" y="31" font-size="15" fill="#536071" font-weight="550" text-anchor="start">users_pkey · existing index entry</text>
+  <rect x="23" y="39" width="954" height="39" rx="8" fill="#eaf1ff" stroke="#3b6fd8" stroke-width="1.25"/>
+  <text x="40" y="64" font-size="17" fill="#204e9d" font-weight="650" text-anchor="start" class="mono">42 → (1842, 1)</text>
+  <text x="960" y="64" font-size="15" fill="#204e9d" font-weight="400" text-anchor="end">The entry stays the same.</text>
+  <rect x="23" y="95" width="286" height="111" rx="10" fill="#f4f6fa" stroke="#d5dbe6" stroke-width="1.25"/>
+  <rect x="330" y="95" width="647" height="111" rx="10" fill="#f4f6fa" stroke="#d5dbe6" stroke-width="1.25"/>
+  <text x="39" y="119" font-size="15" fill="#536071" font-weight="550" text-anchor="start">Heap page 1842 · before</text>
+  <text x="346" y="119" font-size="15" fill="#536071" font-weight="550" text-anchor="start">Heap page 1842 · after UPDATE · dirty in RAM</text>
+  <rect x="39" y="132" width="254" height="57" rx="8" fill="#fff" stroke="#c9ced6" stroke-width="1.25"/>
+  <text x="52" y="154" font-size="16" fill="#1f2933" font-weight="650" text-anchor="start" class="mono">Slot 1 · email &#x27;a@x&#x27;</text>
+  <text x="52" y="176" font-size="15" fill="#536071" font-weight="400" text-anchor="start" class="mono">xmin = 100</text>
+  <rect x="346" y="132" width="233" height="57" rx="8" fill="#fff0df" stroke="#bd6b21" stroke-width="1.25"/>
+  <text x="359" y="154" font-size="16" fill="#1f2933" font-weight="650" text-anchor="start" class="mono">Slot 1 · email &#x27;a@x&#x27;</text>
+  <text x="359" y="176" font-size="15" fill="#536071" font-weight="400" text-anchor="start" class="mono">xmin = 100 · xmax = 150</text>
+  <rect x="728" y="132" width="233" height="57" rx="8" fill="#eaf1ff" stroke="#3b6fd8" stroke-width="1.25"/>
+  <text x="741" y="154" font-size="16" fill="#1f2933" font-weight="650" text-anchor="start" class="mono">Slot 4 · email &#x27;b@x&#x27;</text>
+  <text x="741" y="176" font-size="15" fill="#536071" font-weight="400" text-anchor="start" class="mono">xmin = 150</text>
+  <line x1="580" y1="167" x2="724" y2="167" stroke="#bd6b21" stroke-width="1.8" marker-end="url(#arrow-amber)"/>
+  <text x="652" y="155" font-size="14" fill="#85430e" font-weight="500" text-anchor="middle">t_ctid links to slot 4</text>
+  <rect x="23" y="223" width="954" height="41" rx="8" fill="#fff0df" stroke="#bd6b21" stroke-width="1.25"/>
+  <text x="39" y="248" font-size="16" fill="#1f2933" font-weight="650" text-anchor="start">WAL buffer in RAM</text>
+  <text x="224" y="248" font-size="15" fill="#85430e" font-weight="400" text-anchor="start">Transaction 150 records the change to slot 1 and the new tuple at slot 4.</text>
+</svg>

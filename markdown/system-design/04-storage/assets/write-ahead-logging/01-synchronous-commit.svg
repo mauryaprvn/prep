@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 372" width="900" height="335" role="img" aria-labelledby="title description" xml:space="preserve">
+  <title id="title">Where the bytes are when synchronous COMMIT returns</title>
+  <desc id="description">Page 1842 is dirty in the page buffers with b@x at page LSN 120. The data file still has a@x. The update and commit records go from the WAL buffer through the OS cache to durable WAL at LSN 160. Only then does the database send success to the client.</desc>
+  <style>
+    text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; white-space: pre; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  </style>
+  <defs>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M1,1 L9,5 L1,9" fill="none" stroke="#5b5bd6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M1,1 L9,5 L1,9" fill="none" stroke="#119c7d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="1000" height="372" rx="0" fill="#fff" stroke="none" stroke-width="1.25"/>
+  <rect x="18" y="16" width="964" height="79" rx="10" fill="#fff" stroke="#e2ded6" stroke-width="1.25"/>
+  <rect x="18" y="133" width="964" height="71" rx="10" fill="#fff" stroke="#e2ded6" stroke-width="1.25"/>
+  <rect x="18" y="244" width="964" height="78" rx="10" fill="#faf9f7" stroke="#e2ded6" stroke-width="1.25"/>
+  <text x="35" y="46" font-size="19" fill="#1c1c1c" font-weight="650" text-anchor="start">Database RAM</text>
+  <text x="35" y="161" font-size="19" fill="#1c1c1c" font-weight="650" text-anchor="start">OS cache</text>
+  <text x="35" y="276" font-size="19" fill="#1c1c1c" font-weight="650" text-anchor="start">Durable storage</text>
+  <rect x="222" y="30" width="307" height="52" rx="7" fill="#ebeafd" stroke="none" stroke-width="1.25"/>
+  <text x="236" y="51" font-size="16" fill="#1c1c1c" font-weight="650" text-anchor="start">Page buffers · dirty page 1842</text>
+  <text x="236" y="71" font-size="15" fill="#4848b3" font-weight="550" text-anchor="start" class="mono">b@x    Page LSN 120</text>
+  <rect x="551" y="30" width="410" height="52" rx="7" fill="#ebeafd" stroke="none" stroke-width="1.25"/>
+  <text x="565" y="51" font-size="16" fill="#1c1c1c" font-weight="650" text-anchor="start">WAL buffer</text>
+  <text x="565" y="71" font-size="15" fill="#4848b3" font-weight="550" text-anchor="start" class="mono">Update ends at 120    Commit ends at 160</text>
+  <rect x="551" y="142" width="410" height="52" rx="7" fill="#ebeafd" stroke="none" stroke-width="1.25"/>
+  <text x="565" y="163" font-size="16" fill="#1c1c1c" font-weight="650" text-anchor="start">Cached WAL file bytes</text>
+  <text x="565" y="183" font-size="15" fill="#4848b3" font-weight="550" text-anchor="start" class="mono">Update ends at 120    Commit ends at 160</text>
+  <rect x="222" y="257" width="307" height="52" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.25"/>
+  <text x="236" y="278" font-size="16" fill="#1c1c1c" font-weight="650" text-anchor="start">users.dat · page 1842</text>
+  <text x="236" y="298" font-size="15" fill="#1c1c1c" font-weight="550" text-anchor="start" class="mono">user 42    a@x</text>
+  <rect x="551" y="257" width="410" height="52" rx="7" fill="#e0f4ee" stroke="none" stroke-width="1.25"/>
+  <text x="565" y="278" font-size="16" fill="#1c1c1c" font-weight="650" text-anchor="start">WAL file · durable through 160</text>
+  <text x="565" y="298" font-size="15" fill="#08745d" font-weight="550" text-anchor="start" class="mono">Update ends at 120    Commit ends at 160</text>
+  <line x1="591" y1="86" x2="591" y2="138" stroke="#5b5bd6" stroke-width="1.6" stroke-linecap="round" marker-end="url(#arrow-blue)"/>
+  <text x="606" y="119" font-size="15" fill="#67645f" font-weight="550" text-anchor="start">Write WAL bytes</text>
+  <line x1="591" y1="198" x2="591" y2="253" stroke="#119c7d" stroke-width="1.6" stroke-linecap="round" marker-end="url(#arrow-green)"/>
+  <text x="606" y="230" font-size="15" fill="#67645f" font-weight="550" text-anchor="start">Sync WAL to storage</text>
+  <text x="375" y="176" font-size="15" fill="#67645f" font-weight="550" text-anchor="middle">Page write-back can happen later.</text>
+  <line x1="591" y1="313" x2="591" y2="352" stroke="#119c7d" stroke-width="1.6" stroke-linecap="round" marker-end="url(#arrow-green)"/>
+  <text x="607" y="355" font-size="17" fill="#08745d" font-weight="650" text-anchor="start">Send COMMIT success to the client</text>
+</svg>

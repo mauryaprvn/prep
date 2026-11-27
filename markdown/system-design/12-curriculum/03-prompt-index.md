@@ -62,8 +62,8 @@ The article's "core infrastructure primitives" mostly live in **foundations and 
 | URL shortener (TinyURL) | [D1] drill ([Drills](../11-drills/00-overview.md)) | Key generation, base62, read/write ratio, sharding |
 | API rate limiter (algorithms) | [D2] drill | Token / leaky bucket, sliding window — single-node first |
 | Unique ID generator (Snowflake) | [F2] key & index design ([System Design](../index.md)) | Clock + machine id + sequence; ordering guarantees |
-| Distributed cache (Redis) | [F8] caching + [redis-internals](../04-storage/04-redis-internals.md) | Eviction, write policy, stampede, hot keys |
-| Key-value store (DynamoDB) | [F3]/[F6] + [storage engines](../04-storage/02-database-storage-engines.md) | Quorum, anti-entropy, tunable consistency |
+| Distributed cache (Redis) | [F8] caching + [redis-internals](../04-storage/05-redis-internals.md) | Eviction, write policy, stampede, hot keys |
+| Key-value store (DynamoDB) | [F3]/[F6] + [storage engines](../04-storage/03-database-storage-engines.md) | Quorum, anti-entropy, tunable consistency |
 | API gateway | [F4] networking & connection patterns | Auth, routing, throttling, request shaping |
 | Object store (S3 / OCI / blob) | [Object Storage HLD](../10-problems/08-object-storage.md) — worked HLD (F3/F5) | Durable blob substrate; B4 media & B9 sync build on it |
 
@@ -74,12 +74,12 @@ The article makes these a separate reading track. This repo deliberately **inlin
 | Paper / system | Read alongside |
 | --- | --- |
 | Amazon Dynamo | [F6] replication & partitioning, [F3] storage families |
-| Apache Cassandra | [lsm-trees.md](../04-storage/03-lsm-trees.md), [F6] |
+| Apache Cassandra | [lsm-trees.md](../04-storage/04-lsm-trees.md), [F6] |
 | Apache Kafka | [F9] messaging & streams |
 | Google Chubby | [B11] coordination, [F16] consensus / leases / fencing |
 | Google File System | [F3] storage families, [B9] file sync |
 | HDFS | [F3], [B9] |
-| Google BigTable | [F3] storage engines, [lsm-trees.md](../04-storage/03-lsm-trees.md) |
+| Google BigTable | [F3] storage engines, [lsm-trees.md](../04-storage/04-lsm-trees.md) |
 
 **LLM-shaped prompts** (Design ChatGPT, an on-call assistant, a doc-search-and-cite bot) route to their own layer: [AI Foundations](../../ai/ai-foundations/index.md) — context-window economics, the agentic loop, prompt caching, and worked AI HLDs.
 

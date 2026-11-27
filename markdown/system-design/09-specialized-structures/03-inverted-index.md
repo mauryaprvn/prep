@@ -148,7 +148,7 @@ SIMD-BP128       vectorised bit-packing, decoded billions of integers per second
 
 They exist because one trade runs through all of them. Elias-Fano and binary interpolative coding win on ratio; Frame of Reference, PForDelta and SIMD-BP128 win on decode speed. Ranked retrieval needs fast jumping far more than it needs the last few percent of ratio, so Lucene's default postings format is block-based rather than pure Elias-Fano. Surveys put partitioned Elias-Fano and SIMD-BP128 as the practical leaders under different distributions, in [Pibiri and Venturini](https://arxiv.org/pdf/1908.10598) and the [SIGMOD'17 bitmap study](https://www.cs.purdue.edu/homes/csjgwang/pubs/SIGMOD17-Bitmap.pdf).
 
-The number that matters: a document ID costing 4 bytes raw lands at 1 to 2 bytes after gap encoding and block packing, and frequencies, being mostly 1, cost well under a byte. A billion postings at 1.5 bytes is 1.5 GB rather than 4 GB. That is the difference between an index the page cache holds and one it does not, and it decides what the dominant query cost is. Decoding posting bytes out of page cache is on the order of 100 ns; fetching a cold block from SSD is on the order of 100 µs. See [Database Storage Engines](../04-storage/02-database-storage-engines.md).
+The number that matters: a document ID costing 4 bytes raw lands at 1 to 2 bytes after gap encoding and block packing, and frequencies, being mostly 1, cost well under a byte. A billion postings at 1.5 bytes is 1.5 GB rather than 4 GB. That is the difference between an index the page cache holds and one it does not, and it decides what the dominant query cost is. Decoding posting bytes out of page cache is on the order of 100 ns; fetching a cold block from SSD is on the order of 100 µs. See [Database Storage Engines](../04-storage/03-database-storage-engines.md).
 
 ### Skips
 
@@ -251,7 +251,7 @@ query "redis"   read A -> [1, 7, 9]
                 merge  -> candidates from both
 ```
 
-This is the LSM tree with different names. A segment is an SSTable, and segment merging is compaction. The whole read, write and space amplification analysis in [LSM Trees](../04-storage/03-lsm-trees.md) transfers without modification, including the tiered-against-levelled choice below. In an interview, naming the equivalence compresses several minutes of explanation into one sentence.
+This is the LSM tree with different names. A segment is an SSTable, and segment merging is compaction. The whole read, write and space amplification analysis in [LSM Trees](../04-storage/04-lsm-trees.md) transfers without modification, including the tiered-against-levelled choice below. In an interview, naming the equivalence compresses several minutes of explanation into one sentence.
 
 Immutability pays for several things at once. Readers see a stable snapshot. Lists can be sorted, compressed and memory-mapped because nothing will rewrite them. Writers never lock a hot posting list. And publication is atomic: a segment is visible to queries or it is not.
 
@@ -853,7 +853,8 @@ dual writes       the handoff that loses documents; replace with outbox or CDC a
 ## 19. Related Notes
 
 - [Data Structures for Scale](00-overview.md): where the inverted index sits among the other specialised structures.
-- [LSM Trees](../04-storage/03-lsm-trees.md): segments are SSTables and merges are compaction, including the tiered-against-levelled choice in section 6.
-- [Database Storage Engines](../04-storage/02-database-storage-engines.md): the write-ahead log behind section 7's translog, and the page-cache-against-disk numbers in section 4.
+- [LSM Trees](../04-storage/04-lsm-trees.md): segments are SSTables and merges are compaction, including the tiered-against-levelled choice in section 6.
+- [Write-Ahead Logging and Crash Recovery](../04-storage/02-write-ahead-logging.md) for the durability mechanism behind the translog.
+- [Database Storage Engines](../04-storage/03-database-storage-engines.md) for page reads and caching.
 - [Partitioning and Sharding](../05-scaling-data/02-partitioning-and-sharding.md): the scatter-gather, hot-shard and salting mechanics section 13 applies to search.
 - [Bloom Filters](01-bloom-filters.md): the same move of trading exactness for a structure that fits in memory, and the Roaring bitmaps section 11 caches filters with.

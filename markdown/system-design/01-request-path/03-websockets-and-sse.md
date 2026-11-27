@@ -701,6 +701,6 @@ v6 operations     heartbeat 20 s < shortest idle timer;
 - [Connections, HTTP, and RPC](01-connections-http-and-rpc.md): TCP and TLS cost, keepalive, half-open connections, and draining under these sockets.
 - [Single-Threaded Servers](02-single-threaded-servers.md): the event loop that lets one edge hold hundreds of thousands of sockets.
 - [Messaging and Streams](../08-async/01-messaging-and-streams.md): the durable log, offsets, and at-least-once delivery behind cursors.
-- [Redis as a Distributed System](../04-storage/05-redis-as-a-distributed-system.md): Pub/Sub, Streams, and failover behaviour.
+- [Redis as a Distributed System](../04-storage/06-redis-as-a-distributed-system.md): Pub/Sub, Streams, and failover behaviour.
 - [CRDTs and Operational Transformation](../09-specialized-structures/04-crdts-and-operational-transformation.md): merging concurrent edits that arrive over these connections.
 - [Realtime Messaging](../10-problems/03-realtime-messaging.md): the full design problem built on this note.

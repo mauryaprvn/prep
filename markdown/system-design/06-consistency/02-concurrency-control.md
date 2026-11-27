@@ -763,5 +763,6 @@ A new index improves reads but write throughput drops. Separate latch contention
 - [Distributed Transactions](03-distributed-transactions.md): where the one-engine assumption ends, and what atomic commit and cross-shard snapshots cost.
 - [Consensus, Leases, and Fencing](05-consensus-leases-and-fencing.md): single-writer enforcement when the writers are on different machines.
 - [Idempotency Tokens](04-idempotency-tokens.md): the claim-then-write pattern, which is this note's first-committer-wins at the request layer.
-- [Database Storage Engines](../04-storage/02-database-storage-engines.md): the WAL, group commit, crash recovery, and the on-disk form of version chains and undo records.
+- [Database Storage Engines](../04-storage/03-database-storage-engines.md) for the on-disk form of version chains and undo records.
+- [Write-Ahead Logging and Crash Recovery](../04-storage/02-write-ahead-logging.md) for group commit and recovery.
 - [Index Fundamentals](../03-data-modeling/07-index-fundamentals.md) and [Operating Indexes](../03-data-modeling/10-operating-indexes.md): the B+ tree that section 3's latches protect, and the covering-index and visibility-map interaction.

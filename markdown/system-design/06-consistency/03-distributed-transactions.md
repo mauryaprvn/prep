@@ -248,7 +248,7 @@ A database already ships its WAL to replicas, so why "Raft log"? Because it diff
 | Acked-write loss | possible (async replica behind) | impossible (new leader holds every committed entry) |
 | Split-brain | possible; needs bolted-on fencing | impossible in a term; fencing is intrinsic |
 
-Shipped WAL copies out decisions one node already made; a Raft log uses the log to *make* the decision collectively. They stack: each replica still has a local WAL underneath, and Raft "committed (majority)" is built on each replica's "durable (fsync)." (In etcd the persisted Raft-log file is literally "the WAL"; see [storage engines](../04-storage/02-database-storage-engines.md).)
+Shipped WAL copies out decisions one node already made; a Raft log uses the log to *make* the decision collectively. They stack: each replica still has a local WAL underneath, and Raft "committed (majority)" is built on each replica's "durable (fsync)." (In etcd the persisted Raft-log file is literally "the WAL"; see [write-ahead logging](../04-storage/02-write-ahead-logging.md).)
 
 A Raft log is a WAL whose commit point is a quorum and whose leader election is part of the protocol: agreement, not just shipping one node's bytes.
 

@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 259" width="900" height="233" role="img" aria-labelledby="title description" xml:space="preserve">
+  <title id="title">An update across heap pages adds another index entry</title>
+  <desc id="description">The primary-key index has two entries for user 42. One points to heap page 1842, slot 1, where reader R sees a@x. The other points to heap page 1902, slot 1, where a fresh snapshot finds b@x after commit.</desc>
+  <style>
+    text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; white-space: pre; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  </style>
+  <defs>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#3b6fd8"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="1000" height="259" rx="0" fill="#fff" stroke="none" stroke-width="1.25"/>
+  <rect x="18" y="15" width="964" height="91" rx="10" fill="#f4f6fa" stroke="#d5dbe6" stroke-width="1.25"/>
+  <text x="37" y="45" font-size="19" fill="#1f2933" font-weight="650" text-anchor="start">users_pkey</text>
+  <text x="160" y="45" font-size="15" fill="#536071" font-weight="550" text-anchor="start">Two entries for key 42</text>
+  <rect x="37" y="59" width="445" height="34" rx="17" fill="#fff" stroke="#c9ced6" stroke-width="1.25"/>
+  <text x="53" y="81" font-size="16" fill="#1f2933" font-weight="650" text-anchor="start" class="mono">42 → (1842, 1)</text>
+  <text x="465" y="81" font-size="15" fill="#536071" font-weight="450" text-anchor="end">Existing entry</text>
+  <rect x="518" y="59" width="445" height="34" rx="17" fill="#eaf1ff" stroke="#3b6fd8" stroke-width="1.25"/>
+  <text x="534" y="81" font-size="16" fill="#1f2933" font-weight="650" text-anchor="start" class="mono">42 → (1902, 1)</text>
+  <text x="946" y="81" font-size="15" fill="#536071" font-weight="450" text-anchor="end">New entry</text>
+  <line x1="260" y1="94" x2="260" y2="128" stroke="#3b6fd8" stroke-width="1.8" marker-end="url(#arrow-blue)"/>
+  <rect x="18" y="133" width="472" height="111" rx="10" fill="#f4f6fa" stroke="#d5dbe6" stroke-width="1.25"/>
+  <text x="37" y="157" font-size="15" fill="#536071" font-weight="550" text-anchor="start">Heap page 1842 · slot 1</text>
+  <rect x="37" y="166" width="434" height="25" rx="8" fill="#fff" stroke="#c9ced6" stroke-width="1.25"/>
+  <text x="49" y="184" font-size="16" fill="#1f2933" font-weight="500" text-anchor="start" class="mono">a@x · xmin = 100 · xmax = 150</text>
+  <rect x="37" y="200" width="434" height="29" rx="8" fill="#fff0df" stroke="#bd6b21" stroke-width="1.25"/>
+  <text x="49" y="220" font-size="16" fill="#85430e" font-weight="550" text-anchor="start">R’s older snapshot sees this tuple.</text>
+  <line x1="740" y1="94" x2="740" y2="128" stroke="#3b6fd8" stroke-width="1.8" marker-end="url(#arrow-blue)"/>
+  <rect x="510" y="133" width="472" height="111" rx="10" fill="#f4f6fa" stroke="#d5dbe6" stroke-width="1.25"/>
+  <text x="529" y="157" font-size="15" fill="#536071" font-weight="550" text-anchor="start">Heap page 1902 · slot 1</text>
+  <rect x="529" y="166" width="434" height="25" rx="8" fill="#fff" stroke="#c9ced6" stroke-width="1.25"/>
+  <text x="541" y="184" font-size="16" fill="#1f2933" font-weight="500" text-anchor="start" class="mono">b@x · xmin = 150</text>
+  <rect x="529" y="200" width="434" height="29" rx="8" fill="#e4f4e8" stroke="#2f8a4a" stroke-width="1.25"/>
+  <text x="541" y="220" font-size="16" fill="#22653a" font-weight="550" text-anchor="start">A fresh snapshot after commit sees this tuple.</text>
+</svg>

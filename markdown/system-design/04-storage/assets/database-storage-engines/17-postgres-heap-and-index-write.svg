@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 397" width="900" height="357" role="img" aria-labelledby="title description" xml:space="preserve">
+  <title id="title">How an INSERT changes two kinds of buffers in RAM</title>
+  <desc id="description">The heap tuple is put in slot 1 of heap page 1901. PostgreSQL adds its WAL record, whose end position H becomes the page LSN. It next puts the entry for 437 on index page 22 and adds the B-tree WAL record, whose end position I becomes the index page LSN.</desc>
+  <style>
+    text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; white-space: pre; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  </style>
+  <defs>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#bd6b21"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="1000" height="397" rx="0" fill="#fff" stroke="none" stroke-width="1.25"/>
+  <text x="20" y="34" font-size="19" fill="#1f2933" font-weight="650" text-anchor="start">While INSERT runs · user ID 437</text>
+  <rect x="18" y="54" width="427" height="292" rx="10" fill="#f4f6fa" stroke="#d5dbe6" stroke-width="1.25"/>
+  <rect x="555" y="54" width="427" height="292" rx="10" fill="#f4f6fa" stroke="#d5dbe6" stroke-width="1.25"/>
+  <text x="39" y="84" font-size="19" fill="#1f2933" font-weight="650" text-anchor="start">Page buffers</text>
+  <text x="426" y="84" font-size="15" fill="#536071" font-weight="550" text-anchor="end">shared_buffers</text>
+  <text x="576" y="84" font-size="19" fill="#1f2933" font-weight="650" text-anchor="start">WAL buffers</text>
+  <text x="960" y="84" font-size="15" fill="#536071" font-weight="550" text-anchor="end">wal_buffers</text>
+  <circle cx="51" cy="115" r="11" fill="#1f2933"/>
+  <text x="51" y="119" font-size="13" fill="#fff" font-weight="650" text-anchor="middle">1</text>
+  <text x="72" y="121" font-size="19" fill="#1f2933" font-weight="650" text-anchor="start">Edit heap page 1901</text>
+  <rect x="39" y="135" width="387" height="51" rx="8" fill="#eaf1ff" stroke="#3b6fd8" stroke-width="1.25"/>
+  <text x="53" y="157" font-size="16" fill="#204e9d" font-weight="650" text-anchor="start" class="mono">Slot 1 gets (437, &#x27;new@x&#x27;)</text>
+  <text x="53" y="176" font-size="15" fill="#536071" font-weight="400" text-anchor="start">Mark the page dirty.</text>
+  <circle cx="587" cy="115" r="11" fill="#1f2933"/>
+  <text x="587" y="119" font-size="13" fill="#fff" font-weight="650" text-anchor="middle">2</text>
+  <text x="608" y="121" font-size="19" fill="#1f2933" font-weight="650" text-anchor="start">Append the change record</text>
+  <rect x="576" y="135" width="384" height="51" rx="8" fill="#fff0df" stroke="#bd6b21" stroke-width="1.25"/>
+  <text x="590" y="157" font-size="16" fill="#85430e" font-weight="650" text-anchor="start">Heap insert record</text>
+  <text x="590" y="176" font-size="15" fill="#85430e" font-weight="400" text-anchor="start">Record ends at LSN H.</text>
+  <line x1="430" y1="159" x2="571" y2="159" stroke="#bd6b21" stroke-width="1.8" marker-end="url(#arrow-amber)"/>
+  <text x="39" y="211" font-size="15" fill="#536071" font-weight="550" text-anchor="start">After step 2, set this page’s LSN to H.</text>
+  <circle cx="51" cy="238" r="11" fill="#1f2933"/>
+  <text x="51" y="242" font-size="13" fill="#fff" font-weight="650" text-anchor="middle">3</text>
+  <text x="72" y="244" font-size="19" fill="#1f2933" font-weight="650" text-anchor="start">Edit index page 22</text>
+  <text x="426" y="244" font-size="15" fill="#536071" font-weight="550" text-anchor="end">users_pkey</text>
+  <rect x="39" y="258" width="387" height="51" rx="8" fill="#eaf1ff" stroke="#3b6fd8" stroke-width="1.25"/>
+  <text x="53" y="280" font-size="16" fill="#204e9d" font-weight="650" text-anchor="start" class="mono">437 → TID (1901, 1)</text>
+  <text x="53" y="299" font-size="15" fill="#536071" font-weight="400" text-anchor="start">Mark the page dirty.</text>
+  <circle cx="587" cy="238" r="11" fill="#1f2933"/>
+  <text x="587" y="242" font-size="13" fill="#fff" font-weight="650" text-anchor="middle">4</text>
+  <text x="608" y="244" font-size="19" fill="#1f2933" font-weight="650" text-anchor="start">Append the change record</text>
+  <rect x="576" y="258" width="384" height="51" rx="8" fill="#fff0df" stroke="#bd6b21" stroke-width="1.25"/>
+  <text x="590" y="280" font-size="16" fill="#85430e" font-weight="650" text-anchor="start">B-tree insert record</text>
+  <text x="590" y="299" font-size="15" fill="#85430e" font-weight="400" text-anchor="start">Record ends at LSN I.</text>
+  <line x1="430" y1="282" x2="571" y2="282" stroke="#bd6b21" stroke-width="1.8" marker-end="url(#arrow-amber)"/>
+  <text x="39" y="334" font-size="15" fill="#536071" font-weight="550" text-anchor="start">After step 4, set this page’s LSN to I.</text>
+  <text x="20" y="376" font-size="15" fill="#536071" font-weight="550" text-anchor="start">Both changes happen while the transaction is open.</text>
+</svg>

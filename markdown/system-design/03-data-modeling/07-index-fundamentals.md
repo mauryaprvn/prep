@@ -19,7 +19,7 @@ A typical customer has about 120 orders, and the query takes 800 ms. The primary
 
 Adding an index on `customer_id` takes that query to 0.4 ms. It also adds about 1.5 GB of disk, an extra write on every insert for as long as the index exists, and a chance that the planner declines to use it at all. This note is about deciding whether that trade is worth making, and about why an index you created and paid for sometimes sits unused.
 
-It assumes you have already written the access pattern as a sentence, in the form [Access Patterns and Keys](01-access-patterns-and-keys.md) gives. Without a named query there is nothing to index for. It does not cover how a B+ tree splits a page or how an LSM merges files; those are in [Database Storage Engines](../04-storage/02-database-storage-engines.md) and [LSM Trees](../04-storage/03-lsm-trees.md).
+It assumes you have already written the access pattern as a sentence, in the form [Access Patterns and Keys](01-access-patterns-and-keys.md) gives. Without a named query there is nothing to index for. It does not cover how a B+ tree splits a page or how an LSM merges files; those are in [Database Storage Engines](../04-storage/03-database-storage-engines.md) and [LSM Trees](../04-storage/04-lsm-trees.md).
 
 > [!NOTE]
 > Database documentation calls the default ordered index a **B-tree**, and `btree` is the access-method name you type. Physically, row-store indexes are usually B+ tree variants: internal pages route by separator keys, leaf pages hold the entries, and leaves are linked for range scans. These notes say B+ tree when discussing pages and leaves, and B-tree when naming the SQL index type.
@@ -272,7 +272,7 @@ Signal: p99 far above p50 for one query; `EXPLAIN ANALYZE` on a slow run shows a
 
 **Statistics are an estimate.** They are sampled, they age, and the planner's decision is only as good as they are.
 
-**The structure of the index itself.** Page splits, fanout, height and compaction are storage-engine behaviour, and they live in [Database Storage Engines](../04-storage/02-database-storage-engines.md).
+**The structure of the index itself.** Page splits, fanout, height and compaction are storage-engine behaviour, and they live in [Database Storage Engines](../04-storage/03-database-storage-engines.md).
 
 **Fail open or fail closed.** Index selection fails open: a refused index gives you a slower correct answer, never a wrong one. The failure that is not safe is the write tax, which is charged whether or not anything benefits.
 
@@ -334,4 +334,4 @@ the three plans
 - [Index Types](09-index-types.md): what to use when the ordered B+ tree is the wrong shape.
 - [Operating Indexes](10-operating-indexes.md): building one on a live table, bloat, and the audit.
 - [Access Patterns and Keys](01-access-patterns-and-keys.md): the access pattern an index has to serve before it is allowed to exist.
-- [Database Storage Engines](../04-storage/02-database-storage-engines.md): heap files, slotted pages, B+ tree mechanics and the visibility map.
+- [Database Storage Engines](../04-storage/03-database-storage-engines.md): heap files, slotted pages, B+ tree mechanics and the visibility map.

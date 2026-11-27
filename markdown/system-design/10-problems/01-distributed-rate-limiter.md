@@ -614,7 +614,7 @@ Splitting deserves its arithmetic, because the approximation is not where people
 
 The ordering for a staff answer: never split an exact contractual limit unless the business has accepted a stated approximation. For abuse protection, bounded approximation is almost always the right trade. For paid quotas, use leases or a single authoritative shard.
 
-For how Redis Cluster slot ownership, replication, and resharding behave under this load, see [Redis as a distributed system](../04-storage/05-redis-as-a-distributed-system.md).
+For how Redis Cluster slot ownership, replication, and resharding behave under this load, see [Redis as a distributed system](../04-storage/06-redis-as-a-distributed-system.md).
 
 ### The other half of the bottleneck is write volume
 
@@ -954,7 +954,7 @@ The last two drift toward neighbouring problems. Abuse prevention beyond per-sub
 
 ## 23. Related Notes
 
-- [Redis as a distributed system](../04-storage/05-redis-as-a-distributed-system.md) for persistence, replication, cluster slot ownership, resharding, and hot-key behaviour in the store this design depends on.
+- [Redis as a distributed system](../04-storage/06-redis-as-a-distributed-system.md) for persistence, replication, cluster slot ownership, resharding, and hot-key behaviour in the store this design depends on.
 - [Rate limiter LLD](../../lld/rate-limiter-lld.md) for class design, interfaces, and the algorithm implementations.
 
 ## 24. References And Further Reading
