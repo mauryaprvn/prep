@@ -48,8 +48,8 @@
 <line x1="364.0" y1="150.0" x2="364.0" y2="470.0" stroke="#d1d9e0" stroke-width="2"/>
 <text class="h" x="554.0" y="140.0" text-anchor="middle">server</text>
 <line x1="554.0" y1="150.0" x2="554.0" y2="470.0" stroke="#d1d9e0" stroke-width="2"/>
-<text class="l" x="459.0" y="500.0" text-anchor="middle">one request per event</text>
-<text class="l" x="459.0" y="520.0" text-anchor="middle">works through any proxy</text>
+<text class="l" x="459.0" y="500.0" text-anchor="middle">new request after each reply</text>
+<text class="l" x="459.0" y="520.0" text-anchor="middle">uses ordinary HTTP</text>
 <line x1="364.0" y1="170.0" x2="554.0" y2="182.0" stroke="#1f2328" stroke-width="1.5" marker-end="url(#ai)"/>
 <text class="ml halo" x="374.0" y="163.0" text-anchor="start">GET ?since=103</text>
 <rect x="549.0" y="184.0" width="10.0" height="106.0" rx="3" fill="#e7f0fb" stroke="#0a58b8" stroke-width="1"/>

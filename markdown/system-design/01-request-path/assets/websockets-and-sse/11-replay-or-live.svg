@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 520" width="1200" height="520" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; fill: #1f2328; white-space: pre; }
+  .t { font-size: 21px; font-weight: 650; }
+  .s { font-size: 14.5px; fill: #59636e; }
+  .h { font-size: 15.5px; font-weight: 650; }
+  .l { font-size: 14px; fill: #59636e; }
+  .lb { font-size: 14px; font-weight: 600; }
+  .k { font-size: 12px; font-weight: 650; fill: #59636e; letter-spacing: 0.6px; }
+  .n { font-size: 13px; font-weight: 700; fill: #ffffff; }
+  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13.5px; fill: #59636e; }
+  .mb { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; font-weight: 650; }
+  .ml { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+  .halo { paint-order: stroke; stroke: #ffffff; stroke-width: 5px; stroke-linejoin: round; }
+</style>
+<defs><marker id="ai" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1f2328"/></marker><marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#0a58b8"/></marker><marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#b42318"/></marker><marker id="af" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#8c959f"/></marker><marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1a7f37"/></marker><marker id="aw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#8250df"/></marker><marker id="an" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#9a6700"/></marker></defs>
+<rect width="1200" height="520" fill="#ffffff"/>
+<text class="t" x="32.0" y="42.0" text-anchor="start">Subscribing to room r9</text>
+<text class="s" x="32.0" y="66.0" text-anchor="start">The server starts listening before it checks stored history. Time runs down in both panels.</text>
+<line x1="32.0" y1="84.0" x2="1168.0" y2="84.0" stroke="#d1d9e0" stroke-width="1"/>
+<rect x="32.0" y="104.0" width="556.0" height="334.0" rx="8" fill="#f6f8fa" stroke="#d1d9e0" stroke-width="1"/>
+<text class="k" x="46.0" y="126.0" text-anchor="start">MISSED MESSAGES TO REPLAY</text>
+<text class="h" x="99.0" y="161.0" text-anchor="middle">Bob's phone</text>
+<line x1="99.0" y1="171.0" x2="99.0" y2="393.0" stroke="#d1d9e0" stroke-width="2"/>
+<text class="h" x="520.0" y="161.0" text-anchor="middle">Server</text>
+<line x1="520.0" y1="171.0" x2="520.0" y2="393.0" stroke="#d1d9e0" stroke-width="2"/>
+<line x1="99.0" y1="196.0" x2="520.0" y2="196.0" stroke="#0a58b8" stroke-width="1.5" marker-end="url(#aa)"/>
+<text class="ml halo" x="109.0" y="189.0" text-anchor="start" style="fill:#0a58b8">subscribe(r9, after=104)</text>
+<text class="l" x="115.0" y="224.0" text-anchor="start">Server starts listening. Latest stored: 108.</text>
+<text class="l" x="115.0" y="249.0" text-anchor="start">109 arrives at the server. It waits in the buffer.</text>
+<line x1="520.0" y1="295.0" x2="99.0" y2="295.0" stroke="#0a58b8" stroke-width="1.5" marker-end="url(#aa)"/>
+<text class="l halo" x="510.0" y="288.0" text-anchor="end" style="fill:#0a58b8">Replay 105–108 from storage</text>
+<line x1="520.0" y1="355.0" x2="99.0" y2="355.0" stroke="#1a7f37" stroke-width="1.5" marker-end="url(#ao)"/>
+<text class="l halo" x="510.0" y="348.0" text-anchor="end" style="fill:#1a7f37">Then send buffered message 109</text>
+<text class="l" x="310.0" y="421.0" text-anchor="middle">Bob receives 105, 106, 107, 108, then 109.</text>
+<rect x="612.0" y="104.0" width="556.0" height="334.0" rx="8" fill="#f6f8fa" stroke="#d1d9e0" stroke-width="1"/>
+<text class="k" x="626.0" y="126.0" text-anchor="start">ALREADY CAUGHT UP</text>
+<text class="h" x="679.0" y="161.0" text-anchor="middle">Bob's phone</text>
+<line x1="679.0" y1="171.0" x2="679.0" y2="393.0" stroke="#d1d9e0" stroke-width="2"/>
+<text class="h" x="1100.0" y="161.0" text-anchor="middle">Server</text>
+<line x1="1100.0" y1="171.0" x2="1100.0" y2="393.0" stroke="#d1d9e0" stroke-width="2"/>
+<line x1="679.0" y1="196.0" x2="1100.0" y2="196.0" stroke="#0a58b8" stroke-width="1.5" marker-end="url(#aa)"/>
+<text class="ml halo" x="689.0" y="189.0" text-anchor="start" style="fill:#0a58b8">subscribe(r9, after=108)</text>
+<text class="l" x="695.0" y="224.0" text-anchor="start">Server starts listening. Latest stored: 108.</text>
+<text class="l" x="695.0" y="249.0" text-anchor="start">Bob already has 108. The replay range is empty.</text>
+<text class="l" x="695.0" y="278.0" text-anchor="start">The server switches to live delivery.</text>
+<line x1="1100.0" y1="355.0" x2="679.0" y2="355.0" stroke="#1a7f37" stroke-width="1.5" marker-end="url(#ao)"/>
+<text class="l halo" x="1090.0" y="348.0" text-anchor="end" style="fill:#1a7f37">Send 109 when it arrives</text>
+<text class="l" x="890.0" y="421.0" text-anchor="middle">Bob's next message is 109.</text>
+<text class="l" x="32.0" y="480.0" text-anchor="start">Missing history is a separate case: if Bob needs old messages that expired, the server may need to send a snapshot.</text>
+</svg>

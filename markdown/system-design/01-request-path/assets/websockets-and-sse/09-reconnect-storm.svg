@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 470" width="1200" height="470" xml:space="preserve">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 485" width="1200" height="485" xml:space="preserve">
 <style>
   text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; fill: #1f2328; white-space: pre; }
   .t { font-size: 21px; font-weight: 650; }
@@ -14,51 +14,65 @@
   .halo { paint-order: stroke; stroke: #ffffff; stroke-width: 5px; stroke-linejoin: round; }
 </style>
 <defs><marker id="ai" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1f2328"/></marker><marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#0a58b8"/></marker><marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#b42318"/></marker><marker id="af" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#8c959f"/></marker><marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1a7f37"/></marker><marker id="aw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#8250df"/></marker><marker id="an" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#9a6700"/></marker></defs>
-<rect width="1200" height="470" fill="#ffffff"/>
-<text class="t" x="32.0" y="42.0" text-anchor="start">Reconnects after restarting a node with 200,000 sockets</text>
-<text class="s" x="32.0" y="66.0" text-anchor="start">Same total work. The jitter window decides the peak the rest of the fleet must absorb.</text>
+<rect width="1200" height="485" fill="#ffffff"/>
+<text class="t" x="32.0" y="42.0" text-anchor="start">First reconnect attempts after 200,000 sockets close</text>
+<text class="s" x="32.0" y="66.0" text-anchor="start">Each bar represents one second. The charts use different vertical scales.</text>
 <line x1="32.0" y1="84.0" x2="1168.0" y2="84.0" stroke="#d1d9e0" stroke-width="1"/>
-<text class="h" x="40.0" y="114.0" text-anchor="start">fixed 2 s retry</text>
-<line x1="140.0" y1="240.0" x2="1040.0" y2="240.0" stroke="#1f2328" stroke-width="1.2"/>
-<rect x="143.0" y="125.0" width="24.0" height="115.0" rx="2" fill="#fdeceb" stroke="#b42318" stroke-width="1"/>
-<rect x="173.0" y="125.0" width="24.0" height="115.0" rx="2" fill="#fdeceb" stroke="#b42318" stroke-width="1"/>
-<text class="lb" x="1040.0" y="114.0" text-anchor="end" style="fill:#b42318">200,000 in 2 s = 100,000 reconnects/s</text>
-<text class="h" x="40.0" y="284.0" text-anchor="start">drain hint + full jitter over 30 s</text>
-<line x1="140.0" y1="410.0" x2="1040.0" y2="410.0" stroke="#1f2328" stroke-width="1.2"/>
-<rect x="143.0" y="402.3" width="24.0" height="7.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
-<rect x="173.0" y="402.3" width="24.0" height="7.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
-<rect x="203.0" y="402.3" width="24.0" height="7.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
-<rect x="233.0" y="402.3" width="24.0" height="7.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
-<rect x="263.0" y="402.3" width="24.0" height="7.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
-<rect x="293.0" y="402.3" width="24.0" height="7.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
-<rect x="323.0" y="402.3" width="24.0" height="7.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
-<rect x="353.0" y="402.3" width="24.0" height="7.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
-<rect x="383.0" y="402.3" width="24.0" height="7.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
-<rect x="413.0" y="402.3" width="24.0" height="7.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
-<rect x="443.0" y="402.3" width="24.0" height="7.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
-<rect x="473.0" y="402.3" width="24.0" height="7.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
-<rect x="503.0" y="402.3" width="24.0" height="7.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
-<rect x="533.0" y="402.3" width="24.0" height="7.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
-<rect x="563.0" y="402.3" width="24.0" height="7.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
-<rect x="593.0" y="402.3" width="24.0" height="7.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
-<rect x="623.0" y="402.3" width="24.0" height="7.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
-<rect x="653.0" y="402.3" width="24.0" height="7.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
-<rect x="683.0" y="402.3" width="24.0" height="7.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
-<rect x="713.0" y="402.3" width="24.0" height="7.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
-<rect x="743.0" y="402.3" width="24.0" height="7.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
-<rect x="773.0" y="402.3" width="24.0" height="7.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
-<rect x="803.0" y="402.3" width="24.0" height="7.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
-<rect x="833.0" y="402.3" width="24.0" height="7.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
-<rect x="863.0" y="402.3" width="24.0" height="7.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
-<rect x="893.0" y="402.3" width="24.0" height="7.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
-<rect x="923.0" y="402.3" width="24.0" height="7.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
-<rect x="953.0" y="402.3" width="24.0" height="7.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
-<rect x="983.0" y="402.3" width="24.0" height="7.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
-<rect x="1013.0" y="402.3" width="24.0" height="7.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
-<text class="lb" x="1040.0" y="284.0" text-anchor="end" style="fill:#1a7f37">200,000 over 30 s ≈ 6,700 reconnects/s</text>
-<text class="m" x="140.0" y="430.0" text-anchor="middle">0 s</text>
-<text class="m" x="440.0" y="430.0" text-anchor="middle">10 s</text>
-<text class="m" x="740.0" y="430.0" text-anchor="middle">20 s</text>
-<text class="m" x="1040.0" y="430.0" text-anchor="middle">30 s</text>
-<text class="l" x="590.0" y="452.0" text-anchor="middle">seconds after the node starts closing sockets</text>
+<text class="h" x="42.0" y="110.0" text-anchor="start">Fixed 2 s delay</text>
+<text class="lb" x="1070.0" y="110.0" text-anchor="end" style="fill:#b42318">All 200,000 clients retry at 2 s.</text>
+<line x1="170.0" y1="227.0" x2="1070.0" y2="227.0" stroke="#1f2328" stroke-width="1.2"/>
+<text class="m" x="158.0" y="232.0" text-anchor="end">0</text>
+<line x1="170.0" y1="180.0" x2="1070.0" y2="180.0" stroke="#d1d9e0" stroke-width="1.2" stroke-dasharray="3 4"/>
+<text class="m" x="158.0" y="185.0" text-anchor="end">100k</text>
+<line x1="170.0" y1="133.0" x2="1070.0" y2="133.0" stroke="#d1d9e0" stroke-width="1.2" stroke-dasharray="3 4"/>
+<text class="m" x="158.0" y="138.0" text-anchor="end">200k</text>
+<rect x="232.0" y="133.0" width="26.0" height="94.0" rx="2" fill="#fdeceb" stroke="#b42318" stroke-width="1"/>
+<text class="m" x="170.0" y="249.0" text-anchor="middle">0 s</text>
+<text class="m" x="230.0" y="249.0" text-anchor="middle">2 s</text>
+<text class="m" x="470.0" y="249.0" text-anchor="middle">10 s</text>
+<text class="m" x="770.0" y="249.0" text-anchor="middle">20 s</text>
+<text class="m" x="1070.0" y="249.0" text-anchor="middle">30 s</text>
+<text class="h" x="42.0" y="286.0" text-anchor="start">Random delay from 0 to 30 s</text>
+<text class="lb" x="1070.0" y="286.0" text-anchor="end" style="fill:#1a7f37">≈ 6,700 first attempts per second on average.</text>
+<line x1="170.0" y1="403.0" x2="1070.0" y2="403.0" stroke="#1f2328" stroke-width="1.2"/>
+<text class="m" x="158.0" y="408.0" text-anchor="end">0</text>
+<line x1="170.0" y1="356.0" x2="1070.0" y2="356.0" stroke="#d1d9e0" stroke-width="1.2" stroke-dasharray="3 4"/>
+<text class="m" x="158.0" y="361.0" text-anchor="end">5k</text>
+<line x1="170.0" y1="309.0" x2="1070.0" y2="309.0" stroke="#d1d9e0" stroke-width="1.2" stroke-dasharray="3 4"/>
+<text class="m" x="158.0" y="314.0" text-anchor="end">10k</text>
+<rect x="172.0" y="340.3" width="26.0" height="62.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
+<rect x="202.0" y="340.3" width="26.0" height="62.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
+<rect x="232.0" y="340.3" width="26.0" height="62.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
+<rect x="262.0" y="340.3" width="26.0" height="62.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
+<rect x="292.0" y="340.3" width="26.0" height="62.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
+<rect x="322.0" y="340.3" width="26.0" height="62.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
+<rect x="352.0" y="340.3" width="26.0" height="62.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
+<rect x="382.0" y="340.3" width="26.0" height="62.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
+<rect x="412.0" y="340.3" width="26.0" height="62.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
+<rect x="442.0" y="340.3" width="26.0" height="62.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
+<rect x="472.0" y="340.3" width="26.0" height="62.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
+<rect x="502.0" y="340.3" width="26.0" height="62.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
+<rect x="532.0" y="340.3" width="26.0" height="62.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
+<rect x="562.0" y="340.3" width="26.0" height="62.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
+<rect x="592.0" y="340.3" width="26.0" height="62.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
+<rect x="622.0" y="340.3" width="26.0" height="62.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
+<rect x="652.0" y="340.3" width="26.0" height="62.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
+<rect x="682.0" y="340.3" width="26.0" height="62.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
+<rect x="712.0" y="340.3" width="26.0" height="62.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
+<rect x="742.0" y="340.3" width="26.0" height="62.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
+<rect x="772.0" y="340.3" width="26.0" height="62.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
+<rect x="802.0" y="340.3" width="26.0" height="62.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
+<rect x="832.0" y="340.3" width="26.0" height="62.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
+<rect x="862.0" y="340.3" width="26.0" height="62.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
+<rect x="892.0" y="340.3" width="26.0" height="62.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
+<rect x="922.0" y="340.3" width="26.0" height="62.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
+<rect x="952.0" y="340.3" width="26.0" height="62.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
+<rect x="982.0" y="340.3" width="26.0" height="62.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
+<rect x="1012.0" y="340.3" width="26.0" height="62.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
+<rect x="1042.0" y="340.3" width="26.0" height="62.7" rx="2" fill="#e6f4ea" stroke="#1a7f37" stroke-width="1"/>
+<text class="m" x="170.0" y="425.0" text-anchor="middle">0 s</text>
+<text class="m" x="470.0" y="425.0" text-anchor="middle">10 s</text>
+<text class="m" x="770.0" y="425.0" text-anchor="middle">20 s</text>
+<text class="m" x="1070.0" y="425.0" text-anchor="middle">30 s</text>
+<text class="l" x="620.0" y="456.0" text-anchor="middle">Time since the connections closed</text>
 </svg>

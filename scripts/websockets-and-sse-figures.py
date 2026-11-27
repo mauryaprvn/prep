@@ -111,7 +111,7 @@ def four_transports():
     f = Fig(1200, 560, "Four ways to get updates from a server",
             "Time runs down. Blue arrows carry an event; grey arrows carry nothing new.")
     titles = ("SHORT POLLING", "LONG POLLING", "SERVER-SENT EVENTS", "WEBSOCKET")
-    foot = (("load grows with clients", "delay up to the interval"), ("one request per event", "works through any proxy"),
+    foot = (("load grows with clients", "delay up to the interval"), ("new request after each reply", "uses ordinary HTTP"),
             ("one long response", "server to client only"), ("one upgraded connection", "both directions"))
     for i in range(4):
         x0 = 32 + i * 292
@@ -156,37 +156,38 @@ def four_transports():
 
 # 02 ─ SSE stream anatomy ──────────────────────────────────────────────────
 def sse_stream():
-    f = Fig(1200, 560, "An SSE response, line by line",
-            "Left: the bytes the server writes. Right: what the browser's EventSource does with each line.")
-    f.rect(32, 104, 560, 420, PANEL, RULE, 1, 8)
+    f = Fig(1200, 730, "Fields in one SSE response", "The server sends the headers once. Subsequent event blocks belong to the same response body.")
+    f.rect(95, 108, 475, 568, PANEL, RULE, 1, 8)
+    f.rect(598, 108, 570, 568, "#ffffff", RULE, 1, 8)
+    f.text(622, 137, "Response field guide", "h", anchor="start")
     lines = ("HTTP/1.1 200 OK", "Content-Type: text/event-stream", "Cache-Control: no-cache", "",
-             "retry: 3000", "", "id: 104", "event: message", 'data: {"room":"r9","text":"hi"}', "",
-             ": ping", "", "id: 105", "event: typing", 'data: {"room":"r9","user":42}', "")
-    y0 = 134
-    for i, s in enumerate(lines):
-        y = y0 + i * 24
-        if s == "":
-            f.text(56, y, "⏎  blank line", "m", anchor="start", fill=FAINT)
-        else:
-            f.text(56, y, s, "ml", anchor="start")
-    notes = (
-        (0, 2, "Response headers. Flush them at once so the", "browser fires onopen without waiting for an event."),
-        (4, 4, "Reconnect delay in ms for this stream.", ""),
-        (6, 6, "Event ID. The browser keeps it as lastEventId", "and sends it back as Last-Event-ID on reconnect."),
-        (7, 7, "Event name. \"message\" (or no event line) fires", "onmessage; other names need addEventListener."),
-        (8, 9, "Payload. A blank line ends the event and", "dispatches it."),
-        (10, 10, "Comment. The browser ignores it; it keeps", "proxies and NATs from closing an idle stream."),
-        (12, 14, "Next event, delivered to", "es.addEventListener(\"typing\", ...)."),
+             "retry: 3000", "", "id: 105", "event: message",
+             'data: {"text":"Hello"}', "", ": waiting", "",
+             "event: typing", 'data: {"user":"alice"}', "")
+    markers = {0:1, 1:2, 2:3, 3:4, 4:5, 6:6, 7:7, 8:8, 9:9, 10:10, 12:11, 14:9}
+    for index,line in enumerate(lines):
+        y=141+index*35
+        f.text(122,y,line or "↵  blank line","ml",anchor="start",fill=None if line else FAINT)
+        if index in markers:
+            f.badge(63,y-5,markers[index])
+            f.line(75,y-5,93,y-5,ACC,1.2)
+    labels = (
+        "The request succeeded.",
+        "Read the response body as SSE events.",
+        "A cache must revalidate before reusing this response.",
+        "Headers end; the response body starts.",
+        "Client reconnect delay: 3 seconds after a break.",
+        "Remember message ID 105 for reconnection.",
+        "Send this block to the message handler.",
+        "Event contents: JSON containing the message text.",
+        "Event complete; the HTTP response stays open.",
+        "Comment: no JavaScript event handler is called.",
+        "Typing has no new ID; keep remembering 105.",
     )
-    text_y = (152, 225, 262, 308, 354, 400, 448)
-    for (a, b, n1, n2), ty in zip(notes, text_y):
-        ya, yb = y0 + a * 24 - 14, y0 + b * 24 + 4
-        f.path(f"M600,{ya} h8 V{yb} h-8", ACC, 1.3)
-        ym = (ya + yb) / 2
-        f.path(f"M608,{ym} C624,{ym} 624,{ty} 640,{ty}", ACC, 1.2)
-        f.text(650, ty + (-4 if n2 else 5), n1, "l", anchor="start", fill=INK)
-        if n2:
-            f.text(650, ty + 14, n2, "l", anchor="start")
+    for index,label in enumerate(labels):
+        y=176+index*45
+        f.badge(624,y-5,index+1)
+        f.text(648,y,label,"l",anchor="start")
     f.save("02-sse-stream.svg")
 
 
@@ -265,7 +266,7 @@ def ws_goroutines():
     f.text(1035, 240, "publish: non-blocking push", "l", anchor="end")
     f.line(qx - 2, 322, 672, 322, ACC, 1.4, None, True)
     f.path("M560,196 V278", BAD, 1.4, "5 4", True)
-    f.text(570, 244, "error → cancel(ctx): both exit, hub.Remove(conn)", "l", anchor="start", fill=BAD)
+    f.text(570, 244, "on error: cancel both loops", "l", anchor="start", fill=BAD)
     f.text(600, 420, "Never close the send channel: a publisher holding a stale reference would panic. Cancel the context instead.", "l")
     f.save("04-ws-goroutines.svg")
 
@@ -273,12 +274,12 @@ def ws_goroutines():
 # 05 ─ Slow consumers ──────────────────────────────────────────────────────
 def slow_consumer():
     f = Fig(1200, 480, "Publishing to a room with one slow client",
-            "The hub never waits on a socket. What happens to a full queue depends on the event's class.")
+            "Each row is a separate send queue. Carol's row shows what happens for a badge update instead.")
     f.box(40, 210, 150, 70, ["publish", "`room r9, id 105"], dark=True)
     f.box(240, 210, 150, 70, ["hub", "snapshot r9 subs"], fill=WORK, stroke=WORK_LINE)
     f.line(190, 245, 238, 245, INK, 1.4, None, True)
-    rows = (("alice", 3, "queued, sent by the pump", OK), ("bob", 8, "full: drop live copy; bob replays 105 from his cursor", BAD),
-            ("carol", 8, "full, badge event: replace the slot with the latest count", WARN))
+    rows = (("alice", 3, "queued, sent by the pump", OK), ("bob", 8, "full: skip live copy and trigger recovery", BAD),
+            ("carol", 8, "full: replace an older count for the same badge", WARN))
     for i, (n, used, note, color) in enumerate(rows):
         y = 120 + i * 120
         f.path(f"M390,245 C430,245 430,{y + 22} 470,{y + 22}", INK, 1.4, None, True)
@@ -290,35 +291,44 @@ def slow_consumer():
             f.rect(480 + k * 30, y + 10, 26, 26, fill, ACC, 1, 3)
         f.line(722, y + 23, 760, y + 23, color, 1.4, None, True)
         f.text(770, y + 28, note, "l", anchor="start", fill=color)
-    f.text(600, 452, "A queue that stays full for 30 s: close with 1013 (try again later); the client reconnects and replays.", "l")
+    f.text(600, 452, "If a connection stays backed up, close it after a bounded grace period so it can reconnect and recover.", "l")
     f.save("05-slow-consumer.svg")
 
 
 # 06 ─ Idle timers in the path ─────────────────────────────────────────────
 def idle_timers():
-    f = Fig(1200, 440, "Idle timeouts between the browser and your server",
-            "Any hop closes a connection that is silent for longer than its timer. The heartbeat must beat the shortest one.")
-    X0, PX = 320, 2.6   # seconds to pixels
-    rows = (("mobile carrier NAT", 30, 300), ("corporate proxy", 60, 600), ("nginx proxy_read_timeout", 60, 60),
-            ("AWS ALB idle timeout", 60, 60), ("Cloudflare proxy", 100, 100), ("GCP backend timeout*", 30, 30))
-    for s in (0, 30, 60, 100, 150, 200, 250, 300):
-        x = X0 + s * PX
-        f.line(x, 104, x, 360, RULE, 1, "3 4")
-        f.text(x, 380, f"{s} s", "m")
-    for i, (n, lo, hi) in enumerate(rows):
-        y = 116 + i * 40
-        f.text(X0 - 16, y + 18, n, "lb", anchor="end")
-        if lo == hi:
-            f.rect(X0, y + 4, lo * PX, 22, KERN, FAINT, 1, 3)
-            f.text(X0 + lo * PX + 8, y + 20, f"{lo} s" + ("" if "Cloudflare" in n else " default"), "l", anchor="start")
-        else:
-            f.rect(X0, y + 4, lo * PX, 22, KERN, FAINT, 1, 3)
-            end = min(hi, 300)
-            f.rect(X0 + lo * PX, y + 4, (end - lo) * PX, 22, PANEL, FAINT, 1, 3, "4 3")
-            f.text(X0 + end * PX + 8, y + 20, f"{lo} to {hi} s", "l", anchor="start")
-    f.line(X0 + 20 * PX, 100, X0 + 20 * PX, 362, OK, 2.4)
-    f.text(X0 + 20 * PX - 6, 98, "heartbeat every 20 s", "lb", anchor="end", fill=OK)
-    f.text(40, 412, "* On GCP's external Application Load Balancer the backend service timeout caps the whole WebSocket lifetime, idle or not. Raise it.", "l", anchor="start")
+    f = Fig(1200, 447, "Idle timeout and maximum connection age",
+            "Example: traffic arrives at 0, 20 and 40 seconds. The idle timeout is 30 seconds.")
+    x0, step = 245, 11.8
+
+    def x(seconds):
+        return x0 + step * seconds
+
+    for t in (0, 20, 30, 40, 50, 60, 70):
+        f.line(x(t), 133, x(t), 377, RULE, 1, "3 4")
+        f.text(x(t), 121, f"{t} s", "m")
+    f.line(x(0), 172, x(70), 172, RULE, 1.2)
+    f.text(x0 - 15, 177, "Traffic observed", "h", anchor="end")
+    for t, label in ((0, "Open"), (20, "Ping"), (40, "Ping")):
+        f.el.append(f'<circle cx="{x(t)}" cy="172" r="5" fill="{ACC}"/>')
+        f.text(x(t), 194, label, "l", fill=ACC)
+
+    f.text(x0 - 15, 226, "Idle timeout", "h", anchor="end")
+    for start, end, y, label in (
+        (0, 30, 220, "Initial deadline: 30 s"),
+        (20, 50, 255, "Moved to 50 s"),
+        (40, 70, 290, "Moved to 70 s if no more traffic arrives"),
+    ):
+        active = start == 40
+        f.rect(x(start), y, step * (end - start), 25, OK_SOFT if active else PANEL,
+               OK if active else FAINT, 1.2, 4, None if active else "4 3")
+        f.text((x(start) + x(end)) / 2, y + 17, label, "l", fill=OK if active else None)
+
+    f.text(x0 - 15, 362, "Maximum age", "h", anchor="end")
+    f.line(x(0), 358, x(60), 358, WARN, 2)
+    f.line(x(60), 345, x(60), 371, WARN, 2)
+    f.text(x(60) + 11, 362, "Closes at 60 s", "lb", anchor="start", fill=WARN)
+    f.text(32, 417, "The maximum age starts at connection setup. Heartbeats only move the idle deadline.", "l", anchor="start")
     f.save("06-idle-timers.svg")
 
 
@@ -333,7 +343,7 @@ def resume():
         trimmed = n < 101
         f.rect(X + i * W, 130, W - 4, 36, PANEL if trimmed else "#fff", FAINT if trimmed else INK, 1, 3, "4 3" if trimmed else None)
         f.text(X + i * W + (W - 4) / 2, 153, f"{n:03d}", "ml", fill=FAINT if trimmed else None)
-    f.text(X + 2 * W, 190, "trimmed (MAXLEN)", "l", fill=FAINT)
+    f.text(X + 2 * W, 190, "outside retention", "l", fill=FAINT)
     f.text(X + 8.5 * W, 190, "retained", "l")
 
     def span(row_y, a, b, label, fill, stroke):
@@ -354,63 +364,114 @@ def resume():
     f.el.append(f'<circle cx="{xb}" cy="{yb + 15}" r="7" fill="{BAD}"/>')
     f.line(xb + 10, yb + 15, X + 4 * W - 6, yb + 15, BAD, 1.4, None, True)
     f.rect(X + 4 * W, yb, 10 * W - 4, 30, BAD_SOFT, BAD, 1, 4)
-    f.text(X + 9 * W, yb + 20, "098 < oldest kept 101: send a snapshot + cursor 110, client shows a gap notice", "l", fill=INK)
+    f.text(X + 9 * W, yb + 20, "99 and 100 expired: send a snapshot as of 110 with cursor 110", "l", fill=INK)
     f.text(40, 420, "Client rules: apply the event, then save the cursor. Drop events whose ID it has already applied.", "lb", anchor="start")
-    f.text(40, 444, "A crash between apply and save causes one duplicate on reconnect, which the dedupe absorbs. Saving first would lose the event.", "l", anchor="start")
+    f.text(40, 444, "Save state and cursor together, or make reapplying the same event safe.", "l", anchor="start")
     f.save("07-resume.svg")
 
 
 # 08 ─ Many edge nodes ─────────────────────────────────────────────────────
 def multi_node():
-    f = Fig(1200, 540, "Delivering one chat message across edge nodes",
-            "Each socket lives on one edge. The log makes the message durable; the bus tells the right edges to push it.")
-    f.box(40, 120, 120, 56, ["alice", "sends"], fill=PANEL)
-    f.box(220, 120, 150, 56, ["chat API", "auth, validate"])
-    f.line(160, 148, 218, 148, INK, 1.4, None, True)
-    f.text(189, 139, "POST", "m", halo=True)
-    f.box(450, 112, 220, 72, ["durable log", "`XADD room:r9 → 105", "Redis Stream / Kafka"], fill=OK_SOFT, stroke=OK)
-    f.line(370, 148, 448, 148, INK, 1.4, None, True)
-    f.badge(410, 124, 1)
-    f.box(450, 290, 220, 72, ["live bus", "`PUBLISH room:r9", "Redis Pub/Sub / NATS"], fill=WORK, stroke=WORK_LINE)
-    f.line(560, 184, 560, 288, INK, 1.4, None, True)
-    f.badge(578, 236, 2)
-    f.text(590, 241, "after the append succeeds", "l", anchor="start")
-    edges = (("edge 1", "has r9 subscribers", True, 112), ("edge 2", "no r9 subscribers", False, 250), ("edge 3", "has r9 subscribers", True, 388))
-    for name, sub, has, y in edges:
-        f.box(800, y, 170, 72, [name, sub], fill="#fff" if has else PANEL, stroke=INK if has else FAINT)
-        if has:
-            f.path(f"M670,326 C735,326 735,{y + 36} 798,{y + 36}", WORK_LINE, 1.4, None, True)
-            for k in range(2):
-                f.box(1030, y + k * 38, 120, 32, [("bob", "carol", "dave", "erin")[k + (0 if y == 112 else 2)]], fill=PANEL)
-                f.line(970, y + 36, 1028, y + 16 + k * 38, ACC, 1.3, None, True)
-    f.badge(745, 214, 3)
-    f.badge(811, 486, 3)
-    f.text(830, 491, "Subscribed edges push to their local sockets.", "l", anchor="start")
-    f.text(830, 511, "Edge 2 has no r9 subscribers, so it gets nothing.", "l", anchor="start")
-    f.text(40, 480, "A lost bus message is fine:", "lb", anchor="start")
-    f.text(40, 500, "clients replay 105 from the log", "l", anchor="start")
-    f.text(40, 520, "on their next reconnect.", "l", anchor="start")
+    f = Fig(1200, 737, "Sending a chat message over an existing WebSocket",
+            "Alice uses her open socket to send to room r9. Bob receives message 105 on his own open socket.")
+
+    def websocket(path):
+        marker = MARKERS[ACC]
+        f.el.append(f'<path d="{path}" fill="none" stroke="{ACC}" stroke-width="2.4" '
+                    f'marker-start="url(#{marker})" marker-end="url(#{marker})"/>')
+
+    f.box(38, 110, 246, 62, ["Alice's phone", "Sends and watches room r9"], fill=PANEL)
+    f.box(916, 110, 246, 62, ["Bob's phone", "Watches room r9"], fill=PANEL)
+    f.box(366, 105, 468, 72, ["Public load balancer", "Forwards each open socket to its chosen edge"],
+          fill=ACC_SOFT, stroke=ACC)
+    websocket("M286,141 H364")
+    websocket("M836,141 H914")
+
+    websocket("M457,179 V200 H162 V226")
+    websocket("M743,179 V200 H1038 V226")
+    f.text(307, 191, "Alice's WebSocket", "l", fill=ACC)
+    f.text(892, 191, "Bob's WebSocket", "l", fill=ACC)
+    f.line(600, 177, 600, 226, FAINT, 1.5, "5 4", True)
+    f.text(613, 220, "HTTPS for login and history", "l", anchor="start")
+
+    f.box(38, 228, 246, 101, ["Edge 3", "Holds Alice's socket", "Subscribes to room:r9"],
+          fill=ACC_SOFT, stroke=ACC)
+    f.box(423, 228, 354, 101, ["Message service / HTTP API", "Checks room access, stores messages, reads history",
+                              "HTTP handlers share this pool"], fill=PANEL)
+    f.box(916, 228, 246, 101, ["Edge 1", "Holds Bob's and Carol's sockets", "Subscribes to room:r9"],
+          fill=ACC_SOFT, stroke=ACC)
+
+    f.line(284, 265, 421, 265, INK, 1.5, None, True)
+    f.badge(312, 245, 1)
+    f.text(367, 250, "send to r9", "l")
+    f.line(423, 303, 286, 303, INK, 1.5, None, True)
+    f.text(354, 294, "stored 105", "l")
+    f.line(916, 278, 779, 278, FAINT, 1.5, "5 4", True)
+    f.text(848, 266, "Read for replay", "l")
+
+    f.line(600, 329, 600, 369, OK, 1.5, None, True)
+    f.badge(623, 349, 2)
+    f.text(641, 354, "Commit message and outbox", "l", anchor="start")
+    f.box(423, 371, 354, 66, ["Shared database", "`room r9, seq 105", "One message row and an outbox entry"],
+          fill=OK_SOFT, stroke=OK)
+    f.line(600, 437, 600, 467, OK, 1.5, None, True)
+    f.text(613, 457, "Read committed outbox", "l", anchor="start")
+    f.box(423, 469, 354, 63, ["Publisher worker", "Gets the topic from the room ID"], fill=PANEL)
+    f.line(600, 532, 600, 565, WORK_LINE, 1.6, None, True)
+    f.badge(623, 547, 3)
+    f.text(641, 552, "Publish 105", "l", anchor="start")
+    f.box(423, 567, 354, 66, ["Live bus", "`topic: room:r9", "Forwards to subscribed edges"],
+          fill=WORK, stroke=WORK_LINE)
+
+    f.path("M423,600 H161 V331", WORK_LINE, 1.6, None, True)
+    f.path("M777,600 H1039 V331", WORK_LINE, 1.6, None, True)
+    f.badge(1060, 379, 4)
+    f.text(1078, 384, "105 to Edge 1", "l", anchor="start", fill=WORK_LINE)
+    f.text(148, 384, "105 to Edge 3", "l", anchor="end", fill=WORK_LINE)
+
+    f.line(38, 653, 1162, 653, RULE, 1)
+    f.text(38, 680, "LEGEND", "k", anchor="start")
+    for x, y, label, color, dash in (
+        (126, 675, "Open WebSocket, both directions", ACC, None),
+        (462, 675, "Internal send or confirmation", INK, None),
+        (802, 675, "HTTP request or history read", FAINT, "5 4"),
+        (126, 704, "Database write or outbox read", OK, None),
+        (462, 704, "Live message notification", WORK_LINE, None),
+    ):
+        if color == ACC:
+            websocket(f"M{x},{y} H{x + 36}")
+        else:
+            f.line(x, y, x + 36, y, color, 1.6, dash, True)
+        f.text(x + 46, y + 5, label, "l", anchor="start")
     f.save("08-multi-node.svg")
 
 
 # 09 ─ Reconnect storm vs jitter ───────────────────────────────────────────
 def drain():
-    f = Fig(1200, 470, "Reconnects after restarting a node with 200,000 sockets",
-            "Same total work. The jitter window decides the peak the rest of the fleet must absorb.")
-    X0, PX, BASE = 140, 30, 0
-    for r, (title, y, bars, color, note) in enumerate((
-            ("fixed 2 s retry", 110, [100] * 2 + [0] * 28, BAD, "200,000 in 2 s = 100,000 reconnects/s"),
-            ("drain hint + full jitter over 30 s", 280, [6.7] * 30, OK, "200,000 over 30 s ≈ 6,700 reconnects/s"))):
-        f.text(40, y + 4, title, "h", anchor="start")
-        f.line(X0, y + 130, X0 + 30 * PX, y + 130, INK, 1.2)
-        for i, v in enumerate(bars):
-            h = v * 1.15
-            if h:
-                f.rect(X0 + i * PX + 3, y + 130 - h, PX - 6, h, BAD_SOFT if color == BAD else OK_SOFT, color, 1, 2)
-        f.text(X0 + 30 * PX, y + 4, note, "lb", anchor="end", fill=color)
-    for s in (0, 10, 20, 30):
-        f.text(X0 + s * PX, 430, f"{s} s", "m")
-    f.text(X0 + 15 * PX, 452, "seconds after the node starts closing sockets", "l")
+    f = Fig(1200, 485, "First reconnect attempts after 200,000 sockets close",
+            "Each bar represents one second. The charts use different vertical scales.")
+    x0, step = 170, 30
+    panels = (
+        ("Fixed 2 s delay", 227, 200000, BAD, "All 200,000 clients retry at 2 s."),
+        ("Random delay from 0 to 30 s", 403, 10000, OK, "≈ 6,700 first attempts per second on average."),
+    )
+    for i, (title, base, limit, color, note) in enumerate(panels):
+        f.text(42, base - 117, title, "h", anchor="start")
+        f.text(1070, base - 117, note, "lb", anchor="end", fill=color)
+        for tick in (0, limit // 2, limit):
+            y = base - tick * 94 / limit
+            f.line(x0, y, x0 + 30 * step, y, INK if tick == 0 else RULE,
+                   1.2, None if tick == 0 else "3 4")
+            f.text(x0 - 12, y + 5, "0" if tick == 0 else f"{tick // 1000}k", "m", anchor="end")
+        counts = [0, 0, 200000] + [0] * 27 if i == 0 else [200000 / 30] * 30
+        for second, count in enumerate(counts):
+            if count:
+                height = 94 * count / limit
+                f.rect(x0 + second * step + 2, base - height, step - 4, height,
+                       BAD_SOFT if i == 0 else OK_SOFT, color, 1, 2)
+        for t in ((0, 2, 10, 20, 30) if i == 0 else (0, 10, 20, 30)):
+            f.text(x0 + t * step, base + 22, f"{t} s", "m")
+    f.text(620, 456, "Time since the connections closed", "l")
     f.save("09-reconnect-storm.svg")
 
 
@@ -434,8 +495,33 @@ def choose():
     f.save("10-choose-transport.svg")
 
 
+def replay_or_live():
+    f = Fig(1200, 520, "Subscribing to room r9",
+            "The server starts listening before it checks stored history. Time runs down in both panels.")
+    for x, title, cursor in ((32, "MISSED MESSAGES TO REPLAY", 104),
+                             (612, "ALREADY CAUGHT UP", 108)):
+        f.zone(x, 104, 556, 334, title, PANEL)
+        phone, server = x + 67, x + 488
+        f.lifeline(phone, 171, 393, "Bob's phone")
+        f.lifeline(server, 171, 393, "Server")
+        f.msg(phone, 196, server, 196, f"subscribe(r9, after={cursor})", ACC)
+        f.text(phone + 16, 224, "Server starts listening. Latest stored: 108.", "l", anchor="start")
+        if cursor == 104:
+            f.text(phone + 16, 249, "109 arrives at the server. It waits in the buffer.", "l", anchor="start")
+            f.msg(server, 295, phone, 295, "Replay 105–108 from storage", ACC, cls="l")
+            f.msg(server, 355, phone, 355, "Then send buffered message 109", OK, cls="l")
+            f.text(x + 278, 421, "Bob receives 105, 106, 107, 108, then 109.", "l")
+        else:
+            f.text(phone + 16, 249, "Bob already has 108. The replay range is empty.", "l", anchor="start")
+            f.text(phone + 16, 278, "The server switches to live delivery.", "l", anchor="start")
+            f.msg(server, 355, phone, 355, "Send 109 when it arrives", OK, cls="l")
+            f.text(x + 278, 421, "Bob's next message is 109.", "l")
+    f.text(32, 480, "Missing history is a separate case: if Bob needs old messages that expired, the server may need to send a snapshot.", "l", anchor="start")
+    f.save("11-replay-or-live.svg")
+
+
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     for fn in (four_transports, sse_stream, ws_handshake, ws_goroutines, slow_consumer, idle_timers,
-               resume, multi_node, drain, choose):
+               resume, multi_node, drain, choose, replay_or_live):
         fn()

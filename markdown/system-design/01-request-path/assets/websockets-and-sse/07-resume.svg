@@ -47,7 +47,7 @@
 <text class="ml" x="1028.0" y="153.0" text-anchor="middle">109</text>
 <rect x="1062.0" y="130.0" width="60.0" height="36.0" rx="3" fill="#fff" stroke="#1f2328" stroke-width="1"/>
 <text class="ml" x="1092.0" y="153.0" text-anchor="middle">110</text>
-<text class="l" x="358.0" y="190.0" text-anchor="middle" style="fill:#8c959f">trimmed (MAXLEN)</text>
+<text class="l" x="358.0" y="190.0" text-anchor="middle" style="fill:#8c959f">outside retention</text>
 <text class="l" x="774.0" y="190.0" text-anchor="middle">retained</text>
 <text class="h" x="210.0" y="260.0" text-anchor="end">client A</text>
 <text class="m" x="210.0" y="278.0" text-anchor="end">cursor 104</text>
@@ -62,7 +62,7 @@
 <circle cx="322" cy="345" r="7" fill="#b42318"/>
 <line x1="332.0" y1="345.0" x2="480.0" y2="345.0" stroke="#b42318" stroke-width="1.4" marker-end="url(#ab)"/>
 <rect x="486.0" y="330.0" width="636.0" height="30.0" rx="4" fill="#fdeceb" stroke="#b42318" stroke-width="1"/>
-<text class="l" x="806.0" y="350.0" text-anchor="middle" style="fill:#1f2328">098 &lt; oldest kept 101: send a snapshot + cursor 110, client shows a gap notice</text>
+<text class="l" x="806.0" y="350.0" text-anchor="middle" style="fill:#1f2328">99 and 100 expired: send a snapshot as of 110 with cursor 110</text>
 <text class="lb" x="40.0" y="420.0" text-anchor="start">Client rules: apply the event, then save the cursor. Drop events whose ID it has already applied.</text>
-<text class="l" x="40.0" y="444.0" text-anchor="start">A crash between apply and save causes one duplicate on reconnect, which the dedupe absorbs. Saving first would lose the event.</text>
+<text class="l" x="40.0" y="444.0" text-anchor="start">Save state and cursor together, or make reapplying the same event safe.</text>
 </svg>

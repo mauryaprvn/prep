@@ -59,7 +59,7 @@ A design built around the socket loses messages as soon as the app is background
 - **Ordering:** total order within a conversation/channel. No global order across conversations (nobody needs it; don't build it).
 - **Durability:** for lossless products (WhatsApp/Messenger/DMs) a sent, acked message is never lost. For lossy products (Twitch chat) messages are best-effort and may be dropped under load, by design.
 - **Availability:** sending and receiving must survive edge-box loss, with automatic reconnect and gap recovery. A dropped socket is a non-event.
-- **Connection scale:** millions of concurrent long-lived connections; ~**100k+ sockets per edge box** (the per-connection memory/CPU math is in [websockets-and-sse](../01-request-path/03-websockets-and-sse.md)).
+- **Connection scale:** millions of concurrent long-lived connections. Size each gateway from measured connection memory, delivery CPU and bandwidth, subscriptions, and recovery work; see [WebSockets and SSE](../01-request-path/03-websockets-and-sse.md).
 - **Fan-out:** bounded so no single message or room can saturate a box.
 
 ### Explicit Non-Goals (S4: What Not To Build)
@@ -193,7 +193,7 @@ The rule: the live path is a cache of the durable path. A socket delivery is an 
 
 ## 7. The Five Primitives: Baseline Architecture
 
-Draw this once. Every product below uses these five boxes, tuned differently. The framework comes from [websockets-and-sse](../01-request-path/03-websockets-and-sse.md) ("Patterns built on these parts").
+The connection gateways, subscriptions, ordered recovery, and fan-out policies are developed in [WebSockets and SSE](../01-request-path/03-websockets-and-sse.md). Here they are combined with persistent message storage and product-specific delivery state.
 
 ![The five primitives every realtime system shares](assets/realtime-messaging-hld/01-five-primitives.svg)
 
@@ -574,5 +574,5 @@ All are the same bucket. The differences are settings: the delivery contract (lo
 - Discord Engineering: "How Discord Stores Billions of Messages" (Cassandra/ScyllaDB), "Maintaining Performance in a Massive Multiplayer Game" / Elixir gateway, and the **"lazy guilds"** scaling posts.
 - WebRTC / SFU: the selective-forwarding-unit model for many-listener voice/video.
 - Twitch / live chat: talks on IRC-derived chat at scale, edge fan-out, and lossy delivery under hype.
-- Foundations in this repo: [websockets-and-sse](../01-request-path/03-websockets-and-sse.md) (the five primitives, resume, presence, fan-out, per-connection cost, hub indexes, drain), [messaging-and-streams](../08-async/01-messaging-and-streams.md) (delivery semantics, idempotency, outbox).
+- Foundations in this repo: [WebSockets and SSE](../01-request-path/03-websockets-and-sse.md) (connection lifecycle, subscriptions, ordered resume, presence, fan-out, sizing, and draining), [Messaging and Streams](../08-async/01-messaging-and-streams.md) (delivery semantics, idempotency, outbox).
 - *Designing Data-Intensive Applications* (Kleppmann), Ch. 11: stream processing and message ordering/delivery semantics.
