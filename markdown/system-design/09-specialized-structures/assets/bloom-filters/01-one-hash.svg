@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 470" width="1200" height="470" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1c1c1c; white-space: pre; }
+  .t { font-size: 20px; font-weight: 600; }
+  .l { font-size: 16px; }
+  .lm { font-size: 15px; fill: #7d7a74; }
+  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; }
+  .mi { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; fill: #7d7a74; }
+  .c { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 26px; font-weight: 500; }
+  .big { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 40px; font-weight: 600; }
+</style>
+<defs><marker id="a1c1c1c" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9" fill="none" stroke="#1c1c1c" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="a7d7a74" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9" fill="none" stroke="#7d7a74" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="a5b5bd6" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9" fill="none" stroke="#5b5bd6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="ae0533d" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9" fill="none" stroke="#e0533d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="a119c7d" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9" fill="none" stroke="#119c7d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+<rect width="1200" height="470" fill="#ffffff"/>
+<text class="t" x="40" y="46" text-anchor="start">One hash function, one bit per key</text>
+<text class="m" x="288.0" y="104" text-anchor="middle" style="fill:#5b5bd6">a.com</text>
+<line x1="288.0" y1="114" x2="288.0" y2="160" stroke="#5b5bd6" stroke-width="1.5" stroke-linecap="round" marker-end="url(#a5b5bd6)"/>
+<text class="m" x="576.0" y="104" text-anchor="middle" style="fill:#5b5bd6">b.com</text>
+<line x1="576.0" y1="114" x2="576.0" y2="160" stroke="#5b5bd6" stroke-width="1.5" stroke-linecap="round" marker-end="url(#a5b5bd6)"/>
+<text class="m" x="720.0" y="104" text-anchor="middle" style="fill:#5b5bd6">c.com</text>
+<line x1="720.0" y1="114" x2="720.0" y2="160" stroke="#5b5bd6" stroke-width="1.5" stroke-linecap="round" marker-end="url(#a5b5bd6)"/>
+<rect x="123" y="172" width="42" height="50" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.5"/>
+<text class="c" x="144.0" y="206.0" text-anchor="middle" style="fill:#1c1c1c">0</text>
+<text class="mi" x="144.0" y="244" text-anchor="middle">0</text>
+<rect x="171" y="172" width="42" height="50" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.5"/>
+<text class="c" x="192.0" y="206.0" text-anchor="middle" style="fill:#1c1c1c">0</text>
+<text class="mi" x="192.0" y="244" text-anchor="middle">1</text>
+<rect x="219" y="172" width="42" height="50" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.5"/>
+<text class="c" x="240.0" y="206.0" text-anchor="middle" style="fill:#1c1c1c">0</text>
+<text class="mi" x="240.0" y="244" text-anchor="middle">2</text>
+<rect x="267" y="172" width="42" height="50" rx="7" fill="#ebeafd" stroke="none" stroke-width="1.5"/>
+<text class="c" x="288.0" y="206.0" text-anchor="middle" style="fill:#5b5bd6">1</text>
+<text class="mi" x="288.0" y="244" text-anchor="middle">3</text>
+<rect x="315" y="172" width="42" height="50" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.5"/>
+<text class="c" x="336.0" y="206.0" text-anchor="middle" style="fill:#1c1c1c">0</text>
+<text class="mi" x="336.0" y="244" text-anchor="middle">4</text>
+<rect x="363" y="172" width="42" height="50" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.5"/>
+<text class="c" x="384.0" y="206.0" text-anchor="middle" style="fill:#1c1c1c">0</text>
+<text class="mi" x="384.0" y="244" text-anchor="middle">5</text>
+<rect x="411" y="172" width="42" height="50" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.5"/>
+<text class="c" x="432.0" y="206.0" text-anchor="middle" style="fill:#1c1c1c">0</text>
+<text class="mi" x="432.0" y="244" text-anchor="middle">6</text>
+<rect x="459" y="172" width="42" height="50" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.5"/>
+<text class="c" x="480.0" y="206.0" text-anchor="middle" style="fill:#1c1c1c">0</text>
+<text class="mi" x="480.0" y="244" text-anchor="middle">7</text>
+<rect x="507" y="172" width="42" height="50" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.5"/>
+<text class="c" x="528.0" y="206.0" text-anchor="middle" style="fill:#1c1c1c">0</text>
+<text class="mi" x="528.0" y="244" text-anchor="middle">8</text>
+<rect x="555" y="172" width="42" height="50" rx="7" fill="#ebeafd" stroke="none" stroke-width="1.5"/>
+<text class="c" x="576.0" y="206.0" text-anchor="middle" style="fill:#5b5bd6">1</text>
+<text class="mi" x="576.0" y="244" text-anchor="middle">9</text>
+<rect x="603" y="172" width="42" height="50" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.5"/>
+<text class="c" x="624.0" y="206.0" text-anchor="middle" style="fill:#1c1c1c">0</text>
+<text class="mi" x="624.0" y="244" text-anchor="middle">10</text>
+<rect x="651" y="172" width="42" height="50" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.5"/>
+<text class="c" x="672.0" y="206.0" text-anchor="middle" style="fill:#1c1c1c">0</text>
+<text class="mi" x="672.0" y="244" text-anchor="middle">11</text>
+<rect x="699" y="172" width="42" height="50" rx="7" fill="#ebeafd" stroke="none" stroke-width="1.5"/>
+<text class="c" x="720.0" y="206.0" text-anchor="middle" style="fill:#5b5bd6">1</text>
+<text class="mi" x="720.0" y="244" text-anchor="middle">12</text>
+<rect x="747" y="172" width="42" height="50" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.5"/>
+<text class="c" x="768.0" y="206.0" text-anchor="middle" style="fill:#1c1c1c">0</text>
+<text class="mi" x="768.0" y="244" text-anchor="middle">13</text>
+<rect x="795" y="172" width="42" height="50" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.5"/>
+<text class="c" x="816.0" y="206.0" text-anchor="middle" style="fill:#1c1c1c">0</text>
+<text class="mi" x="816.0" y="244" text-anchor="middle">14</text>
+<rect x="843" y="172" width="42" height="50" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.5"/>
+<text class="c" x="864.0" y="206.0" text-anchor="middle" style="fill:#1c1c1c">0</text>
+<text class="mi" x="864.0" y="244" text-anchor="middle">15</text>
+<text class="lm" x="40" y="204" text-anchor="start">insert</text>
+<line x1="480.0" y1="312" x2="480.0" y2="252" stroke="#119c7d" stroke-width="1.5" stroke-linecap="round" marker-end="url(#a119c7d)"/>
+<text class="m" x="480.0" y="336" text-anchor="middle" style="fill:#119c7d">d.com → 7</text>
+<text class="l" x="480.0" y="362" text-anchor="middle" style="fill:#119c7d">reads 0: never inserted</text>
+<line x1="576.0" y1="312" x2="576.0" y2="252" stroke="#e0533d" stroke-width="1.5" stroke-linecap="round" marker-end="url(#ae0533d)"/>
+<text class="m" x="616.0" y="336" text-anchor="start" style="fill:#e0533d">e.com → 9</text>
+<text class="l" x="616.0" y="362" text-anchor="start" style="fill:#e0533d">reads 1, set by b.com: a wrong yes</text>
+<text class="lm" x="40" y="336" text-anchor="start">query</text>
+<text class="l" x="40" y="430" text-anchor="start">A 0 is proof the key is absent. A 1 only says some key landed here.</text>
+</svg>

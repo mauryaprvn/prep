@@ -1,557 +1,511 @@
 # CRDTs and Operational Transformation
 
-> **Foundation F14** in the staff system-design curriculum (`adr.md`).
-> Builds on **F7, Consistency and transactions** (logical clocks, isolation)
-> and **F9, Messaging and streams** (causal broadcast). It feeds every
-> collaborative-editing or offline-first design: Google-Docs-style editors,
-> Figma-style whiteboards, multiplayer cursors, offline mobile sync, and
-> multi-master geo-replicated stores (Riak, Redis Active-Active, Cosmos DB).
-> Papers and source code are listed under **Further reading** at the end.
+Alice and Bob both have the document `cat` open. Alice types `r` and sees `cart`. In the same second Bob types `s` and sees `cats`. Each of them saw their own letter appear at once, so for a moment two different documents exist. The document everyone wants at the end is `carts`.
 
-This note builds the two techniques, **Operational Transformation (OT)** and **Conflict-free Replicated Data Types (CRDTs)**, from the problem they solve. We start with the problem and define what "correct" means. Then the two approaches follow from a single design choice, and we go deep on each: how it works, where it breaks in production, and which one to pick. Read the sections in order. Each one assumes the one before it.
+![Two copies of "cat": Alice's copy becomes "cart" and Bob's becomes "cats". Last write wins keeps "cats" and loses Alice's r; a merge gives "carts".](assets/crdts-and-operational-transformation/01-two-copies-diverge.svg)
 
----
+The simplest way to combine the copies is **last write wins**: whoever saves second overwrites the other. The result is `cats`, and Alice's `r` is gone even though Alice watched it appear on screen. That is a **lost update**, and in an editor users notice it.
 
-## 1. The problem: two people editing one document with no coordinator
+Locking is the next idea: Bob waits until Alice is done. That costs a network round trip on every keystroke. At a 100 ms round trip, each letter appears a tenth of a second after the key press, and typing feels broken. A user on a plane can't take the lock at all.
 
-A document holds the text `cat`. Alice and Bob both open it. Alice changes it to `cart` (insert `r` at index 2). At the same moment, Bob changes it to `cats` (insert `s` at index 3). Both hit save.
+So every copy applies its own edits immediately and sends them to the others afterwards. Copies disagree for a while, and that is the normal state of a collaborative editor. You need a merge that works for any two copies, never asks a person to choose, and ends with every copy holding the same text with both edits in it. Operational transformation (OT) and conflict-free replicated data types (CRDTs) are the two ways to build that merge, and they differ in one choice: what an edit uses to say where it goes.
 
-What should the system do? The result everyone wants is `carts`: both edits kept, in a result that makes sense. Getting there is the work of this field.
+## 1. Why an index breaks when it travels
 
-**The naive answer loses data.** If the system uses **last-write-wins** (whoever saves second overwrites the document), then one of `cart` or `cats` simply vanishes. A user typed something, watched it appear on screen, got a success response, and it is gone. This is the **lost update** problem. For collaborative software it is a serious defect, because the user's contract is "what I typed stays typed."
+An editor stores an edit as a position and a character. `insert(2, 'r')` means "put `r` at index 2", and `delete(1)` means "remove the character at index 1". That is the natural format, because the text buffer on your screen works that way. The trouble starts when the edit is sent to another copy.
 
-**The database answer doesn't fit.** The classic fix is a **lock** or a **serialized transaction**: Bob waits until Alice commits, then edits the new state. That is the consensus/serialization approach from F16, and it fails here for two concrete reasons:
+Take `HELLO`. Alice runs `insert(0, 'X')` and gets `XHELLO`. At the same moment Bob runs `delete(1)` to remove the `E` and gets `HLLO`. Each copy then applies the other's edit exactly as it was sent.
 
-- **Latency.** You cannot take a network round trip on every keystroke. At a 100 ms round-trip time, locked editing means your own letters appear a tenth of a second after you press them. The product feels broken. Local edits have to be optimistic and instant.
-- **Offline.** Bob is on a plane with no network. He edits for three hours. A lock-based system either refuses his edits (unacceptable) or lets him edit a stale copy and then has no way to reconcile when he reconnects.
+![Alice's copy after insert(0,'X') is "XHELLO", where E has moved to index 2. Bob's delete(1) applied as sent deletes H and gives "XELLO". Shifted to delete(2), it deletes E and gives "XHLLO", the same text as Bob.](assets/crdts-and-operational-transformation/02-index-shift.svg)
 
-So we drop the lock. **Every replica applies its own edits immediately, before it has heard from anyone else.** Now the two replicas genuinely hold different text (`cart` and `cats`), and no single authority has seen both. Divergence is the normal operating state of a collaborative system, so the design has to handle it. The design question is what to do about it:
+Bob's copy applies `insert(0, 'X')` to `HLLO` and gets `XHLLO`, which is right. Alice's copy applies `delete(1)` and removes the `H`, because Alice's `X` pushed every character one place to the right and index 1 now holds `H`. The copies end as `XELLO` and `XHLLO`. Two things went wrong at once: the copies differ, and Alice's copy deleted a letter nobody chose to delete.
 
-> **Given two replicas that diverged with no coordination, how do we merge them back into one state that contains both intentions, automatically, every time, with no human picking a winner?**
+Those two failures name the two goals every technique in this note is judged by.
 
-Git's three-way merge handles divergence, but on a conflict it stops and asks a human to resolve it. You cannot prompt a human on every keystroke. The merge therefore has to be **total** (defined for every pair of states) and **automatic** (it never asks). That requirement is where both OT and CRDTs start.
+- **Convergence**: any two copies that have applied the same edits hold the same text.
+- **Intention preservation**: each edit still does what its author meant. Bob meant "delete the `E`".
 
-> [!NOTE]
-> **Contrast with consensus (F16).** Consensus says one writer at a time, everyone else waits, and the writes are serialized. That is correct, but slow, and it fails once a user is offline or a round trip takes 150 ms. This note takes the opposite approach: every replica writes locally and immediately, replicas are allowed to diverge, and the data is designed so that divergence always merges back to one state, with no coordinator and no question to the user.
-
-![Two replicas diverge from "cat": Alice makes "cart", Bob makes "cats". Naive last-write-wins drops one edit; the goal is to converge to "carts" containing both intentions.](assets/crdts-and-operational-transformation/01-lost-update.svg)
-
----
-
-## 2. What "correct" means: convergence and intention preservation
-
-Two separate properties have to hold, and the two families weigh them differently.
-
-**Goal 1, convergence.** Any two replicas that have applied the same set of operations end up in the same state, byte for byte. This is the property you can prove mathematically, and it is the one CRDTs guarantee by construction.
-
-**Goal 2, intention preservation.** The *effect* of an edit, after merging, should still reflect what the user meant when they made it. If Alice bolds the word "urgent", then after merge the word "urgent" should be bold, not some other word that moved into those positions because of Bob's concurrent edits.
-
-These are two different goals, and the gap between them is where bugs come from. Two replicas can converge on a state that neither user intended. **Convergent but wrong** is a common failure. Section 10 has a concrete example with text. Convergence is necessary, but it is not sufficient.
-
-The precise version of the convergence goal has a name:
-
-> **Strong Eventual Consistency (SEC).** A replicated object is SEC if (1) it is eventually consistent, meaning replicas that stop receiving updates eventually reach the same state, and (2) any two replicas that have delivered the **same set** of updates have **equivalent state** immediately, with no further coordination.
-
-The phrase "same *set* of updates" carries the definition. Order does not matter and duplicates do not matter; only the set does. If you can guarantee that, the data path needs no consensus at all. There are two ways to guarantee it, and they are the two families this note covers:
-
-- **OT** reorders and rewrites operations so that, after the rewrite, applying them in different orders yields the same result and preserves intent.
-- **CRDTs** design operations that already commute and are idempotent, so the set-based property holds without any transformation step.
-
-Put briefly: *collaboration means letting everyone write at once and still converging. OT converges by transforming operations against the ones they raced. CRDTs converge by designing operations that commute, so order never mattered. Convergence is the easier half. Preserving the intention behind an edit is the half that produces bugs.*
-
----
-
-## 3. Why positional operations break, and the two ways out
-
-Naive sync fails for a concrete reason.
-
-Represent edits the way every text buffer does locally: as **positional operations**, `insert(index, char)` and `delete(index)`. The obvious idea is to ship each operation to the other replica and replay it. Take `"HELLO"`:
-
-- Alice does `insert(0, 'X')` → `"XHELLO"`.
-- Bob, concurrently, does `delete(1)` (delete the `E`) → `"HLLO"`.
-
-Now each replica receives the other's raw operation and replays it as-is:
-
-- Alice applies Bob's `delete(1)` to `"XHELLO"` → deletes the `H` → `"XELLO"`. **Wrong.** Bob meant to delete the `E`.
-- Bob applies Alice's `insert(0, 'X')` to `"HLLO"` → `"XHLLO"`. Correct, by luck.
-
-The replicas now hold `"XELLO"` and `"XHLLO"`. They have diverged, and Alice's replica deleted the wrong character. The root cause is this:
+Convergence can be proved for an algorithm. Intention preservation is harder to pin down, and it is where most bugs come from, because all copies can agree on a text that nobody wanted. Section 11 shows a case.
 
 > [!IMPORTANT]
-> An index is meaningful only relative to a specific state, and concurrent operations change the state the index was taken from.
+> An index means something only in the version of the text it was read from. Once another edit lands first, the same number points at a different character.
 
-Bob's index 1 refers to a buffer (`"HELLO"`) that no longer exists on Alice's side. There are two ways out, one per family:
+There are two ways out.
 
-1. **Adjust the index to the current state.** Bob's `delete(1)` should become `delete(2)` on Alice's side, because Alice's insert at 0 pushed everything one position to the right. Rewrite the operation's parameters so it still means the same thing against the changed state. This is **Operational Transformation**.
-2. **Stop using indices at all.** Give every character a permanent, unique identity that never shifts, and address operations by identity instead of position: *"delete the character with id `7@bob`,"* not *"delete index 1."* Nothing shifts, because identity does not depend on position. This is the **CRDT** approach.
+1. Keep indexes, and when an edit arrives, shift its index to account for the edits that landed before it. Bob's `delete(1)` becomes `delete(2)` in Alice's copy, which deletes the `E`. This is **operational transformation**.
+2. Stop using indexes. Give every character an id that never changes, and write each edit against an id: "delete the character with id 7". Other edits can't move an id, so there is nothing to shift. This is the **CRDT** approach.
 
-Every later section follows from which of the two you choose. The shortest statement of the difference:
+> [!TIP]
+> OT repairs the edit when it arrives. A CRDT changes the address so that nothing needs repair.
 
-> [!IMPORTANT]
-> **OT fixes the operation to fit the world. CRDTs fix the world so the operation always fits.** OT transforms the operation so it matches a state that has changed. CRDTs give every element a stable, order-independent identity, so the operation never has to be adjusted.
+## 2. Operational transformation: shift the index on arrival
 
-Sections 4 to 6 develop option 1 (OT). Sections 7 to 12 develop option 2 (CRDTs).
+A **transform** function takes your edit and an edit that has already been applied to the text, and returns your edit rewritten for the text as it is now. It is written `T(mine, theirs)`.
 
----
+You don't need a table of cases to write it. One question decides almost everything: did their edit happen to the left of my index?
 
-## 4. OT: transform the operation
+![My edit targets d at index 3. Their insert at 1 moves me to 4. Their delete at 1 moves me to 2. Their edit at 5 leaves me at 3. At the same index, two inserts need a fixed ordering rule and two deletes make the second one do nothing.](assets/crdts-and-operational-transformation/03-transform-rules.svg)
 
-Operational Transformation keeps positional operations but adds a **transformation function** `T(o_a, o_b)`. It rewrites operation `o_a` so it has the *same intended effect* when applied *after* a concurrent operation `o_b` has already been applied.
+An insert to your left pushes your target one place right. A delete to your left pulls it one place left. Anything to your right leaves your index alone, because characters before your target didn't move.
 
-The canonical case is two concurrent inserts. Read the function as "rewrite my insert so it still goes to the position I meant, given that their insert already happened":
+The only cases that need thought are edits at the same index:
 
+- **Two inserts at the same index.** Both characters stay, and one of them has to go first. Every copy must make the same choice, or the copies diverge. The usual rule compares the ids of the two sites (users or devices): the lower site id goes first, and the other insert shifts one place right.
+- **Two deletes at the same index.** Both users deleted the same character. The second delete must do nothing, or it removes the neighbour.
+- **My delete, their insert at the same index.** Their new character went in front of my target, so my delete shifts right by one.
+- **My insert, their delete at the same index.** They removed the character after my cursor. My insert still goes at the same index.
+
+In code, with a `Site` field used only to break ties:
+
+```go
+type Op struct {
+    Insert bool // false means delete
+    Pos    int
+    Char   rune
+    Site   int
+}
+
+// transform rewrites mine so that it can be applied after theirs.
+// ok is false when mine has become a no-op.
+func transform(mine, theirs Op) (out Op, ok bool) {
+    switch {
+    case theirs.Pos > mine.Pos: // their edit is to my right
+        return mine, true
+    case theirs.Pos < mine.Pos: // their edit is to my left
+        if theirs.Insert {
+            mine.Pos++
+        } else {
+            mine.Pos--
+        }
+        return mine, true
+    }
+    // Same index.
+    switch {
+    case mine.Insert && theirs.Insert:
+        if mine.Site > theirs.Site { // lower site goes first
+            mine.Pos++
+        }
+    case !mine.Insert && theirs.Insert:
+        mine.Pos++ // their character landed in front of my target
+    case !mine.Insert && !theirs.Insert:
+        return mine, false // we deleted the same character
+    }
+    return mine, true
+}
 ```
-T(insert(p1, c1), insert(p2, c2)):
-    if p1 < p2:           # my insert is to the left of theirs
-        return insert(p1, c1)          # unaffected
-    else if p1 > p2:      # my insert is to the right
-        return insert(p1 + 1, c1)      # shift right by the char they inserted
-    else:                 # same position — concurrent insert at the same spot
-        if site_id(c1) < site_id(c2):  # deterministic tie-break
-            return insert(p1, c1)
-        else:
-            return insert(p1 + 1, c1)
-```
 
-The `p1 == p2` branch is the subtle one. When two users insert at the *exact same position*, something has to decide the order, and it must decide the same way on every replica, or they will not converge. A site id, or any agreed total order on replicas, does this. Without a deterministic tie-break, OT diverges.
+Run the `HELLO` example through it. In Alice's copy, `transform(delete(1), insert(0, 'X'))` finds the insert to the left, so the delete becomes `delete(2)` and removes the `E`. In Bob's copy, `transform(insert(0, 'X'), delete(1))` finds the delete to the right, so the insert stays `insert(0, 'X')`. Both copies end as `XHLLO`.
 
-Now walk the `"HELLO"` failure from Section 3 through OT. Alice's `insert(0,'X')` and Bob's `delete(1)` are concurrent. When Alice receives Bob's delete, she transforms it against her own already-applied insert:
+> [!TIP]
+> When you transform by hand, follow the character, not the number. Bob meant the `E`. Find the `E` in Alice's copy and read its index: 2. The rules above do the same lookup for a program, which has only the number.
 
-```
-T(delete(1), insert(0,'X')) = delete(2)   # the insert at 0 pushed the E to index 2
-```
+OT keeps edits tiny (a position and a character) and stores nothing extra in the document, and it matches how editors already represent text. That is why OT shipped first. Its cost is that the transform function has to be exactly right, and "right" turns out to mean two separate properties.
 
-Alice applies `delete(2)` to `"XHELLO"`, which deletes the `E` and gives `"XHLLO"`. Bob applies Alice's insert, transformed against his delete, and also reaches `"XHLLO"`. Both replicas converged and the intent was preserved. This is OT working.
+## 3. Two copies must agree: TP1
 
-![OT insert-vs-insert: Alice inserts at index 2 while Bob inserts at index 1; Bob's op is transformed to index 3 on Alice's replica so both converge to the same string with both characters.](assets/crdts-and-operational-transformation/02-ot-transform.svg)
+Alice's copy applies Alice's edit `a` and then `T(b, a)`. Bob's copy applies Bob's edit `b` and then `T(a, b)`. If those two sequences end on different text, the copies have diverged, and nothing later will bring them back together. So the transform must satisfy **TP1** (transformation property 1):
 
-OT's appeal is practical. Operations stay small (a position and a character), the document carries no extra per-character metadata, and the model matches how text editors already work. For those reasons OT shipped first and powered the first generation of collaborative editors. Its problems show up next.
-
----
-
-## 5. Why peer-to-peer OT is hard: TP1 and TP2
-
-Everything in OT depends on one function, `T`. For convergence, `T` must satisfy two properties, and getting the second one right has defeated several published papers.
-
-**TP1, convergence (transform against one concurrent op).** Two replicas start from the same state, each applies its own op, then each receives and transforms the other's op. TP1 says both must end up identical:
-
-```
+```text
 apply(apply(s, a), T(b, a)) == apply(apply(s, b), T(a, b))
 ```
 
-Walk it with a concrete pair. Shared state `s = "abc"`. Alice does `a = insert(0, 'X')`; Bob concurrently does `b = insert(1, 'Y')`.
+![From "abc", Alice applies insert(0,'X') then insert(2,'Y'); Bob applies insert(1,'Y') then insert(0,'X'). Both reach "XaYbc".](assets/crdts-and-operational-transformation/04-tp1-diamond.svg)
 
-- **Alice's path.** She applied `a`, giving `"Xabc"`. Bob's `b` arrives. The `X` she inserted at index 0 sits to the left of Bob's index 1, so his op has to shift right by one: `T(b, a) = insert(2, 'Y')`. Applied to `"Xabc"`, this gives `"XaYbc"`.
-- **Bob's path.** He applied `b`, giving `"aYbc"`. Alice's `a` arrives. Her insert at 0 is left of his at 1, so it is unaffected: `T(a, b) = insert(0, 'X')`. Applied to `"aYbc"`, this gives `"XaYbc"`.
-
-Both paths end at `"XaYbc"`. Two paths that split at the start and meet at the same state form what the literature calls a diamond, and every OT system needs that property. The worked example in Section 4 had the same shape, now stated as a law.
-
-**TP2, order independence (transform against two).** Now add a third site. Carol, concurrently, does `c = insert(2, 'Z')`. Carol's op has to be folded in *after* both `a` and `b`. The problem is that different replicas may have folded `a` and `b` in different orders before `c` shows up. A replica that integrated `a` then `b` computes `T(T(c, a), T(b, a))`; one that integrated `b` then `a` computes `T(T(c, b), T(a, b))`. TP2 requires both to place `c` at the same position:
-
-```
-T(T(c, a), T(b, a)) == T(T(c, b), T(a, b))
-```
-
-![TP1 closes a diamond after one transform: "abc" with insert(0,X) and insert(1,Y) converges to "XaYbc" by either path. TP2 asks a third op c=insert(2,Z) to land in the same place whether a replica folded a-then-b or b-then-a.](assets/crdts-and-operational-transformation/07-tp1-tp2.svg)
-
-Two things make TP2 the hard one:
-
-- **It only appears peer-to-peer, with three or more sites.** With two sites there is never "two other ops to fold against." With a central server (next section), every replica integrates in the *server's* order, so the two sides of the equation never both occur. TP2 is the cost of having no central server.
-- **A position records an index, not the intent behind it.** Once you transform `c` past `a`, you overwrite `c`'s stored position with a new integer and discard the original. Folding `c` past `b` next can need exactly the value you discarded. For inserts alone, a careful, globally agreed tie-break handles this. Once deletes and overlapping ranges are added, the number of cases grows and the correct transform is no longer obvious.
-
-How bad is it in practice? Bad enough that you cannot check it by eye.
-
-> [!WARNING]
-> **TP1 is tractable. TP2 is hard to satisfy.** Imine, Rusinowitch, Oster, and Molli (2003) gave several published, peer-reviewed transform functions to an automated theorem prover. They found that the functions violate TP2 and can diverge. The bugs passed both human review and peer review. The original dOPT algorithm (1989) also had a known counterexample. Correct peer-to-peer OT for real text is a research problem, not a routine implementation task.
-
-So how did real products ship OT at all? They arranged never to need TP2.
-
----
-
-## 6. Jupiter: OT with a central server
-
-The Jupiter system (Xerox PARC, 1995) made the observation that made OT practical: if every client only ever synchronizes with one central server, you never need TP2. The server imposes a single total order, every client integrates ops in that one order, and so the two sides of the TP2 equation never both occur. Each client only ever transforms against *one* other party, the server, which is just TP1.
-
-"Transform against the server" hides the mechanism, and the mechanism is what matters. Here it is in full, using the edits from Section 5.
-
-**Setup.** Shared document `"abc"` at revision 0. Alice will insert `X` at index 0; Bob will insert `Y` at index 1; they type at the same instant. Each client keeps a **pending list**: ops it has applied locally and sent, but the server has not yet acknowledged.
-
-1. **Local edit, instant.** Alice applies `a = insert(0,'X')` to her own screen, giving `"Xabc"`, and sends `a` to the server tagged *"based on revision 0."* Her pending list is `[a]`. Bob, at the same moment, applies `b = insert(1,'Y')`, giving `"aYbc"`, and sends it *"based on revision 0."* His pending list is `[b]`. Neither waited for a round trip, which is the latency requirement from Section 1.
-2. **The server linearizes.** Say `a` reaches the server first. The server applies it to `"abc"`, giving `"Xabc"`, and stamps it revision 1. Then `b` arrives, still tagged *"based on revision 0,"* but the server has already moved to revision 1. So it transforms `b` against everything applied since revision 0, which is just `a`: `T(b, a) = insert(2,'Y')`. It applies that, giving `"XaYbc"`, and stamps it revision 2. The server's order is now fixed: `a`, then `b'`.
-3. **Bob receives `a` (revision 1).** Bob still has `b` pending, and his local text already contains `b`, so he cannot apply `a` as-is. He transforms the incoming op against his pending list, *and* his pending list against the incoming op:
-   - `T(a, b) = insert(0,'X')` (index 0 is left of 1, unaffected). Applied to `"aYbc"`, this gives `"XaYbc"`.
-   - His pending `b` is rebased onto the new state: `T(b, a) = insert(2,'Y')`. When the server later acks it as revision 2, it matches and the pending list empties.
-4. **Alice receives `b'` (revision 2)** plus the ack for `a`. The ack clears `a` from her pending list, so there is nothing left to transform against. She applies `b' = insert(2,'Y')` to `"Xabc"`, giving `"XaYbc"`.
-
-Everyone ends at `"XaYbc"`, and no step transforms against more than one op at a time. The server's total order is what makes this work. Each client reconciles its own small pending tail against one incoming op, which is TP1 and never TP2.
-
-![Jupiter exchange timeline: Alice and Bob edit "abc" locally and instantly; the server linearizes a (rev 1) then b'=T(b,a) (rev 2); each client transforms the incoming op against its own pending ops and converges on "XaYbc" using only pairwise (TP1) transforms.](assets/crdts-and-operational-transformation/08-jupiter-exchange.svg)
-
-**What if Alice and Bob edit the same spot?** The walkthrough above was the easy case. The two inserts were at different indices (0 and 1), so the transform was a plain shift, and nothing had to decide an order. The interesting case is when both target the *same* index, because then the transform has to decide *whose character goes first*, and the server's ordering alone does not answer that. This is where the deterministic tie-break from Section 4 is needed.
-
-Run it. Shared `"abc"` at revision 0. Both insert at index 1, concurrently: Alice `a = insert(1,'X')`, Bob `b = insert(1,'Y')`. Use the tie-break from Section 4: the lower site id keeps the position and the higher one shifts right. Here Alice < Bob.
-
-1. **Local, instant.** Alice → `"aXbc"`, pending `[a]`. Bob → `"aYbc"`, pending `[b]`.
-2. **Server.** `a` arrives first, so it is applied, giving revision 1 and state `"aXbc"`. Then `b` arrives based on revision 0, so it is transformed against `a`. The two ops target the same position, and Bob > Alice, so `b` shifts: `T(b, a) = insert(2,'Y')`. Applied, this gives `"aXYbc"`, revision 2.
-3. **Bob receives `a` (revision 1)** with `b` still pending. He transforms the incoming op against his pending op using the *same* rule. Same position, Alice < Bob, so `a` keeps the spot: `T(a, b) = insert(1,'X')`. Applied to his `"aYbc"`, this gives `"aXYbc"`. His pending `b` rebases to `insert(2,'Y')`, which the revision-2 ack then matches.
-4. **Alice receives `b'` (revision 2)** after her `a` is acked. She applies `insert(2,'Y')` to `"aXbc"`, giving `"aXYbc"`.
-
-Both converge on `"aXYbc"`, with Alice's `X` before Bob's `Y`. The server's order by itself does not make them agree. They agree because the server and every client apply the same deterministic tie-break. Drop the tie-break and they diverge: a replica that always places the other person's character after its own would leave Bob at `"aYXbc"` while Alice sits at `"aXYbc"`. The edits are the same, but the documents differ. So the server decides which op is transformed against which, and the tie-break decides the order at a tie. You need both. (CRDTs solve this exact sub-problem in Section 10 by baking a site id into each character's position id, which is the same tie-break with different machinery.)
-
-The figure below contrasts a single client/server channel with an all-pairs mesh:
-
-![Jupiter / central-server OT: each client transforms only against the server's linearized op stream, reducing the problem to a two-party transform that needs only TP1. Peer-to-peer OT (right) requires every pair to transform, needing the hard TP2 property.](assets/crdts-and-operational-transformation/03-jupiter-vs-p2p.svg)
-
-This is the model behind the products you have actually used:
-
-- **Google Wave**, then **Google Docs**, use server-mediated OT exactly as above. The editor holds a pending tail of unacknowledged local ops, the server linearizes, and clients transform incoming ops against that tail. TP2 never comes up.
-- **Apache Wave**, **ShareDB / ot.js**, and **Etherpad** (whose changeset model is a close cousin of OT) all rely on a single authoritative server running this loop.
-
-The server has a cost and a benefit. It removes the whole TP2 problem and gives you one canonical state, so snapshots, history, and access control all live in one place. Its cost is the thing CRDTs are about to address: you cannot edit while partitioned from the server for long. A client can buffer a few seconds of pending ops and transform them on reconnect, but a three-hour offline session produces a pending tail that the server's linear history has no clean way to fold back in. The server that makes OT easy is also the reason OT handles offline work badly.
-
-> [!IMPORTANT]
-> Production OT is almost never the peer-to-peer OT of the textbook. It is Jupiter-model OT: a central server linearizes operations so each client needs only the easy convergence property (TP1). The hard property (TP2) is the price of true serverless, peer-to-peer editing, and that difficulty, together with the offline limitation above, is a large part of why CRDTs were invented.
-
-CRDTs were designed to make peer-to-peer, multi-master, offline-capable collaboration workable without a linearizing server and without TP2.
-
----
-
-## 7. CRDTs: make operations commute
-
-Take option 2 from Section 3, and start from the race Jupiter solved with a server. Shared `"abc"`; Alice inserts `X` and Bob inserts `Y` at the same spot (index 1), concurrently. OT needed a central server to linearize them and a tie-break to order them. CRDTs need neither.
-
-**Move 1: give every character a stable identity.** Stop addressing characters by index. Store the document as a *set of elements*, each a pair `(id, char)`, where the `id` sorts the character into reading order and never changes. Picture `"abc"` as three elements whose ids sort `a < b < c`. Reading the document means sorting the elements by id and emitting the characters. How you mint these ids, so that you can always fit a new one strictly between two existing ones, is the hard part, and Section 10 covers it. For now, assume such ids exist and that each carries the site id of whoever created it, to break ties.
-
-**Move 2: make each edit create an element, addressed by id, not index.**
-
-- Alice's insert is "add element `(idX, 'X')`," where `idX` sorts strictly between `id(a)` and `id(b)` and carries Alice's site id.
-- Bob's insert is "add element `(idY, 'Y')`," where `idY` also sorts between `id(a)` and `id(b)` and carries Bob's site id.
-
-Both new ids sort between `a` and `b`. They would tie, but the site id in each one breaks the tie: Alice < Bob, so `idX < idY`.
-
-**Move 3: watch it converge with no server and no transform.**
-
-- Alice applies her own insert → `{a, X, b, c}`. Bob's element `(idY,'Y')` arrives, and she adds it to the set → `{a, X, Y, b, c}`. Sort by id → `"aXYbc"`.
-- Bob applies his own insert → `{a, Y, b, c}`. Alice's element `(idX,'X')` arrives, and he adds it → `{a, X, Y, b, c}`. Sort by id → `"aXYbc"`.
-
-Both reach `"aXYbc"`, the same answer Jupiter computed. No server, revision numbers, pending list, or transform function is involved. Each replica added an element to a set and sorted it. Because the result is a set ordered by stable ids:
-
-- **Order does not matter.** Whether Alice's element or Bob's arrives first, set membership is identical.
-- **Duplicates do not matter.** Adding `(idX,'X')` twice is the same as adding it once, because a set already ignores repeats.
-
-The core idea is to design the operation so that concurrent operations commute. Then "same set of updates" implies "same state," which is SEC by construction. No transform is needed, because the stable id removes the changing positions that made transforms necessary in the first place (Section 3).
-
-The tie-break did not disappear. It moved. In OT, a function decided the order at merge time. In a CRDT, the order is fixed in each element's id at the moment the element is created. Identity instead of position is what makes the rest of CRDTs work. This is the same tie-break problem Section 6 raised, solved by putting the tie-break in the identity instead of in a transform.
-
-There are two ways to package this idea. The same `"abc"` example shows both, and the two are easy to confuse.
-
-**State-based, Convergent Replicated Data Type (CvRDT).** Replicas exchange their entire state and **merge**. For our example the state is the element set, and `merge` is **set union**: Alice ships `{a, X, b, c}`, Bob ships `{a, Y, b, c}`, and either side unions them into `{a, X, Y, b, c}` → `"aXYbc"`. For convergence, `merge` must form a **join-semilattice**. It must be:
-
-- **commutative:** `merge(a, b) == merge(b, a)`
-- **associative:** `merge(a, merge(b, c)) == merge(merge(a, b), c)`
-- **idempotent:** `merge(a, a) == a`
-
-Set union satisfies all three, and the state only ever grows: it moves monotonically upward in the lattice. Under those laws, it does not matter what order states arrive in, whether they arrive twice, or whether the network reorders or duplicates them. Merge is the **least upper bound** of the two states. This is why CvRDTs work over unreliable transport such as gossip, anti-entropy, or resending everything periodically. Duplication and reordering cost nothing, because merge is idempotent and commutative.
-
-**Operation-based, Commutative Replicated Data Type (CmRDT).** Instead of shipping the whole set, ship the operation ("add element `(idX,'X')`") and let each replica apply it. The messages are smaller, but the network has to provide more: operations must be delivered **reliably, exactly once, in causal order** (an operation's causal predecessors arrive before it). In our example, "delete the element `(idX,'X')`" must never arrive before the add that created it, or the replica has nothing to delete. That delivery guarantee is exactly **causal broadcast**, which is where this note connects to **F9 (Messaging and streams)**.
-
-![The CvRDT join-semilattice: merge is the least upper bound. Whatever order replica states arrive in, and however many times, merge climbs to the same top state. This algebraic property is why state-based CRDTs converge.](assets/crdts-and-operational-transformation/04-semilattice.svg)
-
-> [!IMPORTANT]
-> **The two designs need different things from the network.** State-based CRDTs put the work in the merge function and ask almost nothing of the network. You gossip the whole state, merge is a least-upper-bound, and duplicates and reordering are harmless. Op-based CRDTs put the work in the network. They ship small operations, but you owe them reliable, exactly-once, causal delivery. The two are provably equivalent in expressiveness, so you choose based on whether your bottleneck is bandwidth or delivery guarantees.
-
-This section stated the laws and used set union as the example. The next section makes them concrete with counters and sets, the two simplest types. Section 10 returns to the hard part skipped here: minting dense character ids that always leave room for a new id between two existing ones.
-
----
-
-## 8. State-based CRDTs, concretely
-
-Section 7 merged replicas with set union. Any operation that only adds elements to a set fits that shape. A **counter** accumulates a number, and set union cannot merge counters.
-
-Alice increments once from `0`, so her counter is `1`. Bob increments once, so his counter is also `1`. You merge by doing what, exactly? `max(1, 1) = 1` loses an increment. `sum(1, 1) = 2` is right here, but if both replicas were gossiping the same replica's state, you would have doubled it. The root issue is that a single integer does not record who made each increment, so you cannot tell two separate increments from one increment seen twice.
-
-**G-Counter (grow-only counter).** Store a vector with one slot per replica, and share that vector instead of one number. Replica `i` is the only writer of its own slot:
-
-```
-state:  P = [p_0, p_1, ..., p_{N-1}]   # p_i = increments made by replica i
-value:  sum(P)
-inc()   on replica i:  P[i] += 1
-merge(P, Q):  for each i: R[i] = max(P[i], Q[i])   # elementwise max
-```
-
-Alice increments, so `P = [1, 0]`. Bob increments, so `Q = [0, 1]`. The merge gives `[max(1,0), max(0,1)] = [1, 1]`, and the value is 2. Receive the same gossip ten times? Each slot stays at `max(1,1) = 1`, so the value is still 2. Each replica owns one slot and no one overwrites another replica's count, so elementwise `max` is commutative, associative, and idempotent. That makes it a semilattice by construction.
-
-![G-Counter merge: each replica owns one slot of the vector; merge takes the elementwise maximum, so concurrent increments on different replicas both survive and the totals converge.](assets/crdts-and-operational-transformation/05-gcounter.svg)
-
-**PN-Counter (increment and decrement).** You cannot decrement a G-Counter, because `max` would lose the decrement. So keep *two* G-Counters: `P` for increments and `N` for decrements. The value is `sum(P) - sum(N)`, and you merge each one elementwise. The general move here: a type you cannot build directly becomes two copies of a type you can.
-
-**G-Set (grow-only set).** `merge = set union`, which is commutative, associative, and idempotent. It is trivially a CRDT, but you can never remove an element.
-
-**2P-Set (two-phase set).** Add a second G-Set of *tombstones* (removed elements). An element is present if and only if it is in the add-set and not in the remove-set. Now you can remove, but once removed, an element can never be re-added, because its tombstone is permanent. This is the first appearance of tombstones and their cost (Section 11).
-
-**LWW-Element-Set / LWW-Register.** Attach a timestamp to each add and remove, and on conflict the higher timestamp wins. This is deterministic and commutative *if* you have a total order on timestamps, for example a Lamport clock plus a replica-id tie-break. This depends on the logical clocks from F7. The cost: a concurrent add and remove resolve by clock alone, so one user's action is silently discarded. The result converges, but an intention was dropped.
-
-**MV-Register (multi-value register).** Instead of picking a winner on concurrent writes, keep all the concurrent values and surface them to the application. This is what Dynamo/Riak "siblings" are. Convergence is preserved, and the conflict is handed to the app or user to resolve. This is the right choice when silently dropping a value is unacceptable.
-
-The pattern across all of these: make each replica the sole owner of the part of the state it mutates, then make merge a per-part least upper bound. When that is impossible (decrement, remove, overwrite), you either add tombstones, add per-write metadata (timestamps or dots), or keep multiple values. No operation avoids this cost. Every remove or overwrite needs metadata that stays until it can be proven safe to drop (Section 12).
-
----
-
-## 9. Op-based CRDTs and why F9 matters here
-
-Op-based CRDTs ship operations, not whole states. An op-based counter just broadcasts `+1`, and every replica applies every `+1` it receives. The messages are tiny. Correctness, however, now requires two things:
-
-- **Exactly-once delivery.** If a `+1` is delivered twice, the counter is wrong. (Contrast the state-based counter, where re-merging the same state is a no-op: idempotence made duplicates free. Op-based designs give that up.)
-- **Causal-order delivery.** For richer types, an operation can reference state created by an earlier operation: "delete the element that op X added." If the delete arrives before the add, the replica has nothing to delete. So operations must arrive after their causal predecessors.
-
-Here is a concrete failure without causal order. Alice inserts `(idX,'X')` into the sequence CRDT from Section 7 (op A1, timestamped first). She then deletes it (op A2, referencing `idX`). Bob's network layer delivers A2 first. Bob has no `(idX,'X')` in his element set, so the delete is silently a no-op. Then A1 arrives, and Bob now has `(idX,'X')` inserted and undeleted. Alice has deleted it. Two replicas now hold different documents. Causal ordering, with A1 arriving before A2 at every replica, prevents this.
-
-Both requirements form the contract of **reliable causal broadcast**, the messaging primitive from F9. An op-based CRDT is only as correct as the delivery layer under it. It assumes exactly-once causal broadcast, so op-based designs rely on a log or a broadcast protocol that guarantees causal order. Examples include Kafka with per-key ordering, a CRDT-aware sync protocol, or vector-clock-tagged messages that the receiver buffers until they are causally ready.
-
-**Delta-state CRDTs, the production middle ground.** Pure state-based CRDTs are correct but wasteful. Gossiping a 10 MB document to propagate one keystroke is absurd. **Delta-CRDTs** (Almeida, Shoker, Baquero, 2018) ship only the small *delta* of the state that changed, while keeping state-based merge semantics. They retain idempotent, order-independent merge and tolerate a lossy network through periodic full anti-entropy. This is what most serious production CRDT systems use, including the internals of libraries like Yjs, which propagate compact incremental updates but reconcile like a state-based type. Know the three points on the spectrum: pure state-based (robust but fat), pure op-based (lean but demanding of the network), and delta-state (the blend described above).
-
----
-
-## 10. Sequences and text
-
-Counters and sets are the simple cases. Ordered sequences make the topic hard, and papers on them were still being published in the 2020s. A sequence is text, a list, or the document inside a document editor.
-
-The problem from Section 3 is that indices shift. The CRDT answer is to give every element a globally unique, immutable identifier that encodes its position in a dense total order. Dense here means that between any two identifiers, you can always create a new one that sorts strictly between them. Then:
-
-- **Insert** between neighbors `L` and `R` = mint a new id strictly between `id(L)` and `id(R)`, and attach the character. Position is stored in the id itself, so it does not shift when other characters are inserted or deleted elsewhere.
-- **Delete** = mark the element's id as a tombstone. You cannot physically remove it yet, because a concurrent insert might reference it as a neighbor.
-- **Read** = sort all non-tombstoned elements by id and emit their characters.
-
-Because ids are unique and totally ordered, two replicas that have seen the same set of inserts and deletes sort to the same string. No transformation is needed, and SEC holds by construction.
-
-**How do you mint an id between two others?** Step through the same `"abc"` example. Say the three elements already have integer position ids: `id(a) = 10`, `id(b) = 20`, `id(c) = 30`, picked at document creation, arbitrary as long as they are ordered.
-
-Alice wants to insert `X` between `a` and `b`. She picks any integer strictly between 10 and 20, say `15`. Her insert op is: add element `(15@Alice, 'X')`. Reading order: `10 < 15 < 20 < 30`, giving characters `a, X, b, c`, so `"aXbc"`.
-
-Bob, concurrently, also inserts between `a` and `b` and also picks `15`. His insert op is `(15@Bob, 'Y')`. The integer is the same and the site id differs, but both replicas carry the compound key `(integer, site_id)` as the position id. Alice < Bob by site id, so `(15@Alice) < (15@Bob)`. Reading order: `a (10), X (15@Alice), Y (15@Bob), b (20), c (30)`, so `"aXYbc"`. No server and no transform are needed, and the result matches the same-position case Jupiter handled in Section 6.
-
-Now the long-term problem. Keep inserting between `a` and `b`. Someone inserts at 12, then between 12 and 15, then between 13 and 14. Eventually there is no integer left between two neighbors, and the gap is used up. Real systems handle this in one of two ways. They make ids *variable-length* (Logoot/LSEQ use lists of integers, so you can always append another level: `[15, 7]` sits between `[15]` and `[16]`), or they abandon global position and record only *which element you inserted after* (WOOT, RGA). The trade-off: variable-length ids stay unique and dense, but grow with the depth of insertions. Neighbor-reference ids stay small, but reading the order requires walking a linked structure. Each algorithm family below picks a different point on this trade-off.
-
-![Sequence CRDT: every character gets a unique, densely-ordered position identifier. Inserting between two characters mints a new id strictly between their ids, so concurrent inserts never shift existing positions and all replicas sort to the same string.](assets/crdts-and-operational-transformation/06-sequence-crdt.svg)
-
-Sequence CRDTs differ in how they mint dense identifiers and how they break ties at the same spot:
-
-- **WOOT** (2006): the first. Each character references its left and right neighbors directly. Correct but heavy.
-- **Treedoc** (2009): ids are paths in a binary tree. An insert picks a child path between neighbors. Needs periodic rebalancing.
-- **Logoot / LSEQ** (2009 / 2013): ids are lists of integers, called fractional position vectors. A new integer list is allocated between two existing ones. LSEQ adapts the allocation strategy to keep ids from growing too fast.
-- **RGA, Replicated Growable Array** (2011): each element has a unique timestamp id and a reference to the element it was inserted after. Widely used. Automerge's text is RGA-flavored.
-- **YATA, Yet Another Transformation Approach** (2016): the algorithm behind **Yjs**, tuned to keep metadata small and integration fast.
-- **Fugue** (2022): designed specifically to avoid the *interleaving anomaly* (below) while staying efficient.
-
-> [!WARNING]
-> **The interleaving anomaly.** A subtle bug that is easy to miss. Two users concurrently type two different words at the *same* cursor position. Alice types `"Hello"`, Bob types `"World"`, and both start between the same two characters. A correct merge keeps each word intact: `"HelloWorld"` or `"WorldHello"`. A *naive* dense-id scheme can instead produce `"HWeolrllod"`, a character-level interleaving of the two words into nonsense. Kleppmann et al. (2019), *Interleaving anomalies in collaborative text editors*, showed that Logoot and LSEQ suffer the worst form, that RGA is better, and motivated interleaving-free designs like Fugue. This is the textbook case of "convergent but wrong": every replica agrees on `"HWeolrllod"`, so SEC is satisfied, and the result is nonsense that no user intended. Convergence is necessary, but intention preservation is a separate requirement that is harder to meet.
-
----
-
-## 11. Tombstones, garbage, and metadata bloat
-
-A sequence CRDT keeps deleted elements and carries an id on every live one. That bookkeeping grows without bound unless something reclaims it.
-
-**Why you cannot just delete.** In a sequence CRDT, deleting a character means tombstoning it, not removing it, because a concurrent insert on another replica may name that character as its left or right neighbor. If you physically remove it, the arriving insert refers to an element that no longer exists. So deleted elements linger as tombstones. A document that a user has edited heavily for a year can carry far more tombstones than live characters: the live document is 5 KB and the CRDT state is 5 MB.
-
-**Metadata per character.** Every live character also carries its unique id, its origin replica, a logical timestamp, and neighbor references. For a single Latin character (one byte of "real" content), the metadata can be tens of bytes. Early Automerge turned a few hundred KB of text into hundreds of MB of in-memory structure before its columnar-encoding rewrite. The fixes are substantial engineering work:
-
-- **Run-length / columnar encoding.** Consecutive characters typed by the same author with sequential ids compress into a single run. Automerge's binary format and Yjs both use aggressive structure-sharing and run encoding. Without this, CRDT text stays a prototype and does not ship.
-- **Tombstone compaction.** Once you can *prove* no future operation will ever reference a tombstone, you may physically remove it. Proving that needs causal stability (Section 12).
-
-**Per-replica metadata.** Many CRDTs track a counter or vector entry per replica id. Spin up a fresh replica id on every browser tab, every mobile reinstall, and every CI run, and the vector grows without bound. This is **replica-id explosion**, and it has caused failures in real systems. Riak's early CRDT work hit *sibling explosion*: concurrent writes spawned ever more conflicting versions. The fix was **dotted version vectors** (next section), which track causality precisely enough to prune. The operational rule: treat replica/actor ids as a scarce, long-lived resource, and never mint a new one per session.
-
-> [!IMPORTANT]
-> **Where the cost moves.** CRDTs replace a cost you can see, a merge-conflict prompt, with one you see late: unbounded metadata and tombstone growth. The main engineering work in a production CRDT is not the merge function. It is the encoding, the garbage collection, and proving when state is safe to forget.
-
----
-
-## 12. Causal stability: when is it safe to forget?
-
-To garbage-collect a tombstone or prune metadata, you have to answer one question: has every replica seen this operation, so that no future operation can depend on it or arrive before it? When the answer is yes, the operation is **causally stable**, and its bookkeeping can be collapsed.
-
-The machinery is the logical clocks from F7:
-
-- **Version vector / vector clock.** Each replica tracks, per replica, the highest operation counter it has seen from that replica. Comparing two vectors tells you whether one happened-before the other, or whether they are **concurrent**. This is how a CRDT tells whether two operations raced, in which case both are kept and merged, or whether one supersedes the other.
-- **Dotted version vectors (DVV).** A version vector summarizes a *contiguous* prefix of a replica's history; it cannot say "I have ops 1, 2, and 4 but not 3." A **dot** is a single `(replica, counter)` event, and a DVV is a version vector plus a set of dots for the gaps. DVVs let a system track exactly which writes are causally dominated and which are true concurrent siblings. That is precisely what stopped Riak's sibling explosion.
-- **Causal-stability cut.** Take the elementwise *minimum* across all replicas' version vectors. Every operation below that watermark has been seen by everyone, so it is safe to compact. This requires knowing the full replica set and hearing from all of them. That is why an offline replica that never comes back (a phone left in a drawer) blocks compaction indefinitely. It is a real operational problem, and systems bound it with replica expiry or eviction policies.
-
-**Worked trace: the watermark.** Three replicas: Alice (A), Bob (B), Carol (C). A version vector `{A:n, B:m, C:k}` means "I have seen `n` ops from Alice, `m` from Bob, `k` from Carol."
-
-```
-Start: all VVs = {A:0, B:0, C:0}
-
-T1: Alice inserts (idX,'X').  op = (A, seq=1)
-    Alice's VV → {A:1, B:0, C:0}
-
-T2: Alice's op arrives at Bob and Carol.
-    Bob's VV   → {A:1, B:0, C:0}
-    Carol's VV → {A:1, B:0, C:0}
-
-T3: Alice tombstones (idX,'X').  op = (A, seq=2)
-    Alice's VV → {A:2, B:0, C:0}
-    (Bob and Carol have not received this yet.)
-
-Alice wants to GC the tombstone — can she?
-  Stability watermark = elementwise min of all VVs:
-    min({A:2,B:0,C:0}, {A:1,B:0,C:0}, {A:1,B:0,C:0})
-    = {A:1, B:0, C:0}
-
-  Ops up to A:1 are stable. The delete (A:2) is NOT yet stable —
-  Bob and Carol have not confirmed they have seen it. Alice must wait.
-
-T4: Alice's delete arrives at Bob and Carol.
-    Bob's VV   → {A:2, B:0, C:0}
-    Carol's VV → {A:2, B:0, C:0}
-
-  New watermark = min({A:2,...}, {A:2,...}, {A:2,...}) = {A:2, B:0, C:0}
-
-  Now the delete (A:2) is stable. Alice's tombstone is safe to GC.
-```
-
-Now suppose Carol's device goes offline after T2 and never syncs T3 or T4:
-
-```
-  Carol's VV stays at {A:1, B:0, C:0}
-  Watermark for A = min(2, 2, 1) = 1   ← pinned at 1 forever.
-  The delete (A:2) is never stable. GC is blocked until Carol returns
-  or is evicted from the replica set.
-```
-
-The numbers show the problem of a replica that goes dark, meaning one that stops syncing.
+Start from `abc`. Alice's `a = insert(0, 'X')` gives `Xabc`. Bob's `b = insert(1, 'Y')` arrives; Alice's `X` is to its left, so it becomes `insert(2, 'Y')`, and Alice's copy reads `XaYbc`. On Bob's side, `b` gives `aYbc`. Alice's `a` arrives; Bob's `Y` is to its right, so it stays `insert(0, 'X')`, and Bob's copy reads `XaYbc` too. The two paths meet at the same text, which is all TP1 asks.
 
 > [!TIP]
-> **In an interview**, if asked how a CRDT garbage-collects, do not answer "it deletes old data." Answer that it can reclaim state only after an operation is causally stable, meaning every replica has seen it, so nothing can reference it again. Stability is proven with version vectors. Take the minimum watermark across replicas, and compact the state below it. The hard part is a replica that goes dark: it holds the watermark in place and blocks GC, so you need a replica-eviction policy. This is the same logical-clock machinery from F7, applied to safe forgetting.
+> Test TP1 by brute force. Generate a random string and two random edits, with ties at the same index included on purpose, and check the equation. A few million cases run in seconds and catch most transform bugs, including a missing tie-break.
 
----
+With two copies, TP1 is enough. A third copy adds a requirement that is much harder to meet.
 
-## 13. OT vs. CRDT: the tradeoff
+## 4. Three copies without a server: TP2
 
-Sections 4 to 12 built both mechanisms. They differ most in where the coordination cost lands: OT puts it in the server and in the transform function, CRDTs put it in per-element metadata.
+Suppose there is no server. Alice, Bob, and Carol each send their edits straight to the other two, and the network delivers them in any order. Now a copy can receive two foreign edits before a third arrives, and different copies apply the first two in different orders. Alice's edit `x` then has to be transformed past Bob's `d` and Carol's `y`, and copy P does it in the order `d, y` while copy Q does it in the order `y, d`. **TP2** requires both orders to put `x` in the same place:
 
-| Dimension | OT (Jupiter-model, server-mediated) | CRDT |
+```text
+T(T(x, d), T(y, d)) == T(T(x, y), T(d, y))
+```
+
+The transform from section 2 fails it.
+
+![Three edits to "abc": Alice insert(2,'x'), Bob delete(1), Carol insert(1,'y'). Copy P applies Bob then Carol; Alice's x lands at index 1, ties with y, and the tie-break puts x first: "axyc". Copy Q applies Carol then Bob and gets "ayxc".](assets/crdts-and-operational-transformation/05-tp2-divergence.svg)
+
+Start from `abc`. Alice inserts `x` between `b` and `c` (`insert(2, 'x')`). Bob deletes `b` (`delete(1)`). Carol inserts `y` between `a` and `b` (`insert(1, 'y')`). The intended result keeps `y` left of where `b` was and `x` right of it: `ayxc`.
+
+- Copy P applies Bob's delete, giving `ac`, then Carol's insert, still `insert(1, 'y')` because the delete was at the same index, giving `ayc`. Alice's `x` arrives. The delete was to its left, so `x` moves from 2 to 1. Carol's `y` is also at 1, so the tie-break decides, and Alice's lower site id puts `x` first: `axyc`.
+- Copy Q applies Carol's insert, giving `aybc`, then Bob's delete shifted to `delete(2)`, giving `ayc`. Alice's `x` arrives. Carol's `y` was to its left, so `x` moves from 2 to 3. Bob's shifted delete at 2 was to its left, so `x` moves back to 2: `ayxc`.
+
+Both copies held `ayc` when Alice's edit arrived, and they still put `x` in different places. Copy P lost information when it shifted `x` past the delete: `x` and `y` ended up at the same index, and nothing in an index records that `x` belonged to the right of `b` and `y` to the left. The tie-break had to guess. Swap the site ids and you can build the mirror example where the guess fails the other way, so no ordering of sites fixes it.
+
+Correct transforms for this case need extra information inside the operation, such as keeping deleted characters around as markers. Getting that right has a poor record. Imine, Rusinowitch, Oster, and Molli (2003) gave several published transform functions to a theorem prover and found TP2 violations in them, and the original OT algorithm, dOPT (1989), had a known counterexample. The broken functions had passed peer review.
+
+> [!CAUTION]
+> Peer-to-peer OT with three or more copies needs TP2, and published transform functions have failed it. Treat it as a research problem. If a design needs editing without a central server, use a CRDT (section 6).
+
+Products that ship OT avoid TP2 instead of solving it. They make every copy apply edits in a single order.
+
+## 5. A server that picks the order: Jupiter
+
+The Jupiter system (Xerox PARC, 1995) puts a server in the middle. Clients send edits only to the server, and the server decides one order for all of them. A client never has to fold two foreign edits in an order that another client might have chosen differently, so TP2 never comes up. Each client only ever transforms against the server's stream, which is a two-party problem, and two parties need only TP1.
+
+Each client keeps a **pending list**: edits it has applied locally and sent, which the server has not yet acknowledged. Follow the edits from section 3 through it. The document is `abc` at revision 0, Alice types `X` at index 0, and Bob types `Y` at index 1 at the same moment.
+
+![Jupiter exchange: Alice and Bob apply their own edits at once and send them. The server applies a as revision 1, shifts b to insert(2,'Y') as revision 2. Bob's client transforms a against its pending b; Alice, with nothing pending, applies insert(2,'Y') as sent. Both reach "XaYbc".](assets/crdts-and-operational-transformation/06-jupiter-exchange.svg)
+
+1. Each client edits locally. Alice's screen shows `Xabc` at once, and Alice's client sends `a = insert(0, 'X')` marked "based on revision 0". Bob's screen shows `aYbc`, and Bob's client sends `b = insert(1, 'Y')`, also based on revision 0. Nobody waited for the network.
+2. The server orders them. `a` arrives first and becomes revision 1. `b` arrives based on revision 0, but the server is at revision 1, so it transforms `b` against everything since revision 0, which is just `a`. The result, `insert(2, 'Y')`, becomes revision 2.
+3. Bob's client receives revision 1. Its copy already contains `b`, which is still pending, so it can't apply `a` as sent. It transforms `a` against the pending `b`: `Y` is to the right of index 0, so `a` stays `insert(0, 'X')`, and the copy becomes `XaYbc`. It also rebases the pending `b` past `a`, giving `insert(2, 'Y')`, which matches what the server stored. The acknowledgement for revision 2 then clears it.
+4. Alice's client receives the acknowledgement for `a`, then revision 2. The acknowledgement empties its pending list, so `insert(2, 'Y')` applies as sent, and the copy becomes `XaYbc`.
+
+Edits at the same index work the same way, with the tie-break from section 2 deciding the order. If both type at index 1, the server and Bob's client both apply "lower site first", so Alice's character goes first everywhere. The server's order decides which edit is transformed against which, and the tie-break decides the order of characters at a tie. You need both.
+
+> [!TIP]
+> Many implementations keep at most one edit in flight per client. While an edit waits for its acknowledgement, new keystrokes are combined into a single buffered edit and sent when the acknowledgement arrives. The client is then always in one of three states (synchronized, waiting, or waiting with a buffer), and the server transforms each incoming edit against a short tail. ot.js names its client states this way, and Google Wave's OT protocol made the same rule.
+
+This is the design behind Google Docs and Google Wave, and behind ShareDB and Etherpad (Etherpad's changesets are a close relative of OT). The server also gives you one authoritative copy, so history, snapshots, and access checks live in one place.
+
+The server also limits what OT can do. No two copies can merge without it: two laptops on the same plane can't sync with each other, only with the server once they land. A long offline session still works for plain text, but every buffered edit has to be transformed against everything that happened since its base revision, and the longer the gap, the further the merged result can drift from what the user meant. If documents are end-to-end encrypted, the server can't read edits, so it can't transform them. Those are the cases CRDTs were built for.
+
+## 6. CRDTs: give each character an id that never moves
+
+Take the second way out from section 1. Store the document as a set of pairs `(id, character)`, where each id is a number that never changes and the ids sort into reading order. Reading the document means sorting the pairs by id and printing the characters.
+
+Start `abc` with ids 10, 20, and 30. Alice inserts `X` between `a` and `b`, so Alice's copy picks a number between 10 and 20: 15. Bob, at the same moment, inserts `Y` in the same gap and also picks 15. To make ids unique, each one carries the site that created it, so the pairs are `(15@A, X)` and `(15@B, Y)`. When the numbers are equal, the site decides: A sorts before B.
+
+![The document "abc" has ids 10, 20, 30. Alice adds (15@A, X) and Bob adds (15@B, Y). Each copy holds the same five pairs and sorts them by id into "aXYbc".](assets/crdts-and-operational-transformation/07-stable-ids.svg)
+
+Alice's copy adds its own pair, then Bob's when it arrives. Bob's copy does the same in the opposite order. Both now hold the same five pairs, so both sort to `aXYbc`. There was no transform, no server, and no revision number, and the arrival order never entered the result.
+
+The tie-break is still there; it moved. In OT a function chose the order of `X` and `Y` when the edits met. Here the order was fixed in each character's id when the character was created, so when two copies meet there is nothing left to decide.
+
+> [!TIP]
+> Ask what an edit points at. If it points at a position, the position goes stale when other edits land, and something must transform it. If it points at an id, nothing goes stale.
+
+Two parts are still missing. Integers between 10 and 20 run out after a few inserts, and deleted characters can't simply disappear. Section 10 deals with ids and section 12 with deletes. Before that, it helps to see why "add to a set and sort" always converges whatever the network does, because the same three rules apply to every CRDT.
+
+## 7. Why a CRDT always converges
+
+A network does three things to messages that a merge has to survive. It delivers them in a different order on different copies. It delivers some of them twice, because a sender retried. And a copy often learns about an update second-hand, bundled with other updates by a third copy that merged them first. A merge that gives the same result in all three situations converges no matter what the network does.
+
+Each situation maps to one algebraic rule for `merge`:
+
+- **Commutative**: `merge(A, B) == merge(B, A)`. Different arrival order doesn't matter.
+- **Associative**: `merge(A, merge(B, C)) == merge(merge(A, B), C)`. Hearing updates through a third copy doesn't matter.
+- **Idempotent**: `merge(A, A) == A`. Duplicate delivery doesn't matter.
+
+Set union satisfies all three, which is why the copies in section 6 agreed. A state that only grows, with a merge that returns the smallest state containing both inputs, is called a **join-semilattice**. The term matters less than the behaviour: every merge moves a copy upward, and all copies end at the same top state once they have seen the same updates.
+
+The guarantee has a name. A system has **strong eventual consistency** (SEC) when any two copies that have received the same set of updates are in the same state, immediately, with no further messages. The word set carries the definition: order and duplicates don't count.
+
+> [!TIP]
+> A network reorders, regroups, and repeats messages. The three laws are one answer each: commutative for reordering, associative for regrouping, idempotent for repeats.
+
+Text needs more machinery than a set, so the next section applies these rules to the simplest types first: counters, single values, and sets.
+
+## 8. Counters, registers, and sets
+
+### Counters
+
+A post's like counter runs on two replicas. Alice's replica counted 3 likes and Bob's counted 2, so the true total is 5. The replicas exchange state, and Bob's state happens to be delivered twice.
+
+![Merging a like counter: with one number merged by +, the resend gives 7. Merged by max, Bob's likes are lost and the result is 3. With one slot per replica and max per slot, the result is 5 every time.](assets/crdts-and-operational-transformation/08-g-counter.svg)
+
+A single number can't be merged correctly. Adding the two gives 5 once and 7 after the resend, because addition isn't idempotent. Taking the maximum survives the resend but gives 3, because it throws Bob's likes away. The number doesn't record who counted what, so the merge can't tell two replicas' likes apart from one replica's likes seen twice.
+
+A **G-Counter** (grow-only counter) keeps one slot per replica, and each replica increments only its own slot:
+
+```text
+state:      P = [p_A, p_B, ...]       p_i = increments made on replica i
+value:      sum(P)
+increment:  P[me] += 1
+merge:      R[i] = max(P[i], Q[i])    for every slot i
+```
+
+Merging `[3, 0]` with `[0, 2]` gives `[3, 2]`, value 5, and merging `[0, 2]` again leaves it at `[3, 2]`. Max per slot is safe because only one replica writes each slot and its count only grows, so the larger value in a slot is always the newer one.
+
+A **PN-Counter** supports decrements by keeping two G-Counters, one for increments (`P`) and one for decrements (`N`). The value is `sum(P) - sum(N)`, and each half merges by max per slot. When a type can't be made directly, building it from two copies of a type that can is a common move.
+
+### Registers
+
+A **register** holds one value, such as a document's title. A **last-writer-wins (LWW) register** stores the value with a timestamp, and merge keeps the value with the larger timestamp. The timestamp should be a logical clock (a Lamport counter) with the site id as tie-break; wall clocks drift, and a replica with a fast clock would win every conflict. LWW converges, but when two people change the title at the same time, one change disappears without a trace.
+
+A **multi-value (MV) register** keeps every value written concurrently and hands all of them to the application, which shows both or asks the user. Dynamo-style stores call these values siblings. Use it when silently dropping a write is unacceptable.
+
+### Sets
+
+A **G-Set** (grow-only set) merges by union and can never remove anything. A **2P-Set** (two-phase set) adds a second grow-only set of removed elements: an element is present if it is in the added set and not in the removed set. That allows removal, but once removed an element can never come back, because its entry in the removed set is permanent.
+
+Shopping lists need re-adding, which leads to the **add-wins set**, also called the **OR-Set** (observed-remove set). Every add creates a unique tag, and a remove deletes only the tags its author has seen.
+
+![Both copies start with milk#a1. Alice removes milk, which removes the tag a1. Bob adds milk, which creates the tag b1. The merge keeps tags a1 and b1 minus removed a1, leaving b1, so milk stays on the list.](assets/crdts-and-operational-transformation/09-add-wins-set.svg)
+
+Both copies have milk with tag `a1`. Alice bought it and removes milk, which removes tag `a1`. Bob, who hasn't seen that, adds milk again, which creates tag `b1`. After the merge, milk is present because tag `b1` was never removed. Alice's remove applied only to the add Alice had seen, so Bob's later intention survives. If Bob removes milk after the merge, Bob's copy has seen both tags and removes both.
+
+The tag is a pair of replica id and counter, such as `(A, 1)`. A pair like that names one event, and it is called a **dot**. Dots come back in section 12.
+
+> [!TIP]
+> Every CRDT in this section follows one recipe: give each replica its own part of the state, and merge part by part. Increments and adds fit the recipe directly. Decrements, removes, and overwrites need extra data that stays in the state: a second counter, a removed set, a timestamp, or a tag per add.
+
+## 9. Sending state, operations, or deltas
+
+So far, replicas have exchanged their whole state and merged it. That design is a **state-based CRDT**, also called a CvRDT (convergent replicated data type). Because merge obeys the three laws from section 7, the network can reorder, duplicate, and delay messages freely. Copies can gossip their state at random intervals and still converge. The cost is size: sending a 10 MB document to deliver one keystroke wastes bandwidth.
+
+An **operation-based CRDT** (CmRDT, commutative replicated data type) sends the operation instead: "increment", or "add `(15@A, X)`". Messages are small, but the network has to do more work, because operations are not idempotent the way merges are:
+
+- **Exactly-once delivery.** An increment delivered twice counts twice. Deduplicate by operation id.
+- **Causal delivery.** An operation must arrive after every operation its author had already seen.
+
+Without causal delivery, this can happen: Alice inserts `(15@A, X)` and then deletes it. Bob's copy receives the delete first. It has no `X`, so the delete does nothing. Then the insert arrives, and Bob's copy shows an `X` that Alice deleted. The copies now differ permanently.
+
+The fix is the one [Multi-Leader Replication](../05-scaling-data/04-multi-leader-replication.md) builds in section 4: every operation carries a **version vector**, a map from each replica to the number of that replica's operations the author had seen, such as `{A: 7, B: 3}`. The receiver holds an operation in a buffer until its own vector has caught up. Section 5 of the same note explains how comparing two version vectors tells "happened before" apart from "concurrent".
+
+A **delta-state CRDT** (Almeida, Shoker, and Baquero, 2018) combines the two. A replica sends only the part of its state that changed, and the receiver merges it with the same idempotent, commutative merge as a full state. Small messages and a forgiving network both survive, and an occasional full-state exchange repairs anything that was lost. Most production systems, Yjs among them, work this way.
+
+> [!NOTE]
+> State-based CRDTs put the correctness work into the merge function. Operation-based CRDTs put it into the delivery layer. Delta CRDTs keep the merge function and send less data.
+
+## 10. Ids for text that never run out
+
+### The gap runs out
+
+Section 6 placed `X` at 15, between 10 and 20. Keep typing between `a` and `X` and the next characters take 12, then 13, then 14. After that there is no integer between 14 and 15. Text editing inserts into the same spot constantly, because people type in runs, so integer ids run out almost immediately.
+
+One fix makes ids variable-length lists of numbers, compared like words in a dictionary. Between `[14]` and `[15]` you can always create `[14, 5]`, and between `[14]` and `[14, 5]` you can create `[14, 2]`. Logoot (2009) works this way. It never runs out, but ids grow longer as people insert into the same spot, and every character carries its id.
+
+### Record what each character was typed after
+
+**RGA** (Replicated Growable Array, 2011) gives up on numbers that encode position. Each character records two things: its own id, and the id of the character it was typed after (its parent). The id is a pair of a counter and a site. The counter is a Lamport clock, so a character typed later by someone who has seen more of the document gets a larger counter.
+
+The characters form a tree: each one hangs under its parent. Reading the document means walking the tree depth first, and when a character has several children, visiting the one with the largest id first.
+
+![RGA tree for "abc" with X and Y typed after a. Under a, the children are Y (4,B), X (4,A), and b (2,S), read newest first; c hangs under b. Reading depth first gives "aYXbc".](assets/crdts-and-operational-transformation/10-inserted-after-tree.svg)
+
+`abc` was typed in order by site S, so `a` is `(1,S)`, `b` is `(2,S)` under `a`, and `c` is `(3,S)` under `b`. Alice types `X` after `a`, getting `(4,A)`. Bob types `Y` after `a` at the same moment, getting `(4,B)`. Now `a` has three children: `b`, `X`, and `Y`. Sorted newest first, `(4,B)` beats `(4,A)` on the site tie-break, and both beat `(2,S)`. The walk reads `a`, `Y`, `X`, `b`, and then `c` under `b`: `aYXbc`.
+
+Why newest first? Someone who types right after `a` wants the new character directly after `a`. The older children were already in the document, or being typed concurrently, so the new character goes in front of them. Typing a run of text doesn't create siblings at all: each character's parent is the one before it, so a word is a single chain.
+
+Section 6 produced `aXYbc` for the same edits, and RGA produces `aYXbc`. Both are correct. The order of two characters inserted at the same spot at the same moment is arbitrary. The requirement is that every copy picks the same order, and both schemes guarantee that.
+
+> [!TIP]
+> Each character points at the character it was typed after, and siblings are read newest first. With those two rules you can rebuild any RGA example on paper.
+
+Other algorithms make other trade-offs. Yjs uses YATA (2016), which stores the neighbours on both sides of the insertion point. Automerge's text is close to RGA. The next section shows the difference between these schemes that users actually notice.
+
+## 11. Two words typed at the same spot
+
+Alice types `Hi` right after `a`, and Bob types `Yo` at the same spot at the same moment. Any correct result keeps each word together: `aHiYobc` or `aYoHibc`.
+
+![Left: position numbers between a = 10 and b = 20. Alice picks 13 and 16, Bob picks 12 and 15, and sorting gives "aYHoibc". Right: inserted-after links make each word one chain, and the result is "aYoHibc".](assets/crdts-and-operational-transformation/11-interleaving.svg)
+
+With position numbers, each copy picks numbers in the gap between 10 and 20 without knowing the other's picks. Alice puts `H` at 13 and `i` at 16. Bob puts `Y` at 12 and `o` at 15. Sorting interleaves them: `aYHoibc`. Every copy agrees on that text, so convergence holds, and neither word survives. This is the **interleaving anomaly**, and Kleppmann et al. (2019) showed that Logoot and LSEQ produce it.
+
+With inserted-after links, `i` hangs under `H` and `o` under `Y`, so each word is one chain. The walk visits all of `Y`'s chain before moving to `H`, giving `aYoHibc`.
+
+RGA still interleaves in one case: text typed backwards, where each character is inserted in front of the previous one. Alice inserts `i` after `a` and then `H` after `a`; Bob inserts `o` and then `Y`, also after `a`. Now all four are siblings under `a`, sorted by counter, and the result is `aYHoibc` again. Fugue (Weidner and Kleppmann, 2023) adds a link to the right-hand neighbour so that runs typed in either direction stay together.
+
+> [!WARNING]
+> Convergence doesn't imply a sensible result. Every copy can agree on `aYHoibc`. When you choose a sequence CRDT for prose, check how it handles concurrent runs at the same spot, in both typing directions.
+
+## 12. Deletes, tombstones, and when it is safe to forget
+
+### Why a deleted character stays
+
+Alice deletes `b` from `abc`. At the same moment Bob types `Z` after `b`, so `Z` records `b` as its parent. If Alice's copy had thrown `b` away, then when Bob's `Z` arrives, Alice's copy has no parent to hang it under and no way to place it. So a delete only marks the character as deleted. The marked character is a **tombstone**: it is skipped when reading and kept for placing future inserts.
+
+A tombstone doesn't need its content. Yjs, for example, drops a deleted character's text right away and keeps a small record of its id, and runs of consecutive deleted ids collapse into one range. The id is the part another edit might refer to.
+
+### How big the metadata gets
+
+Every live character carries an id, a parent reference, and often more. One byte of text can carry tens of bytes of metadata. Joseph Gentle's 2021 [benchmark](https://josephg.com/blog/crdts-go-brrr/) replayed a real editing trace of about 260,000 keystrokes, producing a document of about 100 KB, and the Automerge of that time took minutes and close to a gigabyte of memory. Current Yjs and Automerge handle the same trace in a small fraction of that.
+
+The main fix is run-length encoding. When Alice types `Hello`, the ids are `(4,A)`, `(5,A)`, `(6,A)`, `(7,A)`, `(8,A)`, each one the parent of the next. Store that as one run: "ids 4 to 8 from A, text `Hello`, parent `(1,S)`". Since people mostly type in runs, the metadata becomes proportional to the number of separate edits, not the number of characters. Automerge's columnar binary format and Yjs's encoding both depend on this.
+
+### Causal stability
+
+Even a small tombstone record can be removed only when no future operation could ever refer to it. That is true once every replica has seen the delete, because any later insert is created by a replica that already knows the character is gone. An operation that every replica has seen is **causally stable**.
+
+Version vectors from section 9 prove it. Each replica reports its vector, and the elementwise minimum across all replicas is a watermark: every operation at or below it has been seen everywhere.
+
+```text
+Three replicas: A (Alice), B (Bob), C (Carol). {A:n, B:m, C:k} means
+"I have seen n of A's operations, m of B's, k of C's."
+
+T1  Alice inserts X                  op (A, 1)    Alice {A:1, B:0, C:0}
+T2  X reaches Bob and Carol                       Bob   {A:1, B:0, C:0}
+                                                  Carol {A:1, B:0, C:0}
+T3  Alice deletes X                  op (A, 2)    Alice {A:2, B:0, C:0}
+
+    watermark = min of all three = {A:1, B:0, C:0}
+    The delete (A, 2) is above it. Bob or Carol could still insert after X.
+    Keep the tombstone.
+
+T4  the delete reaches Bob and Carol              Bob   {A:2, B:0, C:0}
+                                                  Carol {A:2, B:0, C:0}
+    watermark = {A:2, B:0, C:0}
+    The delete is stable. The tombstone can go.
+```
+
+Now suppose Carol's phone goes into a drawer after T2 and never syncs again. Carol's vector stays at `{A:1, ...}`, the watermark for A stays at 1, and no tombstone created after that point can ever be removed. Systems handle this with an expiry policy: a replica that hasn't reported for some period is removed from the set, and if it returns it must download a fresh copy instead of merging its old state.
+
+> [!TIP]
+> A tombstone can be removed only after every replica has seen the delete, and the minimum of all version vectors tells you which deletes qualify. One replica that stops syncing holds the minimum down, so the cleanup design always includes an eviction rule.
+
+The replica set itself needs the same care. If every browser tab or app reinstall creates a new replica id, every version vector gains an entry that never goes away, and per-document overhead grows with the number of devices that ever opened it. Keep replica ids stable per device and reuse them.
+
+## 13. Beyond plain text
+
+**Maps and JSON.** A map CRDT holds a register or another CRDT at each key, so a document becomes a tree of CRDTs. Automerge gives you a JSON document in which every field is a CRDT. Yjs gives you shared types (`Y.Map`, `Y.Array`, `Y.Text`) that you nest. Concurrent edits to different keys merge without conflict, and concurrent writes to the same key fall back to the register rule: LWW or multi-value.
+
+**Formatting.** Bold over a range is defined by two endpoints, and if the endpoints are indexes, concurrent inserts move the bold onto the wrong words. Anchor each endpoint to a character id instead, so the range moves with its text. Peritext (Litt et al., 2022) works out the rules, including what happens to text typed at the edge of a bold range.
+
+**Move.** Implementing "move item 3 to the top" as a delete plus an insert breaks when two people move the same item concurrently: each copy deletes it once and inserts it once per move, so the item is duplicated. Kleppmann (2020) models a move as an LWW register holding the item's position, so concurrent moves resolve to one winner and the item exists once.
+
+**Undo.** "Undo my last edit" in a shared document means inverting your own operation while other people's later edits stay. It needs the operation's context, and naive implementations make text jump around.
+
+**Cursors and presence.** Cursor positions and "who is online" change constantly and are worthless a few seconds later. Send them on a separate channel with last-writer-wins per user and no history, as Yjs does with its awareness protocol, and keep them out of the document's CRDT.
+
+## 14. Choosing OT, a CRDT, or neither
+
+The two families put the cost of coordination in different places. OT puts it in a server and in a transform function that has to be exactly right. CRDTs put it in metadata on every element and in the work of cleaning that metadata up.
+
+| | OT with a central server | CRDT |
 |---|---|---|
-| **Topology** | Wants a central server to linearize (dodge TP2) | Peer-to-peer, multi-master, offline-first; no authority needed |
-| **Per-element metadata** | Minimal; document is plain text | Significant; ids, clocks, tombstones per element |
-| **Operation size** | Tiny (position + char) | Small (op) to large (state), depends on flavor |
-| **Network demands** | Server provides ordering | Op-based needs causal broadcast; state-based tolerates anything |
-| **Correctness risk** | TP1 easy; TP2 (P2P, ≥3 sites) a known minefield | Correct by construction once the type is proven a semilattice / commutative |
-| **Intention (move, format)** | Explicit transforms can encode rich intent | "Move" and "undo" are genuinely hard; format ranges are tricky |
-| **Garbage** | Server holds canonical state; little client-side bloat | Tombstone + metadata growth is the dominant operational cost |
-| **Offline** | Awkward; long offline divergence is hard to transform back | Native strength: diverge for hours, merge cleanly |
+| Who merges | the server orders everything | any two copies, directly |
+| Extra data per character | none | id, parent, tombstones |
+| Network requirement | a connection to the server | none for state-based; causal delivery for op-based |
+| Main correctness risk | the transform function (TP1, and TP2 without a server) | intention bugs such as interleaving |
+| Offline and peer to peer | limited; merges only through the server | supported |
+| Main operational cost | running the server | metadata growth and garbage collection |
 
-Around 2016, many people argued that CRDTs would make OT obsolete. The field settled on a more nuanced position.
+Pick by topology. If every client talks to your server whenever it edits, use OT through that server, or something simpler, because the server already provides an order. If copies must merge without a server (offline-first apps, local-first software, peer-to-peer sync, end-to-end encrypted documents), use a CRDT library such as Yjs or Automerge, and plan the encoding and garbage collection work from the start.
 
-- For a centralized web app where everyone is online (Google Docs, an internal tool), server-mediated OT, or even server-authoritative last-write-wins per property, is simpler and lighter than a CRDT. The server already imposes an order. A CRDT's metadata cost provides peer-to-peer and offline capability that this product does not use. **Figma** used neither a classic CRDT nor OT. It built a central server with last-write-wins per object property and fractional indexing for ordering, and it stated that a full CRDT was more machinery than it needed.
-- For offline-first, local-first, peer-to-peer, or decentralized products (a mobile notes app that syncs after hours offline, a local-first tool, a collaborative app with no always-on server), **CRDTs are the right tool**. Modern libraries (Yjs, Automerge) made the metadata costs manageable with columnar encoding and delta sync. The essay *Local-first software* (2019) states the position of this group.
+Figma is a useful example of "something simpler". Its [multiplayer design](https://www.figma.com/blog/how-figmas-multiplayer-technology-works/) is a central server with last-writer-wins per object property, plus fractional indexing for the order of children. A fractional index is a position between two neighbours, the same idea as the ids in section 10, used for layers in a list. Two users dragging the same shape end up with one position, which is acceptable behaviour for a design tool, so a full CRDT would have been machinery with no user-visible benefit.
 
 > [!IMPORTANT]
-> **Decision rule.** With an always-online central server, use server-mediated OT or per-field last-write-wins. The conflict surface is small and the machinery is lighter. If you need offline editing, peer-to-peer sync, or no central authority, use a CRDT and plan for the metadata and garbage-collection work from the start. The common mistake is to accept the CRDT metadata cost for offline or peer-to-peer capability that a centralized product never uses.
+> Use a CRDT when copies must merge without your server. With an always-online server, server-ordered OT or per-field last-writer-wins is simpler, and a CRDT adds metadata cost for an ability the product doesn't use.
 
----
+The same split appears in databases. Riak's data types and Redis Enterprise Active-Active use state-based CRDT counters, sets, and maps so that each region accepts writes locally. Cassandra, DynamoDB global tables, and Cosmos DB's default conflict policy use last-writer-wins per cell or item, which is an LWW register: it converges, and the losing concurrent write is dropped.
 
-## 14. Rich data: maps, registers, move, undo
+## 15. Incidents
 
-Real apps store more than text: maps, lists of objects, rich-text formatting, and nested JSON. CRDTs compose to handle these, and a few operations stay hard.
+### Document load time grows month after month
 
-**JSON / document CRDTs.** Compose the primitives: a map CRDT whose values are themselves CRDTs (registers, sequences, nested maps). **Automerge** gives you a JSON-shaped document where every nested field is a CRDT. **Yjs** offers shared types (`Y.Map`, `Y.Array`, `Y.Text`) that you compose. Concurrent edits to different fields merge without conflict. Concurrent edits to the same register fall back to LWW or multi-value.
+Signal: sync payload size and first-open time for old documents rise steadily, while the visible text stays the same size.
 
-**Rich-text formatting.** Bold or italic over a *range* is hard, because the range is defined by endpoints that concurrent edits can move. That is the intention-preservation problem again. The robust approach attaches formatting as **marks anchored to character identities** (start and end anchored to specific element ids), not to integer offsets. A concurrent insert inside a bold range then stays bold. Peritext (Litt et al., 2022) is the reference design here.
+<details><summary>Cause and fix</summary><p>Tombstones and per-character metadata accumulate, as section 12 explains. Check that the library's run-length encoding is in use and that the document isn't being edited in a pattern that defeats it, such as a program that rewrites the whole text on every save. Add compaction driven by causal stability, and serve new clients a compacted snapshot plus recent deltas instead of the full history.</p></details>
 
-**Two operations stay hard:**
+### Garbage collection has removed nothing for weeks
 
-- **Move / reorder.** Moving an item in a list seems trivial but is a well-known CRDT pitfall. Two replicas concurrently move the same item to different places, and a naive implementation (delete-and-reinsert) can *duplicate* or *lose* it. Correct move CRDTs (Kleppmann's *Moving elements in list CRDTs*, 2020) treat move as a first-class operation with last-writer-wins on the item's position, never delete plus insert.
-- **Undo / redo.** Selective undo in a multi-user CRDT, "undo *my* last action, not the document's last action," requires tracking inverse operations and their causal context. It is solvable but easy to get wrong, and it is a frequent source of "the document jumped" bugs.
+Signal: the tombstone count only grows, and the stability watermark for one replica hasn't moved.
 
-Naming move and undo as the hard cases, and knowing the move fix ("model it as a position register with LWW, never delete-and-reinsert"), shows that you have worked past the demo stage and into real bug reports.
+<details><summary>Cause and fix</summary><p>A replica stopped syncing and holds the minimum version vector down, as the Carol example in section 12 shows. Add an expiry rule that removes silent replicas from the stability calculation, and make a returning expired replica download a fresh copy instead of merging its old state.</p></details>
 
----
+### Per-document overhead tracks every device that ever opened it
 
-## 15. Case studies
+Signal: version vectors in old documents have thousands of entries, far more than the number of active editors.
 
-**Google Docs / Google Wave, server-mediated OT.** The classic Jupiter model. A central server linearizes operations into a total order. Clients hold a pending tail and transform incoming operations against it, so only TP1 is needed. This is the standard example of OT in production.
+<details><summary>Cause and fix</summary><p>Each tab, session, or reinstall created a new replica id, and section 12 explains why those entries never leave the vector. Persist one replica id per device and reuse it, and pair that with the expiry rule above.</p></details>
 
-**Etherpad, changesets, server-authoritative.** A changeset model (a close cousin of OT) reconciled through an authoritative server. The shape is the same: a central authority, and clients sending compact diffs.
+### Two words typed at the same spot came out mixed together
 
-**Figma, central server, LWW per property + fractional indexing (not classic OT/CRDT).** Figma's engineering blog is explicit. Each object is a map of properties. On conflict, the server applies **last-write-wins per property**. Object ordering uses **fractional indexing**, a position string between neighbors, which is the same dense-order idea as sequence CRDTs. Figma deliberately chose not to implement a full CRDT or OT, because with an always-online server it was more machinery than the problem needed. It is a clear example of the pragmatic non-CRDT.
+Signal: users report letters from two people's words interleaved, and every copy shows the same mixed text.
 
-**Yjs, op/delta-based CRDT (YATA), peer-to-peer capable.** The most widely deployed open-source CRDT for collaborative editing. It powers many editors, including ProseMirror and TipTap integrations and code editors. Much of the engineering effort goes into compact encoding and fast integration. It supports multiple network providers (WebRTC, WebSocket, p2p).
+<details><summary>Cause and fix</summary><p>The interleaving anomaly from section 11. The sequence CRDT assigns positions independently in a shared gap. Switch to a design that keeps runs together (RGA-family, YATA, or Fugue for both typing directions). Existing documents keep the mixed text, because it converged.</p></details>
 
-**Automerge, state/op JSON CRDT, local-first.** A JSON-shaped document CRDT with RGA-flavored text. It uses columnar binary encoding to contain the metadata growth that early versions had. It is a leading project of the local-first movement.
+### A deleted item came back on one replica
 
-**Riak, state-based CRDTs (Riak DT) for a distributed KV store.** Production counters, sets, maps, and registers built on Shapiro et al.'s CvRDTs, with dotted version vectors to control sibling explosion. The canonical "CRDTs in a database" case.
+Signal: one replica shows an element that every other replica has deleted, and the difference never resolves.
 
-**Redis Enterprise Active-Active (CRDB), state-based CRDTs for geo-replication.** Multi-master across regions with conflict-free types (counters, sets, and so on), so each region writes locally and converges. This is where F6 (replication) and F14 meet.
+<details><summary>Cause and fix</summary><p>An operation-based CRDT received the delete before the insert it referred to, as section 9 describes. Buffer operations until their version vector is satisfied and deduplicate by operation id, or move to a delta-state design whose merge tolerates reordering.</p></details>
 
-**Cosmos DB / DynamoDB global tables / Cassandra, LWW registers.** Multi-master KV with last-write-wins by timestamp, which is an LWW-Register CRDT, the simplest one. It converges, but the losing concurrent write is silently dropped. That is acceptable for many KV workloads and not acceptable for a text document.
+### A list item appears twice after two people dragged it
 
----
+Signal: duplicates appear only after concurrent reordering, never after plain inserts.
 
-## 16. Production failure modes
+<details><summary>Cause and fix</summary><p>Move is implemented as delete plus insert, and section 13 shows why two concurrent moves produce two inserts. Model move as an LWW register holding the item's position.</p></details>
 
-- **Tombstone / metadata bloat.** State grows without bound as users edit and delete. In the example above, a 5 KB document sits on 5 MB of CRDT state. Symptom: sync payloads and load times rise over a document's lifetime. Fix: columnar encoding, causal-stability-driven compaction, and bounded document lifetime.
-- **Replica/actor-id explosion.** A fresh replica id per tab, session, or reinstall permanently inflates every version vector. Symptom: per-document overhead grows with *historical* user count, not active users. Fix: stable, reused, evictable replica ids.
-- **Compaction blocked by a replica that stops syncing.** One replica that synced once and then went offline holds the causal-stability watermark in place, so nothing can be garbage-collected. Fix: replica expiry or eviction, with a policy for what happens if the replica ever returns.
-- **Interleaving anomaly.** Concurrent inserts at the same position interleave the characters of two words into nonsense. SEC holds, but the result is nonsense. Fix: an interleaving-resistant sequence CRDT (RGA-family, YATA, Fugue), not Logoot/LSEQ for prose.
-- **Convergent-but-wrong / lost intention.** LWW silently drops a concurrent edit. A "move" implemented as delete+insert duplicates or loses an item. A format range drifts onto the wrong text. Every replica agrees, but on the wrong result. Fix: multi-value registers where dropping is unacceptable, first-class move and format-anchor operations, and treating intention as a test target.
-- **Causal-delivery violation (op-based).** The delivery layer reorders or drops an op-based message. A delete arrives before its add and is lost, or a duplicate is applied twice. Fix: buffer until causally ready, dedupe by op id, or use a state-based or delta merge that tolerates the network.
-- **Clock-driven mis-resolution (LWW).** Skewed wall clocks let a stale write win an LWW conflict. Fix: logical clocks (Lamport/HLC) with a replica-id tie-break, never raw wall-clock time for ordering, as covered in F7.
-- **Initial-sync cost.** A new peer must download the full history and state of a long-lived document. Symptom: slow first open. Fix: snapshots plus incremental delta sync, with server-side compacted baselines.
+### Peers diverged after adding a peer-to-peer mode to an OT editor
 
----
+Signal: with three or more peers and no server, copies end with different text, and the difference never resolves.
 
-## 17. Interview framing
+<details><summary>Cause and fix</summary><p>The transform satisfies TP1 and fails TP2, as section 4 shows. Route edits through one ordering server, or replace OT with a CRDT for the peer-to-peer mode.</p></details>
 
-When a problem falls in this space, open with the framing below, then narrow it:
+## 16. What this does not solve
 
-> *Collaboration means letting every replica write locally and immediately, then converging without a coordinator and without asking the user to resolve a conflict. The two tools are OT, which transforms operations to fit the changed state (easy with a server, TP2-hard without), and CRDTs, which design the data so that concurrent operations commute (native to offline and P2P, at the cost of metadata and garbage collection). Convergence is the easy half. Preserving the user's intended meaning is the half that produces bugs.*
+**Meaning.** Both techniques merge characters. If Alice rewrites a sentence to say "ship Friday" while Bob rewrites the same sentence to say "ship Monday", both edits survive and the merged sentence may contain both, or neither reading. Nothing in the merge knows what the sentence says.
 
-**"Design Google Docs / a collaborative text editor."** Always-online and centralized points to **server-mediated OT (Jupiter model)** as the classic answer. Clients edit optimistically, hold a pending tail, the server linearizes, and clients transform incoming operations against the tail (TP1 only). State a CRDT alternative (Yjs over WebSocket), and say why you might *not* need its P2P and offline capabilities if you have a server. Mention cursors and presence as a separate, ephemeral, last-write-wins channel. Do not run them through the document CRDT.
+**Invariants.** A CRDT can't enforce "balance never below zero" or "usernames are unique", because two copies can each make a valid change that is invalid together, and neither copy waits for the other. Those rules need coordination, which is the subject of [Consensus, Leases, and Fencing](../06-consistency/05-consensus-leases-and-fencing.md).
 
-**"Design a collaborative whiteboard / Figma clone."** Objects with properties point to **a central server with LWW per property and fractional indexing for z-order and lists**, which is Figma's model. It is cheaper than a full CRDT, and two people dragging the same shape resolving to one position is acceptable product behavior. Call out that fractional indexing is the same dense-order idea as a sequence CRDT, minus the tombstones.
+**Trust.** A peer-to-peer CRDT accepts operations from any replica. Permissions, validation, and protection against a malicious peer need a server that checks operations, or signed operations checked by every peer.
 
-**"Offline-first mobile notes / local-first app."** Offline divergence for hours is the requirement, which points to a **CRDT (Automerge/Yjs-style)**. Budget explicitly for metadata, columnar encoding, tombstone GC, and stable replica ids. This is the case where the CRDT metadata cost is justified.
+**Cost.** CRDTs exchange the merge-conflict dialog for metadata that grows with history. The growth is bounded only by the encoding and garbage collection from section 12.
 
-**"Multi-master geo-replicated key-value store."** Per-key conflict-free types point to **state-based CRDTs** (Riak DT, Redis Active-Active), or to **LWW registers** (Cosmos, Cassandra) if silently dropping a concurrent write is acceptable for the data. Tie it to F6 (replication) and F7 (consistency). This is "AP with automatic, deterministic conflict resolution."
+## 17. Interview Use
 
-**"Why not just use a transaction or a lock?"** A lock serializes writers and needs a round trip. That makes local edits slow and rules out offline editing. Locking is F16's world (serialize, one writer). F14's world is "everyone writes, converge after." These are different invariants.
+| Question | A good answer | What a staff answer adds |
+|---|---|---|
+| Why not lock the document while someone types? | A lock costs a round trip per keystroke and fails offline. | Collaboration lets every copy write at once and merges later; locking serializes writers, which is a different guarantee. |
+| What is the difference between OT and CRDTs? | OT shifts an edit's index when it arrives; a CRDT gives characters ids that never move. | OT needs a server to avoid TP2; a CRDT needs no server and pays in metadata and garbage collection. |
+| Why does Google Docs use OT? | A central server orders edits, so clients need only TP1. | Every client is online with a server, so a CRDT's peer-to-peer ability would go unused. |
+| How does a CRDT text editor place two inserts at the same spot? | Each character's id includes a site id, and ties sort by site. | The order is fixed at creation time; RGA reads siblings newest first, and the result differs between algorithms while each is deterministic. |
+| Why does my CRDT document keep growing? | Deleted characters stay as tombstones. | A tombstone can go once the delete is causally stable, checked with the minimum of all version vectors; a silent replica blocks it, so you need expiry. |
+| Design a whiteboard like Figma. | Central server, last-writer-wins per property. | Fractional indexing orders layers; a full CRDT adds metadata for offline and peer-to-peer support the product doesn't need. |
+| Design an offline-first notes app. | Use a CRDT such as Automerge or Yjs. | Budget for run-length encoding, stable replica ids, and replica expiry from the start. |
+| Two users typed at the same spot and got garbage. | The interleaving anomaly. | Copies converged, so convergence alone doesn't guarantee a readable result; choose a sequence CRDT that keeps runs together. |
 
-**"How does it garbage-collect / why does my CRDT doc keep growing?"** Tombstones and per-element metadata accumulate. You can reclaim them only once an operation is **causally stable** (seen by all replicas, via version vectors and a minimum watermark). A replica that stops syncing blocks GC. The production fix is columnar encoding, replica eviction, and compacted snapshots.
+## 18. Quick Reference
 
-**"Two users edited the same word at the same spot and got garbage."** The interleaving anomaly. Your sequence CRDT (likely Logoot/LSEQ) interleaves characters from the two words. Switch to an RGA-family, YATA, or Fugue design. This is "convergent but wrong": SEC does not imply intention preservation.
+```text
+Goals         convergence: same edits → same text everywhere
+              intention:   each edit does what its author meant (harder)
+1  index      an index is valid only in the version it was read from
+2  OT         T(mine, theirs): edit to my left shifts me (+1 insert, -1 delete);
+              to my right, nothing; same index: inserts tie-break by site,
+              second delete becomes a no-op
+3  TP1        apply(a, T(b,a)) == apply(b, T(a,b)); test by brute force
+4  TP2        same result for any fold order with 3+ peers; published
+              transforms fail it → avoid peer-to-peer OT
+5  Jupiter    server orders edits; client transforms incoming edit against
+              its pending list; only TP1 needed; needs the server
+6  CRDT       (id, char) pairs, read = sort by id; tie-break fixed at creation
+7  laws       commutative (reorder), associative (regroup), idempotent (repeat)
+              → strong eventual consistency
+8  types      G-Counter: slot per replica, max per slot; PN = two G-Counters
+              LWW register drops a concurrent write; MV register keeps both
+              add-wins set: tag per add, remove only the tags you have seen
+9  shipping   state-based: any network; op-based: exactly-once + causal
+              delivery; delta-state: small messages, state-style merge
+10 text ids   variable-length position lists (Logoot) or inserted-after links
+              (RGA: siblings newest first)
+11 interleave position numbers mix concurrent words; chains keep them whole
+12 deletes    tombstone keeps the id; remove once causally stable
+              (min of version vectors); a silent replica blocks cleanup
+13 rich data  formatting anchored to ids; move = LWW position; presence apart
+14 choose     always-online server → OT or per-field LWW;
+              merge without a server → CRDT
+```
 
----
+## 19. Related Notes
 
-## Staff signals (S1–S5)
+- [Multi-Leader Replication](../05-scaling-data/04-multi-leader-replication.md): causal delivery (section 4) and version vectors (section 5), which sections 9 and 12 use.
+- [Leaderless Replication](../05-scaling-data/05-leaderless-replication.md): siblings, which the MV register in section 8 models.
+- [Consensus, Leases, and Fencing](../06-consistency/05-consensus-leases-and-fencing.md): the coordination a CRDT avoids, and the invariants that still need it.
+- [Messaging and Streams](../08-async/01-messaging-and-streams.md): delivery guarantees for operation-based CRDTs.
+- [WebSockets and SSE](../01-request-path/03-websockets-and-sse.md): the connections that carry edits and presence.
+- [Collaborative Editing](../10-problems/09-collaborative-editing.md): the full system design built on this note.
 
-From `rubric.md`. These are the signals an interviewer looks for on this topic:
+### Papers and posts
 
-- **S1: Vocabulary.** Strong eventual consistency; convergence vs. intention preservation; join-semilattice (commutative, associative, idempotent merge); CvRDT vs. CmRDT; TP1/TP2; Jupiter model; tombstone; dense position identifier / fractional indexing; version vector / dotted version vector; causal stability; interleaving anomaly. Mixing up "converges" with "preserves intent," or claiming peer-to-peer OT is easy, is a warning sign.
-- **S2: The OT↔CRDT duality, stated cleanly.** OT transforms the operation to fit a changed state (easy with a server, TP2-hard without). CRDTs make operations commute so order never mattered (native P2P and offline, with a metadata cost). Candidates who think CRDTs are simply "newer and better" miss why Google Docs and Figma deliberately did not use them.
-- **S3: Failure mode named first.** Lead with the cost: "to support offline editing we accept a CRDT, which means budgeting for tombstone bloat and causal-stability-based GC." Naming tombstone bloat, replica-id explosion, and the interleaving anomaly unprompted distinguishes a staff-level answer from a senior one.
-- **S4: Production calibration.** Cite what real systems do, accurately: Google Docs uses server-mediated OT; Figma uses a central LWW-per-property design with fractional indexing, *not* a classic CRDT; Yjs (YATA) and Automerge serve local-first use; Riak DT and Redis Active-Active use state-based KV CRDTs; Cassandra and Cosmos use LWW registers. Getting Figma's decision not to use a full CRDT right is a strong signal.
-- **S5: Where it breaks at scale.** Metadata growth over a document's lifetime, GC blocked by a replica that stops syncing, initial-sync cost for long-lived docs, interleaving and convergent-but-wrong results, and the cost of causal broadcast for op-based types. The signal is operating experience: a sync engine you have run in production, beyond reading the Shapiro paper.
-
----
-
-## Summary
-
-**OT fixes the operation to fit a state that changed; CRDTs make the state stable so the operation always fits.** Both give you "everyone writes, then converges with no coordinator." OT depends on a central server and on a correct transform function. CRDTs depend on metadata and garbage collection. In both cases, convergence does not guarantee that the user's intention survives.
-
----
-
-## Further reading
-
-- Ellis & Gibbs, *Concurrency Control in Groupware Systems* (1989): dOPT, the origin of OT, and the algorithm later shown to have a TP2 counterexample.
-- Nichols, Curtis, Dixon, Lamping, *High-Latency, Low-Bandwidth Windowing in the Jupiter Collaboration System* (1995): the central-server model that made OT shippable.
-- Sun & Ellis, *Operational Transformation in Real-Time Group Editors* (CSCW 1998): the TP1/TP2 framing.
-- Imine, Rusinowitch, Oster, Molli, *Proving correctness of transformation functions in real-time groupware* (2003): automated proof that published OT transforms violate TP2.
-- Shapiro, Preguiça, Baquero, Zawirski, *A Comprehensive Study of Convergent and Commutative Replicated Data Types* (INRIA RR-7506, 2011) and *Conflict-free Replicated Data Types* (SSS 2011): the foundational CRDT papers covering CvRDT/CmRDT, SEC, and the semilattice.
-- Almeida, Shoker, Baquero, *Delta State Replicated Data Types* (2018): the production-grade middle ground.
-- The sequence-CRDT lineage: WOOT (Oster et al. 2006), Treedoc (Préguiça et al. 2009), Logoot (Weiss et al. 2009), RGA (Roh et al. 2011), LSEQ (Nédelec et al. 2013), YATA (Nicolaescu et al. 2016, used by Yjs), Fugue (Weidner et al. 2022).
-- Kleppmann, Gomes, Mulligan, Beresford, *Interleaving anomalies in collaborative text editors* (PaPoC 2019): the interleaving bug, formalized.
-- Kleppmann et al., *Local-first software: you own your data, in spite of the cloud* (Onward! 2019): the manifesto for the CRDT and offline-first camp.
-- Kleppmann, *Moving elements in list CRDTs* (PaPoC 2020): the correct "move" operation.
-- Litt, Lim, Kleppmann, van Hardenberg, *Peritext: A CRDT for Rich-Text Collaboration* (2022): formatting anchored to character identity.
-- Figma Engineering, *How Figma's multiplayer technology works* (Wallace, 2019): the central-server, LWW-per-property, fractional-indexing design.
-- The Yjs and Automerge documentation and source: the two CRDT codebases worth reading to see the metadata and encoding engineering up close.
+- Ellis and Gibbs, *Concurrency Control in Groupware Systems* (1989): dOPT, the first OT algorithm.
+- Nichols, Curtis, Dixon, and Lamping, *High-Latency, Low-Bandwidth Windowing in the Jupiter Collaboration System* (1995): the central-server model.
+- Imine, Rusinowitch, Oster, and Molli, *Proving Correctness of Transformation Functions in Real-Time Groupware* (2003): machine-checked TP2 violations in published transforms.
+- Shapiro, Preguiça, Baquero, and Zawirski, *Conflict-free Replicated Data Types* (2011): state-based and operation-based CRDTs, and strong eventual consistency.
+- Roh, Jeon, Kim, and Lee, *Replicated Abstract Data Types* (2011): RGA.
+- Almeida, Shoker, and Baquero, *Delta State Replicated Data Types* (2018).
+- Kleppmann, Gomes, Mulligan, and Beresford, *Interleaving Anomalies in Collaborative Text Editors* (2019).
+- Kleppmann, *Moving Elements in List CRDTs* (2020).
+- Litt, Lim, Kleppmann, and van Hardenberg, *Peritext: A CRDT for Collaborative Rich Text Editing* (2022).
+- Weidner and Kleppmann, *The Art of the Fugue: Minimizing Interleaving in Collaborative Text Editing* (2023).
+- Kleppmann et al., *Local-First Software* (2019): the case for CRDT-based apps.
+- Evan Wallace, [How Figma's multiplayer technology works](https://www.figma.com/blog/how-figmas-multiplayer-technology-works/) (2019).
+- Joseph Gentle, [5000x faster CRDTs: An Adventure in Optimization](https://josephg.com/blog/crdts-go-brrr/) (2021).

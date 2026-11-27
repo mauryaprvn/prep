@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 400" width="1200" height="400" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1c1c1c; white-space: pre; }
+  .t { font-size: 20px; font-weight: 600; }
+  .l { font-size: 16px; }
+  .lm { font-size: 15px; fill: #7d7a74; }
+  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; }
+  .mi { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; fill: #7d7a74; }
+  .c { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 26px; font-weight: 500; }
+  .big { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 40px; font-weight: 600; }
+</style>
+<defs><marker id="a1c1c1c" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9" fill="none" stroke="#1c1c1c" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="a7d7a74" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9" fill="none" stroke="#7d7a74" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="a5b5bd6" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9" fill="none" stroke="#5b5bd6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="ae0533d" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9" fill="none" stroke="#e0533d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="a119c7d" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9" fill="none" stroke="#119c7d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+<rect width="1200" height="400" fill="#ffffff"/>
+<text class="t" x="40" y="46" text-anchor="start">Inserting one key with k = 7 into a 20-bit array, h1 = 3 and h2 = 10</text>
+<text class="m" x="40" y="108" text-anchor="start" style="fill:#e0533d">h1 + i·h2</text>
+<rect x="239" y="86" width="40" height="50" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.5"/>
+<text class="c" x="259.0" y="120.0" text-anchor="middle" style="fill:#1c1c1c">0</text>
+<rect x="285" y="86" width="40" height="50" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.5"/>
+<text class="c" x="305.0" y="120.0" text-anchor="middle" style="fill:#1c1c1c">0</text>
+<rect x="331" y="86" width="40" height="50" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.5"/>
+<text class="c" x="351.0" y="120.0" text-anchor="middle" style="fill:#1c1c1c">0</text>
+<rect x="377" y="86" width="40" height="50" rx="7" fill="#fce8e3" stroke="none" stroke-width="1.5"/>
+<text class="c" x="397.0" y="120.0" text-anchor="middle" style="fill:#e0533d">1</text>
+<rect x="423" y="86" width="40" height="50" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.5"/>
+<text class="c" x="443.0" y="120.0" text-anchor="middle" style="fill:#1c1c1c">0</text>
+<rect x="469" y="86" width="40" height="50" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.5"/>
+<text class="c" x="489.0" y="120.0" text-anchor="middle" style="fill:#1c1c1c">0</text>
+<rect x="515" y="86" width="40" height="50" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.5"/>
+<text class="c" x="535.0" y="120.0" text-anchor="middle" style="fill:#1c1c1c">0</text>
+<rect x="561" y="86" width="40" height="50" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.5"/>
+<text class="c" x="581.0" y="120.0" text-anchor="middle" style="fill:#1c1c1c">0</text>
+<rect x="607" y="86" width="40" height="50" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.5"/>
+<text class="c" x="627.0" y="120.0" text-anchor="middle" style="fill:#1c1c1c">0</text>
+<rect x="653" y="86" width="40" height="50" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.5"/>
+<text class="c" x="673.0" y="120.0" text-anchor="middle" style="fill:#1c1c1c">0</text>
+<rect x="699" y="86" width="40" height="50" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.5"/>
+<text class="c" x="719.0" y="120.0" text-anchor="middle" style="fill:#1c1c1c">0</text>
+<rect x="745" y="86" width="40" height="50" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.5"/>
+<text class="c" x="765.0" y="120.0" text-anchor="middle" style="fill:#1c1c1c">0</text>
+<rect x="791" y="86" width="40" height="50" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.5"/>
+<text class="c" x="811.0" y="120.0" text-anchor="middle" style="fill:#1c1c1c">0</text>
+<rect x="837" y="86" width="40" height="50" rx="7" fill="#fce8e3" stroke="none" stroke-width="1.5"/>
+<text class="c" x="857.0" y="120.0" text-anchor="middle" style="fill:#e0533d">1</text>
+<rect x="883" y="86" width="40" height="50" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.5"/>
+<text class="c" x="903.0" y="120.0" text-anchor="middle" style="fill:#1c1c1c">0</text>
+<rect x="929" y="86" width="40" height="50" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.5"/>
+<text class="c" x="949.0" y="120.0" text-anchor="middle" style="fill:#1c1c1c">0</text>
+<rect x="975" y="86" width="40" height="50" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.5"/>
+<text class="c" x="995.0" y="120.0" text-anchor="middle" style="fill:#1c1c1c">0</text>
+<rect x="1021" y="86" width="40" height="50" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.5"/>
+<text class="c" x="1041.0" y="120.0" text-anchor="middle" style="fill:#1c1c1c">0</text>
+<rect x="1067" y="86" width="40" height="50" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.5"/>
+<text class="c" x="1087.0" y="120.0" text-anchor="middle" style="fill:#1c1c1c">0</text>
+<rect x="1113" y="86" width="40" height="50" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.5"/>
+<text class="c" x="1133.0" y="120.0" text-anchor="middle" style="fill:#1c1c1c">0</text>
+<text class="l" x="236" y="166" text-anchor="start" style="fill:#e0533d">positions 3, 13, 3, 13, 3, 13, 3: two bits</text>
+<text class="m" x="40" y="238" text-anchor="start" style="fill:#119c7d">h1 + i·h2 + i²</text>
+<rect x="239" y="216" width="40" height="50" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.5"/>
+<text class="c" x="259.0" y="250.0" text-anchor="middle" style="fill:#1c1c1c">0</text>
+<text class="mi" x="259.0" y="288" text-anchor="middle">0</text>
+<rect x="285" y="216" width="40" height="50" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.5"/>
+<text class="c" x="305.0" y="250.0" text-anchor="middle" style="fill:#1c1c1c">0</text>
+<text class="mi" x="305.0" y="288" text-anchor="middle">1</text>
+<rect x="331" y="216" width="40" height="50" rx="7" fill="#e0f4ee" stroke="none" stroke-width="1.5"/>
+<text class="c" x="351.0" y="250.0" text-anchor="middle" style="fill:#119c7d">1</text>
+<text class="mi" x="351.0" y="288" text-anchor="middle">2</text>
+<rect x="377" y="216" width="40" height="50" rx="7" fill="#e0f4ee" stroke="none" stroke-width="1.5"/>
+<text class="c" x="397.0" y="250.0" text-anchor="middle" style="fill:#119c7d">1</text>
+<text class="mi" x="397.0" y="288" text-anchor="middle">3</text>
+<rect x="423" y="216" width="40" height="50" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.5"/>
+<text class="c" x="443.0" y="250.0" text-anchor="middle" style="fill:#1c1c1c">0</text>
+<text class="mi" x="443.0" y="288" text-anchor="middle">4</text>
+<rect x="469" y="216" width="40" height="50" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.5"/>
+<text class="c" x="489.0" y="250.0" text-anchor="middle" style="fill:#1c1c1c">0</text>
+<text class="mi" x="489.0" y="288" text-anchor="middle">5</text>
+<rect x="515" y="216" width="40" height="50" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.5"/>
+<text class="c" x="535.0" y="250.0" text-anchor="middle" style="fill:#1c1c1c">0</text>
+<text class="mi" x="535.0" y="288" text-anchor="middle">6</text>
+<rect x="561" y="216" width="40" height="50" rx="7" fill="#e0f4ee" stroke="none" stroke-width="1.5"/>
+<text class="c" x="581.0" y="250.0" text-anchor="middle" style="fill:#119c7d">1</text>
+<text class="mi" x="581.0" y="288" text-anchor="middle">7</text>
+<rect x="607" y="216" width="40" height="50" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.5"/>
+<text class="c" x="627.0" y="250.0" text-anchor="middle" style="fill:#1c1c1c">0</text>
+<text class="mi" x="627.0" y="288" text-anchor="middle">8</text>
+<rect x="653" y="216" width="40" height="50" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.5"/>
+<text class="c" x="673.0" y="250.0" text-anchor="middle" style="fill:#1c1c1c">0</text>
+<text class="mi" x="673.0" y="288" text-anchor="middle">9</text>
+<rect x="699" y="216" width="40" height="50" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.5"/>
+<text class="c" x="719.0" y="250.0" text-anchor="middle" style="fill:#1c1c1c">0</text>
+<text class="mi" x="719.0" y="288" text-anchor="middle">10</text>
+<rect x="745" y="216" width="40" height="50" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.5"/>
+<text class="c" x="765.0" y="250.0" text-anchor="middle" style="fill:#1c1c1c">0</text>
+<text class="mi" x="765.0" y="288" text-anchor="middle">11</text>
+<rect x="791" y="216" width="40" height="50" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.5"/>
+<text class="c" x="811.0" y="250.0" text-anchor="middle" style="fill:#1c1c1c">0</text>
+<text class="mi" x="811.0" y="288" text-anchor="middle">12</text>
+<rect x="837" y="216" width="40" height="50" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.5"/>
+<text class="c" x="857.0" y="250.0" text-anchor="middle" style="fill:#1c1c1c">0</text>
+<text class="mi" x="857.0" y="288" text-anchor="middle">13</text>
+<rect x="883" y="216" width="40" height="50" rx="7" fill="#e0f4ee" stroke="none" stroke-width="1.5"/>
+<text class="c" x="903.0" y="250.0" text-anchor="middle" style="fill:#119c7d">1</text>
+<text class="mi" x="903.0" y="288" text-anchor="middle">14</text>
+<rect x="929" y="216" width="40" height="50" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.5"/>
+<text class="c" x="949.0" y="250.0" text-anchor="middle" style="fill:#1c1c1c">0</text>
+<text class="mi" x="949.0" y="288" text-anchor="middle">15</text>
+<rect x="975" y="216" width="40" height="50" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.5"/>
+<text class="c" x="995.0" y="250.0" text-anchor="middle" style="fill:#1c1c1c">0</text>
+<text class="mi" x="995.0" y="288" text-anchor="middle">16</text>
+<rect x="1021" y="216" width="40" height="50" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.5"/>
+<text class="c" x="1041.0" y="250.0" text-anchor="middle" style="fill:#1c1c1c">0</text>
+<text class="mi" x="1041.0" y="288" text-anchor="middle">17</text>
+<rect x="1067" y="216" width="40" height="50" rx="7" fill="#e0f4ee" stroke="none" stroke-width="1.5"/>
+<text class="c" x="1087.0" y="250.0" text-anchor="middle" style="fill:#119c7d">1</text>
+<text class="mi" x="1087.0" y="288" text-anchor="middle">18</text>
+<rect x="1113" y="216" width="40" height="50" rx="7" fill="#e0f4ee" stroke="none" stroke-width="1.5"/>
+<text class="c" x="1133.0" y="250.0" text-anchor="middle" style="fill:#119c7d">1</text>
+<text class="mi" x="1133.0" y="288" text-anchor="middle">19</text>
+<text class="l" x="236" y="320" text-anchor="start" style="fill:#119c7d">positions 3, 14, 7, 2, 19, 18, 19: six bits</text>
+<text class="lm" x="40" y="370" text-anchor="start">h2 = 10 shares a factor with m = 20, so the plain stride repeats every two probes.</text>
+</svg>
