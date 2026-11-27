@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="390" viewBox="0 0 900 390" role="img" aria-labelledby="title description">
+<title id="title">Time-series samples in memory and on disk</title>
+<desc id="description">A query for one host from 11:35 to 12:35 reads the end of a persisted block and the more recent samples in the head. An older block is outside the query.</desc>
+<style>
+text { fill: #172334; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.heading { font-size: 22px; font-weight: 700; }
+.label { font-size: 18px; font-weight: 650; }
+.body { font-size: 17px; }
+.note { font-size: 16px; fill: #455468; }
+.key { font-size: 16px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+</style>
+<defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#536e91"/></marker></defs>
+<rect width="900" height="390" rx="16" fill="#f3f6fa"/>
+<text x="26" y="38" class="heading" text-anchor="start">A one-hour query crosses the head and a disk block</text>
+<text x="26" y="65" class="key" text-anchor="start">Series filter · cpu_usage{host="web-7"}</text>
+<rect x="20" y="89" width="860" height="247" rx="10" fill="#fff" stroke="#cbd5e1"/>
+<text x="45" y="122" class="label" text-anchor="start">Older data</text>
+<text x="856" y="122" class="label" text-anchor="end">More recent</text>
+<rect x="45" y="144" width="210" height="71" rx="10" fill="#eef2f7" stroke="#66778d"/>
+<text x="61" y="171" class="body" text-anchor="start">08:00–10:00</text><text x="61" y="193" class="body" text-anchor="start">Block on disk</text>
+<rect x="268" y="144" width="310" height="71" rx="10" fill="#eef2f7" stroke="#66778d"/>
+<rect x="493" y="146" width="83" height="67" rx="6" fill="#dbeafe" stroke="#2563eb"/>
+<text x="284" y="171" class="body" text-anchor="start">10:00–12:00</text><text x="284" y="193" class="body" text-anchor="start">Block on disk</text>
+<rect x="590" y="144" width="265" height="71" rx="10" fill="#dbeafe" stroke="#2563eb"/>
+<text x="606" y="171" class="body" text-anchor="start">12:00–12:35</text><text x="606" y="193" class="body" text-anchor="start">Head backed by WAL</text>
+<path d="M493 234V254H855V234" fill="none" stroke="#536e91" stroke-width="2"/>
+<text x="674" y="279" class="label" text-anchor="middle">Query window · 11:35–12:35</text>
+<text x="45" y="309" class="note" text-anchor="start">The filter selects this host's samples from those intervals.</text>
+<rect x="29" y="358" width="19" height="15" rx="3" fill="#dbeafe" stroke="#2563eb"/><text x="56" y="371" class="note" text-anchor="start">Query time window</text>
+<rect x="252" y="358" width="19" height="15" rx="3" fill="#eef2f7" stroke="#66778d"/><text x="279" y="371" class="note" text-anchor="start">Older data outside the query</text>
+<text x="856" y="371" class="note" text-anchor="end">Intervals shown schematically</text>
+</svg>

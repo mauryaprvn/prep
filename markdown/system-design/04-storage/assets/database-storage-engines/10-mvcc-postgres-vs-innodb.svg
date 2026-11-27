@@ -22,27 +22,27 @@
 <text class="k" x="632" y="116" text-anchor="start">INNODB: NEWEST VERSION IN PLACE, OLDER ONES IN UNDO</text>
 <line x1="600" y1="104" x2="600" y2="500" stroke="#8c959f" stroke-width="1"/>
 <rect x="32" y="130" width="260" height="36" rx="5" fill="#f6f8fa" stroke="#8c959f" stroke-width="1.4"/>
-<text class="ml" x="46" y="153" text-anchor="start">index: id=42 → (12, 1)</text>
+<text class="ml" x="46" y="153" text-anchor="start">index: id=42 → (1842, 1)</text>
 <line x1="162" y1="166" x2="162" y2="196" stroke="#1f2328" stroke-width="1.5" marker-end="url(#ai)"/>
-<text class="lb" x="32" y="214" text-anchor="start">heap page 12</text>
+<text class="lb" x="32" y="214" text-anchor="start">heap page 1842</text>
 <rect x="32" y="226" width="340" height="58" rx="5" fill="#f6f8fa" stroke="#8c959f" stroke-width="1.4"/>
 <text class="ml" x="46" y="250" text-anchor="start">slot 1  xmin 100  xmax 120</text>
 <text class="ml" x="46" y="272" text-anchor="start">email a@x</text>
-<text class="lb" x="384" y="260" text-anchor="start" style="fill:#8c959f">dead: no snapshot needs it</text>
+<text class="lb" x="384" y="260" text-anchor="start" style="fill:#8c959f">too old for R</text>
 <path d="M60,284 L60,302" fill="none" stroke="#1f2328" stroke-width="1.4" marker-end="url(#ai)"/>
 <text class="m" x="70" y="298" text-anchor="start">t_ctid</text>
 <rect x="32" y="302" width="340" height="58" rx="5" fill="#dafbe1" stroke="#1a7f37" stroke-width="2.2"/>
-<text class="ml" x="46" y="326" text-anchor="start">slot 2  xmin 120  xmax 150</text>
+<text class="ml" x="46" y="326" text-anchor="start">slot 4  xmin 120  xmax 150</text>
 <text class="ml" x="46" y="348" text-anchor="start">email b@x</text>
 <text class="lb" x="384" y="336" text-anchor="start" style="fill:#1a7f37">R sees this one</text>
 <path d="M60,360 L60,378" fill="none" stroke="#1f2328" stroke-width="1.4" marker-end="url(#ai)"/>
 <text class="m" x="70" y="374" text-anchor="start">t_ctid</text>
 <rect x="32" y="378" width="340" height="58" rx="5" fill="#ddf4ff" stroke="#0a58b8" stroke-width="1.4"/>
-<text class="ml" x="46" y="402" text-anchor="start">slot 3  xmin 150  xmax 0</text>
+<text class="ml" x="46" y="402" text-anchor="start">slot 5  xmin 150  xmax 0</text>
 <text class="ml" x="46" y="424" text-anchor="start">email c@x</text>
 <text class="lb" x="384" y="412" text-anchor="start" style="fill:#0a58b8">newest</text>
 <text class="l" x="32" y="470" text-anchor="start">Same page and no indexed column changed: a HOT chain,</text>
-<text class="l" x="32" y="492" text-anchor="start">so the index keeps one entry. VACUUM removes dead slots.</text>
+<text class="l" x="32" y="492" text-anchor="start">so the index keeps pointing at slot 1.</text>
 <text class="lb" x="632" y="154" text-anchor="start">clustered index leaf (primary key)</text>
 <rect x="632" y="166" width="500" height="58" rx="5" fill="#ddf4ff" stroke="#0a58b8" stroke-width="1.4"/>
 <text class="ml" x="646" y="190" text-anchor="start">id=42  email c@x</text>

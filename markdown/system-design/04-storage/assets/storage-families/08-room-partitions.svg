@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="426" viewBox="0 0 900 426" role="img" aria-labelledby="title description">
+  <title id="title">Time buckets and write shards for room 42</title>
+  <desc id="description">With just time buckets, all 2,000 messages per second reach the current bucket. Adding eight shards inside the same time window spreads the writes to eight logical partitions, averaging 250 per second and 112.5 megabytes per shard under an even split.</desc>
+  <style>
+    text { fill: #172334; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    .heading { font-size: 21px; font-weight: 700; }
+    .label { font-size: 17px; font-weight: 650; }
+    .note { font-size: 16px; fill: #455468; }
+    .key { font-size: 16px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .line { fill: none; stroke: #315a92; stroke-width: 2; }
+  </style>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0 0L8 4L0 8Z" fill="#315a92"/>
+    </marker>
+  </defs>
+  <rect width="900" height="426" rx="16" fill="#f3f6fa"/>
+  <text class="heading" x="450" y="36" text-anchor="middle">Room 42 receives 2,000 messages/s</text>
+  <text class="note" x="450" y="63" text-anchor="middle">Current bucket 12:00–12:15 · 500 stored bytes per message</text>
+  <g transform="translate(20 85)">
+    <rect width="420" height="321" rx="12" fill="#fff" stroke="#cbd5e1"/>
+    <text class="heading" x="22" y="36">Time bucket only</text>
+    <text class="key" x="22" y="66">(room_id, bucket_start)</text>
+    <text class="note" x="210" y="110" text-anchor="middle">Send all current writes to one partition</text>
+    <path class="line" d="M210 120V147" marker-end="url(#arrow)"/>
+    <rect x="104" y="153" width="212" height="84" rx="7" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+    <text class="key" x="210" y="181" text-anchor="middle">(42, 12:00)</text>
+    <text class="label" x="210" y="212" text-anchor="middle">2,000 writes/s · 900 MB</text>
+    <rect x="104" y="263" width="212" height="36" rx="6" fill="#eef2f7" stroke="#d6dde7"/>
+    <text class="note" x="210" y="287" text-anchor="middle">Earlier bucket · 11:45</text>
+  </g>
+  <g transform="translate(460 85)">
+    <rect width="420" height="321" rx="12" fill="#fff" stroke="#cbd5e1"/>
+    <text class="heading" x="22" y="36">Time bucket with eight write shards</text>
+    <text class="key" x="22" y="66">(room_id, bucket_start, shard)</text>
+    <text class="note" x="210" y="110" text-anchor="middle">Derive the shard from the message ID</text>
+    <path class="line" d="M210 120V147" marker-end="url(#arrow)"/>
+    <rect x="22" y="153" width="376" height="105" rx="7" fill="#eff6ff" stroke="#87a9d5"/>
+    <text class="key" x="210" y="180" text-anchor="middle">(42, 12:00, shard)</text>
+    <g fill="#dbeafe" stroke="#2563eb" stroke-width="1.5">
+      <rect x="38" y="195" width="36" height="40" rx="5"/><rect x="82" y="195" width="36" height="40" rx="5"/>
+      <rect x="126" y="195" width="36" height="40" rx="5"/><rect x="170" y="195" width="36" height="40" rx="5"/>
+      <rect x="214" y="195" width="36" height="40" rx="5"/><rect x="258" y="195" width="36" height="40" rx="5"/>
+      <rect x="302" y="195" width="36" height="40" rx="5"/><rect x="346" y="195" width="36" height="40" rx="5"/>
+    </g>
+    <g class="key" text-anchor="middle">
+      <text x="56" y="221">0</text><text x="100" y="221">1</text><text x="144" y="221">2</text><text x="188" y="221">3</text>
+      <text x="232" y="221">4</text><text x="276" y="221">5</text><text x="320" y="221">6</text><text x="364" y="221">7</text>
+    </g>
+    <text class="label" x="210" y="282" text-anchor="middle">250 writes/s · 112.5 MB per shard</text>
+    <text class="note" x="210" y="304" text-anchor="middle">Average if writes are evenly split</text>
+  </g>
+</svg>

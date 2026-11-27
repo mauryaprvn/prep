@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 341" width="900" height="307" role="img" aria-labelledby="title description" xml:space="preserve">
+  <title id="title">What reaches storage when PostgreSQL commits the email update</title>
+  <desc id="description">Transaction 150 previously changed heap page 1842 and appended a heap update record. At COMMIT it appends a commit record and flushes WAL through that record. PostgreSQL acknowledges COMMIT. Heap file 16407 can still contain the old page at that point.</desc>
+  <style>
+    text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; white-space: pre; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  </style>
+  <defs>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#bd6b21"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="1000" height="341" rx="0" fill="#fff" stroke="none" stroke-width="1.25"/>
+  <rect x="18" y="15" width="424" height="258" rx="10" fill="#f4f6fa" stroke="#d5dbe6" stroke-width="1.25"/>
+  <rect x="558" y="15" width="424" height="258" rx="10" fill="#f5f6f0" stroke="#d9dccf" stroke-width="1.25"/>
+  <text x="38" y="47" font-size="19" fill="#1f2933" font-weight="650" text-anchor="start">PostgreSQL RAM</text>
+  <text x="579" y="47" font-size="19" fill="#1f2933" font-weight="650" text-anchor="start">Storage at acknowledgment</text>
+  <text x="38" y="77" font-size="15" fill="#536071" font-weight="550" text-anchor="start">Page buffers · dirty heap page 1842</text>
+  <text x="579" y="77" font-size="15" fill="#536071" font-weight="550" text-anchor="start">Heap file 16407 · old copy of page 1842</text>
+  <rect x="38" y="88" width="384" height="40" rx="8" fill="#eaf1ff" stroke="#3b6fd8" stroke-width="1.25"/>
+  <rect x="579" y="88" width="383" height="40" rx="8" fill="#fff" stroke="#c9ced6" stroke-width="1.25"/>
+  <text x="53" y="114" font-size="16" fill="#204e9d" font-weight="600" text-anchor="start" class="mono">Slot 1: &#x27;a@x&#x27;   Slot 4: &#x27;b@x&#x27;</text>
+  <text x="594" y="114" font-size="16" fill="#1f2933" font-weight="600" text-anchor="start" class="mono">Slot 1: &#x27;a@x&#x27;</text>
+  <text x="38" y="162" font-size="15" fill="#536071" font-weight="550" text-anchor="start">WAL buffers · transaction 150</text>
+  <text x="579" y="162" font-size="15" fill="#536071" font-weight="550" text-anchor="start">pg_wal files · durable</text>
+  <rect x="38" y="173" width="384" height="66" rx="8" fill="#fff0df" stroke="#bd6b21" stroke-width="1.25"/>
+  <rect x="579" y="173" width="383" height="66" rx="8" fill="#e4f4e8" stroke="#2f8a4a" stroke-width="1.25"/>
+  <text x="53" y="198" font-size="16" fill="#85430e" font-weight="550" text-anchor="start">Heap update record</text>
+  <text x="53" y="221" font-size="16" fill="#85430e" font-weight="700" text-anchor="start">Commit record</text>
+  <text x="594" y="198" font-size="16" fill="#22653a" font-weight="550" text-anchor="start">Heap update record</text>
+  <text x="594" y="221" font-size="16" fill="#22653a" font-weight="700" text-anchor="start">Commit record</text>
+  <line x1="424" y1="211" x2="574" y2="211" stroke="#bd6b21" stroke-width="1.8" marker-end="url(#arrow-amber)"/>
+  <text x="499" y="196" font-size="16" fill="#85430e" font-weight="650" text-anchor="middle">Flush WAL</text>
+  <text x="38" y="261" font-size="15" fill="#536071" font-weight="550" text-anchor="start">COMMIT appends the second record.</text>
+  <text x="20" y="302" font-size="17" fill="#22653a" font-weight="650" text-anchor="start">With synchronous commit, PostgreSQL returns success after the WAL flush.</text>
+  <text x="20" y="326" font-size="16" fill="#536071" font-weight="400" text-anchor="start">Recovery can use those records even if the changed heap page was still in RAM.</text>
+</svg>

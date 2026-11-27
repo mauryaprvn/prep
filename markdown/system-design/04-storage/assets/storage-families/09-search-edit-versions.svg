@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="418" viewBox="0 0 900 418" role="img" aria-labelledby="title description">
+  <title id="title">Indexing and retrying edits to message m17</title>
+  <desc id="description">The message store commits version 7 while the index still stores 6. The index request for 7 times out, leaving its result unknown. Version 8 later reaches the index. When a delayed retry of 7 arrives, a version check rejects it and leaves version 8 in place.</desc>
+  <style>
+    text { fill: #172334; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    .heading { font-size: 21px; font-weight: 700; }
+    .label { font-size: 17px; font-weight: 650; }
+    .note { font-size: 16px; fill: #455468; }
+    .key { font-size: 17px; font-weight: 700; }
+  </style>
+  <rect width="900" height="418" rx="16" fill="#f3f6fa"/>
+  <rect x="20" y="20" width="860" height="378" rx="12" fill="#fff" stroke="#cbd5e1"/>
+  <text class="heading" x="42" y="55">Indexing edits to message m17</text>
+  <text class="note" x="42" y="83">Time flows down. Index storage and visibility in search results are separate.</text>
+  <path d="M59 156V361" fill="none" stroke="#b5c2d3" stroke-width="2"/>
+  <g class="label">
+    <text x="94" y="126">Event</text><text x="598" y="126">Source version</text><text x="742" y="126">Indexed version</text>
+  </g>
+  <g stroke="#d6dde7" stroke-width="1">
+    <path d="M83 140H858"/><path d="M83 200H858"/><path d="M83 260H858"/><path d="M83 320H858"/>
+  </g>
+  <g fill="#dbeafe" stroke="#2563eb" stroke-width="2">
+    <circle cx="59" cy="170" r="8"/><circle cx="59" cy="230" r="8"/><circle cx="59" cy="290" r="8"/><circle cx="59" cy="350" r="8"/>
+  </g>
+  <g class="label">
+    <text x="94" y="176">Source commits a new edit</text>
+    <text x="94" y="236">Index request for version 7 times out</text>
+    <text x="94" y="296">Source commits version 8 and indexing succeeds</text>
+    <text x="94" y="356">Delayed retry of version 7 is rejected</text>
+  </g>
+  <rect x="730" y="212" width="125" height="36" rx="6" fill="#fef3c7" stroke="#d8ad46"/>
+  <rect x="730" y="332" width="125" height="36" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+  <g class="key" text-anchor="middle">
+    <text x="651" y="176">7</text><text x="793" y="176">6</text>
+    <text x="651" y="236">7</text><text x="793" y="236">6 or 7</text>
+    <text x="651" y="296">8</text><text x="793" y="296">8</text>
+    <text x="651" y="356">8</text><text x="793" y="356">8 kept</text>
+  </g>
+</svg>
