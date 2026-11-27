@@ -43,7 +43,7 @@ When the user asks a preparation question, asks for study material, or asks to e
 
 - Markdown files should be written so they render cleanly in Typora.
 - Use standard Markdown, fenced code blocks with language tags, tables, and relative image links.
-- Mermaid diagrams are acceptable when useful. Do not leave Mermaid blocks as raw code in generated previews or PDFs; render Mermaid fences to SVG with `mmdc` and embed the generated SVGs in the HTML preview.
+- Do not add Mermaid diagrams to notes. Draw every diagram as a hand-authored SVG (see Diagrams And SVGs). About 30 older notes still contain Mermaid blocks; when you edit a section that holds one, replace the block with an SVG. Until then, the preview script renders those blocks to SVG with `mmdc`, so no preview or PDF shows raw Mermaid code.
 - If asked to open a note, open the Markdown file in Typora.
 - For polished visual notes, create a sibling HTML preview beside the Markdown source:
   - Source: `markdown/<topic>/<name>.md`
@@ -53,15 +53,15 @@ When the user asks a preparation question, asks for study material, or asks to e
 - The maintained rich-PDF path is:
   - Markdown source
   - generated or maintained HTML preview
-  - Mermaid rendered to SVG via `mmdc`
+  - hand-authored SVG figures, plus `mmdc` renders of any Mermaid blocks left in older notes
   - Chrome/Chromium headless print-to-PDF
   - mirrored PDF output under `pdf/`
 - `scripts/build-pdfs.sh` should first run `scripts/generate-html-previews.py`, then render `*-preview.html` files to mirrored PDFs with headless Chrome/Chromium using print CSS.
-- `scripts/generate-html-previews.py` should scan Markdown notes, generate sibling previews, extract Mermaid blocks into note-scoped `assets/<note>/mermaid/` folders, render them with `mmdc`, and embed the generated SVGs.
+- `scripts/generate-html-previews.py` should scan Markdown notes, generate sibling previews, extract any Mermaid blocks left in older notes into note-scoped `assets/<note>/mermaid/` folders, render them with `mmdc`, and embed the generated SVGs.
 - Prefer SVG for diagrams in PDFs because it keeps text sharp, scales cleanly, and avoids blurry screenshots.
 - Use note-scoped asset folders:
   - `markdown/<topic>/assets/<note-name>/`
-  - `markdown/<topic>/assets/<note-name>/mermaid/`
+  - `markdown/<topic>/assets/<note-name>/mermaid/` (generated, older notes only)
 - Generated Mermaid artifacts should use deterministic names such as `mermaid-01.mmd` and `mermaid-01.svg`.
 - Code fences in generated study PDFs should use a light theme for readability on paper and tablets.
 - Mark generated previews with a clear comment, for example `<!-- generated-by: scripts/generate-html-previews.py -->`.
@@ -77,7 +77,7 @@ When the user asks a preparation question, asks for study material, or asks to e
 
 ## Diagrams And SVGs
 
-- Use a hand-authored SVG or a small generated helper when it makes the mechanism clearer.
+- Draw diagrams as SVG, written by hand or produced by a small Python helper under `scripts/` (for example `scripts/feed-figures.py`). Do not use Mermaid. Add a figure when it makes the mechanism clearer.
 - Keep the figure and its prose in sync. Place the figure directly above the prose that uses it, and refer only to elements visible in the figure.
 - Use portable system font stacks: `ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif` for labels and `ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace` for values and code. Do not depend on web fonts.
 - Choose dimensions, layout, and colour roles that suit the diagram; 1200px is a useful default for a landscape teaching figure, not a fixed requirement.

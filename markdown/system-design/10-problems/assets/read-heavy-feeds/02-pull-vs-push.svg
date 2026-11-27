@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 520" width="1200" height="520" role="img" aria-label="Fanout on read does one append per post and 300 log reads per page; fanout on write does 400 inserts per post and one range read per page" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2933; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #5b6573; }
+  .okt { fill: #2f8a4a; }
+  .hlt { fill: #c8741f; }
+  .newt { fill: #3b6fd8; }
+  .band { font-size: 13px; font-weight: 600; letter-spacing: 1px; fill: #5b6573; }
+  .panel { fill: #f4f6fa; stroke: #d5dbe6; }
+  .box { fill: #ffffff; stroke: #c9ced6; stroke-width: 1.5; }
+  .box-ink { fill: #ffffff; stroke: #1f2933; stroke-width: 1.5; }
+  .box-new { fill: #ffffff; stroke: #3b6fd8; stroke-width: 2.5; }
+  .box-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
+  .box-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 2; }
+  .cell { fill: #eef0f3; stroke: #c9ced6; }
+  .cell-new { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .cell-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 1.5; }
+  .cell-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 1.5; }
+  .bar { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .bar-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
+  .ln { stroke: #1f2933; stroke-width: 2; fill: none; }
+  .ln-grey { stroke: #5b6573; stroke-width: 2; fill: none; }
+  .ln-hl { stroke: #c8741f; stroke-width: 2.5; fill: none; }
+  .ln-new { stroke: #3b6fd8; stroke-width: 2; fill: none; }
+  .ln-ok { stroke: #2f8a4a; stroke-width: 2; fill: none; }
+  .ln-dash { stroke: #5b6573; stroke-width: 1.5; fill: none; stroke-dasharray: 6 5; }
+  .axis { stroke: #c9ced6; stroke-width: 1.5; fill: none; }
+  .head { fill: #1f2933; }
+  .head-mute { fill: #5b6573; }
+  .head-hl { fill: #c8741f; }
+  .head-new { fill: #3b6fd8; }
+  .head-ok { fill: #2f8a4a; }
+  .dot { fill: #1f2933; }
+  .dot-t { fill: #ffffff; font-size: 13px; font-weight: 700; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-mute" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-hl" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-new" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-ok" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+<rect width="1200" height="520" fill="#ffffff"/>
+<rect class="panel" x="20" y="20" width="570" height="480" rx="12"/>
+<rect class="panel" x="610" y="20" width="570" height="480" rx="12"/>
+<text class="band" font-size="15" x="40" y="52">FANOUT ON READ (PULL)</text>
+<text class="band" font-size="15" x="630" y="52">FANOUT ON WRITE (PUSH)</text>
+<text class="muted" font-size="13" x="40" y="92">when ben posts</text>
+<rect class="box" x="40" y="104" width="160" height="56" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="120.0" y="137.0">ben posts p912</text>
+<path class="ln-grey" d="M202,132 H262" marker-end="url(#hm)"/>
+<rect class="box" x="266" y="104" width="180" height="56" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="356.0" y="127.0">ben's posts</text>
+<text class="muted" font-size="13" text-anchor="middle" x="356.0" y="147.0">append p912</text>
+<text class="muted" font-size="13" x="40" y="214">when Maya opens the app</text>
+<rect class="box" x="40" y="226" width="140" height="56" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="110.0" y="249.0">Maya</text>
+<text class="muted" font-size="13" text-anchor="middle" x="110.0" y="269.0">GET /home</text>
+<path class="ln-grey" d="M182,254 H222" marker-end="url(#hm)"/>
+<rect class="box-new" x="226" y="226" width="140" height="56" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="296.0" y="259.0">feed service</text>
+<rect class="cell" x="420" y="196" width="150" height="40" rx="5"/>
+<text font-size="14" text-anchor="middle" x="495" y="221">ben's posts</text>
+<path class="ln-grey" d="M368,254 C394,254 394,216 418,216" marker-end="url(#hm)"/>
+<rect class="cell" x="420" y="254" width="150" height="40" rx="5"/>
+<text font-size="14" text-anchor="middle" x="495" y="279">priya's posts</text>
+<path class="ln-grey" d="M368,254 C394,254 394,274 418,274" marker-end="url(#hm)"/>
+<rect class="cell-hl" x="420" y="312" width="150" height="40" rx="5"/>
+<text font-size="14" text-anchor="middle" x="495" y="337">298 more</text>
+<path class="ln-grey" d="M368,254 C394,254 394,332 418,332" marker-end="url(#hm)"/>
+<text class="hlt" font-size="14" font-weight="600" text-anchor="middle" x="296" y="380">300 reads, then a merge, on every page load</text>
+<path class="axis" d="M40,416 H570"/>
+<text class="muted" font-size="14" x="40" y="446">write cost</text>
+<text class="okt" font-size="15" font-weight="600" x="170" y="446">1 append</text>
+<text class="muted" font-size="14" x="40" y="474">read cost</text>
+<text class="hlt" font-size="15" font-weight="600" x="170" y="474">300 log reads + merge, each page</text>
+<text class="muted" font-size="13" x="630" y="92">when ben posts</text>
+<rect class="box" x="630" y="104" width="150" height="56" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="705.0" y="137.0">ben posts p912</text>
+<path class="ln-grey" d="M782,132 H818" marker-end="url(#hm)"/>
+<rect class="box-new" x="822" y="104" width="140" height="56" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="892.0" y="137.0">fanout worker</text>
+<rect class="cell" x="1004" y="82" width="160" height="36" rx="5"/>
+<text class="mono" font-size="13" text-anchor="middle" x="1084" y="105">timeline:maya</text>
+<path class="ln-grey" d="M964,132 C984,132 984,100 1002,100" marker-end="url(#hm)"/>
+<rect class="cell" x="1004" y="128" width="160" height="36" rx="5"/>
+<text class="mono" font-size="13" text-anchor="middle" x="1084" y="151">timeline:ana</text>
+<path class="ln-grey" d="M964,132 C984,132 984,146 1002,146" marker-end="url(#hm)"/>
+<rect class="cell-hl" x="1004" y="174" width="160" height="36" rx="5"/>
+<text class="mono" font-size="13" text-anchor="middle" x="1084" y="197">398 more</text>
+<path class="ln-grey" d="M964,132 C984,132 984,192 1002,192" marker-end="url(#hm)"/>
+<text class="hlt" font-size="14" font-weight="600" text-anchor="middle" x="1084" y="236">400 inserts</text>
+<text class="muted" font-size="13" x="630" y="274">when Maya opens the app</text>
+<rect class="box" x="630" y="286" width="120" height="56" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="690.0" y="309.0">Maya</text>
+<text class="muted" font-size="13" text-anchor="middle" x="690.0" y="329.0">GET /home</text>
+<path class="ln-grey" d="M752,314 H788" marker-end="url(#hm)"/>
+<rect class="box" x="792" y="286" width="140" height="56" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="862.0" y="319.0">feed service</text>
+<path class="ln-ok" d="M934,314 H1000" marker-end="url(#hg)"/>
+<rect class="cell-ok" x="1004" y="296" width="160" height="36" rx="5"/>
+<text class="mono" font-size="13" text-anchor="middle" x="1084" y="319">timeline:maya</text>
+<text class="okt" font-size="14" font-weight="600" text-anchor="middle" x="967" y="380">1 range read</text>
+<path class="axis" d="M630,416 H1160"/>
+<text class="muted" font-size="14" x="630" y="446">write cost</text>
+<text class="hlt" font-size="15" font-weight="600" x="760" y="446">400 inserts, one per follower</text>
+<text class="muted" font-size="14" x="630" y="474">read cost</text>
+<text class="okt" font-size="15" font-weight="600" x="760" y="474">1 range read, each page</text>
+</svg>
