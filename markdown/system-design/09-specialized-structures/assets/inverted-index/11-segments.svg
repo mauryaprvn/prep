@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 410" width="1200" height="410" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; fill: #22262e; white-space: pre; }
+  .t { font-size: 21px; font-weight: 650; }
+  .h { font-size: 16px; font-weight: 650; }
+  .l { font-size: 15px; fill: #6b7280; }
+  .li { font-size: 15px; }
+  .k { font-size: 14px; font-weight: 650; fill: #6b7280; letter-spacing: 0.8px; }
+  .c { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; }
+  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; fill: #6b7280; }
+  .mb { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; font-weight: 650; }
+</style>
+<defs><marker id="mi" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1.2,1.2 L8.8,5 L1.2,8.8" fill="none" stroke="#22262e" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="mm" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1.2,1.2 L8.8,5 L1.2,8.8" fill="none" stroke="#6b7280" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="mf" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1.2,1.2 L8.8,5 L1.2,8.8" fill="none" stroke="#a3a9b3" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="mt" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1.2,1.2 L8.8,5 L1.2,8.8" fill="none" stroke="#c98a0b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="md" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1.2,1.2 L8.8,5 L1.2,8.8" fill="none" stroke="#3a6ea5" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+<rect width="1200" height="410" fill="#ffffff"/>
+<text class="t" x="40.0" y="48.0" text-anchor="start">Writes become small immutable segments; a merge folds them into one</text>
+<rect x="40.0" y="150.0" width="150.0" height="120.0" rx="10" fill="#ffffff" stroke="#a3a9b3" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text class="h" x="115.0" y="136.0" text-anchor="middle">memory buffer</text>
+<rect x="62.0" y="172.0" width="46.0" height="34.0" rx="5" fill="#e1ecf8" stroke="none"/>
+<rect x="118.0" y="172.0" width="46.0" height="34.0" rx="5" fill="#e1ecf8" stroke="none"/>
+<rect x="62.0" y="218.0" width="46.0" height="34.0" rx="5" fill="#e1ecf8" stroke="none"/>
+<rect x="118.0" y="218.0" width="46.0" height="34.0" rx="5" fill="#e1ecf8" stroke="none"/>
+<path d="M 200 210 L 258 210" fill="none" stroke="#22262e" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mi)"/>
+<text class="l" x="229.0" y="196.0" text-anchor="middle">refresh</text>
+<rect x="276.0" y="120.0" width="84.0" height="138.0" rx="10" fill="#f3f4f6" stroke="none"/>
+<text class="h" x="318.0" y="108.0" text-anchor="middle">seg A</text>
+<rect x="290.0" y="136.0" width="56.0" height="16.0" rx="4" fill="#e1ecf8" stroke="none"/>
+<rect x="290.0" y="158.0" width="56.0" height="16.0" rx="4" fill="#e1ecf8" stroke="none"/>
+<rect x="290.0" y="180.0" width="56.0" height="16.0" rx="4" fill="#e1ecf8" stroke="none"/>
+<rect x="290.0" y="202.0" width="56.0" height="16.0" rx="4" fill="#e1ecf8" stroke="none"/>
+<rect x="376.0" y="120.0" width="84.0" height="116.0" rx="10" fill="#f3f4f6" stroke="none"/>
+<text class="h" x="418.0" y="108.0" text-anchor="middle">seg B</text>
+<rect x="390.0" y="136.0" width="56.0" height="16.0" rx="4" fill="#e1ecf8" stroke="none"/>
+<rect x="390.0" y="158.0" width="56.0" height="16.0" rx="4" fill="#ffffff" stroke="#a3a9b3" stroke-width="1.2" stroke-dasharray="3 3"/>
+<line x1="406.0" y1="160.0" x2="430.0" y2="172.0" stroke="#a3a9b3" stroke-width="1.4" stroke-linecap="round"/>
+<line x1="430.0" y1="160.0" x2="406.0" y2="172.0" stroke="#a3a9b3" stroke-width="1.4" stroke-linecap="round"/>
+<rect x="390.0" y="180.0" width="56.0" height="16.0" rx="4" fill="#e1ecf8" stroke="none"/>
+<rect x="476.0" y="120.0" width="84.0" height="138.0" rx="10" fill="#f3f4f6" stroke="none"/>
+<text class="h" x="518.0" y="108.0" text-anchor="middle">seg C</text>
+<rect x="490.0" y="136.0" width="56.0" height="16.0" rx="4" fill="#e1ecf8" stroke="none"/>
+<rect x="490.0" y="158.0" width="56.0" height="16.0" rx="4" fill="#e1ecf8" stroke="none"/>
+<rect x="490.0" y="180.0" width="56.0" height="16.0" rx="4" fill="#ffffff" stroke="#a3a9b3" stroke-width="1.2" stroke-dasharray="3 3"/>
+<line x1="506.0" y1="182.0" x2="530.0" y2="194.0" stroke="#a3a9b3" stroke-width="1.4" stroke-linecap="round"/>
+<line x1="530.0" y1="182.0" x2="506.0" y2="194.0" stroke="#a3a9b3" stroke-width="1.4" stroke-linecap="round"/>
+<rect x="490.0" y="202.0" width="56.0" height="16.0" rx="4" fill="#e1ecf8" stroke="none"/>
+<rect x="576.0" y="120.0" width="84.0" height="94.0" rx="10" fill="#f3f4f6" stroke="none"/>
+<text class="h" x="618.0" y="108.0" text-anchor="middle">seg D</text>
+<rect x="590.0" y="136.0" width="56.0" height="16.0" rx="4" fill="#e1ecf8" stroke="none"/>
+<rect x="590.0" y="158.0" width="56.0" height="16.0" rx="4" fill="#e1ecf8" stroke="none"/>
+<path d="M 680 210 L 760 210" fill="none" stroke="#22262e" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mi)"/>
+<text class="l" x="720.0" y="196.0" text-anchor="middle">merge</text>
+<rect x="780.0" y="120.0" width="160.0" height="182.0" rx="10" fill="#f3f4f6" stroke="none"/>
+<text class="h" x="860.0" y="108.0" text-anchor="middle">seg ABCD</text>
+<rect x="796.0" y="136.0" width="56.0" height="16.0" rx="4" fill="#e1ecf8" stroke="none"/>
+<rect x="796.0" y="158.0" width="56.0" height="16.0" rx="4" fill="#e1ecf8" stroke="none"/>
+<rect x="796.0" y="180.0" width="56.0" height="16.0" rx="4" fill="#e1ecf8" stroke="none"/>
+<rect x="796.0" y="202.0" width="56.0" height="16.0" rx="4" fill="#e1ecf8" stroke="none"/>
+<rect x="796.0" y="224.0" width="56.0" height="16.0" rx="4" fill="#e1ecf8" stroke="none"/>
+<rect x="796.0" y="246.0" width="56.0" height="16.0" rx="4" fill="#e1ecf8" stroke="none"/>
+<rect x="862.0" y="136.0" width="56.0" height="16.0" rx="4" fill="#e1ecf8" stroke="none"/>
+<rect x="862.0" y="158.0" width="56.0" height="16.0" rx="4" fill="#e1ecf8" stroke="none"/>
+<rect x="862.0" y="180.0" width="56.0" height="16.0" rx="4" fill="#e1ecf8" stroke="none"/>
+<rect x="862.0" y="202.0" width="56.0" height="16.0" rx="4" fill="#e1ecf8" stroke="none"/>
+<rect x="862.0" y="224.0" width="56.0" height="16.0" rx="4" fill="#e1ecf8" stroke="none"/>
+<text class="li" x="960.0" y="160.0" text-anchor="start">13 docs in, 11 out:</text>
+<text class="l" x="960.0" y="184.0" text-anchor="start">the merge drops the</text>
+<text class="l" x="960.0" y="206.0" text-anchor="start">two crossed-out ones</text>
+<text class="li" x="276.0" y="330.0" text-anchor="start">Once written, a segment is never edited.</text>
+<text class="l" x="276.0" y="356.0" text-anchor="start">A delete flips the document's bit in the segment's live-docs bitmap; the bytes stay until a merge.</text>
+<text class="l" x="276.0" y="382.0" text-anchor="start">Every query searches every segment, so many small segments make every query slower.</text>
+</svg>

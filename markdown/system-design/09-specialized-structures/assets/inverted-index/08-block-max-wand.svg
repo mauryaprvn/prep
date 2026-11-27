@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 520" width="1200" height="520" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; fill: #22262e; white-space: pre; }
+  .t { font-size: 21px; font-weight: 650; }
+  .h { font-size: 16px; font-weight: 650; }
+  .l { font-size: 15px; fill: #6b7280; }
+  .li { font-size: 15px; }
+  .k { font-size: 14px; font-weight: 650; fill: #6b7280; letter-spacing: 0.8px; }
+  .c { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; }
+  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; fill: #6b7280; }
+  .mb { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; font-weight: 650; }
+</style>
+<defs><marker id="mi" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1.2,1.2 L8.8,5 L1.2,8.8" fill="none" stroke="#22262e" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="mm" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1.2,1.2 L8.8,5 L1.2,8.8" fill="none" stroke="#6b7280" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="mf" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1.2,1.2 L8.8,5 L1.2,8.8" fill="none" stroke="#a3a9b3" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="mt" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1.2,1.2 L8.8,5 L1.2,8.8" fill="none" stroke="#c98a0b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="md" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1.2,1.2 L8.8,5 L1.2,8.8" fill="none" stroke="#3a6ea5" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+<rect width="1200" height="520" fill="#ffffff"/>
+<text class="t" x="40.0" y="48.0" text-anchor="start">Block-Max WAND: a block that cannot beat θ is never opened</text>
+<rect x="170.0" y="331.8" width="90.0" height="68.2" rx="0" fill="#ffffff" stroke="#a3a9b3" stroke-width="1.4" stroke-dasharray="4 4"/>
+<text class="m" x="215.0" y="321.8" text-anchor="middle">1.1</text>
+<text class="l" x="215.0" y="426.0" text-anchor="middle" style="fill:#a3a9b3">skip</text>
+<rect x="288.0" y="344.2" width="90.0" height="55.8" rx="0" fill="#fdf0cf" stroke="none"/>
+<rect x="288.0" y="164.4" width="90.0" height="179.8" rx="0" fill="#c98a0b" stroke="none"/>
+<text class="mb" x="333.0" y="154.4" text-anchor="middle">3.8</text>
+<text class="h" x="333.0" y="426.0" text-anchor="middle" style="fill:#1d4a7a">score</text>
+<rect x="406.0" y="288.4" width="90.0" height="111.6" rx="0" fill="#ffffff" stroke="#a3a9b3" stroke-width="1.4" stroke-dasharray="4 4"/>
+<text class="m" x="451.0" y="278.4" text-anchor="middle">1.8</text>
+<text class="l" x="451.0" y="426.0" text-anchor="middle" style="fill:#a3a9b3">skip</text>
+<rect x="524.0" y="338.0" width="90.0" height="62.0" rx="0" fill="#fdf0cf" stroke="none"/>
+<rect x="524.0" y="145.8" width="90.0" height="192.2" rx="0" fill="#c98a0b" stroke="none"/>
+<text class="mb" x="569.0" y="135.8" text-anchor="middle">4.1</text>
+<text class="h" x="569.0" y="426.0" text-anchor="middle" style="fill:#1d4a7a">score</text>
+<rect x="642.0" y="350.4" width="90.0" height="49.6" rx="0" fill="#ffffff" stroke="#a3a9b3" stroke-width="1.4" stroke-dasharray="4 4"/>
+<text class="m" x="687.0" y="340.4" text-anchor="middle">0.8</text>
+<text class="l" x="687.0" y="426.0" text-anchor="middle" style="fill:#a3a9b3">skip</text>
+<rect x="760.0" y="325.6" width="90.0" height="74.4" rx="0" fill="#ffffff" stroke="#a3a9b3" stroke-width="1.4" stroke-dasharray="4 4"/>
+<text class="m" x="805.0" y="315.6" text-anchor="middle">1.2</text>
+<text class="l" x="805.0" y="426.0" text-anchor="middle" style="fill:#a3a9b3">skip</text>
+<rect x="878.0" y="350.4" width="90.0" height="49.6" rx="0" fill="#fdf0cf" stroke="none"/>
+<rect x="878.0" y="189.2" width="90.0" height="161.2" rx="0" fill="#c98a0b" stroke="none"/>
+<text class="mb" x="923.0" y="179.2" text-anchor="middle">3.4</text>
+<text class="h" x="923.0" y="426.0" text-anchor="middle" style="fill:#1d4a7a">score</text>
+<rect x="996.0" y="338.0" width="90.0" height="62.0" rx="0" fill="#ffffff" stroke="#a3a9b3" stroke-width="1.4" stroke-dasharray="4 4"/>
+<text class="m" x="1041.0" y="328.0" text-anchor="middle">1.0</text>
+<text class="l" x="1041.0" y="426.0" text-anchor="middle" style="fill:#a3a9b3">skip</text>
+<line x1="150.0" y1="400.0" x2="1114.0" y2="400.0" stroke="#22262e" stroke-width="1.4" stroke-linecap="round"/>
+<line x1="150.0" y1="214.0" x2="1114.0" y2="214.0" stroke="#22262e" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="7 5"/>
+<text class="mb" x="140.0" y="219.0" text-anchor="end">θ = 3.0</text>
+<text class="l" x="140.0" y="241.0" text-anchor="end">k-th best</text>
+<text class="l" x="140.0" y="260.0" text-anchor="end">so far</text>
+<text class="l" x="628.0" y="454.0" text-anchor="middle">one column = one block of 128 doc IDs, left to right</text>
+<rect x="40.0" y="466.0" width="26.0" height="20.0" rx="6" fill="#fdf0cf" stroke="none"/>
+<text class="l" x="76.0" y="481.0" text-anchor="start">block max for redis</text>
+<rect x="260.0" y="466.0" width="26.0" height="20.0" rx="6" fill="#c98a0b" stroke="none"/>
+<text class="l" x="296.0" y="481.0" text-anchor="start">block max for failover</text>
+<rect x="500.0" y="466.0" width="26.0" height="20.0" rx="6" fill="#ffffff" stroke="#a3a9b3" stroke-width="1.4" stroke-dasharray="4 4"/>
+<text class="l" x="536.0" y="481.0" text-anchor="start">best possible total is below θ, so the block is never decoded</text>
+</svg>

@@ -10,7 +10,7 @@ A staff-level answer threads three claims through the whole hour:
 > 2. **Autocomplete is not "just a trie."** A raw trie gives prefix matching and nothing else. Ranking, typo tolerance, personalization, freshness/trending, abuse filtering, and language segmentation are all *added* on top (F12, Beat 16).
 > 3. **Build offline, serve read-only, swap atomically.** The suggestion index is a periodically rebuilt, immutable artifact compiled from query logs; serving nodes mmap it and answer reads. The "real-time" parts (trending, personalization) are *overlays* on that static core, not rebuilds of it.
 
-This note is bucket **B5** ([prompt index](../12-curriculum/03-prompt-index.md)); it depends on F2 key/index design, F8 caching, and **F12 inverted index & trie**. The engine internals (trie, FST, precomputed top-K, "what a trie doesn't solve") live in [inverted-index-staff-interview-prep](../09-specialized-structures/03-inverted-index.md) (Beat 16) and the [DSA trie note](../../dsa/trie-staff-interview-prep-go.md). This note builds the *system* around them.
+This note is bucket **B5** ([prompt index](../12-curriculum/03-prompt-index.md)); it depends on F2 key/index design, F8 caching, and **F12 inverted index & trie**. The engine internals (trie, FST, precomputed top-K, "what a trie doesn't solve") live in [Inverted Index](../09-specialized-structures/03-inverted-index.md) (section 5) and the [DSA trie note](../../dsa/trie-staff-interview-prep-go.md). This note builds the *system* around them.
 
 ---
 
@@ -700,7 +700,7 @@ All are the same bucket. The differences are knobs: **payload** (query strings v
 
 ## 20. References And Further Reading
 
-- **F12 in this repo, the engine**: [Inverted Index & Trie](../09-specialized-structures/03-inverted-index.md), Beat 16 (trie/FST, precomputed top-K, ranking by behavior, "what a trie doesn't solve") and the [DSA trie note](../../dsa/trie-staff-interview-prep-go.md). This note is the *system* around them.
+- **F12 in this repo, the engine**: [Inverted Index](../09-specialized-structures/03-inverted-index.md), section 5 (trie/FST, precomputed top-K, ranking by behavior, "what a trie doesn't solve") and the [DSA trie note](../../dsa/trie-staff-interview-prep-go.md). This note is the *system* around them.
 - Finite State Transducers for autocomplete: Lucene's FST / the "Index 1,600,000,000 Keys with Automata and Rust" (BurntSushi) write-up.
 - SymSpell (Wolf Garbe): deletion-neighborhood spelling correction; and Levenshtein automata (Schulz & Mihov) for FST fuzzy matching.
 - Count-Min sketch (Cormode & Muthukrishnan): bounded-memory streaming frequency, for trending (F11).
