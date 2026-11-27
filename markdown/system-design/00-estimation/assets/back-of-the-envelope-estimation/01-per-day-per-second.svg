@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 430" width="1200" height="430" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; fill: #1f2328; white-space: pre; }
+  .t { font-size: 22px; font-weight: 650; }
+  .s { font-size: 15px; fill: #59636e; }
+  .h { font-size: 16px; font-weight: 650; }
+  .l { font-size: 15px; fill: #59636e; }
+  .li { font-size: 15px; }
+  .k { font-size: 14px; font-weight: 650; fill: #59636e; letter-spacing: 0.6px; }
+  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; fill: #59636e; }
+  .mb { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; font-weight: 650; }
+  .big { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 26px; font-weight: 700; }
+  .halo { paint-order: stroke; stroke: #ffffff; stroke-width: 5px; stroke-linejoin: round; }
+</style>
+<defs><marker id="ai" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1f2328"/></marker><marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#0a58b8"/></marker><marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#bc4c00"/></marker><marker id="af" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#8c959f"/></marker><marker id="ak" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1a7f37"/></marker></defs>
+<rect width="1200" height="430" fill="#ffffff"/>
+<text class="t" x="32.0" y="42.0" text-anchor="start">Events per day and events per second</text>
+<text class="s" x="32.0" y="68.0" text-anchor="start">Both rulers use the same log scale. Each lower value is the upper value divided by 10⁵, the seconds in a day rounded up.</text>
+<line x1="32.0" y1="86.0" x2="1168.0" y2="86.0" stroke="#d1d9e0" stroke-width="1"/>
+<text class="h" x="40.0" y="165.0" text-anchor="start">per day</text>
+<text class="h" x="40.0" y="295.0" text-anchor="start">per second</text>
+<line x1="130.0" y1="160.0" x2="1070.0" y2="160.0" stroke="#1f2328" stroke-width="1.5"/>
+<line x1="130.0" y1="290.0" x2="1070.0" y2="290.0" stroke="#1f2328" stroke-width="1.5"/>
+<line x1="150.0" y1="152.0" x2="150.0" y2="168.0" stroke="#1f2328" stroke-width="1.5"/>
+<line x1="150.0" y1="282.0" x2="150.0" y2="298.0" stroke="#1f2328" stroke-width="1.5"/>
+<line x1="150.0" y1="174.0" x2="150.0" y2="276.0" stroke="#d1d9e0" stroke-width="1" stroke-dasharray="4 4"/>
+<text class="mb" x="150.0" y="142.0" text-anchor="middle">100K</text>
+<text class="mb" x="150.0" y="322.0" text-anchor="middle">1</text>
+<line x1="300.0" y1="152.0" x2="300.0" y2="168.0" stroke="#1f2328" stroke-width="1.5"/>
+<line x1="300.0" y1="282.0" x2="300.0" y2="298.0" stroke="#1f2328" stroke-width="1.5"/>
+<line x1="300.0" y1="174.0" x2="300.0" y2="276.0" stroke="#d1d9e0" stroke-width="1" stroke-dasharray="4 4"/>
+<text class="mb" x="300.0" y="142.0" text-anchor="middle">1M</text>
+<text class="mb" x="300.0" y="322.0" text-anchor="middle">10</text>
+<line x1="450.0" y1="152.0" x2="450.0" y2="168.0" stroke="#1f2328" stroke-width="1.5"/>
+<line x1="450.0" y1="282.0" x2="450.0" y2="298.0" stroke="#1f2328" stroke-width="1.5"/>
+<line x1="450.0" y1="174.0" x2="450.0" y2="276.0" stroke="#d1d9e0" stroke-width="1" stroke-dasharray="4 4"/>
+<text class="mb" x="450.0" y="142.0" text-anchor="middle">10M</text>
+<text class="mb" x="450.0" y="322.0" text-anchor="middle">100</text>
+<line x1="600.0" y1="152.0" x2="600.0" y2="168.0" stroke="#1f2328" stroke-width="1.5"/>
+<line x1="600.0" y1="282.0" x2="600.0" y2="298.0" stroke="#1f2328" stroke-width="1.5"/>
+<line x1="600.0" y1="174.0" x2="600.0" y2="276.0" stroke="#d1d9e0" stroke-width="1" stroke-dasharray="4 4"/>
+<text class="mb" x="600.0" y="142.0" text-anchor="middle">100M</text>
+<text class="mb" x="600.0" y="322.0" text-anchor="middle">1K</text>
+<line x1="750.0" y1="152.0" x2="750.0" y2="168.0" stroke="#1f2328" stroke-width="1.5"/>
+<line x1="750.0" y1="282.0" x2="750.0" y2="298.0" stroke="#1f2328" stroke-width="1.5"/>
+<line x1="750.0" y1="174.0" x2="750.0" y2="276.0" stroke="#d1d9e0" stroke-width="1" stroke-dasharray="4 4"/>
+<text class="mb" x="750.0" y="142.0" text-anchor="middle">1B</text>
+<text class="mb" x="750.0" y="322.0" text-anchor="middle">10K</text>
+<line x1="900.0" y1="152.0" x2="900.0" y2="168.0" stroke="#1f2328" stroke-width="1.5"/>
+<line x1="900.0" y1="282.0" x2="900.0" y2="298.0" stroke="#1f2328" stroke-width="1.5"/>
+<line x1="900.0" y1="174.0" x2="900.0" y2="276.0" stroke="#d1d9e0" stroke-width="1" stroke-dasharray="4 4"/>
+<text class="mb" x="900.0" y="142.0" text-anchor="middle">10B</text>
+<text class="mb" x="900.0" y="322.0" text-anchor="middle">100K</text>
+<line x1="1050.0" y1="152.0" x2="1050.0" y2="168.0" stroke="#1f2328" stroke-width="1.5"/>
+<line x1="1050.0" y1="282.0" x2="1050.0" y2="298.0" stroke="#1f2328" stroke-width="1.5"/>
+<line x1="1050.0" y1="174.0" x2="1050.0" y2="276.0" stroke="#d1d9e0" stroke-width="1" stroke-dasharray="4 4"/>
+<text class="mb" x="1050.0" y="142.0" text-anchor="middle">100B</text>
+<text class="mb" x="1050.0" y="322.0" text-anchor="middle">1M</text>
+<text class="big" x="1100.0" y="230.0" text-anchor="start" style="fill:#0a58b8">÷ 10⁵</text>
+<circle cx="300.0" cy="160.0" r="7" fill="#0a58b8"/>
+<circle cx="300.0" cy="290.0" r="7" fill="#0a58b8"/>
+<line x1="300.0" y1="169.0" x2="300.0" y2="281.0" stroke="#0a58b8" stroke-width="2"/>
+<text class="li halo" x="310.0" y="230.0" text-anchor="start" style="fill:#0a58b8">1M a day ≈ 10 a second</text>
+<circle cx="750.0" cy="160.0" r="7" fill="#0a58b8"/>
+<circle cx="750.0" cy="290.0" r="7" fill="#0a58b8"/>
+<line x1="750.0" y1="169.0" x2="750.0" y2="281.0" stroke="#0a58b8" stroke-width="2"/>
+<text class="li halo" x="760.0" y="230.0" text-anchor="start" style="fill:#0a58b8">1B a day ≈ 10K a second</text>
+<text class="m" x="32.0" y="372.0" text-anchor="start">1 day = 86,400 s ≈ 10⁵ s        1 month ≈ 2.6 × 10⁶ s ≈ 3 × 10⁶ s        1 year ≈ 3.2 × 10⁷ s ≈ π × 10⁷ s</text>
+<text class="l" x="32.0" y="400.0" text-anchor="start">Dividing by 10⁵ instead of 86,400 makes every rate about 14% low.</text>
+</svg>

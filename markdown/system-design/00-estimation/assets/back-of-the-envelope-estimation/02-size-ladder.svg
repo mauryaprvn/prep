@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 470" width="1200" height="470" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; fill: #1f2328; white-space: pre; }
+  .t { font-size: 22px; font-weight: 650; }
+  .s { font-size: 15px; fill: #59636e; }
+  .h { font-size: 16px; font-weight: 650; }
+  .l { font-size: 15px; fill: #59636e; }
+  .li { font-size: 15px; }
+  .k { font-size: 14px; font-weight: 650; fill: #59636e; letter-spacing: 0.6px; }
+  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; fill: #59636e; }
+  .mb { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; font-weight: 650; }
+  .big { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 26px; font-weight: 700; }
+  .halo { paint-order: stroke; stroke: #ffffff; stroke-width: 5px; stroke-linejoin: round; }
+</style>
+<defs><marker id="ai" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1f2328"/></marker><marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#0a58b8"/></marker><marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#bc4c00"/></marker><marker id="af" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#8c959f"/></marker><marker id="ak" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1a7f37"/></marker></defs>
+<rect width="1200" height="470" fill="#ffffff"/>
+<text class="t" x="32.0" y="42.0" text-anchor="start">Common sizes, from 1 byte to 1 petabyte</text>
+<text class="s" x="32.0" y="68.0" text-anchor="start">Each box is 1,000 times the one to its left.</text>
+<line x1="32.0" y1="86.0" x2="1168.0" y2="86.0" stroke="#d1d9e0" stroke-width="1"/>
+<rect x="32.0" y="112.0" width="150.0" height="250.0" rx="8" fill="#f6f8fa" stroke="#d1d9e0" stroke-width="1"/>
+<rect x="85.0" y="146.0" width="44.0" height="44.0" rx="6" fill="#e7f0fb" stroke="#0a58b8" stroke-width="1.5"/>
+<text class="big" x="107.0" y="177.0" text-anchor="middle" style="fill:#0a58b8">A</text>
+<text class="big" x="107.0" y="244.0" text-anchor="middle">1 B</text>
+<text class="l" x="107.0" y="284.0" text-anchor="middle">one ASCII letter</text>
+<text class="l" x="107.0" y="308.0" text-anchor="middle">8 B: a timestamp</text>
+<text class="l" x="107.0" y="332.0" text-anchor="middle">16 B: a UUID</text>
+<line x1="186.0" y1="236.0" x2="224.0" y2="236.0" stroke="#8c959f" stroke-width="1.5" marker-end="url(#af)"/>
+<text class="m" x="205.0" y="222.0" text-anchor="middle">×1000</text>
+<rect x="228.0" y="112.0" width="150.0" height="250.0" rx="8" fill="#f6f8fa" stroke="#d1d9e0" stroke-width="1"/>
+<rect x="263.0" y="152.0" width="80.0" height="32.0" rx="4" fill="#e7f0fb" stroke="#0a58b8" stroke-width="1.5"/>
+<line x1="289.0" y1="152.0" x2="289.0" y2="184.0" stroke="#0a58b8" stroke-width="1.2"/>
+<line x1="315.0" y1="152.0" x2="315.0" y2="184.0" stroke="#0a58b8" stroke-width="1.2"/>
+<line x1="269.0" y1="168.0" x2="283.0" y2="168.0" stroke="#0a58b8" stroke-width="2"/>
+<line x1="295.0" y1="168.0" x2="309.0" y2="168.0" stroke="#0a58b8" stroke-width="2"/>
+<line x1="321.0" y1="168.0" x2="337.0" y2="168.0" stroke="#0a58b8" stroke-width="2"/>
+<text class="big" x="303.0" y="244.0" text-anchor="middle">1 KB</text>
+<text class="l" x="303.0" y="284.0" text-anchor="middle">a database row</text>
+<text class="l" x="303.0" y="308.0" text-anchor="middle">with its indexes</text>
+<line x1="382.0" y1="236.0" x2="420.0" y2="236.0" stroke="#8c959f" stroke-width="1.5" marker-end="url(#af)"/>
+<text class="m" x="401.0" y="222.0" text-anchor="middle">×1000</text>
+<rect x="424.0" y="112.0" width="150.0" height="250.0" rx="8" fill="#f6f8fa" stroke="#d1d9e0" stroke-width="1"/>
+<rect x="465.0" y="142.0" width="68.0" height="52.0" rx="4" fill="#e7f0fb" stroke="#0a58b8" stroke-width="1.5"/>
+<path d="M469.0,190 L489.0,164 L503.0,180 L513.0,170 L529.0,190 Z" fill="#0a58b8" stroke="#0a58b8" stroke-width="1.2"/>
+<circle cx="517.0" cy="156.0" r="6" fill="#bc4c00"/>
+<text class="big" x="499.0" y="244.0" text-anchor="middle">1 MB</text>
+<text class="l" x="499.0" y="284.0" text-anchor="middle">a phone photo</text>
+<text class="l" x="499.0" y="308.0" text-anchor="middle">a minute of MP3</text>
+<line x1="578.0" y1="236.0" x2="616.0" y2="236.0" stroke="#8c959f" stroke-width="1.5" marker-end="url(#af)"/>
+<text class="m" x="597.0" y="222.0" text-anchor="middle">×1000</text>
+<rect x="620.0" y="112.0" width="150.0" height="250.0" rx="8" fill="#f6f8fa" stroke="#d1d9e0" stroke-width="1"/>
+<rect x="655.0" y="144.0" width="80.0" height="48.0" rx="3" fill="#1f2328" stroke="#1f2328" stroke-width="1"/>
+<rect x="661.0" y="148.0" width="7.0" height="6.0" rx="1" fill="#fff" stroke="#fff" stroke-width="0"/>
+<rect x="661.0" y="182.0" width="7.0" height="6.0" rx="1" fill="#fff" stroke="#fff" stroke-width="0"/>
+<rect x="674.0" y="148.0" width="7.0" height="6.0" rx="1" fill="#fff" stroke="#fff" stroke-width="0"/>
+<rect x="674.0" y="182.0" width="7.0" height="6.0" rx="1" fill="#fff" stroke="#fff" stroke-width="0"/>
+<rect x="687.0" y="148.0" width="7.0" height="6.0" rx="1" fill="#fff" stroke="#fff" stroke-width="0"/>
+<rect x="687.0" y="182.0" width="7.0" height="6.0" rx="1" fill="#fff" stroke="#fff" stroke-width="0"/>
+<rect x="700.0" y="148.0" width="7.0" height="6.0" rx="1" fill="#fff" stroke="#fff" stroke-width="0"/>
+<rect x="700.0" y="182.0" width="7.0" height="6.0" rx="1" fill="#fff" stroke="#fff" stroke-width="0"/>
+<rect x="713.0" y="148.0" width="7.0" height="6.0" rx="1" fill="#fff" stroke="#fff" stroke-width="0"/>
+<rect x="713.0" y="182.0" width="7.0" height="6.0" rx="1" fill="#fff" stroke="#fff" stroke-width="0"/>
+<rect x="726.0" y="148.0" width="7.0" height="6.0" rx="1" fill="#fff" stroke="#fff" stroke-width="0"/>
+<rect x="726.0" y="182.0" width="7.0" height="6.0" rx="1" fill="#fff" stroke="#fff" stroke-width="0"/>
+<rect x="665.0" y="158.0" width="26.0" height="20.0" rx="2" fill="#e7f0fb" stroke="#e7f0fb" stroke-width="0"/>
+<rect x="699.0" y="158.0" width="26.0" height="20.0" rx="2" fill="#e7f0fb" stroke="#e7f0fb" stroke-width="0"/>
+<text class="big" x="695.0" y="244.0" text-anchor="middle">1 GB</text>
+<text class="l" x="695.0" y="284.0" text-anchor="middle">an hour of SD video</text>
+<text class="l" x="695.0" y="308.0" text-anchor="middle">HD 3 GB, 4K 7 GB</text>
+<line x1="774.0" y1="236.0" x2="812.0" y2="236.0" stroke="#8c959f" stroke-width="1.5" marker-end="url(#af)"/>
+<text class="m" x="793.0" y="222.0" text-anchor="middle">×1000</text>
+<rect x="816.0" y="112.0" width="150.0" height="250.0" rx="8" fill="#f6f8fa" stroke="#d1d9e0" stroke-width="1"/>
+<rect x="853.0" y="146.0" width="76.0" height="44.0" rx="8" fill="#e7f0fb" stroke="#0a58b8" stroke-width="1.5"/>
+<circle cx="913.0" cy="176.0" r="5" fill="#0a58b8"/>
+<line x1="865.0" y1="160.0" x2="901.0" y2="160.0" stroke="#0a58b8" stroke-width="2"/>
+<text class="big" x="891.0" y="244.0" text-anchor="middle">1 TB</text>
+<text class="l" x="891.0" y="284.0" text-anchor="middle">a million photos</text>
+<text class="l" x="891.0" y="308.0" text-anchor="middle">4 phones of 256 GB</text>
+<line x1="970.0" y1="236.0" x2="1008.0" y2="236.0" stroke="#8c959f" stroke-width="1.5" marker-end="url(#af)"/>
+<text class="m" x="989.0" y="222.0" text-anchor="middle">×1000</text>
+<rect x="1012.0" y="112.0" width="150.0" height="250.0" rx="8" fill="#f6f8fa" stroke="#d1d9e0" stroke-width="1"/>
+<rect x="1049.0" y="140.0" width="76.0" height="12.0" rx="2" fill="#e7f0fb" stroke="#0a58b8" stroke-width="1.3"/>
+<circle cx="1115.0" cy="146.0" r="2.5" fill="#0a58b8"/>
+<rect x="1049.0" y="155.0" width="76.0" height="12.0" rx="2" fill="#e7f0fb" stroke="#0a58b8" stroke-width="1.3"/>
+<circle cx="1115.0" cy="161.0" r="2.5" fill="#0a58b8"/>
+<rect x="1049.0" y="170.0" width="76.0" height="12.0" rx="2" fill="#e7f0fb" stroke="#0a58b8" stroke-width="1.3"/>
+<circle cx="1115.0" cy="176.0" r="2.5" fill="#0a58b8"/>
+<rect x="1049.0" y="185.0" width="76.0" height="12.0" rx="2" fill="#e7f0fb" stroke="#0a58b8" stroke-width="1.3"/>
+<circle cx="1115.0" cy="191.0" r="2.5" fill="#0a58b8"/>
+<text class="big" x="1087.0" y="244.0" text-anchor="middle">1 PB</text>
+<text class="l" x="1087.0" y="284.0" text-anchor="middle">a billion photos</text>
+<text class="l" x="1087.0" y="308.0" text-anchor="middle">50 disks of 20 TB</text>
+<text class="h" x="32.0" y="410.0" text-anchor="start">Example:</text>
+<text class="mb" x="130.0" y="410.0" text-anchor="start">10M items a day × 1 KB = 10 GB a day,  × 365 ≈ 4 TB a year</text>
+<text class="mb" x="130.0" y="438.0" text-anchor="start">10M items a day × 1 MB = 10 TB a day,  × 365 ≈ 4 PB a year</text>
+</svg>

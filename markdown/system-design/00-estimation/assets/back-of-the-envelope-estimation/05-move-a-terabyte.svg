@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 420" width="1200" height="420" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; fill: #1f2328; white-space: pre; }
+  .t { font-size: 22px; font-weight: 650; }
+  .s { font-size: 15px; fill: #59636e; }
+  .h { font-size: 16px; font-weight: 650; }
+  .l { font-size: 15px; fill: #59636e; }
+  .li { font-size: 15px; }
+  .k { font-size: 14px; font-weight: 650; fill: #59636e; letter-spacing: 0.6px; }
+  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; fill: #59636e; }
+  .mb { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; font-weight: 650; }
+  .big { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 26px; font-weight: 700; }
+  .halo { paint-order: stroke; stroke: #ffffff; stroke-width: 5px; stroke-linejoin: round; }
+</style>
+<defs><marker id="ai" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1f2328"/></marker><marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#0a58b8"/></marker><marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#bc4c00"/></marker><marker id="af" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#8c959f"/></marker><marker id="ak" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1a7f37"/></marker></defs>
+<rect width="1200" height="420" fill="#ffffff"/>
+<text class="t" x="32.0" y="42.0" text-anchor="start">Time to read or send 1 TB</text>
+<text class="s" x="32.0" y="68.0" text-anchor="start">Log scale. An NVMe SSD and a 10 Gbps link both move about 1 GB/s.</text>
+<line x1="32.0" y1="86.0" x2="1168.0" y2="86.0" stroke="#d1d9e0" stroke-width="1"/>
+<line x1="400.0" y1="110.0" x2="400.0" y2="330.0" stroke="#d1d9e0" stroke-width="1" stroke-dasharray="3 4"/>
+<text class="m" x="400.0" y="352.0" text-anchor="middle">10 s</text>
+<line x1="570.0" y1="110.0" x2="570.0" y2="330.0" stroke="#d1d9e0" stroke-width="1" stroke-dasharray="3 4"/>
+<text class="m" x="570.0" y="352.0" text-anchor="middle">100 s</text>
+<line x1="740.0" y1="110.0" x2="740.0" y2="330.0" stroke="#d1d9e0" stroke-width="1" stroke-dasharray="3 4"/>
+<text class="m" x="740.0" y="352.0" text-anchor="middle">1,000 s</text>
+<line x1="910.0" y1="110.0" x2="910.0" y2="330.0" stroke="#d1d9e0" stroke-width="1" stroke-dasharray="3 4"/>
+<text class="m" x="910.0" y="352.0" text-anchor="middle">10⁴ s</text>
+<line x1="1080.0" y1="110.0" x2="1080.0" y2="330.0" stroke="#d1d9e0" stroke-width="1" stroke-dasharray="3 4"/>
+<text class="m" x="1080.0" y="352.0" text-anchor="middle">10⁵ s</text>
+<text class="li" x="32.0" y="147.0" text-anchor="start">memory</text>
+<text class="mb" x="370.0" y="147.0" text-anchor="end">10 GB/s</text>
+<rect x="400.0" y="128.0" width="170.0" height="28.0" rx="3" fill="#e7f0fb" stroke="#0a58b8" stroke-width="1"/>
+<text class="mb" x="582.0" y="148.0" text-anchor="start">100 s</text>
+<text class="h" x="32.0" y="199.0" text-anchor="start" style="fill:#0a58b8">NVMe SSD, 10 Gbps link</text>
+<text class="mb" x="370.0" y="199.0" text-anchor="end" style="fill:#0a58b8">1 GB/s</text>
+<rect x="400.0" y="180.0" width="340.0" height="28.0" rx="3" fill="#0a58b8" stroke="#0a58b8" stroke-width="1"/>
+<text class="mb" x="752.0" y="200.0" text-anchor="start">17 min</text>
+<text class="li" x="32.0" y="251.0" text-anchor="start">hard disk, 1 Gbps link</text>
+<text class="mb" x="370.0" y="251.0" text-anchor="end">100 MB/s</text>
+<rect x="400.0" y="232.0" width="510.0" height="28.0" rx="3" fill="#e7f0fb" stroke="#0a58b8" stroke-width="1"/>
+<text class="mb" x="922.0" y="252.0" text-anchor="start">3 hours</text>
+<text class="li" x="32.0" y="303.0" text-anchor="start">100 Mbps internet uplink</text>
+<text class="mb" x="370.0" y="303.0" text-anchor="end">10 MB/s</text>
+<rect x="400.0" y="284.0" width="680.0" height="28.0" rx="3" fill="#e7f0fb" stroke="#0a58b8" stroke-width="1"/>
+<text class="mb" x="1092.0" y="304.0" text-anchor="start">1 day</text>
+<text class="l" x="32.0" y="396.0" text-anchor="start">Link speeds are in bits per second. Divide by 8 for bytes, or by 10 to allow for protocol overhead: 10 Gbps ≈ 1 GB/s.</text>
+</svg>

@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 500" width="1200" height="500" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; fill: #1f2328; white-space: pre; }
+  .t { font-size: 22px; font-weight: 650; }
+  .s { font-size: 15px; fill: #59636e; }
+  .h { font-size: 16px; font-weight: 650; }
+  .l { font-size: 15px; fill: #59636e; }
+  .li { font-size: 15px; }
+  .k { font-size: 14px; font-weight: 650; fill: #59636e; letter-spacing: 0.6px; }
+  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; fill: #59636e; }
+  .mb { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; font-weight: 650; }
+  .big { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 26px; font-weight: 700; }
+  .halo { paint-order: stroke; stroke: #ffffff; stroke-width: 5px; stroke-linejoin: round; }
+</style>
+<defs><marker id="ai" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1f2328"/></marker><marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#0a58b8"/></marker><marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#bc4c00"/></marker><marker id="af" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#8c959f"/></marker><marker id="ak" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1a7f37"/></marker></defs>
+<rect width="1200" height="500" fill="#ffffff"/>
+<text class="t" x="32.0" y="42.0" text-anchor="start">Planning rates for one server</text>
+<text class="s" x="32.0" y="68.0" text-anchor="start">Log scale, per second. One server: 32 to 64 cores, 256 GB RAM, NVMe, a 10 to 25 Gbps NIC.</text>
+<line x1="32.0" y1="86.0" x2="1168.0" y2="86.0" stroke="#d1d9e0" stroke-width="1"/>
+<line x1="520.0" y1="470.0" x2="520.0" y2="130.0" stroke="#1f2328" stroke-width="1.5"/>
+<line x1="514.0" y1="450.0" x2="526.0" y2="450.0" stroke="#1f2328" stroke-width="1.5"/>
+<text class="mb halo" x="534.0" y="455.0" text-anchor="start">1K</text>
+<line x1="514.0" y1="350.0" x2="526.0" y2="350.0" stroke="#1f2328" stroke-width="1.5"/>
+<text class="mb halo" x="534.0" y="355.0" text-anchor="start">10K</text>
+<line x1="514.0" y1="250.0" x2="526.0" y2="250.0" stroke="#1f2328" stroke-width="1.5"/>
+<text class="mb halo" x="534.0" y="255.0" text-anchor="start">100K</text>
+<line x1="514.0" y1="150.0" x2="526.0" y2="150.0" stroke="#1f2328" stroke-width="1.5"/>
+<text class="mb halo" x="534.0" y="155.0" text-anchor="start">1M</text>
+<text class="k" x="490.0" y="116.0" text-anchor="end">ONE SERVER</text>
+<text class="k" x="620.0" y="116.0" text-anchor="start">REBUILD FROM</text>
+<circle cx="520.0" cy="150.0" r="5" fill="#1f2328"/>
+<text class="li" x="490.0" y="155.0" text-anchor="end">idle open connections</text>
+<text class="m" x="620.0" y="155.0" text-anchor="start">20 KB each × 10⁶ = 20 GB of RAM</text>
+<circle cx="520.0" cy="250.0" r="5" fill="#1f2328"/>
+<text class="li" x="490.0" y="255.0" text-anchor="end">Redis GET/SET, one instance</text>
+<text class="m" x="620.0" y="255.0" text-anchor="start">one thread, about 10 µs a command</text>
+<circle cx="520.0" cy="350.0" r="5" fill="#1f2328"/>
+<text class="li" x="490.0" y="355.0" text-anchor="end">SQL indexed reads</text>
+<text class="m" x="620.0" y="355.0" text-anchor="start">about 1 ms CPU a query, 10 of 32 cores busy</text>
+<circle cx="520.0" cy="350.0" r="5" fill="#1f2328"/>
+<text class="li" x="490.0" y="389.0" text-anchor="end">app requests at 3 ms CPU</text>
+<text class="m" x="620.0" y="389.0" text-anchor="start">32 cores ÷ 3 ms ≈ 10K</text>
+<circle cx="520.0" cy="419.9" r="5" fill="#1f2328"/>
+<text class="li" x="490.0" y="424.9" text-anchor="end">SQL durable writes, 1K to 5K</text>
+<text class="m" x="620.0" y="424.9" text-anchor="start">a log flush takes 0.1 to 1 ms</text>
+</svg>
