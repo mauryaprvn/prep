@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 380" width="1200" height="380" role="img" aria-label="KEYS holds the main thread for about 400 ms while about 32,000 commands queue and time out" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2933; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #5b6573; }
+  .okt { fill: #2f8a4a; }
+  .hlt { fill: #c8741f; }
+  .newt { fill: #3b6fd8; }
+  .band { font-size: 13px; font-weight: 600; letter-spacing: 1px; fill: #5b6573; }
+  .panel { fill: #f4f6fa; stroke: #d5dbe6; }
+  .box { fill: #ffffff; stroke: #c9ced6; stroke-width: 1.5; }
+  .box-ink { fill: #ffffff; stroke: #1f2933; stroke-width: 1.5; }
+  .box-new { fill: #ffffff; stroke: #3b6fd8; stroke-width: 2.5; }
+  .box-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
+  .box-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 2; }
+  .cell { fill: #eef0f3; stroke: #c9ced6; }
+  .cell-new { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .tag { fill: #e3ecfb; stroke: none; }
+  .tick { fill: #8c959f; }
+  .wedge { fill: #fdf3e7; stroke: #c8741f; stroke-width: 1.5; }
+  .ln { stroke: #1f2933; stroke-width: 2; fill: none; }
+  .ln-grey { stroke: #5b6573; stroke-width: 2; fill: none; }
+  .ln-hl { stroke: #c8741f; stroke-width: 2.5; fill: none; }
+  .ln-new { stroke: #3b6fd8; stroke-width: 2; fill: none; }
+  .ln-dash { stroke: #5b6573; stroke-width: 1.5; fill: none; stroke-dasharray: 6 5; }
+  .life { stroke: #c9ced6; stroke-width: 1.5; fill: none; stroke-dasharray: 4 5; }
+  .axis { stroke: #c9ced6; stroke-width: 1.5; fill: none; }
+  .head { fill: #1f2933; }
+  .head-mute { fill: #5b6573; }
+  .head-hl { fill: #c8741f; }
+  .head-new { fill: #3b6fd8; }
+  .dot { fill: #1f2933; }
+  .dot-t { fill: #ffffff; font-size: 13px; font-weight: 700; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-mute" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-hl" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-new" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+<rect width="1200" height="380" fill="#ffffff"/>
+<text font-size="15" font-weight="600" x="30" y="92">main thread</text>
+<text font-size="15" font-weight="600" x="30" y="192">commands</text>
+<text font-size="15" font-weight="600" x="30" y="212">waiting</text>
+<path class="axis" d="M150.0,270 V278"/>
+<text class="muted" font-size="13" text-anchor="middle" x="150.0" y="296">0 ms</text>
+<path class="axis" d="M350.0,270 V278"/>
+<text class="muted" font-size="13" text-anchor="middle" x="350.0" y="296">100 ms</text>
+<path class="axis" d="M550.0,270 V278"/>
+<text class="muted" font-size="13" text-anchor="middle" x="550.0" y="296">200 ms</text>
+<path class="axis" d="M750.0,270 V278"/>
+<text class="muted" font-size="13" text-anchor="middle" x="750.0" y="296">300 ms</text>
+<path class="axis" d="M950.0,270 V278"/>
+<text class="muted" font-size="13" text-anchor="middle" x="950.0" y="296">400 ms</text>
+<path class="axis" d="M1150.0,270 V278"/>
+<text class="muted" font-size="13" text-anchor="middle" x="1150.0" y="296">500 ms</text>
+<path class="axis" d="M150,270 H1150.0"/>
+<rect class="tick" x="150.0" y="66" width="2" height="40" rx="0"/>
+<rect class="tick" x="156.0" y="66" width="2" height="40" rx="0"/>
+<rect class="tick" x="162.0" y="66" width="2" height="40" rx="0"/>
+<rect class="tick" x="168.0" y="66" width="2" height="40" rx="0"/>
+<rect class="tick" x="174.0" y="66" width="2" height="40" rx="0"/>
+<rect class="tick" x="180.0" y="66" width="2" height="40" rx="0"/>
+<rect class="tick" x="186.0" y="66" width="2" height="40" rx="0"/>
+<rect class="tick" x="192.0" y="66" width="2" height="40" rx="0"/>
+<rect class="tick" x="198.0" y="66" width="2" height="40" rx="0"/>
+<rect class="tick" x="204.0" y="66" width="2" height="40" rx="0"/>
+<rect class="tick" x="210.0" y="66" width="2" height="40" rx="0"/>
+<rect class="tick" x="216.0" y="66" width="2" height="40" rx="0"/>
+<rect class="tick" x="222.0" y="66" width="2" height="40" rx="0"/>
+<rect class="tick" x="228.0" y="66" width="2" height="40" rx="0"/>
+<rect class="tick" x="234.0" y="66" width="2" height="40" rx="0"/>
+<rect class="tick" x="240.0" y="66" width="2" height="40" rx="0"/>
+<rect class="tick" x="246.0" y="66" width="2" height="40" rx="0"/>
+<rect class="tick" x="252.0" y="66" width="2" height="40" rx="0"/>
+<rect class="tick" x="258.0" y="66" width="2" height="40" rx="0"/>
+<rect class="tick" x="264.0" y="66" width="2" height="40" rx="0"/>
+<rect class="tick" x="1070.0" y="66" width="2" height="40" rx="0"/>
+<rect class="tick" x="1074.0" y="66" width="2" height="40" rx="0"/>
+<rect class="tick" x="1078.0" y="66" width="2" height="40" rx="0"/>
+<rect class="tick" x="1082.0" y="66" width="2" height="40" rx="0"/>
+<rect class="tick" x="1086.0" y="66" width="2" height="40" rx="0"/>
+<rect class="tick" x="1090.0" y="66" width="2" height="40" rx="0"/>
+<rect class="tick" x="1094.0" y="66" width="2" height="40" rx="0"/>
+<rect class="tick" x="1098.0" y="66" width="2" height="40" rx="0"/>
+<rect class="tick" x="1102.0" y="66" width="2" height="40" rx="0"/>
+<rect class="tick" x="1106.0" y="66" width="2" height="40" rx="0"/>
+<rect class="tick" x="1110.0" y="66" width="2" height="40" rx="0"/>
+<rect class="tick" x="1114.0" y="66" width="2" height="40" rx="0"/>
+<rect class="tick" x="1118.0" y="66" width="2" height="40" rx="0"/>
+<rect class="tick" x="1122.0" y="66" width="2" height="40" rx="0"/>
+<rect class="tick" x="1126.0" y="66" width="2" height="40" rx="0"/>
+<rect class="tick" x="1130.0" y="66" width="2" height="40" rx="0"/>
+<rect class="tick" x="1134.0" y="66" width="2" height="40" rx="0"/>
+<rect class="tick" x="1138.0" y="66" width="2" height="40" rx="0"/>
+<rect class="tick" x="1142.0" y="66" width="2" height="40" rx="0"/>
+<rect class="tick" x="1146.0" y="66" width="2" height="40" rx="0"/>
+<rect class="box-hl" x="270.0" y="66" width="800.0" height="40" rx="4"/>
+<text class="mono hlt" font-size="14" font-weight="600" text-anchor="middle" x="670.0" y="92">KEYS rl:player:42:*   about 400 ms</text>
+<polygon class="wedge" points="270.0,250 1070.0,150 1070.0,250"/>
+<polygon class="wedge" points="1070.0,150 1130.0,250 1070.0,250"/>
+<text class="hlt" font-size="14" font-weight="600" text-anchor="middle" x="810.0" y="238">about 32,000 queued</text>
+<path class="ln-dash" d="M370.0,120 V262"/>
+<text class="muted" font-size="13" x="378.0" y="136">50 ms in: queued requests start to time out</text>
+<text font-size="15" text-anchor="middle" x="600" y="340">Small commands before and after take microseconds each. During KEYS, none of them run.</text>
+</svg>

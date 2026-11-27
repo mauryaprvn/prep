@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 450" width="1200" height="450" role="img" aria-label="Three ZINCRBY commands sent one per round trip compared with a pipeline that sends them in one write" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2933; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #5b6573; }
+  .okt { fill: #2f8a4a; }
+  .hlt { fill: #c8741f; }
+  .newt { fill: #3b6fd8; }
+  .band { font-size: 13px; font-weight: 600; letter-spacing: 1px; fill: #5b6573; }
+  .panel { fill: #f4f6fa; stroke: #d5dbe6; }
+  .box { fill: #ffffff; stroke: #c9ced6; stroke-width: 1.5; }
+  .box-ink { fill: #ffffff; stroke: #1f2933; stroke-width: 1.5; }
+  .box-new { fill: #ffffff; stroke: #3b6fd8; stroke-width: 2.5; }
+  .box-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
+  .box-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 2; }
+  .cell { fill: #eef0f3; stroke: #c9ced6; }
+  .cell-new { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .tag { fill: #e3ecfb; stroke: none; }
+  .tick { fill: #8c959f; }
+  .wedge { fill: #fdf3e7; stroke: #c8741f; stroke-width: 1.5; }
+  .ln { stroke: #1f2933; stroke-width: 2; fill: none; }
+  .ln-grey { stroke: #5b6573; stroke-width: 2; fill: none; }
+  .ln-hl { stroke: #c8741f; stroke-width: 2.5; fill: none; }
+  .ln-new { stroke: #3b6fd8; stroke-width: 2; fill: none; }
+  .ln-dash { stroke: #5b6573; stroke-width: 1.5; fill: none; stroke-dasharray: 6 5; }
+  .life { stroke: #c9ced6; stroke-width: 1.5; fill: none; stroke-dasharray: 4 5; }
+  .axis { stroke: #c9ced6; stroke-width: 1.5; fill: none; }
+  .head { fill: #1f2933; }
+  .head-mute { fill: #5b6573; }
+  .head-hl { fill: #c8741f; }
+  .head-new { fill: #3b6fd8; }
+  .dot { fill: #1f2933; }
+  .dot-t { fill: #ffffff; font-size: 13px; font-weight: 700; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-mute" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-hl" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-new" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+<rect width="1200" height="450" fill="#ffffff"/>
+<text font-size="16" font-weight="600" x="30" y="30">One command per round trip</text>
+<text class="muted" font-size="14" x="30" y="52">each ZINCRBY waits for the previous reply</text>
+<text font-size="14" font-weight="600" x="30" y="91">worker</text>
+<text font-size="14" font-weight="600" x="30" y="161">Redis</text>
+<path class="axis" d="M120,86 H1170"/>
+<path class="axis" d="M120,156 H1170"/>
+<path class="ln" d="M140,86 L220,152" marker-end="url(#h)"/>
+<rect class="cell-new" x="222" y="148" width="14" height="16" rx="2"/>
+<path class="ln-grey" d="M238,156 L318,90" marker-end="url(#hm)"/>
+<text class="mono" font-size="12" x="134" y="76">ZINCRBY</text>
+<path class="ln" d="M340,86 L420,152" marker-end="url(#h)"/>
+<rect class="cell-new" x="422" y="148" width="14" height="16" rx="2"/>
+<path class="ln-grey" d="M438,156 L518,90" marker-end="url(#hm)"/>
+<text class="mono" font-size="12" x="334" y="76">ZINCRBY</text>
+<path class="ln" d="M540,86 L620,152" marker-end="url(#h)"/>
+<rect class="cell-new" x="622" y="148" width="14" height="16" rx="2"/>
+<path class="ln-grey" d="M638,156 L718,90" marker-end="url(#hm)"/>
+<text class="mono" font-size="12" x="534" y="76">ZINCRBY</text>
+<text class="hlt" font-size="15" font-weight="600" x="750" y="126">… 100 round trips × 0.2 ms ≈ 20 ms</text>
+<text font-size="16" font-weight="600" x="30" y="250">Pipeline</text>
+<text class="muted" font-size="14" x="30" y="272">the worker writes all commands, then reads all replies</text>
+<text font-size="14" font-weight="600" x="30" y="311">worker</text>
+<text font-size="14" font-weight="600" x="30" y="381">Redis</text>
+<path class="axis" d="M120,306 H1170"/>
+<path class="axis" d="M120,376 H1170"/>
+<path class="ln" d="M140,306 L220,372" marker-end="url(#h)"/>
+<path class="ln" d="M154,306 L234,372" marker-end="url(#h)"/>
+<path class="ln" d="M168,306 L248,372" marker-end="url(#h)"/>
+<rect class="cell-new" x="250" y="368" width="50" height="16" rx="2"/>
+<path class="ln-grey" d="M302,376 L382,310" marker-end="url(#hm)"/>
+<path class="ln-grey" d="M316,376 L396,310" marker-end="url(#hm)"/>
+<path class="ln-grey" d="M330,376 L410,310" marker-end="url(#hm)"/>
+<text class="mono" font-size="12" x="140" y="296">100 × ZINCRBY in one write</text>
+<text class="mono muted" font-size="12" x="330" y="402">100 replies</text>
+<text class="okt" font-size="15" font-weight="600" x="470" y="346">1 round trip + 0.5 ms in Redis ≈ 0.7 ms</text>
+</svg>

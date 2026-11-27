@@ -1,0 +1,118 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 600" width="1200" height="600" role="img" aria-label="Six keys of the quiz game with their types and values: strings, a hash, a list, a set, and a sorted set" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2933; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #5b6573; }
+  .okt { fill: #2f8a4a; }
+  .hlt { fill: #c8741f; }
+  .newt { fill: #3b6fd8; }
+  .band { font-size: 13px; font-weight: 600; letter-spacing: 1px; fill: #5b6573; }
+  .panel { fill: #f4f6fa; stroke: #d5dbe6; }
+  .box { fill: #ffffff; stroke: #c9ced6; stroke-width: 1.5; }
+  .box-ink { fill: #ffffff; stroke: #1f2933; stroke-width: 1.5; }
+  .box-new { fill: #ffffff; stroke: #3b6fd8; stroke-width: 2.5; }
+  .box-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
+  .box-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 2; }
+  .cell { fill: #eef0f3; stroke: #c9ced6; }
+  .cell-new { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .tag { fill: #e3ecfb; stroke: none; }
+  .tick { fill: #8c959f; }
+  .wedge { fill: #fdf3e7; stroke: #c8741f; stroke-width: 1.5; }
+  .ln { stroke: #1f2933; stroke-width: 2; fill: none; }
+  .ln-grey { stroke: #5b6573; stroke-width: 2; fill: none; }
+  .ln-hl { stroke: #c8741f; stroke-width: 2.5; fill: none; }
+  .ln-new { stroke: #3b6fd8; stroke-width: 2; fill: none; }
+  .ln-dash { stroke: #5b6573; stroke-width: 1.5; fill: none; stroke-dasharray: 6 5; }
+  .life { stroke: #c9ced6; stroke-width: 1.5; fill: none; stroke-dasharray: 4 5; }
+  .axis { stroke: #c9ced6; stroke-width: 1.5; fill: none; }
+  .head { fill: #1f2933; }
+  .head-mute { fill: #5b6573; }
+  .head-hl { fill: #c8741f; }
+  .head-new { fill: #3b6fd8; }
+  .dot { fill: #1f2933; }
+  .dot-t { fill: #ffffff; font-size: 13px; font-weight: 700; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-mute" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-hl" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-new" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+<rect width="1200" height="600" fill="#ffffff"/>
+<text class="band" font-size="15" x="30" y="36">KEY</text>
+<text class="band" font-size="15" x="310" y="36">TYPE</text>
+<text class="band" font-size="15" x="440" y="36">VALUE</text>
+<path class="axis" d="M30,48 H1170"/>
+<text class="mono" font-size="15" font-weight="600" x="30" y="100">profile:42</text>
+<rect class="tag" x="310" y="80" width="104" height="30" rx="15"/>
+<text class="newt" font-size="14" font-weight="600" text-anchor="middle" x="362" y="100">string</text>
+<path class="ln-grey" d="M418,95 H434" marker-end="url(#hm)"/>
+<text class="mono" font-size="15" font-weight="600" x="30" y="188">rl:player:42:1005</text>
+<rect class="tag" x="310" y="168" width="104" height="30" rx="15"/>
+<text class="newt" font-size="14" font-weight="600" text-anchor="middle" x="362" y="188">string</text>
+<path class="ln-grey" d="M418,183 H434" marker-end="url(#hm)"/>
+<text class="mono" font-size="15" font-weight="600" x="30" y="276">session:9f2c</text>
+<rect class="tag" x="310" y="256" width="104" height="30" rx="15"/>
+<text class="newt" font-size="14" font-weight="600" text-anchor="middle" x="362" y="276">hash</text>
+<path class="ln-grey" d="M418,271 H434" marker-end="url(#hm)"/>
+<text class="mono" font-size="15" font-weight="600" x="30" y="364">jobs:scoring</text>
+<rect class="tag" x="310" y="344" width="104" height="30" rx="15"/>
+<text class="newt" font-size="14" font-weight="600" text-anchor="middle" x="362" y="364">list</text>
+<path class="ln-grey" d="M418,359 H434" marker-end="url(#hm)"/>
+<text class="mono" font-size="15" font-weight="600" x="30" y="452">answered:901:q7</text>
+<rect class="tag" x="310" y="432" width="104" height="30" rx="15"/>
+<text class="newt" font-size="14" font-weight="600" text-anchor="middle" x="362" y="452">set</text>
+<path class="ln-grey" d="M418,447 H434" marker-end="url(#hm)"/>
+<text class="mono" font-size="15" font-weight="600" x="30" y="540">lb:daily:2026-11-27</text>
+<rect class="tag" x="310" y="520" width="104" height="30" rx="15"/>
+<text class="newt" font-size="14" font-weight="600" text-anchor="middle" x="362" y="540">sorted set</text>
+<path class="ln-grey" d="M418,535 H434" marker-end="url(#hm)"/>
+<rect class="cell" x="440" y="76" width="353.4" height="38" rx="5"/>
+<text class="mono" font-size="14" text-anchor="middle" x="616.7" y="100.0">{"name":"Asha","level":7,"region":"eu"}</text>
+<text class="muted" font-size="14" x="880" y="100">one opaque string, TTL 600 s</text>
+<rect class="cell" x="440" y="164" width="35.2" height="38" rx="5"/>
+<text class="mono" font-size="14" text-anchor="middle" x="457.6" y="188.0">11</text>
+<text class="muted" font-size="14" x="500" y="188">digits that INCR parses as an integer, TTL 60 s</text>
+<rect class="cell" x="440" y="252" width="93.39999999999999" height="38" rx="5"/>
+<text class="mono muted" font-size="14" text-anchor="middle" x="486.7" y="276">player_id</text>
+<rect class="cell-new" x="533.4" y="252" width="33.2" height="38" rx="5"/>
+<text class="mono" font-size="14" text-anchor="middle" x="550.0" y="276">42</text>
+<rect class="cell" x="578.6" y="252" width="50.4" height="38" rx="5"/>
+<text class="mono muted" font-size="14" text-anchor="middle" x="603.8000000000001" y="276">name</text>
+<rect class="cell-new" x="629.0" y="252" width="50.4" height="38" rx="5"/>
+<text class="mono" font-size="14" text-anchor="middle" x="654.2" y="276">Asha</text>
+<rect class="cell" x="691.4" y="252" width="67.6" height="38" rx="5"/>
+<text class="mono muted" font-size="14" text-anchor="middle" x="725.1999999999999" y="276">region</text>
+<rect class="cell-new" x="759.0" y="252" width="33.2" height="38" rx="5"/>
+<text class="mono" font-size="14" text-anchor="middle" x="775.6" y="276">eu</text>
+<rect class="cell" x="804.1999999999999" y="252" width="59.0" height="38" rx="5"/>
+<text class="mono muted" font-size="14" text-anchor="middle" x="833.6999999999999" y="276">match</text>
+<rect class="cell-new" x="863.1999999999999" y="252" width="41.8" height="38" rx="5"/>
+<text class="mono" font-size="14" text-anchor="middle" x="884.0999999999999" y="276">901</text>
+<text class="muted" font-size="14" x="922.9999999999999" y="276">field and value pairs</text>
+<text class="mono muted" font-size="13" x="440" y="364">LPUSH</text>
+<path class="ln-grey" d="M492,359 H516" marker-end="url(#hm)"/>
+<rect class="cell" x="522" y="340" width="95.39999999999999" height="38" rx="5"/>
+<text class="mono" font-size="14" text-anchor="middle" x="569.7" y="364.0">match:903</text>
+<rect class="cell" x="625.4" y="340" width="95.39999999999999" height="38" rx="5"/>
+<text class="mono" font-size="14" text-anchor="middle" x="673.1" y="364.0">match:902</text>
+<rect class="cell" x="728.8" y="340" width="95.39999999999999" height="38" rx="5"/>
+<text class="mono" font-size="14" text-anchor="middle" x="776.5" y="364.0">match:901</text>
+<path class="ln-grey" d="M830.1999999999999,359 H854.1999999999999" marker-end="url(#hm)"/>
+<text class="mono muted" font-size="13" x="860.1999999999999" y="364">RPOP</text>
+<text class="muted" font-size="14" x="914.1999999999999" y="364">newest left, oldest right</text>
+<rect class="cell" x="440" y="428" width="95.39999999999999" height="38" rx="5"/>
+<text class="mono" font-size="14" text-anchor="middle" x="487.7" y="452.0">player:42</text>
+<rect class="cell" x="543.4" y="428" width="86.8" height="38" rx="5"/>
+<text class="mono" font-size="14" text-anchor="middle" x="586.8" y="452.0">player:7</text>
+<rect class="cell" x="638.1999999999999" y="428" width="95.39999999999999" height="38" rx="5"/>
+<text class="mono" font-size="14" text-anchor="middle" x="685.9" y="452.0">player:19</text>
+<text class="muted" font-size="14" x="749.5999999999999" y="452">unique members, no order</text>
+<rect class="cell" x="440" y="516" width="138.39999999999998" height="38" rx="5"/>
+<text class="mono" font-size="14" text-anchor="middle" x="509.2" y="540.0">player:7  9800</text>
+<rect class="cell" x="586.4" y="516" width="147.0" height="38" rx="5"/>
+<text class="mono" font-size="14" text-anchor="middle" x="659.9" y="540.0">player:42  9130</text>
+<rect class="cell" x="741.4" y="516" width="147.0" height="38" rx="5"/>
+<text class="mono" font-size="14" text-anchor="middle" x="814.9" y="540.0">player:19  8700</text>
+<text class="muted" font-size="14" x="904.4" y="540">unique members, ordered by score</text>
+</svg>

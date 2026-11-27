@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 500" width="1200" height="500" role="img" aria-label="Two INCR commands from servers 7 and 31 give 10; GET then SET from both servers gives 9 and loses one increment" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2933; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #5b6573; }
+  .okt { fill: #2f8a4a; }
+  .hlt { fill: #c8741f; }
+  .newt { fill: #3b6fd8; }
+  .band { font-size: 13px; font-weight: 600; letter-spacing: 1px; fill: #5b6573; }
+  .panel { fill: #f4f6fa; stroke: #d5dbe6; }
+  .box { fill: #ffffff; stroke: #c9ced6; stroke-width: 1.5; }
+  .box-ink { fill: #ffffff; stroke: #1f2933; stroke-width: 1.5; }
+  .box-new { fill: #ffffff; stroke: #3b6fd8; stroke-width: 2.5; }
+  .box-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
+  .box-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 2; }
+  .cell { fill: #eef0f3; stroke: #c9ced6; }
+  .cell-new { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .tag { fill: #e3ecfb; stroke: none; }
+  .tick { fill: #8c959f; }
+  .wedge { fill: #fdf3e7; stroke: #c8741f; stroke-width: 1.5; }
+  .ln { stroke: #1f2933; stroke-width: 2; fill: none; }
+  .ln-grey { stroke: #5b6573; stroke-width: 2; fill: none; }
+  .ln-hl { stroke: #c8741f; stroke-width: 2.5; fill: none; }
+  .ln-new { stroke: #3b6fd8; stroke-width: 2; fill: none; }
+  .ln-dash { stroke: #5b6573; stroke-width: 1.5; fill: none; stroke-dasharray: 6 5; }
+  .life { stroke: #c9ced6; stroke-width: 1.5; fill: none; stroke-dasharray: 4 5; }
+  .axis { stroke: #c9ced6; stroke-width: 1.5; fill: none; }
+  .head { fill: #1f2933; }
+  .head-mute { fill: #5b6573; }
+  .head-hl { fill: #c8741f; }
+  .head-new { fill: #3b6fd8; }
+  .dot { fill: #1f2933; }
+  .dot-t { fill: #ffffff; font-size: 13px; font-weight: 700; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-mute" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-hl" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-new" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+<rect width="1200" height="500" fill="#ffffff"/>
+<rect class="panel" x="30" y="20" width="555" height="460" rx="12"/>
+<text font-size="17" font-weight="600" x="50" y="52">GET, then SET in app code</text>
+<text class="mono muted" font-size="13" x="50" y="76">rl:player:42:1005 starts at 8</text>
+<text font-size="14" font-weight="600" text-anchor="middle" x="115" y="112">server 7</text>
+<path class="life" d="M115,122 V400"/>
+<text font-size="14" font-weight="600" text-anchor="middle" x="307" y="112">Redis main thread</text>
+<path class="life" d="M307,122 V400"/>
+<text font-size="14" font-weight="600" text-anchor="middle" x="500" y="112">server 31</text>
+<path class="life" d="M500,122 V400"/>
+<text class="muted" font-size="12" x="50" y="140">time</text>
+<path class="ln-dash" d="M60,148 V200" marker-end="url(#hm)"/>
+<rect class="panel" x="615" y="20" width="555" height="460" rx="12"/>
+<text font-size="17" font-weight="600" x="635" y="52">INCR on the server</text>
+<text class="mono muted" font-size="13" x="635" y="76">rl:player:42:1005 starts at 8</text>
+<text font-size="14" font-weight="600" text-anchor="middle" x="700" y="112">server 7</text>
+<path class="life" d="M700,122 V400"/>
+<text font-size="14" font-weight="600" text-anchor="middle" x="892" y="112">Redis main thread</text>
+<path class="life" d="M892,122 V400"/>
+<text font-size="14" font-weight="600" text-anchor="middle" x="1085" y="112">server 31</text>
+<path class="life" d="M1085,122 V400"/>
+<text class="muted" font-size="12" x="635" y="140">time</text>
+<path class="ln-dash" d="M645,148 V200" marker-end="url(#hm)"/>
+<rect class="box" x="227" y="150" width="160" height="40" rx="8"/>
+<text class="mono" font-size="14" text-anchor="middle" x="307" y="175">read 8</text>
+<path class="ln" d="M115,170 H221" marker-end="url(#h)"/>
+<text class="mono" font-size="13" text-anchor="middle" x="171.0" y="162">GET</text>
+<text class="mono muted" font-size="13" x="121" y="192">reply 8</text>
+<rect class="box" x="227" y="210" width="160" height="40" rx="8"/>
+<text class="mono" font-size="14" text-anchor="middle" x="307" y="235">read 8</text>
+<path class="ln" d="M500,230 H393" marker-end="url(#h)"/>
+<text class="mono" font-size="13" text-anchor="middle" x="443.5" y="222">GET</text>
+<text class="mono muted" font-size="13" text-anchor="end" x="494" y="252">reply 8</text>
+<rect class="box" x="227" y="270" width="160" height="40" rx="8"/>
+<text class="mono" font-size="14" text-anchor="middle" x="307" y="295">write 9</text>
+<path class="ln" d="M115,290 H221" marker-end="url(#h)"/>
+<text class="mono" font-size="13" text-anchor="middle" x="171.0" y="282">SET 9</text>
+<text class="mono muted" font-size="13" x="121" y="312">OK</text>
+<rect class="box-hl" x="227" y="330" width="160" height="40" rx="8"/>
+<text class="mono hlt" font-size="14" text-anchor="middle" x="307" y="355">write 9 again</text>
+<path class="ln" d="M500,350 H393" marker-end="url(#h)"/>
+<text class="mono" font-size="13" text-anchor="middle" x="443.5" y="342">SET 9</text>
+<text class="mono muted" font-size="13" text-anchor="end" x="494" y="372">OK</text>
+<rect class="box-hl" x="60" y="418" width="495" height="44" rx="8"/>
+<text class="hlt" font-size="15" font-weight="600" text-anchor="middle" x="307" y="446">Counter is 9 after two answers: one increment lost.</text>
+<rect class="box" x="812" y="160" width="160" height="40" rx="8"/>
+<text class="mono" font-size="14" text-anchor="middle" x="892" y="185">8 → 9</text>
+<path class="ln" d="M700,180 H806" marker-end="url(#h)"/>
+<text class="mono" font-size="13" text-anchor="middle" x="756.0" y="172">INCR</text>
+<text class="mono muted" font-size="13" x="706" y="202">reply 9</text>
+<rect class="box" x="812" y="240" width="160" height="40" rx="8"/>
+<text class="mono" font-size="14" text-anchor="middle" x="892" y="265">9 → 10</text>
+<path class="ln" d="M1085,260 H978" marker-end="url(#h)"/>
+<text class="mono" font-size="13" text-anchor="middle" x="1028.5" y="252">INCR</text>
+<text class="mono muted" font-size="13" text-anchor="end" x="1079" y="282">reply 10</text>
+<rect class="box-ok" x="645" y="418" width="495" height="44" rx="8"/>
+<text class="okt" font-size="15" font-weight="600" text-anchor="middle" x="892" y="446">Counter is 10 after two answers.</text>
+</svg>

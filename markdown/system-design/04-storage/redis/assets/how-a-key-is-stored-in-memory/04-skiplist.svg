@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 540" width="1200" height="540" role="img" aria-label="A six-member sorted set as a skiplist with spans on each link; the search for player:42 adds spans 2 and 1" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2933; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #5b6573; }
+  .okt { fill: #2f8a4a; }
+  .hlt { fill: #c8741f; }
+  .newt { fill: #3b6fd8; }
+  .band { font-size: 13px; font-weight: 600; letter-spacing: 1px; fill: #5b6573; }
+  .panel { fill: #f4f6fa; stroke: #d5dbe6; }
+  .box { fill: #ffffff; stroke: #c9ced6; stroke-width: 1.5; }
+  .box-ink { fill: #ffffff; stroke: #1f2933; stroke-width: 1.5; }
+  .box-new { fill: #ffffff; stroke: #3b6fd8; stroke-width: 2.5; }
+  .box-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
+  .box-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 2; }
+  .cell { fill: #eef0f3; stroke: #c9ced6; }
+  .cell-new { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .tag { fill: #e3ecfb; stroke: none; }
+  .tick { fill: #8c959f; }
+  .wedge { fill: #fdf3e7; stroke: #c8741f; stroke-width: 1.5; }
+  .ln { stroke: #1f2933; stroke-width: 2; fill: none; }
+  .ln-grey { stroke: #5b6573; stroke-width: 2; fill: none; }
+  .ln-hl { stroke: #c8741f; stroke-width: 2.5; fill: none; }
+  .ln-new { stroke: #3b6fd8; stroke-width: 2; fill: none; }
+  .ln-dash { stroke: #5b6573; stroke-width: 1.5; fill: none; stroke-dasharray: 6 5; }
+  .life { stroke: #c9ced6; stroke-width: 1.5; fill: none; stroke-dasharray: 4 5; }
+  .axis { stroke: #c9ced6; stroke-width: 1.5; fill: none; }
+  .head { fill: #1f2933; }
+  .head-mute { fill: #5b6573; }
+  .head-hl { fill: #c8741f; }
+  .head-new { fill: #3b6fd8; }
+  .dot { fill: #1f2933; }
+  .dot-t { fill: #ffffff; font-size: 13px; font-weight: 700; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-mute" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-hl" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-new" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+<rect width="1200" height="540" fill="#ffffff"/>
+<rect class="cell" x="40" y="384" width="104" height="32" rx="3"/>
+<text class="mono muted" font-size="12" x="54" y="405">L0</text>
+<rect class="cell" x="40" y="314" width="104" height="32" rx="3"/>
+<text class="mono muted" font-size="12" x="54" y="335">L1</text>
+<rect class="cell" x="40" y="244" width="104" height="32" rx="3"/>
+<text class="mono muted" font-size="12" x="54" y="265">L2</text>
+<text font-size="14" font-weight="600" text-anchor="middle" x="92.0" y="450">header</text>
+<rect class="cell" x="190" y="384" width="104" height="32" rx="3"/>
+<text class="mono muted" font-size="12" x="204" y="405">L0</text>
+<rect class="box" x="190" y="430" width="104" height="52" rx="6"/>
+<text class="mono" font-size="13" font-weight="600" text-anchor="middle" x="242.0" y="452">player:19</text>
+<text class="mono muted" font-size="13" text-anchor="middle" x="242.0" y="472">8700</text>
+<rect class="cell" x="330" y="384" width="104" height="32" rx="3"/>
+<text class="mono muted" font-size="12" x="344" y="405">L0</text>
+<rect class="cell" x="330" y="314" width="104" height="32" rx="3"/>
+<text class="mono muted" font-size="12" x="344" y="335">L1</text>
+<rect class="box" x="330" y="430" width="104" height="52" rx="6"/>
+<text class="mono" font-size="13" font-weight="600" text-anchor="middle" x="382.0" y="452">player:5</text>
+<text class="mono muted" font-size="13" text-anchor="middle" x="382.0" y="472">8950</text>
+<rect class="cell" x="470" y="384" width="104" height="32" rx="3"/>
+<text class="mono muted" font-size="12" x="484" y="405">L0</text>
+<rect class="box-new" x="470" y="430" width="104" height="52" rx="6"/>
+<text class="mono" font-size="13" font-weight="600" text-anchor="middle" x="522.0" y="452">player:42</text>
+<text class="mono muted" font-size="13" text-anchor="middle" x="522.0" y="472">9130</text>
+<rect class="cell" x="610" y="384" width="104" height="32" rx="3"/>
+<text class="mono muted" font-size="12" x="624" y="405">L0</text>
+<rect class="cell" x="610" y="314" width="104" height="32" rx="3"/>
+<text class="mono muted" font-size="12" x="624" y="335">L1</text>
+<rect class="cell" x="610" y="244" width="104" height="32" rx="3"/>
+<text class="mono muted" font-size="12" x="624" y="265">L2</text>
+<rect class="box" x="610" y="430" width="104" height="52" rx="6"/>
+<text class="mono" font-size="13" font-weight="600" text-anchor="middle" x="662.0" y="452">player:11</text>
+<text class="mono muted" font-size="13" text-anchor="middle" x="662.0" y="472">9420</text>
+<rect class="cell" x="750" y="384" width="104" height="32" rx="3"/>
+<text class="mono muted" font-size="12" x="764" y="405">L0</text>
+<rect class="box" x="750" y="430" width="104" height="52" rx="6"/>
+<text class="mono" font-size="13" font-weight="600" text-anchor="middle" x="802.0" y="452">player:7</text>
+<text class="mono muted" font-size="13" text-anchor="middle" x="802.0" y="472">9800</text>
+<rect class="cell" x="890" y="384" width="104" height="32" rx="3"/>
+<text class="mono muted" font-size="12" x="904" y="405">L0</text>
+<rect class="cell" x="890" y="314" width="104" height="32" rx="3"/>
+<text class="mono muted" font-size="12" x="904" y="335">L1</text>
+<rect class="box" x="890" y="430" width="104" height="52" rx="6"/>
+<text class="mono" font-size="13" font-weight="600" text-anchor="middle" x="942.0" y="452">player:23</text>
+<text class="mono muted" font-size="13" text-anchor="middle" x="942.0" y="472">10200</text>
+<text class="muted" font-size="13" x="1060" y="335">null</text>
+<text class="muted" font-size="13" x="1060" y="405">null</text>
+<text class="muted" font-size="13" x="1060" y="265">null</text>
+<path class="ln-grey" d="M114,260 H606" marker-end="url(#hm)"/>
+<text class="mono muted" font-size="13" font-weight="600" text-anchor="middle" x="367.0" y="252">4</text>
+<path class="ln-grey" d="M684,260 H1048" marker-end="url(#hm)"/>
+<path class="ln-hl" d="M114,330 H326" marker-end="url(#ho)"/>
+<text class="mono hlt" font-size="13" font-weight="600" text-anchor="middle" x="227.0" y="322">2</text>
+<path class="ln-grey" d="M404,330 H606" marker-end="url(#hm)"/>
+<text class="mono muted" font-size="13" font-weight="600" text-anchor="middle" x="512.0" y="322">2</text>
+<path class="ln-grey" d="M684,330 H886" marker-end="url(#hm)"/>
+<text class="mono muted" font-size="13" font-weight="600" text-anchor="middle" x="792.0" y="322">2</text>
+<path class="ln-grey" d="M964,330 H1048" marker-end="url(#hm)"/>
+<path class="ln-grey" d="M114,400 H186" marker-end="url(#hm)"/>
+<text class="mono muted" font-size="13" font-weight="600" text-anchor="middle" x="157.0" y="392">1</text>
+<path class="ln-grey" d="M264,400 H326" marker-end="url(#hm)"/>
+<text class="mono muted" font-size="13" font-weight="600" text-anchor="middle" x="302.0" y="392">1</text>
+<path class="ln-hl" d="M404,400 H466" marker-end="url(#ho)"/>
+<text class="mono hlt" font-size="13" font-weight="600" text-anchor="middle" x="442.0" y="392">1</text>
+<path class="ln-grey" d="M544,400 H606" marker-end="url(#hm)"/>
+<text class="mono muted" font-size="13" font-weight="600" text-anchor="middle" x="582.0" y="392">1</text>
+<path class="ln-grey" d="M684,400 H746" marker-end="url(#hm)"/>
+<text class="mono muted" font-size="13" font-weight="600" text-anchor="middle" x="722.0" y="392">1</text>
+<path class="ln-grey" d="M824,400 H886" marker-end="url(#hm)"/>
+<text class="mono muted" font-size="13" font-weight="600" text-anchor="middle" x="862.0" y="392">1</text>
+<path class="ln-grey" d="M964,400 H1048" marker-end="url(#hm)"/>
+<path class="ln-hl" d="M100,276 V310" marker-end="url(#ho)"/>
+<path class="ln-hl" d="M390,346 V380" marker-end="url(#ho)"/>
+<text class="band" font-size="15" x="40" y="44">SEARCH FOR player:42 (9130)</text>
+<text font-size="14" x="40" y="72">L2: header → player:11 would overshoot (9420), so drop to L1.</text>
+<text font-size="14" x="40" y="96">L1: header → player:5 (8950), span 2. player:5 → player:11 overshoots, so drop to L0.</text>
+<text font-size="14" x="40" y="120">L0: player:5 → player:42, span 1.   Spans 2 + 1 = 3, so ZRANK = 2 and ZREVRANK = 6 − 3 = 3.</text>
+<rect class="box" x="820" y="150" width="340" height="82" rx="8"/>
+<text font-size="14" font-weight="600" x="840" y="176">hash table beside it</text>
+<text class="mono muted" font-size="13" x="840" y="202">player:42 → 9130  (ZSCORE: O(1))</text>
+<text class="mono muted" font-size="13" x="840" y="222">… one entry per member</text>
+<text class="muted" font-size="13" x="40" y="520">Members are ordered from the lowest score. The orange path is the search; orange numbers are the spans it adds.</text>
+</svg>
