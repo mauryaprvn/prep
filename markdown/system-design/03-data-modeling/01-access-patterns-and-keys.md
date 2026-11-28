@@ -257,7 +257,7 @@ Random and time-prefixed IDs have different insertion patterns in an ordered ind
 | ULID | yes, 48-bit millisecond prefix | yes | timestamp readable, 80 random bits | 16 bytes, 26 characters as text |
 | Snowflake | yes | needs a unique `worker_id` per generator | timestamp, worker and sequence all readable | 8 bytes |
 
-The [UUID standard](https://www.rfc-editor.org/rfc/rfc9562.html#section-5.7) and [ULID specification](https://github.com/ulid/spec) define those formats. A Snowflake-style ID is another compact choice: a timestamp, assigned worker identity and sequence distinguish generated values. It requires unique worker assignments and defined clock-rollback behavior. [Snowflake implementation](https://github.com/twitter-archive/snowflake/tree/snowflake-2010)
+The [UUID standard](https://www.rfc-editor.org/rfc/rfc9562.html#section-5.7) and [ULID specification](https://github.com/ulid/spec) define those formats. A Snowflake-style ID is another compact choice: a timestamp, assigned worker identity and sequence distinguish generated values. It requires unique worker assignments and defined clock-rollback behavior. [Snowflake implementation](https://github.com/twitter-archive/snowflake/tree/snowflake-2010). [Unique ID Generation](../05-scaling-data/06-unique-id-generation.md) covers worker-ID assignment, clock rollback and the other generation schemes.
 
 Do not derive a business ordering guarantee merely from an ID's time prefix. Concurrent generators and clocks complicate that guarantee. If a channel needs a strict accepted-message sequence, select a sequencing mechanism and evaluate its contention.
 

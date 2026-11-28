@@ -1,0 +1,115 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 660" width="1200" height="660" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2430; white-space: pre; }
+  .t { font-size: 21px; font-weight: 600; }
+  .h { font-size: 18px; font-weight: 600; }
+  .l { font-size: 17px; }
+  .s { font-size: 15px; fill: #8b919c; }
+  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; }
+  .ms { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; fill: #8b919c; }
+</style>
+<rect width="1200" height="660" fill="#ffffff"/>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#1f2430"/></marker><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#c98a12"/></marker><marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#2c7a5b"/></marker></defs>
+<text class="t" x="40" y="50" text-anchor="start">Where 1,000 new posts land under three storage layouts</text>
+<text class="h" x="210" y="96" text-anchor="start">One B-tree</text>
+<text class="s" x="210" y="118" text-anchor="start">Postgres, InnoDB</text>
+<text class="h" x="520" y="96" text-anchor="start">Range-partitioned</text>
+<text class="s" x="520" y="118" text-anchor="start">Spanner, CockroachDB, Bigtable</text>
+<text class="h" x="830" y="96" text-anchor="start">Hash-partitioned</text>
+<text class="s" x="830" y="118" text-anchor="start">Cassandra, DynamoDB</text>
+<text class="h" x="40" y="230" text-anchor="start">Time-ordered IDs</text>
+<text class="s" x="40" y="254" text-anchor="start">Snowflake, UUIDv7</text>
+<rect x="200" y="140" width="300" height="230" rx="8" fill="#fafbfc" stroke="#d9dde3" stroke-width="1.5"/>
+<text class="ms" x="214" y="166" text-anchor="start">leaf pages</text>
+<rect x="214" y="180" width="60" height="104" rx="4" fill="#f2f4f7" stroke="#d9dde3" stroke-width="1"/>
+<text class="m" x="244" y="306" text-anchor="middle">0</text>
+<rect x="283" y="180" width="60" height="104" rx="4" fill="#f2f4f7" stroke="#d9dde3" stroke-width="1"/>
+<text class="m" x="313" y="306" text-anchor="middle">0</text>
+<rect x="352" y="180" width="60" height="104" rx="4" fill="#f2f4f7" stroke="#d9dde3" stroke-width="1"/>
+<text class="m" x="382" y="306" text-anchor="middle">0</text>
+<rect x="421" y="180" width="60" height="104" rx="4" fill="#f2f4f7" stroke="#d9dde3" stroke-width="1"/>
+<rect x="423" y="182.0" width="56" height="100.0" rx="3" fill="#dcefe5" stroke="#2c7a5b" stroke-width="1.5"/>
+<text class="m" x="451" y="306" text-anchor="middle">1000</text>
+<text class="s" x="214" y="336" text-anchor="start" style="fill:#2c7a5b">appends to the last page,</text>
+<text class="s" x="214" y="356" text-anchor="start" style="fill:#2c7a5b">which stays in memory</text>
+<rect x="510" y="140" width="300" height="230" rx="8" fill="#fafbfc" stroke="#d9dde3" stroke-width="1.5"/>
+<text class="ms" x="524" y="166" text-anchor="start">key ranges, one node each</text>
+<rect x="524" y="180" width="60" height="104" rx="4" fill="#f2f4f7" stroke="#d9dde3" stroke-width="1"/>
+<text class="m" x="554" y="306" text-anchor="middle">0</text>
+<rect x="593" y="180" width="60" height="104" rx="4" fill="#f2f4f7" stroke="#d9dde3" stroke-width="1"/>
+<text class="m" x="623" y="306" text-anchor="middle">0</text>
+<rect x="662" y="180" width="60" height="104" rx="4" fill="#f2f4f7" stroke="#d9dde3" stroke-width="1"/>
+<text class="m" x="692" y="306" text-anchor="middle">0</text>
+<rect x="731" y="180" width="60" height="104" rx="4" fill="#f2f4f7" stroke="#d9dde3" stroke-width="1"/>
+<rect x="733" y="182.0" width="56" height="100.0" rx="3" fill="#fbf0dc" stroke="#c98a12" stroke-width="1.5"/>
+<text class="m" x="761" y="306" text-anchor="middle">1000</text>
+<text class="s" x="524" y="336" text-anchor="start" style="fill:#c98a12">the newest range takes</text>
+<text class="s" x="524" y="356" text-anchor="start" style="fill:#c98a12">every insert: one busy node</text>
+<rect x="820" y="140" width="300" height="230" rx="8" fill="#fafbfc" stroke="#d9dde3" stroke-width="1.5"/>
+<text class="ms" x="834" y="166" text-anchor="start">nodes chosen by hash(id)</text>
+<rect x="834" y="180" width="60" height="104" rx="4" fill="#f2f4f7" stroke="#d9dde3" stroke-width="1"/>
+<rect x="836" y="257.0" width="56" height="25.0" rx="3" fill="#dcefe5" stroke="#2c7a5b" stroke-width="1.5"/>
+<text class="m" x="864" y="306" text-anchor="middle">250</text>
+<rect x="903" y="180" width="60" height="104" rx="4" fill="#f2f4f7" stroke="#d9dde3" stroke-width="1"/>
+<rect x="905" y="257.0" width="56" height="25.0" rx="3" fill="#dcefe5" stroke="#2c7a5b" stroke-width="1.5"/>
+<text class="m" x="933" y="306" text-anchor="middle">250</text>
+<rect x="972" y="180" width="60" height="104" rx="4" fill="#f2f4f7" stroke="#d9dde3" stroke-width="1"/>
+<rect x="974" y="257.0" width="56" height="25.0" rx="3" fill="#dcefe5" stroke="#2c7a5b" stroke-width="1.5"/>
+<text class="m" x="1002" y="306" text-anchor="middle">250</text>
+<rect x="1041" y="180" width="60" height="104" rx="4" fill="#f2f4f7" stroke="#d9dde3" stroke-width="1"/>
+<rect x="1043" y="257.0" width="56" height="25.0" rx="3" fill="#dcefe5" stroke="#2c7a5b" stroke-width="1.5"/>
+<text class="m" x="1071" y="306" text-anchor="middle">250</text>
+<text class="s" x="834" y="336" text-anchor="start" style="fill:#2c7a5b">hash(id) spreads inserts</text>
+<text class="s" x="834" y="356" text-anchor="start" style="fill:#2c7a5b">whatever the ID order</text>
+<text class="h" x="40" y="474" text-anchor="start">Random IDs</text>
+<text class="s" x="40" y="498" text-anchor="start">UUIDv4</text>
+<rect x="200" y="384" width="300" height="230" rx="8" fill="#fafbfc" stroke="#d9dde3" stroke-width="1.5"/>
+<text class="ms" x="214" y="410" text-anchor="start">leaf pages</text>
+<rect x="214" y="424" width="60" height="104" rx="4" fill="#f2f4f7" stroke="#d9dde3" stroke-width="1"/>
+<rect x="216" y="501.0" width="56" height="25.0" rx="3" fill="#fbf0dc" stroke="#c98a12" stroke-width="1.5"/>
+<text class="m" x="244" y="550" text-anchor="middle">250</text>
+<rect x="283" y="424" width="60" height="104" rx="4" fill="#f2f4f7" stroke="#d9dde3" stroke-width="1"/>
+<rect x="285" y="501.0" width="56" height="25.0" rx="3" fill="#fbf0dc" stroke="#c98a12" stroke-width="1.5"/>
+<text class="m" x="313" y="550" text-anchor="middle">250</text>
+<rect x="352" y="424" width="60" height="104" rx="4" fill="#f2f4f7" stroke="#d9dde3" stroke-width="1"/>
+<rect x="354" y="501.0" width="56" height="25.0" rx="3" fill="#fbf0dc" stroke="#c98a12" stroke-width="1.5"/>
+<text class="m" x="382" y="550" text-anchor="middle">250</text>
+<rect x="421" y="424" width="60" height="104" rx="4" fill="#f2f4f7" stroke="#d9dde3" stroke-width="1"/>
+<rect x="423" y="501.0" width="56" height="25.0" rx="3" fill="#fbf0dc" stroke="#c98a12" stroke-width="1.5"/>
+<text class="m" x="451" y="550" text-anchor="middle">250</text>
+<text class="s" x="214" y="580" text-anchor="start" style="fill:#c98a12">each insert reads and may</text>
+<text class="s" x="214" y="600" text-anchor="start" style="fill:#c98a12">split a random page</text>
+<rect x="510" y="384" width="300" height="230" rx="8" fill="#fafbfc" stroke="#d9dde3" stroke-width="1.5"/>
+<text class="ms" x="524" y="410" text-anchor="start">key ranges, one node each</text>
+<rect x="524" y="424" width="60" height="104" rx="4" fill="#f2f4f7" stroke="#d9dde3" stroke-width="1"/>
+<rect x="526" y="501.0" width="56" height="25.0" rx="3" fill="#dcefe5" stroke="#2c7a5b" stroke-width="1.5"/>
+<text class="m" x="554" y="550" text-anchor="middle">250</text>
+<rect x="593" y="424" width="60" height="104" rx="4" fill="#f2f4f7" stroke="#d9dde3" stroke-width="1"/>
+<rect x="595" y="501.0" width="56" height="25.0" rx="3" fill="#dcefe5" stroke="#2c7a5b" stroke-width="1.5"/>
+<text class="m" x="623" y="550" text-anchor="middle">250</text>
+<rect x="662" y="424" width="60" height="104" rx="4" fill="#f2f4f7" stroke="#d9dde3" stroke-width="1"/>
+<rect x="664" y="501.0" width="56" height="25.0" rx="3" fill="#dcefe5" stroke="#2c7a5b" stroke-width="1.5"/>
+<text class="m" x="692" y="550" text-anchor="middle">250</text>
+<rect x="731" y="424" width="60" height="104" rx="4" fill="#f2f4f7" stroke="#d9dde3" stroke-width="1"/>
+<rect x="733" y="501.0" width="56" height="25.0" rx="3" fill="#dcefe5" stroke="#2c7a5b" stroke-width="1.5"/>
+<text class="m" x="761" y="550" text-anchor="middle">250</text>
+<text class="s" x="524" y="580" text-anchor="start" style="fill:#2c7a5b">inserts spread over</text>
+<text class="s" x="524" y="600" text-anchor="start" style="fill:#2c7a5b">every range's node</text>
+<rect x="820" y="384" width="300" height="230" rx="8" fill="#fafbfc" stroke="#d9dde3" stroke-width="1.5"/>
+<text class="ms" x="834" y="410" text-anchor="start">nodes chosen by hash(id)</text>
+<rect x="834" y="424" width="60" height="104" rx="4" fill="#f2f4f7" stroke="#d9dde3" stroke-width="1"/>
+<rect x="836" y="501.0" width="56" height="25.0" rx="3" fill="#dcefe5" stroke="#2c7a5b" stroke-width="1.5"/>
+<text class="m" x="864" y="550" text-anchor="middle">250</text>
+<rect x="903" y="424" width="60" height="104" rx="4" fill="#f2f4f7" stroke="#d9dde3" stroke-width="1"/>
+<rect x="905" y="501.0" width="56" height="25.0" rx="3" fill="#dcefe5" stroke="#2c7a5b" stroke-width="1.5"/>
+<text class="m" x="933" y="550" text-anchor="middle">250</text>
+<rect x="972" y="424" width="60" height="104" rx="4" fill="#f2f4f7" stroke="#d9dde3" stroke-width="1"/>
+<rect x="974" y="501.0" width="56" height="25.0" rx="3" fill="#dcefe5" stroke="#2c7a5b" stroke-width="1.5"/>
+<text class="m" x="1002" y="550" text-anchor="middle">250</text>
+<rect x="1041" y="424" width="60" height="104" rx="4" fill="#f2f4f7" stroke="#d9dde3" stroke-width="1"/>
+<rect x="1043" y="501.0" width="56" height="25.0" rx="3" fill="#dcefe5" stroke="#2c7a5b" stroke-width="1.5"/>
+<text class="m" x="1071" y="550" text-anchor="middle">250</text>
+<text class="s" x="834" y="580" text-anchor="start" style="fill:#2c7a5b">hash(id) spreads inserts</text>
+<text class="s" x="834" y="600" text-anchor="start" style="fill:#2c7a5b">whatever the ID order</text>
+<text class="l" x="40" y="640" text-anchor="start">The same ID order is cheap on one B-tree and concentrates load on a range-partitioned store.</text>
+</svg>

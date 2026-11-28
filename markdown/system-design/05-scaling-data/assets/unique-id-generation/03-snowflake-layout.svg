@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 560" width="1200" height="560" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2430; white-space: pre; }
+  .t { font-size: 21px; font-weight: 600; }
+  .h { font-size: 18px; font-weight: 600; }
+  .l { font-size: 17px; }
+  .s { font-size: 15px; fill: #8b919c; }
+  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; }
+  .ms { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; fill: #8b919c; }
+</style>
+<rect width="1200" height="560" fill="#ffffff"/>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#1f2430"/></marker><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#c98a12"/></marker><marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#2c7a5b"/></marker></defs>
+<text class="t" x="40" y="50" text-anchor="start">The 64 bits of post ID 384999358980050949</text>
+<rect x="40" y="110" width="17.5" height="92" rx="4" fill="#f2f4f7" stroke="#d9dde3" stroke-width="2"/>
+<text class="ms" x="48.75" y="98" text-anchor="middle">bit 63</text>
+<text class="m" x="48.75" y="166" text-anchor="middle">0</text>
+<rect x="57.5" y="110" width="717.5" height="92" rx="4" fill="#e3ecf8" stroke="#3f6fb5" stroke-width="2"/>
+<text class="ms" x="416.25" y="98" text-anchor="middle">bits 62-22</text>
+<text class="h" x="416.25" y="144" text-anchor="middle">timestamp: ms since 2024-01-01 UTC</text>
+<text class="m" x="416.25" y="176" text-anchor="middle" style="fill:#1f2430">00001010101011111001010111000001000111011</text>
+<rect x="775.0" y="110" width="175.0" height="92" rx="4" fill="#dcefe5" stroke="#2c7a5b" stroke-width="2"/>
+<text class="ms" x="862.5" y="98" text-anchor="middle">bits 21-12</text>
+<text class="h" x="862.5" y="144" text-anchor="middle">worker</text>
+<text class="ms" x="862.5" y="176" text-anchor="middle" style="fill:#1f2430">0000100101</text>
+<rect x="950.0" y="110" width="210.0" height="92" rx="4" fill="#fbf0dc" stroke="#c98a12" stroke-width="2"/>
+<text class="ms" x="1055.0" y="98" text-anchor="middle">bits 11-0</text>
+<text class="h" x="1055.0" y="144" text-anchor="middle">sequence</text>
+<text class="ms" x="1055.0" y="176" text-anchor="middle" style="fill:#1f2430">000000000101</text>
+<text class="m" x="57.5" y="240" text-anchor="start">91,791,000,123 ms after the epoch</text>
+<text class="ms" x="57.5" y="264" text-anchor="start">= 2026-11-28 09:30:00.123 UTC</text>
+<text class="m" x="775.0" y="240" text-anchor="start">37</text>
+<text class="ms" x="775.0" y="264" text-anchor="start">which process</text>
+<text class="m" x="950.0" y="240" text-anchor="start">5</text>
+<text class="ms" x="950.0" y="264" text-anchor="start">6th ID this ms</text>
+<line x1="40" y1="296" x2="1160" y2="296" stroke="#d9dde3" stroke-width="1.5"/>
+<text class="h" x="40" y="334" text-anchor="start">Encode</text>
+<text class="m" x="160" y="334" text-anchor="start">id = t &lt;&lt; 22 | worker &lt;&lt; 12 | sequence</text>
+<text class="m" x="160" y="360" text-anchor="start">   = 91791000123 × 4194304 + 37 × 4096 + 5 = 384999358980050949</text>
+<text class="h" x="40" y="404" text-anchor="start">Decode</text>
+<text class="m" x="160" y="404" text-anchor="start">t = id &gt;&gt; 22     worker = (id &gt;&gt; 12) &amp; 1023     sequence = id &amp; 4095</text>
+<line x1="40" y1="436" x2="1160" y2="436" stroke="#d9dde3" stroke-width="1.5"/>
+<text class="h" x="40" y="472" text-anchor="start">41 bits of ms</text>
+<text class="m" x="40" y="498" text-anchor="start">2^41 ms = 69.7 years</text>
+<text class="s" x="40" y="522" text-anchor="start">this epoch ends 2093-09-06</text>
+<text class="h" x="420" y="472" text-anchor="start">10 bits of worker</text>
+<text class="m" x="420" y="498" text-anchor="start">1,024 generators</text>
+<text class="s" x="420" y="522" text-anchor="start">running at the same time</text>
+<text class="h" x="800" y="472" text-anchor="start">12 bits of sequence</text>
+<text class="m" x="800" y="498" text-anchor="start">4,096 IDs per ms</text>
+<text class="s" x="800" y="522" text-anchor="start">per worker: 4.1 million a second</text>
+</svg>

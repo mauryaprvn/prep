@@ -61,7 +61,7 @@ The article's "core infrastructure primitives" mostly live in **foundations and 
 | --- | --- | --- |
 | URL shortener (TinyURL) | [D1] drill ([Drills](../11-drills/00-overview.md)) | Key generation, base62, read/write ratio, sharding |
 | API rate limiter (algorithms) | [D2] drill | Token / leaky bucket, sliding window — single-node first |
-| Unique ID generator (Snowflake) | [F2] key & index design ([System Design](../index.md)) | Clock + machine id + sequence; ordering guarantees |
+| Unique ID generator (Snowflake) | [F18] [Unique ID Generation](../05-scaling-data/06-unique-id-generation.md) | Clock + machine id + sequence; worker-ID leases, clock rollback, ordering guarantees |
 | Distributed cache (Redis) | [F8] caching + [redis-internals](../04-storage/05-redis-internals.md) | Eviction, write policy, stampede, hot keys |
 | Key-value store (DynamoDB) | [F3]/[F6] + [storage engines](../04-storage/03-database-storage-engines.md) | Quorum, anti-entropy, tunable consistency |
 | API gateway | [F4] networking & connection patterns | Auth, routing, throttling, request shaping |
@@ -150,7 +150,7 @@ Prompts the article treats as standalone that have **no node in the DAG yet**. L
 | Twitter timeline | B1 |
 | Typeahead | B5 |
 | Uber / Lyft | B3 |
-| Unique ID generator | F2 |
+| Unique ID generator | F18 |
 | URL shortener (TinyURL) | D1 |
 | Web crawler | B13 |
 | WhatsApp | B2 |

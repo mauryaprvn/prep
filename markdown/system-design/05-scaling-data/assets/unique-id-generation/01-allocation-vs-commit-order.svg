@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 520" width="1200" height="520" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2430; white-space: pre; }
+  .t { font-size: 21px; font-weight: 600; }
+  .h { font-size: 18px; font-weight: 600; }
+  .l { font-size: 17px; }
+  .s { font-size: 15px; fill: #8b919c; }
+  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; }
+  .ms { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; fill: #8b919c; }
+</style>
+<rect width="1200" height="520" fill="#ffffff"/>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#1f2430"/></marker><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#c98a12"/></marker><marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#2c7a5b"/></marker></defs>
+<text class="t" x="40" y="50" text-anchor="start">Posts 101 and 102: the sequence hands out IDs in one order, and transactions commit in another</text>
+<line x1="260.0" y1="410" x2="1142.0" y2="410" stroke="#8b919c" stroke-width="1.5"/>
+<line x1="260.0" y1="404" x2="260.0" y2="416" stroke="#8b919c" stroke-width="1.5"/>
+<text class="ms" x="260.0" y="438" text-anchor="middle">09:30:00.000</text>
+<line x1="470.0" y1="404" x2="470.0" y2="416" stroke="#8b919c" stroke-width="1.5"/>
+<text class="ms" x="470.0" y="438" text-anchor="middle">09:30:00.100</text>
+<line x1="680.0" y1="404" x2="680.0" y2="416" stroke="#8b919c" stroke-width="1.5"/>
+<text class="ms" x="680.0" y="438" text-anchor="middle">09:30:00.200</text>
+<line x1="890.0" y1="404" x2="890.0" y2="416" stroke="#8b919c" stroke-width="1.5"/>
+<text class="ms" x="890.0" y="438" text-anchor="middle">09:30:00.300</text>
+<line x1="1100.0" y1="404" x2="1100.0" y2="416" stroke="#8b919c" stroke-width="1.5"/>
+<text class="ms" x="1100.0" y="438" text-anchor="middle">09:30:00.400</text>
+<text class="s" x="1142.0" y="400" text-anchor="end">time</text>
+<text class="h" x="40" y="136" text-anchor="start">T1: post with photos</text>
+<line x1="260.0" y1="130" x2="1142.0" y2="130" stroke="#d9dde3" stroke-width="1"/>
+<text class="h" x="40" y="226" text-anchor="start">T2: text post</text>
+<line x1="260.0" y1="220" x2="1142.0" y2="220" stroke="#d9dde3" stroke-width="1"/>
+<text class="h" x="40" y="326" text-anchor="start">Search indexer</text>
+<line x1="260.0" y1="320" x2="1142.0" y2="320" stroke="#d9dde3" stroke-width="1"/>
+<rect x="260.0" y="116" width="630.0" height="28" rx="6" fill="#f2f4f7" stroke="#d9dde3" stroke-width="1.5"/>
+<text class="ms" x="270.0" y="136" text-anchor="start">nextval → 101, uploads photo rows</text>
+<rect x="886.0" y="112" width="8" height="36" rx="2" fill="#c98a12" stroke="none" stroke-width="0"/>
+<text class="m" x="900.0" y="106" text-anchor="start" style="fill:#c98a12">COMMIT 101 at .300</text>
+<rect x="302.0" y="206" width="84.0" height="28" rx="6" fill="#f2f4f7" stroke="#d9dde3" stroke-width="1.5"/>
+<text class="ms" x="302.0" y="196" text-anchor="start">nextval → 102</text>
+<rect x="382.0" y="202" width="8" height="36" rx="2" fill="#2c7a5b" stroke="none" stroke-width="0"/>
+<text class="m" x="398.0" y="226" text-anchor="start" style="fill:#2c7a5b">COMMIT 102 at .060</text>
+<circle cx="470.0" cy="320" r="7" fill="#1f2430" stroke="none" stroke-width="2"/>
+<text class="m" x="470.0" y="348" text-anchor="middle">post_id &gt; 100</text>
+<text class="ms" x="470.0" y="370" text-anchor="middle">sees 102, cursor = 102</text>
+<circle cx="1100.0" cy="320" r="7" fill="#1f2430" stroke="none" stroke-width="2"/>
+<text class="m" x="1100.0" y="348" text-anchor="middle">post_id &gt; 102</text>
+<text class="ms" x="1100.0" y="370" text-anchor="middle">sees nothing</text>
+<polyline points="890.0,150 890.0,300" fill="none" stroke="#c98a12" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#ah)"/>
+<text class="s" x="900.0" y="280" text-anchor="start">101 becomes visible here,</text>
+<text class="s" x="900.0" y="298" text-anchor="start">below the cursor</text>
+<line x1="40" y1="462" x2="1160" y2="462" stroke="#d9dde3" stroke-width="1.5"/>
+<text class="l" x="40" y="496" text-anchor="start">The indexer saw 102 before 101 existed for any reader. Its cursor moved past 101, so no later poll returns it.</text>
+</svg>

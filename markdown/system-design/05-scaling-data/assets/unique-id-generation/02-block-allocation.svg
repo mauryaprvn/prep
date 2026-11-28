@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 600" width="1200" height="600" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2430; white-space: pre; }
+  .t { font-size: 21px; font-weight: 600; }
+  .h { font-size: 18px; font-weight: 600; }
+  .l { font-size: 17px; }
+  .s { font-size: 15px; fill: #8b919c; }
+  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; }
+  .ms { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; fill: #8b919c; }
+</style>
+<rect width="1200" height="600" fill="#ffffff"/>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#1f2430"/></marker><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#c98a12"/></marker><marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#2c7a5b"/></marker></defs>
+<text class="t" x="40" y="50" text-anchor="start">Two post servers take blocks of 1,000 IDs from one allocator row</text>
+<rect x="40" y="80" width="470" height="330" rx="8" fill="#fafbfc" stroke="#d9dde3" stroke-width="1.5"/>
+<text class="h" x="60" y="114" text-anchor="start">Allocator database: table id_blocks</text>
+<rect x="60" y="132" width="430" height="34" rx="4" fill="#f2f4f7" stroke="none" stroke-width="0"/>
+<text class="m" x="76" y="155" text-anchor="start" style="font-weight:600">name   next_id</text>
+<text class="m" x="76" y="190" text-anchor="start">post   2001     before any server starts</text>
+<line x1="60" y1="206" x2="490" y2="206" stroke="#d9dde3" stroke-width="1.5"/>
+<text class="m" x="76" y="232" text-anchor="start">A: next_id 2001 → 3001</text>
+<text class="ms" x="76" y="254" text-anchor="start">returns 2001-3000</text>
+<text class="m" x="76" y="282" text-anchor="start">B: next_id 3001 → 4001</text>
+<text class="ms" x="76" y="304" text-anchor="start">returns 3001-4000</text>
+<text class="m" x="76" y="332" text-anchor="start">A: next_id 4001 → 5001</text>
+<text class="ms" x="76" y="354" text-anchor="start">returns 4001-5000, A's next block</text>
+<text class="s" x="60" y="394" text-anchor="start">one UPDATE ... RETURNING per block</text>
+<rect x="600" y="90" width="560" height="140" rx="8" fill="#dcefe5" stroke="#2c7a5b" stroke-width="2"/>
+<text class="h" x="616" y="120" text-anchor="start" style="fill:#1f2430">Server A</text>
+<text class="m" x="616" y="148" text-anchor="start">current block  2001-3000   next to issue 2101</text>
+<text class="m" x="616" y="172" text-anchor="start">next block     4001-5000   fetched at 10% used</text>
+<text class="m" x="616" y="196" text-anchor="start">issues IDs from memory, no network call</text>
+<rect x="600" y="260" width="560" height="116" rx="8" fill="#dcefe5" stroke="#2c7a5b" stroke-width="2"/>
+<text class="h" x="616" y="290" text-anchor="start" style="fill:#1f2430">Server B</text>
+<text class="m" x="616" y="318" text-anchor="start">current block  3001-4000   next to issue 3061</text>
+<text class="m" x="616" y="342" text-anchor="start">issues IDs from memory, no network call</text>
+<polyline points="510,236 596,160" fill="none" stroke="#1f2430" stroke-width="2" marker-end="url(#a)"/>
+<polyline points="510,292 596,318" fill="none" stroke="#1f2430" stroke-width="2" marker-end="url(#a)"/>
+<polyline points="510,348 596,190" fill="none" stroke="#1f2430" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#a)"/>
+<text class="h" x="40" y="452" text-anchor="start">Posts in the order they were created, with the ID each one got:</text>
+<rect x="40" y="470" width="170" height="50" rx="6" fill="#f2f4f7" stroke="#d9dde3" stroke-width="1.5"/>
+<text class="m" x="125" y="501" text-anchor="middle">2098  (A)</text>
+<polyline points="210,495 224,495" fill="none" stroke="#1f2430" stroke-width="2" marker-end="url(#a)"/>
+<rect x="226" y="470" width="170" height="50" rx="6" fill="#f2f4f7" stroke="#d9dde3" stroke-width="1.5"/>
+<text class="m" x="311" y="501" text-anchor="middle">3058  (B)</text>
+<polyline points="396,495 410,495" fill="none" stroke="#1f2430" stroke-width="2" marker-end="url(#a)"/>
+<rect x="412" y="470" width="170" height="50" rx="6" fill="#f2f4f7" stroke="#d9dde3" stroke-width="1.5"/>
+<text class="m" x="497" y="501" text-anchor="middle">3059  (B)</text>
+<polyline points="582,495 596,495" fill="none" stroke="#1f2430" stroke-width="2" marker-end="url(#a)"/>
+<rect x="598" y="470" width="170" height="50" rx="6" fill="#f2f4f7" stroke="#d9dde3" stroke-width="1.5"/>
+<text class="m" x="683" y="501" text-anchor="middle">2099  (A)</text>
+<polyline points="768,495 782,495" fill="none" stroke="#1f2430" stroke-width="2" marker-end="url(#a)"/>
+<rect x="784" y="470" width="170" height="50" rx="6" fill="#f2f4f7" stroke="#d9dde3" stroke-width="1.5"/>
+<text class="m" x="869" y="501" text-anchor="middle">3060  (B)</text>
+<polyline points="954,495 968,495" fill="none" stroke="#1f2430" stroke-width="2" marker-end="url(#a)"/>
+<rect x="970" y="470" width="170" height="50" rx="6" fill="#f2f4f7" stroke="#d9dde3" stroke-width="1.5"/>
+<text class="m" x="1055" y="501" text-anchor="middle">2100  (A)</text>
+<text class="l" x="40" y="562" text-anchor="start" style="fill:#c98a12">Sorted by ID, all of A's posts in block 2001-3000 come before all of B's posts in 3001-4000.</text>
+<text class="s" x="40" y="586" text-anchor="start">IDs are unique and compact, and they carry no creation order across servers.</text>
+</svg>

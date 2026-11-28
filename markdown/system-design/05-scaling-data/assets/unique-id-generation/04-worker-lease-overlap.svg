@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 640" width="1200" height="640" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2430; white-space: pre; }
+  .t { font-size: 21px; font-weight: 600; }
+  .h { font-size: 18px; font-weight: 600; }
+  .l { font-size: 17px; }
+  .s { font-size: 15px; fill: #8b919c; }
+  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; }
+  .ms { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; fill: #8b919c; }
+</style>
+<rect width="1200" height="640" fill="#ffffff"/>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#1f2430"/></marker><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#c98a12"/></marker><marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#2c7a5b"/></marker></defs>
+<text class="t" x="40" y="50" text-anchor="start">Worker ID 37 after process A pauses for 15 s with a 10 s lease</text>
+<text class="h" x="40" y="96" text-anchor="start" style="fill:#c98a12">Without a deadline</text>
+<text class="h" x="40" y="140" text-anchor="start">process A</text>
+<rect x="220" y="124" width="96" height="26" rx="4" fill="#dcefe5" stroke="#2c7a5b" stroke-width="1.5"/>
+<text class="ms" x="228" y="142" text-anchor="start" style="fill:#1f2430">issues</text>
+<rect x="316" y="124" width="360" height="26" rx="4" fill="#f2f4f7" stroke="#d9dde3" stroke-width="1.5" stroke-dasharray="5 4"/>
+<text class="ms" x="496.0" y="142" text-anchor="middle">paused (GC or VM freeze)</text>
+<rect x="676" y="124" width="120" height="26" rx="4" fill="#fbf0dc" stroke="#c98a12" stroke-width="2"/>
+<text class="ms" x="684" y="142" text-anchor="start" style="fill:#1f2430">issues</text>
+<text class="h" x="40" y="192" text-anchor="start">lease on 37</text>
+<rect x="220" y="176" width="240" height="26" rx="4" fill="#e3ecf8" stroke="#3f6fb5" stroke-width="1.5"/>
+<text class="ms" x="228" y="194" text-anchor="start" style="fill:#1f2430">A until 10 s</text>
+<rect x="508" y="176" width="432" height="26" rx="4" fill="#e3ecf8" stroke="#3f6fb5" stroke-width="1.5"/>
+<text class="ms" x="516" y="194" text-anchor="start" style="fill:#1f2430">B from 12 s</text>
+<text class="h" x="40" y="244" text-anchor="start">process B</text>
+<rect x="508" y="228" width="432" height="26" rx="4" fill="#dcefe5" stroke="#2c7a5b" stroke-width="1.5"/>
+<text class="ms" x="516" y="246" text-anchor="start" style="fill:#1f2430">issues</text>
+<rect x="676" y="116" width="120" height="146" rx="4" fill="none" stroke="#c98a12" stroke-width="2" stroke-dasharray="6 4"/>
+<line x1="220" y1="282" x2="940" y2="282" stroke="#8b919c" stroke-width="1.5"/>
+<line x1="220" y1="277" x2="220" y2="287" stroke="#8b919c" stroke-width="1.5"/>
+<text class="ms" x="220" y="306" text-anchor="middle">0 s</text>
+<line x1="340" y1="277" x2="340" y2="287" stroke="#8b919c" stroke-width="1.5"/>
+<text class="ms" x="340" y="306" text-anchor="middle">5 s</text>
+<line x1="460" y1="277" x2="460" y2="287" stroke="#8b919c" stroke-width="1.5"/>
+<text class="ms" x="460" y="306" text-anchor="middle">10 s</text>
+<line x1="580" y1="277" x2="580" y2="287" stroke="#8b919c" stroke-width="1.5"/>
+<text class="ms" x="580" y="306" text-anchor="middle">15 s</text>
+<line x1="700" y1="277" x2="700" y2="287" stroke="#8b919c" stroke-width="1.5"/>
+<text class="ms" x="700" y="306" text-anchor="middle">20 s</text>
+<line x1="820" y1="277" x2="820" y2="287" stroke="#8b919c" stroke-width="1.5"/>
+<text class="ms" x="820" y="306" text-anchor="middle">25 s</text>
+<line x1="940" y1="277" x2="940" y2="287" stroke="#8b919c" stroke-width="1.5"/>
+<text class="ms" x="940" y="306" text-anchor="middle">30 s</text>
+<text class="s" x="960" y="132" text-anchor="start" style="fill:#c98a12">19 s to 24 s: A and B</text>
+<text class="s" x="960" y="152" text-anchor="start" style="fill:#c98a12">both put worker 37 and</text>
+<text class="s" x="960" y="172" text-anchor="start" style="fill:#c98a12">the same timestamps</text>
+<text class="s" x="960" y="192" text-anchor="start" style="fill:#c98a12">into IDs. The first ID</text>
+<text class="s" x="960" y="212" text-anchor="start" style="fill:#c98a12">in each ms has</text>
+<text class="s" x="960" y="232" text-anchor="start" style="fill:#c98a12">sequence 0 on both.</text>
+<line x1="40" y1="328" x2="1160" y2="328" stroke="#d9dde3" stroke-width="1.5"/>
+<text class="h" x="40" y="362" text-anchor="start" style="fill:#2c7a5b">With a deadline checked against the timestamp inside each ID</text>
+<text class="h" x="40" y="410" text-anchor="start">process A</text>
+<rect x="220" y="394" width="96" height="26" rx="4" fill="#dcefe5" stroke="#2c7a5b" stroke-width="1.5"/>
+<text class="ms" x="228" y="412" text-anchor="start" style="fill:#1f2430">issues</text>
+<rect x="316" y="394" width="360" height="26" rx="4" fill="#f2f4f7" stroke="#d9dde3" stroke-width="1.5" stroke-dasharray="5 4"/>
+<text class="ms" x="496.0" y="412" text-anchor="middle">paused</text>
+<rect x="676" y="394" width="264" height="26" rx="4" fill="#f2f4f7" stroke="#d9dde3" stroke-width="1.5"/>
+<text class="ms" x="684" y="412" text-anchor="start" style="fill:#1f2430">19 s &gt; 9 s: stops</text>
+<line x1="436" y1="388" x2="436" y2="428" stroke="#2c7a5b" stroke-width="2.5"/>
+<text class="ms" x="444" y="386" text-anchor="start" style="fill:#2c7a5b">deadline 9 s</text>
+<text class="h" x="40" y="462" text-anchor="start">process B</text>
+<rect x="532" y="446" width="408" height="26" rx="4" fill="#dcefe5" stroke="#2c7a5b" stroke-width="1.5"/>
+<text class="ms" x="540" y="464" text-anchor="start" style="fill:#1f2430">issues from 13 s (12 s + 1 s margin)</text>
+<line x1="220" y1="500" x2="940" y2="500" stroke="#8b919c" stroke-width="1.5"/>
+<line x1="220" y1="495" x2="220" y2="505" stroke="#8b919c" stroke-width="1.5"/>
+<text class="ms" x="220" y="524" text-anchor="middle">0 s</text>
+<line x1="340" y1="495" x2="340" y2="505" stroke="#8b919c" stroke-width="1.5"/>
+<text class="ms" x="340" y="524" text-anchor="middle">5 s</text>
+<line x1="460" y1="495" x2="460" y2="505" stroke="#8b919c" stroke-width="1.5"/>
+<text class="ms" x="460" y="524" text-anchor="middle">10 s</text>
+<line x1="580" y1="495" x2="580" y2="505" stroke="#8b919c" stroke-width="1.5"/>
+<text class="ms" x="580" y="524" text-anchor="middle">15 s</text>
+<line x1="700" y1="495" x2="700" y2="505" stroke="#8b919c" stroke-width="1.5"/>
+<text class="ms" x="700" y="524" text-anchor="middle">20 s</text>
+<line x1="820" y1="495" x2="820" y2="505" stroke="#8b919c" stroke-width="1.5"/>
+<text class="ms" x="820" y="524" text-anchor="middle">25 s</text>
+<line x1="940" y1="495" x2="940" y2="505" stroke="#8b919c" stroke-width="1.5"/>
+<text class="ms" x="940" y="524" text-anchor="middle">30 s</text>
+<text class="l" x="40" y="556" text-anchor="start">A stops issuing at 9 s: its renewal was sent at 0 s, and 10 s TTL minus a 1 s margin gives 9 s.</text>
+<text class="l" x="40" y="582" text-anchor="start">An ID that A built at 3.999 s and returned after the pause carries 3.999 s, which B never issues.</text>
+<text class="s" x="40" y="608" text-anchor="start">The margin covers clock skew between A and B.</text>
+</svg>
