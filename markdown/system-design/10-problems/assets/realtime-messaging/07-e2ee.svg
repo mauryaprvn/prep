@@ -1,0 +1,144 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 560" width="1200" height="560" role="img" aria-label="End-to-end encryption: Alice&#x27;s phone encrypts a 1:1 message once per device; in group g7 it sends its sender key once over pairwise sessions, then one ciphertext per message" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2933; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #5b6573; }
+  .okt { fill: #2f8a4a; }
+  .hlt { fill: #c8741f; }
+  .newt { fill: #3b6fd8; }
+  .band { font-size: 13px; font-weight: 600; letter-spacing: 1px; fill: #5b6573; }
+  .panel { fill: #f4f6fa; stroke: #d5dbe6; }
+  .box { fill: #ffffff; stroke: #c9ced6; stroke-width: 1.5; }
+  .box-ink { fill: #ffffff; stroke: #1f2933; stroke-width: 1.5; }
+  .box-new { fill: #ffffff; stroke: #3b6fd8; stroke-width: 2.5; }
+  .box-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
+  .box-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 2; }
+  .cell { fill: #eef0f3; stroke: #c9ced6; }
+  .cell-new { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .cell-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 1.5; }
+  .cell-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 1.5; }
+  .ln { stroke: #1f2933; stroke-width: 2; fill: none; }
+  .ln-grey { stroke: #5b6573; stroke-width: 2; fill: none; }
+  .ln-hl { stroke: #c8741f; stroke-width: 2.5; fill: none; }
+  .ln-new { stroke: #3b6fd8; stroke-width: 2; fill: none; }
+  .ln-ok { stroke: #2f8a4a; stroke-width: 2; fill: none; }
+  .ln-dash { stroke: #5b6573; stroke-width: 1.5; fill: none; stroke-dasharray: 6 5; }
+  .ln-thin { stroke: #9aa3af; stroke-width: 1; fill: none; }
+  .head { fill: #1f2933; }
+  .head-mute { fill: #5b6573; }
+  .head-hl { fill: #c8741f; }
+  .head-new { fill: #3b6fd8; }
+  .head-ok { fill: #2f8a4a; }
+  .dot { fill: #1f2933; }
+  .dot-t { fill: #ffffff; font-size: 13px; font-weight: 700; }
+  .pt-on { fill: #3b6fd8; }
+  .pt-off { fill: #c9ced6; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-mute" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-hl" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-new" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-ok" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+<rect width="1200" height="560" fill="#ffffff"/>
+<rect class="panel" x="20" y="20" width="570" height="520" rx="12"/>
+<rect class="panel" x="610" y="20" width="570" height="520" rx="12"/>
+<text class="band" font-size="15" x="40" y="52">1:1 IN c42: ONE CIPHERTEXT PER DEVICE</text>
+<text class="band" font-size="15" x="630" y="52">GROUP g7: ONE SENDER KEY, ONE CIPHERTEXT</text>
+<rect class="box" x="40" y="84" width="170" height="64" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="125.0" y="111.0">Alice's phone</text>
+<text class="muted" font-size="13" text-anchor="middle" x="125.0" y="131.0">encrypts 3 times</text>
+<rect class="cell-new" x="40" y="176" width="170" height="30" rx="5"/>
+<text font-size="13" text-anchor="middle" x="125" y="196">for Bob's phone</text>
+<rect class="cell-new" x="40" y="216" width="170" height="30" rx="5"/>
+<text font-size="13" text-anchor="middle" x="125" y="236">for Bob's laptop</text>
+<rect class="cell-new" x="40" y="256" width="170" height="30" rx="5"/>
+<text font-size="13" text-anchor="middle" x="125" y="276">for Alice's tablet</text>
+<path class="ln-grey" d="M125,150 V172" marker-end="url(#hm)"/>
+<path class="ln" d="M212,236 H256" marker-end="url(#h)"/>
+<rect class="box-ink" x="260" y="196" width="150" height="80" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="335.0" y="221.0">Pigeon server</text>
+<text class="muted" font-size="13" text-anchor="middle" x="335.0" y="241.0">stores ciphertext</text>
+<text class="muted" font-size="13" text-anchor="middle" x="335.0" y="261.0">cannot read it</text>
+<rect class="box" x="440" y="150" width="130" height="46" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="505.0" y="178.0">Bob's phone</text>
+<path class="ln-grey" d="M412,236 C426,236 426,173 436,173" marker-end="url(#hm)"/>
+<rect class="box" x="440" y="212" width="130" height="46" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="505.0" y="240.0">Bob's laptop</text>
+<path class="ln-grey" d="M412,236 C426,236 426,235 436,235" marker-end="url(#hm)"/>
+<rect class="box" x="440" y="274" width="130" height="46" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="505.0" y="302.0">Alice's tablet</text>
+<path class="ln-grey" d="M412,236 C426,236 426,297 436,297" marker-end="url(#hm)"/>
+<text class="muted" font-size="13" text-anchor="middle" x="305" y="372">one queue per device; each copy is</text>
+<text class="muted" font-size="13" text-anchor="middle" x="305" y="392">deleted when that device acks it</text>
+<text class="hlt" font-size="14" font-weight="600" text-anchor="middle" x="305" y="440">work per message = recipient devices</text>
+<text class="hlt" font-size="14" font-weight="600" text-anchor="middle" x="305" y="462">+ the sender's other devices</text>
+<text class="muted" font-size="13" x="630" y="90">once per sender, and again after every membership change</text>
+<rect class="box" x="630" y="106" width="150" height="56" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="705.0" y="139.0">Alice's phone</text>
+<path class="ln-new" d="M782,134 H826" marker-end="url(#hb)"/>
+<rect class="box-new" x="830" y="106" width="160" height="56" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="910.0" y="129.0">sender key</text>
+<text class="muted" font-size="13" text-anchor="middle" x="910.0" y="149.0">23 pairwise copies</text>
+<path class="ln-new" d="M992,134 H1016" marker-end="url(#hb)"/>
+<circle class="pt-on" cx="1028" cy="124" r="4.5"/>
+<circle class="pt-on" cx="1040" cy="124" r="4.5"/>
+<circle class="pt-on" cx="1052" cy="124" r="4.5"/>
+<circle class="pt-on" cx="1064" cy="124" r="4.5"/>
+<circle class="pt-on" cx="1076" cy="124" r="4.5"/>
+<circle class="pt-on" cx="1088" cy="124" r="4.5"/>
+<circle class="pt-on" cx="1100" cy="124" r="4.5"/>
+<circle class="pt-on" cx="1112" cy="124" r="4.5"/>
+<circle class="pt-on" cx="1124" cy="124" r="4.5"/>
+<circle class="pt-on" cx="1136" cy="124" r="4.5"/>
+<circle class="pt-on" cx="1148" cy="124" r="4.5"/>
+<circle class="pt-on" cx="1160" cy="124" r="4.5"/>
+<circle class="pt-on" cx="1028" cy="142" r="4.5"/>
+<circle class="pt-on" cx="1040" cy="142" r="4.5"/>
+<circle class="pt-on" cx="1052" cy="142" r="4.5"/>
+<circle class="pt-on" cx="1064" cy="142" r="4.5"/>
+<circle class="pt-on" cx="1076" cy="142" r="4.5"/>
+<circle class="pt-on" cx="1088" cy="142" r="4.5"/>
+<circle class="pt-on" cx="1100" cy="142" r="4.5"/>
+<circle class="pt-on" cx="1112" cy="142" r="4.5"/>
+<circle class="pt-on" cx="1124" cy="142" r="4.5"/>
+<circle class="pt-on" cx="1136" cy="142" r="4.5"/>
+<circle class="pt-on" cx="1148" cy="142" r="4.5"/>
+<text class="muted" font-size="12" text-anchor="middle" x="1090" y="184">23 other devices</text>
+<text class="muted" font-size="13" x="630" y="236">every message</text>
+<rect class="box" x="630" y="252" width="150" height="56" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="705.0" y="285.0">Alice's phone</text>
+<path class="ln-ok" d="M782,280 H826" marker-end="url(#hg)"/>
+<rect class="box-ok" x="830" y="252" width="160" height="56" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="910.0" y="275.0">1 ciphertext</text>
+<text class="muted" font-size="13" text-anchor="middle" x="910.0" y="295.0">server fans it out</text>
+<path class="ln-ok" d="M992,280 H1016" marker-end="url(#hg)"/>
+<circle class="pt-on" cx="1028" cy="270" r="4.5"/>
+<circle class="pt-on" cx="1040" cy="270" r="4.5"/>
+<circle class="pt-on" cx="1052" cy="270" r="4.5"/>
+<circle class="pt-on" cx="1064" cy="270" r="4.5"/>
+<circle class="pt-on" cx="1076" cy="270" r="4.5"/>
+<circle class="pt-on" cx="1088" cy="270" r="4.5"/>
+<circle class="pt-on" cx="1100" cy="270" r="4.5"/>
+<circle class="pt-on" cx="1112" cy="270" r="4.5"/>
+<circle class="pt-on" cx="1124" cy="270" r="4.5"/>
+<circle class="pt-on" cx="1136" cy="270" r="4.5"/>
+<circle class="pt-on" cx="1148" cy="270" r="4.5"/>
+<circle class="pt-on" cx="1160" cy="270" r="4.5"/>
+<circle class="pt-on" cx="1028" cy="288" r="4.5"/>
+<circle class="pt-on" cx="1040" cy="288" r="4.5"/>
+<circle class="pt-on" cx="1052" cy="288" r="4.5"/>
+<circle class="pt-on" cx="1064" cy="288" r="4.5"/>
+<circle class="pt-on" cx="1076" cy="288" r="4.5"/>
+<circle class="pt-on" cx="1088" cy="288" r="4.5"/>
+<circle class="pt-on" cx="1100" cy="288" r="4.5"/>
+<circle class="pt-on" cx="1112" cy="288" r="4.5"/>
+<circle class="pt-on" cx="1124" cy="288" r="4.5"/>
+<circle class="pt-on" cx="1136" cy="288" r="4.5"/>
+<circle class="pt-on" cx="1148" cy="288" r="4.5"/>
+<text class="muted" font-size="12" text-anchor="middle" x="1090" y="330">23 other devices</text>
+<text class="hlt" font-size="14" font-weight="600" text-anchor="middle" x="895" y="400">a member leaves: every remaining member makes</text>
+<text class="hlt" font-size="14" font-weight="600" text-anchor="middle" x="895" y="422">a new sender key and sends it pairwise again</text>
+<text class="muted" font-size="13" text-anchor="middle" x="895" y="462">12 members × 2 devices = 24 devices in g7</text>
+</svg>

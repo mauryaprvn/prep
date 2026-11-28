@@ -1,578 +1,729 @@
-# Chat and Presence (WhatsApp, Discord)
+# Chat and Presence (WhatsApp, Discord, Twitch)
 
-## Interview Positioning
+Alice sends "On my way" to Bob in Pigeon, a chat app. Bob has Pigeon open on his phone, his laptop is asleep in his bag, and Alice also has Pigeon on her tablet. The message has to appear on Bob's phone within half a second, on his laptop when it wakes, and on Alice's tablet, and all four screens have to show the conversation in the same order. Alice's phone shows one tick when Pigeon has stored the message and two ticks when one of Bob's devices has it.
 
-This question tests whether you can keep an ordering and delivery contract while the connection underneath is unreliable, and whether you can bound the fan-out when one message must reach a million live sockets.
+![Alice's message stored as 105 in c42, pushed to Bob's phone and Alice's tablet now, fetched by Bob's laptop later](assets/realtime-messaging/01-one-message.svg)
 
-A staff-level answer carries three claims through the whole interview:
+The conversation between Alice and Bob is `c42`. Pigeon stores every message of `c42` in one ordered list, the **conversation log**, and numbers the entries 1, 2, 3 and so on. That number is the message's **sequence number** (`seq`). Alice's message becomes `c42:105`. A phone or laptop running Pigeon is a **device**, and each online device holds one long-lived WebSocket to an **edge server**. The edge servers hold connections and nothing else; [WebSockets and SSE](../01-request-path/03-websockets-and-sse.md) covers how a single connection stays open, resumes and drains.
 
-> 1. **Order is a property of the log, not of the socket.** Every message gets a per-channel sequence number when it is appended. Clients sort by seq, not by arrival time. The socket is allowed to die; the cursor is what makes delivery correct.
-> 2. **"Online" is the live connection; everything durable is an inbox.** A realtime system is two systems: a *live* delivery path (push to a socket that exists right now) and a *durable* catch-up path (a log or inbox you replay on reconnect). Confusing the two is a common mistake.
-> 3. **Fan-out is always indirection, and its cost is the whole design.** One message to N recipients is the fan-out. Whether N is 2 (WhatsApp 1:1), 200k (a Discord guild), or 1M (a Twitch room) determines which path you take: direct push, lazy subscription, or a hierarchical lossy tree.
-
-Every product below (WhatsApp, Discord, Twitch chat, Messenger) uses the same five primitives with different settings. Identify the invariant they share, and reuse the same design for each. (This bucket is B2 in [the prompt index](../12-curriculum/03-prompt-index.md); it depends on F4 networking, F9 messaging, F10 reliability: see [foundations](../index.md).)
+The figure shows the three cases every design here has to handle at once: a device that is online gets the message pushed now, a device that is offline fetches it later, and the sender's other devices need it too. The rest of the note builds Pigeon for 500M daily users, then extends it to a 2M-member community and a 1M-viewer live stream.
 
 ---
 
-## 0. The Trap: Treating the Socket as the System
+## 1. The trap, the invariant, and the recognition signal
 
-Name this in the first two minutes of the interview. A design that treats the socket as the system fails in the cases below.
+### The trap
 
-The naive design says: "client opens a WebSocket; on a new message, the server writes it to the socket." That works in a demo and fails in production in four ways:
+The usual first answer is "the server writes the message to Bob's socket". It works on a demo with two laptops on one Wi-Fi network, and fails four ways in production:
 
-- **The socket dies constantly.** Most of your users are on mobile, in subway tunnels, elevators, 3G hand-offs, and apps in the background. A connection that stays open cannot be assumed. If delivery depends on the socket being up, you lose messages every time a phone sleeps.
-- **Order is not arrival order.** Two senders, retries, and two of your own devices mean messages reorder in flight, and wall-clock timestamps skew. Showing messages in the order they reached the server socket gives different devices different histories.
-- **One message can mean a million sends.** The line "write it to the socket" hides the fan-out. A celebrity announcement on Discord, or a hype-moment message on Twitch, runs the same line of code, and that line performs 1M socket writes from one box.
-- **Delivered is not acknowledged.** TCP delivers bytes to the recipient's OS, which does not mean the user has seen the message. The ✓✓ in WhatsApp is an application-level ack, a separate message class.
+- Bob's laptop has no socket. A design that delivers only through sockets has nowhere to put 105 for it, so the laptop never shows it.
+- Bob's phone loses its connection while 105 is in flight, for example when it moves from Wi-Fi to cellular. The server's write succeeded into a dead TCP connection, and nothing tells either side that 105 never arrived.
+- Alice's phone doesn't get the acknowledgement in time and sends again. Without a way to recognise the retry, `c42` now holds "On my way" twice.
+- Bob is in a community with 2M members. "Write it to every member's socket" turns one message into 2M writes, and a busy channel sends 20 messages a second.
 
-The four realities that break the naive model:
+A related mistake orders messages by arrival time or by the sender's clock. Two people sending at once, phone clocks that disagree, and retries mean different devices see different orders.
 
-| Reality | What breaks | The fix |
-| --- | --- | --- |
-| Flaky connections | messages lost when the socket drops | Durable per-channel log + resume from `last_seq` |
-| Reorder / retries | inconsistent history across devices | Order assigned by the log; clients sort by seq; dedup by `client_msg_id` |
-| Huge fan-out | one send saturates a box | Fan-out via the bus + edges; lazy/hierarchical for big rooms |
-| Offline recipients | "delivered" is a lie | Store-and-forward inbox; deliver + ack on reconnect |
+### The invariant
 
-A design built around the socket loses messages as soon as the app is backgrounded or the network drops, because nothing outside the socket knows what the client already received. Build around the log and the cursor. The socket is a disposable transport.
+Every message is stored once, in its conversation's log, with the next sequence number, before any device is told about it. Every device shows each conversation sorted by `seq` and, after any disconnect, catches up from a position it saved. Pushing a message over a socket only makes delivery fast; when the push fails, the device still gets the message from storage, so nothing is lost.
+
+A second rule bounds the cost: the work one message causes is bounded by the number of devices watching it, whatever the number of members. Section 12 applies this rule to large rooms.
+
+### The recognition signal
+
+The prompt asks for messages between people that arrive within a second, often with online status or typing indicators. Words such as chat, DM, group chat, messaging, live comments, presence or "who's online" point here. If one author writes for many readers and seconds of delay are fine, it's [Read-Heavy Feeds](02-read-heavy-feeds.md). If several people edit one shared document, it's [Collaborative Editing](09-collaborative-editing.md). If the prompt is about notifying a phone that has the app closed, it's the [Notification System](10-notification-system.md), which this design hands work to.
 
 ---
 
-## 1. Requirements
+## 2. Requirements
 
 ### Functional
 
-- A user sends a message into a 1:1 chat, a group, or a room. Sender sees it as "sent" immediately, "delivered"/"read" later.
-- A message is delivered in order within a conversation to all participants, online or offline.
-- **Offline users catch up**: on reconnect they receive everything they missed, in order, exactly once.
-- **Presence**: participants can see who is online / last-seen / typing.
-- **Receipts**: sent, delivered, read (per the product's privacy rules).
-- **Group / room membership**: join, leave, and (for big rooms) thousands–millions of concurrent participants.
-- **History**: a participant can scroll back (bounded by product + privacy).
-- (WhatsApp) **End-to-end encryption** across **multiple devices** per user.
-- (Discord) **Voice** channels alongside text.
-- (Twitch) **Massive read fan-out** with writer rate controls.
+- Send a text message, or a message with a media reference, into a DM, a group of up to 1,000 members, or a channel in a community of up to millions of members.
+- Every device of every member shows each conversation in the same order.
+- A device that was offline gets everything it missed when it reconnects, with no gaps and no duplicates.
+- A user has a phone and up to four other devices. Each device gets every message, including the user's own messages sent from another device.
+- Receipts in DMs and groups: stored (one tick), delivered to at least one of the recipient's devices (two ticks), read.
+- Presence: online now, or last seen at a time. Typing indicators.
+- Scroll back through history.
+- Edit and delete a message, and react to it.
+- A device with no connection gets a push notification.
 
-### Non-Functional
+### Non-functional
 
-- **Delivery latency (live):** P50 < 100 ms, P99 < 500 ms from send to an *online* recipient's screen.
-- **Ordering:** total order within a conversation/channel. No global order across conversations (nobody needs it; don't build it).
-- **Durability:** for lossless products (WhatsApp/Messenger/DMs) a sent, acked message is never lost. For lossy products (Twitch chat) messages are best-effort and may be dropped under load, by design.
-- **Availability:** sending and receiving must survive edge-box loss, with automatic reconnect and gap recovery. A dropped socket is a non-event.
-- **Connection scale:** millions of concurrent long-lived connections. Size each gateway from measured connection memory, delivery CPU and bandwidth, subscriptions, and recovery work; see [WebSockets and SSE](../01-request-path/03-websockets-and-sse.md).
-- **Fan-out:** bounded so no single message or room can saturate a box.
+- A message reaches an online recipient's screen within 500 ms at p99 when both users are in the same region.
+- A message that Pigeon acknowledged is never lost.
+- Order is total within a conversation. Pigeon gives no order across conversations.
+- Losing an edge server, or a deploy that restarts edges, loses no message.
+- 200M connections at the daily peak.
+- One message in a community costs work proportional to the number of devices watching the channel, whatever the channel's membership.
 
-### Explicit Non-Goals (S4: What Not To Build)
+### What not to build (S4)
 
-- **A globally ordered message bus across all conversations.** Order is per-channel. Nothing needs cross-channel global order, and faking it is expensive.
-- **Ranked / algorithmic feeds.** That's read-heavy feeds (B1). Chat is chronological by seq.
-- **Media storage / transcoding.** Messages carry media *references*; bytes live in object storage + CDN (B4). (Image/voice-note upload = presigned URL, see [presigned-urls](../02-identity-and-access/08-presigned-urls.md).)
-- **The cryptography primitives themselves.** We use the Signal protocol (X3DH and Double Ratchet) at the systems level: key distribution, multi-device support, and blind relay. We do not derive the curve math.
-- **Voice media processing** beyond routing (no server-side mixing/transcode in the baseline; an SFU forwards).
-- **Search over message content.** Inverted index (B5); and for E2EE it's client-side only (server sees ciphertext).
-- **Notifications to *offline* devices via push providers.** "Buzz the phone when the app is closed" is APNs/FCM, which belongs to the notification bucket (B14). We hand off to it; we don't rebuild it.
+- A global order across conversations. No screen shows two conversations interleaved, and a global sequencer would put one counter on every send.
+- Voice and video media. The chat connection carries call setup messages only. Media travels over UDP through a selective forwarding unit (SFU), a separate service with its own latency and loss rules.
+- Storing media bytes. A message holds a reference; the client uploads the file through a [presigned URL](../02-identity-and-access/08-presigned-urls.md) to [Object Storage](08-object-storage.md).
+- Search over message text. That needs an [inverted index](../09-specialized-structures/03-inverted-index.md). With end-to-end encryption the server can't read the text, so search runs on the device.
+- The push providers. The [Notification System](10-notification-system.md) talks to APNs and FCM; Pigeon asks it to send.
+- Exact presence. Online status may lag by up to two minutes (section 13).
 
 ---
 
-## 2. Clarifying Questions (S5)
+## 3. Clarifying questions (S5)
 
-Ask three or four, then commit. These materially change the design:
+Ask three or four of these, then commit to a design.
 
-| Question | Why it changes the design |
+| Question | What the answer changes |
 | --- | --- |
-| Lossless or lossy delivery? | WhatsApp/DMs: every message must arrive ⇒ durable log + ack + resume. Twitch chat: best-effort ⇒ sample/drop, no per-recipient ack. Ask this one first, because it changes the whole contract. |
-| What's the fan-out size distribution? | 1:1 and small groups ⇒ direct push. 100k-member rooms ⇒ lazy subscription. 1M viewers ⇒ hierarchical tree. The design is a consequence of N. |
-| End-to-end encrypted? | E2EE makes the server a blind relay: no server-side fan-out optimization on content, no server-side spam/search, and multi-device becomes a key-management problem (sender keys). |
-| Multiple devices per user? | Single device is a routing problem. Multi-device is a *key* and *sync* problem: each device its own session; "read on phone" must reflect on laptop. |
-| How much history, and who can read it? | Bounded recent window (cheap, in the log) vs full archive (cold store). E2EE forces history onto the *client* or an encrypted blob. |
-| Receipts required (delivered/read)? Typing? | Receipts and typing are extra message classes that can multiply traffic. Typing indicators in a big group multiply the fan-out. |
-| Voice / video in scope? | If yes, it's a *separate* low-latency UDP/WebRTC plane (SFU), not on the chat socket. |
-| Single region or global? | Global pushes the log and registry to geo-replication; conversations get a home region; presence/edges become region-local. |
+| Does the server keep history, or only hold a message until it is delivered? | Keeping history needs petabytes and an archive tier (section 4). Holding until delivery keeps only the backlog for offline devices. WhatsApp deletes a message from its servers once it is delivered and keeps an undelivered one for up to 30 days. |
+| How large is the largest conversation? | Up to about 1,000 members, Pigeon can write a record of each message for every member (section 7). Communities of millions need a different delivery tier (section 12). |
+| For the largest rooms, can messages be dropped? | Yes for live-stream chat, where nobody reads 5,000 messages a second. No for DMs, groups and community channels. |
+| End-to-end encrypted? | The server can no longer read, search or filter messages, and each device needs its own keys (section 14). |
+| How many devices per user? | One device makes delivery a lookup. Several devices each need their own position in the stream and, with encryption, their own copy of each message. |
+| Receipts and typing in groups? | Each is an extra message type. Section 11 sends receipts as positions so that they don't multiply traffic. |
+| One region or global? | Global gives each conversation a home region that assigns its sequence numbers (section 15). |
+| Retention and legal rules? | A legal hold or an export requirement keeps the server-side archive even if the product would rather delete. |
 
 ---
 
-## 3. Sizing: Connections and Fan-out
+## 4. Sizing
 
-Start from connections, not messages, at WhatsApp scale:
-
-```text
-~1 B live sockets × ~50 KB each (buffers + TLS state + heartbeat timer)
-  ≈ 50 TB of RAM held across the fleet — before a single message moves
-  ÷ ~100 K sockets/box ⇒ ~10 K edge boxes just to hold connections
-
-Heartbeats alone: 1 B sockets ÷ 30 s interval ≈ 33 M packets/s each direction
-  — an order of magnitude more than message traffic
-```
-
-**Messages** (1 day ≈ 100K s):
+The assumptions: 500M daily active users, 20B messages a day, a peak of 3 times the average, and 200M devices connected at the daily peak. A day has 86,400 seconds.
 
 ```text
-100 B sends/day ÷ 100 K ≈ 1.2 M sends/s avg, multi-M peak
-Fan-out multiplies sends by recipients × devices:
-  1:1                × ~2 devices    → ~2.5 M deliveries/s
-  group of 256       × ~512 devices → one send = 512 deliveries
-  100 K guild announce               → lazy: deliver only to those watching
-  1 M viewer room                    → hierarchical + lossy, never per-recipient
+Messages     20B / 86,400 s               ≈ 230K/s average, 700K/s peak
+Connections  200M at peak
+Heartbeats   200M connections / 30 s      ≈ 6.7M/s
 ```
 
-Presence events outnumber messages. People go online and start typing far more often than they send. Each transition fans out to the contact list, so presence needs throttling, batching, and lossy delivery.
+### Connections
 
-Two insights recur through the rest of the note:
+An edge server holding 200K idle connections at about 32 KB each uses 6.4 GB for connection state. [WebSockets and SSE](../01-request-path/03-websockets-and-sse.md) breaks the 32 KB into TLS state, kernel buffers, goroutine stacks and the send queue.
 
-1. **The dominant cost is holding connections, not moving messages.** Most sockets are idle most of the time, but each still costs memory, a file descriptor, and a heartbeat. Capacity planning starts from "how many sockets per box," not "how many messages per second."
-2. **Fan-out is bimodal-to-extreme.** 1:1 is trivial; a 1M-viewer room is catastrophic if done naively. A single global "write to each recipient" strategy optimizes for the wrong mode. The fan-out path (direct → lazy → hierarchical) is chosen per room size.
+```text
+200M connections / 200K per edge  = 1,000 edges at full load
+run at 70% of tested load         ≈ 1,400 edges
+```
 
-If the design has the server write the message to every recipient's socket, with no bus or edge indirection and no separate path for big rooms, challenge it at once. That is the failure the fan-out path choice exists to prevent.
+The 30% headroom absorbs a lost zone and the reconnects from a deploy. WhatsApp reported over 2 million TCP connections on one FreeBSD server running Erlang in 2012, so 200K is conservative; the right number depends on memory per connection and on how much traffic each connection carries, and only a load test settles it.
+
+Heartbeats outnumber messages by about 10 to 1 at peak (6.7M/s against 700K/s). The edges answer them locally and renew registry leases in batches, so they never reach the message service. Capacity planning for this system starts from connections.
+
+### Messages and deliveries
+
+A message reaches about 3 devices besides the one that sent it: the recipients' devices and the sender's other devices.
+
+```text
+Deliveries  230K/s × 3   ≈ 700K/s average, 2.1M/s peak
+Receipts    a delivered and a read receipt per device would add 1.4M/s on average
+```
+
+Section 11 replaces per-message receipts with positions, which removes most of that traffic.
+
+### Storage
+
+```text
+message      ~300 bytes: 100 bytes of text, ids, timestamps, index overhead
+per day      20B × 300 B = 6 TB; 3 copies = 18 TB
+per year     ≈ 2.2 PB; 3 copies ≈ 6.6 PB
+hot window   30 days × 6 TB = 180 TB per copy
+inbox        ~2 entries per message × 32 B × 20B = 1.3 TB a day; 38 TB per copy for 30 days
+```
+
+Keeping all history is a petabyte-scale store. Holding messages only until delivery keeps a backlog for offline devices, a small fraction of one day's 6 TB.
+
+### Reconnects
+
+Phones drop connections when they change networks and when the OS suspends the app. With 1.5 devices per user and 45 reconnects per device a day:
+
+```text
+500M × 1.5 × 45 / 86,400  ≈ 390K reconnects/s
+```
+
+That is more than the average send rate. Each reconnect asks "what did this device miss?", so the answer has to be cheap. Section 7 makes it one range read.
 
 ---
 
-## 4. Core Entities
+## 5. Access patterns
 
-```text
-User       { user_id, devices[], presence_ttl, privacy { last_seen, read_receipts } }
-Device     { device_id, user_id, identity_pubkey, push_token? }     // multi-device
-Channel    { channel_id, type: dm|group|room, members | member_count, created_at }
-Message    { channel_id, seq (assigned by log), client_msg_id (idempotency),
-             sender_id, sender_device, ciphertext|body_ref, ts, kind: msg|receipt|system }
-Cursor     { user_id|device_id, channel_id → last_acked_seq }        // per-device read pos
-Inbox      { device_id → queue of (channel_id, seq) pending while offline }   // derived
-Presence   { user_id → online TTL key; typing → short TTL key }      // derived, ephemeral
-Session    { device_id → which edge box holds the live socket }      // registry, ephemeral
-```
-
-Separate the durable, authoritative state from the derived, ephemeral state. Name the split in the interview:
-
-- **Source of truth (page someone at 3am if lost):** the per-channel message log (ordered, durable) and membership. For E2EE, also the device identity and prekey directory.
-- **Derived / rebuildable:** per-device inbox (a projection of the log plus cursors), the session registry (rebuilt as clients reconnect), and presence (rebuilt within one heartbeat interval).
-
-If an inbox shard is lost, you rebuild it from `log ∧ cursor`. If the message log is lost, that is a data-loss incident.
-
----
-
-## 5. Access Patterns
-
-| Pattern | Frequency | Path | Notes |
+| Operation | Rate | Path | Target |
 | --- | --- | --- | --- |
-| Send message | ~1.2 M/s | edge → append to channel log (assign seq) → fan-out | Idempotent on `client_msg_id` |
-| Deliver to online recipient | ~ fan-out × sends | bus → recipient's edge → socket | The hot live path; < 100 ms |
-| Catch up on reconnect | every reconnect (constant on mobile) | resume(last_seq) → replay gap from log/inbox | O(gap); snapshot if too big |
-| Ack delivered/read | ≥ 1× per message | edge → update cursor → fan-out receipt to sender | Receipts are messages too |
-| Presence heartbeat | every ~30 s/device | edge → refresh TTL key | Volume > messages |
-| Presence subscribe | per visible roster | bus subscription | The fan-out trap (§11) |
-| Join / leave room | spiky (stream start) | membership write + subscription change | Thundering herd at big-room start |
-| Typing indicator | bursty | short-TTL key + bounded fan-out | Coalesce; never per-keystroke broadcast |
+| Send a message | 230K/s average, 700K/s peak | edge → message service → hot message store | ack p99 200 ms |
+| Deliver live | 700K/s average, 2.1M/s peak | Kafka → fan-out worker → inbox, registry → edge | p99 500 ms send to screen |
+| Sync after reconnect | ~390K/s | edge → inbox range read → batch read of messages | p99 300 ms |
+| Open a conversation or scroll | ~100K/s (assumed) | hot message store; archive past 30 days | p99 200 ms |
+| Receipts | up to 1.4M/s before batching | edge → read state → sender's devices | seconds |
+| Heartbeat | 6.7M/s | edge only; leases renewed in batches | none |
+| Presence change | ~115K/s | registry lease → presence shard → watchers | seconds |
+| Typing | bursty | edge → devices viewing the conversation; never stored | best effort |
 
-The two patterns that dominate capacity are holding and serving live connections (memory-bound) and fan-out on send (the 1→N expansion). Receipts, presence, and typing are secondary message classes, and they can outnumber primary messages without anyone noticing. Designs often miss this.
+Connections and reconnects size the edge fleet. Sends and deliveries size the message store, Kafka and the fan-out workers. Presence and receipts cost little per event, and section 11 and section 13 keep them from outnumbering messages.
 
 ---
 
-## 6. Source of Truth vs Derived Views
-
-This section holds the design together. It applies the same discipline as read-heavy feeds to delivery.
+## 6. Source of truth
 
 ```text
-SOURCE OF TRUTH (durable, authoritative)
-  Channel Log     — per-channel ordered, durable message log; seq is assigned here
-  Membership      — who is in each channel (+ roles for big rooms)
-  Device Directory— (E2EE) identity keys + prekeys per device
-
-DERIVED / EPHEMERAL (rebuildable, allowed to be stale or dropped)
-  Per-device Inbox    — projection of the log a device hasn't acked yet
-  Session Registry    — device → edge box mapping (rebuilt on reconnect)
-  Presence / Typing    — TTL keys (rebuilt within one heartbeat)
-  Read Cursors        — last-acked seq per device (durable-ish; small)
+Conversation { conv_id, kind: dm | group | channel | live, tier: push | channel | live,
+               last_seq, home_region }
+Member       { conv_id, user_id, role, joined_seq, left_seq }
+Message      { conv_id, seq, sender_id, sender_device, client_msg_id,
+               kind: text | media | edit | delete | reaction | member_added | member_removed,
+               body, sent_at }
+ReadState    { conv_id, user_id, delivered_through, read_through }
+Device       { user_id, device_id, push_token, identity_key }
 ```
 
-The rule: the live path is a cache of the durable path. A socket delivery is an optimization of "the recipient will read this from the log or inbox anyway." Three consequences follow:
+The conversation log is the `Message` rows of one conversation, sorted by `seq`. `last_seq` on the conversation row is the highest number handed out so far. `Member` records the `seq` at which a user joined and left, so membership has a position in the same order as the messages (section 8). `ReadState` holds, per member, the highest `seq` delivered to any of their devices and the highest `seq` they have read.
 
-1. **A dropped socket is a non-event.** Whatever wasn't delivered live is still in the log; resume replays it. You never need the socket to be reliable.
-2. **Recovery is "rebuild," not "restore."** Lost inbox/registry/presence are reconstructed from the log and reconnects.
-3. **Exactly-once *visible*** follows from at-least-once delivery, idempotent append (`client_msg_id`), and client dedup by `seq`. Exactly-once delivery is impossible to build, so the goal is exactly-once effect.
+Losing a message or a membership row loses user data. Losing read state marks messages unread again, which users notice and recover from. Everything in the next section is computed from these tables and can be rebuilt.
 
 ---
 
-## 7. The Five Primitives: Baseline Architecture
+## 7. Derived views: the inbox, the registry and presence
 
-The connection gateways, subscriptions, ordered recovery, and fan-out policies are developed in [WebSockets and SSE](../01-request-path/03-websockets-and-sse.md). Here they are combined with persistent message storage and product-specific delivery state.
+### The inbox
 
-![The five primitives every realtime system shares](assets/realtime-messaging-hld/01-five-primitives.svg)
+Bob is in 300 conversations. When his laptop wakes, it has to find out what changed in any of them. Asking each conversation "anything after the `seq` I have?" costs 300 reads per reconnect, and at 390K reconnects a second that's 117M reads a second, almost all of which find nothing.
 
-| # | Primitive | Job | Where the hard part is |
+Pigeon keeps a second list per user, the **inbox**. Every time a message lands in one of Bob's conversations, a fan-out worker appends an entry to Bob's inbox that points at it: `8813 → c42:105`. The inbox has its own counter, the **inbox seq**, that runs across all of Bob's conversations. Each of Bob's devices saves the last inbox seq it has applied, its **cursor**.
+
+![Conversation logs c42 and g7, Bob's inbox pointing into them, and the laptop syncing from cursor 8810](assets/realtime-messaging/03-two-logs.svg)
+
+The figure shows both lists. The conversation logs at the top hold the messages, ordered by `seq` within each conversation. Bob's inbox in the middle lists the same messages in the order they reached Bob, across conversations. The phone's cursor is at 8813, so it is up to date. The laptop's cursor is at 8810, so on wake it asks for `sync(after=8810)`, gets three entries in one range read, fetches the three messages they point to, and files each into its conversation by `seq`.
+
+The conversation log serves history and scrolling: what is in `c42`, in order. The inbox serves sync: what is new for Bob since position 8810. Messenger built the same structure in 2014: Iris, a totally ordered queue of messaging updates per user, with a pointer per consumer. Iris also carried read-state changes, and so does Pigeon's inbox (section 11).
+
+### The session registry
+
+The **session registry** maps each user to their connected devices: `sessions:bob → phone on edge 1`. An edge writes an entry when a device connects and renews its lease while the device answers heartbeats. Fan-out workers read it to find which edge to send to. When an edge dies, its entries expire, and reconnecting devices write new ones.
+
+### Presence, the conversation list and channel heads
+
+Presence is computed from the registry: a user is online while any of their devices has an unexpired lease (section 13). Bob's conversation list, his chats sorted by last activity with unread counts, is computed from his inbox and his read state. The channel tier adds one more view, the latest `seq` of each community channel, which section 12 uses for unread markers.
+
+When a derived view disagrees with the conversation log, the derived view is wrong. A lost inbox shard can be rebuilt from membership and the logs, which is slow but complete. A lost registry rebuilds itself as devices reconnect.
+
+---
+
+## 8. Key design
+
+### Message key and sequence number
+
+A message's key is `(conv_id, seq)`, and `seq` is dense: every integer from 1 to `last_seq` is a message, with no holes. Density gives the device two checks. If it holds 103 and receives 105, it knows 104 exists and asks for it. And "everything after 104" is one range read on the primary key. A timestamp or a global id gives neither. Discord orders messages by Snowflake ids, which sort by time but skip values, so a client can't tell a missing message from an id nobody used.
+
+### Assigning the sequence number
+
+All sends to `c42` go to the shard of the hot message store that owns `c42`. One transaction assigns the number and stores everything the send needs:
+
+```text
+BEGIN
+  UPDATE conversations SET last_seq = last_seq + 1 WHERE conv_id = 'c42' RETURNING last_seq   -- 105
+  SELECT seq FROM messages
+   WHERE conv_id = 'c42' AND sender_device = 'alice-phone' AND client_msg_id = 'a1f3'
+  -- a row comes back: this is a retry. ROLLBACK and return that row's seq.
+  INSERT INTO messages (conv_id, seq, sender_id, sender_device, client_msg_id, kind, body, sent_at)
+       VALUES ('c42', 105, 'alice', 'alice-phone', 'a1f3', 'text', 'On my way', now())
+  INSERT INTO outbox (conv_id, seq) VALUES ('c42', 105)
+COMMIT
+```
+
+The `UPDATE` takes the conversation row's lock first. If Carol sends to `c42` at the same moment, her transaction waits; if Alice commits 105, Carol gets 106, and if Alice's transaction rolls back, the counter returns to 104. The outbox row is committed with the message, so a crash after the commit can't lose the event that starts delivery ([Derived Data Failure Modes](../08-async/03-derived-data-failure-modes.md) covers the outbox).
+
+Holding the row lock until commit caps one conversation at roughly 500 sends a second, at about 2 ms per transaction. No DM or group comes close. A live-stream chat does, which is one reason it uses a different path (section 12).
+
+Shard the hot store by `conv_id`, so the counter, the messages, the retry check and the outbox row for one conversation sit on one shard and the transaction never crosses shards. At 700K sends a second at peak and a few thousand of these transactions a second per primary, that is about 150 shards, each holding about 1.2 TB of the 30-day window. Slack moved its message data to Vitess with the goal of sharding it by channel id.
+
+A background job copies messages older than 30 days into an archive: a wide-column store partitioned by `(conv_id, month)` and clustered by `seq`, so a scroll into old history is a range read on one partition. Discord stores all its messages this way, partitioned by channel and a fixed time window; in 2022 it moved them from 177 Cassandra nodes to 72 ScyllaDB nodes.
+
+### Retries and client_msg_id
+
+Alice's phone generates `client_msg_id = a1f3` before the first attempt and sends the same value on every retry. The `SELECT` in the transaction finds the earlier row and returns its `seq`, so a retry after a lost acknowledgement gets "stored as 105" again instead of creating 106. A unique index on `(conv_id, sender_device, client_msg_id)` backs up the check. Until the acknowledgement arrives, the phone shows the message at the bottom of the conversation with a clock icon. When it learns 105, it moves the message into place by `seq`; if Carol's message took 105 first, Alice's becomes 106 and sits below Carol's.
+
+### Edits, deletes and membership as log entries
+
+An edit, a delete or a reaction is a new log entry, such as `c42:131 edit of 105`. The `messages` row for 105 is updated too, so history reads show the current text, but devices learn about the change the same way they learn about a message: through the log, the inbox and sync. A device that was offline during the edit gets it on its next sync.
+
+Joining and leaving work the same way. When Dan leaves `g7`, the log gets `g7:120 member_removed(dan)`, and his `Member` row gets `left_seq = 120`. The fan-out worker sends message `s` to the members whose `joined_seq ≤ s` and whose `left_seq` is empty or greater than `s`. Message 119 reaches Dan and message 121 doesn't, whatever order the workers process them in, because the rule depends only on positions in the log.
+
+### Inbox
+
+```text
+inbox    PRIMARY KEY (user_id, inbox_seq)
+         columns: conv_id, seq, kind (message | read_state | receipt)
+unique   (user_id, conv_id, seq, kind)    -- a replayed fan-out job inserts nothing
+```
+
+The inbox seq is assigned the way `last_seq` is: an `inbox_head` column on the user's row, incremented in the same transaction as the insert, on the shard that owns the user. The unique constraint makes the fan-out worker's retries harmless. Inbox writes peak at about 1.4M a second (about 2 entries per message), so the inbox store has about as many shards as the hot message store. Entries older than 30 days are dropped by daily partition, matching the hot window, so every inbox entry points at a message still in the hot store.
+
+### Session registry
+
+```text
+key     sessions:{user_id}                         Redis hash
+field   device_id → edge, conn_id, lease_expires
+key     edge:{edge_id}                             set of (user_id, device_id), used to drain an edge
+```
+
+The fan-out worker does one `HGETALL sessions:bob` per recipient. When Bob's phone reconnects on another edge, the new edge overwrites the field with a new `conn_id`; the old edge removes the field only if its `conn_id` still matches, so a slow cleanup can't delete the new session. [WebSockets and SSE](../01-request-path/03-websockets-and-sse.md) explains this check.
+
+### Membership in both directions
+
+| Key | Answers | Read by |
+| --- | --- | --- |
+| `members(conv_id)` | Who is in this conversation, from which `seq`? | fan-out workers, the send permission check |
+| `user_convs(user_id)` | Which conversations is this user in? | the conversation list, a full resync |
+
+### Technology choices
+
+| Store | Requirement from the sections above | Choice | Alternative |
 | --- | --- | --- | --- |
-| 1 | Edge | Terminate the socket, run heartbeats, apply backpressure | Holding 100k+ live conns/box; draining on deploy without dropping users |
-| 2 | Registry | Map `user/device → edge box` (affinity) | This is how "send to that user" works; must update on every reconnect |
-| 3 | Bus / Log | Per-channel ordered, durable log + pub/sub | Assigns the seq (order) and provides durability + resume |
-| 4 | Fan-out | Deliver one message to N live sockets | The 1→N expansion; always via indirection, never origin→N directly |
-| 5 | Resume / Sequence | Catch a reconnecting client up from `last_seq` | The promise to tell you what you missed; bounded by the log window |
-
-Presence is primitive 3 reused: a TTL key whose expiry publishes on the same bus.
-
-The control flow: client connects to an edge (via a load balancer that supports sticky upgrade); edge registers the session in the registry; sends append to the channel log (which assigns seq) and are fanned out via the bus to the edges holding subscribed sockets; on reconnect the client resumes from its cursor. That is the whole skeleton. WhatsApp, Discord, and Twitch differ only in how primitives 3–5 are tuned.
+| Hot message store | 700K sends/s at peak, a dense counter per conversation, retry check and outbox in one transaction | Sharded MySQL (Vitess) or Postgres, keyed by `conv_id` | A single owner process per conversation that assigns `seq` in memory and writes to a wide-column store, with fencing on failover |
+| Archive | ~2.2 PB a year per copy, range reads by conversation | Cassandra or ScyllaDB, `(conv_id, month)` partitions | Object storage with an index, for rarely read history |
+| Inbox | 1.4M appends/s at peak, dense per-user counter, range read by user | Same sharded SQL setup, keyed by `user_id` | A replicated per-user log service, as Messenger's Iris |
+| Event stream | Durable, ordered per conversation, replayable | Kafka, keyed by `conv_id` | Pulsar, or Redis Streams at small scale |
+| Session registry | 2.1M lookups/s at peak, leases that expire | Redis Cluster | An in-memory service sharded by user |
+| Presence | Leases plus watcher lists, sharded by user | In-memory presence service | Redis with keyspace notifications |
 
 ---
 
-## 8. Key & Index Design
+## 9. Baseline architecture: DMs and groups
 
-The keys are where ordering and fan-out become concrete.
+This first version handles DMs and groups of up to 1,000 members, the **push tier**: every message gets an inbox entry for every member. Section 12 adds tiers for larger rooms.
 
-### 8.1 Message id: per-channel sequence, not a global clock
+![Send path from Alice's phone through the message service, Kafka and the fan-out worker to Bob's devices](assets/realtime-messaging/02-send-path.svg)
 
-Within a channel, `seq` is a monotonic integer assigned at append to the channel log. Two properties we depend on:
+1. Alice's phone sends `send(c42, client_msg_id=a1f3, "On my way")` on its WebSocket. Edge 3 holds that connection.
+2. Edge 3 passes the request to the message service with Alice's authenticated user and device. The message service checks that Alice is a member of `c42` and runs the transaction from section 8 on `c42`'s shard. It assigns 105.
+3. The message service replies, and edge 3 sends `stored(c42, 105)` to Alice's phone. The phone shows one tick.
+4. An outbox relay reads the committed outbox row and publishes `MessageStored(c42, 105)` to Kafka, keyed by `c42`, so the events of one conversation stay in order.
+5. A fan-out worker reads the members of `c42` as of 105 (Alice and Bob) and appends an inbox entry for each: `inbox:alice 7730` and `inbox:bob 8813`. Alice gets an entry too, so her tablet receives her own message.
+6. The worker reads `sessions:alice` and `sessions:bob` and sends `deliver(inbox_seq, c42:105, message)` to edge 5 for Alice's tablet and edge 1 for Bob's phone. It skips Alice's phone, which already has the acknowledgement. Each edge writes the message to the device's socket.
+7. Bob's laptop has no session, so the worker asks the push service to send a notification through APNs or FCM. Notifications for one conversation are collapsed, so ten messages produce one notification.
+8. Bob's phone stores 105, then acks inbox 8813. Pigeon records that 105 reached Bob and sends Alice a receipt (section 11). Alice's phone shows two ticks.
 
-- **Total order per channel for free.** Clients sort by `seq`; gaps are detectable (got 43 after 41 ⇒ fetch 42). No wall-clock, no global ordering service.
-- **Resume is a range read.** "Give me everything after `seq=41`" is one query.
+The acknowledgement in step 3 means one thing: 105 is committed in `c42`'s log. Everything after step 3 can fail and retry. If the fan-out worker crashes after step 5, Kafka redelivers the event, the inbox inserts hit the unique constraint and change nothing, and step 6 delivers 105 again; the device drops the copy because it already has `c42:105`. If edge 1 dies during step 6, Bob's phone reconnects and syncs. At-least-once delivery plus a device that ignores copies gives each message exactly one appearance on screen.
 
-The sender also mints a `client_msg_id` (a UUID) and sends it with each message for idempotency. A retried send (common on 3G) carries the same `client_msg_id`, so the log dedups it and the message appears once. (Contrast Snowflake ids in read-heavy feeds, which encode *global* time-sortability; here we only need *per-channel* order, which is cheaper.)
+### Latency budget
 
-### 8.2 Channel log key
-
-| Choice | Key | Why |
+| Step | Work | Budget |
 | --- | --- | --- |
-| Message log | partition by `channel_id`, clustered by `seq` | A conversation is a single-partition ordered range. Keeps order + resume cheap. |
-| Hot room | sub-partition `(channel_id, time_bucket)` | A 1M-viewer room's log is appended and tailed by everyone; spread it. |
+| Alice's phone to edge 3 | half a mobile round trip | 50 ms |
+| Message service transaction | one shard, four statements | 10 ms |
+| Outbox relay, Kafka, worker | change capture or polling every few ms | 30 ms |
+| Inbox transaction | one shard per recipient | 10 ms |
+| Registry lookup and send to edge 1 | Redis read, one RPC | 5 ms |
+| Edge 1 to Bob's phone | half a mobile round trip | 50 ms |
 
-Partitioning by `channel_id` keeps each conversation's order authoritative in one place (the seq assigner) and makes catch-up a range scan.
+That's about 155 ms in one region. The 500 ms p99 target leaves room for slow mobile networks, which dominate the tail.
 
-### 8.3 Session registry: the routing index
+### Showing messages in order on the device
 
-`session:{device_id}` → `{edge_box, conn_id, last_seen}`, short TTL, refreshed by heartbeat. This is the index that answers "which box holds this user's live socket?" Reverse index `edge:{box}` → set of device_ids it holds, used for draining. Both are ephemeral. They rebuild as clients reconnect and are never the source of truth.
-
-### 8.4 Cursors and inbox
-
-`cursor:{device_id}:{channel_id}` → `last_acked_seq` (small, durable). The per-device inbox is derived: `inbox(device) = { (channel, seq) : seq > cursor[device][channel] }`. You don't have to store the inbox densely. For offline users you can materialize a pending queue, and for online users it is implicit in the log and the cursor.
-
-### 8.5 Membership indexes in both directions
-
-| Index | Answers | Used by |
-| --- | --- | --- |
-| `members:{channel_id}` → set | "who is in this channel?" | fan-out target expansion |
-| `channels:{user_id}` → set | "which channels is this user in?" | reconnect: which logs to resume |
-
-For big rooms, do not store a 1M-element member set that you iterate over on every message. Store a count and the set of currently subscribed edges, and fan out to those (lazy subscription, §14).
+The device keeps each conversation sorted by `seq` and never by arrival time or by `sent_at`. `sent_at` is shown next to the message but plays no part in ordering, because phone clocks disagree. If 106 arrives while the device holds 104, the device keeps 106 aside, asks for `c42` after 104, and shows 105 and 106 once 105 arrives. A copy of a message it already holds is dropped. Every device sorts by the same numbers, so Bob's phone and laptop show the same conversation.
 
 ---
 
-## 9. Send Path: Deep Dive
+## 10. Reconnect and sync
 
-![Send path: order is assigned by the log](assets/realtime-messaging-hld/02-send-path-ordering.svg)
+Reconnecting happens about 390K times a second (section 4), more often than sending, so design it as one of the main paths of the system. Bob's laptop wakes with cursor 8810, as in the figure in section 7:
+
+1. The laptop opens a WebSocket to edge 2 and authenticates. Edge 2 writes `sessions:bob laptop → edge 2`. From this moment, fan-out workers send new messages to the laptop.
+2. The laptop sends `sync(after=8810)`.
+3. Edge 2 reads Bob's inbox after 8810, up to 500 entries: 8811, 8812 and 8813. It reads the three messages they point to, `c42:104`, `g7:52` and `c42:105`, in one batch from the hot store.
+4. Edge 2 sends the three messages, then any live deliveries that arrived during steps 3 and 4, such as 8814. It drops a live delivery whose inbox seq it has already sent.
+5. The laptop files each message into its conversation by `seq` and saves the messages and the new cursor, 8813, in one local transaction.
+
+The laptop registers in step 1 before reading in step 3. In the other order, a message whose inbox entry was written after the read and whose live delivery found no session would reach the laptop only on its next sync. [WebSockets and SSE](../01-request-path/03-websockets-and-sse.md) shows the same subscribe-then-replay order for a single room.
+
+If the laptop saved the cursor before the messages and crashed in between, its next sync would start after 8813 and skip three messages. Saving both in one transaction prevents that. If it saves the messages and crashes before the cursor, the next sync sends them again, and the copies are dropped.
+
+The client also syncs when the app comes to the foreground and every few minutes while it is open. A live delivery that was lost, and that no later message reveals, shows up on the next sync. A device that receives inbox 8813 while its cursor is 8811 syncs at once.
+
+### A device that was away too long
+
+Bob's tablet has been in a drawer for six weeks. Its cursor points at an entry older than the 30-day inbox window, so the sync returns `reset`. The tablet then loads a snapshot instead of a replay: the conversation list with each conversation's `last_seq` and Bob's read position, and the newest page of each conversation it shows. Its cursor becomes Bob's current inbox head. Older messages load from the hot store or the archive as Bob scrolls. Messenger's sync worked the same way: a snapshot, then deltas.
+
+A sync costs one range read on the inbox and one batch read on the hot store. At 390K syncs a second that's well within a store sized for 1.4M inbox appends a second.
+
+---
+
+## 11. Receipts and multiple devices
+
+### Delivered and read as positions
+
+A receipt per message per device would add up to 1.4M events a second (section 4). Pigeon sends positions instead.
+
+After applying entries up to 8813, Bob's phone acks inbox 8813. Pigeon raises `delivered_through` for Bob in `c42` to 105 and, if the value went up, sends Alice one receipt: `(c42, bob, delivered_through=105)`. Alice's phone marks every message of hers up to 105 as delivered. One receipt covers any number of messages.
+
+Bob then opens `c42` on his phone with 105 on screen. The phone sends `read(c42, through=105)`, at most once a second per conversation. Pigeon raises `read_through` to 105; the value never goes down. If Bob's privacy setting allows read receipts, Alice gets one.
+
+Receipts reach Alice's devices as inbox entries of kind `receipt`, so a device that was offline still learns about them on sync.
+
+### Read on the phone, cleared on the laptop
+
+When Bob reads `c42` on his phone, Pigeon also appends `read_state(c42, 105)` to Bob's own inbox. His laptop gets it live or on its next sync and clears the unread badge for `c42`. Read position is per user, the highest across his devices. Delivered position is per user too, raised by whichever device acks first; the cursor that drives sync is per device.
+
+### Receipts in a group
+
+In `g7`, Alice sends message 118. Pigeon keeps one `ReadState` row per member:
+
+| Member | delivered_through | read_through |
+| --- | --- | --- |
+| bob | 118 | 118 |
+| carol | 118 | 115 |
+| dan | 112 | 112 |
+
+Message 118 shows two ticks once the smallest `delivered_through` among the other members is at least 118, and shows as read by everyone once the smallest `read_through` is. The message info screen lists the members whose `read_through` is at least 118. Here, Bob has read it, Carol has it but hasn't read it, and Dan's devices haven't received it yet. Community channels have no receipts; each member keeps only their own read position.
+
+---
+
+## 12. Scaling bottleneck: big conversations
+
+### Why the push tier fails at 2M members
+
+Bob joins rustlang, a community with 2M members. Its `#general` channel gets 20 messages a second at busy times. In the push tier each message writes an inbox entry for every member:
 
 ```text
-1. Sender → its edge: send(channel_id, client_msg_id, body|ciphertext)
-2. Edge authenticates, validates membership
-3. Append to channel log → log assigns seq (durable here)        ← the ordering point
-     - dedup: if client_msg_id already present, return existing seq (idempotent)
-4. Ack the SENDER with the assigned seq                          ← flips ✓ "sent"
-5. Fan-out: publish (channel_id, seq) to the bus
-     a. expand targets (small group → member set; big room → subscribed edges)
-     b. for each ONLINE device → its edge → socket write       ← live path
-     c. for each OFFLINE device → enqueue in inbox             ← durable path
-6. Recipients ack delivered → receipt message → fan-out back to sender (✓✓)
-7. Recipient reads → read receipt (subject to privacy) → sender
+2M members × 20 messages/s  = 40M inbox writes/s for one channel
+Pigeon's whole inbox tier   ≈ 1.4M writes/s at peak
 ```
 
-Key decisions on this path:
+Most of those members don't have rustlang open. In Discord's large servers, about 90% of the connections between a user and a server were passive: the user was connected to Discord but looking at something else.
 
-- **Append before fan-out.** Durability and order are established by the log append before anyone is notified. If fan-out crashes, the message is safe and resume will deliver it. Never fan out something that isn't yet durably ordered.
-- **The sender ack is app-level, not TCP.** ✓ "sent" means "the log accepted it and assigned seq 42," not "bytes left the phone." This is why receipts are their own message `kind`.
-- **Fan-out is idempotent and at-least-once.** A device may get the same `seq` twice (retry, multi-path); it dedups by `seq`. At-least-once delivery plus dedup gives exactly-once visibility. (Same trick as fanout in read-heavy feeds.)
-- **Backpressure, not unbounded buffering.** If a recipient's edge or socket is slow, the message still lives in the log/inbox; the edge does not buffer unboundedly. For lossless products it waits in the inbox; for lossy products (Twitch) it's dropped.
+### The channel tier
 
----
+A community channel keeps the conversation log and drops the per-member inbox entries. Bob's message in `#general` still goes through the transaction in section 8 and gets `seq` 9001. The fan-out worker sees `tier = channel` and, instead of writing inboxes, hands the message to the **community process** that owns rustlang.
 
-## 10. Ordering, Delivery, and Resume
+![Bob's message 9001 goes from the community process through relays to active sessions; passive Carol reads channel heads when she opens rustlang](assets/realtime-messaging/04-channel-tier.svg)
 
-This section covers realtime delivery over an unreliable network.
+The community process tracks every connected session of a rustlang member, split in two groups:
 
-![Reconnect and gap recovery from a resume token](assets/realtime-messaging-hld/03-resume-and-gap-recovery.svg)
+- An **active** session has rustlang open on screen. It gets every message in the channels it can see, about 20K sessions here.
+- A **passive** session is connected but showing another part of the app. It gets a batched summary of which channels have new messages, at most every few seconds, and mentions of the user. About 180K sessions here.
 
-- **Order = sort by seq, always.** Clients never trust arrival order. A message with `seq=43` arriving before `seq=42` is held until 42 arrives (or 42 is fetched). This is what keeps two of your devices showing the same history.
-- **Reconnect sends the cursor.** The client's first frame after reconnect is `resume(channel→last_seq)`. The server replays the gap from the log, then resumes live. The socket dying is expected, not exceptional. On mobile it happens constantly.
-- **The log window bounds resume.** The log keeps a recent window in fast storage (memory, or something like a Redis stream) and ages older entries to cold store. If the gap fits the window, replay it. If the gap is bigger (long offline), send a **snapshot** and an "older messages truncated" marker, and do not replay 10k messages into one socket. That replay would overload the edge serving that socket.
-- **Multi-device convergence.** Each device has its own cursor. "Read on phone" updates the phone's cursor and fans out a read receipt that the laptop applies. All devices converge to the same per-channel order because they all sort by the same `seq`.
+One process sending to 20K sessions saturates one machine, so the community process sends one copy of each message to each **relay**, and each relay checks channel permissions and sends to its share of sessions. Discord's relays handle up to 15,000 sessions each. At 200K sessions rustlang needs about 14 relays.
 
-A common mistake at mid level is to treat reconnect as an error path added at the end. At mobile scale, reconnect is the code path that runs most often in the system, so design it first.
-
----
-
-## 11. Presence
-
-![Presence is a TTL key with a bus attached](assets/realtime-messaging-hld/04-presence-ttl-bus.svg)
-
-Presence reuses primitive 3. Its key idea is that "online" means the presence key has not expired, so no boolean is stored.
+The community process also updates the **channel head**, `#general → 9001`. When Carol, who is passive, opens rustlang, her app reads the heads of the channels she belongs to and compares them with her read positions. `#general` is at 9001 and she has read up to 8990, so it shows as unread. When she opens `#general`, her app reads the newest page of the channel log and her session becomes active.
 
 ```text
-heartbeat (~30s) → SET presence:user EX 45        (refresh TTL)
-no heartbeat     → key expires → bus publishes "offline"
-watcher          → subscribed to that user's presence → gets the event
-typing           → SET typing:channel:user EX 5    (short TTL, auto-clears)
+per message   ~20K socket writes + 1 head update     instead of 2M inbox writes
+history read  newest page of #general, read by thousands of members at once
 ```
 
-A TTL is used instead of a boolean because a process crash cannot reliably run an "on disconnect, set offline" handler. With a TTL, silence is the signal, so no special failure handling is needed.
+Thousands of members opening `#general` after an announcement read the same rows. Route history reads by channel id to one cache instance and let it run one query for concurrent identical requests. Discord's data services do this, routing by channel id with consistent hashing.
 
-**The presence fan-out trap** is the failure that breaks first at Discord scale. Presence changes more often than people send messages, and a naive design broadcasts every change to everyone who can see the user. In a 200k-member guild that is 200k pushes per toggle, and many members toggle. Four fixes:
+Mentions still need a per-user entry. `@bob` in `#general` appends one inbox entry for Bob, so he sees it even if he is passive or offline. `@everyone` in a 2M-member community would mean 2M entries, so it is stored on the channel head instead (`everyone_seq = 9001`), and each app compares it with the member's read position. Push notifications for `@everyone` go to the notification system as one campaign, which rate-limits them.
 
-- **Fan out presence only for who the client can *see*** (the rendered roster / friends), not all members.
-- **Coalesce flaps** (debounce online↔offline churn from flaky networks).
-- **Sample at large N**: show "12,400 online" instead of a live per-user list.
-- **Pull on demand** for non-visible members instead of subscribing to all.
+### The live tier
 
----
+nova streams to 1M viewers, and at a hype moment 5,000 viewers a second type something. Delivering every message to every viewer would be 5B socket writes a second, and no person can read 5,000 lines a second anyway. Live-stream chat drops the requirement that every message reaches every viewer.
 
-## 12. The Delivery Contract
+![Live room: write filters, an origin that samples into 100 ms frames, relays, edges, and a viewer queue that drops its oldest frame](assets/realtime-messaging/05-live-room.svg)
 
-Before you choose a fan-out mechanism, choose the delivery contract. This one decision separates WhatsApp from Twitch.
+- Write filters run first: per-user rate limits, slow mode, follower-only or subscriber-only modes, and moderation. They decide how many messages enter the room at all.
+- The **origin** for `live:nova` is one process. It skips the transactional store, because nothing in this room has to be durable per message. It numbers messages for display, groups them into 100 ms frames, and caps each frame at 20 messages. When more arrive, it keeps messages from moderators and highlighted messages and samples the rest.
+- The origin sends each frame to 10 regional relays, and each relay to its 10 edges. The edge serializes the frame once and writes the same bytes to each of its 10K viewers.
+- Each viewer has a send queue of 8 frames. If the viewer's network can't keep up and the queue is full, the edge drops the oldest frame. A slow viewer misses messages; the relay and the other viewers are never held up.
+- A viewer who joins gets the last 50 messages from the relay's memory. There is no resume and there are no receipts.
+- The origin also writes accepted messages to a log off the live path, for moderation and for replaying chat alongside the recorded video.
 
-![Delivery decision tree](assets/realtime-messaging-hld/08-fanout-decision-tree.svg)
+The cost lands on the edges: 10K viewers × 10 frames a second × about 3 KB per frame is about 2.4 Gbit/s per edge, and 240 Gbit/s across 100 edges for one stream.
 
-| Q | Answer A | Answer B |
-| --- | --- | --- |
-| Q1 Loss acceptable? | Lossy (Twitch): sample/coalesce/drop, no per-recipient ack, no resume | Lossless (WhatsApp/DMs): durable log + ack + resume |
-| Q2 Recipient online? | Online: push to live socket via its edge | Offline: store in inbox, deliver on reconnect |
-| Q3 Fan-out size? | Small: push to each recipient's edge | Large: publish once → edges fan out; huge: hierarchical tree; huge membership, few watching: lazy subscription |
+### Three tiers
 
-In an interview, state Q1 first. A design with durable acks and resume for Twitch chat is over-built. A design with sample-and-drop for WhatsApp loses messages, which is a bug. The five primitives are the same in both; the contracts are opposite.
-
----
-
-## 13. WhatsApp: E2EE and Multi-Device
-
-![WhatsApp E2EE and multi-device key management](assets/realtime-messaging-hld/05-whatsapp-e2ee-multidevice.svg)
-
-What changes: the server becomes a blind relay of ciphertext, and the hard problem moves from routing to keys per device.
-
-- **Blind relay.** The server store-and-forwards ciphertext; it never sees plaintext. Consequence (name this in the interview): no server-side content fan-out optimization, no server-side spam or abuse scanning of content, and no server-side search. Those move to the client or to metadata-only signals.
-- **1:1 encryption (Signal protocol, systems view).** Devices agree a shared secret via **X3DH** (using prekeys published to the device directory, so you can message an offline device), then a **Double Ratchet** advances the key per message (forward secrecy + post-compromise security). You don't derive the math in the interview. You say "X3DH to establish, Double Ratchet per message," and move on.
-- **Multi-device is the real problem.** Each device has its own identity key and its own session. A 1:1 message is encrypted separately to each of the recipient's devices (and to the sender's *other* devices, so your laptop sees what you sent from your phone). Companion devices link via the primary once, then operate independently (no phone-online requirement in modern multi-device).
-- **Groups use *sender keys* to avoid the N×devices growth.** Pairwise-encrypting every group message to every member-device is O(members×devices) per message, which is too slow on 3G. Instead each sender distributes one sender key to every member-device once (pairwise), then encrypts each message once with that sender key and fans out a single ciphertext. O(members) key setup, O(1) per message. On membership change, rotate sender keys so an ex-member can't read new messages.
-- **Flaky-3G hardening.** Minimize round trips (prekeys let you start a session without the recipient online), use resumable sessions, dedup on resend via `client_msg_id`, use exponential backoff, and keep ciphertext framing small. The durable inbox and resume from §10 make a transition from three bars to no bars a non-event.
-
-**Production gotchas:**
-
-| Gotcha | Why it bites | Mitigation |
-| --- | --- | --- |
-| Encrypting per recipient-device | a 256-person group × 2 devices = ~512 encryptions/message | sender keys (encrypt once, fan out one ciphertext) |
-| Blind server can't dedup spam by content | abuse moves to metadata (rate, graph) only | rate-limit by sender/device; report-with-decrypt on the client |
-| Multi-device history sync | new laptop must see old chats it has no keys for | encrypted history transfer from primary; or device-scoped history |
-| Key change = trust prompt | reinstall rotates identity key ("security code changed") | surface to user; don't silently trust new keys |
-
-WhatsApp is the combination of lossless delivery, small-to-medium fan-out, and blind relay in the decision tree.
-
----
-
-## 14. Discord: Large Guilds and a Voice Plane
-
-![Discord guild fan-out and lazy subscription](assets/realtime-messaging-hld/06-discord-guild-fanout.svg)
-
-What changes: persistent rooms with 100k+ members break naive fan-out, and voice is a second transport with different requirements.
-
-- **Route by `guild_id`.** A guild (server) is owned by a guild process/shard; all its channels live there, so per-channel order is local and cheap. The client connects to an edge gateway (WS); the guild process publishes once to the bus and each edge with a subscriber delivers locally.
-- **"Lazy guilds" are the key scaling move.** You never fan out to 200k members. A message in `#general` goes only to the ~12k currently subscribed to that channel right now. Member lists and presence are sent only for the window the client renders (you don't ship a 200k-row roster). This is the room-level version of "don't materialize for inactive readers" from read-heavy feeds.
-- **`@everyone` is a large fan-out burst.** Coalesce and rate-limit it, so it does not turn into 200k individual pushes. Same for typing indicators in huge channels (cap or disable).
-- **Voice is a separate plane. Do not put it on the chat socket.** Chat is reliable and ordered (TCP/WS). Voice is low-latency and loss-tolerant (UDP via a **WebRTC SFU**, a selective forwarding unit): each speaker sends one upstream, the SFU forwards to listeners without mixing or re-encoding, and jitter buffers absorb variation in packet arrival time. Mixing chat's invariants into the voice path, or the reverse, couples two systems that need different guarantees.
-- **Read-state is a feed problem.** Per-user, per-channel "last read seq" across millions of users and thousands of channels is stored and updated the way a B1 feed is, and it is not pushed on every cursor move.
-
-**Production gotchas:**
-
-| Gotcha | Why it bites | Mitigation |
-| --- | --- | --- |
-| Presence in huge guilds | toggles >> messages; naive = 200k pushes/toggle | lazy presence (visible members only), sampling, coalescing |
-| Thundering herd at stream start | 100k users join/subscribe in seconds | subscription admission control; warm guild shards; backpressure |
-| Big member roster | shipping 200k members to each client | windowed/lazy member list; fetch on scroll |
-| Voice on the wrong transport | TCP head-of-line blocking ruins audio | dedicated UDP/SFU plane, separate from chat |
-
-Discord is the combination of lossless delivery, huge fan-out made lazy, plaintext (server-visible), and a separate voice plane.
-
----
-
-## 15. Twitch Chat: Hierarchical, Lossy Fan-out
-
-![Twitch hierarchical lossy fan-out](assets/realtime-messaging-hld/07-twitch-hierarchical-fanout.svg)
-
-What changes: 1M passive readers and a few thousand active writers. Dropping messages is allowed and correct.
-
-- **Hierarchical fan-out (a tree).** One origin cannot write to 1M sockets. The origin orders/samples the stream and sends one copy to each regional edge replica; each edge fans out to its local viewers. Origin work is O(edges), not O(viewers). (This is the "fan-out is always indirection" primitive taken to its tree form.)
-- **Lossy by design.** At ~5,000 msgs/sec no human reads every line. A slow client has messages dropped (sampled), and its queue never grows without bound. Perfect consistency is neither possible nor desired: the goal is that chat feels live and stays readable, so the room samples and coalesces under load. There is no per-recipient ack and no resume, because each would add cost that the reader never sees.
-- **Writer rate controls.** Slow mode, sub-only, follower-only, and per-user rate limits keep the write side manageable, so the read fan-out stays within budget. Moderation (bans, automod) is part of the write path.
-- **Contrast with WhatsApp.** The fan-out tree is the same, and the delivery contract is opposite. In WhatsApp a dropped message is a bug. In Twitch, dropping is load shedding. Stating this contrast shows that you chose the contract (§12) rather than defaulting to one.
-
-**Production gotchas:**
-
-| Gotcha | Why it bites | Mitigation |
-| --- | --- | --- |
-| Backpressure to slow readers | one slow socket can't stall the room | per-socket bounded queue; drop oldest; never block origin |
-| Hot-moment write spikes | a hype moment 100×'s write rate | slow mode auto-engages; sample harder; coalesce |
-| Cross-region ordering | strict global order is impossible at this scale | per-room "good enough" order; viewers tolerate minor reordering |
-| Replay/VOD chat | live is lossy, but VOD wants a record | persist a *sampled* log separately for playback; live path stays lossy |
-
-Twitch chat is the combination of lossy delivery, huge read fan-out, plaintext, and a hierarchical tree.
-
----
-
-## 16. Consistency Model per Subsystem
-
-State which parts are authoritative and which are best-effort, and which are lossless and which are lossy.
-
-| Subsystem | What's stored | Consistency | Failure response |
+| | Push tier | Channel tier | Live tier |
 | --- | --- | --- | --- |
-| Channel Log | Ordered messages (durable) | Strong order per channel; durable for lossless products | Fail-closed: can't send if the log append fails |
-| Membership | Who's in each channel | Strong (a removed member must stop receiving) | Fail-closed on writes; reads can be slightly stale |
-| Device Directory (E2EE) | Identity keys, prekeys | Strong (wrong key = undeliverable/unsafe) | Fail-closed; surface key changes to users |
-| Session Registry | device → edge | Eventually consistent (rebuilt on reconnect) | Fail-open: on miss, client reconnects and re-registers |
-| Inbox | Pending per device | At-least-once; dedup by seq | Rebuild from log ∧ cursor |
-| Presence / Typing | TTL keys | Eventually consistent (one heartbeat) | Fail-open: stale "online" clears on expiry |
-| Receipts | delivered/read marks | Eventually consistent | Fail-open: receipts can lag; never block messages on them |
-| Twitch live fan-out | (none, ephemeral) | Best-effort, lossy | Drop under load; that is the design |
+| Example | `c42`, `g7` (up to 1,000 members) | `#general` in rustlang (2M members) | `live:nova` (1M viewers) |
+| Stored per message | log entry + one inbox entry per member | log entry | nothing on the live path |
+| Live delivery | every online device of every member | active sessions, through relays | 100 ms frames through relays and edges |
+| Catch-up | sync from the inbox cursor | read heads, then the channel log | last 50 messages on join |
+| Receipts | delivered and read | own read position only | none |
+| Under overload | delays, never drops | delays, never drops | drops messages for slow viewers |
+| Work per message | members × devices | active sessions + 1 head update | one frame per edge every 100 ms |
 
-The rule: the channel log (order and durability) and membership with keys (who may receive) are the two strongly consistent parts. Everything else is a cache or an ephemeral signal that recovers from the log and from reconnects. Receipts and presence may lag. The message log may not lose or reorder messages.
-
----
-
-## 17. Migration Playbook (S1): Evolving Under Load Without Downtime
-
-How the system grows, in order, without a rewrite:
-
-1. **v0: one box, in-memory pub/sub.** Clients connect to a single server that holds sockets and a per-channel list. Correct and simple; caps at one box. Fine for launch.
-2. **v1: split edge from log.** Pull the durable per-channel log out (so a box restart doesn't lose messages) and put a bus between log and edges. Edges become stateless socket-holders; the log owns order. Now you can add edge boxes horizontally.
-3. **v2: registry and resume.** Add the session registry (device→edge) and resume from cursor. Reconnect stops losing messages. This is the step that makes mobile usable.
-4. **v3: big-room path.** Add lazy subscription (Discord) or hierarchical edges (Twitch) for rooms that exceed the direct-push budget. Per room, flip large rooms onto the lazy or tree path; small rooms keep direct push. No change to the 1:1 path.
-5. **v4: presence at scale.** Move presence to TTL plus bus with visible-only fan-out, sampling, and flap coalescing. This step changes scale, not behaviour.
-6. **v5: E2EE and multi-device** (if the product needs it). Introduce the device directory and sender keys; the server becomes a blind relay. This is a large product change. Sequence it late and behind a flag, because it removes server-side content features.
-7. **v6: multi-region.** Give each channel a home region for its log and order; edges and presence become region-local; cross-region delivery uses region-to-region bus links. Reads and sends are served from the nearest edge.
-
-The property that makes every step safe: the live path is a cache of the log. Any step that changes how delivery happens can fall back to "client reconnects and resumes from the log." There is never a moment where order or durability depends on a socket staying up.
+The tier is a property of the conversation, set when it is created: DMs and groups are push, community channels are channel, stream chats are live. A group that wants to grow past 1,000 members becomes a community channel through an explicit product action, because it loses receipts and, if the group was end-to-end encrypted, its encryption (section 14).
 
 ---
 
-## 18. Failure Modes and Recovery
+## 13. Presence and typing
 
-Each failure below has a detection signal and a response.
+### Online and last seen
 
-### 18.1 Edge box dies (holding 100k sockets)
+Bob is **online** while any of his devices has an unexpired session lease (section 7). The edge renews a session's lease every 30 seconds while the device answers heartbeats, and a lease lasts 90 seconds. When the last session of a user ends, by a clean close or by the lease expiring, the presence service waits 30 seconds before publishing "offline" and recording **last seen**. Phones lose and regain connections often; without the wait, every network handover would flip Bob offline and back.
 
-- **Detection:** edge health check / mass disconnect.
-- **Response:** clients auto-reconnect (with jitter to avoid a thundering herd) to another edge, re-register in the registry, and resume from their cursors. No message is lost: everything undelivered is still in the log. Reconnect storms are the main risk: mitigate with randomized backoff and connection admission control.
-- **Why it's safe:** the edge held no source of truth; it was a socket cache.
+A crashed edge can't run an "on disconnect, mark offline" handler. Leases need no handler: the crashed edge stops renewing, its leases expire, and its users go offline within 90 seconds plus the wait.
 
-### 18.2 Reconnect storm / thundering herd
+### Who gets told
 
-- **Cause:** an edge dies, or a big stream starts and 100k clients connect within seconds.
-- **Detection:** connection-rate spike, accept-queue saturation.
-- **Response:** jittered client backoff, per-edge accept rate limits, and subscription admission control (let clients connect, then admit subscriptions gradually). Warm or standby capacity for known big events.
+![Pushing Alice's presence change to all 300 contacts compared with pushing it to the two watchers whose screens show her](assets/realtime-messaging/06-presence.svg)
 
-### 18.3 Offline → online with a huge gap
+Assume a user goes online or offline about 20 times a day as they open and close the app, and has 300 contacts. Pushing each change to every contact:
 
-- **Cause:** a device offline for days reconnects.
-- **Response:** if `gap > log window`, send a snapshot and an "older truncated" marker rather than replaying tens of thousands of messages into one socket (that would self-DoS the edge). Hydrate older history lazily on scroll.
-- **Avoided by design:** never replay an unbounded gap synchronously.
+```text
+500M users × 20 changes/day / 86,400  ≈ 115K changes/s
+× 300 contacts                        ≈ 35M pushes/s
+```
 
-### 18.4 Fan-out overload (1M-viewer room / @everyone)
+That is 50 times the rate of message deliveries, for a status most contacts aren't looking at. Pigeon pushes a change only to **watchers**: devices whose screen currently shows the user. When Bob opens his chat with Alice, his app subscribes to `presence:alice` and gets her current status; when he leaves the chat, it unsubscribes. A contact list subscribes for the rows on screen. A user is on about three such screens at a time, so the fleet sends about 0.35M presence pushes a second. Slack's presence service works this way: clients get presence only for users visible on screen.
 
-- **Detection:** per-room send rate, edge egress saturation.
-- **Response (lossy products):** the room samples, coalesces, and drops for slow readers; per-socket queues are bounded; the origin never blocks. **Response (lossless):** never drop. The message is durably in the log and inbox, and slow recipients catch up through resume, not through an unbounded server buffer.
-- **Why it's safe:** the delivery contract (§12) tells you whether to drop or to defer. It is chosen up front, not improvised.
+Presence shards by user id. The shard for Alice holds her status and her watchers as a list of edges, and sends one message per watching edge.
 
-### 18.5 Duplicate / reordered delivery
+In a community with 200K online members, nobody needs 200K individual statuses. The community process publishes a count ("12,400 online") every few seconds and, for the member list, the status of the rows on screen.
 
-- **Cause:** at-least-once fan-out, multi-path, retries.
-- **Response:** client dedups by `seq` and orders by `seq`. Duplicate `seq` is a no-op; out-of-order `seq` is buffered or fetched. Designed out at the protocol level via §8.1.
+### Typing
 
-### 18.6 Presence stuck "online" / flapping
-
-- **Cause:** a crash that skipped the offline handler, or a flaky network toggling.
-- **Response:** TTL expiry clears a stuck "online" within one interval (no handler needed); flap coalescing debounces toggles. Presence is best-effort by §16.
-
-### 18.7 (E2EE) Undeliverable to a new/changed device
-
-- **Cause:** a recipient added a device, or rotated keys (reinstall).
-- **Response:** sender fetches updated prekeys from the device directory and establishes a session; surface the key change to the user rather than silently trusting it. Sender keys rotate on group membership change.
+Typing indicators are never stored. Bob's app sends `typing(c42)` at most once every 3 seconds while he types, and the edge forwards it only to devices that have `c42` open. Alice's app hides the indicator if no new one arrives within 5 seconds, so a lost "stopped typing" message clears itself. In a channel with thousands of viewers, the community process sends "several people are typing" instead of individual names, or nothing.
 
 ---
 
-## 19. Staff-Level Tradeoffs
+## 14. End-to-end encryption
 
-### 19.1 Cost Model (S2)
+With end-to-end encryption, only devices can read messages. The server stores and forwards ciphertext. That removes everything that needs the text on the server: search, link previews, spam filtering by content, and history for a new device.
 
-| Axis | Driver | Where the money goes |
+Each device has its own identity key pair. It uploads a signed prekey and a batch of one-time prekeys to a key directory. Alice's phone can fetch a bundle for Bob's laptop and set up an encrypted session with it while the laptop is offline (X3DH in the Signal protocol), and the Double Ratchet then derives a new key for every message.
+
+![1:1 messages encrypted once per device, and group messages sent with one sender key and one ciphertext](assets/realtime-messaging/07-e2ee.svg)
+
+### 1:1 messages: one ciphertext per device
+
+Each device has its own session, so Alice's phone encrypts 105 three times: for Bob's phone, for Bob's laptop, and for her own tablet. WhatsApp calls this client fan-out. The send carries the three ciphertexts, the message service still assigns one `seq`, and each ciphertext goes into a per-device queue instead of a shared inbox entry. The server deletes each copy once its device acks it. WhatsApp deletes delivered messages from its servers and keeps undelivered ones for up to 30 days.
+
+The sender has to encrypt for every current device, so the server returns Bob's device list and rejects a send that doesn't cover it, with the current list attached. Signal's server answers a send with a missing or stale device this way. When Bob adds a device, his contacts' security codes change, because the code covers all of his device identities. That change is visible to users, so a server can't add a device unnoticed.
+
+### Groups: sender keys
+
+In `g7`, 12 members with 2 devices each, encrypting per device would mean 23 ciphertexts for every message. With **sender keys**, Alice's phone creates a sender key once and sends it to each of the other 23 devices over their pairwise sessions. After that it encrypts each message once with the sender key, and the server sends the same ciphertext to all 23 devices. WhatsApp uses this scheme for groups.
+
+When Dan leaves, he still holds the sender keys he received. Every remaining member creates a new sender key and sends it pairwise to the remaining devices, so Dan can't read anything sent after he left. In a 1,000-member group with 2 devices each, one membership change triggers about 2,000 pairwise key messages from each member who sends next. That cost is one reason encrypted groups have a size cap and community channels usually aren't end-to-end encrypted.
+
+### A new device
+
+A new laptop has no keys for old messages, and the server has nothing it can decrypt. In WhatsApp, the phone encrypts a bundle of recent chats and transfers it to the newly linked device. Pigeon would do the same: history for a new device comes from another device of the same user.
+
+---
+
+## 15. Multiple regions
+
+Devices connect to an edge in the nearest region. Each conversation has a **home region**, initially the region of the user who created it, and the shard that assigns its `seq` lives there. A conversation has one writer, so its order needs no coordination between regions.
+
+When Alice, in Europe, and Bob, in the US, share `c42` homed in Europe, Bob's send crosses the Atlantic to be committed, which adds about 80 to 100 ms to his acknowledgement and stays within the 500 ms target. Each user's inbox and registry live in their own home region. The `MessageStored` event replicates to the US, where a fan-out worker appends to Bob's inbox and delivers to his edge.
+
+If the European region fails, conversations homed there stop accepting sends until another region takes over their shards. With asynchronous replication, messages committed in the last second or so before the failure may not have reached the replica, and Pigeon has acknowledged them. Two options:
+
+- Replicate each commit synchronously to a second, nearby region before acknowledging. No acknowledged message is lost; every send pays one extra inter-region round trip, about 10 to 20 ms between nearby regions.
+- Replicate asynchronously and accept a small loss window on a region failure. Senders whose messages were lost don't see them in the log after failover, and their phones resend anything still unacknowledged.
+
+The first matches the requirement that an acknowledged message is never lost. Presence and typing stay inside a region and cross regions only for watchers in another region. [Multi-Region and Disaster Recovery](../05-scaling-data/03-multi-region-and-disaster-recovery.md) covers home regions and failover in general.
+
+---
+
+## 16. Failure modes
+
+### Bob gets messages only after he opens the app
+
+Check `sessions:bob`: an entry that points at an old edge or an old `conn_id` sends deliveries to a connection that no longer exists. Check push notification failures for his device. Check whether the edge's writes to his socket are failing silently.
+
+The usual cause is a session entry left behind by a reconnect. The new edge must overwrite the entry with its own `conn_id`, and the old edge may delete it only if the `conn_id` still matches. The foreground sync from section 10 hides the problem from Bob once he opens the app, which is why it can go unnoticed.
+
+### A message appears twice
+
+Check whether the duplicates have different `seq` values. If they do, the server stored a retry as a new message: the phone generated a new `client_msg_id` on retry, or the check ran outside the transaction. If they have the same `seq`, the device didn't drop a repeated delivery; it is matching on a local id instead of `(conv_id, seq)`.
+
+### Bob's phone and laptop show different orders
+
+One of the clients sorts by `sent_at` or by arrival time. Phone clocks disagree by seconds, and retries reorder arrivals. Sort by `seq` everywhere and show `sent_at` only as a label.
+
+### An edge holding 200K connections dies
+
+200K devices reconnect. Without jitter they all retry within the same second and overload the other edges and the inbox. Clients wait a random delay before reconnecting, edges limit the rate at which they accept new connections, and each reconnect costs one inbox range read: 200K syncs spread over 30 seconds is about 7K a second. The dead edge's leases expire, and the 30-second wait before publishing "offline" keeps most of those users from showing as offline. No message is lost, because the edge held only connections.
+
+<details><summary>Why is losing an edge cheap in this design?</summary>The edge holds connections, send queues and leases, and all of them are rebuilt by reconnecting. Messages live in the hot store and positions live in the inbox and on the device, so a reconnected device asks for everything after its cursor and gets exactly what it missed.</details>
+
+### Delivery lags by seconds for everyone in one partition
+
+Check Kafka consumer lag per partition. A bot or a very busy group sends hundreds of messages a second into one conversation, and every conversation whose key hashes to the same partition waits behind it. Rate-limit sends per conversation and per user ([Distributed Rate Limiter](01-distributed-rate-limiter.md)), and move conversations with sustained high rates to the channel tier.
+
+### An announcement in a big community slows the whole community
+
+The community process does the fan-out itself, or one relay holds too many sessions. Check CPU on the community process and relay queue depth. Move fan-out to relays, keep passive sessions on batched summaries, and store `@everyone` on the channel head instead of writing per-member entries.
+
+### A removed member still sees new messages
+
+Check whether fan-out uses the membership as of the message's `seq` or the membership at the moment the worker runs, and whether the member's edges still hold a channel subscription. Make membership changes log entries (section 8), so the rule is decided by position. In an encrypted group, check that remaining members rotated their sender keys.
+
+### A user shows as online hours after their phone died
+
+The edge renews leases for connections it hasn't heard from, for example because it renews every registered session on a timer instead of only those that answered a heartbeat. Renew a lease only after the device answers, and have watchers re-read presence when they subscribe.
+
+---
+
+## 17. Migration playbook (S1)
+
+1. Launch on one database and a few WebSocket servers. Give every conversation a `last_seq` counter and store messages under `(conv_id, seq)` from day one; adding sequence numbers later means renumbering every stored conversation.
+2. Separate edges from the message service, and add the outbox, Kafka and fan-out workers. Edges become replaceable.
+3. Add the session registry and push notifications for devices without a connection.
+4. Add the inbox. New clients sync by inbox cursor while old clients keep asking per conversation. Compare what both paths return for a sample of users, then retire the per-conversation path.
+5. Shard the hot store by `conv_id` and add the archive. Move conversations shard by shard; each move pauses sends to that conversation for a moment, and clients retry with the same `client_msg_id`.
+6. Add the channel tier for communities, with relays and channel heads. DMs and groups don't change.
+7. Move presence to watchers only, with the 30-second offline wait.
+8. Add end-to-end encryption for DMs and groups, behind a per-conversation flag, starting with new conversations on new clients. Search, previews and server-side spam checks stop working for those conversations, so ship their device-side replacements first.
+9. Add regions. Assign home regions, then move each conversation's home by pausing its sends, waiting for the new region's replica to reach `last_seq`, and switching the owner.
+
+The live tier is separate and can be built at any point, because it shares only the edges.
+
+---
+
+## 18. Staff-level tradeoffs
+
+### Cost model (S2)
+
+| Component | What drives its cost | At this note's numbers |
 | --- | --- | --- |
-| Connection holding | concurrent sockets × per-conn memory/FD | the dominant cost: thousands of edge boxes just to hold idle-ish connections |
-| Fan-out egress | Σ (message × recipients) | spikes with big rooms; lossy products cap it by dropping |
-| Log storage | message rate × retention window | hot window in fast store (resume), cold archive cheap; E2EE = opaque blobs |
-| Presence | heartbeat rate × watchers | can exceed message cost; controlled by visible-only fan-out + sampling |
-| Cross-region | inter-region bus traffic | minimized by home-region per channel |
+| Edges | connections × memory per connection, plus heartbeats | about 1,400 servers for 200M connections; 6.7M heartbeats/s |
+| Hot message store | sends/s and 30 days of messages | about 150 shards, 180 TB per copy |
+| Archive | all history | about 2.2 PB a year per copy, 6.6 PB with 3 copies |
+| Inbox | entries per message × 30 days | 1.4M appends/s at peak, 38 TB per copy |
+| Fan-out and registry | deliveries/s | 2.1M deliveries and registry reads/s at peak |
+| Presence | changes × watchers | 0.35M pushes/s, against 35M/s if pushed to every contact |
+| Live tier | viewers × frame rate × frame size | 240 Gbit/s of egress for one 1M-viewer stream |
 
-Most of the spend goes to holding connections, then to fan-out. The levers that matter are sockets per box, which sets the box count, and the fan-out path (direct, lazy, or lossy). For Twitch, lossy delivery is a cost decision as much as a UX one: buffering for 1M slow readers would dominate spend.
+Most of the spend is the edge fleet and the archive. Four settings move it: memory per connection sets the number of edges; keeping all history or holding until delivery changes storage by orders of magnitude; the inbox window trades storage against how often devices need a full reset; and the push-tier size cap decides how many inbox writes a message can cause.
 
-### 19.2 Team Boundary Design (S3)
+### Team boundaries (S3)
 
 | Service | Owns | Contract |
 | --- | --- | --- |
-| Edge / Gateway | socket lifecycle, heartbeats, backpressure, drain | `connect`, `resume(cursor)`, `subscribe`; emits conn events |
-| Message / Log | per-channel ordered durable log, seq assignment, idempotency | `append(channel, client_msg_id) → seq`, `read(channel, from_seq)` |
-| Fan-out / Bus | delivery to subscribed edges, big-room paths | consumes appends, publishes `(channel, seq)` |
-| Presence | TTL keys + presence bus, sampling | `heartbeat`, `subscribePresence` |
-| Registry | device → edge mapping | `register`, `lookup(device) → edge` |
-| Key Directory (E2EE) | identity keys, prekeys per device | `getPrekeys(device)`, `rotate` |
-| Voice (Discord) | SFU media plane | separate UDP/WebRTC service, off the chat path |
+| Edge | connections, heartbeats, send queues, draining | `connect`, `sync(after)`, `send`, `ack`; receives `deliver` |
+| Message service | conversation logs, `seq` assignment, retries, outbox, archive | `send(conv, client_msg_id, body) → seq`, `history(conv, before, limit)` |
+| Membership | members, roles, tiers | `join`, `leave` (each writes a log entry), `members(conv, at_seq)` |
+| Fan-out and inbox | inbox store, delivery to edges, push requests | consumes `MessageStored`; `inbox(user, after)` |
+| Presence | leases, watchers, counts | `subscribe(user)`, `unsubscribe(user)` |
+| Communities | community processes, relays, channel heads | consumes channel-tier `MessageStored`; `heads(user)` |
+| Live chat | origins, relays, write filters | separate service sharing only the edges |
+| Keys (with encryption) | key directory, device lists | `prekeys(device)`, `devices(user)` |
 
-The split is this: Message/Log owns the source of truth (order and durability), and Edge, Fan-out, Presence, and Registry own derived, ephemeral state. Voice is its own service with its own transport, so the audio team is not coupled to chat's reliability semantics. This is the organisational form of the rule "voice is a separate plane."
+The message service and membership own the source of truth; the rest own derived state or connections. The edge team can deploy without coordinating with anyone, because edges hold no data. Live chat is its own service because it has the opposite delivery promise, and keeping it apart stops a sampling change from affecting DMs.
 
-### 19.3 What Not To Build (S4)
+### Consistency per store
 
-The scope cuts from section 1 are: no global cross-channel order, no ranked feed, no media bytes or transcoding, no server-side content search (especially under E2EE), no voice mixing, and no rebuilt push-notification provider. Each is a different bucket. Pulling them in dilutes the design and uses interview time. Name the hand-off for each ("offline buzz → notification bucket B14; media bytes → B4; search → B5"). Naming the boundary shows where the design stops.
+| Store | Consistency | When it fails |
+| --- | --- | --- |
+| Hot message store | linearizable per conversation through the shard's primary | Sends to that shard's conversations fail; devices keep showing what they have. |
+| Membership | strong, ordered with messages through log entries | Joins and leaves fail; sends check the last known membership. |
+| Inbox | per-user order; may lag the log by the fan-out delay | Devices sync late; the conversation log is still complete. |
+| Session registry | leases, eventually correct | Live delivery misses; sync and push notifications cover it. |
+| Presence | eventual, up to a lease plus the wait | Stale online status for up to two minutes. |
+| Read state and receipts | monotonic, may lag | Ticks and badges update late. |
+| Live tier | best effort | Messages dropped; the stream keeps going. |
 
----
-
-## 20. Mental Models To Carry Out Of This Note
-
-1. **Order is a property of the log, not the socket.** Assign a per-channel seq on append; clients sort by seq, dedup by seq.
-2. **The live path is a cache of the durable path.** A socket delivery is an optimization of "they'd read it from the log anyway." Dropped sockets are non-events.
-3. **Reconnect is the most-traveled path on mobile.** Design resume-from-cursor first.
-4. **Pick the delivery contract before the mechanism.** Lossless (ack+resume) vs lossy (sample+drop) changes everything downstream.
-5. **Fan-out is always indirection.** Origin → bus → edges → sockets. Never origin → N sockets. Big rooms go lazy or hierarchical.
-6. **Presence is a TTL key with a bus attached.** "Online" = absence of expiry; presence out-volumes chat; fan out only to who can see.
-7. **Exactly-once *visible* = at-least-once delivery + idempotent append + client dedup.** Never chase exactly-once *delivery*.
-8. **E2EE makes the server a blind relay.** It removes server-side fan-out tricks, spam scanning, and search, and turns multi-device into a sender-key problem.
-9. **Voice is a separate UDP/SFU plane.** Don't put loss-tolerant low-latency media on the reliable ordered chat socket.
-10. **Strong consistency lives in two places: the log (order and durability) and membership with keys.** Everything else recovers from them.
+Order and durability are strict only in the conversation log and membership. Everything else may lag, because a device that falls behind catches up from the log.
 
 ---
 
-## 21. Canonical Prompts
+## 19. Canonical prompts
 
-- **Design WhatsApp:** lossless 1:1 and groups, E2EE, multi-device, flaky mobile. (§13 covers what changes from the baseline.)
-- **Design Facebook Messenger or a generic chat app:** like WhatsApp without E2EE (or with it as an option); server-visible content enables search and spam filtering.
-- **Design Discord:** persistent rooms, large guilds, presence at scale, and a voice plane. (§14.)
-- **Design Slack:** Discord-shaped (workspaces and channels), more emphasis on search, integrations, and threads; same delivery core.
-- **Design Twitch chat, live comment streaming, or live sports commentary:** 1M readers, lossy hierarchical fan-out, writer rate controls. (§15.)
-- **Design "online presence" or typing indicators:** the §11 sub-problem on its own.
-
-All are the same bucket. The differences are settings: the delivery contract (lossless or lossy), fan-out size (1:1, guild, or 1M room), encryption (blind relay or not), and extra planes (voice). The storage model, a per-channel ordered log plus an ephemeral live path, is the same in every case.
+- Design WhatsApp: DMs and groups, end-to-end encryption, several devices per user, unreliable mobile networks, server holds messages only until delivery.
+- Design Facebook Messenger as it was before end-to-end encryption became the default in 2023: the server keeps history, so search and spam filtering run server-side.
+- Design Slack: workspaces and channels, full history, search, the channel tier for large workspaces. Slack's channel servers map channels to hosts by consistent hashing.
+- Design Discord: communities with millions of members, active and passive sessions, relays, and a separate voice service.
+- Design live chat for Twitch or YouTube Live: the live tier with sampling and write filters.
+- Design presence or typing indicators: section 13 alone, with the watcher subscription and lease.
 
 ---
 
-## 22. Drill Questions
+## 20. Drill questions
 
-- Walk a message from send to an *online* recipient and to an *offline* recipient. Where is order assigned? Where does it become durable?
-- A user's phone drops off 3G mid-conversation and reconnects 20 seconds later. Trace exactly what they receive and how nothing is lost or duplicated.
-- A user is offline for a week, then opens the app. What happens? Why don't you replay every message?
-- Why is "online" a TTL rather than a stored boolean? What breaks if you store a boolean and the process crashes?
-- A 200k-member Discord guild: someone posts in `#general`. How many sockets get written, and how do you keep it from being 200k? Now they `@everyone`.
-- A Twitch stream hits 1M viewers and a hype moment 100×'s chat. Trace the fan-out. What gets dropped, and why is dropping correct here but a bug in WhatsApp?
-- Design group messaging under E2EE for a 256-member group where members average 2 devices. Why does pairwise encryption fail to scale, and what replaces it?
-- "Read on my phone" must show as read on my laptop. How, given each device has its own keys and cursor?
-- Presence for a user with 5,000 friends online. What do you fan out, and what do you sample or pull?
-- Where do you put voice, and why not on the chat socket?
-- 10× scale: what breaks first, edge connection memory, fan-out egress, or the log? Defend your answer.
-- When would you choose *lossy* delivery on purpose? Give two products and the signal that decides it.
+1. Trace message 105 from Alice's phone to Bob's phone and to Bob's sleeping laptop. Where is its order decided, and when is it durable?
+<details><summary>Answer</summary>The message service's transaction on c42's shard increments last_seq to 105 and commits the message and an outbox row together. The order and durability are both settled at that commit, before any device hears of it. The outbox relay publishes MessageStored to Kafka; a fan-out worker appends inbox entries for Alice and Bob, looks up their sessions, and delivers to Bob's phone through edge 1. The laptop has no session, so it gets a push notification and later syncs from its inbox cursor.</details>
+
+2. Bob's phone moves from Wi-Fi to cellular while 105 is being delivered. What does he receive, and why is nothing lost or shown twice?
+<details><summary>Answer</summary>The write to the old connection may or may not have reached the phone. The phone reconnects, registers its new session, and syncs after its saved cursor. If it had applied 105, the cursor is past 8813 and nothing repeats; if it had not, the sync returns 8813. A delivery that arrives twice is dropped because the phone already holds c42:105.</details>
+
+3. Why keep a per-user inbox when the conversation logs already hold everything?
+<details><summary>Answer</summary>Without it, a reconnecting device asks each of its conversations whether anything changed: 300 reads per reconnect, about 117M reads a second at 390K reconnects a second. The inbox answers "what is new for this user after position N" with one range read, and it carries read-state changes and receipts as well.</details>
+
+4. Alice's phone retries a send after a timeout. How does Pigeon avoid storing the message twice?
+<details><summary>Answer</summary>The phone sends the same client_msg_id on every attempt. Inside the transaction, after taking the conversation row's lock, the message service looks for an existing row with that conversation, device and client_msg_id. If it finds one, it rolls back and returns the stored seq. A unique index backs the check up.</details>
+
+5. Bob's tablet reconnects after six weeks. What happens?
+<details><summary>Answer</summary>Its cursor is older than the 30-day inbox window, so sync returns reset. The tablet loads the conversation list with each conversation's last_seq and Bob's read positions, plus the newest page of the conversations it shows, and sets its cursor to the current inbox head. Older history loads on scroll from the hot store or the archive.</details>
+
+6. A message is posted in #general of a 2M-member community. How many writes happen, and why not 2M?
+<details><summary>Answer</summary>One log entry, one channel head update, and one socket write per active session, about 20K, sent through about 14 relays. Passive sessions get a batched unread summary. Members who open the community later compare channel heads with their read positions and read the channel log. Writing an inbox entry per member would be 40M writes a second at 20 messages a second, about 30 times the whole inbox tier.</details>
+
+7. nova's stream hits 5,000 chat messages a second with 1M viewers. Trace the fan-out. Why is dropping messages correct here and a bug in WhatsApp?
+<details><summary>Answer</summary>Write filters cut what enters the room. The origin groups messages into 100 ms frames of at most 20 and sends each frame to 10 relays, which send to 100 edges, which write the same bytes to 10K viewers each. A full viewer queue drops its oldest frame. Nobody can read 5,000 lines a second, so sampling loses nothing a viewer would have read. A WhatsApp message is addressed to specific people who expect to read every one, so dropping it loses something a person needed.</details>
+
+8. Why is "online" a lease and not a stored boolean?
+<details><summary>Answer</summary>A boolean needs someone to set it to false. When an edge crashes, no code runs to do that, and the user stays online forever. A lease expires on its own if the edge stops renewing it, so a crash turns into "offline" within the lease time plus the 30-second wait.</details>
+
+9. Alice has 300 contacts. What do you push when she goes offline?
+<details><summary>Answer</summary>Only to watchers, the devices whose screens show Alice right now, typically two or three. Everyone else reads her status when a screen that shows her opens. Pushing to all contacts would be 35M pushes a second across the fleet against about 0.35M.</details>
+
+10. Design group messaging for g7 under end-to-end encryption. Why not encrypt per device, and what happens when Dan leaves?
+<details><summary>Answer</summary>Per device would mean 23 encryptions and 23 ciphertexts for every message. With sender keys, each sender sends its sender key once to the other 23 devices over pairwise sessions, then encrypts each message once, and the server fans out one ciphertext. When Dan leaves, every remaining member creates a new sender key and sends it pairwise again, so Dan can't read later messages.</details>
+
+11. Bob reads c42 on his phone. How does his laptop clear the badge, and how does Alice get a read receipt?
+<details><summary>Answer</summary>The phone sends read(c42, through=105). Pigeon raises Bob's read_through, appends read_state(c42, 105) to Bob's inbox, which the laptop receives live or on sync, and, if Bob allows read receipts, appends a receipt entry to Alice's inbox. One position covers every message up to 105.</details>
+
+12. Traffic grows 10 times. What breaks first?
+<details><summary>Answer</summary>The edge fleet and the archive grow linearly and are planned for. The first thing to break is usually the largest conversations: a few groups and channels hit the per-conversation send limit and the hottest Kafka partitions, and big communities overload their community process. Watch per-conversation send rates and partition lag, and move conversations to the channel tier before they hit the limit.</details>
+
+### Mistakes that cost points
+
+- Delivering only through sockets, with nothing for offline devices.
+- Ordering messages by timestamp or arrival time.
+- Retries without an idempotency key.
+- Notifying devices before the message is committed.
+- One cursor per conversation for sync, instead of one per device.
+- Writing an inbox entry per member in a community of millions.
+- Pushing every presence change to every contact.
+- Durable, acknowledged delivery for a 1M-viewer live chat.
+- Encrypting group messages per device instead of using sender keys.
 
 ---
 
-## 23. References And Further Reading
+## 21. Quick reference
 
-- WhatsApp / Signal: "WhatsApp Encryption Overview" (technical white paper) and the Signal protocol docs: X3DH, Double Ratchet, and **Sender Keys** for groups.
-- WhatsApp multi-device: Engineering posts on the multi-device architecture (companion devices without the phone online).
-- Discord Engineering: "How Discord Stores Billions of Messages" (Cassandra/ScyllaDB), "Maintaining Performance in a Massive Multiplayer Game" / Elixir gateway, and the **"lazy guilds"** scaling posts.
-- WebRTC / SFU: the selective-forwarding-unit model for many-listener voice/video.
-- Twitch / live chat: talks on IRC-derived chat at scale, edge fan-out, and lossy delivery under hype.
-- Foundations in this repo: [WebSockets and SSE](../01-request-path/03-websockets-and-sse.md) (connection lifecycle, subscriptions, ordered resume, presence, fan-out, sizing, and draining), [Messaging and Streams](../08-async/01-messaging-and-streams.md) (delivery semantics, idempotency, outbox).
-- *Designing Data-Intensive Applications* (Kleppmann), Ch. 11: stream processing and message ordering/delivery semantics.
+The 90-second answer: each conversation has an ordered log, and a transaction on the conversation's shard gives every message the next `seq` and commits it with an outbox row before any device hears of it. A fan-out worker appends a pointer to each member's inbox and pushes the message to their online devices through the session registry, or asks for a push notification. Each device saves an inbox cursor and, after any disconnect, syncs everything after it in one range read; it sorts each conversation by `seq` and drops copies. A receipt is a position that covers every message up to it. Communities skip the inbox and push only to active sessions through relays; live-stream chat samples into frames and drops for slow viewers. Presence is a lease, pushed only to watchers.
+
+| Item | Value |
+| --- | --- |
+| Messages | 230K/s average, 700K/s peak |
+| Connections | 200M at peak, 200K per edge, about 1,400 edges |
+| Heartbeats | 6.7M/s, about 10 times peak messages |
+| Deliveries | 2.1M/s at peak |
+| Reconnects | about 390K/s |
+| Storage | 6 TB a day per copy; 30-day hot window of 180 TB |
+| Inbox | 1.4M appends/s at peak, 30-day window |
+| Push tier cap | 1,000 members |
+| Per-conversation send limit | about 500/s |
+| Presence | 90 s lease, 30 s offline wait, push to watchers only |
+| Live tier | 100 ms frames, at most 20 messages, 8-frame viewer queue |
+
+The order to present in 45 minutes:
+
+1. Ask about history, the largest conversation, encryption and devices per user.
+2. Size connections first, then messages.
+3. Draw the send path and walk message 105 through it.
+4. Walk a reconnect with the inbox cursor.
+5. Add the channel and live tiers when the interviewer grows the room.
+6. Cover presence, receipts and failures, then the staff signals.
+
+---
+
+## 22. Related notes and references
+
+- [WebSockets and SSE](../01-request-path/03-websockets-and-sse.md): one connection's lifecycle, subscribe-then-replay, heartbeats, edge sizing and draining.
+- [Messaging and Streams](../08-async/01-messaging-and-streams.md) and [Derived Data Failure Modes](../08-async/03-derived-data-failure-modes.md): Kafka partitions, consumer lag, the outbox and idempotent consumers.
+- [Read-Heavy Feeds](02-read-heavy-feeds.md): the same push or pull choice for followers instead of members.
+- [Notification System](10-notification-system.md): push notifications for devices without a connection.
+- [Distributed Rate Limiter](01-distributed-rate-limiter.md): per-user and per-conversation send limits.
+- [Multi-Region and Disaster Recovery](../05-scaling-data/03-multi-region-and-disaster-recovery.md): home regions and failover.
+- Meta Engineering, [Building Mobile-First Infrastructure for Messenger](https://engineering.fb.com/2014/10/09/production-engineering/building-mobile-first-infrastructure-for-messenger/) (2014): Iris, the per-user ordered queue with a pointer per consumer, and snapshot-plus-delta sync.
+- Meta Engineering, [How WhatsApp enables multi-device capability](https://engineering.fb.com/2021/07/14/security/whatsapp-multi-device/) (2021): client fan-out, per-device identity keys, history transfer to a new device, sender keys for groups.
+- WhatsApp, [Privacy Policy](https://www.whatsapp.com/legal/privacy-policy): delivered messages deleted, undelivered kept up to 30 days.
+- WhatsApp, [1 million is so 2011](https://blog.whatsapp.com/1-million-is-so-2011) (2012): over 2 million connections on one server.
+- Discord, [Maxjourney: Pushing Discord's Limits with a Million+ Online Users in a Single Server](https://discord.com/blog/maxjourney-pushing-discords-limits-with-a-million-plus-online-users-in-a-single-server) (2023): guild processes, passive sessions, relays of up to 15,000 sessions.
+- Discord, [How Discord Stores Trillions of Messages](https://discord.com/blog/how-discord-stores-trillions-of-messages) (2023): channel and time-bucket partitions, the move to ScyllaDB, request coalescing.
+- Slack Engineering, [Real-time Messaging](https://slack.engineering/real-time-messaging/) (2023): channel servers on a consistent-hash ring, gateway servers, presence for visible users only.
+- Slack Engineering, [Scaling Datastores at Slack with Vitess](https://slack.engineering/scaling-datastores-at-slack-with-vitess/) (2020): moving message data to shards keyed by channel.
