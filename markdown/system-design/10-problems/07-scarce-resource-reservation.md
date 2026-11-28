@@ -26,8 +26,8 @@ The summary above already used six terms that the rest of the note leans on. Her
 | Term | What it means | Why it matters here |
 | --- | --- | --- |
 | **Assigned vs fungible unit** | An *assigned* unit is a specific, identifiable thing: seat 14C, room #237. A *fungible* unit is interchangeable, so you only care about the count, like "one of 100 identical items." | This single distinction decides how you store inventory and how you claim it. It is the biggest fork in the design (§7). |
-| **Conditional update (compare-and-set)** | One `UPDATE` statement whose `WHERE` clause carries the condition for the change. The database checks the condition and writes in one indivisible step, then tells you how many rows it changed. | It is the only safe way to claim a contended unit, because it removes the gap between checking and writing (§0, §8). |
-| **Lease (or "soft hold")** | A claim that carries an expiry time and releases itself automatically if it is not confirmed in time. It is "soft" because losing it is harmless. | It lets a buyer hold a unit through a multi-minute checkout without the system holding a database lock that whole time (§9). |
+| **Conditional update (compare-and-set)** | One `UPDATE` statement whose `WHERE` clause carries the condition for the change. The database checks the condition and writes in one indivisible step, then tells you how many rows it changed. | Use it when one row contains the claim condition (§0, §8). |
+| **Hold** | A durable claim with an ID and a checkout deadline. Expiry can reclaim it after checking the current hold. | Checkout proceeds without a database transaction open for the whole payment (§9). |
 | **Saga with compensations** | A workflow of several steps where each forward step has a matching undo step, used when the steps cannot all fit inside one database transaction. | Confirming spans inventory, an outside card charge, and fulfillment, which cannot be one transaction (§12). |
 | **Idempotency key** | A unique identifier attached to an operation and stored so that repeating the operation produces the same result instead of doing it twice. | It makes a retried hold, confirm, or charge safe, so a network retry never double-books or double-charges (§12, §14). |
 | **Source of truth vs derived view** | The *source of truth* is the one authoritative, durable copy of the data. A *derived view* is a rebuildable copy (a cache or projection) that is allowed to be slightly out of date. | The inventory ledger is the source of truth; the seat map a buyer sees is a derived view, re-checked against truth at the moment of claiming (§6). |
@@ -48,7 +48,7 @@ The tempting design reads like plain logic: "look up the seat; if it is availabl
 The fix is to stop treating the check and the write as separate steps. Instead you issue a single update whose condition is part of the write itself, and let the database decide the winner:
 
 ```sql
-UPDATE seat SET state='held', holder=:me, expires_at=:t
+UPDATE seat SET state='held', hold_id=:new_hold, holder_id=:me, expires_at=:t
 WHERE id=:seat AND state='available';
 -- 1 row changed  -> you won the seat
 -- 0 rows changed -> someone beat you; retry or pick another
@@ -89,7 +89,7 @@ With the central trap named, here is the scope the design has to cover.
 - **Survive a thundering herd.** On-sale moments and flash drops concentrate enormous demand into a single second against a tiny supply.
 - **Do not undersell either.** A unit held by someone who walked away is lost revenue, so abandoned holds have to be reclaimed quickly.
 - **Make claiming feel instant** under load, even while browsing is allowed to be slightly stale.
-- **Never lose a confirmed booking.** Holds, by contrast, are disposable and may be lost without harm.
+- **Preserve acknowledged reservations.** The ledger stores current holds, deadlines, and confirmed allocations.
 - **Be fair during a rush.** Roughly first-come-first-served, not "whoever has the fastest bot wins," wherever fairness matters.
 
 ### What We Will Not Build, and Why
@@ -148,20 +148,20 @@ Two conclusions matter. First, the cost and the difficulty live in the **contend
 
 ## 4. The Data: Core Entities
 
-Here are the entities the rest of the design refers to. The comments mark which are authoritative and which are disposable.
+The hold ID is stored on the same authoritative seat row that checkout and expiry update.
 
 ```text
 Resource       { resource_id, type: seat|room|sku|slot, ... }     // the unit, or unit-type for fungible
-InventoryUnit  { resource_id, state: available|held|confirmed,    // assigned: one row per unit
-                 holder_id?, expires_at?, version }
+InventoryUnit  { resource_id, state: available|held|confirming|confirmed,
+                 hold_id?, holder_id?, expires_at? } // one authoritative row per unit
 StockCounter   { sku_id, available:int, [shard_id] }              // fungible: a counter, optionally split
-Hold           { hold_id, resource_id, user_id, expires_at }      // the lease; soft state with a TTL
+Hold           { hold_id, resource_id, user_id, expires_at }      // the durable claim on the unit
 Booking        { booking_id, resource_id(s), user_id, state, payment_ref, idempotency_key }  // durable
 OverbookPolicy { resource_type, overbook_pct, bump_compensation } // optional and deliberate
 WaitingToken   { user_id, position, admit_at }                    // admission control during a spike
 ```
 
-Sorting these by how much you trust them sets up the next two sections. The **inventory ledger**, each unit's authoritative `state` plus the confirmed `Booking`, is the source of truth: strongly consistent and durable. The **hold** is soft state; if the store holding leases is wiped, the worst outcome is that buyers re-acquire their holds, which is why a volatile store must never be the only record of a *confirmed* booking. The **availability view** that buyers browse, whether that is the seat map, the "N left" count or the calendar, is a derived projection of the ledger, allowed to lag and always re-checked against the truth at the moment of claiming.
+The **inventory ledger** is the source of truth for the current hold and confirmed allocation. A hold expires at a stored deadline. A cache or timer can help find holds whose deadlines passed. Losing that cache leaves the ledger and its deadlines intact. The availability view can lag because the claim always checks the ledger.
 
 ---
 
@@ -173,7 +173,7 @@ Those entities are touched in five distinct ways, and noticing how different the
 | --- | --- | --- | --- |
 | Browse availability | very high | eventually consistent; stale is fine | edge cache, then the derived availability view |
 | **Hold / claim** | spiky and contended | **strong and atomic** | reservation service runs a conditional update on the ledger |
-| Confirm | low; only winners | strong and durable | the saga: reserve, pay, issue, mark confirmed |
+| Confirm | low, winning holds only | strong and durable | enter confirming, authorize, allocate, capture, and issue |
 | Release / expire | continuous | strong and idempotent | a sweeper or TTL runs a conditional release |
 | Cancel / refund | low | strong and compensating | the saga runs in reverse to return the unit |
 
@@ -183,28 +183,14 @@ The pattern that defines the system is the **hold**: it is latency-critical, hea
 
 ## 6. What Is Authoritative, and What Is Just a Cached View
 
-Section 4 sorted the data by trust; this section turns that into the governing rule of the design.
+| State | Authority | If a copy is lost |
+|---|---|---|
+| Holds, stock, and confirmed allocations | Inventory ledger | Recover the authoritative database. Pause new claims if it is unavailable. |
+| Booking and payment operation state | Durable booking and payment records | Resume from the last committed operation ID. |
+| Seat map and cached counts | Projection of the ledger | Rebuild from the ledger. A stale count can affect browsing. The claim checks current state. |
+| Expiry index or timer cache | Derived from ledger deadlines | Rebuild it or scan the database for expired holds. |
 
-```text
-SOURCE OF TRUTH (strong, durable)
-  Inventory ledger   - each unit's state (available/held/confirmed); only the reservation service writes it
-  Bookings           - confirmed reservations, with payment reference and idempotency key
-
-SOFT STATE (safe to lose; never the record of a sale)
-  Holds / leases     - short-lived claims; a lost lease just means the buyer re-holds
-
-DERIVED (rebuildable, eventually consistent)
-  Availability view  - the seat map, "N left", calendar; a projection of the ledger via CDC or a read replica
-  Edge cache         - hot availability reads
-```
-
-Inventory has exactly one writer and one source of truth, and everything a buyer sees is a derived copy that gets re-checked against that truth at the moment of claiming. Three good things follow.
-
-First, stale reads can never cause a double-sale, because a buyer only ever commits against the ledger's atomic guard, which rejects the loser. A seat map that says "2 left" when the real number is 0 is a harmless display glitch, not an oversell.
-
-Second, the hold becomes disposable. Losing the store that holds leases degrades the system to "everyone re-holds," never to a lost sale or a unit handed to two people, precisely because the ledger, not the lease store, is the truth.
-
-Third, browsing stays cheap and scalable. The read firehose hits caches and replicas, leaving the expensive strong-consistency budget to be spent only on the claim itself.
+A buyer can see two free seats on a cached map while both seats are already held. The checkout endpoint sees the authoritative rows and returns which requested seats can still be held.
 
 ---
 
@@ -224,7 +210,9 @@ UPDATE stock SET available = available - 1 WHERE sku = X AND available > 0;
 
 That `available > 0` condition is the entire oversell guard. When the count reaches zero the update changes no rows and the buyer is told it is sold out. The downside is that every buyer is now writing to the same single row, which is the most concentrated contention possible. Section 11 covers the two ways out: split the counter into several smaller counters, or funnel all the writes through one fast, single-threaded path.
 
-Two more concerns sit on top of this choice. The first is **how the idempotency key is shaped**, which is itself a key-design decision and the reason F2 and F10 meet here: every claim and confirm carries a unique key, often something like `hash(user, resource, attempt)`, stored under a unique index so that a retried request lands on the same outcome instead of creating a second booking (§12 returns to this). The second is **claiming several units at once**, where four adjacent seats or three consecutive nights must succeed or fail together. You handle that either with one transaction that conditionally updates all the rows and commits only if every one of them changed, or by claiming them one at a time and releasing the ones you got if any fails. For date ranges, modelling the calendar as one row per `(property_id, night)` lets you claim the whole interval atomically, which is the classic "no double-booked night" guarantee.
+Two more concerns sit on top of this choice. The first is **how the idempotency key is shaped**, which is itself a key-design decision and the reason F2 and F10 meet here: every claim and confirm carries a unique key, often something like `hash(user, resource, attempt)`, stored under a unique index so that a retried request lands on the same outcome instead of creating a second booking (§12 returns to this). The second is claiming several units together. For four seats or three nights, update the necessary rows in one transaction and commit only if every unit was claimed. Acquire row locks in a consistent order. If partial holds are acceptable across services, record each one and release it on failure. A customer sees success only after the whole set has been secured.
+
+For a room type that permits guests to switch rooms, inventory can be a count per `(hotel, room_type, night)`. If guests must stay in one physical room, check the same `room_id` for every night. Room 201 may be free on Monday and room 202 on Tuesday, so each night's count is one while no room covers both nights. Use per-room nights or an overlap constraint on the active intervals for each room. For arbitrary appointments, use half-open intervals `[start, end)` so a 10:00–11:00 appointment leaves 11:00 free. [PostgreSQL range constraints](https://www.postgresql.org/docs/18/rangetypes.html#RANGETYPES-CONSTRAINT).
 
 ---
 
@@ -232,31 +220,30 @@ Two more concerns sit on top of this choice. The first is **how the idempotency 
 
 Sections 0 and 7 both relied on the conditional update. This section looks at exactly how that claim behaves and what it depends on, drawing on the F7 foundation (concurrency control, and transaction isolation and MVCC).
 
-There are two families of concurrency control, and the difference is one of attitude:
+A conditional update on the authoritative seat row can both test availability and install the hold. At PostgreSQL Read Committed, a writer that waits behind another update rechecks the condition on the newer committed row. If the first writer held the seat, the second update changes zero rows. Keep the transaction short. Return the known result for an already processed intent.
 
-- **Optimistic control assumes conflicts are rare and catches them at write time.** You take no lock; you simply run the conditional update, and if it changes zero rows you know someone got there first and you retry. This is the default here, and it is what the §0 statement is doing. It holds no lock between requests, because the database briefly serializes the writes to the contended row, which makes it fast when contention is moderate. Under extreme contention it starts to struggle, because everyone's update targets the same row and most attempts fail and retry (§11 addresses this). The equivalent form for a counter is a **version check**: `UPDATE stock SET available = available - 1, version = version + 1 WHERE id = X AND version = :read_version`, where zero rows changed means a concurrent writer moved the version, so you retry. This is the pattern ByteByteGo uses for hotel inventory.
-- **Pessimistic control assumes conflicts will happen and prevents them up front** by locking the row. `SELECT ... FOR UPDATE` takes the lock, then you decide, write, and commit. It is correct and simple, but it holds a lock, which caps throughput, and you must commit quickly, so it is fine for the brief hold transaction but must never be stretched across a ten-minute checkout.
+Use `SELECT ... FOR UPDATE` when the next SQL statements depend on inspecting the seat or more than one mutable row. Lock the rows you will change, evaluate the invariant under those locks, and commit. A condition involving absent or overlapping rows may need a unique constraint, a range constraint, a shared guard row, or Serializable execution with whole-transaction retries.
 
-The isolation level you run at is part of the correctness argument. Under weaker isolation, two transactions can both conclude a unit is free (a write-skew or phantom read). The conditional `WHERE` predicate, backed by a unique constraint or by serializable isolation, is what closes that hole. Stating which isolation level you are relying on is a mark of a careful answer.
-
-All of this comes back to the rule from §0: trust the row count, not a prior read. The entire correctness claim is "the database applied my condition atomically and told me whether I won." There is no place for an application-side "if available, then book."
+For an interchangeable pool, `FOR UPDATE SKIP LOCKED` can select a different free unit while another transaction claims one. If every candidate is temporarily locked, the query can return no rows even though stock remains. Give that result a bounded retry or busy response. Use the authoritative inventory count before promising that stock is exhausted. [PostgreSQL locking clauses](https://www.postgresql.org/docs/18/sql-select.html#SQL-FOR-UPDATE-SHARE).
 
 ---
 
 ## 9. Holding Then Confirming: The Lease Lifecycle
 
-We can claim a unit safely, but a real purchase is not instantaneous, because the buyer needs minutes to pay. Since §8 just established that you must not hold a database lock for minutes, the claim is split into two phases.
+The database transaction for a claim should finish before checkout begins. Seat `14C` keeps its current hold ID and deadline in the ledger.
 
-![The reservation lifecycle: available, then held, then confirmed, with expiry, release, and cancel paths](assets/scarce-resource-reservation-hld/02-reservation-lifecycle.svg)
+![Hold, confirmation, expiry, and cancellation transitions for one seat](assets/scarce-resource-reservation-hld/02-reservation-lifecycle.svg)
 
-A unit moves through four transitions:
+| Transition | Condition on the authoritative seat |
+|---|---|
+| Available → held | Claim the available seat and assign a new hold ID, such as `h7`. |
+| Held → confirming | The checkout names `h7`, and the database verifies that the hold is still valid. The checkout records a durable payment operation before contacting the provider. |
+| Held → available | A release names `h7`, or the expiry worker sees that this exact hold is past its deadline. |
+| Confirming → confirmed | The booking service records the authorized payment and commits the exclusive allocation. |
+| Confirming → available | Recovery has evidence that checkout can safely unwind, or the product explicitly cancels and takes responsibility for any late payment. |
+| Confirmed → available | Apply the cancellation policy and make the seat resellable only when the previous ticket can no longer be used. |
 
-1. **Hold** moves it from *available* to *held*. The conditional update from §8 sets the holder and an expiry time, `expires_at = now + TTL`. This hold is soft state, a lease, so if it is lost the buyer simply holds again.
-2. **Confirm** moves it from *held* to *confirmed*. After payment, a durable write flips the unit to confirmed. Only the holder can confirm it, and only once.
-3. **Expire or release** moves it back from *held* to *available*. Either the expiry time passes and a background sweeper reclaims it, or the buyer abandons the cart. This step has to be idempotent and safe against a simultaneous confirm, which §14.3 examines closely.
-4. **Cancel or refund** moves it from *confirmed* back to *available*, returning the unit through the saga's compensation.
-
-The reason to use a lease rather than a lock is that a lease is **self-healing and non-blocking**. It expires on its own, so a buyer whose browser crashes cannot tie up a seat forever, and it pins no database resource to a waiting human. The expiry time is the single most important tuning knob in the whole system: set it too long and abandoned holds starve real buyers (undersell); set it too short and you evict people in the middle of paying. This is the timeout-and-lease reliability pattern from the F10 foundation.
+Give the confirming state its own recovery deadline and escalation rule. A lease for human checkout and the time allowed to resolve a payment serve different purposes. An expiry worker for held seats can leave confirming bookings to the checkout reconciler.
 
 ---
 
@@ -273,13 +260,14 @@ READ path (eventually consistent):
 
 CLAIM path (strong and durable):
   client -> [Waiting Room] -> gateway -> Reservation Service
-         -> conditional update on the Inventory Store (the source of truth)
-         -> set the lease in the Hold/Lease Store (a Redis TTL key; soft state)
+         -> commit the new hold ID and deadline in the Inventory Store
+         -> optionally index the deadline for the sweeper
 
 CONFIRM path (a saga):
-  Reservation Service -> Checkout Orchestrator
-         -> Payment (external, idempotent) -> Fulfillment (issue the ticket)
-         -> mark CONFIRMED in the ledger
+  Reservation Service -> commit confirming state and payment-operation ID
+         -> authorize payment -> commit the exclusive booking allocation
+         -> capture payment -> commit paid state and issuance event
+         -> Fulfillment issues the ticket idempotently
 
 RECLAIM:
   Sweeper / timing wheel -> expire stale holds -> the unit returns to available (idempotently)
@@ -293,7 +281,7 @@ One refinement, and a favourite interview deep-dive, is making the seat map upda
 
 ![Pushing seat-status changes to every viewer with SSE or WebSocket](assets/scarce-resource-reservation-hld/08-realtime-seatmap-sse.svg)
 
-The mechanism is a publish-and-subscribe fan-out. When a buyer selects a seat, taking a short soft hold, the booking service publishes that change to a per-event channel (Redis publish/subscribe, or a message bus). Every viewer keeps a long-lived connection to that channel and receives the update, so their map repaints. The connection is usually **Server-Sent Events**, which is a simple, cheap, one-way stream from server to client that reconnects on its own; you reach for a **WebSocket** only if you genuinely need two-way communication. Because a hot on-sale has an enormous number of simultaneous viewers, this is really the real-time fan-out problem from bucket B2 and foundation F4, so you shard the connections by event and drop slow consumers.
+The mechanism is a publish-and-subscribe fan-out. When a buyer selects a seat, creating a time-limited hold, the booking service publishes that change to a per-event channel (Redis publish/subscribe, or a message bus). Every viewer keeps a long-lived connection to that channel and receives the update, so their map repaints. The connection is usually **Server-Sent Events**, which is a simple, cheap, one-way stream from server to client that reconnects on its own; you reach for a **WebSocket** only if you genuinely need two-way communication. Because a hot on-sale has an enormous number of simultaneous viewers, this is really the real-time fan-out problem from bucket B2 and foundation F4, so you shard the connections by event and drop slow consumers.
 
 The point to keep straight is that **this live map is a display convenience, not a correctness mechanism.** It is a derived projection, so two people can still both see a green seat and race for it, and the conditional update from §8 decides who actually gets it, not the push notification. You never let overselling depend on the real-time update; it exists to cut wasted clicks and load. (The brief "being selected" state can itself be a very short soft hold, so two people do not both build a cart on the same seat, but it still expires and is not the durable confirmation.)
 
@@ -307,50 +295,46 @@ The architecture is sound, but under a real on-sale it strains in exactly one pl
 
 | Mechanism | When to use it | How it works | What it costs |
 | --- | --- | --- | --- |
-| **Optimistic conditional update** | moderate contention on distinguishable units | run the update, check the row count, retry on zero | retries pile up if it gets very hot, though no locks are held |
+| **Optimistic conditional update** | moderate contention on distinguishable units | run the update, check the row count, inspect the outcome on zero | write attempts can queue on a hot row |
 | **Lease instead of a lock** | long human think-time | a short-lived hold that a sweeper reclaims | you must tune the expiry; a lagging sweeper leaves stale holds |
-| **Serialize through one writer** | a single very hot counter | a Redis Lua decrement or a per-key queue, processed in order | one key has a throughput ceiling, so you also split the counter |
+| **Serialize through one writer** | a single very hot counter | an authoritative counter or a per-key queue feeding the ledger | one key has a throughput ceiling, so you also split the counter |
 | **Waiting room in front** | an extreme on-sale spike | admit buyers at a controlled rate at the edge, in fair order | it adds a wait, and it must be fair rather than random |
 
 Two failure patterns are worth naming aloud. A pessimistic `SELECT ... FOR UPDATE` is correct but it holds a lock, so it caps throughput and cannot span think-time; prefer a lease. And naive optimistic retrying actually collapses under extreme contention, because a million clients all retrying the same row amplify the load rather than relieving it; the answer is to put a waiting room in front and to serialize or split the hot key.
 
-To make the two shapes concrete: a hot *event* of assigned seats spreads across many seat rows but still colocates on one partition, so you sub-partition the sections and gate with a waiting room. A hot *fungible* SKU is a single counter, so you split it (turning 100 units into ten buckets of ten, routing buyers by a hash, summing the buckets for display, and borrowing from a sibling bucket when one empties) and serialize the writer.
+To make the two shapes concrete: a hot *event* of assigned seats spreads across many seat rows but still colocates on one partition, so you sub-partition the sections and gate with a waiting room. A hot *fungible* SKU is a single counter, so you split it (allocating 100 durable rights across ten buckets, routing buyers by a key, and summing the buckets for display. Transfer only verified unused rights, with the old bucket fenced from spending them) and serialize the writer.
 
 ### 11.1 The Flash-Sale Pipeline: Shedding Load in Layers
 
-For a pure flash sale, with interchangeable units and an extreme herd, the established approach is to stack cheap rejections so that only about as many writes as there are units ever reach the durable store. Each layer turns away traffic earlier and more cheaply than the next.
+For a flash sale, use the CDN, waiting room, and admission tokens to limit how many requests reach the inventory ledger. An admission token lets a request attempt checkout. The durable claim determines whether it holds stock.
 
-![The layered flash-sale write pipeline](assets/scarce-resource-reservation-hld/09-flash-sale-pipeline.svg)
+![Admission limits traffic before the durable inventory claim](assets/scarce-resource-reservation-hld/09-flash-sale-pipeline.svg)
 
-1. A **static product page on a CDN** absorbs the read flood so it never reaches the origin.
-2. A **waiting room**, backed by a Redis sorted set (a structure that keeps its members ordered by a numeric score, here the join timestamp), admits buyers in controlled, fair batches rather than letting the fastest bots win.
-3. A **token gate mints exactly as many tokens as there are units**. With no token, a buyer is told "sold out" instantly, without ever touching the database, which sheds the vast majority of the herd right here.
-4. An **atomic Redis Lua decrement** performs the actual claim as one indivisible operation (`if stock > 0 then stock--`), so it cannot oversell and has no race window.
-5. A **queue such as Kafka** receives the order event, decoupling the fast in-memory claim from the slower durable order write and flattening the spike so the database never sees the herd.
-6. An **order worker** then creates the durable order asynchronously, carrying an idempotency key so a retry creates the order only once.
-7. A **unique constraint in the database** is the final backstop, rejecting any duplicate that somehow slips through.
+1. Serve browsing from cache. The waiting room admits buyers at a rate the inventory service can handle.
+2. Attempt a durable conditional decrement on the SKU's stock and insert the claim, keyed by the checkout intent, in the same transaction. Add an outbox record if an asynchronous worker must create the rest of the order.
+3. Respond with the claim status after commit. The relay can publish the outbox record again. The order worker uses the stable claim ID to deduplicate its work.
 
-The mental shift is that you are building a funnel that sheds load, not a bigger database. The Redis counter is the fast source of truth on the hot path, while the SQL order is written behind the queue at a sustainable rate. For assigned seats rather than a fungible pool, you swap steps 3 and 4 for the per-seat conditional update and pair it with the real-time seat map from §10.1.
+Suppose Redis held the sole stock count and acknowledged the last decrement for order A. Its promoted replica missed that decrement, so order B can see one unit and pass too. A unique order ID allows both orders because they have different IDs. A crash after a Redis decrement and before enqueueing would instead strand capacity. Keep the final capacity guard and the durable claim together. For higher throughput, allocate durable non-overlapping rights to partitions and atomically spend a right inside each partition. [Redis Cluster write safety](https://redis.io/docs/latest/operate/oss_and_stack/reference/cluster-spec/#write-safety).
 
 ---
 
 ## 12. Confirming Across Services: The Saga and Idempotency
 
-Holding is safe and scalable; confirming is where the difficulty moves, because confirmation reaches outside the system. It touches inventory, an external card charge, and fulfillment, and you cannot wrap a third-party payment API in a single database transaction. So you use a **saga**: a sequence of forward steps, each paired with a compensating undo step, where every step carries an idempotency key so that retries do nothing the second time.
+Checkout starts with a valid hold on seat `14C` and one stable payment operation ID. The booking service moves the seat to confirming in a short transaction before asking the payment provider to authorize funds. That protects the seat while the provider is working.
 
-![The confirmation saga, with compensations and idempotency keys](assets/scarce-resource-reservation-hld/06-confirm-saga-idempotency.svg)
+![Booking and payment transitions before ticket issuance](assets/scarce-resource-reservation-hld/06-confirm-saga-idempotency.svg)
 
-```text
-FORWARD:   S1 Reserve (hold -> pending) -> S2 Charge card -> S3 Issue ticket -> S4 Mark CONFIRMED
-COMPENSATE (on failure, in reverse):       C2 Refund / void  <-  C1 Release hold
-idempotency_key = hash(order_id, step)  -> a replayed step that already ran does nothing
-```
+| Step | Durable evidence | What recovery does |
+|---|---|---|
+| Enter confirming | Seat references hold `h7` and the booking references authorization operation `auth-7` | Resume with the stored operation ID. Ordinary hold expiry skips this state. |
+| Authorize | Provider confirms authorization, or the operation stays pending | Query or replay within the provider’s contract. A timeout alone cannot establish a decline. |
+| Allocate the booking | Ledger records that `h7` owns the seat | Keep the seat unavailable while capture is unresolved. |
+| Capture and mark paid | A distinct capture operation succeeds. The booking service records paid state and the issuance outbox event in one transaction. | Retry or reconcile using the original capture operation. The relay may repeat the event. |
+| Issue the ticket | Fulfillment claims the booking’s issuance ID | A repeated event returns the prior issuance outcome. |
 
-The case to design for is a crash between charging the card (S2) and confirming the booking (S4): money is taken but no ticket exists. You make this survivable by committing the fact that you charged in the same database transaction as the charge record, a **transactional outbox**, meaning the "I charged" event is written atomically alongside the state change so the two cannot diverge. A recovery worker then resumes from the last committed step, and idempotency makes that resume safe, because re-charging does nothing. A "charged but not yet issued" state is therefore something a background job can reconcile, by issuing the ticket or refunding, rather than a corruption you have to pray never happens. This is the reliability discipline from F10: design the partial-failure state so that a job can repair it.
+If the product cancels a booking during an unresolved payment, record that cancellation and resolve the original payment operation. Void an uncaptured authorization or refund a captured payment according to policy. A late callback carries the original hold and operation identities. It can record payment evidence and start compensation for that booking without mutating a replacement hold.
 
-This is also why **"exactly once" is an effect you engineer, not a delivery guarantee you assume.** At-least-once delivery, plus idempotent steps, plus reconciliation, together produce the *effect* of exactly once. Anyone promising exactly-once delivery has misunderstood the problem.
-
-A related choice is **reserve-then-pay versus pay-then-reserve**. Most systems reserve first and pay second, so a failed payment simply releases a cheap hold. Paying first risks charging for something you then cannot allocate, forcing a refund. Reserve-then-pay, with a short lease and a waiting room, is the standard shape.
+This checkout is a **saga**, a sequence of durable transitions with compensating actions. The payment worker reconciles with the provider. The inventory service owns the decision to release or commit a seat. [Distributed transactions](../06-consistency/03-distributed-transactions.md) · [Idempotency across external effects](../06-consistency/06-idempotency-for-external-effects.md).
 
 ---
 
@@ -376,19 +360,27 @@ Each of these is a real production failure with a concrete recovery, not a hypot
 
 **Overselling, the failure that matters most.** It comes from a non-atomic claim (the §0 trap), from trusting a cache as if it were the truth, or from counter shards disagreeing after a split-brain. You prevent it with the atomic conditional update on the ledger, a unique constraint as a backstop, and reconciliation of the shard sums. When genuinely in doubt, refuse: overselling is a real-money incident, while underselling a single seat is not.
 
-**Underselling through phantom holds.** Holds that never confirm and never expire, because the sweeper is down, the lease store was lost or the expiry was set too long for the no-show rate, quietly lock up inventory. The defence is that the expiry time is a hard backstop: even if the sweeper lags, the condition `expires_at <= now()` already makes the hold non-confirmable. You back that with an idempotent sweeper and a periodic reconciliation job that compares held-but-unconfirmed units against actual bookings.
+**Underselling through phantom holds.** Holds that never confirm and never expire, because the sweeper is down or the expiry was set too long for the no-show rate, quietly lock up inventory. The defence is that the expiry time is a hard backstop: even if the sweeper lags, the checkout gate rejects a held row after its deadline. You back that with an idempotent sweeper and a periodic reconciliation job that compares held-but-unconfirmed units against actual bookings.
 
 **The expiry-versus-confirm race.** This one is subtle and easy to miss.
 
 ![The expiry-versus-confirm race, and the guarded conditional updates that resolve it](assets/scarce-resource-reservation-hld/07-expiry-confirm-race.svg)
 
-Right around the expiry instant, the sweeper may try to release a hold at the exact moment the holder tries to confirm it. Unguarded, that either oversells (the unit is released and confirmed) or charges someone for a unit that was just released. The fix is one guarded conditional update per writer, both targeting the same row so the database serializes them. The confirm writes only `WHERE holder = A AND state = 'held' AND expires_at > now()`, and the expiry writes only `WHERE state = 'held' AND expires_at <= now()`. Whichever runs first wins; the other changes zero rows and backs off. Crucially, `now()` is the database's clock, not the sweeper's wall clock, and for a hold that lives in a separate store such as Redis you add a **fencing token**, a number that increases with every new lease, so the ledger can reject a write that carries a stale, smaller token (foundation F16).
+Both writers target seat `14C`. The expiry worker and the checkout transaction each lock the seat row briefly, then check their expected hold ID and evaluate the deadline against the database clock. Evaluate once after acquiring the row lock if the policy is to judge the deadline at that point. In PostgreSQL, `now()` is fixed at transaction start. A transaction that waited can sample `clock_timestamp()` after it obtains the lock.
 
-**Double-confirming or double-charging.** This happens when a buyer retries a confirm or the saga re-runs. Idempotency keys on the confirm and the charge solve it, with the confirm additionally guarded by `WHERE state = 'held' AND holder = X`, so the second attempt returns the same booking and charges once. It helps to separate two cases that look alike: the *same* user double-submitting (a network retry or a double-click) is solved by an idempotency key, often the `reservation_id` minted up front and echoed back by the client and stored under a unique index; whereas *different* users racing for the last unit is solved by the atomic claim in §8. Conflating the two is a common mistake.
+| After the seat lock is acquired | Next state |
+|---|---|
+| Checkout names current `h7`, state is `held`, and database time is before the deadline | Set `confirming` and persist the payment operation in the same transaction. |
+| Expiry names current `h7`, state is `held`, and database time has reached the deadline | Set `available`. |
+| The row now names `h8`, or `h7` has already entered `confirming` | An expiry job for `h7` has no effect. |
 
-**The lease store is wiped.** Because holds are soft state, losing them only means active buyers re-acquire their holds. The ledger remains the truth for confirmed units, so nothing is handed to two people. The rule that makes this safe is that a volatile store is never the only record of a confirmed sale.
+If the checkout wins, the state changes to confirming and ordinary expiry skips it. If expiry wins, the seat may be reheld as `h8`. A message for `h7` then changes zero rows, even if the same customer holds `h8`. Repeat the same check in any cleanup job that acted on a previously observed hold. [PostgreSQL time functions](https://www.postgresql.org/docs/18/functions-datetime.html#FUNCTIONS-DATETIME-CURRENT).
 
-**Payment captured but the confirm write failed.** The saga log and outbox make "charged but not issued" a reconcilable state, and a recovery worker resumes by issuing the ticket or compensates by refunding; idempotency makes the resume safe (§12).
+**Double-confirming or double-charging.** This happens when a buyer retries a confirm or the saga re-runs. Idempotency keys on the confirm and the charge solve it, with the confirm guarded by the exact `hold_id` and expected state. The API retrieves the stored response when it recognizes a duplicate booking intent. It helps to separate two cases that look alike: the *same* user double-submitting (a network retry or a double-click) is solved by an idempotency key, often the `reservation_id` minted up front and echoed back by the client and stored under a unique index; whereas *different* users racing for the last unit is solved by the atomic claim in §8. Conflating the two is a common mistake.
+
+**The expiry cache is wiped.** Rebuild expiry work from the ledger. Valid holds and confirmed allocations remain in the ledger. Pause new claims if the ledger itself is unavailable.
+
+**Payment succeeded while the service lost its response.** Look up the original operation. Resume only the booking identified by that operation. If it has already released the seat, follow the void or refund path. If it still owns the seat, continue processing after recording the provider's confirmed outcome.
 
 **A thundering herd overwhelms the on-sale.** The waiting room admits buyers at a controlled, fair rate; you serialize or split the hot key, degrade browsing to cached and stale data, and shed load before it reaches the ledger. You never let the herd retry-storm the contended row directly.
 
@@ -398,15 +390,15 @@ Right around the expiry instant, the sweeper may try to release a hold at the ex
 
 This is the migration story the rubric calls staff signal S1: the design grows from a small launch to on-sale scale without downtime. Each step changes performance, never correctness.
 
-1. **A single database with `SELECT ... FOR UPDATE` per unit, where the hold is the transaction.** Correct and simple; it cannot span checkout and dies under contention, but it is fine at small scale.
-2. **Lease columns (`holder`, `expires_at`) plus a conditional update and a sweeper.** This replaces the long lock with a soft lease and decouples human think-time from database locks. It is the key unlock.
-3. **A Redis hot path for holds, plus a cached availability view fed from the ledger.** This speeds up the claim and offloads browsing, while the database stays the source of truth for confirmed units.
+1. Use one database and a short transaction per claim. Keep the hold ID and deadline in the ledger while the buyer checks out.
+2. Add indexed expiry scanning and use a conditional update for the simple claim path. Preserve the same hold ID in checkout and cleanup.
+3. Add a cached availability view and admission control. Keep holds and confirmed allocations in the same authoritative ledger.
 4. **Sharding inventory by resource, and splitting the counter for fungible SKUs.** This spreads the hot partition and the hot row.
 5. **A waiting room with admission control.** This handles on-sale spikes, with fair ordering, bot defence, and per-user hold caps.
 6. **The confirmation saga, with an outbox and idempotency,** as confirming grows to span payment and fulfillment.
 7. **A globally strong store (Spanner, CockroachDB, or DynamoDB conditional writes) for multi-region.** Pin each resource to a home region so the hot-path claim avoids cross-region coordination, and let only the rare cross-region booking pay that latency.
 
-What makes every step safe is that the invariant lives in one atomic guard on a single source of truth, while holds and views are disposable.
+Before moving a shard, copy the ledger and catch up changes, then fence the old writer before the new one accepts claims. Preserve current hold and booking IDs through the cutover. Rebuild availability and timer caches from the current ledger.
 
 ---
 
@@ -430,7 +422,7 @@ The economic point is that you spend on arbitrating a tiny contended resource, n
 | --- | --- | --- |
 | **Reservation Service** | the inventory ledger and the atomic claim | `hold()`, `confirm()`, `release()` |
 | **Availability Service** | browsing and the seat map (read views) | `availability(resource) -> view` |
-| **Checkout Orchestrator** | the confirmation saga | drives reserve, pay, issue, confirm |
+| **Checkout Orchestrator** | the confirmation saga | drives confirming, authorization, allocation, capture, and issuance |
 | **Payment** | charging, idempotently | `charge(idempotency_key) -> receipt` |
 | **Waiting Room / Edge** | admission control and fairness | `admit(user) -> token` |
 
@@ -449,17 +441,17 @@ Airlines and hotels overbook on purpose. They model no-show rates, sell slightly
 ## 17. The Ideas Worth Remembering
 
 1. **A claim is one conditional update, and you trust the row count.** Never read, then decide, then write (§0, §8).
-2. **Hold, then confirm.** A short self-expiring lease covers human think-time, and a separate durable write makes it permanent. A lease heals itself; a lock strands inventory (§9).
+2. **Hold, then confirm.** A short self-expiring lease covers human think-time, and a separate durable write makes it permanent. The expiry worker can release abandoned holds without keeping a database transaction open (§9).
 3. **Specific versus interchangeable units is the central fork.** One row per unit with a conditional update, or a counter you decrement with a floor; the counter is the hot row you split or serialize (§7).
 4. **The display fails open; the claim fails closed.** A stale "N left" is fine, but a committed oversell is an incident (§13).
 5. **Inventory has exactly one writer.** The whole invariant rests on a single atomic guard over a single source of truth (§16).
-6. **Confirmation is a workflow, not a transaction.** Forward steps, compensations, idempotency, and reconciliation together give the effect of exactly once (§12).
+6. Record payment evidence before acting on it. Commit the paid booking and issuance event together, then repeat issuance with the same operation identity if delivery retries (§12).
 7. **Calm the herd before it reaches the row.** A waiting room plus serializing or splitting the hot key; naive optimistic retrying collapses under a real rush (§11).
-8. **Holds are disposable; confirmed bookings are sacred.** A volatile store must never be the only record of a sale (§6, §14).
-9. **The expiry-versus-confirm race is resolved by guarded conditional updates on one row,** with the time taken from the database clock, or a fencing token across stores (§14).
+8. Commit holds and bookings in the ledger. Rebuild views and timer caches from it (§6, §14).
+9. **The expiry-versus-confirm race is resolved by guarded conditional updates on one row,** using the expected hold ID and a defined database-time check (§14).
 10. **"Never oversell" can be a deliberate dial.** Overbooking with compensation is a real business choice (§16.4).
 11. **The live seat map is a derived view, not the truth.** Push selections over SSE or WebSocket to cut wasted clicks, but the atomic claim still decides who gets the seat (§10.1).
-12. **A flash sale is a load-shedding funnel:** CDN, waiting room, token gate, Redis decrement, queue, database; each layer turns away traffic earlier than the last (§11.1).
+12. **A flash sale is a load-shedding funnel:** CDN and waiting room limit traffic before a durable capacity claim. An outbox schedules work after the claim (§11.1).
 
 ---
 
@@ -485,9 +477,9 @@ These are all the same bucket. The knobs that vary are whether units are specifi
 - A million buyers arrive at 10:00:00 for a thousand tickets. Walk the path that keeps the ledger alive. Why does naive optimistic retrying collapse, and what do you put in front of it?
 - Payment is captured but the confirm write crashes. What does the buyer see, and how does the system reconcile without double-charging or overselling?
 - A three-night stay needs January 3rd, 4th, and 5th all free. How do you claim all three atomically, and what happens if the 4th is taken mid-claim?
-- The Redis lease store is flushed. What is lost, and is it safe? Now answer the same for the confirmed-bookings store, and explain why the answer is different.
+- The expiry cache is flushed. What is lost, and is it safe? Now answer the same for the confirmed-bookings store, and explain why the answer is different.
 - When is overselling the correct behaviour? Model the policy and the compensation budget.
-- At ten times the on-sale traffic, what breaks first: the contended write, the lease store, or the waiting room? Defend your answer.
+- At ten times the on-sale traffic, what breaks first: the contended write, the expiry scan, or the waiting room? Defend your answer.
 - Many people watch one seat map. How do you grey out a seat the instant someone selects it, and why must overselling still not depend on that push?
 - A flash sale has a thousand units and a million buyers. Draw the funnel that keeps the database alive and show where roughly 999,000 requests are turned away. Why enqueue the order rather than writing it synchronously?
 
@@ -500,8 +492,8 @@ These are all the same bucket. The knobs that vary are whether units are specifi
   - **F7, consistency and transactions**: [Concurrency Control](../06-consistency/02-concurrency-control.md), [Transaction Isolation and MVCC](../06-consistency/01-transaction-isolation-and-mvcc.md), and [Distributed Transactions](../06-consistency/03-distributed-transactions.md): the atomic claim, isolation levels, and saga versus two-phase commit.
   - **F10, reliability patterns**: [Failure Modes and Repair Playbook](../08-async/03-derived-data-failure-modes.md), [Idempotency Tokens](../06-consistency/04-idempotency-tokens.md), and [Multi-Region Design and Disaster Recovery](../05-scaling-data/03-multi-region-and-disaster-recovery.md): leases, retries, reconciliation, and failing closed.
   - **F16, consensus, leases, and fencing**: [Consensus, Leases, Fencing](../06-consistency/05-consensus-leases-and-fencing.md): fencing a hold that lives outside the ledger.
-- **Sibling buckets.** [B7, Money and Ledger](../12-curriculum/03-prompt-index.md) reserves money rather than units with the same idempotency and double-entry instincts (defined, note pending); [B1, Read-Heavy Feeds](02-read-heavy-feeds.md) is Airbnb's listing-search half; [B3, Ride Matching](04-ride-matching.md) has an "offer race", two drivers offered one rider, that is the same one-resource-many-claimants claim; [B11, Distributed Rate Limiter](01-distributed-rate-limiter.md) reuses leases and fencing.
-- **Substrate.** [Redis as a Distributed System](../04-storage/06-redis-as-a-distributed-system.md): the Lua decrement for the serialized counter and the TTL leases.
+- **Sibling buckets.** [Payments and Ledgers](14-payments-and-ledgers.md) covers available funds, posting, and provider reconciliation; [B1, Read-Heavy Feeds](02-read-heavy-feeds.md) is Airbnb's listing-search half; [B3, Ride Matching](04-ride-matching.md) has an "offer race", two drivers offered one rider, that is the same one-resource-many-claimants claim; [B11, Distributed Rate Limiter](01-distributed-rate-limiter.md) reuses leases and fencing.
+- **Substrate.** [Redis as a Distributed System](../04-storage/06-redis-as-a-distributed-system.md): atomic scripts and expiry for admission control.
 - **Industry practice.** Ticketmaster's "Smart Queue" virtual waiting room; Cloudflare Waiting Room; Shopify's flash-sale and throttle write-ups; the airline revenue-management literature on overbooking; and published double-booking case studies.
 - **Interview write-ups this note was checked against.** Hello Interview's "Design Ticketmaster" and its "Dealing with Contention" pattern (a status field with a TTL and a sweeper, a virtual queue, and a real-time seat map); ByteByteGo's "Hotel Reservation System" (an idempotency key equal to the reservation id, a "total reserved is at most inventory" check with optimistic version locking, and a saga); and the flash-sale or seckill pattern (CDN, waiting room, token gate, Redis Lua decrement, queue, and a database unique constraint). This note goes a step deeper than the typical write-up on three points: the specific-versus-interchangeable fork (§7), the expiry-versus-confirm race (§14), and treating exactly-once as an engineered effect (§12).
 

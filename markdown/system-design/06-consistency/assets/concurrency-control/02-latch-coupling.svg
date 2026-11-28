@@ -12,9 +12,10 @@
     .reader { fill: #1d4ed8; font-weight: 700; font-size: 12px; }
     .stageTitle { font-size: 13px; font-weight: 700; fill: #111827; }
   </style>
+  <rect x="1" y="1" width="1298" height="578" rx="18" fill="#ffffff" stroke="#d2dce7"/>
 
-  <text x="650" y="30" text-anchor="middle" class="title">Latch coupling: walk a B+ tree without stopping the world</text>
-  <text x="650" y="52" text-anchor="middle" class="muted">hold the parent latch only until the child latch is acquired; never both, never neither</text>
+  <text x="650" y="30" text-anchor="middle" class="title">Latch coupling on a B+ tree descent</text>
+  <text x="650" y="52" text-anchor="middle" class="muted">Acquire the child latch before releasing the parent. Both are held briefly during the handoff.</text>
 
   <!-- Stage 1 -->
   <rect x="30" y="80" width="395" height="440" rx="8" class="stageBox"/>
@@ -69,11 +70,11 @@
   <text x="707" y="394" text-anchor="middle" class="muted">leaf</text>
 
   <text x="647" y="460" text-anchor="middle" class="reader">reader holds: {branch}</text>
-  <text x="647" y="486" text-anchor="middle" class="muted">other readers can now traverse the root freely</text>
+  <text x="647" y="486" text-anchor="middle" class="muted">the root latch is now available to a writer</text>
 
   <!-- Stage 3 -->
   <rect x="870" y="80" width="395" height="440" rx="8" class="stageBox"/>
-  <text x="1067" y="106" text-anchor="middle" class="stageTitle">Step 3 · same dance, branch → leaf</text>
+  <text x="1067" y="106" text-anchor="middle" class="stageTitle">Step 3 · hand off from branch to leaf</text>
   <text x="1067" y="124" text-anchor="middle" class="muted">final S-latch held only over the leaf read</text>
 
   <rect x="1007" y="160" width="120" height="44" rx="6" class="nodeRel"/>
@@ -95,7 +96,7 @@
   <text x="1127" y="394" text-anchor="middle" class="label">leaf</text>
 
   <text x="1067" y="460" text-anchor="middle" class="reader">reader holds: {leaf}</text>
-  <text x="1067" y="486" text-anchor="middle" class="muted">total latch hold time across the descent: microseconds</text>
+  <text x="1067" y="486" text-anchor="middle" class="muted">release the leaf latch after reading the page</text>
 
   <text x="650" y="555" text-anchor="middle" class="muted">Without coupling, a concurrent page split could move the child out from under the reader.</text>
 </svg>

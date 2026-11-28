@@ -1,57 +1,29 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 440" font-family="monospace, sans-serif">
-  <rect width="880" height="440" fill="#f8fafc" rx="12"/>
-  <text x="440" y="28" text-anchor="middle" fill="#0f172a" font-size="16" font-weight="bold">Reservation Lifecycle — Hold (lease) then Confirm (commit)</text>
-  <text x="440" y="48" text-anchor="middle" fill="#475569" font-size="11">A short, auto-expiring hold decouples "I'm choosing" from "I paid" — so you never keep a DB lock across human think-time.</text>
-
-  <!-- AVAILABLE -->
-  <rect x="40" y="150" width="200" height="80" fill="#dcfce7" stroke="#16a34a" stroke-width="2" rx="10"/>
-  <text x="140" y="182" text-anchor="middle" fill="#15803d" font-size="13" font-weight="bold">AVAILABLE</text>
-  <text x="140" y="202" text-anchor="middle" fill="#166534" font-size="9">in the pool, claimable</text>
-  <text x="140" y="216" text-anchor="middle" fill="#166534" font-size="9">state = 'available'</text>
-
-  <!-- HELD -->
-  <rect x="340" y="150" width="200" height="80" fill="#fef9c3" stroke="#ca8a04" stroke-width="2" rx="10"/>
-  <text x="440" y="178" text-anchor="middle" fill="#854d0e" font-size="13" font-weight="bold">HELD</text>
-  <text x="440" y="197" text-anchor="middle" fill="#854d0e" font-size="9">holder = X,  expires_at = T</text>
-  <text x="440" y="211" text-anchor="middle" fill="#a16207" font-size="9" font-weight="bold">SOFT STATE (TTL lease)</text>
-  <text x="440" y="223" text-anchor="middle" fill="#a16207" font-size="8">safe to lose &#8594; user re-holds</text>
-
-  <!-- CONFIRMED -->
-  <rect x="640" y="150" width="200" height="80" fill="#ede9fe" stroke="#7c3aed" stroke-width="2" rx="10"/>
-  <text x="740" y="178" text-anchor="middle" fill="#5b21b6" font-size="13" font-weight="bold">CONFIRMED</text>
-  <text x="740" y="197" text-anchor="middle" fill="#5b21b6" font-size="9">paid + committed</text>
-  <text x="740" y="211" text-anchor="middle" fill="#6d28d9" font-size="9" font-weight="bold">DURABLE — SOURCE OF TRUTH</text>
-  <text x="740" y="223" text-anchor="middle" fill="#6d28d9" font-size="8">losing this = data loss / double-charge</text>
-
-  <!-- AVAILABLE -> HELD -->
-  <line x1="240" y1="178" x2="332" y2="178" stroke="#16a34a" stroke-width="1.8"/>
-  <polygon points="332,173 342,178 332,183" fill="#16a34a"/>
-  <text x="286" y="142" text-anchor="middle" fill="#15803d" font-size="9" font-weight="bold">hold()</text>
-  <text x="286" y="156" text-anchor="middle" fill="#166534" font-size="8">atomic CAS: set holder + TTL</text>
-  <text x="286" y="128" text-anchor="middle" fill="#475569" font-size="7.5">F2 key &#183; F7 isolation</text>
-
-  <!-- HELD -> CONFIRMED -->
-  <line x1="540" y1="178" x2="632" y2="178" stroke="#ca8a04" stroke-width="1.8"/>
-  <polygon points="632,173 642,178 632,183" fill="#ca8a04"/>
-  <text x="586" y="142" text-anchor="middle" fill="#854d0e" font-size="9" font-weight="bold">confirm()</text>
-  <text x="586" y="156" text-anchor="middle" fill="#a16207" font-size="8">pay + idempotent commit</text>
-  <text x="586" y="128" text-anchor="middle" fill="#475569" font-size="7.5">F7 saga &#183; F10 idem-key</text>
-
-  <!-- HELD -> AVAILABLE (expire/release) bottom arc -->
-  <path d="M 360 230 C 320 300, 180 300, 140 232" fill="none" stroke="#ea580c" stroke-width="1.6" stroke-dasharray="6 3"/>
-  <polygon points="135,242 140,232 147,240" fill="#ea580c"/>
-  <text x="250" y="296" text-anchor="middle" fill="#c2410c" font-size="9" font-weight="bold">expire (TTL) &#183; release (user cancels)</text>
-  <text x="250" y="310" text-anchor="middle" fill="#9a3412" font-size="8">sweeper / timing wheel returns unit to pool — idempotent</text>
-
-  <!-- CONFIRMED -> AVAILABLE (cancel/refund) big bottom arc -->
-  <path d="M 700 230 C 640 380, 200 380, 130 232" fill="none" stroke="#7c3aed" stroke-width="1.4" stroke-dasharray="6 3"/>
-  <polygon points="124,242 129,231 137,240" fill="#7c3aed"/>
-  <text x="440" y="372" text-anchor="middle" fill="#6d28d9" font-size="9" font-weight="bold">cancel / refund &#8594; compensation returns the unit (saga rollback)</text>
-
-  <!-- race marker on HELD exits -->
-  <text x="440" y="258" text-anchor="middle" fill="#b91c1c" font-size="8.5" font-weight="bold">&#9888; confirm vs expire race lives here &#8594; resolve with an atomic guard (see diagram 07)</text>
-
-  <!-- terminal note -->
-  <rect x="640" y="262" width="200" height="30" fill="#faf5ff" stroke="#d8b4fe" rx="6"/>
-  <text x="740" y="281" text-anchor="middle" fill="#6d28d9" font-size="8.5">only the holder can confirm, once</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 319" role="img" aria-labelledby="title description">
+<title id="title">Reservation states for seat 14C</title>
+<desc id="description">One inventory row holds the current allocation. Expiry releases a held h7. Payment recovery handles confirming and allocated bookings.</desc>
+<style>text{font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}.label{font-size:15px;font-weight:650}.body{font-size:17px}.heading{font-size:22px;font-weight:700}.main{font-size:30px;font-weight:750}.muted{font-size:17px}</style>
+<defs><marker id="arrow" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#6e8298"/></marker></defs>
+<rect x="1" y="1" width="1158" height="317" rx="20" fill="#fff" stroke="#d7e0eb"/>
+<text class="main" x="32" y="46" fill="#13283f">Reservation states for seat 14C</text>
+<text class="muted" x="32" y="76" fill="#465c73">One inventory row holds the current allocation.</text>
+<line x1="32" x2="1128" y1="94" y2="94" stroke="#d7e0eb"/>
+<rect x="32.0" y="110" width="348.0" height="153" rx="13" fill="#eef5ff" stroke="#2660a4" stroke-opacity=".45"/>
+<text class="label" x="48.0" y="137" fill="#2660a4">CLAIM</text>
+<text class="heading" x="48.0" y="165" fill="#13283f">Available → held</text>
+<text class="body" x="48.0" y="195" fill="#465c73">Assign hold h7 and its</text>
+<text class="body" x="48.0" y="216" fill="#465c73">checkout deadline.</text>
+<path d="M 383.0 186 h 19" fill="none" stroke="#6e8298" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="406.0" y="110" width="348.0" height="153" rx="13" fill="#fff7e8" stroke="#9b5d19" stroke-opacity=".45"/>
+<text class="label" x="422.0" y="137" fill="#9b5d19">START CHECKOUT</text>
+<text class="heading" x="422.0" y="165" fill="#13283f">Held → confirming</text>
+<text class="body" x="422.0" y="195" fill="#465c73">Check h7 before expiry.</text>
+<text class="body" x="422.0" y="216" fill="#465c73">Record payment operation.</text>
+<path d="M 757.0 186 h 19" fill="none" stroke="#6e8298" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="780.0" y="110" width="348.0" height="153" rx="13" fill="#edf8f2" stroke="#26724f" stroke-opacity=".45"/>
+<text class="label" x="796.0" y="137" fill="#26724f">ALLOCATE</text>
+<text class="heading" x="796.0" y="165" fill="#13283f">Confirming → confirmed</text>
+<text class="body" x="796.0" y="195" fill="#465c73">Apply verified authorization.</text>
+<text class="body" x="796.0" y="216" fill="#465c73">Keep the allocation through</text>
+<text class="body" x="796.0" y="237" fill="#465c73">capture and issuance.</text>
+<text class="muted" x="32" y="298" fill="#13283f">Expiry releases a held h7. Payment recovery handles confirming and allocated bookings.</text>
 </svg>

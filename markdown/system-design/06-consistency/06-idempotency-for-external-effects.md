@@ -1,16 +1,29 @@
 # Idempotency Across External Effects
 
-Your service asks a payment provider to authorize $30. The provider succeeds, but the response is lost. Your database has no authorization ID. Retrying with a new provider key can authorize another $30; recording a decline can conceal a successful authorization.
+Hold `h7` needs a $30 authorization. Provider A accepts the authorization, but its reply is lost. The checkout service has to recover what happened before it can fulfill or compensate the booking.
 
-A local transaction cannot commit the provider's effect together with your rows. You need a durable operation identity, an explicit unresolved state, and a recovery path that preserves the same identity.
+| Event | What the checkout service can establish |
+|---|---|
+| It commits operation `auth-7` as pending. | The provider account, key, and request can be recovered if the handler dies. |
+| It sends the request. Provider A accepts, then the reply is lost. | The service still knows only that `auth-7` is pending. |
+| A worker or verified webhook obtains the result for `auth-7`. | Matching evidence can complete the local authorization once. |
 
-Read [Idempotency Tokens](04-idempotency-tokens.md) first. It teaches the simpler case where the effect and deduplication record share one database transaction.
+[Idempotency Tokens](04-idempotency-tokens.md) puts a local effect and its replay record in one transaction. Here two systems record separate outcomes, so the provider's identity and evidence become part of recovery.
 
 ## 1. Define the operation before making the call
 
-Scope the client key by authenticated principal and operation type. Two tenants choosing `checkout-1` must not share a response. Persist the validated request or a durable reference to it, its fingerprint, and a stable provider key before calling the provider. A hash alone cannot reconstruct a request after the handler dies.
+The client submits key `checkout-h7`. Scope it by authenticated principal and operation type. Another tenant can use those same bytes and still reach only its own operation. Persist the validated request or a durable reference to it, its fingerprint, and a stable provider key before calling the provider. A hash alone cannot reconstruct a request after the handler dies.
 
-For one authorization, use a durable `operation_id` as the provider key. Store its mapping to the scoped client key. A capture and a refund are different operations and need different provider keys. The string need not be identical at every layer; the mapping must remain stable across retries of the same effect.
+Store the local operation ID and its mapping to provider A, account `merchant-9`, and stable provider key `auth-7`. The schema stores a UUID for the local operation ID. The shorter label names the provider key in the walkthrough. Each retry uses that same provider, account, payload, and key. Capture, void, and refund each get their own identities.
+
+| User action | Business reference | Provider operation |
+|---|---|---|
+| Check out | Booking for hold `h7` | Authorize with `auth-7` |
+| Collect the authorized funds | Same booking | Capture with `capture-7` |
+| Release an uncaptured authorization | Same booking and authorization | Void with `void-7` |
+| Return funds after cancellation | Same booking and captured payment | Refund with `refund-7` |
+
+The table below models authorization. The other actions can use the same state pattern with their own operation type and terminal outcomes.
 
 ```sql
 CREATE TABLE payment_operations (
@@ -19,15 +32,25 @@ CREATE TABLE payment_operations (
     operation_id UUID NOT NULL UNIQUE,
     request_hash BYTEA NOT NULL,
     request_payload JSONB NOT NULL,
-    provider_key TEXT NOT NULL UNIQUE,
+    provider TEXT NOT NULL,
+    provider_account TEXT NOT NULL,
+    provider_key TEXT NOT NULL,
+    UNIQUE (provider, provider_account, provider_key),
     state TEXT NOT NULL CHECK (state IN ('pending', 'succeeded', 'declined')),
     provider_auth_id TEXT,
     response_status INT,
     response_body JSONB,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     completed_at TIMESTAMPTZ,
+    next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    replay_deadline TIMESTAMPTZ NOT NULL,
+    escalated_at TIMESTAMPTZ,
     PRIMARY KEY (principal_id, client_key)
 );
+
+CREATE INDEX payment_operations_recovery_idx
+    ON payment_operations (next_attempt_at)
+    WHERE state = 'pending' AND escalated_at IS NULL;
 ```
 
 This table is specific to authorizations. The authenticated service derives `principal_id`; it does not trust an arbitrary principal supplied in the body. Store a payment-method reference in the payload, not raw card credentials. Apply the application's access and retention policy to the stored request.
@@ -44,7 +67,7 @@ First insert the operation as `pending` and commit. Use `INSERT … ON CONFLICT 
 
 A duplicate compares the stored fingerprint before using any stored response. A mismatch is a rejected request, not a new attempt. A matching `pending` operation returns an operation-status URL or an in-progress response. A matching terminal operation replays its recorded result.
 
-Only after the claim is durably established does the owner call the provider. If the claim's commit returns a connection error, resolve it by reading or retrying the same scoped claim; do not assume rollback and start a new operation.
+A handler that knows it inserted and committed the new claim can send the request. If it loses the commit reply, it reads or retries the same scoped claim. Compare the stored fingerprint before returning either pending or completed status. Another caller could have claimed the same key with different input while the outcome was unclear. Finding a matching pending row recovers the operation identity. The row alone does not establish which caller now owns the send. Return pending and let the recovery path resume it. An authoritative lookup with no row permits another attempt of the same scoped claim through the unique insert.
 
 Classify the provider outcome:
 
@@ -59,10 +82,15 @@ The following is protocol pseudocode. Provider-specific error classification and
 ```text
 validate and authenticate the request
 claim_or_load(principal, client_key, fingerprint, durable_payload)
+if claim commit outcome is unknown:
+    resolve with an authoritative lookup of the same scoped key
+    if no row is visible: return retry with the same key
 if fingerprint differs: reject
 if terminal: replay
-if an existing pending claim: return in-progress status
+if existing pending claim or ownership is uncertain: return in-progress status
 
+if the provider adapter cannot dispatch inside the safe window:
+    leave pending for reconciliation and return status
 result = provider.authorize(stored_payload, stored_provider_key)
 if result is confirmed success or confirmed terminal decline:
     finalize_under_row_lock(operation_id, result)
@@ -70,13 +98,22 @@ else:
     leave pending and return in-progress status
 ```
 
-A timeout is not a decline. For example, [Stripe's error guidance](https://docs.stripe.com/error-low-level) treats transport failures and some server errors as uncertain outcomes. Check the actual provider's API version, concurrent-request behavior, and deduplication retention window.
+A timeout leaves the result pending. For example, [Stripe's error guidance](https://docs.stripe.com/error-low-level) treats transport failures and some server errors as uncertain outcomes. Check the actual provider's API version, concurrent-request behavior, and deduplication retention window.
 
 The local claim prevents simultaneous initial owners. Provider idempotency solves a different problem: after a crash, a recovery worker may need to repeat an external request whose outcome it cannot establish.
 
 ## 3. Finalize once in your database
 
-The request handler, recovery worker, and webhook handler can all learn the same result. They must use one finalization path. Lock the operation row before changing either the business record or the cached response.
+The request handler, recovery worker, and webhook handler can all learn the same result. They use one finalization path. Verify the webhook’s source and match its provider, account, and operation. Check the amount and currency before recording the result. Two deliveries of one event use the same event ID. Delivery order can differ from the order in which the provider changed state, so apply an allowed transition or fetch the authoritative state. [Stripe webhooks](https://docs.stripe.com/webhooks).
+
+Suppose a worker and webhook both obtain matching evidence that `auth-7` succeeded.
+
+| Actor | What it sees under the row lock | Action |
+|---|---|---|
+| Worker gets the lock first. | Pending. | Write the authorization and completed result together. Commit. |
+| Webhook waits, then gets the lock. | Succeeded with the same authorization ID. | Return the stored result. No second business row is written. |
+
+Both use the same database transaction below.
 
 ```text
 BEGIN
@@ -88,6 +125,7 @@ if confirmed success:
     insert the authorization business row
     enforce UNIQUE(operation_id) and the provider authorization identity
     update operation to succeeded with provider ID and cached response
+    record an outbox event if another service needs the outcome
 if confirmed terminal decline:
     update operation to declined with cached response
 COMMIT
@@ -101,16 +139,22 @@ Once finalization is safe to repeat, recovery can use it without racing the orig
 
 ## 4. Recover unresolved operations
 
-A background worker scans old `pending` operations. Their age determines when to investigate, not what the provider did. Use a bounded work queue or worker claims to control duplicate recovery traffic; correctness still depends on the stable provider identity and atomic finalizer.
+A worker scans due `pending` operations. A bounded queue or worker claim limits duplicate recovery calls. Stable provider identity and the atomic finalizer still protect repeated attempts.
 
 For each operation:
 
 1. Consult the provider's supported status API, verified webhook events, or reconciliation feed. Do not assume every provider offers lookup by idempotency key.
 2. Finalize only a confirmed successful or terminally declined outcome.
-3. If the outcome is unknown and the provider permits replay, repeat the original payload with the stored provider key inside its guaranteed retention window. The provider must collapse concurrent replays of the same operation or return an in-progress result you can handle.
+3. If the outcome is unknown and the provider permits replay, use the original payload and key within the provider's confirmed retry contract. Check how it handles simultaneous attempts. An in-progress conflict remains pending unless the provider explicitly makes it terminal.
 4. If the outcome remains unknown beyond that window, stop automatic resubmission. Retain the unresolved operation and escalate for reconciliation. A fresh key can create a second authorization.
 
-A lookup returning no result does not automatically prove failure. The original request may still be in transit, processing, or absent from a lagging lookup index. Only the provider's documented contract can establish a terminal negative result. A worker must not cache a failure merely because a 30-second timer expired.
+An empty lookup can mean the first call is still in transit, is processing, or is absent from a lagging lookup view. Record a decline only when evidence is terminal under the provider contract.
+
+### Last safe replay
+
+Suppose the earliest possible send for `auth-7` is Monday at 10:00. Assume provider A guarantees at least 24 hours of deduplication and the dispatch path can bound the time from its eligibility check to provider acceptance, including clock error, by five minutes. Set the last dispatch strictly before Tuesday at 09:55. The same provider adapter checks the window at the point of dispatch for every caller, including the original handler before its first send. A job queued at 09:54 can wake up too late. An original handler can pause before sending while a recovery worker sends first, so the original handler's eventual send must pass the same check.
+
+A local request timeout alone does not prove the provider cannot accept a delayed packet. Without a defensible delay bound or a provider-enforced request expiry, avoid automatic replay when you cannot establish arrival within the safe window. Stop sending, keep `auth-7` pending, and continue looking for evidence. After replay stops, a matching webhook can still resolve the operation.
 
 Consider this schedule:
 
@@ -129,7 +173,15 @@ If the worker had marked the operation declined at the first lookup, the databas
 
 Pass a stable identity to every dependency that performs a retryable effect. Different effects need separate identities: authorizing an order and refunding it must not deduplicate each other. If two services share a provider account, their provider-key namespaces must not collide.
 
-A local deduplication lifetime cannot extend the provider's guarantee. Retain enough operation history to detect a late client retry, but stop replaying an uncertain external request when the provider might treat its old key as new. API v1 and v2, even from one vendor, can have different retention and replay contracts.
+| Deadline | What crosses it |
+|---|---|
+| Client replay window | Our API can replay the original response or report status while it retains the mapping. |
+| Provider replay cutoff | Recovery stops resending `auth-7` before the provider can treat it as a fresh request. |
+| Reconciliation retention | The operation and evidence remain available until an unresolved effect can be settled. |
+
+The provider cutoff follows the guarantees for the applicable API version, operation, and account. The local row can remain pending after either of the two replay windows closes.
+
+Provider A may have authorized `auth-7` under account `merchant-9`. Provider B does not share that deduplication record. Sending the same key to B can start another authorization. Wait for evidence from A when a duplicate is unacceptable. For SMS, the product may instead choose to accept possible duplicate delivery. Name that choice and record which provider attempts were made.
 
 If the provider has no idempotency or authoritative resolution mechanism, a distributed lock can serialize callers but cannot close the crash window between the external effect and the local record. A caller can die after success, leaving the next owner with the same uncertainty. Choose an explicit business policy: hold the operation for manual reconciliation, accept duplicate risk, or accept missed-effect risk. A lease alone does not provide exactly-once effects.
 
@@ -161,7 +213,17 @@ Local atomicity does not extend to the provider. Correctness requires evidence a
 
 Track pending age, recovery attempts, contradictions, and operations nearing the replay deadline. Alert thresholds must leave time for reconciliation. Preserve unresolved rows during cleanup; deleting them discards the identity needed to avoid a duplicate.
 
-A refund is a separate business decision, not an automatic response to a lost authorization result. First establish what happened. Then create any compensation as its own durable, idempotent operation.
+Suppose checkout has already canceled and released hold `h7` under its recovery policy. Then provider A confirms the payment state.
+
+| Confirmed result | Recovery for the canceled booking |
+|---|---|
+| An authorization exists and no capture occurred. | If the policy requires it, void the authorization through durable operation `void-7`. |
+| A capture occurred. | If money is due back, issue a refund through durable operation `refund-7`. |
+| The result is still uncertain. | Preserve the original operation and seek evidence. Do not infer which compensation to send. |
+
+A late payment result resolves the payment operation. It cannot reclaim a released seat. The booking service checks the current hold and booking authority separately. [Reservation design](../10-problems/07-scarce-resource-reservation.md).
+
+When the replay window closes with no outcome, move the operation to an exception queue while preserving the provider account, key, payload reference, and any observations. The payment team can inspect settlement and provider records. If it later confirms success, the same finalizer records it. The booking team decides fulfillment or compensation from the booking's current state.
 
 ## 8. Interview application
 
@@ -171,10 +233,10 @@ For checkout, begin with one locally atomic order and payment-operation record. 
 |---|---|---|
 | Two requests use the same key concurrently? | A scoped unique constraint gives one initial owner | The loser waits or returns in-progress; recovery still needs downstream idempotency |
 | The provider times out? | Preserve pending and the same provider key | Distinguish unknown outcome from confirmed decline; bound replay by retention |
-| A webhook races recovery? | Both use the same atomic finalizer | Lock the operation, enforce business uniqueness, and alert on contradictory evidence |
+| A webhook races recovery? | Both use the same atomic finalizer | Verify the evidence, lock the operation, enforce business uniqueness, and alert on a contradiction |
 | The provider has no deduplication? | Reconcile uncertain outcomes before retrying | State the business loss policy; a distributed lock does not close the crash window |
 
-Try this aloud: the provider authorizes, your handler dies, and recovery begins after the provider's replay window expired. Identify the source of truth, explain why a new key is unsafe, and propose the operational path to a resolved order. A complete answer includes the pending state, evidence needed, and who owns reconciliation.
+Try this aloud. Provider A authorizes `auth-7`, the handler dies, and the worker wakes after the dispatch cutoff. Show what the checkout API reports, where the worker looks for evidence, and who decides whether to request `void-7` if hold h7 has been released.
 
 For an existing service, migrate by creating operation IDs before enabling automatic recovery. Route handlers and webhooks through the same finalizer, reconcile existing ambiguous payments, then enable retries within verified provider limits. Estimate storage from operation rate × retention, and staff the exception queue from unresolved rate × manual handling time. The payments team owns provider interpretation; the order team owns customer-visible pending states and fulfillment policy.
 
@@ -187,13 +249,16 @@ For an existing service, migrate by creating operation IDs before enabling autom
 | Transport error | Unknown outcome; retain identity and recover |
 | Successful observation | Finalize business write and cached response in one transaction |
 | Empty lookup | Pending unless the provider proves a terminal negative outcome |
-| Replay window expired | Stop automatic resubmission and reconcile |
+| Replay window expired | Move to reconciliation. Preserve the unresolved operation and accept later authoritative evidence. |
+| Provider failover after a timeout | Verify the old provider’s outcome before submitting to another provider when duplicates are unacceptable |
 | Compensation | Separate durable operation with its own identity |
 
 ## 10. Related Notes and Sources
 
 - [Idempotency Tokens](04-idempotency-tokens.md): atomic local effects, fingerprints, and cleanup.
-- [Distributed Transactions](03-distributed-transactions.md): sagas and compensation across services.
+- [Distributed transactions](03-distributed-transactions.md) for sagas and compensation across services.
+- [Reservation design](../10-problems/07-scarce-resource-reservation.md) for fulfillment after payment.
+- [Payments and ledgers](../10-problems/14-payments-and-ledgers.md) for posting, settlement, and repair.
 - [Consensus, Leases, and Fencing](05-consensus-leases-and-fencing.md): stale-owner protection and its limits.
 - [PostgreSQL INSERT](https://www.postgresql.org/docs/18/sql-insert.html): unique-conflict waiting and claim behavior.
 - [Stripe error handling](https://docs.stripe.com/error-low-level): examples of indeterminate outcomes and version-specific replay contracts. The provider adapter above is an illustrative contract, not a Stripe SDK implementation.

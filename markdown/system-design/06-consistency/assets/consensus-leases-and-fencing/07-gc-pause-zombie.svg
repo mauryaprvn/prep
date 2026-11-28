@@ -1,59 +1,39 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 380" font-family="-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif" font-size="12">
-  <defs>
-    <marker id="arr5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M0,0 L10,5 L0,10 z" fill="#2d3436"/>
-    </marker>
-  </defs>
-  <rect width="820" height="380" fill="#fafafa"/>
-  <text x="410" y="22" text-anchor="middle" font-weight="700" font-size="15">The GC-pause zombie: how a "live" lease holder lies to itself</text>
-
-  <!-- Time axis -->
-  <line x1="60" y1="340" x2="780" y2="340" stroke="#2d3436" stroke-width="2" marker-end="url(#arr5)"/>
-
-  <g stroke="#888">
-    <line x1="120" y1="335" x2="120" y2="345"/>
-    <line x1="260" y1="335" x2="260" y2="345"/>
-    <line x1="400" y1="335" x2="400" y2="345"/>
-    <line x1="540" y1="335" x2="540" y2="345"/>
-    <line x1="680" y1="335" x2="680" y2="345"/>
-  </g>
-  <g text-anchor="middle" fill="#555">
-    <text x="120" y="358">t=0</text>
-    <text x="260" y="358">t=5s</text>
-    <text x="400" y="358">t=10s</text>
-    <text x="540" y="358">t=15s</text>
-    <text x="680" y="358">t=20s</text>
-  </g>
-
-  <!-- Lock server lane -->
-  <text x="40" y="80" font-weight="700">Lock server</text>
-  <rect x="120" y="60" width="280" height="30" fill="#e8f4fd" stroke="#2c7be5"/>
-  <text x="260" y="80" text-anchor="middle" fill="#2c7be5">lease(N1) valid until t=10s</text>
-  <rect x="400" y="60" width="280" height="30" fill="#fdecea" stroke="#c0392b"/>
-  <text x="540" y="80" text-anchor="middle" fill="#c0392b">lease(N2) valid until t=20s</text>
-
-  <!-- Node N1 lane -->
-  <text x="40" y="160" font-weight="700">Node N1</text>
-  <rect x="120" y="135" width="160" height="30" fill="#dff7ee" stroke="#16a085"/>
-  <text x="200" y="155" text-anchor="middle" fill="#16a085">running, "I own the lease"</text>
-
-  <rect x="280" y="135" width="200" height="30" fill="#fff7e6" stroke="#e67e22"/>
-  <text x="380" y="155" text-anchor="middle" fill="#a05a00">STOP-THE-WORLD GC (15 seconds)</text>
-
-  <rect x="480" y="135" width="180" height="30" fill="#dff7ee" stroke="#16a085"/>
-  <text x="570" y="155" text-anchor="middle" fill="#16a085">wakes up, still thinks it owns lease</text>
-
-  <!-- N1 issues write after waking -->
-  <path d="M620,165 L620,235" stroke="#c0392b" stroke-width="2" marker-end="url(#arr5)"/>
-  <text x="630" y="200" fill="#c0392b" font-weight="700">writes to storage</text>
-  <text x="630" y="216" fill="#c0392b">"I still hold the lease"</text>
-
-  <!-- Storage lane -->
-  <text x="40" y="270" font-weight="700">Storage</text>
-  <rect x="120" y="245" width="540" height="30" fill="#fff" stroke="#888"/>
-  <text x="390" y="265" text-anchor="middle">accepts writes from whoever shows up</text>
-
-  <!-- Annotation -->
-  <rect x="60" y="290" width="720" height="34" rx="6" fill="#fff3cd" stroke="#e67e22"/>
-  <text x="420" y="312" text-anchor="middle" fill="#a05a00" font-weight="700">Zombie write: N1's lease has expired, N2 is the real holder, but storage cannot tell — it just sees bytes.</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 407" role="img" aria-labelledby="title desc">
+<title id="title">A resumes after its lease expires</title>
+<desc id="desc">A checks its lease at zero and pauses. The coordination service grants B at ten seconds. At fifteen A sends its old write. The destination needs its own ownership check.</desc>
+<style>text{font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:#142b45}.title{font-size:29px;font-weight:720}.body{font-size:17px}.detail{font-size:16px;fill:#4b6278}.tick{font-size:15px;fill:#354f67}.strong{font-size:17px;font-weight:700}</style>
+<defs><marker id="end" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#7690a8"/></marker></defs>
+<rect x="1" y="1" width="1178" height="405" rx="18" fill="#fff" stroke="#d4dee9"/>
+<text x="28" y="42" class="title" text-anchor="start">A resumes after its lease expires</text>
+<text x="28" y="71" class="detail" text-anchor="start">Shard 7. A pauses before its write and sends no renewal.</text>
+<line x1="234" y1="125" x2="1126" y2="125" stroke="#7690a8" stroke-width="2" />
+<line x1="234" y1="119" x2="234" y2="131" stroke="#7690a8" stroke-width="2" />
+<text x="234" y="112" class="tick" text-anchor="middle">0 s</text>
+<line x1="234" y1="131" x2="234" y2="352" stroke="#d6e1ec" stroke-width="1" stroke-dasharray="5 5"/>
+<line x1="439" y1="119" x2="439" y2="131" stroke="#7690a8" stroke-width="2" />
+<text x="439" y="112" class="tick" text-anchor="middle">5 s</text>
+<line x1="439" y1="131" x2="439" y2="352" stroke="#d6e1ec" stroke-width="1" stroke-dasharray="5 5"/>
+<line x1="644" y1="119" x2="644" y2="131" stroke="#7690a8" stroke-width="2" />
+<text x="644" y="112" class="tick" text-anchor="middle">10 s</text>
+<line x1="644" y1="131" x2="644" y2="352" stroke="#d6e1ec" stroke-width="1" stroke-dasharray="5 5"/>
+<line x1="849" y1="119" x2="849" y2="131" stroke="#7690a8" stroke-width="2" />
+<text x="849" y="112" class="tick" text-anchor="middle">15 s</text>
+<line x1="849" y1="131" x2="849" y2="352" stroke="#d6e1ec" stroke-width="1" stroke-dasharray="5 5"/>
+<line x1="1054" y1="119" x2="1054" y2="131" stroke="#7690a8" stroke-width="2" />
+<text x="1054" y="112" class="tick" text-anchor="middle">20 s</text>
+<text x="28" y="178" class="strong" text-anchor="start">Coordination service</text>
+<rect x="234" y="151" width="410" height="40" rx="10" fill="#eaf3ff" stroke="#a5bfe3"/>
+<text x="439" y="177" class="body" text-anchor="middle">Grant to A</text>
+<rect x="644" y="151" width="410" height="40" rx="10" fill="#e7f6ed" stroke="#9fc6ae"/>
+<text x="849" y="177" class="body" text-anchor="middle">Grant to B</text>
+<text x="28" y="251" class="strong" text-anchor="start">Worker A</text>
+<rect x="234" y="221" width="615" height="42" rx="10" fill="#fff3df" stroke="#cda878"/>
+<text x="541" y="248" class="body" text-anchor="middle">Paused. No renewal.</text>
+<text x="234" y="284" class="detail" text-anchor="start">A checks the lease</text>
+<text x="860" y="248" class="body" text-anchor="start">A resumes and sends</text>
+<line x1="849" y1="264" x2="849" y2="306" stroke="#7690a8" stroke-width="2" marker-end="url(#end)"/>
+<text x="28" y="340" class="strong" text-anchor="start">Data store</text>
+<rect x="706" y="312" width="420" height="40" rx="10" fill="#fff3df" stroke="#cda878"/>
+<text x="916" y="338" class="body" text-anchor="middle">Receives A’s old request</text>
+<text x="28" y="381" class="detail" text-anchor="start">The current grant alone gives the data store no evidence about the request. A fencing check supplies that evidence.</text>
 </svg>

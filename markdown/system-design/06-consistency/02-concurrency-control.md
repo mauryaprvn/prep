@@ -1,41 +1,32 @@
 # Concurrency Control
 
-A database is a million tiny races. Two transactions read the same row at the same nanosecond. A reader walks down a B+ tree while a writer splits the page underneath it. Two writers grab two rows in opposite order and wait on each other forever. The engine has to make every one of these come out right without making the common case feel slow.
-
-Consider the most boring query you can write:
-
 ```sql
-BEGIN;
-SELECT email FROM users WHERE id = 42;
-COMMIT;
+SELECT balance FROM accounts WHERE id = 42;
 ```
 
-One row, by primary key. It looks atomic, and as far as your application is concerned it is. Inside the engine it is anything but. To answer it, a thread walks an in-memory B+ tree from root to leaf while other threads are splitting and merging those same pages. It reads a row that another transaction may be halfway through rewriting. And it must return a value consistent with a single moment in this transaction's life, even though dozens of other transactions are committing while it runs.
+The executor may find account `42` through an index. A page split can happen during that lookup, and another transaction can change the balance before the query returns.
 
-That is three different races, at three different scales:
+| Object | What the database needs to protect |
+|---|---|
+| Index or heap page in memory | The bytes stay valid while a process reads or changes them. |
+| Account `42` as a logical row | Concurrent writers coordinate changes to the same account. |
+| The stored versions of account `42` | The reader sees the version allowed by its isolation level. |
 
-- A memory race, lasting nanoseconds: two CPU cores touching the same buffer-pool page.
-- A transaction race, lasting microseconds to seconds: two transactions wanting to write the same row.
-- A time race: deciding which of several versions of the row, each committed at a different instant, this query is entitled to see.
-
-The engine has to win all three on every query without making the boring case feel slow, and the boring case is nearly all of them. The rest of this note is how. But before we can talk about winning a race, we need to be able to say precisely what it means to lose one.
-
+A **latch** protects the in-memory structure. A transaction **lock** coordinates conflicting access to logical data. **MVCC** keeps versions so a reader can choose the one its snapshot can see. Section 10 follows the same account through an update and cleanup.
 
 ## 1. What correct means, and the ways it breaks
 
-Two transactions run at once. Their reads and writes interleave in some order the engine chose; that interleaving is a schedule. Most schedules are harmless. A few corrupt your data or expose states that could never exist in a world where transactions ran one at a time. Concurrency control is the machinery that admits the first kind and rejects the second, so the first thing it needs is a precise line between them.
-
-The line is **serializability**. A schedule is serializable if it produces the same result as *some* execution in which the transactions ran one-at-a-time, start to finish, with no overlap. Not a specific order, any serial order will do. If running T1 and T2 concurrently leaves the database in a state that either "T1 then T2" or "T2 then T1" would also have produced, then from the outside nobody can tell the transactions overlapped, and the interleaving was safe. This is the gold standard precisely because it lets a programmer reason about one transaction at a time: write each as if it owned the database, and the engine promises the result will be as if it did.
+The interleaved reads and writes of two transactions form a **schedule**. A serializable schedule has the same observations and effects as a possible serial order. [Transaction Isolation and MVCC](01-transaction-isolation-and-mvcc.md) derives this rule from two debits. Here we use conflicts to see which order each operation requires.
 
 ### Conflicts and the precedence graph
 
-The engine doesn't reason about final results directly. It reasons about conflicts. Two operations conflict when they touch the same item and at least one is a write. There are three shapes:
+Two operations in different transactions conflict when they access the same item and at least one writes. Their order constrains a schedule.
 
 - **write-read (WR)**: T2 reads a row T1 wrote: the seed of a dirty read.
 - **read-write (RW)**: T2 writes a row T1 already read: T1's read is now stale.
 - **write-write (WW)**: T2 overwrites a row T1 wrote: one of the writes is at risk of vanishing.
 
-Each conflict imposes an order. If T1 writes a row before T2 reads it, then in any equivalent serial schedule T1 has to come before T2: draw an arrow `T1 → T2`. Do that for every conflict across all live transactions and you get the **precedence graph**. The theorem the whole field rests on, Eswaran et al., 1976, is short: *a schedule is conflict-serializable if and only if its precedence graph has no cycle. Conflict serializability is a useful, stricter criterion than general view serializability.* A cycle says "T1 must precede T2 and T2 must precede T1," which no serial order can satisfy, so no serial order is equivalent, so the schedule is an anomaly. Every mechanism in this note is, underneath, a different strategy for keeping that graph acyclic.
+Each conflict imposes an order. In the single-version conflict model, a write by T1 followed by a conflicting read by T2 puts T1 before T2: draw an arrow `T1 → T2`. Add an edge for each ordered conflict to get a **precedence graph**. If the graph has no cycle, a topological order gives a serial schedule with the same conflict order. A cycle such as `T1 → T2 → T1` means the schedule is not conflict-serializable. Conflict serializability is a stricter test than general view serializability.
 
 ### Recoverability: the second axis
 
@@ -45,7 +36,7 @@ Serializability is about *order*. There is a second, independent axis about *abo
 - **Cascadeless**: transactions read only *committed* data, so one abort never drags others down with it (no cascading aborts).
 - **Strict**: no transaction reads *or overwrites* uncommitted data. The strongest, and the cheapest to undo: rolling back is just restoring the before-image.
 
-Strict 2PL, which the next sections build toward, earns its name by producing strict schedules. Hold that thought; it's why production engines settled on it.
+Strict two-phase locking keeps write locks through commit or abort.
 
 ### The anomaly catalogue
 
@@ -61,23 +52,15 @@ Put the two axes together and you can name every classic failure. The rest of th
 | Read skew | T1 reads `x`, then `y`; T2 modifies both between the reads; T1's two reads belong to different moments and break a cross-row invariant. | serializability |
 | Write skew | T1 and T2 each read an overlapping set and each write a *different* row; both commit; together they break an invariant neither broke alone. | serializability |
 
-The first two are recoverability failures, fixed by never exposing uncommitted data. The rest are serializability failures, fixed by keeping the precedence graph acyclic. Note the distinctions people tend to blur: a non-repeatable read is about a row that *changed*; a phantom is about a row that *appeared*; write skew is about two rows that individually looked fine. Different cells, caught by different mechanisms, which is exactly why one mechanism isn't enough.
-
-We now have the target (serializable, strict) and a catalogue of what missing it looks like. The uncomfortable fact is that enforcing the target with a single mechanism is too slow to ship. Real engines reach it with three mechanisms at three scales. The same three scales as the three races we opened with.
-
+Dirty reads and writes violate strict execution. Reading uncommitted data can also lead to an unrecoverable schedule if the reader commits first. The other rows show possible failures of serializability. The precedence graph orders conflicting data operations. The wait-for graph in section 4 records which transaction is waiting for another to release a resource.
 
 ## 2. Three mechanisms at three scales
 
-Three scales of race, three mechanisms, each built for one scale and nearly useless at the others:
+![Latches, transaction locks, and MVCC protect different objects](assets/concurrency-control/01-three-layers.svg)
 
-![Three layers: latches, locks, and MVCC, with their scopes and costs](./assets/concurrency-control/01-three-layers.svg)
+Start with account `42` in a leaf page. A **buffer pin** keeps the page in memory. While the executor reads or changes its bytes, a **latch** coordinates access to the page. The database can hold a **row lock** across several statements after it releases the page latch. An ordinary MVCC read uses the snapshot to choose a visible row version.
 
-- A **latch** is held for nanoseconds while a single CPU touches a single in-memory page. It exists because the OS will preempt a thread mid-instruction, and another thread on another core will read garbage if there is no mutual exclusion. Latches are not transactional and have no deadlock detection; the engine simply orders its acquisitions correctly.
-- A **lock** is held for microseconds to seconds across many operations of one transaction. It exists because two transactions writing the same row must not interleave. Locks are transactional, support deadlock detection, and come in a richer set of modes than latches.
-- **MVCC** is the version-keeping scheme that lets a reader sidestep the lock entirely by reading the *old* version of the row while the writer creates a new one. MVCC sits on top of the other two; it does not replace them.
-
-They are not interchangeable, and confusing them produces wrong fixes: you cannot solve a lock-contention problem by tuning latches, and you cannot solve heap bloat by adding locks. The rest of this note takes them one at a time, deepest first, starting with the layer that runs in nanoseconds and protects raw bytes.
-
+A process can release a latch as soon as it finishes the memory access. An update may hold the row lock until commit. The old version stays available until the database can reclaim it.
 
 ## 3. Latches: memory safety in nanoseconds
 
@@ -98,13 +81,13 @@ Some engines add an upgrade mode (acquire as S, promote to X without releasing) 
 
 ### The classic problem: walking a B+ tree while it is being modified
 
-A reader descends a B+ tree from root to leaf. While it is at a branch, a concurrent writer splits the leaf the reader is heading toward. Without protection, the reader follows a stale child pointer into a page that is being rewritten.
+In a generic B+ tree, a reader descends from root to leaf. While it is at a branch, a concurrent writer splits the leaf the reader is heading toward. Without protection, the reader follows a stale child pointer into a page that is being rewritten.
 
 The textbook fix is latch coupling (also called crab-walking). Acquire the child latch *before* releasing the parent. Hold both for one moment, just long enough that no concurrent writer can split the child without first taking out the parent's latch and finding the reader still there:
 
 ![Latch coupling on a B+ tree descent](./assets/concurrency-control/02-latch-coupling.svg)
 
-Three steps. Step 1: reader S-latches the root. Step 2: reader S-latches the chosen branch, *then* releases the root. Step 3: reader S-latches the leaf, releases the branch, reads the row, releases the leaf. At any instant the reader holds exactly one latch. Total hold time across the descent: microseconds, even on a deep tree.
+Three steps. Step 1: reader S-latches the root. Step 2: reader S-latches the chosen branch, *then* releases the root. Step 3: reader S-latches the leaf, releases the branch, reads the row, releases the leaf. During each handoff the reader briefly holds both the parent and child latches. Tree implementations vary in when they need both.
 
 Readers acquire S-latches; writers (insert/split) acquire X-latches. Because S and X are incompatible, a split blocks until the reader is past, and a reader blocks until the split finishes. No torn reads, no orphaned descents.
 
@@ -120,11 +103,11 @@ Readers acquire S-latches; writers (insert/split) acquire X-latches. Because S a
 | Modes | Usually S / X | S / X plus IS / IX / SIX, plus predicate / gap |
 | Failure cost | Corrupted memory, segfault | Wrong query result |
 
-Mixing them up is the source of a lot of bad mental models. A latch wait shows up in `pg_stat_activity` as `LWLock:` something; a lock wait shows up as `Lock:` something. Different layer, different ops dashboards, different fixes.
+Mixing them up is the source of a lot of bad mental models. In `pg_stat_activity`, `wait_event_type` distinguishes `LWLock` from `Lock`. The `wait_event` field names the particular wait within that type.
 
 ### Why latch contention can still bottleneck you
 
-Latches are nanoseconds when uncontended, but they live on shared cache lines. Two cores hammering the same buffer-pool root latch cause cache-line ping-pong that shows up as 30–40% of CPU spent in spinlocks. The classic offenders:
+Latches are nanoseconds when uncontended, but they live on shared cache lines. Two cores updating the same latch word can spend substantial CPU time in coherence traffic or spinning. Measure the wait and CPU profile on the workload. The classic offenders:
 
 - B+ tree root latch: every descent touches it. Modern engines use lock-free root caching (atomic pointer swap) to avoid this.
 - **Buffer-pool eviction**: a global LRU is single-latched. PostgreSQL partitions the buffer-pool clock into many slots to spread the contention.
@@ -134,9 +117,11 @@ The escape hatch when latches become the limit is lock-free data structures: com
 
 ### Latches and the CPU: where the nanoseconds actually go
 
+The previous example needs shared and exclusive access to the page. This optional hardware detail explains why two cores can spend substantial CPU time acquiring that short-lived latch.
+
 The "nanoseconds" figure assumes the cache line the latch lives on is already sitting in the acquiring core's L1. Under contention it isn't, and the gap between those two cases is the difference between a latch that disappears and a latch that dominates your profile. To reason about latch contention you have to drop one level, into the cache-coherence hardware.
 
-A latch is, physically, a word in memory that cores mutate with atomic instructions (`LOCK XCHG`, `LOCK CMPXCHG` on x86). The hardware keeps those mutations coherent with the **MESI** protocol: every cache line is, in each core's cache, in one of four states, Modified, Exclusive, Shared, Invalid. When core A writes the latch word it must hold the line Modified, which forces every other core's copy to Invalid. When core B then touches the same word it takes a coherence miss, drags the line across the interconnect, and invalidates A in turn. Two cores fighting over one latch word bounce that line back and forth, cache-line bouncing, and each bounce costs tens to low-hundreds of nanoseconds, an order of magnitude more than the uncontended latch. That is the real shape of the "30–40% in spinlocks" from §3.4: not the lock logic, the coherence traffic.
+A latch is, physically, a word in memory that cores mutate with atomic instructions (`LOCK XCHG`, `LOCK CMPXCHG` on x86). The hardware keeps those mutations coherent with the **MESI** protocol: every cache line is, in each core's cache, in one of four states, Modified, Exclusive, Shared, Invalid. When core A writes the latch word it must hold the line Modified, which forces every other core's copy to Invalid. When core B then touches the same word it takes a coherence miss, drags the line across the interconnect, and invalidates A in turn. Two cores fighting over one latch word bounce that line back and forth, cache-line bouncing, and each bounce costs tens to low-hundreds of nanoseconds, an order of magnitude more than the uncontended latch. The coherence traffic adds work even when the protected operation itself is short.
 
 Three consequences worth carrying:
 
@@ -157,13 +142,13 @@ The rule, in one sentence: every transaction has a growing phase, in which it ac
 
 ### The three variants you actually see
 
-Three variants of 2PL exist in textbooks. Production engines basically use one of them.
+Three common variants differ in when a transaction can release locks and when it must acquire them.
 
 ![2PL phases: basic, strict, conservative](./assets/concurrency-control/03-2pl-phases.svg)
 
 - **Basic 2PL**. Locks released in the shrinking phase as soon as they are no longer needed. Correct, but suffers from *cascading aborts*: if T1 releases a lock on row R and aborts later, every T2 that read T1's uncommitted write must also abort. Nobody uses pure basic 2PL.
-- **Strict 2PL**. All X-locks held until COMMIT (S-locks may be released earlier in some implementations). Eliminates cascading aborts entirely, because nobody can read uncommitted writes: it produces the *strict* schedules from §1.2. This is what PostgreSQL, InnoDB, SQL Server, Oracle all use in practice.
-- **Conservative 2PL**. All locks declared at BEGIN, before any work is done. Eliminates deadlock entirely (no transaction ever waits for a lock it didn't pre-declare), but requires you to know every lock you'll need up front. Useful for batch loaders and stored procedures that touch a predictable set of rows; rare in interactive workloads.
+- **Strict 2PL**. All X-locks held until COMMIT (S-locks may be released earlier in some implementations). Eliminates cascading aborts entirely, because nobody can read uncommitted writes: it produces the *strict* schedules from §1.2. Many engines hold write locks to commit while providing versioned reads. The isolation guarantee still depends on the read and range rules.
+- **Conservative 2PL**. Acquire the entire declared lock set together before proceeding. Waiting without retaining a partial lock set prevents cycles among those locks, but requires you to know every lock you'll need up front. Useful for batch loaders and stored procedures that touch a predictable set of rows; rare in interactive workloads.
 
 The cascading-abort problem is concrete. Imagine basic 2PL released T1's X-lock on the row right after the `UPDATE`, before commit:
 
@@ -183,7 +168,7 @@ ROLLBACK;   -- balance 500 never existed; T2's 400 is built on a phantom value
             -- => T2 MUST also abort. The abort cascades.
 ```
 
-Strict 2PL forbids this by construction: T1's X-lock survives until `COMMIT`/`ROLLBACK`, so T2's `SELECT` *blocks* until T1 finishes. T2 can only ever read committed data, so there is nothing to cascade. The cost is reduced concurrency (T2 waits); the benefit is recoverability. Every production engine pays that price. The rest of this section is about strict 2PL.
+Strict 2PL forbids this by construction: T1's X-lock survives until `COMMIT`/`ROLLBACK`, so T2's `SELECT` *blocks* until T1 finishes. T2 can only ever read committed data, so there is nothing to cascade. The cost is reduced concurrency (T2 waits); the benefit is recoverability. In a locking read path, the reader pays that wait. MVCC can let an ordinary reader use an older committed version instead.
 
 ### Lock modes: more than just shared and exclusive
 
@@ -207,7 +192,7 @@ The compatibility matrix (does mode in column conflict with mode in row?):
 | SIX | ✓   | ✗   | ✗   | ✗   | ✗  |
 | X   | ✗   | ✗   | ✗   | ✗   | ✗  |
 
-The reason intention locks exist: without them, taking an S-lock on a whole table would require scanning every row to confirm no X-lock is held. With them, the table-level IS conflicts directly with a table-level X, so the check is one comparison instead of a million.
+T1 wants to update account 42. It takes IX on the accounts table and X on row 42. T2 wants S on the whole accounts table. The lock manager checks T2's table S against T1's table IX. It knows T2 must wait without searching the table for a row X lock. Other writers can still take table IX and update different rows.
 
 In practice you rarely name these modes; the engine takes them for you. A plain `SELECT` under MVCC takes none on the rows (it reads a snapshot). To take an explicit S or X lock you ask for it:
 
@@ -215,29 +200,23 @@ In practice you rarely name these modes; the engine takes them for you. A plain 
 -- S-lock the row (other readers OK, writers block)
 SELECT * FROM accounts WHERE id = 1 FOR SHARE;
 
--- X-lock the row (everyone else blocks until you commit) -- the classic
--- "read-modify-write" pattern that prevents lost updates
+-- Lock the row against conflicting writers. Ordinary snapshot reads can continue.
+-- Keep the read and the dependent update in one transaction.
 BEGIN;
 SELECT balance FROM accounts WHERE id = 1 FOR UPDATE;   -- X-lock acquired here
 UPDATE accounts SET balance = balance - 100 WHERE id = 1;
 COMMIT;                                                  -- X-lock released here
 ```
 
-You can watch the modes the engine actually picked. In PostgreSQL, the `UPDATE` above takes a row-level X lock *and* a table-level `RowExclusiveLock` (the IX-equivalent):
+PostgreSQL holds a relation-level lock for each referenced table and stores ordinary row lock information in tuple headers. A waiter on an updated tuple typically appears in `pg_locks` as waiting for the transaction ID of the current holder.
 
 ```sql
-SELECT locktype, relation::regclass, mode, granted
-FROM   pg_locks
-WHERE  pid = pg_backend_pid();
-
---  locktype  | relation |       mode       | granted
--- -----------+----------+------------------+---------
---  relation  | accounts | RowExclusiveLock | t        <- IX on the table
---  transactionid |      | ExclusiveLock    | t        <- the txn's own id lock
---  tuple     | accounts | ExclusiveLock    | t        <- X on the specific row
+SELECT pid, locktype, relation::regclass, transactionid, mode, granted
+FROM pg_locks
+WHERE pid = ANY(:session_pids);
 ```
 
-The table-level `RowExclusiveLock` is exactly the intention (IX) lock from the matrix: it conflicts with anyone trying to take a full-table `AccessExclusiveLock` (e.g. `ALTER TABLE`), so DDL waits behind your row write without the engine scanning every row to discover the conflict.
+An `UPDATE` also takes a relation-level `RowExclusiveLock`, which conflicts with an `AccessExclusiveLock` such as one needed by some DDL. Use PostgreSQL's compatibility matrix for those modes. To identify the blocking backend, use `pg_blocking_pids(pid)`. [PostgreSQL lock modes](https://www.postgresql.org/docs/18/explicit-locking.html) · [PostgreSQL lock view](https://www.postgresql.org/docs/18/view-pg-locks.html).
 
 ### Granularity, predicate locks, and which index you touch
 
@@ -252,7 +231,7 @@ Most engines auto-escalate: hold too many row locks on the same table and the lo
 A subtler problem is the phantom from the §1 catalogue. A `SELECT * FROM users WHERE age BETWEEN 30 AND 40` returns rows that exist *now*. If that query, run twice in one transaction, must return the same rows, then no concurrent transaction may insert a new row matching the predicate in between. Row locks cannot prevent this because the row does not exist yet to be locked:
 
 ```
--- T1 (REPEATABLE READ on InnoDB, or any engine without predicate locks)
+-- T1 (Read Committed, fresh snapshot for each ordinary read)
 BEGIN;
 SELECT count(*) FROM users WHERE age BETWEEN 30 AND 40;   -- returns 5
 
@@ -266,7 +245,7 @@ SELECT count(*) FROM users WHERE age BETWEEN 30 AND 40;   -- returns 6 -- a phan
 COMMIT;
 ```
 
-The row-level X-locks T1 might hold cover the 5 rows it saw, but they cannot cover a row that did not exist when T1 read. The fix is predicate locks or their practical approximation:
+Two ordinary consistent reads at InnoDB Repeatable Read would reuse a snapshot and continue to see five rows. To prevent a conflicting insert while making a decision, use a compatible range-locking rule or a database constraint. Locks on the five existing rows leave new keys free.
 
 - **Predicate locks**: lock the search condition. Theoretically clean, expensive to implement.
 - **Gap locks**: lock the index *gaps* between existing keys. InnoDB does this with next-key locks (gap + the next index entry, taken together).
@@ -278,8 +257,8 @@ This is also the cause of a lot of mysterious InnoDB deadlocks: two transactions
 -- T1 (InnoDB, REPEATABLE READ)              -- T2
 BEGIN;                                       BEGIN;
 SELECT * FROM users WHERE age = 30           SELECT * FROM users WHERE age = 40
-  FOR UPDATE;  -- next-key locks gap (20,50]   FOR UPDATE;  -- SAME gap (20,50]
--- both succeed: gap S-intention locks are    -- shared, so neither blocks yet
+  FOR UPDATE;  -- locks the relevant gap (20,50)   FOR UPDATE;  -- SAME gap (20,50]
+-- both succeed: gap locks can coexist,       -- so neither blocks yet
 
 INSERT INTO users(age) VALUES (30);          INSERT INTO users(age) VALUES (40);
 -- needs an insert-intention lock in the      -- needs insert-intention in the same
@@ -287,7 +266,7 @@ INSERT INTO users(age) VALUES (30);          INSERT INTO users(age) VALUES (40);
 --                          DEADLOCK: ERROR 1213, InnoDB aborts one transaction
 ```
 
-Neither row overlaps, `30` and `40` are distinct keys, yet both inserts target the same index gap `(20, 50]`, and the gap locks they each hold block the other's insert-intention lock. InnoDB's deadlock detector picks a victim and returns `ERROR 1213 (40001): Deadlock found`. The lesson: under InnoDB's default `REPEATABLE READ`, locking reads (`FOR UPDATE`/`FOR SHARE`) lock *ranges*, not just rows, and ranges collide far more often than rows do.
+Neither row overlaps, `30` and `40` are distinct keys, yet both inserts target the same index gap between `20` and `50`, and the gap locks they each hold block the other's insert-intention lock. InnoDB's deadlock detector picks a victim and returns `ERROR 1213 (40001): Deadlock found`. The lesson: under InnoDB's default `REPEATABLE READ`, locking reads (`FOR UPDATE`/`FOR SHARE`) lock *ranges*, not just rows, and ranges collide far more often than rows do.
 
 One more InnoDB-specific wrinkle, because it explains a whole class of deadlocks that *look* impossible: which index you touch decides which locks you take. InnoDB stores the row itself in the clustered index (keyed by primary key), and every secondary-index entry stores the primary key, not a heap pointer. So a lookup by a secondary key takes locks in *two* indexes:
 
@@ -317,7 +296,7 @@ UPDATE accounts SET balance = balance+100  UPDATE accounts SET balance = balance
 --                          CYCLE: T1 -> row2(T2) -> row1(T1). Deadlock.
 ```
 
-PostgreSQL's detector runs ~1 s after T2 blocks, finds the cycle, and aborts one side:
+PostgreSQL checks for deadlock after a lock wait reaches `deadlock_timeout`. If it finds a cycle, it aborts one transaction:
 
 ```
 ERROR:  deadlock detected
@@ -326,20 +305,20 @@ DETAIL: Process 18874 waits for ShareLock on transaction 4012; blocked by proces
 HINT:   See server log for query details.
 ```
 
-The fix is not a database setting, it's acquire locks in a consistent order. If both transactions always touch the lower `id` first, the cycle cannot form: whoever grabs row 1 wins, the other waits cleanly for row 1 and never holds row 2 ahead of it. This is conservative-2PL-by-convention applied at the application layer.
+The fix is not a database setting, it's acquire locks in a consistent order. If both transactions always touch the lower `id` first, the cycle cannot form: whoever grabs row 1 wins, the other waits cleanly for row 1 and never holds row 2 ahead of it. The application uses consistent lock ordering. The lock set can still be acquired one row at a time.
 
 Two strategies live in the field:
 
-- **Detection.** Build the wait-for graph at runtime. Scan it for cycles every N milliseconds (PostgreSQL: 1 s). On finding one, pick a victim (usually the transaction with the least work done) and abort it. The aborted transaction retries from the client.
+- **Detection.** Build the wait-for graph at runtime. Check for cycles when the engine’s detection policy calls for it. On finding one, abort a victim selected by the engine. The aborted transaction retries from the client.
 - **Prevention.** Make cycles impossible at acquisition time. The two classic schemes both use transaction *age* as priority:
-  - **Wait-die**: if T_old wants a lock T_young holds, T_old waits. If T_young wants a lock T_old holds, T_young dies (aborts and retries). Younger transactions never block older ones, so cycles cannot form.
-  - **Wound-wait**: if T_old wants a lock T_young holds, T_old wounds T_young (preempts the lock; T_young is aborted). If T_young wants a lock T_old holds, T_young waits.
+  - **Wait-die**: if T_old wants a lock T_young holds, T_old waits. If T_young wants a lock T_old holds, T_young dies (aborts and retries). The only wait edge goes from older to younger, so following a chain of waits cannot return to its starting transaction.
+  - **Wound-wait**: if T_old wants a lock T_young holds, T_old wounds T_young (preempts the lock; T_young is aborted). If T_young wants a lock T_old holds, T_young waits. The wait edges go from younger to older. Keeping the original age on retry lets a transaction retain its priority.
 
-Detection is what relational engines use because it makes the common (no-deadlock) case fast. Prevention is what distributed systems prefer, because building a global wait-for graph across nodes is expensive. Spanner and CockroachDB use wound-wait. InnoDB layers both: detection plus a 50-second `innodb_lock_wait_timeout` backstop.
+Detecting a cycle across multiple nodes requires collecting wait edges across the network. Spanner describes wound-wait for lock conflicts. InnoDB can detect deadlocks and also has a configurable lock-wait timeout for prolonged waits.
 
 ### Inside the lock manager
 
-Modes, granularity, and deadlock detection all have to live in a concrete data structure, and that structure is itself a contention point worth picturing. A lock manager is a hash table keyed by the locked object's identity (database, relation, page, tuple). Each bucket holds the locks for whatever objects hash there:
+Use this simplified lock-manager model to trace a request. A lock tag identifies a resource such as an account row. The hash selects a bucket that holds the entry and its queues.
 
 ```
 lock table  (hash on object id)
@@ -358,7 +337,7 @@ Two things fall straight out of this picture:
 - The bucket latch is its own bottleneck. This is the "lock manager itself" offender from §3.4 made concrete: a handful of very hot rows hash to a handful of buckets, and every transaction touching them serializes on that bucket's latch: a lock-layer queue caused by a latch-layer collision. PostgreSQL spreads it across 16 lock-table partitions (`NUM_LOCK_PARTITIONS`), each separately latched, so unrelated hot rows usually land in different partitions and don't contend.
 - The wait queue is where fairness and deadlock live. The deadlock detector of §4.4 walks exactly these edges: T2 waits-for T1 because T1 sits in `granted` ahead of T2 in `waiting`. FIFO ordering is also what stops a steady stream of S-lockers from starving a queued X-locker: a waiting X at the head blocks newly arriving S requests behind it instead of letting them jump onto the granted list.
 
-`pg_locks` is a literal dump of this structure. One row per granted-or-waiting entry, and the `granted` boolean is simply which of the two queues the entry sits in.
+The hash table and queues above are a model. `pg_locks` reports granted and waiting locks from PostgreSQL’s lock structures. An ordinary row holder usually appears through its transaction ID.
 
 ### Why 2PL alone is not enough for production
 
@@ -395,7 +374,7 @@ COMMIT;
 SELECT balance FROM accounts WHERE id = 1;    -- now a fresh snapshot => 2000
 ```
 
-Reader A did not need a conflicting row read lock; ordinary table locks still apply. It it simply kept reading the old row version that was current when its snapshot was taken. Under `READ COMMITTED` (PostgreSQL's default) each *statement* takes a fresh snapshot, so the second `SELECT` would have returned 2000. The same MVCC machinery, a different snapshot lifetime. That dial is the subject of §6.
+Reader A did not need a conflicting row read lock; ordinary table locks still apply. It simply kept reading the old row version that was current when its snapshot was taken. Under `READ COMMITTED` (PostgreSQL's default) each *statement* takes a fresh snapshot, so the second `SELECT` would have returned 2000. The same MVCC machinery, a different snapshot lifetime. That dial is the subject of §6.
 
 ### Version visibility and physical storage
 
@@ -410,30 +389,28 @@ Each engine needs a visibility rule, with engine-specific metadata. What differs
 ![Three storage strategies: PG-MVCC writes new tuples; InnoDB ships old images to undo](./assets/concurrency-control/07-three-storage-strategies.svg)
 
 - **PostgreSQL** never overwrites. Every `UPDATE` inserts a new tuple in the heap with `xmin = my_txid`, edits the old tuple's `xmax` to `my_txid` in place, and sets a `t_ctid` pointer from old to new. Three versions of row 42 mean three tuples in the heap, all reachable via the index. Dead versions stay until `VACUUM` reclaims them.
-- **InnoDB and Oracle** overwrite the row in place but copy the old image to a separate undo log before doing so. The current row carries a `DB_ROLL_PTR` back into the undo chain. SQL Server does the same with a tempdb version store when RCSI is on. A reader at an older snapshot walks the undo chain backward until it finds a visible image.
+- **InnoDB and Oracle** use undo information to reconstruct earlier row images. InnoDB's current record carries a `DB_ROLL_PTR` into its undo chain. SQL Server also uses row versions for row-versioned isolation, with storage depending on the database's recovery configuration.
 - **RocksDB** retains versions in an LSM structure. Every write is a new entry tagged with a monotonically increasing sequence number. A reader at snapshot `S` scans the memtable and SSTables, finds all entries for the key, and returns the one with the largest sequence number `≤ S`. A tombstone with the largest qualifying seq number means "deleted." CockroachDB stores MVCC versions under timestamped keys. Spanner also uses timestamped versions, with TrueTime rather than HLC. Cassandra's timestamp conflict resolution is a separate mechanism and should not be treated as a transaction snapshot API.
 
 ### HOT updates: the optimization that saves PostgreSQL from itself
 
 PostgreSQL's "new tuple per update" design carries an ugly tax. Every index on a table points into the heap, so a new heap tuple normally demands a new entry in *every* index, even indexes on columns that didn't change. Update one row's `last_seen` timestamp and you would ordinarily churn the primary-key index, the email index, and any others, for a column none of them reference.
 
-**HOT** (Heap-Only Tuple) removes that tax in the common case. When an update (a) changes no indexed column and (b) the new version fits on the *same heap page* as the old one, PostgreSQL skips the indexes entirely. It writes the new tuple on the page, points the old tuple's `t_ctid` at it, and leaves every index still pointing at the old tuple. A reader arrives via the index at the old tuple and follows the HOT chain within the page to the live version. No index write, no index bloat.
+**HOT** (Heap-Only Tuple) removes that tax in the common case. When an update (a) changes no column referenced by a non-summarizing index and (b) the new version fits on the *same heap page* as the old one, PostgreSQL can reuse the ordinary index entries. It writes the new tuple to the same heap page and links the old tuple to it through `t_ctid`. A reader follows the page-local chain and chooses a visible version. Summarizing indexes such as BRIN have separate maintenance rules.
 
-Two practical corollaries fall out, and both show up in real tuning. Keep some free space per page (`fillfactor < 100`) so HOT has room to land the new version on-page; a full page forces an off-page tuple and forfeits HOT. And an update that touches *any* indexed column also forfeits HOT and pays the full index-write cost. "Why did adding an index on this column triple my update write volume?" is, nine times out of ten, an update that used to be HOT and just stopped being.
+A table setting can leave room for those versions. Keep some free space per page (`fillfactor < 100`) so HOT has room to land the new version on-page; a full page forces an off-page tuple and forfeits HOT. Updating a column referenced by an ordinary PostgreSQL index forfeits HOT. PostgreSQL 18 makes an exception for summarizing indexes such as BRIN. [PostgreSQL HOT](https://www.postgresql.org/docs/18/storage-hot.html). After adding an index, compare `n_tup_hot_upd` with `n_tup_upd` over the same workload interval to see whether the HOT proportion changed.
 
 ### What MVCC does *not* do
 
-It is tempting to finish here believing MVCC replaced locking. It didn't. It replaced *read* locking. That division of labor is the most useful thing to know about a modern engine:
+Once PostgreSQL keeps old row versions, an ordinary snapshot read can choose one without waiting for a concurrent row update to finish. The table lock for that read can still conflict with DDL. Writers to the same row still need ordering, and a range invariant needs its own protection.
 
-| Concern | Mechanism | Why MVCC can't own it |
-|---|---|---|
-| Reader vs writer on a row | MVCC | They touch different versions; there is no conflict to resolve. |
-| Writer vs writer on a row | row X-lock (2PL) | Two new versions of the same row *do* conflict, one must win. Snapshots don't serialize writes. |
-| Phantom / predicate on a range | gap / predicate / SIREAD locks | A snapshot hides rows from *you*; it does not stop someone else inserting one that breaks serializability. |
-| Schema vs everything | table lock | DDL changes the shape every version assumes; versioning a heap row doesn't help a concurrent scan read a changing catalog. |
-| Bytes in a shared page | latch | A version is a logical concept; the physical page still has one set of bytes two cores can corrupt. |
-
-So a writing transaction under MVCC still takes a row X-lock (strict 2PL), still may take gap locks, still latches every page it touches, and still takes table-level intention locks. MVCC sits *on top* and removes only the read-write conflicts. "PostgreSQL is an MVCC database" is shorthand for "MVCC for reads, strict 2PL for writes, latches for memory". The same point §2 opened with, now earned from the inside.
+| Concurrent operations | How they coordinate |
+|---|---|
+| Ordinary read and row update | The snapshot can use an older version. |
+| Two updates to one row | The second writer may wait for the first, then recheck or abort according to isolation level. |
+| Range read followed by an insert based on that range | Use a constraint, a locking strategy that covers the range, or Serializable dependency checking. |
+| DDL and an ordinary read | Table locks coordinate incompatible changes. |
+| Two processes accessing bytes on one page | Latches protect the in-memory structure. |
 
 ### Indexes route, headers judge
 
@@ -445,7 +422,7 @@ An index entry is a pointer. It says "row id=42 may live at `(page, slot)`." It 
 
 ![Reader follows index pointers, then runs visibility per tuple](./assets/concurrency-control/09-index-router-header-judge.svg)
 
-This is also where covering indexes get tricky in PostgreSQL. A covering index can carry the *returned column values* in its leaves (`INCLUDE`), but it does not carry per-version visibility state for every concurrent transaction. PostgreSQL closes that gap with a visibility map, one bit per heap page meaning "every tuple here is visible to everyone." Index-only scans are only truly heap-free when the page bit is set, and the bit is maintained by `VACUUM`. The chain "write-heavy table → vacuum behind → bit unset → index-only scan degrades to heap fetches" is the canonical PostgreSQL performance mystery.
+This is also where covering indexes get tricky in PostgreSQL. A covering index can carry the *returned column values* in its leaves (`INCLUDE`), but it does not carry per-version visibility state for every concurrent transaction. PostgreSQL closes that gap with a visibility map, two bits per heap page, all-visible and all-frozen. Index-only scans use the all-visible bit. Index-only scans are only truly heap-free when the page bit is set, and the bit is maintained by `VACUUM`. The chain "write-heavy table → vacuum behind → bit unset → index-only scan degrades to heap fetches" is the canonical PostgreSQL performance mystery.
 
 ### The cost: old versions must be stored, then cleaned up
 
@@ -459,12 +436,9 @@ MVCC trades storage and a cleanup process for ordinary snapshot reads that avoid
 | `tempdb` runs out of space | SQL Server | Version store growth under RCSI. |
 | Compaction backlog grows | RocksDB | Tombstones and superseded versions cannot be dropped because a snapshot is held open. |
 
-The cleanup process is `VACUUM`, and its core decision is the horizon test. For each dead tuple: is its `xmax` older than the oldest snapshot any live session still holds. The cleanup horizon, often described using `xmin`, horizon from section 5? If yes, no one can ever need that version again, so vacuum reclaims its line pointer, updates the free space map (so future inserts find the hole) and the visibility map (setting the all-visible bit that lets index-only scans skip the heap, section 5). If no, because one long transaction is holding the horizon down. The tuple stays, and the table bloats. Keep transactions short and monitor the actual cleanup horizon alongside write rate, cleanup throughput, and disk headroom.
+In PostgreSQL, vacuum can reclaim a dead tuple once it is old enough that no transaction can need it. The cleanup horizon can depend on retained snapshots, assigned transaction IDs, and replication slots. Inspect the holder and compare cleanup throughput with the write rate.
 
-The universal pathology: long-running transactions hold the visibility horizon back; nothing below the horizon can be reclaimed. Same problem in every engine, different name (vacuum lag, undo bloat, version-store growth, compaction backlog). The operational fix is the same too: keep transactions short, or run long ones on a replica with relaxed retention.
-
-MVCC hands you a snapshot; 2PL hands you locks. How much of the §1 anomaly catalogue you actually pay to prevent is not fixed by the engine, it's a dial you set per transaction. That dial is the isolation level.
-
+InnoDB retains undo that a consistent read may still need. RocksDB may retain LSM entries visible to a held snapshot. A long reader can raise space or cleanup costs in all three engines. The retention policy and monitoring are specific to each one.
 
 ## 6. Isolation levels and engine choices
 
@@ -472,7 +446,17 @@ MVCC hands you a snapshot; 2PL hands you locks. How much of the §1 anomaly cata
 
 For PostgreSQL, Read Committed refreshes the snapshot per statement. Repeatable Read retains a transaction snapshot and rejects some concurrent updates, but permits write skew. Serializable adds dependency tracking and may abort a transaction. Other engines implement these names differently; check the engine and version before transferring a conclusion.
 
-For Alice's single-row debit, an atomic conditional update avoids a stale application-side read. For the rule that at least one doctor remains on call, disjoint row updates can still violate the shared invariant under snapshot isolation. That requires serializable execution or an explicit shared conflict, such as locking a guard row. The difference is the scope of the invariant.
+For Alice's single-row debit, an atomic conditional update avoids a stale application-side read. For the rule that at least one doctor remains on call, disjoint row updates can still violate the shared invariant under snapshot isolation. That requires serializable execution or an explicit shared conflict, such as a constraint or guard row.
+
+### Assigned seats, pools, and intervals
+
+Seat `14C` has one authoritative row. Two customers request it simultaneously. Match `state = 'available'` and update the row to `held` with a new hold ID. Only one statement changes the row.
+
+Suppose the winner gets hold `h7`. Checkout and expiry each lock the seat row and check that its current hold is `h7` and its current state is `held`. Checkout can change it to `confirming` before the database deadline. Expiry can release it at or after that deadline. If another buyer holds the seat as `h8`, the delayed `h7` action fails the hold-ID check. [Expiry-versus-confirm drill](../10-problems/07-scarce-resource-reservation.md#14-what-goes-wrong-and-how-to-recover).
+
+An interchangeable pool has many eligible rows. `SELECT ... FOR UPDATE SKIP LOCKED` lets workers try to claim different rows. No row returned can mean that all candidates are locked for the moment. Check durable capacity before deciding that the pool is sold out.
+
+An appointment protects an interval for one room. A half-open range such as `[10:00, 11:00)` leaves `11:00` free for the next appointment. A PostgreSQL range exclusion constraint can prevent overlapping committed intervals for that room. If the same physical room is required for a multi-night booking, verify and claim all nights on that room. [Booking walkthrough](../10-problems/07-scarce-resource-reservation.md) · [PostgreSQL locking clauses](https://www.postgresql.org/docs/18/sql-select.html#SQL-FOR-UPDATE-SHARE) · [PostgreSQL range constraints](https://www.postgresql.org/docs/18/rangetypes.html#RANGETYPES-CONSTRAINT).
 
 ## 7. Serializable Snapshot Isolation in the engine
 
@@ -486,24 +470,21 @@ Source: [PostgreSQL Serializable isolation](https://www.postgresql.org/docs/18/t
 
 ## 8. How real engines compose the layers
 
-The three mechanisms are not alternatives. Every production engine uses all of them at once, each holding up a different part of the isolation contract from §6:
+Use account 42 to compare which part of an operation each engine handles locally. An index lookup, the need to order conflicting writes, and the reader's choice of version are separate decisions.
 
-![PostgreSQL, InnoDB, Spanner: same three layers, different choices](./assets/concurrency-control/10-engine-composition.svg)
+![PostgreSQL, InnoDB, and Spanner engine composition](assets/concurrency-control/10-engine-composition.svg)
 
-A trace of one `UPDATE users SET email='b@x.com' WHERE id=42` in PostgreSQL (at the default READ COMMITTED) touches all three:
+| Engine | Versions of account 42 | Concurrent update |
+|---|---|---|
+| PostgreSQL | Stores tuples in the heap. A snapshot checks their transaction metadata. | A conflicting writer waits. At Read Committed, it can recheck the updated tuple. |
+| InnoDB | Uses undo records to reconstruct the older version. | A locking read or update can lock the record or an index range, depending on the access path and isolation level. |
+| Spanner | Uses timestamped versions and can serve a read at an appropriate timestamp. | Read-write transactions can use locking. Their commit order also depends on timestamp assignment and commit-wait. |
 
-1. **Latch layer**. The executor opens the `users_pkey` index. Walks the B+ tree from root to leaf with LWLock coupling: S-latch root, S-latch branch, release root, S-latch leaf, release branch. Reads the TID of the heap tuple. Total latch time: microseconds.
-2. **Lock layer**. Acquires an X lock on the row (`tuple` lock in PG terminology). If another writer holds it, this transaction enters `pg_stat_activity` with `wait_event_type='Lock'`. Deadlock detector runs every second; if a cycle forms, this transaction may be the victim.
-3. **MVCC layer**. Inserts a new heap tuple with `xmin = my_txid` and the new email. Marks the old tuple's `xmax = my_txid`. Sets `t_ctid` from old to new. Concurrent readers with older snapshots continue to see the old version; they never noticed the X lock because they never tried to acquire one (MVCC reads do not lock).
-
-Substitute InnoDB and the trace differs in the details: the lock layer also takes a next-key lock on the index gap to prevent phantom inserts (the cost of its locking REPEATABLE READ); the MVCC layer writes the old image to the undo log instead of leaving it in the heap; the latch layer uses `rw_lock_t` instead of LWLock.
-
-Now lift the assumption that has held since §0. One machine, one buffer pool, one lock table, one clock, and put the rows on ten machines. Each of the three layers needs a distributed answer. The lock table is now sharded across nodes, so the wait-for graph the deadlock detector needs would span the network; that is why distributed engines abandon detection for **wound-wait** prevention (§4.4), whose age-based priority needs no global graph. The snapshot's "committed before me" test needed a total order on transaction ids, which a single node got for free from a counter; across nodes there is no free global clock, so versions get keyed by a timestamp that must be comparable across machines, a Hybrid Logical Clock, or in Spanner's case a **TrueTime** interval with commit-wait to make the order physically real. And a transaction spanning nodes can't just flip a local commit bit; it needs two-phase commit so every shard agrees. Those moving parts get their own treatment in `distributed-transactions.md`; For Spanner, distinguish lock management, timestamped MVCC versions, and TrueTime-based timestamp selection and commit-wait; Spanner timestamps are not HLC timestamps.
-
-The skill is not memorizing which engine does what. The skill is recognizing that any concurrency anomaly you see is a failure at one specific layer, and the fix lives at that layer. A torn page is a latch bug. A non-repeatable read is a lock-mode bug or an isolation-level mismatch. A "vacuum is behind" pager is an MVCC cleanup problem. A write skew that survived "SERIALIZABLE" means you were really on Snapshot Isolation. Knowing which layer owns the symptom is half the debugging, a point §11 turns into a table.
-
+In a distributed database, the process still protects its own in-memory pages. The cross-node problem is coordinating ownership, writes, and reads across replicas or ranges. [Consensus, Leases, and Fencing](05-consensus-leases-and-fencing.md) starts with who can write to one protected shard. [Distributed Transactions](03-distributed-transactions.md) builds from participants on multiple shards.
 
 ## 9. Adjacent techniques worth naming
+
+This optional comparison describes other ways to choose or validate transaction order.
 
 The three-layer design won the OLTP debate, but a few contenders are worth naming so you know the whole map. Brief, because none of them dominates production:
 
@@ -525,24 +506,24 @@ The three-layer design won the OLTP debate, but a few contenders are worth namin
   The `version = 7` predicate is the validation step: it fails atomically when a concurrent writer has bumped the version, turning a lost-update bug into a cheap retry, with zero locks held during the user's think-time.
 - Serializable Snapshot Isolation (SSI). Covered in depth in §7: MVCC plus runtime rw-dependency tracking, the way PostgreSQL closes the write-skew gap without locking reads.
 - **Timestamp Ordering (T/O)**. Every operation gets a timestamp; an operation that would execute "out of order" relative to an existing read or write timestamp aborts. Used as a building block in distributed systems (Spanner's commit-wait, CockroachDB's HLC ordering).
-- **Deterministic execution**. Pre-decide a global order; execute every transaction in that order without conflicts. Calvin, FaunaDB, VoltDB (single-thread per partition). Sidesteps locks entirely, at the cost of needing all reads/writes known up front.
+- **Deterministic execution**. Set transaction order early. Calvin can use deterministic locking to enforce the order. A single-threaded partition in VoltDB can execute its local transactions in order. Some designs need read and write sets up front to schedule the work.
 
 The thing to internalize: most engines layer mechanisms. PostgreSQL is MVCC for reads + Strict 2PL row locks for writes + LWLocks for memory + SSI for `SERIALIZABLE`. "MVCC database" is a useful shorthand but a misleading description of what is actually running. The cleanest proof of that is to run a single statement through every layer in order, which is the next chapter.
 
 
 ## 10. Life of an UPDATE: BEGIN to VACUUM
 
-Every mechanism in this note has appeared on its own. This chapter runs one statement through all of them in sequence, so the layers stop being a list and become one sequence you can follow end to end. One transaction, `UPDATE accounts SET balance = balance - 100 WHERE id = 42`, on PostgreSQL at READ COMMITTED.
+Account 42 has balance 1000. At PostgreSQL Read Committed, run `UPDATE accounts SET balance = balance - 100 WHERE id = 42`. Follow the update through the heap, commit, and cleanup.
 
-1. `BEGIN`: assign nothing yet. `BEGIN` does almost nothing visible. No transaction id is handed out until the transaction first *writes* (PostgreSQL assigns `xid` lazily, so read-only transactions never burn one). A transaction-state slot appears in shared memory.
+1. `BEGIN`: assign nothing yet. `BEGIN` does almost nothing visible. PostgreSQL usually assigns a permanent transaction ID lazily when the transaction needs it, for example to write a row. A function such as `pg_current_xact_id()` can explicitly request one.
 
 2. **Snapshot.** The statement opens by taking a snapshot (section 5): the `xmin` horizon, `xmax`, and the `xip` list of in-flight transactions. This freezes which versions the statement may see.
 
-3. Index search → buffer manager → latch. The planner chose an index scan on `accounts_pkey`. The executor descends the B+ tree; each page it reads is pinned in the buffer pool and S-latched with latch coupling (§3.2), one latch at a time, root to leaf. The leaf entry says row 42 lives at heap `(page, slot)`.
+3. Index search → buffer manager → latch. The planner chose an index scan on `accounts_pkey`. The executor uses relation locks and accesses index pages through the buffer manager. It pins buffers and takes the internal latches required by the access method. Generic latch coupling in §3 shows why a handoff may need a short overlap. The leaf entry says row 42 lives at heap `(page, slot)`.
 
 4. Heap fetch → visibility check. The executor visits the heap tuple and runs the visibility check (section 5) against the snapshot, consulting hint bits or the commit log. It finds the live version: `balance = 1000`.
 
-5. **Row lock.** This is a write, so before modifying anything the transaction takes a row-level X lock on tuple 42 (strict 2PL, §4) and, having now written, gets a real `xid` plus a table-level `RowExclusiveLock` (IX). If another transaction already holds tuple 42's X lock, this one joins the wait queue in the lock manager (§4.5) and sleeps; the deadlock detector starts watching the new wait-for edge. *Twist:* because this is READ COMMITTED, if the row was updated-and-committed by someone else after this statement's snapshot, EvalPlanQual (§6) refetches the latest version, re-checks `WHERE id = 42`, and proceeds on it.
+5. **Row lock.** This is a write, so before modifying anything the transaction takes a row-level X lock on tuple 42 (strict 2PL, §4) and, having now written, needs an assigned `xid`. The relation lock was acquired before the row update. If another transaction already holds tuple 42's X lock, this one joins the wait queue in the lock manager (§4.5) and sleeps; the deadlock detector starts watching the new wait-for edge. At Read Committed, PostgreSQL can recheck the changed version against the update's predicate. This path is called **EvalPlanQual**. If the other writer changed 1000 to 950 and committed while this update waited, the debit subtracts from 950 and writes 850. Without the competing write, the running example below produces 900.
 
 6. Create the new version. The engine writes a new heap tuple (`xmin = my_xid`, `balance = 900`), stamps the old tuple's `xmax = my_xid`, and links `t_ctid` old → new. If no indexed column changed and the page has room, this is a HOT update (section 5) and no index entry is written; otherwise a fresh `accounts_pkey` entry is added. The pages are X-latched only for the instant of the write, then released.
 
@@ -551,16 +532,16 @@ Every mechanism in this note has appeared on its own. This chapter runs one stat
 8. `COMMIT`, and its ordering is the part people miss.
    1. A commit record is appended to the WAL.
    2. The WAL up to that record is flushed (`fsync`), unless `synchronous_commit = off` trades durability for latency. This flush is the millisecond in "why is COMMIT slow"; group commit amortizes it by batching many transactions into one `fsync` (mechanics in §11 of the storage-engines note).
-   3. *Only after the flush returns* does the transaction mark itself committed in the commit log. That single bit-flip is the instant it becomes visible, atomically, to everyone.
+   3. For a synchronously durable commit, the required WAL flush precedes publication of the commit. Later snapshots can see it. A previously acquired snapshot can still select an older version.
    4. The lock manager wakes the wait queues for every lock the transaction held and releases them (strict 2PL releases at commit, §4.1).
 
-   Notice the order: durable first, visible second, unlocked third. A reader can never observe a committed change that isn't already on disk.
+   With `synchronous_commit = off`, a change can become visible before its WAL is flushed. A crash can lose that change.
 
-9. The old version is now dead, but still present. The pre-update tuple (`balance = 1000`, `xmax = my_xid`) is invisible to every new snapshot. It is *dead*, yet it still occupies its slot, because some older transaction's snapshot might still need it. Storage hasn't moved.
+9. The old version is superseded and still present. The pre-update tuple (`balance = 1000`, `xmax = my_xid`) is invisible to every new snapshot. It still occupies its slot because an older transaction’s snapshot might need it. Storage hasn't moved.
 
 10. **`VACUUM`, later.** Eventually autovacuum visits the page and applies the horizon test (section 5): is the dead tuple's `xmax` older than the oldest snapshot any session still holds? If yes, it reclaims the line pointer and updates the free space and visibility maps. If a long-running transaction is holding the horizon back, the tuple waits and the table bloats. This is the back half of MVCC's bill, paid asynchronously.
 
-Read steps 2–10 as one gesture and the whole note collapses into a sentence: *take a snapshot, latch your way to the row, check visibility, lock it to write, version it, log it, flush-then-commit-then-unlock, and let vacuum clean up behind you.* Every section of this document is one frame of that movie.
+A slow update can spend time at several of these steps. Use the wait type and table statistics to locate the step before changing it.
 
 
 ## 11. Where contention actually comes from
@@ -569,9 +550,9 @@ The layers also partition the ways a system falls over. When throughput collapse
 
 | Symptom in production | Layer | What's actually happening | First move |
 |---|---|---|---|
-| One row, many writers, latency cliff | Lock (2PL) | Every writer queues on the row's X lock; throughput on that row ≈ 1 / write-latency. | Shorten the holding transaction; shard the hot value; or move to an OCC / append pattern. |
-| `wait_event = LWLock`, high CPU in spinlocks | Latch | Cores bouncing a hot cache line, buffer-pool partition, lock-table bucket, WAL insert (§3.5). | Partition the structure; spread the key; pad against false sharing. |
-| Table bloats, reads slow, autovacuum "behind" | MVCC | A long transaction pins the `xmin` horizon; versions still needed by that snapshot cannot be reclaimed (section 5). | Find and kill the long / idle-in-transaction session (`pg_stat_activity.xact_start`). |
+| One row, many writers, latency cliff | Lock (2PL) | Every writer queues on the row's X lock. Throughput is bounded by roughly one divided by the mean exclusive lock hold time. | Shorten the holding transaction. Partition or append only if the write path can still enforce the invariant. |
+| `wait_event_type = LWLock`, high CPU in spinlocks | Latch | Cores bouncing a hot cache line, buffer-pool partition, lock-table bucket, WAL insert (§3.5). | Partition the structure; spread the key; pad against false sharing. |
+| Table bloats, reads slow, autovacuum "behind" | MVCC | A long transaction pins the `xmin` horizon; versions still needed by that snapshot cannot be reclaimed (section 5). | Check `backend_xmin`, `backend_xid`, and retention from slots before choosing how to clear the blocker. |
 | SERIALIZABLE workload aborting often | SSI | Dangerous-structure false positives, perhaps after SIREAD escalation under read volume (section 7). | Add retry-on-`40001`; shrink the read footprint; or use explicit `FOR UPDATE`. |
 | Periodic write-latency spikes | Durability / MVCC | Checkpoint or WAL `fsync` storm, or a vacuum/freeze pass. | Spread checkpoints; throttle vacuum; (mechanics in storage-engines §11). |
 | Deadlocks on "unrelated" rows | Lock (2PL) | Gap / next-key locks, or secondary→clustered index lock ordering (§4.3), colliding. | Consistent lock order; narrower ranges; reconsider isolation level. |
@@ -596,7 +577,7 @@ Latch contention on a hot cache line, not a transaction conflict (section 3). Th
 Signal: lock waits in `pg_locks` or `sys.innodb_lock_waits` concentrated on a single row; readers unaffected.
 
 <details><summary>Cause and fix</summary>
-Strict 2PL holds the exclusive row lock until commit, so the row serializes at `1 / transaction_duration` (sections 4 and 11). MVCC does not help, because it removed read locking and never removed write locking. Shorten the transaction so the lock is held for less time, or change the data model so the contended value is not one row: a sharded counter, or an append-and-aggregate instead of an in-place update.
+Writes to one row serialize, so use mean exclusive hold time to estimate the row's throughput limit (sections 4 and 11). Shorten transactions first. Sharding an approximate metric can spread the writes. A strict inventory limit needs each accepted reservation to consume durable capacity, for example through non-overlapping allocations to shards.
 </details>
 
 ### Transactions abort with deadlock errors under load
@@ -636,7 +617,7 @@ Expected, and worth recognizing so you do not chase it: the visibility check mus
 Signal: write latency and WAL volume step up after a schema or query change; index writes appear where there were none.
 
 <details><summary>Cause and fix</summary>
-A heap-only update became a full one. Updating no indexed column and fitting on the same page lets the engine skip every index write and keep the new version in the page (section 5). Adding an index on a frequently updated column, or filling the page, loses that optimization silently. Check whether a newly added index covers a hot column.
+A heap-only update became a full one. Updating no indexed column and fitting on the same page lets the engine skip every index write and keep the new version in the page (section 5). Compare increases in `n_tup_hot_upd` and `n_tup_upd` over equivalent intervals. A lower HOT proportion can account for extra index maintenance. If HOT is unchanged, check plan changes and ordinary index write costs separately.
 </details>
 
 ### An invariant breaks while every transaction reports success
@@ -652,7 +633,7 @@ Write skew (sections 6 and 7). Two transactions read an overlapping set, each wr
 Signal: serialization-failure errors rising with read volume rather than write volume.
 
 <details><summary>Cause and fix</summary>
-SSI tracks what each transaction read and aborts the pivot of a dangerous dependency structure, so the abort rate scales with the read footprint (section 7). The cost of serializable is aborts rather than waits. Narrow the read footprint with better indexes so fewer rows are tracked, and make sure every serializable transaction sits inside a retry loop, because an abort here is a normal outcome rather than a bug.
+SSI can abort a transaction when overlapping read and write dependencies may prevent a serial order (section 7). A wider read footprint can increase aborts. Write locks can still cause waits. Narrow the read footprint with better indexes so fewer rows are tracked, and make sure every serializable transaction sits inside a retry loop, because an abort here is a normal outcome rather than a bug.
 </details>
 
 ## 13. What this does not solve
@@ -677,15 +658,15 @@ The move that separates a strong answer here is naming the layer before naming t
 | "Why does a latch get slow if it's 'just nanoseconds'?" | Hardware. | Under contention the cache line bounces between cores (MESI), each bounce tens-to-hundreds of ns. That's the spinlock CPU. False sharing and NUMA make it worse. |
 | "Why does PostgreSQL need 2PL if it has MVCC?" | Reads vs writes. | MVCC handles reads non-blockingly. Two writers to the same row still need mutual exclusion; that's the row X-lock under strict 2PL. MVCC replaced read locking, not write locking. |
 | "What is actually in a snapshot?" | Snapshot internals. | Not a copy of the DB. Three fields: xmin horizon, xmax, and the list of in-progress xids (xip). Visibility is arithmetic against those. |
-| "Why do hint bits exist?" | Visibility cost. | The full visibility check needs each xid's commit/abort status from the commit log. Hint bits cache that answer in the tuple header so later reads skip the lookup, which is why a first SELECT can do write I/O. |
-| "What is a HOT update?" | PG heap optimization. | An update that changes no indexed column and fits on the same page skips all index writes; the index points at the old tuple and reads follow the in-page chain. Touch an indexed column and you lose it. |
+| "Why do hint bits exist?" | Visibility cost. | A reader can cache a transaction’s status in the tuple header so later readers can skip the status lookup. Setting a hint bit may dirty the page. |
+| "What is a HOT update?" | PG heap optimization. | The new version fits on the same heap page and the update leaves columns used by ordinary indexes unchanged. Readers can follow the on-page chain from the existing index entry. PostgreSQL 18 treats summarizing indexes such as BRIN separately. |
 | "RC vs RR vs Snapshot, what changes?" | Isolation levels. | RC: fresh snapshot per statement. RR: one snapshot per txn. Snapshot Isolation: RR that also blocks phantoms and lost updates but still permits write skew. |
-| "What is write skew, and which level stops it?" | The SI gap. | Two txns read an overlapping set, each writes a different row, together breaking an invariant. First-committer-wins misses it (writes don't overlap). Only true SERIALIZABLE (SSI, or 2PL with range locks) prevents it. |
-| "Do PostgreSQL SERIALIZABLE reads take locks?" | SSI / SIREAD. | No. SIREAD records track what was read; they never block. SSI watches for a pivot transaction with both an in- and out- rw-antidependency edge and aborts it. Cost is aborts, not waits. |
+| "What is write skew, and which level stops it?" | The SI gap. | Two txns read an overlapping set, each writes a different row, together breaking an invariant. First-committer-wins misses it (writes don't overlap). A Serializable transaction, shared guard, or database constraint can prevent it. |
+| "Do PostgreSQL SERIALIZABLE reads take locks?" | SSI / SIREAD. | An ordinary SELECT takes a table lock against incompatible DDL and can set nonblocking SIREAD records. SSI may abort when dependencies, overlap, and commit order indicate a possible anomaly. |
 | "Why isn't PostgreSQL's REPEATABLE READ the same as ANSI's?" | Naming traps. | PG's RR is Snapshot Isolation, which (unlike ANSI) prevents phantoms. Oracle's SERIALIZABLE is also only SI, so it still allows write skew. |
 | "InnoDB has weird deadlocks on inserts / on different columns. Why?" | Gap & index locks. | Next-key locks cover the gap before an index entry, so non-overlapping inserts into one gap conflict. And a secondary-key write also locks the clustered-index row, so two txns using different indexes can lock the same rows in opposite order. |
 | "Why does a long SELECT slow down INSERTs on the same table?" | MVCC cleanup. | The SELECT pins the xmin horizon. Dead tuples (PG) or undo (InnoDB) can't be reclaimed. Inserts aren't slow because of the SELECT; they're slow because cleanup stopped. |
-| "Walk an UPDATE from BEGIN to VACUUM." | Whole-stack synthesis. | Snapshot → index descent with latch coupling → visibility check → row X-lock → new version + xmin/xmax → WAL → commit (flush, then mark committed, then release locks) → old version dead → vacuum reclaims past the horizon. |
+| "Walk an UPDATE from BEGIN to VACUUM." | Whole-stack synthesis. | Snapshot and index lookup → tuple visibility → write exclusion → new tuple and WAL → commit → cleanup after old snapshots no longer need the previous tuple. Synchronous commit waits for the required durability before acknowledging. |
 
 Mistakes that cost points: saying MVCC means readers never block writers and stopping there, without noting writers still block writers; calling REPEATABLE READ serializable; describing write skew as a lost update; proposing serializable without a retry loop; and explaining a latch with deadlock-detection language.
 
@@ -716,7 +697,7 @@ A new index improves reads but write throughput drops. Separate latch contention
 | SSI | Abort rate and retries | Read footprint at serializable |
 | Gap and next-key locks | Reduced range concurrency | Range width, insert rate |
 | Predicate and SIREAD records | Memory in the lock table | Rows read at serializable |
-| WAL and commit | One `fsync` per commit | Commit rate, amortized by group commit |
+| WAL and commit | Synchronous commit waits for WAL durability | Group commit can share a flush. Asynchronous commit can acknowledge sooner. |
 | Background cleanup | Background I/O | Dead-tuple churn |
 
 
@@ -725,16 +706,16 @@ A new index improves reads but write throughput drops. Separate latch contention
 | PostgreSQL | LWLock + spinlock | Strict 2PL row locks + advisory locks; cycle detection | New heap version + xmin/xmax + VACUUM | READ COMMITTED / SERIALIZABLE (SSI) |
 | InnoDB | rw_lock_t + mutex | Strict 2PL row + next-key gap locks; detection + 50 s timeout | In-place + undo log + purge | REPEATABLE READ / SERIALIZABLE |
 | Oracle | latch + mutex | Strict 2PL row locks; cycle detection | In-place + UNDO tablespace | READ COMMITTED / SERIALIZABLE (= SI) |
-| SQL Server | latch + spinlock | Strict 2PL row + key-range locks; detection | In-place + tempdb version store (RCSI) | READ COMMITTED / SERIALIZABLE |
-| RocksDB | port::Mutex | row-level locks via OCC (TransactionDB) | Sequence-numbered SSTable entries | snapshot reads / SERIALIZABLE (OCC) |
-| Spanner / CockroachDB | in-process latches + Paxos | Strict 2PL + wound-wait prevention | (key, HLC) KV + GC by TTL | SERIALIZABLE (only) |
+| SQL Server | latch + spinlock | Strict 2PL row + key-range locks; detection | Row version store for row-versioned isolation | READ COMMITTED / SERIALIZABLE |
+| RocksDB | Local synchronization | TransactionDB locks or OptimisticTransactionDB checks conflicts | Sequence-numbered entries | Snapshot reads. Transaction guarantees depend on the API and options. |
+| Spanner / CockroachDB | Local synchronization with Paxos / Raft replication | Engine-specific locked or provisional writes | Timestamped versions. TrueTime in Spanner and HLC in CockroachDB. | Check the engine’s documented isolation modes. |
 
 
 | Term | Meaning |
 |---|---|
 | Schedule | The interleaving of several transactions' reads and writes that the engine actually executed. |
-| Serializability | A schedule is serializable if its result equals some serial (one-at-a-time) order of the same transactions. Equivalent to: its precedence graph is acyclic. |
-| Precedence graph | One node per transaction, one edge per conflict, pointing in the forced order. A cycle means not serializable. |
+| Serializability | A schedule is serializable if its result equals some serial (one-at-a-time) order of the same transactions. An acyclic precedence graph characterizes conflict serializability. |
+| Precedence graph | One node per transaction, one edge per conflict, pointing in the forced order. A cycle rules out conflict serializability for that schedule. |
 | Recoverable / cascadeless / strict | The recovery hierarchy: commit only after read-from txns commit / read only committed data / neither read nor overwrite uncommitted data. |
 | Latch | Short-lived mutex over an in-memory database structure; not transactional. |
 | MESI / false sharing | Cache-coherence states (Modified/Exclusive/Shared/Invalid); false sharing is two unrelated words on one line bouncing as if shared. The hardware reason latches contend. |
@@ -750,8 +731,8 @@ A new index improves reads but write throughput drops. Separate latch contention
 | HOT update | Heap-Only Tuple: an update with no indexed-column change, kept on-page with no index write. |
 | EvalPlanQual | PG's READ COMMITTED recheck of a concurrently-updated row against the latest committed version. |
 | Snapshot Isolation (SI) | Read from one snapshot, commit if no one wrote your rows (first-committer-wins). Blocks the ANSI anomalies but allows write skew. |
-| Write skew | Two transactions read an overlapping set and write different rows, jointly breaking an invariant. Only SERIALIZABLE prevents it. |
-| SSI / SIREAD | Serializable Snapshot Isolation; SIREAD records (non-blocking) track reads so a dangerous rw-antidependency pivot can be aborted. |
+| Write skew | Two transactions read an overlapping set and write different rows, jointly breaking an invariant. Serializable execution or a shared constraint or guard can prevent it. |
+| SSI / SIREAD | Serializable Snapshot Isolation. Nonblocking SIREAD records record a transaction’s read footprint. Dependencies, overlap, and commit order determine when a possible anomaly requires an abort. |
 | WAL | Write-ahead log; redo records written before pages, flushed at commit. Mechanics in storage-engines §11/§24. |
 | VACUUM / Purge / Compaction | Per-engine cleanup that reclaims versions past the global xmin horizon. |
 | Wait-die / Wound-wait | Age-based deadlock-prevention schemes used in distributed databases. |
@@ -760,8 +741,8 @@ A new index improves reads but write throughput drops. Separate latch contention
 ## 16. Related Notes
 
 - [Transaction Isolation and MVCC](01-transaction-isolation-and-mvcc.md): the same machinery approached from the anomalies, with the visibility rule and `VACUUM` worked through in detail.
-- [Distributed Transactions](03-distributed-transactions.md): where the one-engine assumption ends, and what atomic commit and cross-shard snapshots cost.
-- [Consensus, Leases, and Fencing](05-consensus-leases-and-fencing.md): single-writer enforcement when the writers are on different machines.
+- [Consensus, Leases, and Fencing](05-consensus-leases-and-fencing.md) explains which writer a protected destination accepts when ownership can move.
+- [Distributed Transactions](03-distributed-transactions.md) explains atomic outcomes and cross-shard snapshots once one operation spans several participants.
 - [Idempotency Tokens](04-idempotency-tokens.md): the claim-then-write pattern, which is this note's first-committer-wins at the request layer.
 - [Database Storage Engines](../04-storage/03-database-storage-engines.md) for the on-disk form of version chains and undo records.
 - [Write-Ahead Logging and Crash Recovery](../04-storage/02-write-ahead-logging.md) for group commit and recovery.

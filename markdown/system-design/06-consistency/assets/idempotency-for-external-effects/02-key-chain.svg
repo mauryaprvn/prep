@@ -1,54 +1,46 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 400" font-family="ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="14">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 398" role="img" aria-labelledby="title desc">
+  <title id="title">Authorization identities for hold h7</title>
+  <desc id="desc">The checkout service maps the scoped checkout-h7 client key to a durable local operation and provider A account merchant-9 key auth-7. Replay preserves this mapping. A fresh provider key for an unresolved call can create another authorization.</desc>
   <style>
-    .title { font-size: 17px; font-weight: 700; fill: #111827; }
-    .sub   { font-size: 14px; fill: #6b7280; }
-    .mono  { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; fill: #111827; }
-    .lane  { font-size: 15px; font-weight: 700; fill: #111827; }
-    .node  { fill: #dbeafe; stroke: #1d4ed8; stroke-width: 2; }
-    .guard { fill: #d1fae5; stroke: #047857; stroke-width: 2.2; }
-    .broke { fill: #fee2e2; stroke: #b91c1c; stroke-width: 2.2; }
-    .flow  { stroke: #4b5563; stroke-width: 2; fill: none; marker-end: url(#arr); }
-    .note  { font-size: 14px; fill: #374151; }
-    .good  { fill: #047857; font-weight: 700; }
-    .badtx { fill: #b91c1c; font-weight: 700; }
+    text { font-family: ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; fill: #152c43; }
+    .title { font-size: 29px; font-weight: 720; }
+    .body { font-size: 17px; }
+    .muted { font-size: 16px; fill: #49617b; }
+    .section { font-size: 21px; font-weight: 680; }
+    .label { font-size: 15px; font-weight: 700; letter-spacing: .05em; }
+    .mono { font: 600 17px ui-monospace,SFMono-Regular,Menlo,monospace; }
   </style>
-  <defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#4b5563"/></marker></defs>
+  <defs>
+    <marker id="tip" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0 0L10 5L0 10Z" fill="#5d7893"/>
+    </marker>
+  </defs>
+  <rect x="1" y="1" width="1178" height="396" rx="18" fill="#fff" stroke="#d6e0eb"/>
+  <text x="28" y="42" class="title">Authorization identities for hold h7</text>
+  <text x="28" y="72" class="muted">One $30 authorization. The checkout service stores the mapping before sending.</text>
 
-  <text x="600" y="30" text-anchor="middle" class="title">Stable identities across the provider boundary</text>
-  <text x="600" y="52" text-anchor="middle" class="sub">persist the mapping from scoped client key to provider operation key before the call</text>
+  <rect x="28" y="101" width="336" height="129" rx="13" fill="#eef5ff" stroke="#aac4e5"/>
+  <text x="45" y="128" class="label">CHECKOUT CLIENT</text>
+  <text x="45" y="162" class="section">Retry the same intent</text>
+  <text x="45" y="190" class="mono">checkout-h7</text>
+  <text x="45" y="211" class="muted">Scoped to the principal and operation.</text>
 
-  <!-- chain, deduped -->
-  <text x="40" y="96" class="lane">Key passed down</text>
-  <rect x="40" y="112" width="230" height="64" rx="10" class="node"/>
-  <text x="58" y="138" class="lane">Client</text>
-  <text x="58" y="162" class="mono">key = k7f3</text>
-  <path d="M270,144 L340,144" class="flow"/>
-  <rect x="340" y="112" width="270" height="64" rx="10" class="guard"/>
-  <text x="358" y="138" class="lane">Your service</text>
-  <text x="358" y="162" class="mono">maps scoped k7f3 to op42</text>
-  <path d="M610,144 L680,144" class="flow"/>
-  <rect x="680" y="112" width="270" height="64" rx="10" class="guard"/>
-  <text x="698" y="138" class="lane">Card network</text>
-  <text x="698" y="162" class="mono">dedupes on op42</text>
-  <text x="970" y="140" class="good">one charge,</text>
-  <text x="970" y="162" class="good">within replay window</text>
+  <path d="M367 167H407" fill="none" stroke="#5d7893" stroke-width="2" marker-end="url(#tip)"/>
+  <rect x="411" y="101" width="337" height="129" rx="13" fill="#f3f6fa" stroke="#c4d4e2"/>
+  <text x="428" y="128" class="label">DURABLE OPERATION RECORD</text>
+  <text x="428" y="162" class="section">One local operation UUID</text>
+  <text x="428" y="191" class="muted">Preserve the request and provider</text>
+  <text x="428" y="211" class="muted">identity through recovery.</text>
 
-  <!-- chain, broken -->
-  <text x="40" y="240" class="lane">Key stops at you</text>
-  <rect x="40" y="256" width="230" height="64" rx="10" class="node"/>
-  <text x="58" y="282" class="lane">Client</text>
-  <text x="58" y="306" class="mono">key = k7f3</text>
-  <path d="M270,288 L340,288" class="flow"/>
-  <rect x="340" y="256" width="270" height="64" rx="10" class="guard"/>
-  <text x="358" y="282" class="lane">Your service</text>
-  <text x="358" y="306" class="mono">dedupes on k7f3</text>
-  <path d="M610,288 L680,288" class="flow"/>
-  <rect x="680" y="256" width="270" height="64" rx="10" class="broke"/>
-  <text x="698" y="282" class="lane">Card network</text>
-  <text x="698" y="306" class="mono">sees a fresh request</text>
-  <text x="970" y="284" class="badtx">duplicate risk after</text>
-  <text x="970" y="306" class="badtx">a crash and retry</text>
+  <path d="M751 167H791" fill="none" stroke="#5d7893" stroke-width="2" marker-end="url(#tip)"/>
+  <rect x="795" y="101" width="357" height="129" rx="13" fill="#edf8f2" stroke="#a4cbbb"/>
+  <text x="812" y="128" class="label">PROVIDER A · MERCHANT-9</text>
+  <text x="812" y="162" class="section">Send with the same key</text>
+  <text x="812" y="190" class="mono">auth-7</text>
+  <text x="812" y="211" class="muted">Provider deduplicates within its contract.</text>
 
-  <text x="40" y="364" class="note">Your dedupe table protects your database and nothing beyond it. The guarantee is only as strong as the weakest layer that honours the key,</text>
-  <text x="40" y="384" class="note">which makes "does this provider accept an idempotency key" a design question rather than an integration detail.</text>
+  <rect x="28" y="255" width="1124" height="88" rx="13" fill="#fff4e4" stroke="#d4a976"/>
+  <text x="45" y="282" class="label">AFTER AN UNKNOWN OUTCOME</text>
+  <text x="45" y="316" class="body">Sending the authorization with a fresh provider key can authorize a second $30.</text>
+  <text x="28" y="375" class="muted">Keep the original identity after the replay deadline and use authoritative evidence to resolve it.</text>
 </svg>

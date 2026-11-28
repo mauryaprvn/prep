@@ -28,7 +28,7 @@ This page aggregates every bucket's **Canonical Prompts** (Beat 12 in [adr.md](0
 | **[B4] Media storage / streaming** | YouTube, Netflix | Bytes dominate compute; transcode pipeline, adaptive bitrate, CDN tiering | ✅ [HLD](../10-problems/05-video-streaming.md) |
 | **[B5] Search / autocomplete** | Twitter search, Google Search, typeahead, autocomplete | Inverted index / trie with near-real-time indexing under a tight latency budget | ✅ [HLD](../10-problems/06-search-autocomplete.md) |
 | **[B6] Scarce-resource reservation** | Ticketmaster, Airbnb booking, flash sale / limited drop, airline seat booking, OpenTable / appointments, parking / EV-charging / GPU-quota reservation | One unit, many claimants; hold then commit under contention without overselling | ✅ [HLD](../10-problems/07-scarce-resource-reservation.md) |
-| **[B7] Money / ledger** | Payment system, Stripe, Amazon shopping cart | Double-entry invariant; idempotency; "exactly once" approximated, never assumed | 🟡 defined |
+| **[B7 Money / ledger](../10-problems/14-payments-and-ledgers.md)** | Payment system, Stripe, Amazon shopping cart | Balanced postings, idempotency and provider reconciliation | 🟢 written |
 | **[B8] Counters / analytics** | YouTube likes counter, ad click aggregator | Hot-key counting and dedup at firehose scale; sketches instead of exact rows | 🟡 defined |
 | **[B9] File sync / cloud storage** | Dropbox | Chunk, dedup, conflict-resolve; Merkle diff of client vs. server state | 🟡 defined |
 | **[B10] Collaborative editing** | Google Docs, collaborative whiteboard (Miro) | Concurrent mutations must converge; OT / CRDT under low latency | ✅ [HLD](../10-problems/09-collaborative-editing.md) |

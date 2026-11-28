@@ -1,92 +1,29 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="620" viewBox="0 0 1200 620" role="img" aria-labelledby="title desc">
-  <title id="title">One transaction, two axes: 2PC across shards, Raft within each shard</title>
-  <desc id="desc">A coordinator runs 2PC horizontally across two shard leaders; within each shard, Raft replicates every write downward to follower copies. The horizontal axis is the unchanged Beat 4 protocol; the vertical axis replaces a single fsync with majority replication.</desc>
-  <style>
-    .heading { font-family: -apple-system, system-ui, sans-serif; font-size: 16px; font-weight: 600; fill: #1a1a1a; }
-    .sub { font-family: -apple-system, system-ui, sans-serif; font-size: 12px; fill: #444; }
-    .axis { font-family: -apple-system, system-ui, sans-serif; font-size: 13px; font-weight: 700; }
-    .role { font-family: -apple-system, system-ui, sans-serif; font-size: 13px; font-weight: 600; fill: #1a1a1a; }
-    .body { font-family: -apple-system, system-ui, sans-serif; font-size: 12px; fill: #1a1a1a; }
-    .small { font-family: -apple-system, system-ui, sans-serif; font-size: 11px; fill: #555; }
-    .edge2pc { font-family: ui-monospace, monospace; font-size: 11px; fill: #1f618d; font-weight: 600; }
-    .edgeraft { font-family: ui-monospace, monospace; font-size: 11px; fill: #2e7d32; font-weight: 600; }
-    .arr2pc { stroke: #1f618d; stroke-width: 2; fill: none; }
-    .arrraft { stroke: #2e7d32; stroke-width: 2; fill: none; }
-  </style>
-  <defs>
-    <marker id="b07" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#1f618d"/></marker>
-    <marker id="g07" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#2e7d32"/></marker>
-  </defs>
-
-  <text x="40" y="34" class="heading">One transaction, two axes: 2PC across shards, Raft within each shard</text>
-  <text x="40" y="54" class="sub">Horizontal = the Beat 4 protocol, unchanged. Vertical = the only new thing: every "fsync to one disk" becomes "replicate to a majority."</text>
-
-  <!-- coordinator -->
-  <g transform="translate(450,76)">
-    <rect width="300" height="56" rx="10" fill="#d8e9f6" stroke="#1f618d" stroke-width="2"/>
-    <text x="150" y="24" text-anchor="middle" class="role">Transaction coordinator</text>
-    <text x="150" y="44" text-anchor="middle" class="small">(usually co-located with one leader)</text>
-  </g>
-
-  <!-- 2PC horizontal axis label -->
-  <text x="600" y="160" text-anchor="middle" class="axis" fill="#1f618d">◀  2PC — across shards (Beat 4 protocol, unchanged)  ▶</text>
-
-  <!-- 2PC arrows to leaders -->
-  <path d="M 520 132 L 320 214" class="arr2pc" marker-end="url(#b07)"/>
-  <path d="M 680 132 L 900 214" class="arr2pc" marker-end="url(#b07)"/>
-  <text x="330" y="186" class="edge2pc">PREPARE / COMMIT</text>
-  <text x="760" y="186" class="edge2pc">PREPARE / COMMIT</text>
-
-  <!-- Raft band A -->
-  <rect x="150" y="206" width="320" height="300" rx="12" fill="#f4faf4" stroke="#2e7d32" stroke-width="1.4" stroke-dasharray="5 4"/>
-  <text x="310" y="486" text-anchor="middle" class="edgeraft">Raft — within shard A: replicate to a majority ▼</text>
-  <!-- Raft band B -->
-  <rect x="730" y="206" width="320" height="300" rx="12" fill="#f4faf4" stroke="#2e7d32" stroke-width="1.4" stroke-dasharray="5 4"/>
-  <text x="890" y="486" text-anchor="middle" class="edgeraft">Raft — within shard B: replicate to a majority ▼</text>
-
-  <!-- Shard A column -->
-  <g transform="translate(200,222)">
-    <rect width="220" height="54" rx="9" fill="#dcefdc" stroke="#2e7d32" stroke-width="2"/>
-    <text x="110" y="22" text-anchor="middle" class="role">Leader A</text>
-    <text x="110" y="42" text-anchor="middle" class="small">serves writes, runs 2PC</text>
-  </g>
-  <g transform="translate(200,318)">
-    <rect width="220" height="44" rx="9" fill="#eef6ee" stroke="#2e7d32" stroke-width="1.2"/>
-    <text x="110" y="20" text-anchor="middle" class="body">Follower A1 — copy</text>
-    <text x="110" y="36" text-anchor="middle" class="small">same rows as the leader</text>
-  </g>
-  <g transform="translate(200,392)">
-    <rect width="220" height="44" rx="9" fill="#eef6ee" stroke="#2e7d32" stroke-width="1.2"/>
-    <text x="110" y="20" text-anchor="middle" class="body">Follower A2 — copy</text>
-    <text x="110" y="36" text-anchor="middle" class="small">same rows as the leader</text>
-  </g>
-  <path d="M 310 276 L 310 318" class="arrraft" marker-end="url(#g07)"/>
-  <path d="M 310 362 L 310 392" class="arrraft" marker-end="url(#g07)"/>
-
-  <!-- Shard B column -->
-  <g transform="translate(780,222)">
-    <rect width="220" height="54" rx="9" fill="#dcefdc" stroke="#2e7d32" stroke-width="2"/>
-    <text x="110" y="22" text-anchor="middle" class="role">Leader B</text>
-    <text x="110" y="42" text-anchor="middle" class="small">serves writes, runs 2PC</text>
-  </g>
-  <g transform="translate(780,318)">
-    <rect width="220" height="44" rx="9" fill="#eef6ee" stroke="#2e7d32" stroke-width="1.2"/>
-    <text x="110" y="20" text-anchor="middle" class="body">Follower B1 — copy</text>
-    <text x="110" y="36" text-anchor="middle" class="small">same rows as the leader</text>
-  </g>
-  <g transform="translate(780,392)">
-    <rect width="220" height="44" rx="9" fill="#eef6ee" stroke="#2e7d32" stroke-width="1.2"/>
-    <text x="110" y="20" text-anchor="middle" class="body">Follower B2 — copy</text>
-    <text x="110" y="36" text-anchor="middle" class="small">same rows as the leader</text>
-  </g>
-  <path d="M 890 276 L 890 318" class="arrraft" marker-end="url(#g07)"/>
-  <path d="M 890 362 L 890 392" class="arrraft" marker-end="url(#g07)"/>
-
-  <!-- caption -->
-  <g transform="translate(40,520)">
-    <rect width="1120" height="84" rx="10" fill="#fafafa" stroke="#999" stroke-dasharray="4 3"/>
-    <text x="20" y="28" class="body"><tspan font-weight="700">Each column is ONE shard</tspan> = a slice of the data (shard A = Alice's rows), stored as 3 <tspan font-weight="700">copies</tspan> (leader + followers). A "consensus group" is the column, not a group of shards.</text>
-    <text x="20" y="52" class="body"><tspan font-weight="700" fill="#1f618d">Sideways:</tspan> the coordinator runs the exact Beat 4 2PC against the shard <tspan font-style="italic">leaders</tspan>. <tspan font-weight="700" fill="#2e7d32">Downward:</tspan> each leader replicates every prepare/commit write to a majority of its own copies.</text>
-    <text x="20" y="74" class="small">Beat 4's "force-write to one disk" is the only thing that changed — it became "replicate to a majority of this shard's group."</text>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 319" role="img" aria-labelledby="title description">
+<title id="title">Atomic commit over replicated shards</title>
+<desc id="description">The protocol coordinates one transaction across ranges A and B. The transaction needs the participating quorums. Replicating the decision tolerates one coordinator crash.</desc>
+<style>text{font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}.label{font-size:15px;font-weight:650}.body{font-size:17px}.heading{font-size:22px;font-weight:700}.main{font-size:30px;font-weight:750}.muted{font-size:17px}</style>
+<defs><marker id="arrow" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#6e8298"/></marker></defs>
+<rect x="1" y="1" width="1158" height="317" rx="20" fill="#fff" stroke="#d7e0eb"/>
+<text class="main" x="32" y="46" fill="#13283f">Atomic commit over replicated shards</text>
+<text class="muted" x="32" y="76" fill="#465c73">The protocol coordinates one transaction across ranges A and B.</text>
+<line x1="32" x2="1128" y1="94" y2="94" stroke="#d7e0eb"/>
+<rect x="32.0" y="110" width="348.0" height="153" rx="13" fill="#eef5ff" stroke="#2660a4" stroke-opacity=".45"/>
+<text class="label" x="48.0" y="137" fill="#2660a4">RANGE A</text>
+<text class="heading" x="48.0" y="165" fill="#13283f">Prepare Alice’s debit</text>
+<text class="body" x="48.0" y="195" fill="#465c73">Replicate the local state</text>
+<text class="body" x="48.0" y="216" fill="#465c73">according to range A’s</text>
+<text class="body" x="48.0" y="237" fill="#465c73">consensus protocol.</text>
+<rect x="406.0" y="110" width="348.0" height="153" rx="13" fill="#fff7e8" stroke="#9b5d19" stroke-opacity=".45"/>
+<text class="label" x="422.0" y="137" fill="#9b5d19">COORDINATOR</text>
+<text class="heading" x="422.0" y="165" fill="#13283f">Store one decision</text>
+<text class="body" x="422.0" y="195" fill="#465c73">Commit or abort uses</text>
+<text class="body" x="422.0" y="216" fill="#465c73">recoverable metadata.</text>
+<text class="body" x="422.0" y="237" fill="#465c73">The decision has its own quorum.</text>
+<rect x="780.0" y="110" width="348.0" height="153" rx="13" fill="#eef5ff" stroke="#2660a4" stroke-opacity=".45"/>
+<text class="label" x="796.0" y="137" fill="#2660a4">RANGE B</text>
+<text class="heading" x="796.0" y="165" fill="#13283f">Prepare Bob’s credit</text>
+<text class="body" x="796.0" y="195" fill="#465c73">Replicate the local state</text>
+<text class="body" x="796.0" y="216" fill="#465c73">according to range B’s</text>
+<text class="body" x="796.0" y="237" fill="#465c73">consensus protocol.</text>
+<text class="muted" x="32" y="298" fill="#13283f">The transaction needs the participating quorums. Replicating the decision tolerates one coordinator crash.</text>
 </svg>

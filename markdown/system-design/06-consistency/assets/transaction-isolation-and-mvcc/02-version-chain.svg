@@ -1,66 +1,24 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 400" font-family="ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="14">
-  <style>
-    .title { font-size: 17px; font-weight: 700; fill: #111827; }
-    .sub   { font-size: 14px; fill: #6b7280; }
-    .mono  { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; fill: #111827; }
-    .hdr   { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; fill: #6b7280; }
-    .dead  { fill: #f3f4f6; stroke: #9ca3af; stroke-width: 1.8; }
-    .live  { fill: #d1fae5; stroke: #047857; stroke-width: 2.2; }
-    .lbl   { font-size: 15px; font-weight: 700; fill: #111827; }
-    .flow  { stroke: #4b5563; stroke-width: 2; fill: none; marker-end: url(#arr); }
-    .note  { font-size: 14px; fill: #374151; }
-  </style>
-  <defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#4b5563"/></marker></defs>
-
-  <text x="600" y="30" text-anchor="middle" class="title">One logical row, three physical versions</text>
-  <text x="600" y="52" text-anchor="middle" class="sub">an UPDATE never overwrites: it sets xmax on the old version and inserts a new one</text>
-
-  <!-- column headers -->
-  <text x="150" y="96" class="hdr">xmin</text>
-  <text x="225" y="96" class="hdr">xmax</text>
-  <text x="310" y="96" class="hdr">id</text>
-  <text x="390" y="96" class="hdr">balance</text>
-  <text x="530" y="96" class="hdr">state</text>
-
-  <!-- v1 -->
-  <rect x="140" y="108" width="570" height="54" rx="8" class="dead"/>
-  <text x="150" y="141" class="mono">100</text>
-  <text x="225" y="141" class="mono">150</text>
-  <text x="310" y="141" class="mono">alice</text>
-  <text x="390" y="141" class="mono">100</text>
-  <text x="530" y="141" class="sub">dead: superseded by 150</text>
-
-  <!-- v2 -->
-  <rect x="140" y="178" width="570" height="54" rx="8" class="dead"/>
-  <text x="150" y="211" class="mono">150</text>
-  <text x="225" y="211" class="mono">170</text>
-  <text x="310" y="211" class="mono">alice</text>
-  <text x="390" y="211" class="mono">70</text>
-  <text x="530" y="211" class="sub">dead: superseded by 170</text>
-
-  <!-- v3 -->
-  <rect x="140" y="248" width="570" height="54" rx="8" class="live"/>
-  <text x="150" y="281" class="mono">170</text>
-  <text x="225" y="281" class="mono">0</text>
-  <text x="310" y="281" class="mono">alice</text>
-  <text x="390" y="281" class="mono">40</text>
-  <text x="530" y="281" class="sub">live: no deleter yet</text>
-
-  <path d="M400,162 L400,178" class="flow"/>
-  <path d="M400,232 L400,248" class="flow"/>
-
-  <!-- right-hand explanation -->
-  <text x="750" y="130" class="lbl">xmin</text>
-  <text x="750" y="152" class="note">the transaction that created this version</text>
-  <text x="750" y="200" class="lbl">xmax</text>
-  <text x="750" y="222" class="note">the transaction that superseded or deleted it,</text>
-  <text x="750" y="242" class="note">or 0 while the version is still current</text>
-  <text x="750" y="290" class="lbl">Why it matters</text>
-  <text x="750" y="312" class="note">a reader is handed whichever version these two</text>
-  <text x="750" y="332" class="note">numbers say was current when it started, so</text>
-  <text x="750" y="352" class="note">readers never wait for writers</text>
-
-  <text x="140" y="340" class="note">DELETE sets xmax</text>
-  <text x="140" y="360" class="note">and writes nothing else.</text>
-  <text x="140" y="380" class="note">The row stays on disk.</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 351" role="img" aria-labelledby="title desc">
+<title id="title">Two stored versions for Alice’s account</title><desc id="desc">Before update 848, the account has one tuple created by 847. The update changes the original tuple header and inserts a 70 dollar tuple.</desc>
+<style>text{font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:#152c43}.title{font-size:29px;font-weight:720}.section{font-size:20px;font-weight:650}.label{font-size:15px;font-weight:700;letter-spacing:.06em}.muted{fill:#46617a}.body{font-size:17px}.mono{font:600 17px ui-monospace,SFMono-Regular,Menlo,monospace}</style>
+<defs><marker id="tip" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#52708c"/></marker></defs>
+<rect x="1" y="1" width="1178" height="349" rx="19" fill="#fff" stroke="#d2dce7"/>
+<text x="28" y="42" class="title">Two stored versions for Alice’s account</text>
+<text x="28" y="70" class="body muted">UPDATE 848 changes the original header and writes a second tuple.</text>
+<text x="28" y="113" class="label">BEFORE UPDATE 848</text>
+<text x="559" y="113" class="label">AFTER UPDATE 848</text>
+<path d="M439 159H537" fill="none" stroke="#52708c" stroke-width="2" marker-end="url(#tip)"/>
+<rect x="28" y="125" width="392" height="72" rx="13" fill="#eaf3ff" stroke="#275c9b" stroke-opacity=".42"/>
+<text x="42" y="149" class="label">ORIGINAL TUPLE</text>
+<text x="42" y="176" class="section">$100</text>
+<text x="128" y="175" class="mono">xmin=847  xmax=0</text>
+<rect x="559" y="125" width="592" height="72" rx="13" fill="#fff5e2" stroke="#86591d" stroke-opacity=".42"/>
+<text x="573" y="149" class="label">A · OLD TUPLE</text>
+<text x="573" y="176" class="section">$100</text>
+<text x="659" y="175" class="mono">xmin=847  xmax=848</text>
+<rect x="559" y="211" width="592" height="72" rx="13" fill="#e7f6ed" stroke="#22694a" stroke-opacity=".42"/>
+<text x="573" y="235" class="label">B · NEW TUPLE</text>
+<text x="573" y="262" class="section">$70</text>
+<text x="659" y="261" class="mono">xmin=848  xmax=0</text>
+<text x="28" y="319" class="body muted">In this example, xmax=848 records the update. The earlier tuple remains available to readers that can see it.</text>
 </svg>

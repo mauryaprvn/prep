@@ -1,53 +1,30 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 400" font-family="ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="14">
-  <style>
-    .title { font-size: 17px; font-weight: 700; fill: #111827; }
-    .sub   { font-size: 14px; fill: #6b7280; }
-    .mono  { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; fill: #111827; }
-    .lane  { font-size: 15px; font-weight: 700; fill: #111827; }
-    .box   { fill: #dbeafe; stroke: #1d4ed8; stroke-width: 1.8; }
-    .bad   { fill: #fee2e2; stroke: #b91c1c; stroke-width: 2.2; }
-    .flow  { stroke: #4b5563; stroke-width: 2; fill: none; marker-end: url(#arr); }
-    .lost  { stroke: #b91c1c; stroke-width: 2; fill: none; stroke-dasharray: 6 4; }
-    .badtx { fill: #b91c1c; font-weight: 700; }
-    .note  { font-size: 14px; fill: #374151; }
-  </style>
-  <defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#4b5563"/></marker></defs>
-
-  <text x="600" y="30" text-anchor="middle" class="title">The response is lost, so the client retries an action that already happened</text>
-  <text x="600" y="52" text-anchor="middle" class="sub">the client cannot tell a lost request from a lost response, so it must retry, and the server must recognise the repeat</text>
-
-  <text x="60" y="110" class="lane">Phone</text>
-  <text x="400" y="110" class="lane">Payments service</text>
-  <text x="820" y="110" class="lane">Card network</text>
-
-  <!-- first attempt -->
-  <rect x="40" y="130" width="200" height="44" rx="8" class="box"/>
-  <text x="55" y="158" class="mono">POST /charges</text>
-  <path d="M240,152 L390,152" class="flow"/>
-  <rect x="390" y="130" width="230" height="44" rx="8" class="box"/>
-  <text x="405" y="158" class="mono">insert charge row</text>
-  <path d="M620,152 L800,152" class="flow"/>
-  <rect x="800" y="130" width="200" height="44" rx="8" class="box"/>
-  <text x="815" y="158" class="mono">approved, $1</text>
-
-  <!-- the lost response -->
-  <path d="M390,196 L250,196" class="lost"/>
-  <text x="300" y="218" text-anchor="middle" class="badtx">200 OK never arrives</text>
-  <text x="640" y="200" class="sub">connection dies between the towers</text>
-
-  <!-- retry -->
-  <rect x="40" y="250" width="200" height="44" rx="8" class="box"/>
-  <text x="55" y="278" class="mono">POST /charges</text>
-  <text x="55" y="310" class="sub">same card, same amount</text>
-  <path d="M240,272 L390,272" class="flow"/>
-  <rect x="390" y="250" width="230" height="44" rx="8" class="bad"/>
-  <text x="405" y="278" class="mono">insert charge row</text>
-  <text x="405" y="310" class="badtx">a second row</text>
-  <path d="M620,272 L800,272" class="flow"/>
-  <rect x="800" y="250" width="200" height="44" rx="8" class="bad"/>
-  <text x="815" y="278" class="mono">approved, $1</text>
-  <text x="815" y="310" class="badtx">charged twice</text>
-
-  <text x="40" y="360" class="note">Every component behaved correctly. The gateway, the service and the card network each saw one valid request, because nothing in the second</text>
-  <text x="40" y="380" class="note">request identifies it as a repeat of the first.</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 319" role="img" aria-labelledby="title description">
+<title id="title">A reply is lost after order 91827 commits</title>
+<desc id="description">A retry can carry the same checkout identity to another server. Keep the order, unique key, and replay outcome in one database transaction.</desc>
+<style>text{font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}.label{font-size:15px;font-weight:650}.body{font-size:17px}.heading{font-size:22px;font-weight:700}.main{font-size:30px;font-weight:750}.muted{font-size:17px}</style>
+<defs><marker id="arrow" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#6e8298"/></marker></defs>
+<rect x="1" y="1" width="1158" height="317" rx="20" fill="#fff" stroke="#d7e0eb"/>
+<text class="main" x="32" y="46" fill="#13283f">A reply is lost after order 91827 commits</text>
+<text class="muted" x="32" y="76" fill="#465c73">A retry can carry the same checkout identity to another server.</text>
+<line x1="32" x2="1128" y1="94" y2="94" stroke="#d7e0eb"/>
+<rect x="32.0" y="110" width="348.0" height="153" rx="13" fill="#eef5ff" stroke="#2660a4" stroke-opacity=".45"/>
+<text class="label" x="48.0" y="137" fill="#2660a4">FIRST ATTEMPT</text>
+<text class="heading" x="48.0" y="165" fill="#13283f">Server commits the order</text>
+<text class="body" x="48.0" y="195" fill="#465c73">The database contains</text>
+<text class="body" x="48.0" y="216" fill="#465c73">order 91827. The reply</text>
+<text class="body" x="48.0" y="237" fill="#465c73">is lost in transit.</text>
+<path d="M 383.0 186 h 19" fill="none" stroke="#6e8298" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="406.0" y="110" width="348.0" height="153" rx="13" fill="#fff7e8" stroke="#9b5d19" stroke-opacity=".45"/>
+<text class="label" x="422.0" y="137" fill="#9b5d19">RETRY</text>
+<text class="heading" x="422.0" y="165" fill="#13283f">Client asks again</text>
+<text class="body" x="422.0" y="195" fill="#465c73">The same checkout key</text>
+<text class="body" x="422.0" y="216" fill="#465c73">identifies the first attempt.</text>
+<path d="M 757.0 186 h 19" fill="none" stroke="#6e8298" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="780.0" y="110" width="348.0" height="153" rx="13" fill="#edf8f2" stroke="#26724f" stroke-opacity=".45"/>
+<text class="label" x="796.0" y="137" fill="#26724f">DATABASE</text>
+<text class="heading" x="796.0" y="165" fill="#13283f">Replay order 91827</text>
+<text class="body" x="796.0" y="195" fill="#465c73">The unique key reaches the</text>
+<text class="body" x="796.0" y="216" fill="#465c73">existing result. A second</text>
+<text class="body" x="796.0" y="237" fill="#465c73">order is unnecessary.</text>
+<text class="muted" x="32" y="298" fill="#13283f">Keep the order, unique key, and replay outcome in one database transaction.</text>
 </svg>

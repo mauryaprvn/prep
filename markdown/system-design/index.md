@@ -14,7 +14,7 @@ Read the groups in order. Each group depends only on the ones above it. Node IDs
 | 7 | Read path | F8 | [Caching and Read Scaling](07-read-path/01-caching-and-read-scaling.md) |
 | 8 | Async messaging | F9, F19, F10 | [Messaging and Streams](08-async/01-messaging-and-streams.md), [Stream Processing](08-async/02-stream-processing.md), [Derived Data: Failure Modes and Repair](08-async/03-derived-data-failure-modes.md) |
 | 9 | Specialized data structures | F11 to F15 | [Bloom Filters](09-specialized-structures/01-bloom-filters.md), [Geospatial Indexing](09-specialized-structures/02-geospatial-indexing.md), [Inverted Index](09-specialized-structures/03-inverted-index.md), [CRDTs and OT](09-specialized-structures/04-crdts-and-operational-transformation.md), [HyperLogLog](09-specialized-structures/05-hyperloglog.md). Count-Min, Merkle trees: not written yet. |
-| 10 | Design problems | B1 to B16 | [Overview](10-problems/00-overview.md): each "design X" problem, grouped by the invariant that dominates it |
+| 10 | Design problems | B1 to B16 | [Overview](10-problems/00-overview.md): each "design X" problem, grouped by the invariant that dominates it, [Payments and Ledgers](10-problems/14-payments-and-ledgers.md) |
 | 11 | Drills | D0 to D18 | [Drills](11-drills/00-overview.md): timed practice that gates moving on |
 | 12 | Curriculum | | [Decision record](12-curriculum/01-adr.md), [Rubric](12-curriculum/02-rubric.md), [Prompt Index](12-curriculum/03-prompt-index.md) |
 
@@ -22,4 +22,4 @@ To route a "design X" prompt to the problem that covers it, use the [Prompt Inde
 
 AI system primitives (prompt cache, evals, agent loops) live in [AI Foundations](../ai/ai-foundations/index.md).
 
-For consistency, follow the links in row 6 in their listed order rather than filename order. Isolation teaches application guarantees; concurrency control explains the engine costs. Consensus supplies the failure model needed for distributed commit. Local idempotency then leads to external-effect recovery. For revision, draw the invariant and one failure schedule before consulting each note's quick reference.
+Read isolation and concurrency control first. In the consensus chapter, follow shard 7 through election and fencing before reading distributed commit. Then follow one checkout from the local idempotency token to provider recovery. Apply the mechanisms in [Scarce-Resource Reservation](10-problems/07-scarce-resource-reservation.md), [Payments and Ledgers](10-problems/14-payments-and-ledgers.md), and [Distributed Rate Limiting](10-problems/01-distributed-rate-limiter.md).

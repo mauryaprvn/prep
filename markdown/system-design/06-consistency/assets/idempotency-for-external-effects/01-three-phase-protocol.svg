@@ -1,57 +1,28 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 465" font-family="ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="14">
-  <style>
-    .title { font-size: 17px; font-weight: 700; fill: #111827; }
-    .sub   { font-size: 14px; fill: #6b7280; }
-    .mono  { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; fill: #111827; }
-    .lane  { font-size: 15px; font-weight: 700; fill: #111827; }
-    .txn   { fill: #dbeafe; stroke: #1d4ed8; stroke-width: 2; }
-    .ext   { fill: #ffedd5; stroke: #c2410c; stroke-width: 2.2; }
-    .state { fill: #f3f4f6; stroke: #9ca3af; stroke-width: 1.8; }
-    .flow  { stroke: #4b5563; stroke-width: 2; fill: none; marker-end: url(#arr); }
-    .crash { stroke: #b91c1c; stroke-width: 2.2; stroke-dasharray: 5 4; }
-    .badtx { fill: #b91c1c; font-weight: 700; }
-    .note  { font-size: 14px; fill: #374151; }
-  </style>
-  <defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#4b5563"/></marker></defs>
-
-  <text x="600" y="30" text-anchor="middle" class="title">Three phases, because the external call cannot join the transaction</text>
-  <text x="600" y="52" text-anchor="middle" class="sub">after claim commit, pending preserves identity while the external outcome is unresolved</text>
-
-  <!-- phases -->
-  <rect x="50" y="90" width="300" height="86" rx="10" class="txn"/>
-  <text x="70" y="118" class="lane">1. Claim</text>
-  <text x="70" y="142" class="mono">INSERT key, status=pending</text>
-  <text x="70" y="164" class="mono">COMMIT</text>
-
-  <rect x="450" y="90" width="300" height="86" rx="10" class="ext"/>
-  <text x="470" y="118" class="lane">2. Act</text>
-  <text x="470" y="142" class="mono">cards.Authorize(key, ...)</text>
-  <text x="470" y="164" class="sub">no transaction is open here</text>
-
-  <rect x="850" y="90" width="300" height="86" rx="10" class="txn"/>
-  <text x="870" y="118" class="lane">3. Record</text>
-  <text x="870" y="142" class="mono">record confirmed outcome</text>
-  <text x="870" y="164" class="mono">COMMIT</text>
-
-  <path d="M350,133 L440,133" class="flow"/>
-  <path d="M750,133 L840,133" class="flow"/>
-
-  <!-- crash points -->
-  <line x1="400" y1="196" x2="400" y2="246" class="crash"/>
-  <text x="400" y="266" text-anchor="middle" class="badtx">crash here</text>
-  <line x1="800" y1="196" x2="800" y2="246" class="crash"/>
-  <text x="800" y="266" text-anchor="middle" class="badtx">crash here</text>
-
-  <!-- what recovery finds -->
-  <text x="50" y="310" class="lane">What recovery finds</text>
-  <rect x="50" y="326" width="540" height="66" rx="8" class="state"/>
-  <text x="70" y="352" class="mono">status = pending</text>
-  <text x="70" y="376" class="note">the call may or may not have happened: ask the provider by key</text>
-
-  <rect x="620" y="326" width="530" height="66" rx="8" class="state"/>
-  <text x="640" y="352" class="mono">status = pending</text>
-  <text x="640" y="376" class="note">outcome may be unknown: resolve, then finalize atomically</text>
-
-  <text x="50" y="424" class="note">Both crashes leave pending. Use provider evidence or same-key replay within the guaranteed replay window.</text>
-  <text x="50" y="444" class="note">Deleting the row, or assuming failure, is what turns a recoverable state into a second charge or a phantom refund.</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 319" role="img" aria-labelledby="title description">
+<title id="title">Authorizing a payment with a stable key</title>
+<desc id="description">The database keeps the authorization pending while the provider outcome is unresolved. Recovery uses supported provider evidence or same-key replay within the provider’s guarantee.</desc>
+<style>text{font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}.label{font-size:15px;font-weight:650}.body{font-size:17px}.heading{font-size:22px;font-weight:700}.main{font-size:30px;font-weight:750}.muted{font-size:17px}</style>
+<defs><marker id="arrow" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#6e8298"/></marker></defs>
+<rect x="1" y="1" width="1158" height="317" rx="20" fill="#fff" stroke="#d7e0eb"/>
+<text class="main" x="32" y="46" fill="#13283f">Authorizing a payment with a stable key</text>
+<text class="muted" x="32" y="76" fill="#465c73">The database keeps the authorization pending while the provider outcome is unresolved.</text>
+<line x1="32" x2="1128" y1="94" y2="94" stroke="#d7e0eb"/>
+<rect x="32.0" y="110" width="348.0" height="153" rx="13" fill="#eef5ff" stroke="#2660a4" stroke-opacity=".45"/>
+<text class="label" x="48.0" y="137" fill="#2660a4">LOCAL TRANSACTION</text>
+<text class="heading" x="48.0" y="165" fill="#13283f">Claim auth-7</text>
+<text class="body" x="48.0" y="195" fill="#465c73">Store the replayable request</text>
+<text class="body" x="48.0" y="216" fill="#465c73">and commit the pending record.</text>
+<path d="M 383.0 186 h 19" fill="none" stroke="#6e8298" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="406.0" y="110" width="348.0" height="153" rx="13" fill="#fff7e8" stroke="#9b5d19" stroke-opacity=".45"/>
+<text class="label" x="422.0" y="137" fill="#9b5d19">PROVIDER</text>
+<text class="heading" x="422.0" y="165" fill="#13283f">Authorize with auth-7</text>
+<text class="body" x="422.0" y="195" fill="#465c73">A timeout can leave the</text>
+<text class="body" x="422.0" y="216" fill="#465c73">provider outcome unknown.</text>
+<path d="M 757.0 186 h 19" fill="none" stroke="#6e8298" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="780.0" y="110" width="348.0" height="153" rx="13" fill="#edf8f2" stroke="#26724f" stroke-opacity=".45"/>
+<text class="label" x="796.0" y="137" fill="#26724f">LOCAL TRANSACTION</text>
+<text class="heading" x="796.0" y="165" fill="#13283f">Finalize the result</text>
+<text class="body" x="796.0" y="195" fill="#465c73">Commit confirmed evidence,</text>
+<text class="body" x="796.0" y="216" fill="#465c73">the business row, and replay.</text>
+<text class="muted" x="32" y="298" fill="#13283f">Recovery uses supported provider evidence or same-key replay within the provider’s guarantee.</text>
 </svg>

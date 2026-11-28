@@ -1,44 +1,34 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 360" font-family="-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif" font-size="12">
-  <defs>
-    <marker id="arr6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M0,0 L10,5 L0,10 z" fill="#2d3436"/>
-    </marker>
-  </defs>
-  <rect width="820" height="360" fill="#fafafa"/>
-  <text x="410" y="22" text-anchor="middle" font-weight="700" font-size="15">Fencing tokens: storage rejects any token older than the highest seen</text>
-
-  <!-- Lock server -->
-  <rect x="320" y="50" width="180" height="50" rx="8" fill="#e8f4fd" stroke="#2c7be5"/>
-  <text x="410" y="72" text-anchor="middle" font-weight="700">Lock service</text>
-  <text x="410" y="89" text-anchor="middle" fill="#555">issues monotonic tokens</text>
-
-  <!-- N1 -->
-  <rect x="60" y="160" width="180" height="50" rx="8" fill="#dff7ee" stroke="#16a085"/>
-  <text x="150" y="180" text-anchor="middle" font-weight="700">N1 (old leaseholder)</text>
-  <text x="150" y="198" text-anchor="middle" fill="#555">acquired token = 33</text>
-
-  <!-- N2 -->
-  <rect x="580" y="160" width="180" height="50" rx="8" fill="#fdecea" stroke="#c0392b"/>
-  <text x="670" y="180" text-anchor="middle" font-weight="700">N2 (new leaseholder)</text>
-  <text x="670" y="198" text-anchor="middle" fill="#555">acquired token = 34</text>
-
-  <!-- Arrows to storage -->
-  <path d="M150,210 L350,255" stroke="#16a085" stroke-width="1.5" marker-end="url(#arr6)"/>
-  <text x="170" y="240" fill="#16a085">write(token=33, payload)</text>
-  <path d="M670,210 L470,255" stroke="#c0392b" stroke-width="1.5" marker-end="url(#arr6)"/>
-  <text x="500" y="240" fill="#c0392b">write(token=34, payload)</text>
-
-  <!-- Storage -->
-  <rect x="280" y="260" width="260" height="60" rx="8" fill="#fff7e6" stroke="#e67e22"/>
-  <text x="410" y="282" text-anchor="middle" font-weight="700">Storage layer</text>
-  <text x="410" y="300" text-anchor="middle" fill="#a05a00">highestToken = 34</text>
-  <text x="410" y="316" text-anchor="middle" fill="#c0392b">REJECT any token &lt; 34</text>
-
-  <!-- Token issuance arrows from lock to nodes -->
-  <path d="M320,90 L240,160" stroke="#888" stroke-dasharray="3 3" fill="none" marker-end="url(#arr6)"/>
-  <text x="220" y="130" fill="#888">grant lease + token 33</text>
-  <path d="M500,90 L580,160" stroke="#888" stroke-dasharray="3 3" fill="none" marker-end="url(#arr6)"/>
-  <text x="540" y="130" fill="#888">grant lease + token 34</text>
-
-  <text x="410" y="345" text-anchor="middle" fill="#555">The invariant lives in storage, not in the client. The client cannot lie its way past it.</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 319" role="img" aria-labelledby="title description">
+<title id="title">Ownership handoff for shard 7</title>
+<desc id="description">The coordination service issues the grant. The data store enforces it. The data store compares the installed generation in the same atomic operation as the write.</desc>
+<style>text{font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}.label{font-size:15px;font-weight:650}.body{font-size:17px}.heading{font-size:22px;font-weight:700}.main{font-size:30px;font-weight:750}.muted{font-size:17px}</style>
+<defs><marker id="arrow" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#6e8298"/></marker></defs>
+<rect x="1" y="1" width="1158" height="317" rx="20" fill="#fff" stroke="#d7e0eb"/>
+<text class="main" x="32" y="46" fill="#13283f">Ownership handoff for shard 7</text>
+<text class="muted" x="32" y="76" fill="#465c73">The coordination service issues the grant. The data store enforces it.</text>
+<line x1="32" x2="1128" y1="94" y2="94" stroke="#d7e0eb"/>
+<rect x="32.0" y="110" width="254.5" height="153" rx="13" fill="#eef5ff" stroke="#2660a4" stroke-opacity=".45"/>
+<text class="label" x="48.0" y="137" fill="#2660a4">1 • CURRENT OWNER</text>
+<text class="heading" x="48.0" y="165" fill="#13283f">A holds 33</text>
+<text class="body" x="48.0" y="195" fill="#465c73">Data store accepts</text>
+<text class="body" x="48.0" y="216" fill="#465c73">generation 33.</text>
+<path d="M 289.5 186 h 19" fill="none" stroke="#6e8298" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="312.5" y="110" width="254.5" height="153" rx="13" fill="#fff7e8" stroke="#9b5d19" stroke-opacity=".45"/>
+<text class="label" x="328.5" y="137" fill="#9b5d19">2 • GRANT B</text>
+<text class="heading" x="328.5" y="165" fill="#13283f">B receives 34</text>
+<text class="body" x="328.5" y="195" fill="#465c73">Data store still holds 33.</text>
+<text class="body" x="328.5" y="216" fill="#465c73">A delayed 33 can pass.</text>
+<path d="M 570.0 186 h 19" fill="none" stroke="#6e8298" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="593.0" y="110" width="254.5" height="153" rx="13" fill="#eef5ff" stroke="#2660a4" stroke-opacity=".45"/>
+<text class="label" x="609.0" y="137" fill="#2660a4">3 • INSTALL</text>
+<text class="heading" x="609.0" y="165" fill="#13283f">Store installs 34</text>
+<text class="body" x="609.0" y="195" fill="#465c73">B waits for the durable</text>
+<text class="body" x="609.0" y="216" fill="#465c73">installation before writing.</text>
+<path d="M 850.5 186 h 19" fill="none" stroke="#6e8298" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="873.5" y="110" width="254.5" height="153" rx="13" fill="#edf8f2" stroke="#26724f" stroke-opacity=".45"/>
+<text class="label" x="889.5" y="137" fill="#26724f">4 • PROTECTED WRITE</text>
+<text class="heading" x="889.5" y="165" fill="#13283f">B can begin</text>
+<text class="body" x="889.5" y="195" fill="#465c73">34 passes the comparison.</text>
+<text class="body" x="889.5" y="216" fill="#465c73">A delayed 33 is rejected.</text>
+<text class="muted" x="32" y="298" fill="#13283f">The data store compares the installed generation in the same atomic operation as the write.</text>
 </svg>

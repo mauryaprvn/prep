@@ -1,71 +1,24 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 440" font-family="ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="14">
-  <style>
-    .title { font-size: 17px; font-weight: 700; fill: #111827; }
-    .sub   { font-size: 14px; fill: #6b7280; }
-    .mono  { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; fill: #111827; }
-    .hdr   { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; fill: #6b7280; }
-    .lbl   { font-size: 15px; font-weight: 700; fill: #111827; }
-    .snap  { fill: #dbeafe; stroke: #1d4ed8; stroke-width: 2; }
-    .no    { fill: #f3f4f6; stroke: #9ca3af; stroke-width: 1.8; }
-    .yes   { fill: #d1fae5; stroke: #047857; stroke-width: 2.2; }
-    .note  { font-size: 14px; fill: #374151; }
-    .verdict { font-size: 14px; font-weight: 700; }
-  </style>
-  <text x="600" y="30" text-anchor="middle" class="title">Which version transaction 160 is allowed to see</text>
-  <text x="600" y="52" text-anchor="middle" class="sub">the snapshot is three numbers, and visibility is arithmetic against them</text>
-
-  <!-- the snapshot -->
-  <rect x="40" y="80" width="330" height="150" rx="10" class="snap"/>
-  <text x="60" y="108" class="lbl">The snapshot txn 160 holds</text>
-  <text x="60" y="136" class="mono">xmin horizon = 150</text>
-  <text x="60" y="156" class="sub">everything below 150 is settled</text>
-  <text x="60" y="182" class="mono">xmax = 175</text>
-  <text x="60" y="202" class="sub">nothing at or above 175 had started</text>
-  <text x="60" y="224" class="mono">in-progress = [165]</text>
-
-  <text x="40" y="266" class="note">It is not a copy of the data. It is a</text>
-  <text x="40" y="286" class="note">statement about which transaction ids</text>
-  <text x="40" y="306" class="note">had committed when this one began.</text>
-
-  <!-- the rule -->
-  <text x="40" y="350" class="lbl">The rule</text>
-  <text x="40" y="374" class="note">A version is visible when its creator</text>
-  <text x="40" y="394" class="note">committed before the snapshot, and its</text>
-  <text x="40" y="414" class="note">deleter did not.</text>
-
-  <!-- versions -->
-  <text x="430" y="104" class="hdr">xmin</text>
-  <text x="520" y="104" class="hdr">xmax</text>
-  <text x="620" y="104" class="hdr">balance</text>
-  <text x="760" y="104" class="hdr">verdict for txn 160</text>
-
-  <rect x="420" y="116" width="740" height="52" rx="8" class="no"/>
-  <text x="430" y="148" class="mono">120</text>
-  <text x="520" y="148" class="mono">140</text>
-  <text x="620" y="148" class="mono">100</text>
-  <text x="760" y="148" class="verdict" fill="#6b7280">hidden</text>
-  <text x="845" y="148" class="sub">deleter 140 also committed before this</text>
-
-  <rect x="420" y="178" width="740" height="52" rx="8" class="yes"/>
-  <text x="430" y="210" class="mono">140</text>
-  <text x="520" y="210" class="mono">165</text>
-  <text x="620" y="210" class="mono">70</text>
-  <text x="760" y="210" class="verdict" fill="#047857">visible</text>
-  <text x="845" y="210" class="sub">creator settled, deleter 165 in flight</text>
-
-  <rect x="420" y="240" width="740" height="52" rx="8" class="no"/>
-  <text x="430" y="272" class="mono">165</text>
-  <text x="520" y="272" class="mono">0</text>
-  <text x="620" y="272" class="mono">40</text>
-  <text x="760" y="272" class="verdict" fill="#6b7280">hidden</text>
-  <text x="845" y="272" class="sub">creator 165 is still in progress</text>
-
-  <rect x="420" y="302" width="740" height="52" rx="8" class="no"/>
-  <text x="430" y="334" class="mono">180</text>
-  <text x="520" y="334" class="mono">0</text>
-  <text x="620" y="334" class="mono">25</text>
-  <text x="760" y="334" class="verdict" fill="#6b7280">hidden</text>
-  <text x="845" y="334" class="sub">180 began after this snapshot</text>
-
-  <text x="420" y="390" class="note">Exactly one version satisfies the rule. No locks were taken and no writer was delayed.</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 442" role="img" aria-labelledby="title desc">
+<title id="title">Two snapshots select from the same tuples</title><desc id="desc">In progress transaction 848 stays outside reader A’s snapshot even after it commits. Reader B acquires a later snapshot and sees its effect.</desc>
+<style>text{font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:#152c43}.title{font-size:29px;font-weight:720}.section{font-size:20px;font-weight:650}.label{font-size:15px;font-weight:700;letter-spacing:.06em}.muted{fill:#46617a}.body{font-size:17px}.mono{font:600 17px ui-monospace,SFMono-Regular,Menlo,monospace}</style>
+<defs><marker id="tip" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#52708c"/></marker></defs>
+<rect x="1" y="1" width="1178" height="440" rx="19" fill="#fff" stroke="#d2dce7"/>
+<text x="28" y="42" class="title">Two snapshots select from the same tuples</text>
+<text x="28" y="70" class="body muted">Transaction 849 completes while 848 still runs. These snapshots are taken before DELETE 850.</text>
+<rect x="28" y="101" width="1124" height="126" rx="13" fill="#f3f6fa" stroke="#48617b" stroke-opacity=".42"/>
+<text x="47" y="128" class="label">TUPLE HEADERS</text>
+<text x="47" y="167" class="section">A · $100</text>
+<text x="242" y="167" class="mono">xmin=847 · xmax=848</text>
+<text x="683" y="167" class="section">B · $70</text>
+<text x="853" y="167" class="mono">xmin=848 · xmax=0</text>
+<text x="47" y="203" class="body muted">The same creator and update IDs appear on both readers’ paths.</text>
+<rect x="28" y="245" width="548" height="138" rx="13" fill="#eaf3ff" stroke="#275c9b" stroke-opacity=".42"/>
+<text x="46" y="271" class="mono">READER A  ·  848:850:848</text>
+<text x="46" y="310" class="body">848 was in progress when A took its snapshot.</text>
+<text x="46" y="336" class="body">A sees the $100 tuple. The $70 tuple is hidden.</text>
+<rect x="602" y="245" width="550" height="138" rx="13" fill="#e7f6ed" stroke="#22694a" stroke-opacity=".42"/>
+<text x="621" y="271" class="mono">READER B  ·  850:850:</text>
+<text x="621" y="310" class="body">848 had committed when B took its snapshot.</text>
+<text x="621" y="336" class="body">B sees the $70 tuple. The $100 tuple is hidden.</text>
+<text x="28" y="415" class="body muted">A snapshot keeps its original view of 848 after 848 commits.</text>
 </svg>

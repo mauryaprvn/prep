@@ -1,90 +1,63 @@
 # Consensus, Leases, and Fencing
 
-A partition can leave an old leader alive while other nodes elect a replacement. You need to distinguish choosing a leader from preventing stale operations at the resource it controls.
+Worker A owns shard `7`. It pauses just before writing. Worker B takes ownership and updates the shard. When A resumes, it sends the write it prepared earlier. Which component can tell that A's write is stale?
 
-Consensus orders decisions across replicas. A lease can let a holder act for a bounded interval under clock assumptions. Fencing lets a protected resource reject requests from an older ownership generation. Use the mechanisms required by your access path: writes committed through a consensus log already use quorum and term checks; an external storage service may need a separate fencing token.
-
-[Isolation and MVCC](01-transaction-isolation-and-mvcc.md) covers concurrent transactions inside a database. Here the question is which process may act after a failure.
+The coordination service records who owns shard `7`. The data store decides which writes to accept. Follow the shard from owner election to the write that the data store rejects. [Isolation and MVCC](01-transaction-isolation-and-mvcc.md) covers the case where one database can enforce the whole invariant in a transaction.
 
 ## 1. The split brain that motivates everything
 
-Imagine a three-node cluster. One leader, two followers. The leader sits in rack A. A top-of-rack switch wobbles. For thirty seconds, rack A is unreachable from rack B, but the leader is alive, its CPU is running, its memory is intact, it is happily serving local clients that share its rack.
+The coordination service has three replicas and starts with one leader. Their log records ownership for shard 7. The shard's data store is a separate destination. The network separates that leader from the other two replicas. The two connected replicas elect a replacement. The old process still receives requests from clients on its side.
 
-The followers in rack B do not hear the heartbeat. Their election timer fires. They elect one of themselves leader. They begin accepting writes from any client that can reach rack B.
+![A partition separates the old leader from a two-replica majority](assets/consensus-leases-and-fencing/01-split-brain.svg)
 
-Now there are two leaders. Both alive. Both ACKing. Both confident.
+If a leader acknowledges an entry after writing only its own copy, a replacement leader can omit it. The entry can be durable on that one replica and still be missing from the majority used for failover. With a quorum-backed log, the isolated process can receive an operation, but it needs a majority to commit it. A separate data store needs a way to check ownership on its own writes. That check is the subject of [section 13](#13-fencing-tokens).
 
-![Split-brain: two leaders, both alive, both accepting writes](assets/consensus-leases-and-fencing/01-split-brain.svg)
-
-When the switch heals, the cluster has to merge two histories. Some client somewhere was told "200 OK" for a write that will silently disappear, because there is no merge function that satisfies both realities at once.
-
-> [!IMPORTANT]
-> Timeouts alone cannot prevent split brain, because a slow node and a dead node look identical from the outside. Every mechanism in this note exists because that is true.
-
-The fix is never "make the timeout bigger." A bigger timeout makes false positives less common, not impossible. The fix is to build mechanisms where two leaders existing simultaneously cannot both succeed at modifying state, even if both believe they are leader. For a replicated log, quorum and term checks prevent an isolated old leader from committing new entries. For external resources, enforce the ownership generation at the destination. Leases are an optional optimization with additional timing assumptions.
+Timeouts determine when the connected replicas try an election. A heartbeat can be late because the leader is down, the network is slow, or the leader has paused. The election must preserve committed state in all three cases.
 
 ## 2. The impossibility results: Two Generals and FLP
 
-Two armies camped on opposite hills must coordinate an attack on a city in the valley between them. They can only communicate by messenger, and messengers can be captured. Can they ever be certain they will attack at the same time?
+A client sends a request and never sees an acknowledgment. The server may have received the request, and its reply may have been lost. A further acknowledgment has the same problem. The **Two Generals** result shows why any finite exchange over a lossy channel can leave the participants uncertain about what the other side knows.
 
-The answer is no. Every confirmation message needs its own confirmation. Each side always has one more "did you get my last message?" that has not been answered. The Two Generals problem proves: over an unreliable channel, no finite number of messages can give two parties common knowledge of a fact.
+The **FLP result** concerns a different problem. In a fully asynchronous system, a deterministic consensus protocol can be forced to run indefinitely with even one possible crash. A delayed process and a crashed process are indistinguishable until the delayed process responds.
 
-That is bad enough. The Fischer-Lynch-Paterson (FLP) result is worse. It says: in a fully asynchronous system, where messages can be arbitrarily delayed and you cannot tell a slow node from a dead one no deterministic protocol can guarantee both safety and liveness in the presence of even one faulty node. You can have one or the other, but not both, in finite time.
-
-This sounds like a death sentence for distributed systems. It is not, for two reasons:
-
-1. We do not need to guarantee termination in every possible
-scheduling. We only need to terminate *most of the time, in practice*. Real networks are asynchronous but not adversarial. We give up the worst-case guarantee and keep the common-case one.
-
-2. We can lean on partial synchrony. Assume the network is
-eventually well-behaved: there exists some unknown global stabilization time after which messages are delivered within some unknown but bounded delay. Under this model, consensus *is* solvable. Almost every real protocol, Paxos, Raft, ZAB, is correct under partial synchrony.
-
-> [!IMPORTANT]
-> Paxos guarantees safety unconditionally: no two nodes ever decide different values. It guarantees liveness only while the network is behaving, a leader is stable and a majority is alive. The protocol never violates safety and it can fail to make progress, and that asymmetry is deliberate.
+Protocols such as Paxos and Raft preserve safety while messages are delayed or reordered. To make progress, they need a communicating quorum and a sufficiently stable period for one leader to drive the protocol. **Partial synchrony** describes a model where message delays become bounded eventually, even though the protocol cannot know the stabilization time in advance.
 
 ## 3. Agreement by quorum intersection
 
-Before we name any algorithm, internalize the single trick that makes all of them work.
+In a five-replica group, any two sets of three replicas overlap. If replicas A, B, and C accepted an earlier decision, a later majority must include at least one of them.
 
-Suppose you have N replicas. You want to write a value and later read it back, even if some replicas have failed, restarted, or missed the write entirely. You also want to be sure that two different writers, each thinking they succeeded, did not race past each other.
+![Overlapping quorums in a five-replica group](assets/consensus-leases-and-fencing/02-quorum-intersection.svg)
 
-The move: require every write to touch a majority, and every read to touch a majority. Any two majorities of the same set must overlap by at least one node. That overlapping node has seen both operations and can tell the truth.
+The overlap gives the next round a way to learn earlier accepted state. Paxos adds ballot rules for how to use it. Raft constrains which log may win an election and how it may be committed.
 
-![Quorum intersection](assets/consensus-leases-and-fencing/02-quorum-intersection.svg)
-
-Concretely, with N=5 and write quorum W=3, read quorum R=3: W + R = 6 > N = 5, so any read and any write share at least one replica. A consensus protocol is, at its heart, a careful protocol *around* this intersection, making sure the overlapping replica's testimony is trusted, and making sure two writers cannot both think they reached quorum with conflicting values.
-
-The quorum move is necessary but not sufficient. Dynamo-style leaderless systems also use quorums, and they can still drop writes (see [Replication](../05-scaling-data/01-replication.md), section 8). Consensus is the *full* solution: quorum plus a protocol that enforces a total order on what the quorum agrees to.
+A read quorum is a separate application of the same set arithmetic. With a fixed replica set, `R + W > N` forces a read quorum to intersect a completed write quorum. To infer freshness you also need the replica protocol, versions, and the treatment of concurrent writes. [Leaderless replication](../05-scaling-data/05-leaderless-replication.md) works through an overlapping-quorum history that violates linearizability.
 
 ## 4. Failure detectors and partial synchrony
 
-Every consensus protocol secretly depends on a black box called a
-*failure detector*, something that says "node X is alive" or "node X
-is suspected dead." The detector is wrong sometimes. That is allowed. The protocol just has to remain *safe* when the detector lies, and only needs *liveness* when the detector is right.
+A **failure detector** tells a replica which peers it suspects. Raft uses heartbeat deadlines to decide when to try an election. A missed heartbeat may be a false suspicion, so the vote and commitment rules must still enforce safety.
 
 Failure detectors are categorized by two properties:
 
 - **Completeness:** every actually-dead node is eventually suspected.
 - **Accuracy:** no live node is ever (or is eventually never) suspected.
 
-In a fully asynchronous network you cannot build a detector that is both complete and accurate. With eventual timing bounds, timeout-based suspicion can eventually stabilize. The eventual-leader detector Ω eventually makes all correct processes trust the same correct process; under a correct-majority assumption, it is the weakest failure detector sufficient for consensus. Eventual strong accuracy only requires that some correct process eventually stops being suspected, not that every live process does. See [Cornell's failure-detector papers](https://www.cs.cornell.edu/info/people/sam/FDpapers.html).
+With eventual timing bounds, timeout-based suspicion can eventually stabilize. Until then, replicas can start competing elections and still preserve agreement.
 
-The detector shows up in your configuration as three knobs:
+> [!NOTE]
+> Formal failure-detector models include eventual leader Ω. It requires all correct processes eventually to trust the same correct process. Under a correct-majority assumption it is a weakest detector sufficient for consensus. Eventual strong accuracy requires some correct process eventually to stop being suspected. [Cornell's failure-detector papers](https://www.cs.cornell.edu/info/people/sam/FDpapers.html).
+
+Heartbeat intervals affect how often a follower hears from its leader. The election timeout determines when it starts looking for a replacement. Section 11 treats the separate clock assumptions for leases.
 
 | Knob | What it controls | Failure mode if misset |
 |------|------------------|------------------------|
 | Heartbeat interval | How often "I'm alive" is sent | Too low: chatty. Too high: slow detection. |
 | Election timeout | How long before suspecting | Too low: false elections under GC. Too high: long unavailability. |
-| Lease length | How long ownership is granted | Too low: constant renewal traffic. Too high: long fence-off window after crash. |
 
 Leader flapping can reflect timeout configuration, network instability, resource starvation, or implementation bugs. Check heartbeat delay and resource pressure before changing timeouts.
 
 ## 5. Single-decree Paxos
 
-Paxos is the original safe consensus protocol. It is famously hard to read in Lamport's papers because it is presented as a puzzle. Building it back up from the goal is easier.
-
-**Goal.** A set of acceptors must decide on exactly one value, even
-though proposers may crash, acceptors may crash, and messages may be lost or reordered. Once a value is decided, that decision must be permanent.
+A set of acceptors must choose one value and preserve it when a proposer crashes or messages arrive out of order. An acceptor records the highest ballot it promised and the last value it accepted.
 
 The trick is to do it in two phases, each with a *ballot number* that imposes order:
 
@@ -101,13 +74,23 @@ When a majority accepts `(n, v)`, the value `v` is decided.
 Walk through why it works:
 
 - No two values decided. Any new ballot's proposer must talk to a
-majority, which intersects every prior majority. So it will see any prior accepted value and is forced to re-propose it.
+majority, which intersects every prior majority. A value chosen by a previous majority must survive. A value accepted only by a minority may be absent from the new replies. The proposer preserves chosen values by following the highest-accepted-ballot rule among the responses it collects.
 - **Crash safety.** Acceptors persist (a) the highest ballot they
 promised and (b) the highest ballot they accepted along with its value. After a crash and restart, they can pick up where they were. No promise is forgotten.
 - **Asynchrony tolerance.** Phase 1 may be repeated with ever-higher
 ballots. Old proposers' messages are ignored by acceptors that have promised higher.
 
-The cost: two network round-trips per decision in the basic protocol. That is fine for a one-off agreement (electing a leader, choosing a master config), but it is too expensive for a database log that decides millions of values per second.
+Suppose ballot `7` chose `X` on A, B, and C, then its proposer died. A proposer at ballot `8` obtains fresh promises from C, D, and E.
+
+| Acceptor | Persisted accepted state it reports |
+|---|---|
+| C | `(7, X)` |
+| D | `(6, Y)` |
+| E | No accepted value |
+
+Which value can ballot 8 propose? It takes `X` from the highest accepted ballot it learned. The acceptor reports its own accepted value even if it never learned whether a majority chose it. Each of C, D, and E now also persists a promise to refuse smaller ballots.
+
+A fresh ballot takes two round trips. Reusing a ballot across log slots removes the first round from the steady-state write path.
 
 > [!NOTE]
 > The proposer picks the ballot number rather than the acceptors, because the ballot also resolves races between proposers: the higher ballot wins. Ballots are usually `(round_number, proposer_id)` ordered lexicographically, which makes them unique and monotonic without coordination.
@@ -121,11 +104,11 @@ Multi-Paxos's insight: if the same proposer keeps winning, skip Phase 1. A leade
 
 To make this work in practice, you elect a *distinguished proposer* called the leader. The leader handles all client writes, batches them into log entries, and runs Phase 2 on each. If the leader crashes, a new election (Phase 1 with a higher ballot) chooses a successor.
 
-This pattern, leader does the easy thing, election does the hard thing: is the shape of every modern consensus protocol. Raft, ZAB, Viewstamped Replication: all use it. The protocols differ mostly in how they elect a leader, how they handle log gaps, and how clearly they explain themselves.
+The steady-state cost depends on the time to reach a write quorum and on batching. A new leader also needs time to recover entries from previous ballots.
 
 ## 7. Raft
 
-Raft is Paxos made teachable. The mechanics are the same; the exposition is engineered. If you can sketch Raft on a whiteboard, you can answer almost any consensus question in an interview.
+Raft replicates a log. Each server applies committed commands in log order so every server can rebuild the same state.
 
 Raft splits the problem into three pieces, deliberately:
 
@@ -144,7 +127,7 @@ leader. Every message carries the term; higher-term messages win, stale-term mes
 
 A follower resets its election timer every time it hears from the current leader. If the timer fires, it bumps the term, becomes a candidate, and asks peers for votes. A node grants its vote if (a) it hasn't already voted in this term, and (b) the candidate's log is at least as up-to-date as its own. If the candidate gets votes from a majority, it becomes leader.
 
-That last condition, "log is at least as up-to-date", is the safety trick. It prevents a node that lagged badly from winning an election and then truncating committed entries off other replicas' logs.
+Voters compare the candidates’ last log term first. When terms match, they compare the last index. The rule preserves the committed prefix across elections.
 
 ### Log replication and commit index
 
@@ -153,7 +136,14 @@ through subsequent heartbeats and apply entries to their state machines in order
 
 ![Raft log replication and commit index](assets/consensus-leases-and-fencing/05-raft-log-replication.svg)
 
-The diagram shows the moment that matters in every Raft explanation: entry 7 (`y=8`) lives only on the leader. It is not committed. A client request that wrote `y=8` has not yet been ACKed. If the leader crashes right now, a new leader might or might not have entry 7, depending on which followers it talked to during the election, and that is fine, because the client was never told the write succeeded.
+Entry 7 (`y=8`) lives only on the leader. Separate the four milestones for the request.
+
+| Milestone | What happened |
+|---|---|
+| Received | The leader appended entry 7 locally. |
+| Committed | A quorum has the required current-term entry and the leader can advance the commit index. Entry 7 has not reached this point in the diagram. |
+| Applied | The state machine executes the committed entry and calculates any response. |
+| Acknowledged | The leader sends that response. If the reply is lost, the client may need an operation ID to resolve the result. |
 
 Assume entries 1–5 were committed in earlier terms before the pictured term-3 election. Their presence in the current leader follows from leader completeness; counting their current copies alone does not establish commitment.
 
@@ -172,24 +162,39 @@ Together these mean: committed means committed. No future leadership change can 
 
 ### Stale reads from a partitioned leader
 
-Raft does not solve "is the client talking to the real leader?" A node that *was* leader but has been partitioned away will happily accept read requests and answer with possibly-stale data. To make linearizable reads safe, you need either (a) a read-index protocol that checks quorum on every read, or (b) a *leader lease*. Which brings us to the next layer.
+A partitioned leader can still answer a local read from old state. For a linearizable read without appending a read command, the leader first establishes that it has committed an entry in its current term. It confirms that a quorum still recognizes its term and records a committed read index. The server serving the read waits until its state machine has applied through that index.
+
+| Step | Example |
+|---|---|
+| Establish what is committed | Leader in term `4` has committed through index `12`, with an entry from term `4`. |
+| Check authority | A majority confirms the leader’s term after the read begins. |
+| Wait for its state machine | The serving replica has applied through `11`. It waits for `12` before reading. |
+| Read | The result includes the state at index `12`. |
+
+A supported read lease can replace the per-read quorum check while its timing guarantees hold. The serving replica still needs the applied state. [Raft §8](https://raft.github.io/raft.pdf).
+
+### Changing the replica set
+
+During the joint-consensus transition described in the Raft paper, elections and commits need separate majorities from the old and new configurations. This keeps an old membership and a new one from independently committing changes. A new replica can catch up from a snapshot and the remaining log before serving reads at the required index. [Raft §§6–7](https://raft.github.io/raft.pdf).
 
 ## 8. ZAB, Viewstamped Replication, and EPaxos
 
-You will be asked about these because interviewers sometimes love exotic answers. Know them well enough to map them onto Raft, then move on.
+Optional comparison. These protocols make different choices about ordering, recovery, and which replica can accept a command.
 
 ZAB (ZooKeeper Atomic Broadcast). What ZooKeeper uses internally. Same shape as Multi-Paxos and Raft: leader-based, majority-quorum, log of decisions. The differences are in election style (uses a `zxid`: a 64-bit pair of `(epoch, counter)`) and in how it recovers a new primary by synchronizing logs before accepting writes. The Apache docs call it "primary-backup atomic broadcast." For interview purposes: ZAB ≈ Raft with different vocabulary, used by ZooKeeper.
 
 **Viewstamped Replication (VR).** Predates Paxos's popularity (Liskov
 & Oki, 1988; modernized as VR Revisited). Also leader-based, also majority. The original ancestor of Raft. The "view change" protocol is VR's term for leader election. Largely a footnote unless your interviewer is a Liskov student.
 
-EPaxos and Mencius (leaderless). EPaxos lets *any* replica accept client commands directly without going through a single leader. When two commands don't conflict (different keys), they can both commit in one round-trip. When they conflict, EPaxos runs a second round to agree on order. Mencius rotates leadership across replicas so each client talks to the nearest one. These are wonderful in geo-replicated read-mostly workloads. They are also rare in production because the operational complexity is high and the wins evaporate when conflict rates are above a few percent. Mention them if asked about geo-replicated low-latency writes.
+EPaxos and Mencius (leaderless). EPaxos lets *any* replica accept client commands directly without going through a single leader. When two commands don't conflict (different keys), they can both commit in one round-trip. When they conflict, EPaxos runs a second round to agree on order. Mencius rotates leadership across replicas so each client talks to the nearest one. These are wonderful in geo-replicated read-mostly workloads. The fraction of commands that qualify for the fast path depends on workload dependencies and which quorum can respond. Mention them if asked about geo-replicated low-latency writes.
 
 **Flexible Paxos.** A 2016 result by Howard et al.: you don't need
 *every* quorum to be a majority. You just need *Phase 1 quorums and
 Phase 2 quorums to intersect*. So you can shrink one at the cost of the other. This separates the quorum requirements for leader recovery and steady-state acceptance. Fast Paxos and Vertical Paxos are earlier, distinct protocols; do not describe them as consequences of the 2016 result.
 
 ## 9. Byzantine consensus
+
+Optional failure model. The lease walkthrough in section 10 assumes participants that can crash or lose messages.
 
 Every protocol above assumes nodes either follow the protocol or stop (crash-stop or crash-recovery). They do not assume nodes *lie*.
 
@@ -201,112 +206,78 @@ In a standard FAANG interview about a database or a coordination service, you ca
 
 ## 10. Leases, to amortize consensus
 
-We now have a truth machine. It is correct. It is also, for everyday operations, way too slow. Every database read, every metadata lookup, every "who currently owns shard 7?" would need a Raft round-trip.
+At time 0 the coordination service records that worker A holds shard `7` for ten seconds. This time-bounded grant is a **lease**. A renewal can extend the deadline. Without renewal, the service can grant ownership to another worker after time 10.
 
-The lease move: agree once, via consensus, that node N1 owns resource R until time T. Until T, no one else is allowed to be the owner. Within that window, N1 can serve operations without consulting the consensus group, because the group has already agreed that no competing owner can exist.
+![Grant, renewal, and expiry of a lease](assets/consensus-leases-and-fencing/06-lease-timeline.svg)
 
-A lease is a *time-bounded promise of exclusivity*.
+The service records the grant in replicated state. The holder renews it before expiry. If renewal stops, the service can issue a later grant with a higher generation. A client session can own several leases or records, depending on the service's API.
 
-![Lease timeline](assets/consensus-leases-and-fencing/06-lease-timeline.svg)
+- An etcd lease can keep an ownership key alive. Session expiry removes the attached key.
+- A consensus leader can use a read lease to avoid reconfirming leadership on each read. The serving replica must still be caught up.
+- A replicated write still goes through the log's commit protocol. A write to a separate store needs that store's ownership check.
 
-The mechanics:
-
-- **Grant.** A lock service (itself running consensus internally 
-Chubby, ZooKeeper, etcd) records "N1 holds R until T = wall_now + L." That record is replicated through consensus, so it survives lock service failures.
-- **Renew.** N1 sends a renewal request well before T expires. If the
-lock service grants, T is pushed out. Renewals are also consensus decisions, but they are cheap and batched.
-- **Expire.** If N1 stops renewing: because it crashed, was
-partitioned, or is paused. The lease eventually expires. The lock service refuses to grant a new lease until then. After expiry, anyone may attempt to acquire.
-- **Term / epoch.** Every grant carries a monotonically increasing
-number (the *epoch* or *fencing token*). This is what fencing will use later.
-
-Leases are how you get fast, linearizable reads from a Raft leader. Spanner's leader lease lets the leader answer reads locally as long as its lease hasn't expired, without re-checking the Paxos group on every read. etcd does the same thing under the name "leader lease."
-
-Leases are also how you get distributed mutual exclusion. Chubby sells locks. ZooKeeper sells ephemeral nodes (which are leases in drag. They vanish when the session times out). Redlock tries to sell locks too, but does so without a real consensus backbone, which is why it has been the subject of long, awkward technical blog posts.
-
-> [!IMPORTANT]
-> A lease is consensus amortized. The agreement runs once per grant and renewal instead of once per operation, and that amortization is what pays for the speed of every production system with single-leader writes.
+The holder and grantor both need a defensible rule for when a lease ends.
 
 ## 11. Clock skew, which breaks a lease
 
-A lease has the form "N1 owns R until time T." For that to be safe, two things must be true:
+The coordination service places expiry at 10 on its time line. If A interprets the same number against a clock that is two seconds behind, A can still think it holds the lease after the service reaches 10 and grants B ownership.
 
-1. N1 must know when T has passed, so it stops behaving as owner.
-2. The lock service must know when T has passed, so it can grant
-a new lease without overlap.
+A lease-only safety check needs limits on timing error. Measure durations with a monotonic clock that behaves as the design expects during suspend. Monotonicity prevents backward steps. A drift bound is separate. Account for that bound so A stops early enough and the service waits long enough before granting ownership to B.
 
-Both depend on reading a clock. Real clocks drift, jump (NTP step adjustments), and skew between machines. If N1's clock is 30 seconds ahead of the lock service's, N1 might stop acting as owner 30 seconds
-*before* the lock service is willing to hand out a new lease, wasted
-unavailability. That's annoying but safe. The reverse is the dangerous case: N1's clock is 30 seconds *behind*, so N1 keeps acting as owner 30 seconds *after* the lock service has given the lease to someone else. Now two nodes both believe they own R. Split-brain, again.
+For example, assume both clocks share a time coordinate and each differs from it by at most half a second. A can stop at its local time 9.5, which is no later than reference time 10. The service can grant after its local time 10.5, which is no earlier than reference time 10. The guard band adds a wait before the next grant.
 
-The defense, in order of strength:
+An elapsed-time lease protocol can establish its own timing bounds. If its timing assumptions fail, use the quorum-confirmed read path.
 
-1. Use monotonic clocks for measuring durations. Wall-clock time
-can jump backward. Monotonic clocks cannot.
-2. **Conservative expiry.** The lock service treats the lease as
-expired *later* than the nominal time (waits for the maximum plausible clock skew before re-granting). The lease holder treats the lease as expired *earlier* than the nominal time. This creates a guard band where neither side acts as owner, safe.
-3. Use a bounded-skew clock service. Spanner's TrueTime gives the
-leader a tight bound on uncertainty (typically 1–7 ms) using GPS and atomic clocks. A leader holds onto a lease and knows, with confidence, that the lock service cannot have re-granted because no plausible clock skew can move that fast.
-4. Don't trust the clock at all, fence instead. See section 13.
+> [!NOTE]
+> Spanner's TrueTime exposes an interval of possible current times. Its algorithms use that interval as a bound. [Spanner paper](https://research.google/pubs/spanner-googles-globally-distributed-database/).
 
-Most systems use (1) and (2) and call it a day, then add (4) at the storage layer to catch the cases where (1) and (2) failed silently.
+Even when A's timing check is right, A can stop executing just after the check.
 
-## 12. The GC-pause zombie
+## 12. A holder pauses past expiry
 
-This is the most famous failure mode in distributed systems. Every staff candidate should be able to tell this story without notes.
+At time 0, A checks that its lease on shard `7` is valid, then pauses before it sends a write. No renewal arrives. At time 10 the coordination service can grant the shard to B. At time 15, A resumes at the instruction that sends its old write.
 
-A JVM-based service holds a lease. Its lease is, say, 10 seconds long, renewed every 3 seconds. The JVM is humming along.
+![A paused holder resumes after another worker acquires the lease](assets/consensus-leases-and-fencing/07-gc-pause-zombie.svg)
 
-Then a stop-the-world GC kicks in. The whole process is frozen for 15 seconds. The OS scheduler does not run the process. The OS clock advances normally. The lease's *real-world* expiry time passes. The lock service stops getting renewals, declares the lease expired, and hands it to a different node, N2.
-
-The original holder, N1, wakes up. From its perspective, *no time has passed* between its last action and this one. It does not know it was frozen. It still has, in memory, the "I am the lease holder" flag. It happily writes to storage.
-
-![The GC-pause zombie](assets/consensus-leases-and-fencing/07-gc-pause-zombie.svg)
-
-What broke?
-
-- The consensus group did its job: there is exactly one current
-leaseholder, N2.
-- The lease itself did its job: it expired on time.
-- The clock did its job: it advanced honestly.
-- The application did not check. Between the moment N1 had its
-lease validated and the moment it actually wrote to storage, an unbounded amount of time may have passed. The "I am the leader" bit in N1's memory is stale, and there is no purely client-side defense against this.
-
-This isn't specific to Java GC. Anything that pauses the process counts: long syscalls, page faults under memory pressure, hypervisor live-migration (yes, your VM can be paused mid-instruction for seconds while it is moved), kernel debugger attached, CPU steal under noisy-neighbor conditions, even a long log-flush on a slow disk.
-
-You cannot fix this in the client. You must fix it in storage.
+The old write might already have left A before the pause. It can arrive after B takes over even if A checks the clock again. To detect that request, the destination needs the ownership generation carried by the write.
 
 ## 13. Fencing tokens
 
-The fencing token is the smallest, sharpest idea in this whole space.
+The coordination service assigns a monotonically increasing **fencing token** to each grant for shard `7`. Worker A has `33`. Worker B acquires `34` after A's lease expires. The data store keeps the installed generation in the same durable state it uses to accept writes to the shard.
 
-When the lock service grants a lease, it also issues a monotonically increasing number called a **fencing token**. Every operation the leaseholder performs against storage must carry that token. Storage remembers the highest token it has ever seen for that resource and rejects any operation whose token is lower.
+![The data store installs generation 34 before the new owner begins writing](assets/consensus-leases-and-fencing/08-fencing-token.svg)
 
-![Fencing tokens](assets/consensus-leases-and-fencing/08-fencing-token.svg)
+If the data store merely remembers the highest token it has received, it can still accept a delayed write with `33` between the grant of `34` and the first request carrying `34`. When the system needs an explicit handoff point, B installs `34` at the destination and waits for that installation to commit before starting work. A delayed `33` can only act before the handoff. After the handoff, every protected mutation checks the installed generation in the same atomic operation that changes the data.
 
-Walk through the GC-pause story again with fencing tokens:
+In a SQL-backed shard, the installer checks its grant, then advances the generation conditionally. The shard update then checks equality. These statements illustrate the destination contract. In a design with multiple protected tables, compare against a locked ownership row or use a transaction that enforces the same condition across those writes.
 
-- N1 was granted lease + token 33.
-- N1 froze.
-- The lease expired. N2 was granted lease + token 34.
-- N2 performed a write to storage carrying token 34. Storage advanced
-`highestToken` to 34.
-- N1 woke up and tried to write with token 33. Storage rejected
-because 33 < 34.
+```sql
+-- Install only for a grant verified by the destination's ownership protocol.
+UPDATE shard_state
+   SET generation = :new_generation
+ WHERE shard_id = 7 AND generation < :new_generation;
 
-The zombie is dead. Not because N1 noticed. It didn't and it never will. The zombie is dead because the invariant lives in storage, where N1 cannot lie its way past it.
+-- Each writer carries its grant and checks it as part of the mutation.
+UPDATE shard_state
+   SET checkpoint = :next_checkpoint
+ WHERE shard_id = 7 AND generation = :my_generation;
+```
 
-Three properties make fencing tokens work:
+The install for `34` can commit even if B loses its reply. A repeat reaches the `generation < 34` condition and changes zero rows. B reads authoritative state. If it already holds `34` for B's verified grant, the earlier install succeeded. If it holds a higher generation, B has been superseded. Every protected write still checks equality in the atomic mutation.
 
-1. **Monotonic.** Each new lease grant strictly increases the token.
-The lock service produces them; because the lock service runs consensus internally, the tokens are totally ordered.
-2. **Required.** Every storage operation must include a token.
-Operations without tokens are not allowed. (This is the part systems most often get wrong.)
-3. Compared at the destination. The check happens at the storage
-service, not at the client. The client could be a year out of date; storage will tell it so.
+Two duplicate requests can both carry valid generation `34`. If repeating the mutation would duplicate a business effect, give that mutation a stable operation ID and record it atomically with the effect. A destination restart or restore must preserve the generation check so an earlier grant cannot become valid again.
 
-> [!IMPORTANT]
-> A lease tells you who should be the writer. A fencing token tells storage who is allowed to be the writer. The first is advice and the second is enforcement.
+### Acquiring, renewing, and releasing a lock
+
+| Operation | Lock-service rule |
+|---|---|
+| Acquire | Atomically claim a free lock or join its queue. Return the grant ID and generation. A timed-out caller recovers the same acquisition using a stable attempt ID and its session. |
+| Renew | Extend only the matching active grant. A delayed renewal for `33` has no effect on `34`. |
+| Release | Delete only the matching grant. The operation can be retried after the client loses the reply. |
+| Expire | Remove the old grant when its lease or session ends. The successor installs its generation at every destination before beginning work. |
+| Wait | Watch the preceding queued request where the service supports ordered locks. Recheck ownership after reconnecting. |
+
+If the affected data already lives in one transactional store, start by enforcing the invariant with a conditional write or constraint in that store. A distributed lock is useful when ownership must survive separate processes and destinations. If an external resource cannot enforce fencing, use a write path that can establish authority at the effect, isolate the old holder before activating the new one, or design a business operation with an explicit recovery policy. An idempotency key covers repetitions of one operation. Stale commands with different identities still need ownership enforcement.
 
 ## 14. Epoch fencing in logs
 
@@ -315,7 +286,7 @@ Production log systems, Kafka, Pulsar, BookKeeper, Raft logs, don't usually call
 
 ![Epoch fencing in replicated logs](assets/consensus-leases-and-fencing/09-epoch-fencing.svg)
 
-The mechanics are identical. Every leadership change bumps the epoch. Every append carries the epoch. The log's storage layer (the brokers in Kafka, the followers in Raft) rejects any append whose epoch is less than the current one. When an old leader rejoins and tries to push entries from its stale epoch, it gets a `FENCED_LEADER_EPOCH` error and is forced to truncate its local log at the divergence point before catching up.
+A Raft follower rejects `AppendEntries` from an older term. Its log-matching checks find a conflicting suffix and replace it with the committed leader’s history. Kafka has separate rules for partition leader epochs. Requests checking an older leader epoch can receive `FENCED_LEADER_EPOCH`. Replicas use epoch history to find where their logs diverged.
 
 KIP-101 in Kafka was the moment this became explicit: every replica keeps a `leader-epoch-checkpoint` file mapping each epoch to the offset at which it started, so on rejoin a replica can correctly find the divergence point. Before KIP-101, Kafka had subtle data-loss bugs in exactly the scenarios fencing is designed to prevent.
 
@@ -327,7 +298,7 @@ The same idea shows up under different names:
 | Kafka | `leaderEpoch` | Brokers reject appends with stale epoch |
 | ZooKeeper | `zxid` (epoch part) | Followers reject proposals from old primary |
 | Spanner | Paxos `term` + lease | Replicas reject prepares from old leader |
-| HDFS | `txid` and ZK fencing | Standby NameNode refuses to apply edits from old active |
+| HDFS | JournalNode writer epoch | JournalNodes reject writes from an older active NameNode |
 | Chubby | `instance number` | Clients carry it; servers reject mismatches |
 
 The pattern, every time: a monotonic number is the source of truth for "who is currently in charge," and the storage layer rejects anyone who shows up with a stale one.
@@ -338,11 +309,13 @@ Software fencing assumes you can change the storage layer to validate tokens. So
 
 When the cluster detects that node N1 should no longer be active, it literally power-cycles N1 via an out-of-band channel, IPMI, an intelligent PDU, the hypervisor's force-stop API. By the time the fence operation returns success, N1 *cannot* be writing to storage, because N1 is electrically off. Only then does the cluster allow N2 to take over.
 
-Linux HA (Pacemaker, Corosync), Oracle RAC, and VMware's HA features all have a STONITH layer. Kubernetes calls the same idea **node fencing**; the `Node` is marked unreachable and pods with persistent volumes won't be rescheduled until either the node is back and healthy or it has been confirmed dead (often via a cluster-API call that powers it off).
+Infrastructure fencing is an option in cluster managers such as Pacemaker. In Kubernetes, the documented non-graceful shutdown procedure uses an explicit out-of-service taint after an operator verifies that the node is shut down. The taint enables force deletion and volume detach for the affected Pods. [Kubernetes node shutdown](https://kubernetes.io/docs/concepts/cluster-administration/node-shutdown/).
 
 STONITH is brutal but unambiguous. It is also expensive, every failover involves real hardware actions, recovery time is dominated by "how long does IPMI take," and a mis-configured fence agent can take out the wrong node. Software fencing (tokens, epochs) is preferred when you control the storage layer. STONITH is the fallback when you do not.
 
 ## 16. How real systems do it
+
+Use these implementation examples as a reference after tracing one handoff. The names and placement of the checks vary by system.
 
 ### Chubby (Google's lock service)
 
@@ -356,15 +329,13 @@ Chubby supports fencing via *sequencers*: when a client acquires a lock, it gets
 
 ZooKeeper is Chubby's open-source cousin. Same idea, different vocabulary. Replicated via ZAB. Exposes znodes (file-system-shaped data). Sessions are leases. *Ephemeral* znodes disappear when the session ends, which is the canonical primitive for leader election: candidates each try to create the same ephemeral node; only one succeeds; the winner is leader; when the winner dies, the node disappears, and the next candidate wins.
 
-ZooKeeper provides a `cversion` on every znode (modification count), which works as a fencing token if the consumer checks it. HDFS, HBase, Kafka (in the pre-KRaft era), Storm, Solr, half the Apache stack runs on ZooKeeper.
+For a queued lock, each client creates an ephemeral sequential node and watches only its immediate predecessor. The client puts a GUID in the path so it can find its own request after a lost create reply. A znode’s `cversion` counts changes to its children. Use a grant identifier with the required ordering and scope when designing a fence. [ZooKeeper lock recipe](https://zookeeper.apache.org/doc/r3.9.4/recipes.html).
 
 ### etcd
 
 etcd is the modern equivalent: Raft-based, gRPC API, key-value model instead of file-system model. Used by Kubernetes for all cluster state.
 
-etcd exposes leases as first-class objects. You create a lease with a TTL, attach keys to the lease, and when the lease expires those keys are deleted. Combined with `compare-and-swap` on a `revision` number, this gives you a complete fencing primitive: every write carries the revision it expects, and the server rejects mismatches.
-
-The Kubernetes API server uses etcd's revision as the *resource version* on every object. When a controller writes back, it does an optimistic concurrency check on resource version. That is, structurally, fencing: an old controller with a stale resource version cannot overwrite a newer one.
+etcd attaches ownership keys to leases and deletes the keys when the lease expires. If the protected data also lives in etcd, its transaction can compare ownership and apply the protected mutation together. A separate data store must perform its own check. Kubernetes `resourceVersion` is an opaque optimistic-concurrency value for an API object. [etcd concurrency API](https://etcd.io/docs/v3.6/dev-guide/api_concurrency_reference_v3/) · [Kubernetes API concepts](https://kubernetes.io/docs/reference/using-api/api-concepts/#resource-versions).
 
 ### HDFS NameNode HA
 
@@ -402,7 +373,7 @@ The unicorn of the case studies. Spanner shards data across many
 **Paxos groups**, one per shard. Each group has a leader chosen via
 Paxos, which holds a leader lease (typically 10 seconds). A valid leader lease can avoid a leadership quorum check, but a timestamped read must also satisfy safe-time and transaction-visibility conditions. Lease validity alone does not make every timestamp immediately readable.
 
-Spanner's third layer is TrueTime. TrueTime exposes `TT.now() → [earliest, latest]`, a tight bound on uncertainty. The leader picks a commit timestamp `s` for each transaction and waits out the uncertainty. It doesn't return ACK to the client until `TT.after(s)` is true, meaning every clock in the fleet now reads later than `s`. This is the *commit-wait* protocol.
+Spanner's third layer is TrueTime. TrueTime exposes `TT.now() → [earliest, latest]`, a tight bound on uncertainty. The leader picks a commit timestamp `s` for each transaction and waits out the uncertainty. It doesn't return ACK to the client until `TT.after(s)` is true, meaning TrueTime’s lower bound on the current time is later than `s`. This is the *commit-wait* protocol.
 
 ![Spanner Paxos group + lease + TrueTime](assets/consensus-leases-and-fencing/10-spanner-paxos-truetime.svg)
 
@@ -473,7 +444,7 @@ The old leader accepted entries it never got committed to a majority, then lost 
 Signal: a client reads a value older than one it already observed, from a node a new leader has since replaced.
 
 <details><summary>Cause and fix</summary>
-Reads were served from local state without confirming leadership was still held (section 10). A leader lease makes this safe only if reads honor it as strictly as writes do; otherwise confirm with a read-index round trip before answering. Serving reads from a leader is an optimization that depends on the lease being respected on the read path too.
+The replica served local state without confirming authority and freshness. In the quorum-confirmed read path, establish current-term commitment, confirm leadership, and wait for the serving replica to apply through the read index (§7). An implementation with a valid read lease can use it for the leadership check.
 </details>
 
 ### A fencing token is accepted out of order
@@ -494,7 +465,7 @@ The lock had no expiry, so the holder's crash left it held permanently (section 
 
 ## 18. What this does not solve
 
-- Consensus does not prevent two nodes from believing they are the leader. It prevents two from being elected in the same term. Belief is local and unfalsifiable, so a node that cannot reach the quorum still holds its old belief; only fencing stops that belief from becoming a write.
+- Consensus does not prevent two nodes from believing they are the leader. It elects at most one leader per term. An isolated former leader cannot commit a write through the replicated log. A separate destination needs its own check.
 - Consensus does not give you a correct failure detector. FLP rules that out in the asynchronous model, so every real system guesses with timeouts and accepts that a slow node and a dead node are indistinguishable (sections 2 and 4).
 - A quorum does not keep a minority available. Quorum intersection is what makes two conflicting decisions impossible, and the same property means the minority side must refuse to act. That is the CAP trade, taken deliberately.
 - A lease does not bound how long its holder believes it. The holder's belief ends when the holder next looks at a clock, and a frozen process does not look. Expiry is a statement about the grantor's view, not the holder's.
@@ -510,45 +481,33 @@ Which way each mechanism fails is a design choice, so make it deliberately:
 | Lease expired, holder unreachable | Wait out the full lease before granting it again. Do not shorten the wait under pressure |
 | A write arrives with no fencing token | Reject it. An unfenced write path is the bug, not the request |
 | A write arrives with a lower token than one already seen | Reject it, and alert: a stale holder is live |
-| Clock uncertainty exceeds the assumed bound | Stop serving lease-based reads and fall back to a quorum read |
+| Clock uncertainty exceeds the assumed bound | Use the quorum-confirmed read path and wait for the required applied state. |
 | The lock service itself is down | Nothing new acquires. Existing holders keep working until their leases expire |
 
 ## 19. In an interview
 
-When a question lands in this space, you have one north-star answer to give before any specifics:
+A single transactional store can enforce many invariants with one conditional write. For example, two checkouts can compete for seat `14C` through the same database row. That service can use a time-limited hold ID without a separate lock service. [Scarce-resource reservation](../10-problems/07-scarce-resource-reservation.md).
 
-> "You cannot prevent two nodes from believing they are the leader. You can only prevent both of them from successfully writing, and that is what fencing does. Consensus tells you what is true, a lease lets you act on it cheaply, and fencing stops you acting on a truth that has gone stale."
+For a distributed lock-manager prompt, draw the ownership service and the protected resource separately. Show a clean acquire and a timed-out acquire. Then show the same holder pausing through expiry. Name each comparison that lets the new holder take over and rejects an old release or delayed write.
 
-After that, every question is a specialization.
+### Configuration and service discovery
 
-"How do you implement distributed locks?" A coordination service can run Raft/Paxos internally (etcd, ZooKeeper, Chubby). Lock ownership can be tied to a lease or session. Acquisition returns a monotonic fencing token. Every operation on the protected resource carries the token. The resource server rejects stale tokens. Renewal is required to hold the lock past TTL. *Never* use Redis SETNX without a fencing token, no matter how many blog posts say Redlock is fine. That argument has been going on for a decade and the safe answer in an interview is the fenced one.
+A client takes a linearizable snapshot of its keys at revision `r` and watches from `r+1`. On disconnect it resumes at the revision after the last one it fully applied. Apply each revision atomically or deduplicate its events on replay so a partial local update can safely restart. If etcd has compacted that history, the client takes another snapshot and starts a new watch. During an outage, stale routing metadata may be acceptable within a stated age. Authority to grant ownership requires a current quorum-backed decision. [etcd API guarantees](https://etcd.io/docs/v3.6/learning/api_guarantees/).
 
-"What if the leader stops sending heartbeats?" Followers wait out an election timeout (with jitter), then bump the term and start an election. Pre-vote (a Raft extension) prevents disruption from a partitioned ex-leader bumping the term unnecessarily. The new leader's first action is to commit a no-op so that its freshness condition is satisfied. The old leader, if it returns, discovers a higher term in any message and steps down.
+### Strict distributed quotas
 
-"Two clients both got told they hold the lock. What now?" Either the lock service is buggy (rare; investigate) or one client is using a stale lease (common; the GC-pause story). The system *must* have a fencing token at the resource layer; if it doesn't, that's the design bug. Fix it there, not in the lock service.
+A quota allocator grants two regions forty units each from a cap of one hundred. The grants reserve 80 units, leaving only 20 to assign. If one region loses its usage report, the allocator cannot safely return its 40 to the available pool. Reissue only verified unused rights after old spends are fenced, or hold the ambiguous portion against the cap until the quota window closes. An abuse limiter may accept a measured approximation. A paid entitlement may require the exact bound. [Distributed rate limiter](../10-problems/01-distributed-rate-limiter.md).
 
-"What is the difference between a lease and a lock?" A lease is a time-bounded grant. A lock expresses exclusion and may instead be tied to a transaction or session whose cleanup releases it. Specify the recovery policy; a TTL is one option, not the definition of all correct locks.
+### Choosing the authority
 
-"Why not just have a single coordinator without consensus?" Because a single coordinator is a single point of failure. To make it HA you need replicas, and for the replicas to agree on which one is active you need consensus. There is no shortcut. You either accept the SPOF or you run consensus.
-
-"How does Spanner avoid using locks for reads?" The leader holds a Paxos lease. Inside the lease window, it knows no other leader can exist for its shard, so it can answer reads from its local log without contacting peers. TrueTime gives it a tight bound on clock uncertainty, so it knows the lease is still valid even without checking. Reads also require safe time and transaction visibility; latency depends on data placement and timestamp choice.
-
-"What happens if your fencing token wraps around?" Use 64-bit integers and you are fine for the heat death of the universe. If you use 32 bits, you are not fine, at high churn this can wrap in months. (This is a real production bug class. Pick wide counters.)
-
-"Why don't you just use Redlock?" Because Redlock without a fencing token cannot prevent a paused client from writing under a stale lock, and Redis is not a consensus system even in cluster mode. The Kleppmann critique stands. Use a real consensus-backed lock service or use fencing tokens at the resource.
-
-### The decision flow
-
-When a system design problem hits a coordination boundary, walk this tree out loud:
+Choose the component that can enforce the protected write.
 
 ![Decision flow](assets/consensus-leases-and-fencing/11-decision-flow.svg)
 
 - Is there agreement to be reached? If so, what's underneath: a
 consensus protocol (Raft, Paxos, ZAB).
-- Is the cost of agreement-per-operation too high? Cache the result
-as a lease.
-- Can the leaseholder pause, partition, or lie? Add a fencing token
-enforced at storage.
+- Is the cost of agreement-per-operation too high? Use a bounded lease where the operation can reuse the grant safely.
+- If the work reaches a separate store, include the destination’s generation check.
 
 Check each operation path separately. Consensus replication protects committed log entries; lease-based reads require timing and freshness checks; writes to external resources need destination-side protection against stale owners.
 
@@ -569,7 +528,9 @@ The problems that use this note: the [distributed rate limiter](../10-problems/0
 
 ### Apply the mechanism
 
-A scheduler pauses after checking its lease, then wakes after another owner starts. Draw the stale write and name the destination that rejects it. Compare a write through a Raft log with a write to an external object store; specify what that store must support. Explain your choice aloud with a drawing in 90 seconds, including the invariant, source of truth, and failure behavior.
+A scheduler pauses after checking its lease, then wakes after another owner starts. Draw the stale write and name the destination that rejects it. Compare a write through a Raft log with a write to an external object store. Explain your choice aloud with a drawing in 90 seconds. Include the invariant, source of truth, and failure behavior.
+
+<details><summary>Worked answer</summary>A stale Raft leader cannot commit new work using its old term. A paused scheduler is an ordinary client and can still submit stale work to the current leader. The replicated state machine compares the scheduler's generation with the installed generation in the same command that would apply the effect. A separate object store must enforce the equivalent condition. For example, put generation and checkpoint in the same object body. Use an object version guaranteed to change when the generation is installed. Read that version with the generation, verify ownership, then require that version in the conditional mutation. If another writer installs a different generation first, the old version fails the precondition. Reading an ownership entry in one object cannot make an unchecked write to a different object safe.</details>
 
 ## 20. Quick Reference
 
@@ -593,18 +554,20 @@ Quorum:
 Paxos / Raft, one line each:
   Paxos  prepare(n) -> promise(n, accepted) -> accept(n, v) -> accepted
   Raft   term + election timeout + log matching + commit index
-         new leader commits a no-op to establish freshness
+         read: current-term commit, quorum authority, apply through read index
          pre-vote stops a returning ex-leader disrupting a healthy quorum
 
 Leases:
-  grant "N1 leads until T"; skip consensus until T
+  use a valid read lease for leadership checks; wait for the required applied state
+  replicated writes still commit through the log
   duration from a MONOTONIC clock, never the wall clock
   expiry is the grantor's view; a frozen holder never observes it
   reads served under a lease must honor it as strictly as writes
 
 Fencing:
   token = monotonically increasing integer issued at acquisition
-  carried on every protected operation; resource rejects token < highest seen
+  install the new generation before completing takeover
+  compare the generation atomically with each protected operation
   compare as INTEGER, 64-bit; string compare puts "9" above "10"
   log variant: leader epoch per entry; truncate on rejoin via epoch->offset
 
@@ -617,13 +580,13 @@ Fail directions:
   quorum lost        -> stop writing
   no token on a write -> reject the write
   lower token seen   -> reject and alert
-  clock bound broken -> stop lease-based reads, fall back to quorum reads
+  clock bound broken -> use quorum authority plus apply-through for linearizable reads
 ```
 
 ## 21. Related Notes
 
 - [Replication](../05-scaling-data/01-replication.md): leader election and failover, the layer consensus sits under.
-- [Distributed Transactions](03-distributed-transactions.md): why replacing the commit coordinator with a consensus group removes the blocking problem, and where fencing stops a zombie coordinator.
+- [Distributed Transactions](03-distributed-transactions.md): how replication lets a replacement coordinator recover a decision while the required quorums remain available.
 - [Transaction Isolation and MVCC](01-transaction-isolation-and-mvcc.md) and [Concurrency Control](02-concurrency-control.md): single-node isolation, which the lease and token machinery here does not provide.
 - [Idempotency Tokens](04-idempotency-tokens.md): the request-level cousin of a fencing token.
 - [Partitioning and Sharding](../05-scaling-data/02-partitioning-and-sharding.md): per-shard leaders, which is where most leases in a real system live.

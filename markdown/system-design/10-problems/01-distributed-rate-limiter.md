@@ -282,43 +282,15 @@ Two mechanisms resolve this, and the choice between them is per rule.
 
 **Independent regional limits**, for rules where bounded overshoot is acceptable. Run one Redis Cluster per region and let each region enforce the full limit against the traffic it sees. The rule `user:42 → 10 uploads/min` becomes 10 per minute in each region the user reaches. For a user pinned to one region by latency-based DNS this is indistinguishable from the exact limit. A roaming user or a distributed attacker can reach `10 × R`, which for three regions is 30 uploads a minute against an abuse rule, and that is usually fine. It is not fine for a quota a customer pays for.
 
-**Quota leasing**, for rules that must hold globally. A central allocator owns the global budget and hands each region a time-bounded slice of it in advance. Europe asks for and receives 1,500 tokens valid for the next 5 seconds, then spends them against its local store with no cross-region call on the request path. It asks for the next lease when its current one is about 70% spent, so renewal overlaps with spending rather than blocking it. Tokens left in an expired lease return to the global pool.
+**Quota leasing**, for a strict global rule. The allocator preallocates spend rights to regions, then the request path spends them locally. For a 9,000-request quota window, three grants of 1,500 reserve 4,500 from that window. The allocator can issue at most the remaining 4,500 until it learns which outstanding rights were unused.
 
-The overshoot is bounded by what is outstanding, not by the number of regions:
+![Three regional grants reserve part of the global window](assets/distributed-rate-limiter-hld/08-quota-grants.svg)
 
-```text
-global limit            9,000 requests/minute
-lease size              1,500 per region per 5 s
-regions                 3
-worst-case in flight    3 x 1,500 = 4,500 tokens leased but unspent
+The grant record includes the window, region, generation, and size. Each region's spending path durably consumes a right with the grant's identity. If regional failover can restore spent tokens, pause that grant until its state is recovered, or fence the previous spender and account for all of that grant as spent. A replacement allocator recovers committed grants before issuing new ones.
 
-if the allocator dies, regions spend their current leases and stop.
-over-admission is at most 4,500 requests, once, then traffic
-falls back to the per-rule failure policy.
-```
+An expired grant may already have been spent. Reclaim only verified unused rights after ensuring that the old grant can no longer be used. For a fixed window, count ambiguous grants against that window. When the allocator is unavailable, regions can spend their valid, already allocated rights, then apply the rule's outage policy. Rights within the 9,000 cap are valid admits, including during the outage.
 
-That number is the point. "Approximate" is a word a business cannot sign off on. "At most 4,500 extra requests during an allocator outage, decreasing if we shorten the lease" is a number they can.
-
-```mermaid
-flowchart TB
-    subgraph us[us-east-1]
-        GWUS[Gateway US] --> RUS[(Redis US)]
-    end
-    subgraph eu[eu-west-1]
-        GWEU[Gateway EU] --> REU[(Redis EU)]
-    end
-    subgraph ap[ap-south-1]
-        GWAP[Gateway AP] --> RAP[(Redis AP)]
-    end
-    GA[Global allocator<br/>owns the 9,000/min budget]
-    GA -. lease 1,500 / 5 s .-> GWUS
-    GA -. lease 1,500 / 5 s .-> GWEU
-    GA -. lease 1,500 / 5 s .-> GWAP
-```
-
-Shortening the lease tightens the bound and raises the allocator's request rate in proportion. A 1-second lease cuts worst-case overshoot to 900 and multiplies allocator traffic by five. That trade is the only dial, and it is per rule.
-
-Notice what did not change in this phase. The algorithm is still a token bucket and the script is the same script. Only the placement of the shared state moved, and the design stopped being one architecture and became a policy per rule.
+If an approximate abuse rule allows duplicated rights, derive an error budget from the largest number of grants that can overlap after failover. With one grant of 1,500 per region outstanding, duplicating all three can permit 4,500 extra admits. Multiple overlapping grants need a larger bound. Smaller grants lower this bound if the maximum number outstanding stays fixed. They require more allocator calls.
 
 **Why phase 4 exists.** Pixie signs a national news outlet. Their `tenant:acme:/search` traffic drives thousands of requests per second at a single Redis key, so one shard in each region now carries a slice of traffic that the other shards do not see. At the same time support wants new rules shipped without a deploy, and a botnet has found `POST /signup`.
 
