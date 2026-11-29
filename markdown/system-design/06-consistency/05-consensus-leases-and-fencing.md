@@ -4,7 +4,7 @@ Worker A owns shard `7`. It pauses just before writing. Worker B takes ownership
 
 The coordination service records who owns shard `7`. The data store decides which writes to accept. Follow the shard from owner election to the write that the data store rejects. [Isolation and MVCC](01-transaction-isolation-and-mvcc.md) covers the case where one database can enforce the whole invariant in a transaction.
 
-## 1. The split brain that motivates everything
+## 1. Split brain after a partition
 
 The coordination service has three replicas and starts with one leader. Their log records ownership for shard 7. The shard's data store is a separate destination. The network separates that leader from the other two replicas. The two connected replicas elect a replacement. The old process still receives requests from clients on its side.
 
@@ -29,6 +29,8 @@ In a five-replica group, any two sets of three replicas overlap. If replicas A, 
 ![Overlapping quorums in a five-replica group](assets/consensus-leases-and-fencing/02-quorum-intersection.svg)
 
 The overlap gives the next round a way to learn earlier accepted state. Paxos adds ballot rules for how to use it. Raft constrains which log may win an election and how it may be committed.
+
+The rest of this note uses one correctness term for single values. A system is **linearizable** if every operation appears to take effect at one instant between its start and its end, as if there were one copy of the data. A read that starts after a write has completed must return that write or a later one. This is the single-object version of the strict serializability from [Transaction Isolation and MVCC](01-transaction-isolation-and-mvcc.md), and it is what a stale read from an old leader violates.
 
 A read quorum is a separate application of the same set arithmetic. With a fixed replica set, `R + W > N` forces a read quorum to intersect a completed write quorum. To infer freshness you also need the replica protocol, versions, and the treatment of concurrent writes. [Leaderless replication](../05-scaling-data/05-leaderless-replication.md) works through an overlapping-quorum history that violates linearizability.
 
@@ -73,11 +75,11 @@ When a majority accepts `(n, v)`, the value `v` is decided.
 
 Walk through why it works:
 
-- No two values decided. Any new ballot's proposer must talk to a
+- **No two values decided.** Any new ballot's proposer must talk to a
 majority, which intersects every prior majority. A value chosen by a previous majority must survive. A value accepted only by a minority may be absent from the new replies. The proposer preserves chosen values by following the highest-accepted-ballot rule among the responses it collects.
 - **Crash safety.** Acceptors persist (a) the highest ballot they
 promised and (b) the highest ballot they accepted along with its value. After a crash and restart, they can pick up where they were. No promise is forgotten.
-- **Asynchrony tolerance.** Phase 1 may be repeated with ever-higher
+- **Delay tolerance.** Phase 1 may be repeated with ever-higher
 ballots. Old proposers' messages are ignored by acceptors that have promised higher.
 
 Suppose ballot `7` chose `X` on A, B, and C, then its proposer died. A proposer at ballot `8` obtains fresh promises from C, D, and E.
@@ -119,15 +121,16 @@ Raft splits the problem into three pieces, deliberately:
 
 ### Roles and terms
 
-Every node is in one of three states: Follower, Candidate, or
-**Leader**. Time is divided into terms, each with at most one
+Every node is in one of three states: follower, candidate, or leader. Time is divided into terms, each with at most one
 leader. Every message carries the term; higher-term messages win, stale-term messages are ignored.
 
 ![Raft node state machine](assets/consensus-leases-and-fencing/04-raft-states.svg)
 
 A follower resets its election timer every time it hears from the current leader. If the timer fires, it bumps the term, becomes a candidate, and asks peers for votes. A node grants its vote if (a) it hasn't already voted in this term, and (b) the candidate's log is at least as up-to-date as its own. If the candidate gets votes from a majority, it becomes leader.
 
-Voters compare the candidates’ last log term first. When terms match, they compare the last index. The rule preserves the committed prefix across elections.
+Voters compare the candidates’ last log term first. When terms match, they compare the last index. Because a committed entry is on a majority, and a winning candidate needs votes from a majority, at least one voter holds that entry and refuses a candidate whose log lacks it. That is how the committed prefix survives elections.
+
+Two refinements keep elections from stalling. Each follower picks its election timeout at random from a range (150 to 300 ms in the Raft paper), so one follower usually times out first and wins before others start competing. With **pre-vote**, a would-be candidate first asks whether peers would vote for it, without raising its term. Peers that still hear from a healthy leader say no. Without pre-vote, a node returning from a partition with a higher term would force the healthy leader to step down.
 
 ### Log replication and commit index
 
@@ -136,9 +139,9 @@ through subsequent heartbeats and apply entries to their state machines in order
 
 ![Raft log replication and commit index](assets/consensus-leases-and-fencing/05-raft-log-replication.svg)
 
-Entry 7 (`y=8`) lives only on the leader. Separate the four milestones for the request.
+Entry 7 (`y=8`) lives only on the leader. A client request passes four separate stages:
 
-| Milestone | What happened |
+| Stage | What happened |
 |---|---|
 | Received | The leader appended entry 7 locally. |
 | Committed | A quorum has the required current-term entry and the leader can advance the commit index. Entry 7 has not reached this point in the diagram. |
@@ -151,14 +154,14 @@ Entry 6 is present on only two of four servers, below the quorum of three. Entry
 
 ### Safety properties
 
-Raft guarantees five properties, but two are the ones to remember:
+Raft proves five safety properties. Two of them carry the argument:
 
 - **Election safety.** At most one leader per term. Enforced by the
 majority vote rule.
 - **Leader completeness.** Once an entry is committed, it appears in
 every subsequent leader's log. Enforced by the "up-to-date log" vote restriction.
 
-Together these mean: committed means committed. No future leadership change can erase a committed entry. That is the entire contract Raft sells you.
+Together they mean no future leadership change can erase a committed entry. Raft guarantees nothing about entries that were never committed, such as entry 7 if the leader crashes now.
 
 ### Stale reads from a partitioned leader
 
@@ -179,32 +182,23 @@ During the joint-consensus transition described in the Raft paper, elections and
 
 ## 8. ZAB, Viewstamped Replication, and EPaxos
 
-Optional comparison. These protocols make different choices about ordering, recovery, and which replica can accept a command.
+These protocols solve the same problem as Raft with different choices. You can skip this section on a first read.
 
-ZAB (ZooKeeper Atomic Broadcast). What ZooKeeper uses internally. Same shape as Multi-Paxos and Raft: leader-based, majority-quorum, log of decisions. The differences are in election style (uses a `zxid`: a 64-bit pair of `(epoch, counter)`) and in how it recovers a new primary by synchronizing logs before accepting writes. The Apache docs call it "primary-backup atomic broadcast." For interview purposes: ZAB ≈ Raft with different vocabulary, used by ZooKeeper.
-
-**Viewstamped Replication (VR).** Predates Paxos's popularity (Liskov
-& Oki, 1988; modernized as VR Revisited). Also leader-based, also majority. The original ancestor of Raft. The "view change" protocol is VR's term for leader election. Largely a footnote unless your interviewer is a Liskov student.
-
-EPaxos and Mencius (leaderless). EPaxos lets *any* replica accept client commands directly without going through a single leader. When two commands don't conflict (different keys), they can both commit in one round-trip. When they conflict, EPaxos runs a second round to agree on order. Mencius rotates leadership across replicas so each client talks to the nearest one. These are wonderful in geo-replicated read-mostly workloads. The fraction of commands that qualify for the fast path depends on workload dependencies and which quorum can respond. Mention them if asked about geo-replicated low-latency writes.
-
-**Flexible Paxos.** A 2016 result by Howard et al.: you don't need
-*every* quorum to be a majority. You just need *Phase 1 quorums and
-Phase 2 quorums to intersect*. So you can shrink one at the cost of the other. This separates the quorum requirements for leader recovery and steady-state acceptance. Fast Paxos and Vertical Paxos are earlier, distinct protocols; do not describe them as consequences of the 2016 result.
+| Protocol | How it differs from Raft | Where you meet it |
+|---|---|---|
+| ZAB (ZooKeeper Atomic Broadcast) | Leader-based with majority quorums, like Raft. It orders entries by a `zxid`, an `(epoch, counter)` pair, and brings followers up to date with a new leader before accepting writes. | ZooKeeper |
+| Viewstamped Replication (Liskov and Oki, 1988) | An earlier leader-based protocol that Raft resembles. It calls a leader change a "view change". | Comparisons of consensus protocols |
+| EPaxos | No single leader. Any replica accepts a command. Commands on different keys commit in one round trip; conflicting commands take a second round to agree on order. | Geo-replicated systems, mostly research |
+| Mencius | Rotates the leader role across replicas so each client can use a nearby one. | Geo-replicated systems, mostly research |
+| Flexible Paxos (Howard et al., 2016) | Only Phase 1 quorums and Phase 2 quorums must intersect, not every pair of quorums, so one can shrink if the other grows. | Sizing quorums for leader recovery versus steady-state writes |
 
 ## 9. Byzantine consensus
 
-Optional failure model. The lease walkthrough in section 10 assumes participants that can crash or lose messages.
-
-Every protocol above assumes nodes either follow the protocol or stop (crash-stop or crash-recovery). They do not assume nodes *lie*.
-
-If you need to tolerate up to *f* nodes that can send arbitrary, contradictory, malicious messages, that's the **Byzantine** model. Cryptocurrencies and high-assurance financial systems live here. Classical results: BFT consensus requires *3f + 1* nodes to tolerate
-*f* Byzantine failures, vs. *2f + 1* for crash-only. Algorithms: PBFT
-(Castro & Liskov, 1999), Tendermint, HotStuff (the basis of Diem / Libra), and Nakamoto consensus (Bitcoin's proof-of-work, which is probabilistic and not a classical consensus protocol).
-
-In a standard FAANG interview about a database or a coordination service, you can almost always state that you assume crash-stop failures, not Byzantine, and move on. If pushed: "we are inside one trust domain, code-signed binaries, mutually-authenticated TLS, the Byzantine model adds protocol cost we don't need."
+Every protocol above assumes a node either follows the protocol or stops. A node that can send arbitrary or contradictory messages is **Byzantine**. Tolerating `f` such nodes takes `3f + 1` replicas instead of `2f + 1`, with protocols such as PBFT, Tendermint, and HotStuff, and blockchains are their main users. A database or coordination service inside one organization assumes crash failures: its binaries are built and deployed by one team and talk over mutually authenticated connections, so the extra protocol cost buys nothing. The lease walkthrough from section 10 on makes the same assumption.
 
 ## 10. Leases, to amortize consensus
+
+Checking with the coordination service's quorum before every write to shard `7` would add a consensus round trip to every write. A lease pays that cost once per grant or renewal instead.
 
 At time 0 the coordination service records that worker A holds shard `7` for ten seconds. This time-bounded grant is a **lease**. A renewal can extend the deadline. Without renewal, the service can grant ownership to another worker after time 10.
 
@@ -247,7 +241,7 @@ The coordination service assigns a monotonically increasing **fencing token** to
 
 ![The data store installs generation 34 before the new owner begins writing](assets/consensus-leases-and-fencing/08-fencing-token.svg)
 
-If the data store merely remembers the highest token it has received, it can still accept a delayed write with `33` between the grant of `34` and the first request carrying `34`. When the system needs an explicit handoff point, B installs `34` at the destination and waits for that installation to commit before starting work. A delayed `33` can only act before the handoff. After the handoff, every protected mutation checks the installed generation in the same atomic operation that changes the data.
+If the data store merely remembers the highest token it has received, it can still accept a delayed write with `33` between the grant of `34` and the first request carrying `34`. For example, B receives `34` at time 10 but doesn't write until time 12. A's delayed write carrying `33` arrives at time 11, when `33` is still the highest token the store has seen, so the store accepts it. When the system needs an explicit handoff point, B installs `34` at the destination and waits for that installation to commit before starting work. A delayed `33` can only act before the handoff. After the handoff, every protected mutation checks the installed generation in the same atomic operation that changes the data.
 
 In a SQL-backed shard, the installer checks its grant, then advances the generation conditionally. The shard update then checks equality. These statements illustrate the destination contract. In a design with multiple protected tables, compare against a locked ownership row or use a transaction that enforces the same condition across those writes.
 
@@ -288,7 +282,7 @@ Production log systems, Kafka, Pulsar, BookKeeper, Raft logs, don't usually call
 
 A Raft follower rejects `AppendEntries` from an older term. Its log-matching checks find a conflicting suffix and replace it with the committed leader’s history. Kafka has separate rules for partition leader epochs. Requests checking an older leader epoch can receive `FENCED_LEADER_EPOCH`. Replicas use epoch history to find where their logs diverged.
 
-KIP-101 in Kafka was the moment this became explicit: every replica keeps a `leader-epoch-checkpoint` file mapping each epoch to the offset at which it started, so on rejoin a replica can correctly find the divergence point. Before KIP-101, Kafka had subtle data-loss bugs in exactly the scenarios fencing is designed to prevent.
+Kafka made this explicit in KIP-101: every replica keeps a `leader-epoch-checkpoint` file mapping each epoch to the offset at which it started, so on rejoin a replica can correctly find the divergence point. Before KIP-101, Kafka had subtle data-loss bugs in exactly the scenarios fencing is designed to prevent.
 
 The same idea shows up under different names:
 
@@ -299,9 +293,9 @@ The same idea shows up under different names:
 | ZooKeeper | `zxid` (epoch part) | Followers reject proposals from old primary |
 | Spanner | Paxos `term` + lease | Replicas reject prepares from old leader |
 | HDFS | JournalNode writer epoch | JournalNodes reject writes from an older active NameNode |
-| Chubby | `instance number` | Clients carry it; servers reject mismatches |
+| Chubby | Lock generation number in the sequencer | Clients carry it; servers that check sequencers reject stale ones |
 
-The pattern, every time: a monotonic number is the source of truth for "who is currently in charge," and the storage layer rejects anyone who shows up with a stale one.
+In each system a monotonic number records who is currently in charge, and the storage layer rejects a request that carries an older one.
 
 ## 15. STONITH and the hardware path
 
@@ -311,81 +305,27 @@ When the cluster detects that node N1 should no longer be active, it literally p
 
 Infrastructure fencing is an option in cluster managers such as Pacemaker. In Kubernetes, the documented non-graceful shutdown procedure uses an explicit out-of-service taint after an operator verifies that the node is shut down. The taint enables force deletion and volume detach for the affected Pods. [Kubernetes node shutdown](https://kubernetes.io/docs/concepts/cluster-administration/node-shutdown/).
 
-STONITH is brutal but unambiguous. It is also expensive, every failover involves real hardware actions, recovery time is dominated by "how long does IPMI take," and a mis-configured fence agent can take out the wrong node. Software fencing (tokens, epochs) is preferred when you control the storage layer. STONITH is the fallback when you do not.
+STONITH leaves no doubt about the old node's state. It is also expensive: every failover involves real hardware actions, recovery time is dominated by "how long does IPMI take," and a mis-configured fence agent can take out the wrong node. Software fencing (tokens, epochs) is preferred when you control the storage layer. STONITH is the fallback when you do not.
 
 ## 16. How real systems do it
 
-Use these implementation examples as a reference after tracing one handoff. The names and placement of the checks vary by system.
+Each system below divides the work the same way: a consensus group decides ownership, a lease or session saves the owner from asking on every operation, and some component rejects a stale owner.
 
-### Chubby (Google's lock service)
+| System | Consensus | Lease or session | What rejects a stale owner |
+|---|---|---|---|
+| Chubby (Google) | Paxos, five replicas in one data center | Client sessions with keep-alives | Services that check the lock's sequencer (lock name plus generation). For services that don't, a lock-delay of up to a minute after a holder fails. |
+| ZooKeeper | ZAB | Sessions; ephemeral znodes vanish when the session ends | The protected service, using a grant ID from the lock recipe. ZooKeeper doesn't check your data store for you. |
+| etcd (Kubernetes' store) | Raft | Leases attached to keys | An etcd transaction that compares the owner key in the same operation as the mutation, when the data lives in etcd. Otherwise the separate store must check. |
+| HDFS NameNode HA | ZooKeeper elects the active NameNode | ZooKeeper session | JournalNodes reject edit-log writes with an older epoch; a hardware fence (`sshfence`, IPMI) as backup |
+| Kafka (KRaft) | Raft among controllers, for metadata only | Broker registrations with the controller | Brokers reject requests with an older `leaderEpoch` |
+| Spanner | Paxos, one group per shard | Leader lease, typically 10 seconds | The Paxos term; replicas reject an old leader's messages |
+| GFS and Bigtable | Chubby | Chunk leases (GFS); Chubby locks (Bigtable) | GFS secondaries accept writes only through the current primary; a Bigtable tablet server that loses its lock stops serving |
 
-Chubby is *the* lease-based lock service. Five replicas in a single data center, Paxos for replication, exposes a hierarchical file-system API. Clients open a session, optionally acquire locks on files, and hold them until session expiry. Sessions are themselves leases "this client is alive until time T," with periodic keep-alives.
-
-Chubby's key insight, in the *Paxos Made Live* paper: most users want a coordination service, not a Paxos library. Building Paxos into every application is a tax nobody pays. Building one robust lock service that everyone calls is a tax everyone pays once. Chubby's heaviest customer is the GFS master election, exactly one GFS master holds the Chubby lock.
-
-Chubby supports fencing via *sequencers*: when a client acquires a lock, it gets an opaque sequencer it can present to other services. Those services validate the sequencer with Chubby before acting on client requests. Crucially, Chubby acknowledges in the paper that not all backends honor sequencers, and that this is a real source of bugs.
-
-### ZooKeeper
-
-ZooKeeper is Chubby's open-source cousin. Same idea, different vocabulary. Replicated via ZAB. Exposes znodes (file-system-shaped data). Sessions are leases. *Ephemeral* znodes disappear when the session ends, which is the canonical primitive for leader election: candidates each try to create the same ephemeral node; only one succeeds; the winner is leader; when the winner dies, the node disappears, and the next candidate wins.
-
-For a queued lock, each client creates an ephemeral sequential node and watches only its immediate predecessor. The client puts a GUID in the path so it can find its own request after a lost create reply. A znode’s `cversion` counts changes to its children. Use a grant identifier with the required ordering and scope when designing a fence. [ZooKeeper lock recipe](https://zookeeper.apache.org/doc/r3.9.4/recipes.html).
-
-### etcd
-
-etcd is the modern equivalent: Raft-based, gRPC API, key-value model instead of file-system model. Used by Kubernetes for all cluster state.
-
-etcd attaches ownership keys to leases and deletes the keys when the lease expires. If the protected data also lives in etcd, its transaction can compare ownership and apply the protected mutation together. A separate data store must perform its own check. Kubernetes `resourceVersion` is an opaque optimistic-concurrency value for an API object. [etcd concurrency API](https://etcd.io/docs/v3.6/dev-guide/api_concurrency_reference_v3/) · [Kubernetes API concepts](https://kubernetes.io/docs/reference/using-api/api-concepts/#resource-versions).
-
-### HDFS NameNode HA
-
-HDFS originally had a single NameNode, single point of failure. HA mode runs two NameNodes (active + standby) plus a quorum of JournalNodes (typically three). The active writes edit-log entries to a majority of JournalNodes via a Paxos-style write. The standby replays the journal.
-
-Failover is coordinated via ZooKeeper (the `ZKFailoverController`). The standby acquires a ZK ephemeral lock and is promoted to active. But, and this is the production lesson, ZK ephemeral expiration is not instant, and the old active might still be alive and writing.
-
-HDFS solves this with two fences:
-
-1. **JournalNode quorum fencing.** Each edit-log write carries an
-   *epoch number*. The new active bumps the epoch when it takes over.
-JournalNodes reject any write with a stale epoch. The old active's writes fail immediately and it kills itself.
-2. STONITH as a backstop. Operators are encouraged to configure a
-hardware fence (`sshfence` or IPMI) so that even if epoch fencing somehow fails, the old active's machine is killed.
-
-The combination, software epoch fencing as the primary, STONITH as backup, is the production-grade pattern.
-
-### Kafka KRaft
-
-Modern Kafka (since 3.x) replaces its ZooKeeper dependency with KRaft a Raft-based controller quorum embedded in Kafka brokers. The controller manages partition leadership, broker membership, and topic metadata. Within each topic-partition, the partition leader is chosen by the controller; producers write to the leader; the leader replicates to in-sync replicas.
-
-Two layers of consensus here:
-
-- The controller quorum runs Raft, replicating the metadata log
-across (typically) three to five controller nodes.
-- Each partition has its own leader, but partition replication is
-  *not* full Raft, it's leader-based replication with the controller
-acting as the source of truth for who the leader is. The `leaderEpoch` is the fencing token.
-
-This split matters. Raft is run on the *control plane* (metadata), which is low-volume and demands strong consistency. The *data plane* (actual messages) uses a simpler protocol that leans on the control plane's decisions. This is a common production pattern: run real consensus on small, important metadata; lean on it for the rest.
-
-### Spanner
-
-The unicorn of the case studies. Spanner shards data across many
-**Paxos groups**, one per shard. Each group has a leader chosen via
-Paxos, which holds a leader lease (typically 10 seconds). A valid leader lease can avoid a leadership quorum check, but a timestamped read must also satisfy safe-time and transaction-visibility conditions. Lease validity alone does not make every timestamp immediately readable.
-
-Spanner's third layer is TrueTime. TrueTime exposes `TT.now() → [earliest, latest]`, a tight bound on uncertainty. The leader picks a commit timestamp `s` for each transaction and waits out the uncertainty. It doesn't return ACK to the client until `TT.after(s)` is true, meaning TrueTime’s lower bound on the current time is later than `s`. This is the *commit-wait* protocol.
+Two patterns recur. Consensus runs on small metadata (who owns what), and the high-volume data path follows its decisions: Kafka replicates messages with plain leader-based replication and uses Raft only for the controllers' metadata log. And production systems layer their fences: HDFS relies on epoch checks at the JournalNodes and keeps a hardware fence as a backup.
 
 ![Spanner Paxos group + lease + TrueTime](assets/consensus-leases-and-fencing/10-spanner-paxos-truetime.svg)
 
-The combination delivers external consistency: if transaction T1 commits before T2 starts (in wall-clock terms anywhere in the fleet), T1's timestamp is less than T2's. This is strict serializability: serializable transactions whose order respects real-time completion before invocation.
-
-Spanner is a perfect example of the layering: **Paxos** for log replication, leader lease for read amortization, TrueTime for clock-skew bounding, and *implicit* fencing through Paxos's term plus the lease's expiry. There is no separate "fencing token" because the Paxos term already serves that role.
-
-### Bigtable / GFS (older but still instructive)
-
-In GFS, the master leases out a chunk to a chunkserver designated as the *primary*. The primary serializes writes to that chunk during the lease. If the primary dies, the master grants a new lease only after the old one has expired. The lease + the master's coordination ensure that at most one primary writes to a chunk at a time. Fencing is implicit: the master tells secondary chunkservers who the primary is, and they refuse writes that don't come through it.
-
-Bigtable uses Chubby to ensure exactly one tablet server owns each tablet at a time. Tablet servers acquire exclusive Chubby locks on their server files; if the lock is lost (Chubby session expired), the tablet server stops serving and exits.
+Spanner adds a bounded clock to the three layers. TrueTime returns an interval `[earliest, latest]` that contains the true time. The leader picks a commit timestamp `s` and doesn't acknowledge the commit until TrueTime's earliest bound has passed `s`. This **commit-wait** guarantees that a transaction which starts after another has committed gets a later timestamp, which gives strict serializability across the whole fleet. A valid leader lease lets a leader skip the quorum check for leadership on a read, but the read still waits until the shard's safe time covers the read timestamp.
 
 ## 17. Incidents
 
@@ -420,7 +360,7 @@ Lease duration was computed from the wall clock, which is allowed to jump both w
 Signal: term or epoch numbers climb steadily; every node logs elections; no entry stays committed long.
 
 <details><summary>Cause and fix</summary>
-The election timeout is close to real round-trip latency, so a slow heartbeat looks like a dead leader (section 7). Raise the timeout well above p99 heartbeat latency, add jitter so candidates do not collide, and enable pre-vote so a partitioned ex-leader cannot bump the term and disrupt a healthy quorum just by returning.
+The election timeout is close to real round-trip latency, so a slow heartbeat looks like a dead leader (sections 4 and 7). Raise the timeout well above p99 heartbeat latency, randomize it so candidates do not collide, and enable pre-vote so a partitioned ex-leader cannot bump the term and disrupt a healthy quorum just by returning.
 </details>
 
 ### The cluster cannot elect anyone and all writes stop
@@ -444,7 +384,7 @@ The old leader accepted entries it never got committed to a majority, then lost 
 Signal: a client reads a value older than one it already observed, from a node a new leader has since replaced.
 
 <details><summary>Cause and fix</summary>
-The replica served local state without confirming authority and freshness. In the quorum-confirmed read path, establish current-term commitment, confirm leadership, and wait for the serving replica to apply through the read index (§7). An implementation with a valid read lease can use it for the leadership check.
+The replica served local state without confirming authority and freshness. In the quorum-confirmed read path, establish current-term commitment, confirm leadership, and wait for the serving replica to apply through the read index (section 7). An implementation with a valid read lease can use it for the leadership check.
 </details>
 
 ### A fencing token is accepted out of order
@@ -534,56 +474,28 @@ A scheduler pauses after checking its lease, then wakes after another owner star
 
 ## 20. Quick Reference
 
-```text
-The three questions, kept separate:
-  consensus  what is true      majority agreement on a value or a log
-  lease      who is in charge  one agreement amortized until time T
-  fencing    who may write     monotonic token validated AT the resource
-
-Impossibility, and the way around it:
-  Two Generals  no agreement over a lossy channel with certainty
-  FLP           no deterministic consensus with one crash, asynchronous model
-  the way out   partial synchrony: assume eventual bounded delay, use timeouts
-                for liveness only, never for safety
-
-Quorum:
-  2f+1 nodes tolerate f failures; any two majorities intersect
-  => two conflicting decisions cannot both be made
-  => the minority must refuse to act (this is the CAP choice)
-
-Paxos / Raft, one line each:
-  Paxos  prepare(n) -> promise(n, accepted) -> accept(n, v) -> accepted
-  Raft   term + election timeout + log matching + commit index
-         read: current-term commit, quorum authority, apply through read index
-         pre-vote stops a returning ex-leader disrupting a healthy quorum
-
-Leases:
-  use a valid read lease for leadership checks; wait for the required applied state
-  replicated writes still commit through the log
-  duration from a MONOTONIC clock, never the wall clock
-  expiry is the grantor's view; a frozen holder never observes it
-  reads served under a lease must honor it as strictly as writes
-
-Fencing:
-  token = monotonically increasing integer issued at acquisition
-  install the new generation before completing takeover
-  compare the generation atomically with each protected operation
-  compare as INTEGER, 64-bit; string compare puts "9" above "10"
-  log variant: leader epoch per entry; truncate on rejoin via epoch->offset
-
-The failure that motivates fencing:
-  holder pauses (GC, live migration) -> lease expires -> new holder works
-  -> old holder wakes believing nothing happened -> writes
-  no amount of lease shortening fixes this; only the resource check does
-
-Fail directions:
-  quorum lost        -> stop writing
-  no token on a write -> reject the write
-  lower token seen   -> reject and alert
-  clock bound broken -> use quorum authority plus apply-through for linearizable reads
-```
+| Topic | Remember |
+|---|---|
+| Consensus | Majority agreement on a value or a log; `2f+1` nodes tolerate `f` failures. |
+| Lease | Ownership granted until time T, so the owner doesn't ask the quorum on every operation. |
+| Fencing | A monotonic token the destination checks in the same operation as the write. |
+| Two Generals, FLP | No certainty over a lossy channel; no guaranteed deterministic consensus with one crash in an asynchronous system. Timeouts drive progress, never safety. |
+| Quorum | Any two majorities overlap, so the minority side must refuse to act. |
+| Linearizable | Each operation appears to happen at one instant between its start and end; a read after a completed write sees it. |
+| Paxos | `prepare(n)` → promise with the highest accepted value → `accept(n, v)` → accepted by a majority means decided. |
+| Multi-Paxos | A stable leader skips phase 1: one round trip per entry. |
+| Raft | Terms, randomized election timeouts, votes only for an up-to-date log, commit a current-term entry on a majority. |
+| Linearizable read in Raft | Confirm leadership with a quorum, record the read index, wait to apply through it, or use a read lease. |
+| Pre-vote | Stops a returning node from forcing a healthy leader to step down. |
+| Lease clocks | Measure with a monotonic clock; the holder stops early and the grantor waits late, by the drift bound. |
+| Paused holder | Lease expiry can't stop a frozen process; only the destination's token check can. |
+| Token rules | Install the new generation before the new owner writes; compare as a 64-bit integer. |
+| Log epochs | Raft term, Kafka leader epoch: storage rejects older epochs; a rejoining replica truncates at the divergence point. |
+| Fail directions | Quorum lost → stop writing · no token → reject · lower token → reject and alert |
 
 ## 21. Related Notes
+
+![The boundary each consistency note covers](assets/consistency-series/series-map.svg)
 
 - [Replication](../05-scaling-data/01-replication.md): leader election and failover, the layer consensus sits under.
 - [Distributed Transactions](03-distributed-transactions.md): how replication lets a replacement coordinator recover a decision while the required quorums remain available.

@@ -21,7 +21,7 @@ The replay result describes the original attempt. A separate resource read can s
 
 ## 2. The token itself
 
-Before any server code, be precise about what the server receives. The token sounds trivial, "just a unique string, right?", but every choice about it has a consequence that surfaces later, usually in production. Four choices matter: who generates it, what goes in it, how it travels, and how long it lives.
+Before the server code, settle what the server receives. Four choices about the token matter: who generates it, what goes in it, how it travels, and how long the server remembers it.
 
 ### Who generates it
 
@@ -53,7 +53,14 @@ The retry loop reuses this object. Persist the object first if the client must r
 
 Use an opaque ID that remains stable for the intent. A client may generate a high-entropy key or reuse a resource ID issued by the server. The server authenticates the caller and scopes the lookup separately. The key supplies no permissions.
 
-The boring, correct answer is a random UUIDv4 or a 128-bit random string. UUIDv4 gives you 122 bits of randomness, which is enough that the global birthday-collision probability is effectively zero even at planet-scale traffic. ULIDs are also fine and have the small advantage of being lexicographically sortable by time, which can help when you want to index them in a database. Anything shorter than 64 bits of entropy is a future incident waiting to happen.
+Use a random UUIDv4 or a 128-bit random string. The risk to size against is two unrelated intents drawing the same key, so that one gets the other's replayed result. With `n` keys drawn from `b` random bits, the chance of any collision is about `n² / 2^(b+1)`:
+
+```text
+1 billion keys, 64 random bits:   10^18 / 3.7 × 10^19   ≈ 3%
+1 billion keys, 122 random bits:  10^18 / 1.1 × 10^37   ≈ 10^-19
+```
+
+UUIDv4 has 122 random bits, so collisions are not a practical concern; 64 bits is too few once keys number in the billions. Scoping the key per principal (below) shrinks `n` further. ULIDs and UUIDv7 also work and sort by creation time, which keeps new keys near each other in a B-tree index.
 
 A customer can send two intentional $5 tips with identical bodies. The first uses `tip-1` and the second uses `tip-2`. A retry of the first still uses `tip-1`. The key identifies the action. A fingerprint of the payload checks whether the caller changed that action while reusing the key.
 
@@ -71,9 +78,9 @@ Content-Type: application/json
 {"order_id": "91827", "amount_cents": 4200, "card_ref": "card_abc"}
 ```
 
-Why the header and not a body field? Two practical reasons. First, the token applies uniformly to every endpoint that needs idempotency, so it shouldn't pollute every request schema. Second, middleware, gateways, proxies, observability, can read headers without parsing the body, which makes it easy to log, rate-limit, or sample on the key without touching application code.
+A header has two advantages over a body field. The token works the same way on every endpoint that needs idempotency, so it doesn't have to appear in every request schema. And middleware, gateways, and proxies can read headers without parsing the body, so they can log or rate-limit on the key without application code.
 
-A few scope rules that save pain later. The key's namespace is *(authenticated principal, endpoint)*, not global. Two different customers sending the same UUID by coincidence must not collide. Replaying yesterday's `POST /charges` token against `DELETE /charges/123` must not match. A composite key of authenticated principal, operation type, and client key gives each operation its own scope. If an API requires a key to be exclusive across routes, it needs a broader unique key and must verify the stored operation type on replay.
+The key's namespace is *(authenticated principal, endpoint)*, not global. Two different customers sending the same UUID by coincidence must not collide. Replaying yesterday's `POST /charges` token against `DELETE /charges/123` must not match. A composite key of authenticated principal, operation type, and client key gives each operation its own scope. If an API requires a key to be exclusive across routes, it needs a broader unique key and must verify the stored operation type on replay.
 
 ### How long it lives
 
@@ -83,7 +90,7 @@ Set the replay window from the client and queue retry budgets. A mobile app can 
 
 One subtle rule about lifetime: the *response* you cached has to remain valid for the *whole* lifetime of the token. If you cache the `200 OK` for a charge for 24 hours, but the charge gets refunded six hours later, a retry at hour seven will still get back the original "approved" response. That's usually fine. The retry is asking *"did my charge succeed?"* and the honest answer is *"yes, it did, what happened to it afterward is a different question."* But it's worth being explicit about: the token replays the *outcome of the original request*, not the *current state of the resource*.
 
-That's the whole anatomy: a random, opaque, client-minted string, tied to an intent, scoped per principal-and-route, carried in a header, and remembered by the server for a bounded window. With that in hand, we can finally turn to the server and ask the question we've been circling: *what does the handler have to do, in what order, to honor the contract?*
+The server now receives a random key, tied to one intent and scoped to the caller and route, and must remember it for a bounded window. The next sections build the handler that honors the section 1 table, starting with the version most people write first.
 
 
 ## 3. The naive handler, and how it breaks
@@ -166,7 +173,7 @@ Two attempts with the same key reach a single handler instance before either has
 
 ```text
 t = 0 ms    G1: locks mu, reads seen[key], miss, unlocks mu
-t = 1 ms    G2: locks mu, reads seen[key], miss, unlocks mu  ← uh oh
+t = 1 ms    G2: locks mu, reads seen[key], miss, unlocks mu
 t = 2 ms    G1: calls cards.Authorize(...)   (will take 400 ms)
 t = 3 ms    G2: calls cards.Authorize(...)   (will take 400 ms)
 t = 402 ms  G1: card network approves auth_id=A1
@@ -181,23 +188,21 @@ t = 409 ms  G2: returns 200 with A2 to its caller
 
 The provider authorized the amount twice. The second write-back replaced A1 with A2, so later retries return A2.
 
-This is the same outcome as the original bug. The idempotency layer didn't help. The mutex made us *feel* safe, but it only protected the integrity of the map, not the integrity of "at most one charge per token."
+The customer is charged twice, as if there were no idempotency layer. The mutex kept the map's memory consistent, but nothing enforced "at most one charge per key."
 
-### Where exactly did it fail
+### Where it failed
 
-Stare at the timeline and the failure mode is obvious. The mutex was held during the *check* and the *write*, but it was released for the entire 400 ms of `cards.Authorize`. That gap is the race window. Anything that arrives during the gap sees a miss, even though another goroutine is mid-flight on the same key.
+The mutex was held during the check and during the write-back, and released for the entire 400 ms of `cards.Authorize`. That gap is the race window. Anything that arrives during the gap sees a miss, even though another goroutine is mid-flight on the same key.
 
-You might be tempted to fix this by holding the mutex across the whole handler, check, charge, write-back, all under one lock. Don't. That mutex is global. Holding it across a 400 ms card-network call means *every* charge in the system, even ones with different keys, serializes behind every other charge. Throughput collapses from thousands per second to two-and-a-half. You've turned a correctness bug into an availability bug.
+Holding the mutex across the whole handler would close the gap, but the mutex is shared by every request. Holding it across a 400 ms card-network call makes every charge in the process, even ones with different keys, wait behind every other charge, so throughput falls to `1 / 0.4 s = 2.5` charges per second.
 
-The mutex misses two boundaries.
+The handler has two separate defects.
 
-Failure 1: the check-and-act gap. Between "I checked and it wasn't there" and "I wrote that it's there now," other goroutines are free to do the same check and reach the same conclusion. This is the classic *time-of-check to time-of-use* (TOCTOU) race. The fix isn't a bigger mutex, it's making the *claim* of the key atomic with the *check* of the key. Database-people know this move: `INSERT ... ON CONFLICT DO NOTHING` does it in one round trip. Redis-people know it as `SET NX`. Either way, the primitive we need is "atomically reserve this key, telling me whether I was the first."
+**The check-and-act gap.** Between "I checked and it wasn't there" and "I wrote that it's there now," other goroutines can run the same check and reach the same conclusion. This is a **time-of-check to time-of-use (TOCTOU)** race. The check and the claim have to be one atomic operation that reserves the key and reports whether this caller was first. In PostgreSQL that is `INSERT ... ON CONFLICT DO NOTHING`; in Redis it is `SET NX`.
 
-Failure 2: the in-memory map. `h.seen` is a `map` in one Go process. The moment you run two replicas of this service behind a load balancer, which you will, on day one of production, the retry can land on a different pod that has never heard of this key. Both pods will hit the card network. Both pods will write to their own local maps. The mutex on either pod was guarding the wrong thing all along: the shared state of "have we seen this token" doesn't live in any single process's RAM. It has to live somewhere both replicas can see, with semantics strong enough to support the atomic claim from Failure 1.
+**The in-memory map.** `h.seen` lives in one Go process. With two replicas behind a load balancer, the retry can land on a pod that has never seen the key, and both pods call the card network. The record of which keys have been claimed has to live in a store every replica uses, and that store has to support the atomic claim.
 
-So the naive handler taught us two things by failing. The token's storage has to be shared across all servers that might handle the retry, and the act of claiming a token has to be atomic with checking for it. One operation, not two. A handler that satisfies both can finally honor the contract from section 1.
-
-Which lands us, naturally, at the next question: where do we put the token, and what's the smallest atomic operation we can express on that store?
+Section 4 chooses that store.
 
 
 ## 4. Where the token lives
@@ -213,7 +218,7 @@ Put the claim at the boundary that can enforce it. For a local write, use the sa
 
 ### A claim in the transaction
 
-The primary key is the authority for one local checkout. A second insert with the same key waits for the first transaction's outcome. If the first commits, the second statement can load and replay it. If the first rolls back, the second can claim the key. Section 5 shows both paths.
+The primary key is the authority for one local checkout. When a second transaction inserts the same key, PostgreSQL finds the first transaction's uncommitted entry in the unique index. It can't yet say whether that entry will exist, so the second insert waits for the first transaction to finish, the same way a writer waits on a row lock in [Concurrency Control](02-concurrency-control.md). If the first commits, the second insert reports a conflict and the handler loads and replays the stored result. If the first rolls back, the second insert succeeds and claims the key. Section 5 shows both paths.
 
 ### A claim in a cache
 
@@ -255,7 +260,7 @@ The replay table's primary key is an unambiguous encoding of the authenticated p
 
 `request_hash` is the SHA-256 of the request body bytes in this example. We store it so we can detect a client misusing the key, same key, *different* body, and reject the call instead of silently replaying the wrong response. Section 7 gives this case its full treatment, but the column belongs on the table from day one.
 
-`status` is the two-state machine: `pending` while the work is in flight, `completed` when the response is final. An ordinary concurrent reader sees the row only after it becomes `completed` and commits. The external operation in Chapter 6 can instead commit its `pending` state.
+`status` has two states: `pending` while the work is in flight and `completed` when the response is final. In this handler the row is inserted as `pending` and updated to `completed` in the same transaction, so other sessions only ever see it `completed`. [Idempotency Across External Effects](06-idempotency-for-external-effects.md) commits the `pending` state on its own, before the provider call, and needs both states.
 
 `response_status` and `response_body` are the cached response. They're what we replay to every retry that arrives after the first commit.
 
@@ -459,7 +464,7 @@ The server stored the fingerprint alongside `checkout-7`. A matching key reaches
 | Same scoped key, with only the JSON field order changed. | Exact-byte contract returns 422. A semantic contract can accept it after validating the decoded fields. |
 | Same literal key under another authenticated account. | This is a different scoped key. It cannot retrieve the first account's response. |
 
-A retry layer can change whitespace or regenerate fields accidentally. A caller can also reuse the key for a different intent. Compare at the boundary the API actually promises.
+A retry layer can change whitespace or regenerate fields accidentally. A caller can also reuse the key for a different intent. Compare whatever the API promises to treat as the same request: exact bytes, or the decoded fields.
 
 ### The canonicalization trap
 
@@ -511,9 +516,7 @@ The hint gives separate instructions for a retry and a new operation.
 
 Give the mismatch reason without returning the stored request. The original body can contain sensitive data.
 
-### Putting it together
-
-Fingerprints validate what was requested within an authenticated scope. Retention determines how long the service can find that fingerprint and replay the result.
+The fingerprint checks what was requested within an authenticated scope. The next question is how long the service keeps the row that holds it.
 
 ## 8. Replay retention and cleanup
 
@@ -569,7 +572,7 @@ Choose a mechanism by the effect you need to protect. These four options enforce
 
 ### Pattern 1: PUT with a client-chosen resource ID
 
-The cleanest alternative, and the one large APIs reach for whenever the operation is "create a resource." Instead of `POST /charges` with an `Idempotency-Key` header, the client picks the resource's identifier up front and does:
+When the operation creates one resource, the client can choose the resource's identifier up front and send a `PUT` instead of a `POST` with an `Idempotency-Key` header:
 
 ```http
 PUT /charges/checkout-7 HTTP/1.1
@@ -579,7 +582,7 @@ Content-Type: application/json
 {"order_id": "91827", "amount_cents": 4200, "card_ref": "card_abc"}
 ```
 
-Notice what's different. There's no separate idempotency key. The resource ID *is* the idempotency key. The server's dedupe storage isn't a separate `idempotency_keys` table, it's the primary key on the `charges` table itself:
+The resource ID serves as the idempotency key, and the primary key on the `charges` table does the deduplication, so there is no separate `idempotency_keys` table:
 
 ```go
 res, err := tx.ExecContext(ctx, `
@@ -594,11 +597,9 @@ if rows, _ := res.RowsAffected(); rows == 0 {
 }
 ```
 
-The whole token system collapses into "the resource has a unique primary key, and we use `INSERT ... ON CONFLICT` on it." No `idempotency_keys` table, no janitor, no TTL. The deduplication identity lasts as long as the resource or a retained tombstone. Deleting and recreating the identifier can re-enable the operation. A repeated PUT can be idempotent for stored resource state while still creating different responses or auxiliary effects; verify the API contract.
+There is no registry table, no cleanup job, and no TTL. The deduplication identity lasts as long as the resource or a retained tombstone. Deleting and recreating the identifier can re-enable the operation. A repeated PUT can be idempotent for stored resource state while still creating different responses or auxiliary effects; verify the API contract.
 
-When it's better than the header approach: any time the operation creates a single resource and the client can reasonably name it. Cleaner contract, less infrastructure, no expiry.
-
-**When it isn't**: operations that aren't "create a resource", actions, batch operations, anything that mutates multiple things at once. You can't PUT a "send-this-email" or "rebalance-portfolio" cleanly; those want a header on a POST. And even for resource creation, some systems can't tolerate client-chosen IDs (database performance reasons, ID-format constraints, hostility to sequential keys for predictable URLs). When PUT with client IDs fits, use it. When it doesn't fit, don't force it.
+It fits when the operation creates a single resource and the client can name it. It doesn't fit actions, batch operations, or anything that changes several things at once: "send this email" or "rebalance this portfolio" has no natural resource to `PUT`, so those use a header on a `POST`. Some systems also can't accept client-chosen IDs, because of ID-format rules or because the server must control the key for index locality.
 
 ### Pattern 2: Conditional writes with ETags
 
@@ -630,13 +631,11 @@ if rows, _ := res.RowsAffected(); rows == 0 {
 }
 ```
 
-**When it's better**: stateful updates where the right semantics aren't "do this exactly once" but "apply this change *only if* the world still looks the way you thought it did." It's strictly more powerful for updates because it also catches *concurrent edits*, not just network-level retries.
-
-**When it isn't**: pure side-effect operations where there's no "version" to anchor the precondition against. A charge isn't an update to an existing resource; the precondition makes no sense.
+It fits updates where the rule is "apply this change only if the resource is still the version I read." That also catches a concurrent edit by someone else, which an idempotency key doesn't. It doesn't fit operations that create something new, such as a charge, because there is no existing version to compare against.
 
 ### Pattern 3: Content-addressable storage
 
-For operations where the *content itself* uniquely identifies the request, you can skip identifiers entirely and use the hash of the content as the key. Git does this. Every blob, tree, and commit is named by the SHA-1 (now SHA-256) of its contents. Docker image layers do this. Storing the same content twice is a guaranteed no-op because both writes hash to the same address:
+For operations where the *content itself* uniquely identifies the request, you can skip identifiers entirely and use the hash of the content as the key. Git names every blob, tree, and commit by a hash of its contents (SHA-1 by default, with SHA-256 repositories as an option), and Docker names image layers the same way. Storing the same content twice is a no-op because both writes hash to the same address:
 
 ```go
 key := sha256.Sum256(content)
@@ -649,11 +648,9 @@ _, err := tx.ExecContext(ctx, `
 `, addr, content)
 ```
 
-A retry uploading the same content collides on `content_hash` and does nothing. The system is naturally idempotent without any client cooperation. The client doesn't even need to know about idempotency, doesn't need to mint a token, doesn't need to do anything special on retry. The content's identity is the dedupe mechanism.
+A retry uploading the same content collides on `content_hash` and does nothing. The client doesn't mint a token or do anything special on retry.
 
-**When it's better**: storage operations, immutable artifacts, anything where "same bytes = same operation" is true. Git's entire model depends on this; it's why merging the same commit twice does nothing.
-
-**When it isn't**: anything where "same bytes ≠ same intent." Recall the tipping example from section 2, two $5 tips have identical payloads but are different intents. Content addressing actively *breaks* idempotency for those cases. Use it only when the content really is the identity.
+It fits storage of immutable artifacts, where the same bytes always mean the same operation. It is wrong wherever the same bytes can mean different intents. The two $5 tips from section 2 have identical payloads, and content addressing would merge them into one.
 
 ### Pattern 4: At-least-once delivery plus downstream dedupe
 
@@ -671,6 +668,9 @@ For Kafka-to-Kafka processing, a transaction can couple output records and consu
 | Content-addressed object | Identity of immutable bytes. | Reuse the same blob. Other effects need their own identity. |
 | Consumer inbox | Event identity within the consumer's database. | A repeated event cannot apply the same local business write again. |
 
+> [!IMPORTANT]
+> Claim the key and make the effect in one transaction. The unique insert decides which attempt does the work, and the stored response answers every later attempt.
+
 ## 10. Incidents
 
 Each symptom below is one you will meet in a ticket or a page, with the signal that identifies it and the section holding the fix.
@@ -680,7 +680,7 @@ Each symptom below is one you will meet in a ticket or a page, with the signal t
 Signal: two rows in `charges` seconds apart, same card, same amount; both authorizations approved by the network; no exception anywhere.
 
 <details><summary>Cause and fix</summary>
-Two attempts reached the provider with separate authorization identities. No component misbehaved, which is why no alert fired. The fix is the whole note: a client-supplied key, a uniqueness claim in the database, and the external call carrying that key down to the card network (sections 5 and 6).
+Two attempts reached the provider with separate authorization identities. No component misbehaved, which is why no alert fired. The fix combines a client-supplied key, a uniqueness claim in the database, and the external call carrying that key down to the card network (sections 5 and 6).
 </details>
 
 ### Two concurrent retries both do the work
@@ -724,11 +724,11 @@ Expiry raced the client's retry schedule (section 8). Retention has to exceed th
 
 ## 12. In an interview
 
-The signal that separates a strong answer here is naming where the dedupe is enforced. Candidates who say "we'd use an idempotency key" and stop have described the header; the design is in whether the claim and the work share a transaction, and what happens when the process dies between them.
+Say where the deduplication is enforced. "We'd use an idempotency key" only describes the header. The design is whether the claim and the work share a transaction, and what happens when the process dies between them.
 
 | Question | A good answer | What a staff answer adds |
 |---|---|---|
-| How do you prevent a retry from writing the same local checkout twice? | Claim the scoped key with a unique insert in the checkout transaction. | If the write is a provider charge, also preserve and reconcile the provider operation as in [Chapter 6](06-idempotency-for-external-effects.md). |
+| How do you prevent a retry from writing the same local checkout twice? | Claim the scoped key with a unique insert in the checkout transaction. | If the write is a provider charge, also preserve and reconcile the provider operation as in [Idempotency Across External Effects](06-idempotency-for-external-effects.md). |
 | Where does the operation identity come from? | The client can generate it when the user starts the action. | A previously issued resource ID can also work if it identifies the same intent and the server enforces its uniqueness. |
 | Where do you store it? | In the same transaction as the local business write. | A cache can reduce traffic. If the effect is external, a durable operation record and provider identity support recovery even when that cache is lost. |
 | What if the process dies mid-request? | Retry | For a purely local effect, nothing is half-done: the claim and the write share a transaction. For an external call it is a three-phase protocol with a pending row, covered in the external-effects note |
@@ -794,9 +794,11 @@ Request identities and conditional operations:
 
 ## 14. Related Notes
 
+![The boundary each consistency note covers](assets/consistency-series/series-map.svg)
+
 - [Idempotency Across External Effects](06-idempotency-for-external-effects.md): the protocol for when the effect is a call to someone else's system, where the claim and the effect cannot share a transaction.
 - [Transaction Isolation and MVCC](01-transaction-isolation-and-mvcc.md): why the claim and the business write must share one transaction, and how to protect a resource when two distinct operation IDs write it.
-- [Concurrency Control](02-concurrency-control.md): the uniqueness constraint and first-committer-wins machinery that makes the claim safe.
+- [Concurrency Control](02-concurrency-control.md): the lock-manager wait behind the unique-index conflict that makes the claim safe.
 - [Distributed Transactions](03-distributed-transactions.md): the outbox, the exactly-once contract, and why every saga compensation needs to be idempotent.
 - [Consensus, Leases, and Fencing](05-consensus-leases-and-fencing.md): fencing tokens, the same idea applied to who may write rather than to whether a write repeats.
 - [REST API Design](../03-data-modeling/12-rest-api-design.md): where the header sits in the contract, and the HTTP semantics behind the PUT and ETag shapes.

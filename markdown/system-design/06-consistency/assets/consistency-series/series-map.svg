@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 720" font-family="ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="14">
+  <style>
+    .title { font-size: 19px; font-weight: 700; fill: #111827; }
+    .sub   { font-size: 14px; fill: #4b5563; }
+    .zone  { font-size: 15px; font-weight: 700; letter-spacing: .04em; }
+    .card  { fill: #ffffff; stroke-width: 1.6; }
+    .name  { font-size: 16px; font-weight: 700; fill: #111827; }
+    .q     { font-size: 15px; fill: #1f2937; }
+    .m     { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; fill: #4b5563; }
+  </style>
+
+  <text x="600" y="32" text-anchor="middle" class="title">The boundary each consistency note covers</text>
+  <text x="600" y="54" text-anchor="middle" class="sub">Each box is wider than the one inside it. A note in an outer box handles what the inner boxes cannot reach.</text>
+
+  <!-- Outer: a system you don't run -->
+  <rect x="30" y="74" width="1140" height="630" rx="14" fill="#fff7ed" stroke="#c2410c" stroke-width="2"/>
+  <text x="52" y="102" class="zone" fill="#9a3412">A SYSTEM YOU DON'T RUN  ·  payment provider, email API</text>
+
+  <!-- Middle: several machines you run -->
+  <rect x="55" y="118" width="1090" height="452" rx="12" fill="#ecfdf5" stroke="#047857" stroke-width="2"/>
+  <text x="77" y="146" class="zone" fill="#065f46">SEVERAL MACHINES YOU RUN  ·  shards, services, workers</text>
+
+  <!-- Inner: one database -->
+  <rect x="80" y="162" width="1040" height="212" rx="10" fill="#eff6ff" stroke="#1d4ed8" stroke-width="2"/>
+  <text x="102" y="190" class="zone" fill="#1e40af">ONE DATABASE</text>
+
+  <!-- Inner cards: 01, 02, 04 -->
+  <rect x="102" y="204" width="324" height="152" rx="8" class="card" stroke="#1d4ed8"/>
+  <text x="120" y="232" class="name">01  Isolation and MVCC</text>
+  <text x="120" y="262" class="q">What can a concurrent transaction</text>
+  <text x="120" y="282" class="q">see, or overwrite?</text>
+  <text x="120" y="316" class="m">snapshots · row locks</text>
+  <text x="120" y="336" class="m">Serializable (SSI)</text>
+
+  <rect x="438" y="204" width="324" height="152" rx="8" class="card" stroke="#1d4ed8"/>
+  <text x="456" y="232" class="name">02  Concurrency Control</text>
+  <text x="456" y="262" class="q">How does the engine schedule</text>
+  <text x="456" y="282" class="q">access underneath?</text>
+  <text x="456" y="316" class="m">latches · 2PL locks</text>
+  <text x="456" y="336" class="m">version storage</text>
+
+  <rect x="774" y="204" width="324" height="152" rx="8" class="card" stroke="#1d4ed8"/>
+  <text x="792" y="232" class="name">04  Idempotency Tokens</text>
+  <text x="792" y="262" class="q">Is this request a retry of one</text>
+  <text x="792" y="282" class="q">that already ran?</text>
+  <text x="792" y="316" class="m">scoped key, claimed in the</text>
+  <text x="792" y="336" class="m">same transaction as the effect</text>
+
+  <!-- Middle cards: 03, 05 -->
+  <rect x="102" y="394" width="490" height="156" rx="8" class="card" stroke="#047857"/>
+  <text x="120" y="422" class="name">03  Distributed Transactions</text>
+  <text x="120" y="452" class="q">How do several shards or services</text>
+  <text x="120" y="472" class="q">end with one outcome?</text>
+  <text x="120" y="506" class="m">2PC · commit decision on a majority</text>
+  <text x="120" y="526" class="m">sagas · transactional outbox</text>
+
+  <rect x="608" y="394" width="490" height="156" rx="8" class="card" stroke="#047857"/>
+  <text x="626" y="422" class="name">05  Consensus, Leases, and Fencing</text>
+  <text x="626" y="452" class="q">Who is the single writer, and how does</text>
+  <text x="626" y="472" class="q">storage reject the old one?</text>
+  <text x="626" y="506" class="m">majority quorum · lease</text>
+  <text x="626" y="526" class="m">fencing token checked at the store</text>
+
+  <!-- Outer card: 06 -->
+  <rect x="55" y="590" width="1090" height="96" rx="8" class="card" stroke="#c2410c"/>
+  <text x="77" y="618" class="name">06  Idempotency Across External Effects</text>
+  <text x="77" y="646" class="q">How do you recover an effect whose result you never saw?</text>
+  <text x="77" y="672" class="m">commit pending before the call · same provider key on every retry · finalize once</text>
+</svg>

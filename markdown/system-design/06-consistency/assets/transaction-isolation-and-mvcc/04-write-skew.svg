@@ -37,7 +37,7 @@
   <!-- outcome -->
   <rect x="190" y="296" width="940" height="56" rx="10" class="grey"/>
   <text x="210" y="320" class="badtx">Nobody is on call, and no engine rejected anything.</text>
-  <text x="210" y="342" class="note">The write sets are {alice} and {bob}. They do not intersect, so first-committer-wins has no conflict to find.</text>
+  <text x="210" y="342" class="note">The write sets are {alice} and {bob}. They do not intersect, so the same-row write check has no conflict to find.</text>
 
   <text x="190" y="386" class="note">This is why snapshot isolation permits write skew: its check is for overlapping writes, and the damage here is done by overlapping reads.</text>
 </svg>

@@ -1,6 +1,6 @@
 # Idempotency Across External Effects
 
-Hold `h7` needs a $30 authorization. Provider A accepts the authorization, but its reply is lost. The checkout service has to recover what happened before it can fulfill or compensate the booking.
+A customer holds seat hold `h7` (a temporary reservation, like seat `14C` in [Concurrency Control](02-concurrency-control.md)) and checks out for $30. The checkout service asks payment provider A for a card **authorization**, which reserves $30 on the card without moving it; a later **capture** collects the money. Provider A accepts the authorization, but its reply is lost. The checkout service has to find out what happened before it can fulfill or compensate the booking.
 
 | Event | What the checkout service can establish |
 |---|---|
@@ -8,13 +8,21 @@ Hold `h7` needs a $30 authorization. Provider A accepts the authorization, but i
 | It sends the request. Provider A accepts, then the reply is lost. | The service still knows only that `auth-7` is pending. |
 | A worker or verified webhook obtains the result for `auth-7`. | Matching evidence can complete the local authorization once. |
 
-[Idempotency Tokens](04-idempotency-tokens.md) puts a local effect and its replay record in one transaction. Here two systems record separate outcomes, so the provider's identity and evidence become part of recovery.
+[Idempotency Tokens](04-idempotency-tokens.md) puts a local effect and its replay record in one transaction. Here the effect happens in the provider's system, which your transaction can't include, so recovery depends on an identity the provider also records and on evidence of what the provider did.
 
 ## 1. Define the operation before making the call
 
-The client submits key `checkout-h7`. Scope it by authenticated principal and operation type. Another tenant can use those same bytes and still reach only its own operation. Persist the validated request or a durable reference to it, its fingerprint, and a stable provider key before calling the provider. A hash alone cannot reconstruct a request after the handler dies.
+One payment carries three identifiers, each scoped to a different system:
 
-Store the local operation ID and its mapping to provider A, account `merchant-9`, and stable provider key `auth-7`. The schema stores a UUID for the local operation ID. The shorter label names the provider key in the walkthrough. Each retry uses that same provider, account, payload, and key. Capture, void, and refund each get their own identities.
+| Identifier | Example | Chosen by | Unique within |
+|---|---|---|---|
+| Client key | `checkout-h7` | The client, sent as `Idempotency-Key` | The authenticated principal and operation type, as in Idempotency Tokens |
+| Operation ID | a UUID | The checkout service | The checkout service's database |
+| Provider key | `auth-7` | The checkout service, sent to the provider as its idempotency key | Provider A's account `merchant-9` |
+
+The provider key is separate from the client key because one checkout leads to several provider operations (authorize, then capture or void), each needing its own provider key, and because provider keys share one namespace per merchant account across all your customers.
+
+Before calling the provider, persist the client key, the operation ID, the provider key, the validated request (or a durable reference to it), and its fingerprint. A recovery worker that takes over after the handler dies must resend exactly the same request with the same provider key, and a hash alone can't rebuild the request. Every retry uses the same provider, account, payload, and key. Capture, void, and refund each get their own operation and provider key:
 
 | User action | Business reference | Provider operation |
 |---|---|---|
@@ -57,9 +65,11 @@ This table is specific to authorizations. The authenticated service derives `pri
 
 `pending` means the final outcome is unresolved locally. It includes a call not yet started, a call still executing, and a call whose response was lost. Elapsed time alone cannot distinguish those cases.
 
-With this record in place, you can separate the short database transactions from the network call.
+With this record in place, the next section splits the work into short database transactions around the network call.
 
 ## 2. Claim, call, and record
+
+In Idempotency Tokens, the claim, the business write, and the stored response committed together. That doesn't work here. If the handler opened a transaction, inserted the claim, called the provider, and committed afterwards, two things go wrong. The transaction would hold its row lock and its snapshot for the length of the provider call, which can be seconds, and [Transaction Isolation and MVCC](01-transaction-isolation-and-mvcc.md) showed what a long-held snapshot does to cleanup. Worse, if the process crashed after the provider authorized the card, the transaction would roll back and erase the only record that a call was ever made. So the protocol uses two short transactions with the call between them.
 
 ![Claim and commit, call the provider with a stable key, then record a confirmed outcome](assets/idempotency-for-external-effects/01-three-phase-protocol.svg)
 
@@ -67,7 +77,11 @@ First insert the operation as `pending` and commit. Use `INSERT … ON CONFLICT 
 
 A duplicate compares the stored fingerprint before using any stored response. A mismatch is a rejected request, not a new attempt. A matching `pending` operation returns an operation-status URL or an in-progress response. A matching terminal operation replays its recorded result.
 
-A handler that knows it inserted and committed the new claim can send the request. If it loses the commit reply, it reads or retries the same scoped claim. Compare the stored fingerprint before returning either pending or completed status. Another caller could have claimed the same key with different input while the outcome was unclear. Finding a matching pending row recovers the operation identity. The row alone does not establish which caller now owns the send. Return pending and let the recovery path resume it. An authoritative lookup with no row permits another attempt of the same scoped claim through the unique insert.
+Only a handler that knows its own insert committed sends the request. A handler whose commit reply was lost reads the scoped key again:
+
+- **No row.** Its insert didn't commit. It retries the same insert.
+- **A row with a different fingerprint.** Another request claimed the key with different input. It rejects the request.
+- **A matching pending row.** The row may be its own or another attempt's with the same input, and it can't tell which. If it sent now, it might send while another handler is also sending. It returns pending and leaves the send to the recovery worker in section 4.
 
 Classify the provider outcome:
 
@@ -89,7 +103,7 @@ if fingerprint differs: reject
 if terminal: replay
 if existing pending claim or ownership is uncertain: return in-progress status
 
-if the provider adapter cannot dispatch inside the safe window:
+if the provider adapter cannot dispatch inside the safe replay window (section 4):
     leave pending for reconciliation and return status
 result = provider.authorize(stored_payload, stored_provider_key)
 if result is confirmed success or confirmed terminal decline:
@@ -133,7 +147,7 @@ COMMIT
 
 The business write and terminal operation state share the transaction. A competing finalizer waits, then sees the terminal result and performs no second business write. A conflicting observation needs investigation; silently overwriting the earlier result would make the response depend on which worker finished last.
 
-If this commit's response is lost, read the operation again. Either the complete local change committed, or it did not. Retry finalization using the same operation ID and confirmed provider result. The uncertainty is about your observation of commit, not partial database atomicity.
+If this commit's response is lost, read the operation again. Either the complete local change committed, or none of it did, so the only unknown is which. Retry finalization using the same operation ID and confirmed provider result.
 
 Once finalization is safe to repeat, recovery can use it without racing the original handler.
 
@@ -151,6 +165,8 @@ For each operation:
 An empty lookup can mean the first call is still in transit, is processing, or is absent from a lagging lookup view. Record a decline only when evidence is terminal under the provider contract.
 
 ### Last safe replay
+
+A provider remembers an idempotency key only for a limited time. Once it forgets `auth-7`, a resend with that key looks like a new request and creates a second authorization. So replay has a deadline.
 
 Suppose the earliest possible send for `auth-7` is Monday at 10:00. Assume provider A guarantees at least 24 hours of deduplication and the dispatch path can bound the time from its eligibility check to provider acceptance, including clock error, by five minutes. Set the last dispatch strictly before Tuesday at 09:55. The same provider adapter checks the window at the point of dispatch for every caller, including the original handler before its first send. A job queued at 09:54 can wake up too late. An original handler can pause before sending while a recovery worker sends first, so the original handler's eventual send must pass the same check.
 
@@ -181,11 +197,14 @@ Pass a stable identity to every dependency that performs a retryable effect. Dif
 
 The provider cutoff follows the guarantees for the applicable API version, operation, and account. The local row can remain pending after either of the two replay windows closes.
 
-Provider A may have authorized `auth-7` under account `merchant-9`. Provider B does not share that deduplication record. Sending the same key to B can start another authorization. Wait for evidence from A when a duplicate is unacceptable. For SMS, the product may instead choose to accept possible duplicate delivery. Name that choice and record which provider attempts were made.
+Provider A may have authorized `auth-7` under account `merchant-9`. Provider B does not share that deduplication record. Sending the same key to B can start another authorization. Wait for evidence from A when a duplicate is unacceptable. For a low-stakes effect such as an SMS notification, the product may instead accept a possible duplicate and fail over to another provider. Name that choice and record which provider attempts were made.
 
 If the provider has no idempotency or authoritative resolution mechanism, a distributed lock can serialize callers but cannot close the crash window between the external effect and the local record. A caller can die after success, leaving the next owner with the same uncertainty. Choose an explicit business policy: hold the operation for manual reconciliation, accept duplicate risk, or accept missed-effect risk. A lease alone does not provide exactly-once effects.
 
 For an interview, name the boundary precisely: one authorization per durable operation ID, conditional on the provider honoring its deduplication contract and recovery staying within that contract.
+
+> [!IMPORTANT]
+> Commit the intent as `pending` before the call, send the same provider key on every retry, treat an unknown result as pending, and finalize once under a row lock.
 
 ## 6. Incidents
 
@@ -254,6 +273,8 @@ For an existing service, migrate by creating operation IDs before enabling autom
 | Compensation | Separate durable operation with its own identity |
 
 ## 10. Related Notes and Sources
+
+![The boundary each consistency note covers](assets/consistency-series/series-map.svg)
 
 - [Idempotency Tokens](04-idempotency-tokens.md): atomic local effects, fingerprints, and cleanup.
 - [Distributed transactions](03-distributed-transactions.md) for sagas and compensation across services.
