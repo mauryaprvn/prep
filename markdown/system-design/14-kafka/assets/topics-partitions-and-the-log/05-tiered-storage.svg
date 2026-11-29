@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 500" width="1200" height="500" role="img" aria-label="Tiered storage for order-events partition 47 with 90-day retention: the leader copies each closed segment to the object store, which holds about 28 segments; brokers keep only the active segment and the newest closed segment until it is a day old; a replay of old offsets is served from the object store by separate read threads" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2933; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #5b6573; }
+  .okt { fill: #2f8a4a; }
+  .hlt { fill: #c8741f; }
+  .newt { fill: #3b6fd8; }
+  .band { font-size: 13px; font-weight: 600; letter-spacing: 1px; fill: #5b6573; }
+  .panel { fill: #f4f6fa; stroke: #d5dbe6; }
+  .box { fill: #ffffff; stroke: #c9ced6; stroke-width: 1.5; }
+  .box-ink { fill: #ffffff; stroke: #1f2933; stroke-width: 1.5; }
+  .box-new { fill: #ffffff; stroke: #3b6fd8; stroke-width: 2.5; }
+  .box-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
+  .box-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 2; }
+  .cell { fill: #eef0f3; stroke: #c9ced6; }
+  .cell-new { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .cell-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 1.5; }
+  .cell-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 1.5; }
+  .cell-gone { fill: #ffffff; stroke: #d5dbe6; stroke-dasharray: 4 4; }
+  .tag { fill: #e3ecfb; stroke: none; }
+  .ln { stroke: #1f2933; stroke-width: 2; fill: none; }
+  .ln-grey { stroke: #5b6573; stroke-width: 2; fill: none; }
+  .ln-hl { stroke: #c8741f; stroke-width: 2.5; fill: none; }
+  .ln-new { stroke: #3b6fd8; stroke-width: 2; fill: none; }
+  .ln-ok { stroke: #2f8a4a; stroke-width: 2; fill: none; }
+  .ln-dash { stroke: #5b6573; stroke-width: 1.5; fill: none; stroke-dasharray: 6 5; }
+  .strike { stroke: #8c959f; stroke-width: 1.5; }
+  .head { fill: #1f2933; }
+  .head-mute { fill: #5b6573; }
+  .head-hl { fill: #c8741f; }
+  .head-new { fill: #3b6fd8; }
+  .head-ok { fill: #2f8a4a; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-mute" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-hl" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-new" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-ok" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+<rect width="1200" height="500" fill="#ffffff"/>
+<text class="band" x="30" y="36">OBJECT STORE: ONE COPY OF EVERY CLOSED SEGMENT (retention.ms = 90 days)</text>
+<rect class="panel" x="30" y="50" width="1140" height="120" rx="8"/>
+<rect class="box" x="50" y="70" width="70" height="50" rx="4"/>
+<text class="mono" text-anchor="middle" font-size="13" x="85" y="100">seg 1</text>
+<rect class="box" x="130" y="70" width="70" height="50" rx="4"/>
+<text class="mono" text-anchor="middle" font-size="13" x="165" y="100">seg 2</text>
+<rect class="box" x="210" y="70" width="70" height="50" rx="4"/>
+<text class="mono" text-anchor="middle" font-size="13" x="245" y="100">seg 3</text>
+<rect class="box" x="290" y="70" width="70" height="50" rx="4"/>
+<text class="mono" text-anchor="middle" font-size="13" x="325" y="100">seg 4</text>
+<rect class="box" x="370" y="70" width="70" height="50" rx="4"/>
+<text class="mono" text-anchor="middle" font-size="13" x="405" y="100">seg 5</text>
+<text class="muted" font-weight="700" font-size="16" x="470" y="101">...</text>
+<rect class="box" x="520" y="70" width="70" height="50" rx="4"/>
+<text class="mono" text-anchor="middle" font-size="13" x="555" y="100">seg 23</text>
+<rect class="box" x="600" y="70" width="70" height="50" rx="4"/>
+<text class="mono" text-anchor="middle" font-size="13" x="635" y="100">seg 24</text>
+<rect class="box" x="680" y="70" width="70" height="50" rx="4"/>
+<text class="mono" text-anchor="middle" font-size="13" x="715" y="100">seg 25</text>
+<rect class="box" x="760" y="70" width="70" height="50" rx="4"/>
+<text class="mono" text-anchor="middle" font-size="13" x="795" y="100">seg 26</text>
+<rect class="box" x="840" y="70" width="70" height="50" rx="4"/>
+<text class="mono" text-anchor="middle" font-size="13" x="875" y="100">seg 27</text>
+<rect class="box-ok" x="920" y="70" width="110" height="50" rx="4"/>
+<text class="mono okt" font-weight="600" text-anchor="middle" font-size="13" x="975" y="100">seg 28</text>
+<text class="muted" font-size="13" x="50" y="146">oldest: 90 days old</text>
+<text class="okt" font-size="12" x="1040" y="92">newest closed</text>
+<text class="okt" font-size="12" x="1040" y="108">segment</text>
+<text class="muted" font-size="13" x="450" y="146">about 28 segments of 1 GiB, about 30 GB for this partition</text>
+<text class="band" x="30" y="226">BROKER 3 LOCAL DISK (FOLLOWERS 5 AND 1 HOLD THE SAME)</text>
+<rect class="panel" x="30" y="240" width="1140" height="130" rx="8"/>
+<rect class="box-ok" x="620" y="262" width="300" height="86" rx="6"/>
+<text class="okt" font-weight="600" font-size="14" x="634" y="286">seg 28, closed and uploaded</text>
+<text class="muted" font-size="13" x="634" y="310">deleted locally once its newest</text>
+<text class="muted" font-size="13" x="634" y="330">record is 1 day old (local.retention.ms)</text>
+<rect class="box-new" x="930" y="262" width="220" height="86" rx="6"/>
+<text class="newt" font-weight="600" font-size="14" x="944" y="286">active segment</text>
+<text class="muted" font-size="13" x="944" y="310">0 to 1 GiB, about 3.2 days</text>
+<text class="muted" font-size="13" x="944" y="330">not uploaded until it rolls</text>
+<path class="ln-ok" d="M880,260 V196 H975 V124" marker-end="url(#hg)"/>
+<text class="okt" text-anchor="end" font-size="13" x="870" y="190">leader copies each segment after the roll</text>
+<text class="muted" font-size="13" x="46" y="290">Everything older than seg 28 exists only in</text>
+<text class="muted" font-size="13" x="46" y="310">the object store. A new replica copies the</text>
+<text class="muted" font-size="13" x="46" y="330">local part only (note 2).</text>
+<text class="band" x="30" y="410">READERS</text>
+<rect class="box-hl" x="30" y="422" width="520" height="58" rx="6"/>
+<text class="hlt" font-weight="600" font-size="14" x="46" y="446">analytics replaying from 75 days ago</text>
+<text class="muted" font-size="12" x="46" y="468">broker fetches the segment from the object store on remote-read threads</text>
+<path class="ln-hl" d="M405,420 V124" marker-end="url(#ho)"/>
+<rect class="box-new" x="620" y="422" width="550" height="58" rx="6"/>
+<text class="newt" font-weight="600" font-size="14" x="636" y="446">notifications at the tail</text>
+<text class="muted" font-size="12" x="636" y="468">reads the active segment from the page cache, as without tiering</text>
+<path class="ln-new" d="M1040,420 V352" marker-end="url(#hb)"/>
+</svg>

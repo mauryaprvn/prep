@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 760" width="1200" height="760" role="img" aria-label="Choreography: each service reacts to the previous event on order-events. Orchestration: an order workflow sends commands, waits for replies, and runs an 8-minute timer for restaurant acceptance and waits for delivery before capturing payment" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2933; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #5b6573; }
+  .okt { fill: #2f8a4a; }
+  .hlt { fill: #c8741f; }
+  .newt { fill: #3b6fd8; }
+  .band { font-size: 13px; font-weight: 600; letter-spacing: 1px; fill: #5b6573; }
+  .panel { fill: #f4f6fa; stroke: #d5dbe6; }
+  .box { fill: #ffffff; stroke: #c9ced6; stroke-width: 1.5; }
+  .box-ink { fill: #ffffff; stroke: #1f2933; stroke-width: 1.5; }
+  .box-new { fill: #ffffff; stroke: #3b6fd8; stroke-width: 2.5; }
+  .box-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
+  .box-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 2; }
+  .box-gone { fill: #ffffff; stroke: #8c959f; stroke-width: 1.5; stroke-dasharray: 5 4; }
+  .cell { fill: #eef0f3; stroke: #c9ced6; }
+  .cell-new { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .cell-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 1.5; }
+  .cell-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 1.5; }
+  .ln { stroke: #1f2933; stroke-width: 2; fill: none; }
+  .ln-grey { stroke: #5b6573; stroke-width: 2; fill: none; }
+  .ln-hl { stroke: #c8741f; stroke-width: 2.5; fill: none; }
+  .ln-new { stroke: #3b6fd8; stroke-width: 2; fill: none; }
+  .ln-ok { stroke: #2f8a4a; stroke-width: 2; fill: none; }
+  .ln-dash { stroke: #5b6573; stroke-width: 1.5; fill: none; stroke-dasharray: 6 5; }
+  .axis { stroke: #c9ced6; stroke-width: 1.5; fill: none; }
+  .head { fill: #1f2933; }
+  .head-mute { fill: #5b6573; }
+  .head-hl { fill: #c8741f; }
+  .head-new { fill: #3b6fd8; }
+  .head-ok { fill: #2f8a4a; }
+  .dot { fill: #1f2933; }
+  .dot-hl { fill: #c8741f; }
+  .dot-t { fill: #ffffff; font-size: 13px; font-weight: 700; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-mute" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-hl" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-new" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-ok" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+<rect width="1200" height="760" fill="#ffffff"/>
+<rect class="panel" x="20" y="20" width="1160" height="270" rx="10"/>
+<text class="band" font-size="15" x="40" y="50">CHOREOGRAPHY: EACH SERVICE REACTS TO THE PREVIOUS EVENT</text>
+<rect class="box-ink" x="40" y="80" width="160" height="56" rx="8"/>
+<text font-size="14" font-weight="600" text-anchor="middle" x="120" y="114">checkout</text>
+<path class="ln" d="M202,108 H324" marker-end="url(#h)"/>
+<text class="mono" font-size="11" text-anchor="middle" x="265" y="100">OrderPlaced</text>
+<rect class="box-ink" x="330" y="80" width="160" height="56" rx="8"/>
+<text font-size="14" font-weight="600" text-anchor="middle" x="410" y="114">restaurant</text>
+<path class="ln" d="M492,108 H614" marker-end="url(#h)"/>
+<text class="mono" font-size="11" text-anchor="middle" x="555" y="100">RestaurantAccepted</text>
+<rect class="box-ink" x="620" y="80" width="160" height="56" rx="8"/>
+<text font-size="14" font-weight="600" text-anchor="middle" x="700" y="114">dispatch</text>
+<path class="ln" d="M782,108 H904" marker-end="url(#h)"/>
+<text class="mono" font-size="11" text-anchor="middle" x="845" y="100">Delivered</text>
+<rect class="box-ink" x="910" y="80" width="160" height="56" rx="8"/>
+<text font-size="14" font-weight="600" text-anchor="middle" x="990" y="114">payments</text>
+<text class="muted" font-size="12" text-anchor="middle" x="950" y="156">publishes PaymentCaptured</text>
+<text class="muted" font-size="12" text-anchor="middle" x="660" y="156">publishes CourierAssigned ... PickedUp</text>
+<rect class="box" x="260" y="190" width="180" height="44" rx="8"/>
+<text font-size="13" text-anchor="middle" x="350" y="217">notifications</text>
+<rect class="box" x="500" y="190" width="180" height="44" rx="8"/>
+<text font-size="13" text-anchor="middle" x="590" y="217">loyalty</text>
+<rect class="box" x="740" y="190" width="180" height="44" rx="8"/>
+<text font-size="13" text-anchor="middle" x="830" y="217">status-builder</text>
+<text class="muted" font-size="13" x="40" y="210">also read</text>
+<text class="muted" font-size="13" x="40" y="228">order-events:</text>
+<text class="hlt" font-size="13" x="40" y="270">A missing RestaurantAccepted needs a timer or a check on pending orders.</text>
+<rect class="panel" x="20" y="310" width="1160" height="430" rx="10"/>
+<text class="band" font-size="15" x="40" y="340">ORCHESTRATION: AN ORDER WORKFLOW SENDS COMMANDS AND WAITS</text>
+<rect class="box-new" x="420" y="370" width="340" height="270" rx="10"/>
+<text font-size="15" font-weight="600" x="440" y="398">order workflow o-58231</text>
+<text font-size="13" x="440" y="428">state: waiting for restaurant</text>
+<text class="newt" font-size="13" x="440" y="454">timer: 8 min for acceptance</text>
+<text class="muted" font-size="13" x="440" y="490">After acceptance, request a courier.</text>
+<text class="newt" font-size="13" x="440" y="514">Wait for Delivered before payment capture.</text>
+<text class="muted" font-size="12" x="440" y="557">The workflow history survives a worker crash.</text>
+<rect class="box-ink" x="990" y="375" width="170" height="52" rx="8"/>
+<text font-size="14" font-weight="600" text-anchor="middle" x="1075" y="407">restaurant</text>
+<path class="ln" d="M762,391 H984" marker-end="url(#h)"/>
+<text class="mono" font-size="11" text-anchor="middle" x="873" y="385">SendToRestaurant</text>
+<path class="ln-ok" d="M988,413 H768" marker-end="url(#hg)"/>
+<text class="mono okt" font-size="11" text-anchor="middle" x="873" y="429">RestaurantAccepted</text>
+<rect class="box-ink" x="990" y="450" width="170" height="93" rx="8"/>
+<text font-size="14" font-weight="600" text-anchor="middle" x="1075" y="502">dispatch</text>
+<path class="ln" d="M762,466 H984" marker-end="url(#h)"/>
+<text class="mono" font-size="11" text-anchor="middle" x="873" y="460">AssignCourier</text>
+<path class="ln-ok" d="M988,488 H768" marker-end="url(#hg)"/>
+<text class="mono okt" font-size="11" text-anchor="middle" x="873" y="504">CourierAssigned</text>
+<path class="ln-ok" d="M988,527 H768" marker-end="url(#hg)"/>
+<text class="mono okt" font-size="11" text-anchor="middle" x="873" y="520">Delivered</text>
+<rect class="box-ink" x="990" y="566" width="170" height="52" rx="8"/>
+<text font-size="14" font-weight="600" text-anchor="middle" x="1075" y="598">payments</text>
+<path class="ln" d="M762,582 H984" marker-end="url(#h)"/>
+<text class="mono" font-size="11" text-anchor="middle" x="873" y="576">CapturePayment</text>
+<path class="ln-ok" d="M988,604 H768" marker-end="url(#hg)"/>
+<text class="mono okt" font-size="11" text-anchor="middle" x="873" y="620">PaymentCaptured</text>
+<rect class="box-hl" x="40" y="400" width="300" height="110" rx="8"/>
+<text class="hlt" font-size="13" font-weight="600" x="56" y="426">timer fires, no acceptance:</text>
+<text class="mono" font-size="12" x="56" y="450">CancelKitchenHandoff</text>
+<text class="mono" font-size="12" x="56" y="470">ReleaseAuthorization</text>
+<text class="muted" font-size="12" x="56" y="494">compensation runs from one place</text>
+<path class="ln-hl" d="M416,455 H346" marker-end="url(#ho)"/>
+<text class="okt" font-size="13" x="40" y="683">The workflow&#x27;s state answers &quot;where is o-58231, and which step is late?&quot;</text>
+<text font-size="13" x="40" y="712">Cost: one more service, and every change to the flow goes through its owner.</text>
+</svg>

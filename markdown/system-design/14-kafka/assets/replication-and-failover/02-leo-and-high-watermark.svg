@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 380" width="1200" height="380" role="img" aria-label="Partition 47 logs on brokers 3, 5 and 1: the leader holds offsets up to 3,841,611, broker 5 up to 3,841,609, broker 1 up to 3,841,607, so the high watermark is 3,841,608 and consumers read offsets below it" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2933; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #5b6573; }
+  .okt { fill: #2f8a4a; }
+  .hlt { fill: #c8741f; }
+  .newt { fill: #3b6fd8; }
+  .band { font-size: 13px; font-weight: 600; letter-spacing: 1px; fill: #5b6573; }
+  .panel { fill: #f4f6fa; stroke: #d5dbe6; }
+  .box { fill: #ffffff; stroke: #c9ced6; stroke-width: 1.5; }
+  .box-ink { fill: #ffffff; stroke: #1f2933; stroke-width: 1.5; }
+  .box-new { fill: #ffffff; stroke: #3b6fd8; stroke-width: 2.5; }
+  .box-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
+  .box-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 2; }
+  .cell { fill: #eef0f3; stroke: #c9ced6; }
+  .cell-new { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .cell-empty { fill: #ffffff; stroke: #c9ced6; stroke-width: 1.2; stroke-dasharray: 4 4; }
+  .wedge { fill: #fdf3e7; stroke: #c8741f; stroke-width: 1.5; }
+  .ln { stroke: #1f2933; stroke-width: 2; fill: none; }
+  .ln-grey { stroke: #5b6573; stroke-width: 2; fill: none; }
+  .ln-hl { stroke: #c8741f; stroke-width: 2.5; fill: none; }
+  .ln-new { stroke: #3b6fd8; stroke-width: 2; fill: none; }
+  .ln-ok { stroke: #2f8a4a; stroke-width: 2; fill: none; }
+  .ln-dash { stroke: #5b6573; stroke-width: 1.5; fill: none; stroke-dasharray: 6 5; }
+  .ln-hw { stroke: #2f8a4a; stroke-width: 2; fill: none; stroke-dasharray: 6 4; }
+  .head { fill: #1f2933; }
+  .head-mute { fill: #5b6573; }
+  .head-hl { fill: #c8741f; }
+  .head-new { fill: #3b6fd8; }
+  .head-ok { fill: #2f8a4a; }
+  .dot { fill: #1f2933; }
+  .dot-t { fill: #ffffff; font-size: 13px; font-weight: 700; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-mute" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-hl" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-new" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-ok" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+<rect width="1200" height="380" fill="#ffffff"/>
+<text font-size="16" font-weight="600" x="30" y="30">order-events partition 47 · leader epoch 7 · ISR [3, 5, 1]</text>
+<path class="ln-hw" d="M682,72 V292"/>
+<text class="okt" font-size="14" font-weight="600" text-anchor="middle" x="682" y="62">high watermark 3,841,608</text>
+<text font-size="15" font-weight="600" x="30" y="108">broker 3 · leader</text>
+<text class="mono" font-size="13" x="30" y="128">LEO 3,841,612</text>
+<rect class="box-ok" x="254" y="90" width="100" height="44" rx="4"/>
+<text class="mono" font-size="13" text-anchor="middle" x="304.0" y="117.0">3,841,604</text>
+<rect class="box-ok" x="362" y="90" width="100" height="44" rx="4"/>
+<text class="mono" font-size="13" text-anchor="middle" x="412.0" y="117.0">3,841,605</text>
+<rect class="box-ok" x="470" y="90" width="100" height="44" rx="4"/>
+<text class="mono" font-size="13" text-anchor="middle" x="520.0" y="117.0">3,841,606</text>
+<rect class="box-ok" x="578" y="90" width="100" height="44" rx="4"/>
+<text class="mono" font-size="13" text-anchor="middle" x="628.0" y="117.0">3,841,607</text>
+<rect class="cell" x="686" y="90" width="100" height="44" rx="4"/>
+<text class="mono" font-size="13" text-anchor="middle" x="736.0" y="117.0">3,841,608</text>
+<rect class="cell" x="794" y="90" width="100" height="44" rx="4"/>
+<text class="mono" font-size="13" text-anchor="middle" x="844.0" y="117.0">3,841,609</text>
+<rect class="cell" x="902" y="90" width="100" height="44" rx="4"/>
+<text class="mono" font-size="13" text-anchor="middle" x="952.0" y="117.0">3,841,610</text>
+<rect class="cell" x="1010" y="90" width="100" height="44" rx="4"/>
+<text class="mono" font-size="13" text-anchor="middle" x="1060.0" y="117.0">3,841,611</text>
+<text font-size="15" font-weight="600" x="30" y="180">broker 5</text>
+<text class="mono" font-size="13" x="30" y="200">LEO 3,841,610</text>
+<rect class="box-ok" x="254" y="162" width="100" height="44" rx="4"/>
+<text class="mono" font-size="13" text-anchor="middle" x="304.0" y="189.0">3,841,604</text>
+<rect class="box-ok" x="362" y="162" width="100" height="44" rx="4"/>
+<text class="mono" font-size="13" text-anchor="middle" x="412.0" y="189.0">3,841,605</text>
+<rect class="box-ok" x="470" y="162" width="100" height="44" rx="4"/>
+<text class="mono" font-size="13" text-anchor="middle" x="520.0" y="189.0">3,841,606</text>
+<rect class="box-ok" x="578" y="162" width="100" height="44" rx="4"/>
+<text class="mono" font-size="13" text-anchor="middle" x="628.0" y="189.0">3,841,607</text>
+<rect class="cell" x="686" y="162" width="100" height="44" rx="4"/>
+<text class="mono" font-size="13" text-anchor="middle" x="736.0" y="189.0">3,841,608</text>
+<rect class="cell" x="794" y="162" width="100" height="44" rx="4"/>
+<text class="mono" font-size="13" text-anchor="middle" x="844.0" y="189.0">3,841,609</text>
+<rect class="cell-empty" x="902" y="162" width="100" height="44" rx="4"/>
+<rect class="cell-empty" x="1010" y="162" width="100" height="44" rx="4"/>
+<text font-size="15" font-weight="600" x="30" y="252">broker 1</text>
+<text class="mono" font-size="13" x="30" y="272">LEO 3,841,608</text>
+<rect class="box-ok" x="254" y="234" width="100" height="44" rx="4"/>
+<text class="mono" font-size="13" text-anchor="middle" x="304.0" y="261.0">3,841,604</text>
+<rect class="box-ok" x="362" y="234" width="100" height="44" rx="4"/>
+<text class="mono" font-size="13" text-anchor="middle" x="412.0" y="261.0">3,841,605</text>
+<rect class="box-ok" x="470" y="234" width="100" height="44" rx="4"/>
+<text class="mono" font-size="13" text-anchor="middle" x="520.0" y="261.0">3,841,606</text>
+<rect class="box-ok" x="578" y="234" width="100" height="44" rx="4"/>
+<text class="mono" font-size="13" text-anchor="middle" x="628.0" y="261.0">3,841,607</text>
+<rect class="cell-empty" x="686" y="234" width="100" height="44" rx="4"/>
+<rect class="cell-empty" x="794" y="234" width="100" height="44" rx="4"/>
+<rect class="cell-empty" x="902" y="234" width="100" height="44" rx="4"/>
+<rect class="cell-empty" x="1010" y="234" width="100" height="44" rx="4"/>
+<path class="ln-grey" d="M254,304 v10 H678 v-10"/>
+<path class="ln-grey" d="M686,304 v10 H1110 v-10"/>
+<text font-size="14" text-anchor="middle" x="466.0" y="340">on every ISR replica: committed,</text>
+<text font-size="14" text-anchor="middle" x="466.0" y="360">consumers can read these</text>
+<text font-size="14" text-anchor="middle" x="898.0" y="340">not yet on every ISR replica: hidden</text>
+<text font-size="14" text-anchor="middle" x="898.0" y="360">from consumers, producers still waiting</text>
+</svg>

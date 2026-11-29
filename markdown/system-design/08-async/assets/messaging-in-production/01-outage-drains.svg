@@ -1,0 +1,113 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 640" width="1200" height="640" role="img" aria-label="Two 20-minute outages at peak: payments queues 180,000 captures and drains them in 545 seconds with 24 consumers; notifications queues 720,000 matching records but drains in 191 seconds with 48 consumers because expired pushes are skipped, in three phases" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2933; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #5b6573; }
+  .okt { fill: #2f8a4a; }
+  .hlt { fill: #c8741f; }
+  .newt { fill: #3b6fd8; }
+  .band { font-size: 13px; font-weight: 600; letter-spacing: 1px; fill: #5b6573; }
+  .panel { fill: #f4f6fa; stroke: #d5dbe6; }
+  .box { fill: #ffffff; stroke: #c9ced6; stroke-width: 1.5; }
+  .box-ink { fill: #ffffff; stroke: #1f2933; stroke-width: 1.5; }
+  .box-new { fill: #ffffff; stroke: #3b6fd8; stroke-width: 2.5; }
+  .box-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
+  .box-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 2; }
+  .cell { fill: #eef0f3; stroke: #c9ced6; }
+  .cell-new { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .cell-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 1.5; }
+  .shade-hl { fill: #fdf3e7; stroke: none; }
+  .shade-new { fill: #e3ecfb; stroke: none; }
+  .bar { fill: #c9ced6; stroke: none; }
+  .bar-hl { fill: #c8741f; stroke: none; }
+  .ln { stroke: #1f2933; stroke-width: 2; fill: none; }
+  .ln-grey { stroke: #5b6573; stroke-width: 2; fill: none; }
+  .ln-hl { stroke: #c8741f; stroke-width: 2.5; fill: none; }
+  .ln-new { stroke: #3b6fd8; stroke-width: 2.5; fill: none; }
+  .ln-ok { stroke: #2f8a4a; stroke-width: 2; fill: none; }
+  .ln-dash { stroke: #5b6573; stroke-width: 1.5; fill: none; stroke-dasharray: 6 5; }
+  .grid { stroke: #e3e7ee; stroke-width: 1; fill: none; }
+  .axis { stroke: #8c959f; stroke-width: 1.5; fill: none; }
+  .head { fill: #1f2933; }
+  .head-mute { fill: #5b6573; }
+  .head-hl { fill: #c8741f; }
+  .head-new { fill: #3b6fd8; }
+  .head-ok { fill: #2f8a4a; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-mute" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-hl" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-new" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-ok" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+<rect width="1200" height="640" fill="#ffffff"/>
+<text class="band" x="30" y="40">PAYMENTS: CARD PROCESSOR DOWN FOR 20 MINUTES</text>
+<rect class="shade-hl" x="110.0" y="70" width="450.0" height="140" rx="0"/>
+<text class="hlt" font-size="13" text-anchor="middle" x="335.0" y="88">paused; 150 captures/s queue up</text>
+<path class="grid" d="M110,210.0 H830"/>
+<text class="muted mono" font-size="13" text-anchor="end" x="100" y="215.0">0K</text>
+<path class="grid" d="M110,145.0 H830"/>
+<text class="muted mono" font-size="13" text-anchor="end" x="100" y="150.0">100K</text>
+<path class="grid" d="M110,80.0 H830"/>
+<text class="muted mono" font-size="13" text-anchor="end" x="100" y="85.0">200K</text>
+<path class="axis" d="M110,210 H830"/>
+<polyline class="ln-ok" points="110.0,210.0 560.0,93.0 764.4,210.0 830.0,210.0"/>
+<circle cx="560.0" cy="93.0" r="5" fill="#2f8a4a"/>
+<text class="okt" font-size="14" font-weight="600" x="570.0" y="89.0">180,000 queued</text>
+<text class="okt" font-size="14" x="772.375" y="180">empty</text>
+<text class="okt" font-size="14" x="772.375" y="200">545 s later</text>
+<rect class="panel" x="870" y="60" width="300" height="150" rx="6"/>
+<text class="mono" font-size="14" x="886" y="88">24 consumers x 20/s = 480/s</text>
+<text class="mono" font-size="14" x="886" y="110">live Delivered     150/s</text>
+<text class="mono" font-size="14" x="886" y="132">net drain          330/s</text>
+<text class="mono" font-size="14" font-weight="600" x="886" y="162">180,000 / 330/s = 545 s</text>
+<text class="muted" font-size="13" x="886" y="190">nothing expires; every capture runs</text>
+<text class="band" x="30" y="280">NOTIFICATIONS: PUSH PROVIDER DOWN FOR 20 MINUTES</text>
+<rect class="shade-hl" x="110.0" y="310" width="450.0" height="140" rx="0"/>
+<text class="hlt" font-size="13" text-anchor="middle" x="335.0" y="328">paused; 600 matching records/s queue up</text>
+<path class="grid" d="M110,450.0 H830"/>
+<text class="muted mono" font-size="13" text-anchor="end" x="100" y="455.0">0K</text>
+<path class="grid" d="M110,385.0 H830"/>
+<text class="muted mono" font-size="13" text-anchor="end" x="100" y="390.0">400K</text>
+<path class="grid" d="M110,320.0 H830"/>
+<text class="muted mono" font-size="13" text-anchor="end" x="100" y="325.0">800K</text>
+<path class="axis" d="M110,450 H830"/>
+<polyline class="ln-new" points="110.0,450.0 560.0,333.0 575.0,391.5 616.6,438.3 631.5,450.0 830.0,450.0"/>
+<circle cx="560.0" cy="333.0" r="5" fill="#3b6fd8"/>
+<text class="newt" font-size="14" font-weight="600" x="570.0" y="329.0">720,000 matching records behind</text>
+<text class="newt" font-size="14" x="639.55" y="440">caught up 191 s later</text>
+<text class="muted mono" font-size="13" text-anchor="middle" x="110.0" y="472">0</text>
+<text class="muted mono" font-size="13" text-anchor="middle" x="200.0" y="472">4</text>
+<text class="muted mono" font-size="13" text-anchor="middle" x="290.0" y="472">8</text>
+<text class="muted mono" font-size="13" text-anchor="middle" x="380.0" y="472">12</text>
+<text class="muted mono" font-size="13" text-anchor="middle" x="470.0" y="472">16</text>
+<text class="muted mono" font-size="13" text-anchor="middle" x="560.0" y="472">20</text>
+<text class="muted mono" font-size="13" text-anchor="middle" x="650.0" y="472">24</text>
+<text class="muted mono" font-size="13" text-anchor="middle" x="740.0" y="472">28</text>
+<text class="muted mono" font-size="13" text-anchor="middle" x="830.0" y="472">32</text>
+<text class="muted" font-size="14" text-anchor="middle" x="470.0" y="494">minutes since the outage started</text>
+<rect class="panel" x="870" y="300" width="300" height="150" rx="6"/>
+<text class="mono" font-size="14" x="886" y="328">48 consumers x 50/s = 2,400/s</text>
+<text class="mono" font-size="14" x="886" y="350">live matching        600/s</text>
+<text class="mono" font-size="14" x="886" y="380">no TTLs:  720,000 / 1,800/s</text>
+<text class="mono" font-size="14" x="886" y="402">          = 400 s</text>
+<text class="mono" font-size="14" font-weight="600" x="886" y="430">with TTLs: 191 s</text>
+<text class="band" x="30" y="530">THE 191-SECOND DRAIN, BY WHAT THE HEAD RECORD&#x27;S AGE ALLOWS</text>
+<rect class="cell-new" x="110.0" y="548" width="221.9895287958115" height="40" rx="3"/>
+<rect class="cell-new" x="331.9895287958115" y="548" width="614.9109947643979" height="40" rx="3"/>
+<rect class="cell-new" x="946.9005235602094" y="548" width="223.09947643979058" height="40" rx="3"/>
+<text class="mono" font-size="13" text-anchor="middle" x="220.99476439790575" y="565">age 20 to 10 min</text>
+<text font-size="13" text-anchor="middle" x="220.99476439790575" y="582">send Delivered</text>
+<text class="mono" font-size="13" text-anchor="middle" x="639.4450261780105" y="565">age 10 to 2 min</text>
+<text font-size="13" text-anchor="middle" x="639.4450261780105" y="582">send Delivered, RestaurantAccepted, CourierAssigned</text>
+<text class="mono" font-size="13" text-anchor="middle" x="1058.4502617801047" y="565">under 2 min</text>
+<text font-size="13" text-anchor="middle" x="1058.4502617801047" y="582">send all four</text>
+<text class="muted mono" font-size="13" text-anchor="start" x="110.0" y="608">0 s</text>
+<text class="muted mono" font-size="13" text-anchor="middle" x="331.9895287958115" y="608">40 s</text>
+<text class="muted mono" font-size="13" text-anchor="middle" x="948.0104712041884" y="608">151 s</text>
+<text class="muted mono" font-size="13" text-anchor="end" x="1170.0" y="608">191 s</text>
+<text class="muted" font-size="13" text-anchor="middle" x="220.99476439790575" y="628">head moves 16 s per s</text>
+<text class="muted" font-size="13" text-anchor="middle" x="639.4450261780105" y="628">head moves 5.3 s per s; CourierArriving skipped</text>
+<text class="muted" font-size="13" text-anchor="middle" x="1058.4502617801047" y="628">4 s per s</text>
+</svg>

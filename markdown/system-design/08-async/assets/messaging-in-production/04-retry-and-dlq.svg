@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 560" width="1200" height="560" role="img" aria-label="The notifications consumer classifies each failure: a provider outage pauses the group, a transient error moves the record through the 1-minute and 10-minute retry topics, a permanent error goes straight to the DLQ, and the DLQ owner lists, purges, or merges records back into the first retry topic" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2933; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #5b6573; }
+  .okt { fill: #2f8a4a; }
+  .hlt { fill: #c8741f; }
+  .newt { fill: #3b6fd8; }
+  .band { font-size: 13px; font-weight: 600; letter-spacing: 1px; fill: #5b6573; }
+  .panel { fill: #f4f6fa; stroke: #d5dbe6; }
+  .box { fill: #ffffff; stroke: #c9ced6; stroke-width: 1.5; }
+  .box-ink { fill: #ffffff; stroke: #1f2933; stroke-width: 1.5; }
+  .box-new { fill: #ffffff; stroke: #3b6fd8; stroke-width: 2.5; }
+  .box-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
+  .box-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 2; }
+  .cell { fill: #eef0f3; stroke: #c9ced6; }
+  .cell-new { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .cell-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 1.5; }
+  .shade-hl { fill: #fdf3e7; stroke: none; }
+  .shade-new { fill: #e3ecfb; stroke: none; }
+  .bar { fill: #c9ced6; stroke: none; }
+  .bar-hl { fill: #c8741f; stroke: none; }
+  .ln { stroke: #1f2933; stroke-width: 2; fill: none; }
+  .ln-grey { stroke: #5b6573; stroke-width: 2; fill: none; }
+  .ln-hl { stroke: #c8741f; stroke-width: 2.5; fill: none; }
+  .ln-new { stroke: #3b6fd8; stroke-width: 2.5; fill: none; }
+  .ln-ok { stroke: #2f8a4a; stroke-width: 2; fill: none; }
+  .ln-dash { stroke: #5b6573; stroke-width: 1.5; fill: none; stroke-dasharray: 6 5; }
+  .grid { stroke: #e3e7ee; stroke-width: 1; fill: none; }
+  .axis { stroke: #8c959f; stroke-width: 1.5; fill: none; }
+  .head { fill: #1f2933; }
+  .head-mute { fill: #5b6573; }
+  .head-hl { fill: #c8741f; }
+  .head-new { fill: #3b6fd8; }
+  .head-ok { fill: #2f8a4a; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-mute" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-hl" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-new" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-ok" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+<rect width="1200" height="560" fill="#ffffff"/>
+<rect class="box-ink" x="30" y="70" width="230" height="64" rx="4"/>
+<text class="mono" font-size="14" font-weight="600" x="46" y="96">order-events</text>
+<text class="mono muted" font-size="13" x="46" y="118">partition 47</text>
+<path class="ln" d="M262,102 H330" marker-end="url(#h)"/>
+<rect class="box-new" x="332" y="60" width="250" height="84" rx="4"/>
+<text font-size="14" font-weight="600" x="348" y="86">notifications consumer</text>
+<text class="muted" font-size="13" x="348" y="108">decode, check TTL, push</text>
+<text class="muted" font-size="13" x="348" y="128">classify any failure</text>
+<path class="ln-ok" d="M584,82 H690" marker-end="url(#hg)"/>
+<text class="okt" font-size="13" x="600" y="74">success</text>
+<rect class="box-ok" x="692" y="60" width="220" height="44" rx="4"/>
+<text class="okt" font-size="13" font-weight="600" x="708" y="87">push sent, commit offset</text>
+<path class="ln-grey" d="M584,124 H690" marker-end="url(#hm)"/>
+<text class="muted" font-size="13" x="596" y="140">provider down</text>
+<rect class="panel" x="692" y="112" width="470" height="44" rx="4"/>
+<text font-size="13" x="708" y="139">breaker opens: pause the group, nothing moves (section 4.3)</text>
+<path class="ln-hl" d="M457,146 V214" marker-end="url(#ho)"/>
+<text class="hlt" font-size="13" x="466" y="186">transient error (5xx, timeout)</text>
+<rect class="cell-hl" x="300" y="216" width="330" height="64" rx="4"/>
+<text class="mono" font-size="13" font-weight="600" x="316" y="242">order-events.notifications.retry-1m</text>
+<text class="muted" font-size="13" x="316" y="264">consumer waits until a record is 1 min old</text>
+<path class="ln-hl" d="M632,248 H700" marker-end="url(#ho)"/>
+<text class="hlt" font-size="13" x="640" y="240">fails</text>
+<rect class="cell-hl" x="702" y="216" width="340" height="64" rx="4"/>
+<text class="mono" font-size="13" font-weight="600" x="718" y="242">order-events.notifications.retry-10m</text>
+<text class="muted" font-size="13" x="718" y="264">waits until 10 min; drops expired pushes</text>
+<path class="ln-hl" d="M872,282 V350" marker-end="url(#ho)"/>
+<text class="hlt" font-size="13" x="882" y="322">fails</text>
+<path class="ln-hl" d="M332,134 C230,200 230,330 300,378" marker-end="url(#ho)"/>
+<text class="hlt" font-size="13" font-weight="600" x="30" y="236">permanent error</text>
+<text class="hlt" font-size="13" x="30" y="256">(decode or validation:</text>
+<text class="hlt mono" font-size="13" x="30" y="276">v5.2 prep_minutes &quot;15&quot;)</text>
+<rect class="box-hl" x="302" y="352" width="740" height="64" rx="4"/>
+<text class="mono" font-size="14" font-weight="600" x="318" y="378">order-events.notifications.dlq</text>
+<text class="muted" font-size="13" x="318" y="400">headers: error class, stack, original topic, partition, offset, attempts, first-failed time</text>
+<path class="ln" d="M672,418 V470" marker-end="url(#h)"/>
+<text class="muted" font-size="13" x="682" y="452">owner&#x27;s tool</text>
+<rect class="box" x="392" y="472" width="170" height="56" rx="4"/>
+<text font-size="14" font-weight="600" x="410" y="498">list</text>
+<text class="muted" font-size="13" x="410" y="518">inspect by error class</text>
+<rect class="box" x="587" y="472" width="170" height="56" rx="4"/>
+<text font-size="14" font-weight="600" x="605" y="498">purge</text>
+<text class="muted" font-size="13" x="605" y="518">discard, with a reason</text>
+<rect class="box-new" x="782" y="472" width="230" height="56" rx="4"/>
+<text class="newt" font-size="14" font-weight="600" x="800" y="498">merge (redrive)</text>
+<text class="muted" font-size="13" x="800" y="518">after the fix, rate limited</text>
+<path class="ln-new" d="M1014,500 H1110 V196 H560 V212" marker-end="url(#hb)"/>
+<text class="newt" font-size="13" x="1120" y="380">back into</text>
+<text class="newt mono" font-size="13" x="1120" y="398">retry-1m</text>
+</svg>

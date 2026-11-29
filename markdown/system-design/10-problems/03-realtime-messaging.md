@@ -714,7 +714,7 @@ The order to present in 45 minutes:
 ## 22. Related notes and references
 
 - [WebSockets and SSE](../01-request-path/03-websockets-and-sse.md): one connection's lifecycle, subscribe-then-replay, heartbeats, edge sizing and draining.
-- [Messaging and Streams](../08-async/01-messaging-and-streams.md) and [Derived Data Failure Modes](../08-async/03-derived-data-failure-modes.md): Kafka partitions, consumer lag, the outbox and idempotent consumers.
+- [Messaging and Streams](../08-async/01-messaging-and-streams.md), [Kafka Consumer Groups and Offsets](../14-kafka/03-consumer-groups-and-offsets.md), and [Derived Data Failure Modes](../08-async/03-derived-data-failure-modes.md): Kafka partitions, consumer lag, the outbox and idempotent consumers.
 - [Read-Heavy Feeds](02-read-heavy-feeds.md): the same push or pull choice for followers instead of members.
 - [Notification System](10-notification-system.md): push notifications for devices without a connection.
 - [Distributed Rate Limiter](01-distributed-rate-limiter.md): per-user and per-conversation send limits.

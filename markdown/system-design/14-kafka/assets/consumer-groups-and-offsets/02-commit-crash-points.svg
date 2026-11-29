@@ -1,0 +1,122 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 640" width="1200" height="640" role="img" aria-label="Crash points for loyalty's batch 3,906,120 to 3,906,127 under three commit orders: commit after processing repeats points after crash B, commit before processing loses o-58231's points after crash D, and an offset stored in the same database transaction has no gap" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2933; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #5b6573; }
+  .okt { fill: #2f8a4a; }
+  .hlt { fill: #c8741f; }
+  .newt { fill: #3b6fd8; }
+  .band { font-size: 13px; font-weight: 600; letter-spacing: 1px; fill: #5b6573; }
+  .panel { fill: #f4f6fa; stroke: #d5dbe6; }
+  .box { fill: #ffffff; stroke: #c9ced6; stroke-width: 1.5; }
+  .box-ink { fill: #ffffff; stroke: #1f2933; stroke-width: 1.5; }
+  .box-new { fill: #ffffff; stroke: #3b6fd8; stroke-width: 2.5; }
+  .box-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
+  .box-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 2; }
+  .cell { fill: #eef0f3; stroke: #c9ced6; }
+  .cell-new { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .cell-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 1.5; }
+  .cell-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 1.5; }
+  .ln { stroke: #1f2933; stroke-width: 2; fill: none; }
+  .ln-grey { stroke: #5b6573; stroke-width: 2; fill: none; }
+  .ln-hl { stroke: #c8741f; stroke-width: 2.5; fill: none; }
+  .ln-new { stroke: #3b6fd8; stroke-width: 2; fill: none; }
+  .ln-ok { stroke: #2f8a4a; stroke-width: 2; fill: none; }
+  .ln-dash { stroke: #5b6573; stroke-width: 1.5; fill: none; stroke-dasharray: 6 5; }
+  .axis { stroke: #c9ced6; stroke-width: 1.5; fill: none; }
+  .head { fill: #1f2933; }
+  .head-mute { fill: #5b6573; }
+  .head-hl { fill: #c8741f; }
+  .head-new { fill: #3b6fd8; }
+  .head-ok { fill: #2f8a4a; }
+  .dot { fill: #1f2933; }
+  .dot-hl { fill: #c8741f; }
+  .dot-t { fill: #ffffff; font-size: 13px; font-weight: 700; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-mute" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-hl" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-new" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-ok" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+<rect width="1200" height="640" fill="#ffffff"/>
+<text class="band" font-size="14" x="20" y="40">COMMIT AFTER PROCESSING</text>
+<rect class="box" x="20" y="56" width="210" height="58" rx="8"/>
+<text font-size="14" font-weight="600" x="32" y="80">poll</text>
+<text class="mono muted" font-size="12" x="32" y="100">3906120 to 3906127</text>
+<rect class="box" x="290" y="56" width="300" height="58" rx="8"/>
+<text font-size="14" font-weight="600" x="302" y="80">database transaction</text>
+<text class="mono muted" font-size="12" x="302" y="100">points for o-58231 (3906123)</text>
+<rect class="box" x="650" y="56" width="250" height="58" rx="8"/>
+<text font-size="14" font-weight="600" x="662" y="80">commit offset to Kafka</text>
+<text class="mono muted" font-size="12" x="662" y="100">p47 -&gt; 3906128</text>
+<rect class="box" x="960" y="56" width="220" height="58" rx="8"/>
+<text font-size="14" font-weight="600" x="972" y="80">next poll</text>
+<text class="mono muted" font-size="12" x="972" y="100">from 3906128</text>
+<path class="ln" d="M232,85 H286" marker-end="url(#h)"/>
+<path class="ln" d="M592,85 H646" marker-end="url(#h)"/>
+<path class="ln" d="M902,85 H956" marker-end="url(#h)"/>
+<circle class="dot-hl" cx="260" cy="85" r="12"/>
+<text class="dot-t" font-size="13" text-anchor="middle" x="260" y="89.5">A</text>
+<path class="ln-dash" d="M260,99 V138"/>
+<text class="okt" font-size="13" text-anchor="middle" x="260" y="154">restart at 3906120, nothing written:</text>
+<text class="okt" font-size="13" text-anchor="middle" x="260" y="172">batch runs again, points once</text>
+<circle class="dot-hl" cx="620" cy="85" r="12"/>
+<text class="dot-t" font-size="13" text-anchor="middle" x="620" y="89.5">B</text>
+<path class="ln-dash" d="M620,99 V138"/>
+<text class="hlt" font-size="13" text-anchor="middle" x="620" y="154">restart at 3906120, points already in</text>
+<text class="hlt" font-size="13" text-anchor="middle" x="620" y="172">the database: awarded twice</text>
+<circle class="dot-hl" cx="930" cy="85" r="12"/>
+<text class="dot-t" font-size="13" text-anchor="middle" x="930" y="89.5">C</text>
+<path class="ln-dash" d="M930,99 V138"/>
+<text class="okt" font-size="13" text-anchor="middle" x="930" y="154">restart at 3906128:</text>
+<text class="okt" font-size="13" text-anchor="middle" x="930" y="172">nothing lost or repeated</text>
+<text class="band" font-size="14" x="20" y="250">COMMIT BEFORE PROCESSING</text>
+<rect class="box" x="20" y="266" width="210" height="58" rx="8"/>
+<text font-size="14" font-weight="600" x="32" y="290">poll</text>
+<text class="mono muted" font-size="12" x="32" y="310">3906120 to 3906127</text>
+<rect class="box" x="290" y="266" width="250" height="58" rx="8"/>
+<text font-size="14" font-weight="600" x="302" y="290">commit offset to Kafka</text>
+<text class="mono muted" font-size="12" x="302" y="310">p47 -&gt; 3906128</text>
+<rect class="box" x="600" y="266" width="300" height="58" rx="8"/>
+<text font-size="14" font-weight="600" x="612" y="290">database transaction</text>
+<text class="mono muted" font-size="12" x="612" y="310">points for o-58231 (3906123)</text>
+<rect class="box" x="960" y="266" width="220" height="58" rx="8"/>
+<text font-size="14" font-weight="600" x="972" y="290">next poll</text>
+<text class="mono muted" font-size="12" x="972" y="310">from 3906128</text>
+<path class="ln" d="M232,295 H286" marker-end="url(#h)"/>
+<path class="ln" d="M542,295 H596" marker-end="url(#h)"/>
+<path class="ln" d="M902,295 H956" marker-end="url(#h)"/>
+<circle class="dot-hl" cx="570" cy="295" r="12"/>
+<text class="dot-t" font-size="13" text-anchor="middle" x="570" y="299.5">D</text>
+<path class="ln-dash" d="M570,309 V348"/>
+<text class="hlt" font-size="13" text-anchor="middle" x="570" y="364">restart at 3906128: o-58231</text>
+<text class="hlt" font-size="13" text-anchor="middle" x="570" y="382">never gets its points</text>
+<text class="band" font-size="14" x="20" y="460">OFFSET STORED IN THE SAME DATABASE TRANSACTION</text>
+<rect class="box" x="20" y="476" width="210" height="58" rx="8"/>
+<text font-size="14" font-weight="600" x="32" y="500">poll</text>
+<text class="mono muted" font-size="12" x="32" y="520">3906120 to 3906127</text>
+<rect class="box-new" x="290" y="476" width="360" height="58" rx="8"/>
+<text font-size="14" font-weight="600" x="302" y="500">one database transaction</text>
+<text class="mono muted" font-size="12" x="302" y="520">points + loyalty_offsets p47 = 3906128</text>
+<rect class="box" x="710" y="476" width="230" height="58" rx="8"/>
+<text font-size="14" font-weight="600" x="722" y="500">commit offset to Kafka</text>
+<text class="mono muted" font-size="12" x="722" y="520">for lag tools only</text>
+<rect class="box" x="1000" y="476" width="180" height="58" rx="8"/>
+<text font-size="14" font-weight="600" x="1012" y="500">next poll</text>
+<text class="mono muted" font-size="12" x="1012" y="520">from 3906128</text>
+<path class="ln" d="M232,505 H286" marker-end="url(#h)"/>
+<path class="ln" d="M652,505 H706" marker-end="url(#h)"/>
+<path class="ln" d="M942,505 H996" marker-end="url(#h)"/>
+<circle class="dot-hl" cx="260" cy="505" r="12"/>
+<text class="dot-t" font-size="13" text-anchor="middle" x="260" y="509.5">E</text>
+<path class="ln-dash" d="M260,519 V558"/>
+<text class="okt" font-size="13" text-anchor="middle" x="260" y="574">crash before COMMIT: both roll</text>
+<text class="okt" font-size="13" text-anchor="middle" x="260" y="592">back; restart seeks to 3906120</text>
+<circle class="dot-hl" cx="680" cy="505" r="12"/>
+<text class="dot-t" font-size="13" text-anchor="middle" x="680" y="509.5">F</text>
+<path class="ln-dash" d="M680,519 V558"/>
+<text class="okt" font-size="13" text-anchor="middle" x="680" y="574">Kafka still says 3906120;</text>
+<text class="okt" font-size="13" text-anchor="middle" x="680" y="592">restart seeks to the database's 3906128</text>
+</svg>

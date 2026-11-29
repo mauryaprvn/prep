@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 470" width="1200" height="470" role="img" aria-labelledby="title desc" xml:space="preserve">
+  <title id="title">What a replacement worker reads after a failure</title>
+  <desc id="desc">An SQS receipt job becomes available again when its lease expires. In Kafka, a replacement consumer starts at the earliest unfinished record and can read a later record whose work already finished.</desc>
+  <style>
+    text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2933; white-space: pre; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .panel { fill: #f4f6fa; stroke: #d5dbe6; }
+    .waiting { fill: #fdf3e7; stroke: #c8741f; stroke-width: 1.5; }
+    .ready { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 1.5; }
+    .read { fill: #eaf0ff; stroke: #3b6fd8; stroke-width: 1.5; }
+    .lane { font-size: 17px; font-weight: 650; }
+    .label { font-size: 14px; font-weight: 600; }
+    .muted { fill: #4b5563; }
+    .position { fill: #2856b2; }
+    .arrow { fill: none; stroke: #5b6573; stroke-width: 2; }
+    .offset { fill: none; stroke: #3b6fd8; stroke-width: 2; }
+  </style>
+  <defs>
+    <marker id="arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#5b6573"/>
+    </marker>
+    <marker id="offset-head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#3b6fd8"/>
+    </marker>
+  </defs>
+  <rect width="1200" height="470" fill="#fff"/>
+
+  <rect class="panel" x="20" y="20" width="1160" height="185" rx="10"/>
+  <text class="lane" x="42" y="53">SQS receipt-emails · a lease on each job</text>
+  <text class="label" x="42" y="88">Before the worker stops</text>
+  <text class="label" x="660" y="88">What another worker can receive</text>
+  <rect class="waiting" x="42" y="106" width="242" height="71" rx="8"/>
+  <text class="mono" font-size="14" x="56" y="132">Receipt for o-58231</text>
+  <text class="muted" font-size="14" x="56" y="155">Leased to the worker</text>
+  <rect class="ready" x="296" y="106" width="242" height="71" rx="8"/>
+  <text class="mono" font-size="14" x="310" y="132">Receipt for o-58250</text>
+  <text class="muted" font-size="14" x="310" y="155">Ready</text>
+  <path class="arrow" d="M550,143 H648" marker-end="url(#arrowhead)"/>
+  <text class="muted" font-size="13" text-anchor="middle" x="598" y="129">Lease expires</text>
+  <rect class="ready" x="660" y="106" width="242" height="71" rx="8"/>
+  <text class="mono" font-size="14" x="674" y="132">Receipt for o-58231</text>
+  <text class="muted" font-size="14" x="674" y="155">Ready again</text>
+  <rect class="ready" x="914" y="106" width="242" height="71" rx="8"/>
+  <text class="mono" font-size="14" x="928" y="132">Receipt for o-58250</text>
+  <text class="muted" font-size="14" x="928" y="155">Still ready if unclaimed</text>
+
+  <rect class="panel" x="20" y="223" width="1160" height="227" rx="10"/>
+  <text class="lane" x="42" y="256">Kafka order-events · one saved position for the notifications group in this partition</text>
+  <text class="label" x="42" y="291">Before the consumer stops</text>
+  <text class="label" x="660" y="291">What the replacement consumer can read</text>
+  <rect class="waiting" x="42" y="309" width="242" height="71" rx="8"/>
+  <text class="mono" font-size="14" x="56" y="335">Earlier event · o-58231</text>
+  <text class="muted" font-size="14" x="56" y="358">Push still running</text>
+  <rect class="ready" x="296" y="309" width="242" height="71" rx="8"/>
+  <text class="mono" font-size="14" x="310" y="335">Later event · o-58250</text>
+  <text class="muted" font-size="14" x="310" y="358">Push sent</text>
+  <path class="offset" d="M68,419 V387" marker-end="url(#offset-head)"/>
+  <text class="position" font-size="14" x="86" y="424">Committed offset stays at the earlier event</text>
+  <path class="arrow" d="M550,347 H648" marker-end="url(#arrowhead)"/>
+  <text class="muted" font-size="13" text-anchor="middle" x="598" y="333">Resume</text>
+  <rect class="read" x="660" y="309" width="242" height="71" rx="8"/>
+  <text class="mono" font-size="14" x="674" y="335">Earlier event · o-58231</text>
+  <text class="muted" font-size="14" x="674" y="358">Read again</text>
+  <rect class="read" x="914" y="309" width="242" height="71" rx="8"/>
+  <text class="mono" font-size="14" x="928" y="335">Later event · o-58250</text>
+  <text class="muted" font-size="14" x="928" y="358">Can be read again</text>
+  <path class="offset" d="M686,419 V387" marker-end="url(#offset-head)"/>
+  <text class="position" font-size="14" x="704" y="424">Start at the committed offset</text>
+</svg>

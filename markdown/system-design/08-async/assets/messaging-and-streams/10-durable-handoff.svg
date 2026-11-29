@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 474" width="1200" height="474" role="img" aria-labelledby="title desc" xml:space="preserve">
+  <title id="title">What survives a checkout crash</title>
+  <desc id="desc">The order row survives in both cases. A kitchen job in memory is lost. A kitchen job committed in Postgres with the order can be claimed by a worker after restart.</desc>
+  <style>
+    text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2933; white-space: pre; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .panel { fill: #f4f6fa; stroke: #d5dbe6; }
+    .card { fill: #fff; stroke: #c9ced6; stroke-width: 1.5; }
+    .lost-card { fill: #fdf3e7; stroke: #c8741f; stroke-width: 1.5; }
+    .saved-card { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 1.5; }
+    .label { font-size: 14px; font-weight: 600; }
+    .lane { font-size: 16px; font-weight: 650; }
+    .muted { fill: #5b6573; }
+    .lost { fill: #8b4810; }
+    .saved { fill: #24683a; }
+    .arrow { fill: none; stroke: #5b6573; stroke-width: 2; }
+  </style>
+  <defs>
+    <marker id="arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#5b6573"/>
+    </marker>
+  </defs>
+  <rect width="1200" height="474" fill="#fff"/>
+
+  <rect class="panel" x="20" y="20" width="1160" height="200" rx="10"/>
+  <text class="lane" x="42" y="52">Kitchen job held by the checkout process</text>
+  <rect class="card" x="42" y="76" width="335" height="92" rx="8"/>
+  <text class="label" x="60" y="103">Postgres commit</text>
+  <text class="mono" font-size="13" x="60" y="128">orders: o-58231</text>
+  <text class="mono" font-size="13" x="60" y="150">status: PENDING_RESTAURANT</text>
+  <path class="arrow" d="M379,121 H424" marker-end="url(#arrowhead)"/>
+  <rect class="lost-card" x="430" y="76" width="325" height="92" rx="8"/>
+  <text class="label lost" x="448" y="103">Checkout crashes before the send</text>
+  <text font-size="13" x="448" y="133">The job existed in process memory.</text>
+  <path class="arrow" d="M757,121 H802" marker-end="url(#arrowhead)"/>
+  <rect class="card" x="808" y="76" width="350" height="92" rx="8"/>
+  <text class="label" x="826" y="103">After restart</text>
+  <text font-size="13" x="826" y="128">The order is still pending.</text>
+  <text class="lost" font-size="13" x="826" y="150">The tablet job is lost.</text>
+
+  <rect class="panel" x="20" y="238" width="1160" height="216" rx="10"/>
+  <text class="lane" x="42" y="270">Kitchen job saved with the order</text>
+  <rect class="saved-card" x="42" y="294" width="335" height="112" rx="8"/>
+  <text class="label saved" x="60" y="321">One Postgres commit</text>
+  <text class="mono" font-size="13" x="60" y="348">orders: o-58231</text>
+  <text class="mono" font-size="13" x="60" y="373">jobs: send-to-restaurant, o-58231</text>
+  <path class="arrow" d="M379,350 H424" marker-end="url(#arrowhead)"/>
+  <rect class="card" x="430" y="294" width="325" height="112" rx="8"/>
+  <text class="label" x="448" y="321">Checkout crashes before the send</text>
+  <text font-size="13" x="448" y="351">The order and job are in Postgres.</text>
+  <path class="arrow" d="M757,350 H802" marker-end="url(#arrowhead)"/>
+  <rect class="saved-card" x="808" y="294" width="350" height="112" rx="8"/>
+  <text class="label saved" x="826" y="321">A worker recovers the handoff</text>
+  <text font-size="13" x="826" y="350">Claims the saved job.</text>
+  <text font-size="13" x="826" y="373">Sends o-58231 to the restaurant.</text>
+  <text class="muted" font-size="13" x="42" y="434">The app can receive the saved order ID when the two rows commit. Restaurant acceptance comes later.</text>
+</svg>

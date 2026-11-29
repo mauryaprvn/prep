@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 640" width="1200" height="640" role="img" aria-label="The directory order-events-47 holds two closed 1 GiB segments and the active segment, each with an offset index and a time index; a fetch for offset 2,928,650 picks the segment with base offset 2,481,437, binary-searches its offset index to byte 457,955,502, and reads forward one batch" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2933; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #5b6573; }
+  .okt { fill: #2f8a4a; }
+  .hlt { fill: #c8741f; }
+  .newt { fill: #3b6fd8; }
+  .band { font-size: 13px; font-weight: 600; letter-spacing: 1px; fill: #5b6573; }
+  .panel { fill: #f4f6fa; stroke: #d5dbe6; }
+  .box { fill: #ffffff; stroke: #c9ced6; stroke-width: 1.5; }
+  .box-ink { fill: #ffffff; stroke: #1f2933; stroke-width: 1.5; }
+  .box-new { fill: #ffffff; stroke: #3b6fd8; stroke-width: 2.5; }
+  .box-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
+  .box-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 2; }
+  .cell { fill: #eef0f3; stroke: #c9ced6; }
+  .cell-new { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .cell-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 1.5; }
+  .cell-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 1.5; }
+  .cell-gone { fill: #ffffff; stroke: #d5dbe6; stroke-dasharray: 4 4; }
+  .tag { fill: #e3ecfb; stroke: none; }
+  .ln { stroke: #1f2933; stroke-width: 2; fill: none; }
+  .ln-grey { stroke: #5b6573; stroke-width: 2; fill: none; }
+  .ln-hl { stroke: #c8741f; stroke-width: 2.5; fill: none; }
+  .ln-new { stroke: #3b6fd8; stroke-width: 2; fill: none; }
+  .ln-ok { stroke: #2f8a4a; stroke-width: 2; fill: none; }
+  .ln-dash { stroke: #5b6573; stroke-width: 1.5; fill: none; stroke-dasharray: 6 5; }
+  .strike { stroke: #8c959f; stroke-width: 1.5; }
+  .head { fill: #1f2933; }
+  .head-mute { fill: #5b6573; }
+  .head-hl { fill: #c8741f; }
+  .head-new { fill: #3b6fd8; }
+  .head-ok { fill: #2f8a4a; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-mute" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-hl" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-new" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-ok" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+<rect width="1200" height="640" fill="#ffffff"/>
+<text class="band" x="30" y="36">ORDER-EVENTS-47/  ON BROKER 3</text>
+<rect class="box" x="30" y="52" width="560" height="124" rx="6"/>
+<text class="mono" font-weight="600" font-size="14" x="46" y="78">00000000000001432861.log</text>
+<text class="mono muted" font-size="13" x="470" y="78">1.0 GiB</text>
+<text class="mono" font-size="13" x="46" y="102">offsets 1,432,861 to 2,481,436</text>
+<text class="muted" font-size="13" x="46" y="124">newest record 2026-11-23 17:36</text>
+<text class="mono" font-size="13" x="46" y="148">00000000000001432861.index</text>
+<text class="muted" font-size="13" x="330" y="148">offset → byte position, 2 MiB</text>
+<text class="mono" font-size="13" x="46" y="168">00000000000001432861.timeindex</text>
+<text class="muted" font-size="13" x="330" y="168">timestamp → offset, 3 MiB</text>
+<rect class="box-ink" x="30" y="190" width="560" height="124" rx="6"/>
+<text class="mono" font-weight="600" font-size="14" x="46" y="216">00000000000002481437.log</text>
+<text class="mono muted" font-size="13" x="470" y="216">1.0 GiB</text>
+<text class="mono" font-size="13" x="46" y="240">offsets 2,481,437 to 3,530,012</text>
+<text class="muted" font-size="13" x="46" y="262">newest record 2026-11-26 21:12</text>
+<text class="mono" font-size="13" x="46" y="286">00000000000002481437.index</text>
+<text class="muted" font-size="13" x="330" y="286">offset → byte position, 2 MiB</text>
+<text class="mono" font-size="13" x="46" y="306">00000000000002481437.timeindex</text>
+<text class="muted" font-size="13" x="330" y="306">timestamp → offset, 3 MiB</text>
+<rect class="box-new" x="30" y="328" width="560" height="124" rx="6"/>
+<text class="mono newt" font-weight="600" font-size="14" x="46" y="354">00000000000003530013.log</text>
+<text class="mono muted" font-size="13" x="470" y="354">0.3 GiB</text>
+<text class="mono" font-size="13" x="46" y="378">offsets 3,530,013 to 3,841,600</text>
+<text class="newt" font-size="13" x="46" y="400">active: appends go here; its indexes are preallocated at 10 MiB</text>
+<text class="mono" font-size="13" x="46" y="424">00000000000003530013.index</text>
+<text class="muted" font-size="13" x="330" y="424">offset → byte position, 10 MiB</text>
+<text class="mono" font-size="13" x="46" y="444">00000000000003530013.timeindex</text>
+<text class="muted" font-size="13" x="330" y="444">timestamp → offset, 10 MiB</text>
+<text class="mono" font-size="13" x="30" y="488">partition.metadata</text>
+<text class="muted" font-size="13" x="250" y="488">the topic ID</text>
+<text class="mono" font-size="13" x="30" y="510">leader-epoch-checkpoint</text>
+<text class="muted" font-size="13" x="250" y="510">leader epochs and their start offsets (note 2)</text>
+<text class="mono" font-size="13" x="30" y="532">*.snapshot</text>
+<text class="muted" font-size="13" x="250" y="532">producer IDs and sequence numbers (note 4)</text>
+<text class="muted" font-size="13" x="30" y="574">Log start offset 1,432,861; log-end offset 3,841,601 (the next offset to assign).</text>
+<text class="muted" font-size="13" x="30" y="596">The oldest segment is deleted after 2026-11-30 17:36, when its newest record is 7 days old.</text>
+<text class="band" x="640" y="36">FETCH OFFSET 2,928,650</text>
+<rect class="panel" x="640" y="52" width="530" height="82" rx="8"/>
+<text font-weight="600" font-size="14" x="656" y="78">1  Pick the segment</text>
+<text class="muted" font-size="13" x="656" y="102">largest base offset ≤ 2,928,650</text>
+<text class="mono newt" font-weight="600" font-size="13" x="656" y="122">→ 2,481,437</text>
+<path class="ln-new" d="M640,110 H604 V230 H598" marker-end="url(#hb)"/>
+<rect class="panel" x="640" y="148" width="530" height="252" rx="8"/>
+<text font-weight="600" font-size="14" x="656" y="174">2  Binary-search that segment&#x27;s offset index</text>
+<text class="mono" font-size="13" x="656" y="198">relative offset 2,928,650 − 2,481,437 = 447,213</text>
+<text class="muted" font-size="13" x="656" y="220">262,144 entries of 8 bytes, about one per 4 KB of batches</text>
+<text class="muted" font-size="13" x="672" y="248">relative offset   byte position</text>
+<rect class="cell" x="664" y="258" width="300" height="26" rx="3"/>
+<text class="mono" font-size="13" x="680" y="276">  447,204       457,947,130</text>
+<rect class="cell" x="664" y="290" width="300" height="26" rx="3"/>
+<text class="mono" font-size="13" x="680" y="308">  447,208       457,951,316</text>
+<rect class="cell-new" x="664" y="322" width="300" height="26" rx="3"/>
+<text class="mono newt" font-weight="600" font-size="13" x="680" y="340">  447,212       457,955,502</text>
+<text class="newt" font-size="13" x="976" y="340">largest entry ≤ 447,213</text>
+<rect class="cell" x="664" y="354" width="300" height="26" rx="3"/>
+<text class="mono" font-size="13" x="680" y="372">  447,216       457,959,688</text>
+<rect class="panel" x="640" y="414" width="530" height="136" rx="8"/>
+<text font-weight="600" font-size="14" x="656" y="440">3  Read the .log file from byte 457,955,502</text>
+<rect class="cell" x="664" y="454" width="230" height="30" rx="3"/>
+<text class="mono" font-size="13" x="676" y="474">batch 447,212  skip</text>
+<rect class="cell-ok" x="904" y="454" width="250" height="30" rx="3"/>
+<text class="mono okt" font-weight="600" font-size="13" x="916" y="474">batch 447,213  send</text>
+<text class="muted" font-size="13" x="656" y="508">The broker sends from the batch holding the offset onward,</text>
+<text class="muted" font-size="13" x="656" y="528">up to the fetch size limit; at most a few KB are scanned.</text>
+</svg>

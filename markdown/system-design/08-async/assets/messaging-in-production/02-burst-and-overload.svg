@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 500" width="1200" height="500" role="img" aria-label="Orders waiting on dispatch-requests partition 9 when z-114 sends 3 orders per second to a matcher that handles 2: a 20-minute surge builds 1,200 orders and drains in 20 more minutes; a surge that does not end grows the backlog by 3,600 orders per hour" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2933; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #5b6573; }
+  .okt { fill: #2f8a4a; }
+  .hlt { fill: #c8741f; }
+  .newt { fill: #3b6fd8; }
+  .band { font-size: 13px; font-weight: 600; letter-spacing: 1px; fill: #5b6573; }
+  .panel { fill: #f4f6fa; stroke: #d5dbe6; }
+  .box { fill: #ffffff; stroke: #c9ced6; stroke-width: 1.5; }
+  .box-ink { fill: #ffffff; stroke: #1f2933; stroke-width: 1.5; }
+  .box-new { fill: #ffffff; stroke: #3b6fd8; stroke-width: 2.5; }
+  .box-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
+  .box-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 2; }
+  .cell { fill: #eef0f3; stroke: #c9ced6; }
+  .cell-new { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .cell-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 1.5; }
+  .shade-hl { fill: #fdf3e7; stroke: none; }
+  .shade-new { fill: #e3ecfb; stroke: none; }
+  .bar { fill: #c9ced6; stroke: none; }
+  .bar-hl { fill: #c8741f; stroke: none; }
+  .ln { stroke: #1f2933; stroke-width: 2; fill: none; }
+  .ln-grey { stroke: #5b6573; stroke-width: 2; fill: none; }
+  .ln-hl { stroke: #c8741f; stroke-width: 2.5; fill: none; }
+  .ln-new { stroke: #3b6fd8; stroke-width: 2.5; fill: none; }
+  .ln-ok { stroke: #2f8a4a; stroke-width: 2; fill: none; }
+  .ln-dash { stroke: #5b6573; stroke-width: 1.5; fill: none; stroke-dasharray: 6 5; }
+  .grid { stroke: #e3e7ee; stroke-width: 1; fill: none; }
+  .axis { stroke: #8c959f; stroke-width: 1.5; fill: none; }
+  .head { fill: #1f2933; }
+  .head-mute { fill: #5b6573; }
+  .head-hl { fill: #c8741f; }
+  .head-new { fill: #3b6fd8; }
+  .head-ok { fill: #2f8a4a; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-mute" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-hl" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-new" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-ok" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+<rect width="1200" height="500" fill="#ffffff"/>
+<text class="band" x="30" y="40">ORDERS WAITING ON dispatch-requests PARTITION 9</text>
+<path class="grid" d="M100,420.0 H800"/>
+<text class="muted mono" font-size="13" text-anchor="end" x="90" y="425.0">0</text>
+<path class="grid" d="M100,350.0 H800"/>
+<text class="muted mono" font-size="13" text-anchor="end" x="90" y="355.0">1,000</text>
+<path class="grid" d="M100,280.0 H800"/>
+<text class="muted mono" font-size="13" text-anchor="end" x="90" y="285.0">2,000</text>
+<path class="grid" d="M100,210.0 H800"/>
+<text class="muted mono" font-size="13" text-anchor="end" x="90" y="215.0">3,000</text>
+<path class="grid" d="M100,140.0 H800"/>
+<text class="muted mono" font-size="13" text-anchor="end" x="90" y="145.0">4,000</text>
+<path class="grid" d="M100,70.0 H800"/>
+<text class="muted mono" font-size="13" text-anchor="end" x="90" y="75.0">5,000</text>
+<text class="muted mono" font-size="13" text-anchor="middle" x="100.0" y="442">0</text>
+<text class="muted mono" font-size="13" text-anchor="middle" x="187.5" y="442">10</text>
+<text class="muted mono" font-size="13" text-anchor="middle" x="275.0" y="442">20</text>
+<text class="muted mono" font-size="13" text-anchor="middle" x="362.5" y="442">30</text>
+<text class="muted mono" font-size="13" text-anchor="middle" x="450.0" y="442">40</text>
+<text class="muted mono" font-size="13" text-anchor="middle" x="537.5" y="442">50</text>
+<text class="muted mono" font-size="13" text-anchor="middle" x="625.0" y="442">60</text>
+<text class="muted mono" font-size="13" text-anchor="middle" x="712.5" y="442">70</text>
+<text class="muted mono" font-size="13" text-anchor="middle" x="800.0" y="442">80</text>
+<text class="muted" font-size="14" text-anchor="middle" x="450.0" y="468">minutes since the surge started</text>
+<path class="axis" d="M100,420 H800"/>
+<path class="axis" d="M100,420 V60"/>
+<polyline class="ln-hl" points="100.0,420.0 800.0,84.0"/>
+<polyline class="ln-new" points="100.0,420.0 275.0,336.0 450.0,420.0 800.0,420.0"/>
+<circle cx="275.0" cy="336.0" r="5" fill="#3b6fd8"/>
+<text class="newt" font-size="14" font-weight="600" x="112" y="226">surge ends at 20 min</text>
+<text class="newt" font-size="14" x="112" y="246">1,200 waiting; the newest waits 10 min</text>
+<path class="ln-dash" d="M245.0,254 L272.0,330.0"/>
+<text class="newt" font-size="14" x="456.0" y="406.0">cleared at 40 min</text>
+<circle cx="625.0" cy="168.0" r="5" fill="#c8741f"/>
+<text class="hlt" font-size="14" font-weight="600" x="375.0" y="154.0">surge continues: 3,600 waiting at 60 min,</text>
+<text class="hlt" font-size="14" x="375.0" y="174.0">the newest waits 30 min</text>
+<rect class="panel" x="840" y="70" width="330" height="350" rx="6"/>
+<text font-size="14" font-weight="600" x="860" y="100">matcher on partition 9</text>
+<text class="mono" font-size="14" x="860" y="122">500 ms per order = 2 orders/s</text>
+<text font-size="14" font-weight="600" x="860" y="160">z-114 during the concert</text>
+<text class="mono" font-size="14" x="860" y="182">3 orders/s in, 2 out</text>
+<text class="mono" font-size="14" x="860" y="204">backlog grows 1 order/s</text>
+<text class="newt" font-size="14" font-weight="600" x="860" y="242">after a 20-minute surge</text>
+<text class="mono" font-size="14" x="860" y="264">back to 1 order/s</text>
+<text class="mono" font-size="14" x="860" y="286">drains at 2 - 1 = 1 order/s</text>
+<text class="hlt" font-size="14" font-weight="600" x="860" y="324">if the surge does not end</text>
+<text class="mono" font-size="14" x="860" y="346">never drains</text>
+<text class="mono" font-size="14" font-weight="600" x="860" y="384">wait = backlog / 2 orders/s</text>
+</svg>

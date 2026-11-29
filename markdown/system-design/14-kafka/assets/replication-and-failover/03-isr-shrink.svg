@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 470" width="1200" height="470" role="img" aria-label="The ISR of partition 47 shrinks from [3, 5, 1] to [3, 5] to [3]; with min.insync.replicas 2, acks=all writes are accepted in the first two states and rejected with NOT_ENOUGH_REPLICAS in the third, and the high watermark stops at 4,274,800" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2933; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #5b6573; }
+  .okt { fill: #2f8a4a; }
+  .hlt { fill: #c8741f; }
+  .newt { fill: #3b6fd8; }
+  .band { font-size: 13px; font-weight: 600; letter-spacing: 1px; fill: #5b6573; }
+  .panel { fill: #f4f6fa; stroke: #d5dbe6; }
+  .box { fill: #ffffff; stroke: #c9ced6; stroke-width: 1.5; }
+  .box-ink { fill: #ffffff; stroke: #1f2933; stroke-width: 1.5; }
+  .box-new { fill: #ffffff; stroke: #3b6fd8; stroke-width: 2.5; }
+  .box-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
+  .box-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 2; }
+  .cell { fill: #eef0f3; stroke: #c9ced6; }
+  .cell-new { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .cell-empty { fill: #ffffff; stroke: #c9ced6; stroke-width: 1.2; stroke-dasharray: 4 4; }
+  .wedge { fill: #fdf3e7; stroke: #c8741f; stroke-width: 1.5; }
+  .ln { stroke: #1f2933; stroke-width: 2; fill: none; }
+  .ln-grey { stroke: #5b6573; stroke-width: 2; fill: none; }
+  .ln-hl { stroke: #c8741f; stroke-width: 2.5; fill: none; }
+  .ln-new { stroke: #3b6fd8; stroke-width: 2; fill: none; }
+  .ln-ok { stroke: #2f8a4a; stroke-width: 2; fill: none; }
+  .ln-dash { stroke: #5b6573; stroke-width: 1.5; fill: none; stroke-dasharray: 6 5; }
+  .ln-hw { stroke: #2f8a4a; stroke-width: 2; fill: none; stroke-dasharray: 6 4; }
+  .head { fill: #1f2933; }
+  .head-mute { fill: #5b6573; }
+  .head-hl { fill: #c8741f; }
+  .head-new { fill: #3b6fd8; }
+  .head-ok { fill: #2f8a4a; }
+  .dot { fill: #1f2933; }
+  .dot-t { fill: #ffffff; font-size: 13px; font-weight: 700; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-mute" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-hl" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-new" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-ok" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+<rect width="1200" height="470" fill="#ffffff"/>
+<rect class="panel" x="30" y="20" width="360" height="430" rx="8"/>
+<text font-size="16" font-weight="600" x="50" y="52">1. Three replicas in sync</text>
+<text class="mono" font-size="16" font-weight="700" x="50" y="88">ISR [3, 5, 1]</text>
+<text class="muted" font-size="12" x="50" y="122">replica</text>
+<text class="muted" font-size="12" x="150" y="122">log-end offset</text>
+<text class="muted" font-size="12" x="292" y="122">state</text>
+<text font-size="14" x="50" y="150">broker 3</text>
+<text class="mono" font-size="13" x="150" y="150">4,261,200</text>
+<text font-size="14" x="292" y="150">leader</text>
+<text font-size="14" x="50" y="180">broker 5</text>
+<text class="mono" font-size="13" x="150" y="180">4,261,200</text>
+<text font-size="14" x="292" y="180">in ISR</text>
+<text font-size="14" x="50" y="210">broker 1</text>
+<text class="mono" font-size="13" x="150" y="210">4,261,200</text>
+<text font-size="14" x="292" y="210">in ISR</text>
+<path class="ln-dash" d="M50,228 H370"/>
+<text class="mono okt" font-size="14" font-weight="600" x="50" y="254">HW 4,261,200</text>
+<text class="muted" font-size="13" x="50" y="294">then broker 1 stops fetching:</text>
+<text class="muted" font-size="13" x="50" y="314">a network fault in az-a</text>
+<rect class="box-ok" x="50" y="350" width="320" height="76" rx="6"/>
+<text class="okt" font-size="15" font-weight="600" x="66" y="380">produce accepted</text>
+<text font-size="13" x="66" y="406">ack once 3, 5 and 1 have it</text>
+<path class="ln-grey" d="M394,235 H416" marker-end="url(#hm)"/>
+<rect class="panel" x="420" y="20" width="360" height="430" rx="8"/>
+<text font-size="16" font-weight="600" x="440" y="52">2. Broker 1 removed</text>
+<text class="mono" font-size="16" font-weight="700" x="440" y="88">ISR [3, 5]</text>
+<text class="muted" font-size="12" x="440" y="122">replica</text>
+<text class="muted" font-size="12" x="540" y="122">log-end offset</text>
+<text class="muted" font-size="12" x="682" y="122">state</text>
+<text font-size="14" x="440" y="150">broker 3</text>
+<text class="mono" font-size="13" x="540" y="150">4,274,800</text>
+<text font-size="14" x="682" y="150">leader</text>
+<text font-size="14" x="440" y="180">broker 5</text>
+<text class="mono" font-size="13" x="540" y="180">4,274,800</text>
+<text font-size="14" x="682" y="180">in ISR</text>
+<text font-size="14" x="440" y="210">broker 1</text>
+<text class="mono" font-size="13" x="540" y="210">4,261,200</text>
+<text class="hlt" font-size="14" x="682" y="210">removed</text>
+<path class="ln-dash" d="M440,228 H760"/>
+<text class="mono okt" font-size="14" font-weight="600" x="440" y="254">HW 4,274,800</text>
+<text class="muted" font-size="13" x="440" y="294">removed 30 s after it stopped;</text>
+<text class="muted" font-size="13" x="440" y="314">then broker 5&#x27;s disk stalls</text>
+<rect class="box-ok" x="440" y="350" width="320" height="76" rx="6"/>
+<text class="okt" font-size="15" font-weight="600" x="456" y="380">produce accepted</text>
+<text font-size="13" x="456" y="406">ack once 3 and 5 have it</text>
+<path class="ln-grey" d="M784,235 H806" marker-end="url(#hm)"/>
+<rect class="panel" x="810" y="20" width="360" height="430" rx="8"/>
+<text font-size="16" font-weight="600" x="830" y="52">3. Broker 5 removed</text>
+<text class="mono hlt" font-size="16" font-weight="700" x="830" y="88">ISR [3]</text>
+<text class="muted" font-size="12" x="830" y="122">replica</text>
+<text class="muted" font-size="12" x="930" y="122">log-end offset</text>
+<text class="muted" font-size="12" x="1072" y="122">state</text>
+<text font-size="14" x="830" y="150">broker 3</text>
+<text class="mono" font-size="13" x="930" y="150">4,275,550</text>
+<text font-size="14" x="1072" y="150">leader</text>
+<text font-size="14" x="830" y="180">broker 5</text>
+<text class="mono" font-size="13" x="930" y="180">4,274,800</text>
+<text class="newt" font-size="14" x="1072" y="180">ELR</text>
+<text font-size="14" x="830" y="210">broker 1</text>
+<text class="mono" font-size="13" x="930" y="210">4,261,200</text>
+<text class="hlt" font-size="14" x="1072" y="210">removed</text>
+<path class="ln-dash" d="M830,228 H1150"/>
+<text class="mono okt" font-size="14" font-weight="600" x="830" y="254">HW 4,274,800, frozen</text>
+<text class="muted" font-size="13" x="830" y="294">removed 30 s after it stalled;</text>
+<text class="muted" font-size="13" x="830" y="314">ISR size 1 &lt; min.insync.replicas 2</text>
+<rect class="box-hl" x="830" y="350" width="320" height="76" rx="6"/>
+<text class="hlt" font-size="15" font-weight="600" x="846" y="380">produce rejected</text>
+<text class="mono" font-size="13" x="846" y="406">NOT_ENOUGH_REPLICAS</text>
+</svg>

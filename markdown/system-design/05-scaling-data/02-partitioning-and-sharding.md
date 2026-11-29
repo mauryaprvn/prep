@@ -431,4 +431,4 @@ replicas         copies per shard across the intended failure domains
 - [Access Patterns and Keys](../03-data-modeling/01-access-patterns-and-keys.md): choosing keys before any of this comes up.
 - [Distributed Transactions](../06-consistency/03-distributed-transactions.md): two-phase commit and sagas in full.
 - [Caching and Read Scaling](../07-read-path/01-caching-and-read-scaling.md): the layer that absorbs hot reads before you split anything.
-- [Messaging and Streams](../08-async/01-messaging-and-streams.md): Kafka partitions, and ordering within one.
+- [Kafka Topics, Partitions, and the Log](../14-kafka/01-topics-partitions-and-the-log.md): Kafka partitions, key hashing, and ordering within one.

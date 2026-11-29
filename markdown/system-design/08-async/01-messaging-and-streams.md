@@ -1,711 +1,628 @@
 # Messaging and Streams
 
-## 1. Interview Positioning
+## 1. A push timeout after checkout commits
 
-- Why does a synchronous call between two services lower the availability of both?
-- Is this work for one worker, or a fact that several services react to?
-- How does a log serve as both a queue and a topic, and what does replay cost?
-- What does the partition key decide, and what breaks when you add partitions?
-- Where does exactly-once hold, and what do you build instead outside that boundary?
-- How do you write to a database and publish an event without losing either?
-- How many partitions and consumers does a workload need, and how long does recovery take?
-- How do you detect and handle slow consumers, poison messages, and lag that outgrows retention?
+When the customer places order `o-58231`, `checkout` authorizes the card and commits the order to Postgres as `PENDING_RESTAURANT`. It calls `restaurant`, which forwards the order to the kitchen tablet. The first version then waits for `notifications` to send a confirmation push before answering the app. This time the push call times out.
 
-## 2. The Problem
+The app sees a checkout error. The order row and the card authorization still exist, and the kitchen already has the order on its tablet. The restaurant can accept it while the customer is deciding whether to try again. If the app retries, `checkout` needs a stable request ID so it can return the existing order instead of creating another one. [Idempotency Tokens](../06-consistency/04-idempotency-tokens.md) shows how to store and reuse that ID.
 
-`Checkout` calls `Inventory` over HTTP to decrement stock and waits for `200 OK` before answering the user.
+The first version ran the calls in sequence and waited for each reply. Checkout needed the card approval before saving the order. Waiting for `restaurant` let checkout report a failed tablet handoff right away. The handler sent the placement push as its last step and waited for that result too.
 
-![Synchronous call from Checkout to a slow Inventory](assets/messaging-and-streams/01-sync-coupling.svg)
+### What the checkout response promises
 
-Every waiting request holds a thread, a connection, a database transaction, and a load-balancer slot. By Little's law, requests in flight equal arrival rate times latency:
+A successful checkout returns the order ID and `PENDING_RESTAURANT`. The customer sees "Order saved. Waiting for the restaurant." The authorization stays on the request because this product wants to show a card decline immediately. An authorization timeout can leave the outcome unknown, so a retry uses the same payment operation ID and checks the outcome before starting another authorization. [Idempotency Across External Effects](../06-consistency/06-idempotency-for-external-effects.md) traces a lost authorization reply.
+
+With that response, checkout can return after saving the order and let a worker send it to the tablet. The kitchen can accept it later. The push confirmation adds nothing the response doesn't already show. If checkout still needs the tablet handoff and push results before it responds, it can start both calls together after the order commits. Both calls use the saved order.
+
+### How long the request occupies a worker
+
+Assume 150 orders arrive per second at dinner peak, calls run in sequence, and each active request occupies one worker thread. **Little's law** relates the average number of active requests to completion rate and time in service. In steady state the completion rate matches arrivals:
 
 ```text
-in_flight = arrival_rate × latency
+requests in service = completion rate x time in service
 
-1,000 req/s × 20 ms  =    20 requests in flight
-1,000 req/s × 800 ms =   800 requests in flight   (Inventory in a GC pause)
+healthy:   300 ms authorize + 5 ms commit + 50 ms restaurant + 40 ms push = 395 ms
+           150/s x 0.395 s = about 59 threads occupied
 ```
 
-The arrival rate did not change. `Checkout` now needs 40 times the threads. When it runs out, its own health checks time out and the load balancer removes a service whose code and database are healthy.
+[Back-of-the-Envelope Estimation](../00-estimation/01-back-of-the-envelope-estimation.md) derives the relationship.
 
-![Cascade from a slow Inventory to a healthy Checkout](assets/messaging-and-streams/02-cascade-failure.svg)
+![Checkout's serial calls take 395 ms and occupy about 59 threads at 150 orders per second. A 2 s push timeout brings service time to 2,355 ms, so carrying that arrival rate would require about 353 threads against 256 available.](assets/messaging-and-streams/01-sync-chain.svg)
 
-Availability multiplies along a synchronous chain. Two services at 99.9% give at most 99.8%; three give 99.7%. A synchronous call couples availability, latency, and throughput between services that different teams own and deploy.
+With the push call stuck until its 2 s deadline, each request occupies a thread for 305 + 50 + 2,000 = 2,355 ms. Carrying 150 requests/s would require 150 x 2.355, about 353 threads. Checkout has 256 across eight pods with 32 threads each. Turning the law around, a full pool completes 256 / 2.355 s, about 109 requests/s, including error responses. About 41 arrivals/s cannot start service at that rate. They queue, get rejected, or run out of time depending on admission and deadlines. Health checks can also fail if they need the same saturated worker pool.
 
-> [!IMPORTANT]
-> A synchronous call needs the callee to be up, fast, and have spare capacity at the moment of the call. An asynchronous call needs only that something durable accepts the message now and that the callee reads it later.
+Running the handoff and push in parallel reduces the healthy estimate to `305 ms + max(50 ms, 40 ms) = 355 ms`. At the 2 s push deadline it still takes about 2.305 s and the same pool handles about 111 completions/s. Running the calls in parallel saves the shorter wait. The response still depends on the slow call, and the order is already committed if that call fails.
 
-## 3. Alternatives
+## 2. Saving the work before returning
 
-| Approach | What it fixes | Why it is not enough on its own |
-|---|---|---|
-| Timeouts, retries, circuit breaker | Caller fails fast instead of piling up threads | The work still fails while the callee is down. Retries add load to a struggling callee. |
-| Fire-and-forget (send, do not wait) | Caller latency | A crash or network drop loses the request. Nothing stores it. |
-| Database table as a queue | Durable, transactional with business writes | Works up to a point (see below). Polling load, table bloat, and one database's write rate set the ceiling. |
-| Two-phase commit across services | Atomic update in both services | Every participant must be up for any commit. A coordinator crash blocks participants holding locks. |
-| Message broker | Durable hand-off, caller and callee decoupled in time and rate | Adds a system that must itself be durable and available |
+### Timeouts and work in memory
 
-A table used as a queue is the right first design at low volume, and many production systems run on it:
+A shorter timeout limits the time a request holds a thread. A **circuit breaker** skips calls that keep failing, so they can fail fast. The app can show the saved order when a confirmation push fails. If the kitchen handoff is still a synchronous call, checkout needs somewhere durable to record an unsuccessful attempt so another process can finish the work later.
+
+Checkout can save the order, respond to the app, and let a background thread send it to the restaurant. If checkout crashes before the send, Postgres still has `o-58231`. The job was in memory and is gone.
+
+### Claiming a job from Postgres
+
+Checkout already has a transaction that inserts the order. Add one row to a `jobs` table in that transaction for the kitchen handoff. The committed order is the source of truth for placement. The job says which work a worker still owes. Checkout can return the order ID when both rows commit. If the transaction rolls back, neither row is visible.
+
+![In the first lane checkout commits only the order, then crashes before its background thread sends it. In the second lane the order and kitchen job commit together. After a checkout crash, a worker claims the saved job and sends the order to the tablet.](assets/messaging-and-streams/10-durable-handoff.svg)
+
+Run the same crash again, this time after the two rows commit. A worker finds the job and sends order `o-58231` to the restaurant. The restaurant can store one tablet order per `order_id`, so resending the handoff finds the same record. If the app missed the HTTP response, it can use the same checkout request ID to recover the order ID and current status.
+
+The worker starts a short transaction to claim a job. It locks the row, writes a deadline to `locked_until`, and commits. Commit releases the row lock. The saved deadline gives the worker a 60-second **lease** to call the restaurant. Other workers see the deadline and leave that job alone while the lease is active.
+
+> [!NOTE]
+> `FOR UPDATE` locks the selected row until the transaction ends. If worker A has locked job 17, `SKIP LOCKED` lets worker B try job 18 instead of waiting. When B starts another claim after A commits, it skips job 17 while the saved lease is active. [Derived Data: claiming outbox rows](03-derived-data-failure-modes.md#beat-2-the-outbox-publisher-that-still-fails) shows the same claim-and-commit pattern for publishing to Kafka.
 
 ```sql
--- worker claims one job; SKIP LOCKED lets many workers poll without blocking each other
-BEGIN;
-SELECT id, payload FROM jobs
-WHERE status = 'ready' AND run_at <= now()
-ORDER BY run_at
-FOR UPDATE SKIP LOCKED
-LIMIT 1;
--- do the work, then:
-UPDATE jobs SET status = 'done' WHERE id = $1;
-COMMIT;
+-- Checkout inserts this job in the order transaction.
+INSERT INTO jobs (kind, order_id, run_at)
+VALUES ('send-to-restaurant', 'o-58231', now());
+
+-- Begin the worker's claim transaction. attempts starts at zero.
+WITH next_job AS (
+    -- Look for an unfinished handoff whose scheduled time has arrived.
+    SELECT id
+    FROM jobs
+    WHERE kind = 'send-to-restaurant'
+      AND done_at IS NULL
+      AND run_at <= now()
+      -- New jobs have no lease. An expired lease lets a worker retry the job.
+      AND (locked_until IS NULL OR locked_until <= now())
+    ORDER BY run_at, id
+    LIMIT 1
+    -- Lock the chosen row. Skip any row another transaction already locked.
+    FOR UPDATE SKIP LOCKED
+)
+-- Save a deadline and a fresh claim number on the locked job.
+UPDATE jobs AS job
+SET locked_until = now() + interval '60 seconds',
+    attempts = job.attempts + 1
+FROM next_job
+WHERE job.id = next_job.id
+RETURNING job.id, job.order_id, job.attempts AS claim_attempt;
+
+-- Commit the claim, then call the restaurant outside the transaction.
+-- After the restaurant confirms receipt, finish the job in a new transaction.
+UPDATE jobs
+SET done_at = now()
+WHERE id = $1              -- id returned by the claim
+  AND attempts = $2        -- claim_attempt returned by the claim
+  AND done_at IS NULL
+  AND locked_until > now(); -- finish only while this attempt holds the lease
 ```
 
-It fails at scale for three reasons. Every worker polls, so idle workers still load the database. Each `UPDATE` writes a new row version, so the table needs constant vacuuming. Fan-out to a second consumer needs a second status column or a second table. A broker removes all three.
+If worker A crashes, its lease expires and worker B can claim the job with a higher `claim_attempt`. If A is merely slow and tries to mark the job done after B claims it, A's completion updates zero rows. The claim number protects the job row. The stable `order_id` protects the restaurant's work when both attempts reach it. The job completes when the restaurant service confirms the handoff. A later restaurant acceptance still has its own deadline.
 
-## 4. The Mechanism
+A worker that encounters a retryable failure can update `run_at` and clear the lease using the same completion guards. Alert on the age of the oldest unfinished handoff so a successful checkout response doesn't hide orders waiting too long. [PostgreSQL locking clause](https://www.postgresql.org/docs/current/sql-select.html#SQL-FOR-UPDATE-SHARE)
 
-Each layer of the mechanism exists because the layer below it hits a limit:
+For one known worker, a table can be enough. At this peak, one job per order means 150 inserts and about 300 updates per second when each job needs one claim and one completion. The load is in the same database that serves checkout and grows with polling, retries, and cleanup. Those are measurements to check before adding more kinds of work to the table.
 
-| Layer | What it adds | Limit that forces the next layer |
-|---|---|---|
-| Synchronous call | Caller gets an answer now | Caller inherits the callee's latency and availability |
-| Broker | Durable hand-off; caller and callee run at different times and rates | Who reads a message, and what happens to it after? |
-| Log | One ordered, retained file serves queues, topics, and replay | One file is bounded by one disk and one machine |
-| Partitions | N logs, written and read in parallel | Order now holds only inside one partition |
-| Consumer groups | Partitions split across readers, offsets as progress | Crashes and rebalances cause re-delivery |
-| Idempotent consumers | Re-delivery becomes harmless | Writing to a database and publishing are still two writes |
-| Outbox / CDC | One transaction drives both | |
+### Publishing order facts for independent readers
 
-### The broker
+The kitchen job asks one owner to do work. The platform also wants to record facts that several services can use. When the restaurant accepts an order, dispatch starts matching a courier. Notifications sends a push and order tracking shows the new status. Later, delivery triggers payment capture and loyalty. The tracking team also wants to rebuild its view by reading past facts.
 
-`Checkout` writes a message to the broker and returns. `Inventory` reads it when it is ready.
+A **message broker** stores messages from **producers** and delivers them to **consumers**. A **topic** is a named destination for those messages. Checkout writes the order row and a second row containing the `OrderPlaced` event in one Postgres transaction. That second row is an **outbox row**, a durable instruction to publish the event. An outbox relay reads the row after commit and sends it to the `order-events` topic. This replaces the kitchen job in the shared event design. The restaurant consumer now starts the handoff when it reads `OrderPlaced`.
 
-![Checkout and Inventory with a broker between them](assets/messaging-and-streams/03-broker-as-seam.svg)
+Checkout can answer as soon as the database commits, around 305 ms if authorization takes 300 ms and the order-plus-outbox write takes 5 ms. At 150 orders/s that is about 46 active requests in the same model. If the broker is down, the committed outbox row waits for the relay. A broker outage can still delay the kitchen and eventually exhaust the space or time available for pending work. Section 8 shows what the relay retries and how to recover.
 
-The broker decouples four things:
+The mature design keeps the in-app placement confirmation and uses push for later order updates. It drops the redundant placement push. The trigger for loyalty stays the same. `loyalty` awards points on `Delivered`.
 
-- Time. `Inventory` can be down for ten minutes. `Checkout` keeps taking orders, and the user-visible failure changes from "orders fail" to "stock counts are stale".
-- Rate. `Checkout` sees 10,000 orders in one second and 100 in the next. `Inventory` processes at the average rate while the broker holds the backlog.
-- Scale. Consumers are added without touching producers.
-- Topology. A new `FraudCheck` service reads the same messages. `Checkout` does not change or redeploy.
-
-The broker must do three jobs well, and every broker makes different trade-offs on them:
-
-| Job | Failure if done badly |
+| What can vary independently | What the system has to handle |
 |---|---|
-| Accept writes fast | Producer latency returns, and with it the coupling |
-| Store durably until read | A crash between accept and delivery loses business state |
-| Hand off to consumers | Lost or duplicated work |
+| A consumer can be down while checkout continues to accept orders. | The work waits. Measure the age of the oldest pending order against the restaurant acceptance deadline. |
+| Consumers can process at different rates. | A consumer that falls behind needs extra capacity to catch up within retention. [Messaging in Production](04-messaging-in-production.md) works through the math. |
+| An analytics reader can join without a checkout release. | The event becomes a shared contract. Producers and consumers need a compatible way to change it (section 7). |
 
-### Queue vs topic
+## 3. Three broker families
 
-A message has either one intended recipient or many.
+A consumer finishes handling `OrderPlaced` for `o-58231`. Its **acknowledgement**, or **ack**, tells the broker about that delivery. The acknowledgement a producer receives after publishing is a different message, going from broker to producer. Follow the consumer ack in the three rows below and see what another worker or reader can still receive.
 
-```text
-QUEUE (point-to-point)              TOPIC (publish/subscribe)
-producer --> [ m m m ] --> worker   producer --> [ m m m ] --+--> Inventory
-                                                             +--> FraudCheck
-one message, one consumer                                    +--> Analytics
-deleted after ack                   one message, every subscriber gets a copy
-```
+![Three OrderPlaced messages in a queue, an append-only log, and a topic with per-subscription acks, before and after one consumer acknowledges o-58231.](assets/messaging-and-streams/02-three-families.svg)
 
-| Property | Queue | Topic |
-|---|---|---|
-| Recipients per message | One worker | Every subscriber |
-| Purpose | Distribute work | Announce a fact |
-| After delivery | Deleted | Retained, can be re-read |
-| Adding a consumer | Takes work from existing workers | Adds an independent reader |
+### Queues that delete on ack
 
-Ask "is this work or a fact?" Charging an order exactly once is work and goes on a queue. "Order created", which three services react to, is a fact and goes on a topic. One event often needs both.
+The first row shows a queue with workers A and B. A has `o-58231`, B has `o-58250`, and `o-58297` is ready. When A finishes and acknowledges its job, the queue removes that job. B continues with its own job. The workers are **competing consumers** because they share the queue and each job goes to one of them at a time, subject to redelivery on failure.
 
-A common bug is using the wrong shape: a queue used to broadcast (the second subscriber takes messages from the first), or a topic used to distribute work (every worker does every job).
+An SQS worker sends a delete request when it finishes. A RabbitMQ worker sends an acknowledgement.
 
-### The log
+### Logs
 
-The simplest durable broker is an append-only file:
+The middle row shows `order-events`, the Kafka topic that holds the platform's order events. Kafka shards the topic into 48 **partitions** so it can spread storage and traffic across brokers. Each partition is its own append-only log. An **offset** is a position in one partition. The figure shows three records from partition 47.
 
-```text
-offset:   0     1     2     3     4     5     6     7     8
-file:   [ m0 ][ m1 ][ m2 ][ m3 ][ m4 ][ m5 ][ m6 ][ m7 ][ m8 ] ...
-         ^              ^                       ^
-       reader A       reader B               reader C
-       offset=0       offset=4               offset=7
-       (replaying)    (behind)               (current)
-```
+A **consumer group** is a named reader. Its workers divide the topic's partitions among themselves. The `restaurant` group reads `order-events` to send new orders to the tablet. The separate `status-builder` group reads the same topic to build the tracking view. Each group commits its own position for each partition.
 
-Producers append. Each record gets an offset, a permanent integer address. Each consumer stores the offset it has reached; the broker does not track who read what.
+In the figure, both groups start at offset `3841600` in partition 47. When `restaurant` finishes handling `OrderPlaced` for `o-58231`, it commits `3841601`, the position it wants to resume from. `status-builder` is still at `3841600` and can read the same record. Kafka keeps the record until retention removes it, so a group can also go back and read it again during that time.
 
-This one structure gives:
+The producer sets the record's key to the `order_id`. In this setup, producers use the same hash and key encoding, and the topic has 48 partitions. The hash of `o-58231` selects partition 47, so both `OrderPlaced` and the later `RestaurantAccepted` for that order are appended there. Other keys can select partition 47 too. The figure shows `o-58250` and `o-58297` among the other orders in the same partition. [Kafka Topics, Partitions, and the Log](../14-kafka/01-topics-partitions-and-the-log.md#choosing-a-partition) walks through how the producer picks the partition.
 
-- A queue: one consumer group reads each record once.
-- A topic: several groups each keep their own offset and each sees every record.
-- Replay: reset an offset to re-read history. A new analytics service reads last year's orders. A consumer with a bug is fixed and replays. A delete-on-ack queue cannot do this.
-- Retention separate from delivery: how long a record exists is set by the retention policy (7 days, 1 TB, forever, latest value per key). Whether it was delivered is each consumer's own offset.
+The platform's peak estimate is 1,200 order events/s across 48 partitions. With evenly distributed traffic, that's about 25 records/s per partition.
 
-Kafka, Kinesis, Pulsar, and database write-ahead logs (Postgres WAL, MySQL binlog) are logs. RabbitMQ and SQS are queues that delete on ack. Which family a system belongs to predicts most of its other properties.
+### Topics with per-subscription acks
 
-### Partitions
+The last row shows a topic with two **subscriptions**, each with its own delivery state. When `restaurant-sub` acknowledges `o-58231`, the same message remains unacknowledged for `notifications-sub`. The broker tracks the message individually for each subscription, so acknowledging one message can leave earlier messages outstanding.
 
-One log is limited by one machine's disk and network. A Kafka topic is N independent logs called partitions, each on a different broker with replicas on others.
+Google Pub/Sub supports this delivery model. Replay depends on retained data and the subscription's ack state. A timestamp seek can replay previously acknowledged messages if topic retention or retention of acknowledged messages is configured. A snapshot saves a subscription's ack state for a later seek. [Pub/Sub replay](https://docs.cloud.google.com/pubsub/docs/replay-overview)
 
-```text
-Topic "orders" (4 partitions)
-partition 0:  [ o0  o4  o8  o12 ... ]   broker A
-partition 1:  [ o1  o5  o9  o13 ... ]   broker B
-partition 2:  [ o2  o6  o10 o14 ... ]   broker C
-partition 3:  [ o3  o7  o11 o15 ... ]   broker A
-```
+### Where log records live and how they are copied
 
-> [!IMPORTANT]
-> Order holds inside one partition and nowhere else. `o2 < o6 < o10` is guaranteed. Nothing is guaranteed between `o3` and `o4`.
+Kafka stores a partition as segment files. The leader appends to the active segment, and age or size retention can delete entire old segments. **Compaction** removes superseded values for a key over time. Recent segments can still contain multiple values for the same key. The `order-status` topic uses compaction and 30-day age retention. About 60 million live keys at 300 bytes each account for roughly 18 GB before replication and segment overhead.
 
-The producer chooses the partition:
+Sequential appends keep the newest bytes in the operating system's page cache. Several consumer groups can read that cached data. A replay of older segments can require disk reads when the data has left cache. [Kafka Topics, Partitions, and the Log](../14-kafka/01-topics-partitions-and-the-log.md) covers segments, indexes, compaction, and tiered storage.
 
-1. Round-robin or sticky batching when records have no ordering relationship (log lines, metrics).
-2. `hash(key) % N` when records with the same key must stay in order. This is the usual case.
-3. An explicit partition number, for tooling and manual repair.
+Each `order-events` partition has three replicas in three zones. The producer sends with `acks=all`, which waits for every in-sync replica, and `min.insync.replicas=2` makes the leader reject a write that fewer than two replicas would hold. `courier-locations` uses `acks=1`, because a lost ping is replaced 4 s later; that setting also turns off the idempotent producer. [Kafka Replication and Failover](../14-kafka/02-replication-and-failover.md) covers in-sync replicas, leader election, and what each setting can lose.
 
-Choose the key that names the smallest unit that needs order:
+### Broker comparison reference
 
-| What must stay ordered | Partition key |
-|---|---|
-| Events of one order (`CREATED → PAID → SHIPPED`) | `order_id` |
-| Changes to one database row (CDC) | primary key |
-| Transactions on one bank account | `account_id` |
-| Readings from one device | `device_id` |
+| Broker | When to use it | How readers track progress | Ordering scope | Replay |
+|---|---|---|---|---|
+| Apache Kafka | Several services read the same events, or a reader needs to rebuild a view | Each consumer group commits a position per partition | One partition | Seek within retention |
+| RabbitMQ | Workers need routed jobs, with options such as retries and priority | Acknowledge each queue delivery. Stream readers track offsets. | One queue or stream. Priority and redelivery can change queue delivery order. | Streams replay retained records. Queues remove acknowledged jobs. |
+| Amazon SQS | A worker needs a managed job queue with independent retries | Delete each completed job | FIFO queues order within a message group. Standard queues offer best-effort order. | Completed jobs leave the queue. |
+| Google Cloud Pub/Sub | Several subscribers need the same event and acknowledge independently | Acknowledge each message per subscription | One ordering key when enabled and published in one region | Seek using retained messages or a snapshot |
+| Amazon Kinesis Data Streams | AWS workloads need a managed stream for ingestion and replay | Consumers checkpoint per shard | One shard. The producer must preserve write order. | Read records still in retention |
 
-Global order across a partitioned topic needs a single partition, which limits throughput to one machine. Ask for order per key, never globally.
+## 4. Delivering messages to consumers
 
-Hot partitions appear when a few keys carry most of the traffic: a large customer, a viral product, or a `null` key from a bug. Fixes:
+### Push and pull
 
-- Compose the key (`customer_id + product_id`) when order is only needed at the finer grain.
-- Salt the key with a random suffix when order is not needed for that key at all.
-- Alert when one partition's byte rate exceeds about 3 times the median.
+With **push**, the broker initiates delivery to a registered consumer. A RabbitMQ queue delivers to a consumer that has subscribed. A Pub/Sub push subscription sends an HTTP request to the subscriber. The next section uses RabbitMQ as a variant of the Kafka path to show how a broker limits outstanding deliveries.
 
-> [!WARNING]
-> Adding partitions changes `hash(key) % N`, so existing keys move to new partitions. Records for one key can then be split across two partitions, and order for that key breaks during the change. Choose the partition count up front with headroom.
+With **pull**, the consumer asks for records. A Kafka client fetches from a position in its assigned partitions. An SQS client calls `ReceiveMessage`. If the queue is empty, SQS long polling can keep the receive request open for up to 20 seconds so the client can wait for a message without repeatedly asking.
 
-### Consumer groups and offsets
+Both models need flow control. A broker can limit how many deliveries a subscriber has outstanding, and a pulling client can limit what it fetches or gives to its application.
 
-A consumer group is a set of processes that share a topic. Each partition belongs to exactly one member of the group at a time.
+### Flow control and prefetch
 
-```text
-Topic "orders", 6 partitions
+![Push with a prefetch window of 3, where the broker sends only while fewer than 3 messages are unacked, against pull, where the consumer fetches a batch from an offset when it has room](assets/messaging-and-streams/03-push-pull.svg)
 
-group "billing" (3 consumers)          group "analytics" (6 consumers)
-  consumer-1: p0 p1 p2                   one partition each
-  consumer-2: p3 p4                      own offsets, independent of billing
-  consumer-3: p5
-```
+In the top lane, `notifications` reads from a RabbitMQ queue. **Prefetch** caps unacknowledged deliveries for the consumer. With a limit of 3, RabbitMQ sends `o-58231`, `o-58232`, and `o-58233`. The worker is processing the first and has the other two buffered. When it acknowledges the first, RabbitMQ can send `o-58234`. [RabbitMQ consumer prefetch](https://www.rabbitmq.com/docs/consumer-prefetch)
 
-Consequences:
+Assume the worker sends one app notification at a time, the push provider takes 20 ms, and the broker round trip takes 2 ms. With prefetch 1, the worker spends about 22 ms per delivery, so it handles about 45/s. With the next delivery buffered, it can start immediately after the current push and reach about 50/s. A larger buffer can leave work waiting on one worker while another is idle, and a crash can make every unacknowledged delivery eligible for redelivery.
 
-1. Useful parallelism in one group is capped at the partition count. A seventh consumer on six partitions is idle.
-2. One partition is read by one thread in order, so per-key order survives end to end.
-3. Groups do not coordinate with each other. Each stores its own offsets (in Kafka, in the internal `__consumer_offsets` topic; with Kinesis KCL, in DynamoDB).
+In the bottom lane, the Kafka client fetches records starting at offset 3867423 of partition 47 and buffers them. The application asks for records with `poll()`, which can return some of that buffered data. `max.poll.records` limits how many records one poll returns across assigned partitions. The Kafka client uses separate byte-based limits for broker fetches. Reading a record leaves it on the broker for the other groups. [Kafka consumer configuration](https://kafka.apache.org/44/configuration/consumer-configs/)
 
-The consumer commits its offset after processing:
+Pub/Sub's pull libraries can limit outstanding messages or bytes. Pub/Sub push subscriptions adjust the number of concurrent delivery requests as the endpoint succeeds or fails. [Pub/Sub flow control](https://docs.cloud.google.com/pubsub/docs/flow-control) [Pub/Sub push delivery](https://docs.cloud.google.com/pubsub/docs/push)
 
-```python
-while True:
-    records = consumer.poll(timeout=1.0)
-    for record in records:
-        process(record)       # may fail
-    consumer.commit()         # commit only after every record succeeded
-```
+### Per-message leases and cumulative offsets
 
-Commit before processing and a crash loses the batch. Commit after and a crash between processing and commit re-delivers the batch. Delivery semantics, below, covers this choice.
+Flow control limits how much work a consumer can take at once. If the consumer stops with work still outstanding, the broker's record of progress determines what gets delivered again.
 
-#### Rebalancing
+![SQS makes the unfinished receipt job available when its lease expires. Kafka resumes from the group's saved position and may read later records again, including ones that already finished.](assets/messaging-and-streams/04-lease-vs-offset.svg)
 
-When a member joins, leaves, or misses heartbeats, the group coordinator (a broker) reassigns partitions.
+#### SQS keeps a lease for each job
 
-![Eager rebalance after consumer-3 crashes](assets/messaging-and-streams/04-consumer-rebalance.svg)
+When a worker receives a job from `receipt-emails`, SQS hides it for a while. This is the job's **lease**, called the **visibility timeout** in SQS. The worker sends the receipt and deletes the job. If it stops before deleting the job, another worker can receive it after the lease expires. Other receipt jobs can still be delivered.
 
-| Protocol | Who pauses | Notes |
-|---|---|---|
-| Eager (original) | The whole group, shown above | Every member gives up all partitions, then all are reassigned |
-| Cooperative incremental (Kafka 2.4+) | Only the partitions that move | Client-side; needs extra rounds |
-| Server-side protocol, KIP-848 (GA in Kafka 4.0) | Only the partitions that move | Broker computes assignments; no group-wide barrier |
+In [Workflow Engine as a Service](../10-problems/11-workflow-engine-as-a-service.md), a worker also polls a queue and gets a lease for one task. If the lease expires, the engine can give the task to another worker. On completion, the engine records the result in workflow history and advances the workflow. [Workflow engine task leases](../10-problems/11-workflow-engine-as-a-service.md#task-lease-semantics)
 
-Common causes of unwanted rebalances:
+A shorter lease makes a crashed worker's job available sooner. It can also expire while a slow worker is still sending, so the worker can extend it and the send needs to be safe to repeat. SQS can move a job that keeps failing to a **dead-letter queue** (DLQ) for investigation. [SQS visibility timeout](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html) [Messaging in Production](04-messaging-in-production.md)
 
-- A GC pause longer than `session.timeout.ms` (45 s default) makes the coordinator think the consumer died.
-- Processing one batch takes longer than `max.poll.interval.ms` (5 min default). The consumer is removed before it commits, and the next owner re-processes the same batch and can hit the same limit.
-- A rolling deploy of N pods causes N rebalances. Static membership (`group.instance.id`) lets a restarted pod rejoin with its old assignment if it returns within the session timeout.
+#### Kafka saves one position per group and partition
+
+For each partition of `order-events`, the `notifications` group saves the offset it will resume from. A commit is **cumulative** because it marks all earlier records in that partition as handled. Kafka keeps the records for other groups and for replay.
+
+Suppose the consumer handles two orders in parallel. The push for the earlier record is still running when the later push succeeds. The group keeps its committed offset at the earlier record. If the consumer crashes, its replacement starts there and can read the later record again, even though its push already succeeded. [Kafka Consumer Groups and Offsets](../14-kafka/03-consumer-groups-and-offsets.md#6-parallelism-inside-a-partition)
+
+> [!NOTE]
+> A leased queue fits jobs that should finish and retry independently. A retained log fits multiple readers that need their own positions and the ability to replay. A slow job in SQS delays its own completion. A slow record in Kafka can hold back the group's saved position for the whole partition.
+
+### Competing consumers and partition ownership
+
+In the SQS `receipt-emails` queue, workers pull whichever jobs are ready. Worker A can send the receipt for `o-58231` while worker B takes the job for `o-58250`. Add another worker and it can pull another ready job from the same queue.
+
+In a standard Kafka consumer group, each partition goes to one consumer at a time. If `notifications-3` is assigned partition 47, it reads that partition for the `notifications` group. Other members of the group get other partitions. The separate `restaurant` group can read partition 47 at the same time using its own offset.
+
+A consumer can read several partitions. Once 48 consumers in `notifications` each have one of the topic's 48 partitions, a 49th consumer has no partition to read and sits idle.
+
+If `notifications-3` crashes, Kafka reassigns partition 47 to another member of the group. This reassignment is a **rebalance**. The new owner resumes from the group's committed offset, so it can read a record again if the old owner crashed after sending the push and before committing. [Kafka Consumer Groups and Offsets](../14-kafka/03-consumer-groups-and-offsets.md#5-rebalancing)
 
 ### Head-of-line blocking
 
-One partition is processed by one thread in order. If record `o42` takes 30 s (slow API, retry loop), records `o43` onward wait even if each takes 10 ms. Lag grows on that partition while others are healthy.
+A slow item at the front can make later work wait. That's **head-of-line blocking**. In this example, the wait happens inside the `notifications` consumer.
+
+1. `dispatch` publishes `CourierAssigned` for `o-58231`. Kafka appends it to partition 47 of `order-events`.
+2. The `notifications` consumer reads the record and calls the push provider. It sends one push at a time, and this call is slow.
+3. While that call is still running, Kafka appends another event to partition 47, this time for `o-58250`. The consumer has to wait to send this order's push, even if its Kafka client has already fetched the record.
+
+The broker can keep accepting records for partition 47 while these pushes wait. Other consumer groups read at their own positions. The delay shows up as unfinished work for `notifications`.
+
+A consumer can give different orders to different internal workers. Then the push for `o-58250` can run while the push for `o-58231` is still waiting. Later pushes for `o-58231` still wait for its worker. The group's committed offset stays at the earliest unfinished record so a replacement consumer can resume there. [Kafka Consumer Groups and Offsets](../14-kafka/03-consumer-groups-and-offsets.md#6-parallelism-inside-a-partition)
+
+With SQS standard, a slow receipt ties up the worker sending it. Other workers can pull other ready jobs. SQS FIFO can hold back later receives for the same message group while the current batch is in flight. [SQS FIFO delivery logic](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/FIFO-queues-understanding-logic.html)
+
+### Delay, priority, and expiry
+
+| | Deliver later | Priority | Expiry |
+|---|---|---|---|
+| SQS | Up to 15 min per queue, or per message on a standard queue | None; separate queues, polled high first | Retention, 60 s to 14 days per queue |
+| RabbitMQ | No core delay; a TTL with a dead-letter exchange can delay. The delayed-message plugin is archived, unreplicated, and loses messages with its node | Classic queues up to 255 levels, single digits recommended; quorum queues 32 levels since 4.3 | Per-message and per-queue TTL |
+| Kafka | None per record; a consumer pauses until a record is due (retry topics, [Kafka Delivery Guarantees](../14-kafka/04-delivery-guarantees.md)) | None; separate topics | Retention per topic; per-record expiry is consumer logic |
+| Pub/Sub | None; a retry backoff of 10 to 600 s between redeliveries | None | Subscription retention, 10 min to 31 days |
+
+A log has no priority because a consumer reads in offset order, so urgent work goes on its own topic with its own consumers. A log has no per-record expiry either, so `notifications` applies its own: it compares each record's `occurred_at` with a TTL per type and skips `CourierArriving` older than 2 minutes, `RestaurantAccepted` and `CourierAssigned` older than 10 minutes, and `Delivered` older than 60 minutes. A skipped record costs a read and no push call, which [Messaging in Production](04-messaging-in-production.md) uses to drain a backlog after an outage.
+
+Priority depends on prefetch. RabbitMQ can reorder only the messages still in the queue, so with a large prefetch a high-priority message waits behind low-priority messages already sitting in a consumer's buffer.
+
+### Large payloads
+
+Compare the configured limit on the route before choosing to send the body. Kafka's broker setting applies to a record batch. Kinesis' large-record option uses burst capacity. [Kafka topic configuration](https://kafka.apache.org/44/configuration/topic-configs/) [Kinesis large records](https://docs.aws.amazon.com/streams/latest/dev/large-records.html)
+
+| System | Default maximum message |
+|---|---|
+| Kafka | 1,048,588 bytes (`message.max.bytes`) |
+| SQS | 1 MiB |
+| Pub/Sub | 10 MB |
+| Kinesis | 1 MiB by default, configurable up to 10 MiB for intermittent records |
+| RabbitMQ 4.x | 16 MiB |
+
+Large messages cost more than the limit suggests. They take broker memory and replication traffic, reduce how many records fit in a producer's batch, and hold a partition while a consumer reads them. The **claim check** pattern stores the body in object storage and sends a reference. The receipt job for `o-58231` carries the key `receipts/o-58231.pdf`, and the email worker reads the PDF from the bucket. The producer writes the object before it publishes the reference, the object must outlive the message's retention and any replay window, and a lifecycle rule removes objects whose publish failed.
+
+### Request and reply over a broker
+
+A requester can publish a message that carries a reply-to address and a correlation ID, and the responder publishes its answer to that address. RabbitMQ's direct reply-to sends replies straight to the requester's channel without storing them, so a reply is lost if the requester disconnects, and the requester must retry on timeout. When the caller waits for the answer anyway, as `checkout` waits for the authorization, a synchronous call is simpler: the broker adds two hops, a queue that can back up, and replies that arrive after the caller has given up. Request-reply over a broker fits work whose answer can come much later, for a caller that is not holding a user's request open.
+
+## 5. Ordering
+
+A broker keeps messages in the order it received them, within a scope it defines. Whether consumers see events in the order they happened depends on two things: the scope, and whether arrival order matches the order in which the events occurred.
+
+### What each system promises
+
+| System | Order holds within | Condition |
+|---|---|---|
+| Kafka | A partition | Stable key bytes, partitioner, and partition count place a key in one partition |
+| Kinesis | A shard | Partition key selects a shard. Producer API and retries affect write order |
+| SQS | A message group ID in FIFO queues | Standard queues offer best-effort order. With FIFO, later receives for the group wait for its in-flight batch. |
+| Pub/Sub | An ordering key | Every message for the key is published in one region and the subscription enables ordering; a redelivery also redelivers the later messages for that key |
+| RabbitMQ | A queue, as stored | Several consumers, prefetch, and requeues change the processing order; single active consumer keeps one reader |
+
+In the Pub/Sub variant of the platform, ordering key `order_id` means that all four producers of an order's events must publish to the same region.
+
+### Events for one order
+
+Checkout commits the order and its `OrderPlaced` outbox row together. The relay publishes the event after that commit. The restaurant consumer makes the order visible on the tablet. When the kitchen accepts, restaurant publishes `RestaurantAccepted`. Dispatch can start matching a courier while the restaurant prepares the food.
+
+| Event | Producer | When it happens |
+|---|---|---|
+| `OrderPlaced` | Checkout | The order is saved as `PENDING_RESTAURANT`. |
+| `RestaurantAccepted` | Restaurant | The kitchen agrees to prepare it. |
+| `FoodReady` | Restaurant | The kitchen reports that the food is ready. |
+| `CourierAssigned` | Dispatch | A courier is assigned. A later reassignment has its own sequence number. |
+| `CourierArriving` | Dispatch | The courier is approaching the pickup. |
+| `PickedUp` | Dispatch | The courier picks up the food. |
+| `Delivered` | Dispatch | The courier finishes the delivery. |
+| `PaymentCaptured` | Payments | The processor confirms capture after delivery. |
+
+`FoodReady` and `CourierAssigned` can arrive in either order. `status-builder` reads all types and builds the customer's tracking view. Notifications pushes four updates, for acceptance, assignment, arrival, and delivery. Payments and loyalty both act on `Delivered`. These readers advance independently. Analytics can join later using its own group.
+
+### How order breaks
+
+![Restaurant relays FoodReady late, so it arrives after CourierArriving. In a second example, notifications quarantines an unreadable RestaurantAccepted and sends the CourierAssigned push first.](assets/messaging-and-streams/05-order-breaks.svg)
+
+The top panel is the platform's normal case. Four services write events for one `order_id`, and partition 47 records them in arrival order. The tablet produced `FoodReady` at 19:51:06, and the `restaurant` service relayed it at 19:51:14. `CourierArriving` happened at 19:51:10, and `dispatch` published it at once. Partition 47 holds `CourierArriving` at offset 3885098 and `FoodReady` about 100 records later, at 3885198. No broker setting can fix this, because the broker never saw the events happen.
+
+In the bottom panel a consumer breaks the order itself. A tablet on app v5.2 at `r-7781` sends `prep_minutes` as the string `"15"`, and `notifications` cannot deserialize the `RestaurantAccepted` at 3856398 (19:32:02). Waiting and retrying the same bytes would produce the same error. The consumer saves the raw record in its dead-letter topic, the Kafka equivalent of a dead-letter queue, then continues. At 19:39:23 it pushes "Courier assigned" for the `CourierAssigned` at 3867423, even though the acceptance push was skipped. Later records pass the failed one, so a repaired or retried push needs a rule. `notifications` drops it only if its TTL, counted from `occurred_at`, has passed (10 minutes for `RestaurantAccepted` and `CourierAssigned`), or if a later `assignment_seq` from the same producer has superseded it, as when a reassignment replaces a `CourierAssigned`. Otherwise it sends the push, even after later pushes for the order. [Messaging in Production](04-messaging-in-production.md) explains this group's retry and redrive policy.
+
+Routing, retries, and consumer execution can each change the order a reader sees.
+
+1. Producer retries without idempotence. A producer with several batches in flight retries a failed batch after a later batch succeeded, and the retried batch lands behind it. Kafka's idempotent producer numbers batches per partition and keeps them in order. `courier-locations` uses `acks=1`, which turns idempotence off, so two pings from `c-1207` can swap. Each ping carries a per-device `ping_seq`, and a consumer drops a ping older than the last one it applied.
+2. Several producers for one key, as in the top panel.
+3. A change in partition count. Growing `order-events` from 48 to 64 partitions moves `o-58232` from partition 30 to 62. Records written before the change sit on 30 and records written after it on 62, and a consumer of 62 can process the new ones first. [Kafka Topics, Partitions, and the Log](../14-kafka/01-topics-partitions-and-the-log.md) shows the hashing.
+4. Failover with asynchronous replication. Records that a leader acknowledged before its followers copied them are missing after a failover, so consumers see later events for a key without the earlier ones. When a mirrored cluster in another region takes over, records not yet mirrored arrive later than newer ones, or never ([Messaging in Production](04-messaging-in-production.md)).
+5. A retry topic or DLQ that moves a record aside, as in the bottom panel.
+6. Parallel processing inside a consumer. A thread pool that is not keyed by order runs two events for `o-58231` at once, and the later one can finish first.
+7. Two topics. Order exists only inside one partition of one topic. If `dispatch` wrote `CourierAssigned` to its own topic, `status-builder` could see it before `OrderPlaced`. All eight event types share `order-events`, keyed by `order_id`, for this reason.
+
+### Defences in the consumer
+
+Every event carries `stage`, the lifecycle step from 1 (`OrderPlaced`) to 8 (`PaymentCaptured`), and `CourierAssigned` also carries `assignment_seq`. A first attempt treats `stage` as one version number for the whole order: `status-builder` keeps the highest stage it has applied and skips any event with a lower one. The top panel shows why that fails. `FoodReady` (stage 3, from `restaurant`) and `CourierArriving` (stage 5, from `dispatch`) come from different producers and race. The late `FoodReady` would be skipped, and the order would never record that the food was ready, although the event carries a real fact. One version number works only when one writer advances it; with four producers per key, the numbers from different producers are not comparable.
+
+`status-builder` therefore merges facts into the order's state and rejects only the transitions that must be monotonic:
 
 ```text
-partition p2:  [ o40 ][ o41 ][ o42 slow ][ o43 ][ o44 ][ o45 ]
-                 done   done   processing  waiting waiting waiting
+on event e for order o:
+  if e.event_id in seen[o]: skip                       # duplicate delivery
+  state[o].fields[e.type] = e                          # each producer owns its own fields
+  if e.type == CourierAssigned and e.assignment_seq <= state[o].assignment_seq: keep the newer courier
+  if state[o].delivery_status == Delivered and e moves it back: reject
+  state[o].display = furthest step recorded            # what the order page shows
+  seen[o].add(e.event_id)
 ```
 
-Fixes, in order of preference:
+The checks that stay are each scoped to one producer's sequence or one field. `assignment_seq` orders `dispatch`'s own `CourierAssigned` events, so a reassignment `:3` replaces `:2` and a late `:2` cannot replace `:3`. The delivery status only moves forward, so nothing takes an order back from `Delivered`. In the top panel, `CourierArriving` sets the courier fields and `FoodReady` sets `food_ready_at` when it arrives 4 s later; the order page keeps showing "courier arriving", the furthest step, and the preparation time is still recorded. Deduplication is by `event_id` (section 6), never by comparing stages.
 
-1. Finer keys and more partitions, so a slow key blocks fewer other keys.
-2. Dispatch by sub-key inside the consumer. One thread reads the partition in order and hands records to a worker pool by `hash(order_id)`. Order holds per `order_id`, and the partition makes progress in parallel. Offsets are committed only up to the lowest record not yet finished. Confluent's Parallel Consumer implements this.
-3. Bound the time per record. Past the limit, send the record to a DLQ (section 7) and move on.
-4. Accept the block when re-ordering would corrupt state, and document that choice.
+A **resequencing buffer** holds an event until the events before it arrive, then releases them in order. It needs contiguous numbers from one source, such as `ping_seq` from one device, so it can tell a gap from a step that never happens. It costs memory per key and latency up to its timeout, and after the timeout it must act without the missing event. Sorting by `occurred_at` is weaker than both, because clocks on tablets, phones, and servers disagree by more than the seconds between two events of one order.
 
-#### Share groups: queue semantics on Kafka
+### What order costs
 
-Kafka 4.2 made share groups (KIP-932, "Queues for Kafka") production-ready. Members of a share group read from the same partitions concurrently. The broker tracks each record's state (available, acquired, acknowledged) and delivery count, as SQS does.
+When the work for one key has to run serially, the key's throughput is limited by one worker's rate. A record that keeps failing can block later work for that key. Moving it aside gives later records a chance to pass it.
 
-| | Consumer group | Share group |
-|---|---|---|
-| Unit of assignment | Partition | Record |
-| Max useful consumers | Partition count | Not bounded by partitions |
-| Order | Per partition | None |
-| Ack | Offset commit (everything before offset N) | Per record, with redelivery after a lock timeout |
-| Use for | Ordered event processing | Independent jobs, where head-of-line blocking is the problem |
+Consider a 12-partition dispatch pool serving one metro area. The platform uses other pools for other areas. A matcher does one job at a time in this pool, so 500 ms of work limits a partition to 2 orders/s and the whole pool to 24 orders/s before skew. When the stadium zone `z-114` reaches 3 orders/s during a concert, its jobs alone add at least one to partition 9's queue every second. Spare capacity on other partitions cannot take that key. [Messaging in Production](04-messaging-in-production.md) compares splitting the zone and reserving couriers atomically with matching in batches.
 
-Share groups remove the partition cap for work that does not need order. The queue vs topic choice above now becomes a choice of consumer type on the same Kafka topic.
+Select the smallest ordering scope that protects the effect. The app tracking projection can handle late facts with a merge rule, while two concurrent matchers can give one courier two jobs unless they coordinate. Managed services can also impose a throughput limit per ordering scope. Check those quotas after you pick the scope.
 
-### Replication and durability
+## 6. Delivery guarantees and duplicates
 
-Each partition has a leader and followers. Followers that have caught up form the in-sync replica set (ISR). A write is committed when every ISR member has it. See [Replication From First Principles](../05-scaling-data/01-replication.md) for the general model.
+### Where the ack sits
 
-| Producer `acks` | Broker answers after | Data lost when |
-|---|---|---|
-| `0` | Nothing; no answer | Any failure |
-| `1` | Leader writes it | Leader dies before a follower copies it |
-| `all` | Every ISR member has it | The whole ISR is lost |
+A consumer reads a message, processes it, and acks it. If it acks first and crashes during processing, the message is gone, which is **at-most-once** delivery. If it processes first and crashes before the ack, the broker delivers the message again, which is **at-least-once**. No third position exists, because processing and the ack are writes to two systems. They become one atomic write only when both live in one system: a Kafka transaction that writes output records and input offsets together, or a database transaction that stores the result and the consumer's offset in the same commit.
 
-> [!WARNING]
-> `acks=all` waits for the current ISR, and the ISR can shrink to the leader alone. With `min.insync.replicas=1`, `acks=all` then gives the durability of `acks=1`. Use replication factor 3 with `min.insync.replicas=2`; the leader rejects writes when fewer than 2 replicas are in sync.
+### Where duplicates come from
 
-That rejection is a deliberate choice of consistency over availability. A second one: if every ISR member is lost, `unclean.leader.election.enable=false` (the default) keeps the partition offline rather than electing a stale replica that would drop committed records.
+![The path of OrderPlaced o-58231 from checkout's outbox to restaurant's database, with the point where each kind of duplicate starts and what catches it](assets/messaging-and-streams/06-duplicate-sources.svg)
 
-A deposed leader that comes back cannot accept writes. Every leader change increments a leader epoch; followers and clients reject requests from an older epoch. This is the fencing pattern from [Consensus, Leases, and Fencing](../06-consistency/05-consensus-leases-and-fencing.md). Since Kafka 4.0, cluster metadata and controller election run on KRaft (Raft inside Kafka); ZooKeeper is removed.
+The figure follows `OrderPlaced` for `o-58231` from `checkout`'s outbox to the row in `restaurant`'s database that the tablet reads:
 
-Cross-region replication (MirrorMaker 2, Confluent Cluster Linking) is asynchronous. Its lag is separate from consumer lag, and it sets the RPO of a regional failover. Measure it per partition. See [Multi-Region Design and Disaster Recovery](../05-scaling-data/03-multi-region-and-disaster-recovery.md).
+1. Relay retry: the outbox relay published, then crashed before it marked the row sent.
+2. Producer retry: the broker wrote the batch, the ack was lost, and the producer sent the batch again.
+3. Rebalance: partition 47 moved to another consumer before the last offset commit.
+4. Crash before the ack: the consumer committed its own write, then crashed before committing the offset.
+5. Replay: an operator reset the group's offset, seeked a Pub/Sub subscription to an earlier time, or redrove a DLQ.
+6. Lease expiry, on queues: a job ran longer than its lease and a second worker took it (section 4).
 
-### Delivery semantics
+Brokers add two more. SQS standard can, rarely, return a message after it was deleted, if a server holding a copy was unavailable during the delete. Pub/Sub can deliver a message twice when its publisher retried, and the copies have different message IDs.
 
-![Ack placement and the three delivery semantics](assets/messaging-and-streams/05-delivery-semantics.svg)
+### What each system removes
 
-| Semantics | Implementation | On crash |
-|---|---|---|
-| At-most-once | Commit offset, then process | Message lost |
-| At-least-once | Process, then commit | Message processed again |
-| Exactly-once | Processing result and offset commit in one transaction | Neither or both |
+Kafka's **idempotent producer** numbers its batches per partition. If the broker wrote a batch and its acknowledgement was lost, it can recognize a retry of that batch. A relay that calls send again for the same outbox event is making a separate application send. A restarted consumer can also read the same stored record twice. Both cases still use the stable business `event_id`.
 
-At-least-once is the default for Kafka without transactions, SQS, Kinesis, and RabbitMQ with manual acks. Use at-most-once only when losing a record is cheaper than processing it twice (sampled metrics, debug logs).
+A Kafka **transaction** can group output records with input offsets. `status-builder` writes to `order-status` and commits its `order-events` offsets in one transaction. If it crashes before commit and the transaction aborts, the input offset stays where it was and a `read_committed` consumer sees none of that transaction's output. The processor also has to restore its application state when it restarts. [Kafka Delivery Guarantees](../14-kafka/04-delivery-guarantees.md) follows that transaction through a crash.
 
-Exactly-once needs the side effect and the offset commit in one transaction. That is possible only when both live in one system. An email send and a Kafka offset commit cannot share a transaction.
+Pub/Sub's **exactly-once delivery** guarantees that a message is not redelivered after a successful ack. It applies to pull subscriptions whose subscribers connect in the same region, and it raises publish-to-subscribe latency. A publisher retry still creates a copy with a new message ID, because the broker treats each publish as a new message.
 
-Kafka's exactly-once (EOS) covers read-from-Kafka, write-to-Kafka pipelines and has three parts:
+SQS FIFO drops a message whose deduplication ID it has seen within the last 5 minutes, which removes producer retries inside that window. A consumer whose lease expires still receives the message again.
 
-1. Idempotent producer. The broker deduplicates retries by producer ID and per-partition sequence number. On by default since Kafka 3.0, with `max.in.flight.requests.per.connection` up to 5. It also stops retries from reordering records.
-2. Transactions. Output records and the input offset commit are written atomically (`sendOffsetsToTransaction`).
-3. `isolation.level=read_committed` on downstream consumers, so they skip records from aborted transactions. Without it, they see uncommitted output.
-
-Any side effect outside that Kafka cluster (a database write, an HTTP call) is at-least-once. The practical rule:
-
-1. Use at-least-once delivery.
-2. Make every consumer idempotent.
-3. Use transactions only inside one system: Kafka transactions for Kafka-to-Kafka, a database transaction for outbox-to-database.
+Each of these ends at the broker. Writing the order for the tablet, sending a push notification, and capturing a card all happen outside it, so the consumer must make its own effect safe to repeat.
 
 ### Idempotent consumers
 
-Processing the same message twice must give the same end state as processing it once.
+An **idempotent** consumer leaves the same state after processing a message twice as after processing it once. Four techniques, cheapest first:
 
-```python
-# not idempotent: a redelivery credits the account twice
-def on_credit(event):
-    db.execute("UPDATE accounts SET balance = balance + ? WHERE id = ?",
-               event.amount, event.account_id)
+1. Natural idempotence. `status-builder` sets the field owned by the event's type (`CourierArriving` sets the courier-arriving time) and shows the furthest step recorded, so applying `CourierArriving` twice leaves the same state. Assignments repeat safely, and increments do not.
+2. A dedup table written in the same transaction as the effect. `loyalty` awards points for `Delivered`:
 
-# idempotent: a redelivery hits the unique key and does nothing
-def on_credit(event):
-    db.execute("""
-        INSERT INTO ledger (event_id, account_id, amount)
-        VALUES (?, ?, ?)
-        ON CONFLICT (event_id) DO NOTHING
-    """, event.event_id, event.account_id, event.amount)
-```
+   ```sql
+   WITH first_delivery AS (
+       INSERT INTO processed_events (event_id)
+       VALUES ('o-58231:Delivered:1')
+       ON CONFLICT (event_id) DO NOTHING
+       RETURNING event_id
+   )
+   INSERT INTO points AS existing (customer_id, balance)
+   SELECT $1, $2 FROM first_delivery
+   ON CONFLICT (customer_id)
+   DO UPDATE SET balance = existing.balance + EXCLUDED.balance;
+   ```
 
-![Idempotent consumer with a dedup store](assets/messaging-and-streams/06-idempotency-loop.svg)
+   The loyalty database has unique constraints on `event_id` and `customer_id` in the two tables. The first delivery inserts a marker and creates or increments the balance in one statement. A duplicate produces no row from `first_delivery`, so the points balance stays as it was. Keep the marker through the longest supported replay or redrive window. Seven days of retention on `order-events` sets a lower bound for a group that can replay the whole topic.
+3. A conditional write with a version owned by one writer. `UPDATE deliveries SET status = 'delivered' WHERE order_id = 'o-58231' AND status <> 'delivered'` applies once and turns a repeated `Delivered` into a no-op. It is the monotonic-transition rule written as SQL ([Concurrency Control](../06-consistency/02-concurrency-control.md)).
+4. An idempotency key on the downstream call. A push notification or a card capture cannot share a transaction with the consumer's database. `payments` sends the capture for `o-58231` with an idempotency key derived from the order, and the card processor returns the first result for a repeat. [Idempotency Across External Effects](../06-consistency/06-idempotency-for-external-effects.md) covers claiming, calling, and recovering such operations.
 
-Three ways to get idempotency, cheapest first:
+### Choosing event_id
 
-1. Natural idempotency. `SET status = 'SHIPPED'` gives the same result when run twice. Model state as assignments rather than increments where the domain allows it.
-2. Dedup table. Insert `event_id` into `processed_events` and do the work in the same database transaction. A duplicate `event_id` fails the insert and rolls back the work. Expire rows after a period longer than the longest possible redelivery delay (retention plus retry delays); a shorter TTL lets a late duplicate through.
-3. Idempotency key on the downstream API. For side effects in another system (a payment, an email), send an `Idempotency-Key` header; the receiver stores `key → result` and returns the stored result on retry. See [Idempotency Tokens](../06-consistency/04-idempotency-tokens.md).
+A dedup check catches only the copies that share an ID, so the way the ID is built decides what gets caught. The platform builds it from the `order_id`, the event type, and a sequence number per type, such as `o-58231:CourierAssigned:2`.
 
-What `event_id` is decides which duplicates are caught:
-
-| `event_id` | Catches broker redelivery | Catches producer publishing twice |
+| `event_id` built from | The relay publishes a row twice | `c-1207` is assigned, replaced, then assigned again |
 |---|---|---|
-| `uuid()` generated at publish | Yes | No, each publish gets a new ID |
-| Derived from the business fact, e.g. `hash(order_id, "PAID")` | Yes | Yes |
+| A random UUID made at publish time | New ID each time: the copy is missed | New IDs: correct |
+| A UUID stored in the outbox row | Same ID: caught | New rows, new IDs: correct |
+| A hash of order, type, and courier | Same ID: caught | The third assignment repeats the first ID and is dropped |
+| `order_id`, type, sequence per type | Same ID: caught | `:1`, `:2`, `:3`: correct |
 
-### Writing to a database and publishing an event
+An ID can fail in two ways: it treats a copy as new, or it treats a new fact as a copy. SQS FIFO's content-based deduplication hashes the message body, so two real messages with identical bodies inside its 5-minute window collapse into one. A customer who taps "place order" twice creates two orders, each with its own `OrderPlaced:1`. That duplicate starts before the outbox, and an idempotency key on the checkout request catches it ([Idempotency Tokens](../06-consistency/04-idempotency-tokens.md)).
 
-```python
-def place_order(order):
-    db.insert(order)                       # 1
-    broker.publish("OrderCreated", order)  # 2
-    # crash between 1 and 2: the order exists and nobody downstream knows
-    # swap the order: the event exists for an order that was never saved
-```
+### Stating the guarantee
 
-The database and the broker share no transaction, so no ordering of the two calls is safe. This is the dual-write problem.
+State the effect and its boundary. Loyalty uses the event ID and the balance update in one Postgres transaction, so retrying a recorded event cannot add the points again. Payments uses one stable key for the logical capture and records the result. If the processor may have captured the payment but the reply was lost, payments retries with the same key or looks up the result under the provider's contract. If the key has expired and the result is still uncertain, the operation needs reconciliation before another capture. [Idempotency Across External Effects](../06-consistency/06-idempotency-for-external-effects.md)
 
-#### Transactional outbox
+## 7. Designing events and topics
 
-Write the event to an `outbox` table in the same transaction as the business row. A separate relay publishes outbox rows.
+### Commands and events
 
-![Transactional outbox](assets/messaging-and-streams/08-outbox-pattern.svg)
+A **command** asks one service to do something, such as `SendReceiptEmail` for `o-58231`. It has one owner and the owner can refuse it. The receipt worker receives that command from the `receipt-emails` queue. An **event** records a fact that has already happened, such as `Delivered`. Payments and loyalty both read that fact from `order-events`. Queue or log is a transport choice that depends on what the owners need to receive, retry, and replay. Commands are named in the imperative and events in the past tense.
 
-```sql
-BEGIN;
-  INSERT INTO orders (...) VALUES (...);
-  INSERT INTO outbox (event_id, topic, key, payload)
-       VALUES (:event_id, 'orders.events', :order_id, '{...}');
-COMMIT;
-```
+A command written as an event couples its producer to one consumer and hides that coupling. If `dispatch` published `NotifyCustomerCourierArriving` to `order-events` for `notifications` alone, `dispatch` would change whenever the notification changed, and every other consumer would read a message meant for one service.
 
-The relay can crash after publishing and before marking the row sent, so it publishes again. Delivery downstream is at-least-once, which idempotent consumers handle. Index the unsent rows, publish in batches, and delete or archive sent rows.
+### Four ways to use events
 
-#### Change data capture (CDC)
+![Event notification sends only the order ID and each consumer calls checkout back; event-carried state transfer sends the order's data and each consumer keeps a copy](assets/messaging-and-streams/07-notification-vs-state.svg)
 
-A CDC tool such as Debezium reads the database's replication log (Postgres WAL, MySQL binlog) and publishes each row change, keyed by primary key.
+1. **Event notification**: the event carries an ID, and consumers call the producer for details (left panel). Three consumers calling back for every order put 450 reads per second on `checkout` at peak, `checkout` must be up while they process, and each call returns the order as it is now, which may differ from the order when the event happened.
+2. **Event-carried state transfer**: the event carries the data its consumers need (right panel). Consumers keep their own copies and never call back, so `checkout` can be down. Each copy is stale until the next event, so consumers need a merge rule such as the one `status-builder` uses (section 5). The delivery address is now stored by `analytics` as well as `checkout`, and a deletion request has to reach every copy ([Messaging in Production](04-messaging-in-production.md) covers the data lifecycle).
+3. **Event sourcing**: a service stores its state as its history of events and rebuilds the current state by replaying them. Every event schema must stay readable for as long as the events are kept, a mistake is corrected with a new event, rebuilding takes longer as the history grows, and queries on current state need a separately built view. The platform does not event-source `checkout`; it stores the order row and publishes events about it.
+4. **CQRS** (command query responsibility segregation): writes go to one model and reads to another built from the events. `order-tracking` serves the order page from `order-status`, which `status-builder` derives from `order-events`. The read side lags the writes, so a customer who has just placed an order might not find it there yet; the app shows the confirmation from `checkout`'s response instead of reading it back.
 
-```mermaid
-flowchart LR
-    A[Service] -- writes --> B[(Postgres)]
-    B -- WAL --> D[Debezium]
-    D --> K[Kafka topic per table]
-    K --> C[Consumers]
-```
+### Granularity
 
-CDC needs no application change, but its events are the physical schema: every column change, including ones no consumer cares about, and every migration reaches consumers with no contract in between. Use raw CDC for infrastructure feeds (warehouse loads, search indexes). For events other services depend on, run CDC on the outbox table: the application controls the event shape, the transaction gives atomicity, and Debezium replaces the polling relay.
+A coarse `OrderUpdated` event that lists changed fields makes every consumer work out what happened (a reassignment, or an address fix?) and delivers every change to every consumer. One event per business fact that a consumer acts on, such as `CourierAssigned`, names the intent. Events finer than that split one business change across several messages, and no consumer can tell when it has seen all of them.
 
-#### Event sourcing and CQRS
+### One topic per event type or one per entity
 
-These two are not fixes for the dual write. They change what is stored and how it is read.
+A topic per type (`courier-assigned`, `delivered`, and so on) lets each consumer subscribe to what it needs and gives each topic one schema. A topic per entity stream puts all eight types for an order on `order-events`, keyed by `order_id`. A single topic puts the types on one append sequence per order while routing is stable. `status-builder` can follow one input and rebuild its view from it. A design with separate topics could also fold updates with a deterministic merge, but it would have multiple positions to track and would need to define when it had caught up. The cost falls on consumers that read and discard most records: `payments` acts on 150 of the 1,200 records per second at peak. The `type` header lets it skip a record without deserializing the value, and a topic with eight record types needs the subject naming described below.
 
-- Event sourcing stores the events as the source of truth and derives current state by replaying them. There is only one write, to the log, so the dual write does not arise. Costs: events must stay readable for years (versioned schemas, upcasters), and every query on current state needs a projection.
-- CQRS uses one model for writes and separate read models (search index, cache, denormalized tables), updated from the event stream or CDC. Reads lag writes by milliseconds to seconds. Read-your-writes needs extra work: read from the write store right after a write, or return a version the client waits for.
+### The envelope
 
-Apply CQRS to one bounded area with many reads and varied query shapes (a catalog, a dashboard), not to a whole system.
-
-```mermaid
-flowchart LR
-    S[Service] -- txn write --> DB[(Postgres + outbox)]
-    DB -- WAL --> CDC[Debezium]
-    CDC --> K[Kafka]
-    K --> ES[(Search index)]
-    K --> AN[(Warehouse)]
-    K --> EX[Other services]
-```
-
-A multi-step business process across services (reserve stock, charge card, ship) runs as a saga of these events with compensating steps. See [Distributed Transactions](../06-consistency/03-distributed-transactions.md).
-
-## 5. Logical vs Physical
-
-| Logical | Physical |
-|---|---|
-| Topic | A name plus N partitions spread across brokers |
-| Partition | A directory of segment files on the leader broker, copied to each follower |
-| Record | An entry in a compressed record batch inside a segment file |
-| Offset | The record's position in the partition; found through the sparse offset index |
-| Consumer group progress | One record per (group, partition) in the compacted `__consumer_offsets` topic |
-| Consumer group membership | State held by the group coordinator, one broker chosen by hashing the group ID |
-| Outbox | A table in the service's own database, read by a relay or by CDC |
-| SQS message | A copy stored redundantly across availability zones, hidden while in flight, deleted on ack |
-
-### Physical layout of a log
-
-A Kafka partition on disk is a directory of segment files:
+Every `order-events` record wraps its payload in the same envelope. The second `CourierAssigned` for `o-58231`, after a reassignment:
 
 ```text
-orders-3/
-  00000000000000000000.log        records, offsets 0 .. 1,048,575
-  00000000000000000000.index      sparse map: offset -> byte position
-  00000000000000000000.timeindex  sparse map: timestamp -> offset
-  00000000000001048576.log        active segment, appends go here
-  ...
+key       o-58231
+headers   type            CourierAssigned
+          traceparent     00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
+value     event_id        o-58231:CourierAssigned:2
+          type            CourierAssigned
+          schema_version  3
+          stage           4
+          assignment_seq  2
+          occurred_at     2026-11-27T19:44:00.412Z
+          producer        dispatch
+          courier_id      c-1207
 ```
 
-- A read for offset N binary-searches the segment file names, then the sparse index, then scans a few KB.
-- Retention deletes whole closed segments, which is a file delete, not a per-record operation.
-- Compaction (`cleanup.policy=compact`) rewrites closed segments to keep only the latest record per key. A record with a null value (a tombstone) deletes the key. A compacted topic is a table stored as a log.
+`event_id` is the deduplication key, `assignment_seq` orders `dispatch`'s own assignments, `stage` tells the order page which step is furthest, `occurred_at` feeds the TTL checks in `notifications` and end-to-end latency, and `producer` shows which of the four services wrote a record. `type` is also a header so the consumer can filter before decoding the value. The `traceparent` header carries trace context so the reader can connect its work with the producer's operation.
 
-### Why a log broker is fast
+### Compatibility and deploy order
 
-| Mechanism | Effect |
-|---|---|
-| Sequential appends only | Disk and SSD sequential write speed, no random I/O on the write path |
-| OS page cache instead of a broker cache | Recent records are read from memory; the broker heap stays small |
-| Zero-copy (`sendfile`) | Bytes go from page cache to socket without passing through user space |
-| Batching and compression per batch | One request carries thousands of records; compression works across records |
-| Consumers read sequentially | A caught-up consumer reads from page cache; a replaying consumer reads disk sequentially |
+Producers and consumers deploy separately, so a schema registry checks each new schema version against earlier versions before a producer can use it:
 
-## 6. Variants and Settings
-
-### Choosing a system
-
-| | Kafka | Pulsar | Kinesis | Pub/Sub | SQS | RabbitMQ |
-|---|---|---|---|---|---|---|
-| Family | Log | Log, with queue subscriptions | Log | Topic with per-subscription acks | Queue | Queue |
-| Order | Per partition | Per partition or key | Per shard | Per ordering key | FIFO queues, per message group ID | Per queue, with one consumer |
-| Replay | Yes, within retention | Yes | Yes, within retention | Seek to a time or snapshot | No | No (streams plugin aside) |
-| Retention | Time or size; tiered storage (production-ready in 3.9) | Tiered storage | 24 h default, up to 365 days | Up to 31 days | 4 days default, max 14 | Until acked |
-| Operations | Self-run or managed (MSK, Confluent) | Brokers plus BookKeeper | Managed | Managed | Managed | Self-run or managed |
-
-Kafka now covers most of what used to separate it from the others: tiered storage keeps long history in object storage, and share groups give queue semantics. KIP-1150 (diskless topics, accepted March 2026) plans topics that write directly to object storage, as WarpStream and others already do, which trades a few hundred ms of latency for lower cross-zone replication cost.
-
-Pick by the property the design needs:
-
-1. Do several independent consumers need the same records, or does anyone need replay? Use a log (Kafka, Kinesis, Pulsar) or Pub/Sub.
-2. Is it one job for one worker, with no replay? Use a queue (SQS, RabbitMQ, or Kafka share groups if Kafka already runs).
-3. Do you need routing by header or pattern, or sub-millisecond latency? Use RabbitMQ.
-4. Do you have no team to run brokers? Use the managed service of your cloud (SQS, Kinesis, Pub/Sub, Event Hubs).
-5. Under about 1,000 jobs per second, already on Postgres, and no fan-out? A table queue with `SKIP LOCKED` is enough.
-
-### Kafka settings that matter
-
-| Setting | Default | Recommended | Why |
+| Mode | Allowed changes | Checked against | Deploy first |
 |---|---|---|---|
-| `acks` (producer) | `all` (since 3.0) | `all` | Wait for the in-sync replicas |
-| `min.insync.replicas` (topic) | 1 | 2 with replication factor 3 | Makes `acks=all` mean two copies |
-| `enable.idempotence` (producer) | `true` (since 3.0) | `true` | Dedupes retries, keeps per-partition order |
-| `unclean.leader.election.enable` | `false` | `false` | Never elect a replica missing committed records |
-| `retention.ms` / `retention.bytes` | 7 days / unlimited | Longer than worst consumer lag | Records are deleted unread otherwise |
-| `cleanup.policy` | `delete` | `compact` for keyed state topics | Keeps the latest value per key |
-| `isolation.level` (consumer) | `read_uncommitted` | `read_committed` with transactions | Hides aborted transactional output |
-| `session.timeout.ms` / `max.poll.interval.ms` | 45 s / 5 min | Larger than worst GC pause / batch time | Avoids false evictions and rebalances |
-| `group.instance.id` (consumer) | unset | Set per pod | Static membership: restarts do not rebalance |
+| `BACKWARD` (default) | Delete fields, add optional fields | The latest version | Consumers |
+| `FORWARD` | Add fields, delete optional fields | The latest version | Producers |
+| `FULL` | Add or delete optional fields | The latest version | Either |
+| `BACKWARD_TRANSITIVE`, `FORWARD_TRANSITIVE`, `FULL_TRANSITIVE` | As the mode without the suffix | Every earlier version | As the mode without the suffix |
+| `NONE` | Anything | Nothing | No safe order |
 
-### Schema evolution
+Use a transitive mode where consumers read old records. `order-tracking` rebuilds from `order-status`, which keeps records for 30 days, so it reads values written under older schemas and needs `BACKWARD_TRANSITIVE`.
 
-Producers and consumers deploy separately, so every topic needs a compatibility rule, enforced by a schema registry (Confluent Schema Registry, Apicurio).
+The registry checks compatibility per **subject**. The default strategy names one subject per topic (`order-events-value`), which allows one schema per topic. `order-events` carries eight record types, so its producers use `TopicRecordNameStrategy`, which names each subject from the topic and the fully qualified record name, for example `order-events-com.fooddelivery.order.CourierAssigned`, and each type evolves separately.
 
-| Mode | Allowed changes | Guarantees | Deploy first |
+### Unvalidated JSON from restaurant
+
+`restaurant` publishes plain JSON without the registry. When tablet app v5.2 sent `prep_minutes` as `"15"`, `restaurant` relayed it and `notifications` failed on every `RestaurantAccepted` from those tablets. With an Avro schema that declares `prep_minutes` as an integer, `restaurant`'s serializer would have refused to encode the record, so the error would have appeared in the service that could fix it, and the record would never have reached `order-events`. [Messaging in Production](04-messaging-in-production.md) covers classifying and redriving such records.
+
+### Internal events leaking into a public contract
+
+A topic that other teams read is a contract. If `analytics` reads raw change events from `checkout`'s `orders` table, a column rename in `checkout` breaks `analytics`, and every internal status value becomes an input that another team depends on. Keep internal topics, which one team owns and changes freely, apart from public topics with a registered schema and a compatibility mode, and publish public events from the outbox, where the producer chooses their shape. A field in a public event is hard to remove later, because consumers its producer has never heard of may depend on it.
+
+## 8. Writing to the database and publishing
+
+`checkout` must save the order and publish `OrderPlaced`. Written as two separate steps, a crash between them leaves one without the other:
+
+```text
+db.insert(order o-58231)              -- commits
+broker.publish(OrderPlaced o-58231)   -- the pod crashes first: the order exists, and no service hears of it
+```
+
+Publishing first fails the other way: the event announces an order whose insert then fails. The database and the broker share no transaction, so no order of the two calls is safe. This is the **dual write**, and four designs avoid it:
+
+![Four ways to write the order and publish OrderPlaced: an outbox read by a polling relay, an outbox read by CDC, raw CDC of the orders table, and listen to yourself](assets/messaging-and-streams/08-publish-options.svg)
+
+The order and its outbox row commit in the same Postgres transaction. Suppose checkout dies after commit and the client retries. The saved request ID identifies the existing order. The relay can find the committed event whether or not the first HTTP response reached the app.
+
+With a **polling relay**, a separate process queries unsent rows. It sends the record, waits for the broker's publish acknowledgement, and marks the row sent. A crash after the broker accepted the record and before the mark can send the row again. Both sends carry the same `event_id`, so the consumer can recognize the repeat.
+
+With **change data capture** (CDC), Debezium reads committed changes from the database's write-ahead log (WAL). Its outbox router turns the row insert into a Kafka record on `order-events`, keyed by the row's aggregate ID, here `o-58231`. The figure's transaction can insert and delete the outbox row because the router works from the logged insert and filters the delete. [Debezium outbox example](https://debezium.io/blog/2019/02/19/reliable-microservices-data-exchange-with-the-outbox-pattern/)
+
+The connector's replication slot tracks the position from which it needs to resume. If the connector stops, Postgres can retain enough WAL to fill the disk. If the slot is lost and the needed WAL has been removed, a table snapshot cannot recover the outbox rows that were already deleted. Recovering that interval requires another source, such as a retained outbox or a way to reconcile the published events against business rows. [PostgreSQL logical decoding](https://www.postgresql.org/docs/current/logicaldecoding-explanation.html)
+
+Raw CDC publishes every row change of `orders` to a topic such as `checkout.public.orders`, with the columns as stored. It needs no application change, and it passes every schema migration on to the consumers.
+
+Listen to yourself publishes the event first and lets the service's own consumer write the database. There is one write, to the broker, but the order row exists only after that consumer catches up, so a read right after the publish can miss it, and every check that could reject the order must run before the publish.
+
+| Design | Event shape | Extra parts | Fits when |
 |---|---|---|---|
-| BACKWARD | Delete fields, add optional fields | New consumers read old records | Consumers |
-| FORWARD | Add fields, delete optional fields | Old consumers read new records | Producers |
-| FULL | Add or delete optional fields | Both directions | Either |
-| NONE | Anything | Nothing | |
+| Outbox, polling relay | Chosen by the service | A relay process, an index on unsent rows, cleanup of sent rows | Moderate rates, no CDC running |
+| Outbox, read by CDC | Chosen by the service | A CDC connector and a replication slot | CDC already runs, or polling load is too high |
+| Raw CDC of business tables | The table's columns | A CDC connector and a replication slot | Internal feeds that accept the table's shape: search index, warehouse, cache invalidation |
+| Listen to yourself | Chosen by the service | The service consumes its own topic | The write can be validated before publishing, and nobody reads it back at once |
 
-Use BACKWARD or FULL for topics between teams. Use the `_TRANSITIVE` variants when consumers replay old data, because they check against every earlier version, not only the last one.
+[Distributed Transactions](../06-consistency/03-distributed-transactions.md) covers the outbox and inbox mechanics, and [Derived Data: Failure Modes and Repair](03-derived-data-failure-modes.md) covers relays that publish out of commit order and repairing views that drift.
 
-### Other message features
+## 9. Event chains across services
 
-| Need | Mechanism |
-|---|---|
-| Deliver later | SQS delay (max 15 min) or EventBridge Scheduler; RabbitMQ delayed-message plugin; on Kafka, retry/delay topics or a scheduler service with a time-indexed store |
-| Priority | Separate queues per priority, consumers poll high first. Logs have no priority. |
-| Large payloads | Claim check: store the body in object storage, send the key. Kafka's default max message size is about 1 MB; SQS allows 1 MiB (raised from 256 KB in 2025). |
-| Request and reply | Reply-to queue plus correlation ID (RabbitMQ). Use only when the caller can wait; otherwise call synchronously. |
-| Fan-out to millions of devices | Not a broker topic per user. Use a push or connection service fed from the topic. See the notification and realtime messaging buckets. |
+![Choreography starts from OrderPlaced and services react to each other's facts. In the workflow variant the workflow owns the eight-minute acceptance timer, then waits for Delivered before asking payments to capture.](assets/messaging-and-streams/09-choreography-orchestration.svg)
 
-## 7. Failure Modes
+In **choreography**, each service reacts to a fact and decides what it must do. The restaurant consumer acts on `OrderPlaced`, makes the order visible on the tablet, and publishes `RestaurantAccepted` when the kitchen accepts. Dispatch starts finding a courier while the restaurant prepares the food. Dispatch publishes `Delivered` after the delivery, and payments captures the card. Loyalty can subscribe to `Delivered` and award points independently.
 
-| Failure | Cause | Metric or alert |
+If `RestaurantAccepted` never arrives, the successful HTTP response still says the order was saved. The tracking view can show the latest stage it received. To answer why the order is stuck, support needs the time the order was placed, the restaurant handoff attempt, and the deadline for a decision. Trace IDs can join work that ran. Detecting a missing step takes a timer or a check on pending state.
+
+In **orchestration**, a durable workflow sends commands and records their outcomes. In this variant, it sends `SendToRestaurant` and waits up to eight minutes from order placement. After acceptance it sends `AssignCourier`, then waits for the `Delivered` event before sending `CapturePayment`. The other consumers can still subscribe to facts for push notifications, tracking, and loyalty.
+
+Suppose the workflow records that the deadline expired before it received acceptance. It records cancellation and starts operations to cancel the kitchen handoff and release the card authorization. If the kitchen's acceptance reply arrives afterward, the workflow keeps its cancellation decision and makes sure the kitchen is told to stop. If the kitchen has already started preparing food, that is a compensation the restaurant team has to handle. If a command's outcome is uncertain, the workflow can retry using the same operation ID or ask the owning service for its result.
+
+A workflow engine such as Temporal stores the history needed to reconstruct the workflow and its timers after a crash. A worker that called an outside system can still crash before it reports completion. The repeated operation needs the same idempotency safeguards as a consumer. Keep ownership with the service that can establish the fact. For example, payments knows whether the provider captured the card, and the workflow knows whether it is still waiting for that result. [Temporal event history](https://docs.temporal.io/encyclopedia/event-history) [Distributed Transactions](../06-consistency/03-distributed-transactions.md) [Workflow Engine as a Service](../10-problems/11-workflow-engine-as-a-service.md)
+
+## 10. Choosing a system
+
+Specify what the caller needs to know before you choose a transport. For checkout the response needs the card decision and a saved order ID. The tablet handoff must be recoverable, the latest status has to be rebuildable, and a receipt email has independent retries.
+
+1. Does the caller need the answer to continue? Call synchronously. The authorization stays a call.
+2. Who needs to read it? One owner can consume a command from a table or a queue. For a fact read by several owners, use a log or a topic with independent subscriptions.
+3. Does any reader need to replay history or rebuild state from it? Use a retained log or configure Pub/Sub retention and seek.
+4. Does any reader need order? Choose the smallest key and the system's scope for it: a Kafka partition, an SQS FIFO message group, or a Pub/Sub ordering key.
+5. Does each message need its own retry, delay, and DLQ, with no order? Use a queue (SQS, a RabbitMQ quorum queue), or Kafka share groups where Kafka already runs.
+6. Check the rate and size limits per partition, shard, or ordering key.
+7. Decide who runs it.
+
+The Postgres job in section 2 is enough for a single restaurant worker if the database has headroom. A dedicated broker queue can give that worker independent retry and scaling controls. The retained log fits when restaurant, dispatch, notifications, payments, loyalty, and status tracking need independent reads of shared facts. A workflow can use the same transport while owning an acceptance deadline.
+
+The platform uses the following paths.
+
+| Flow | System | Why |
 |---|---|---|
-| Consumer falls behind | Slow processing, too few consumers, hot partition | Lag in time per partition |
-| Records deleted unread | Lag exceeds retention, or a size cap shortens retention | Retention in time vs worst consumer lag |
-| Hot partition | Skewed key, `null` key bug | Per-partition byte rate vs median |
-| Rebalance storm | GC pauses, slow batches, rolling deploys | Rebalance count and duration per group |
-| Partition blocked | Poison record retried forever | Age of the oldest unacked record; consumer error rate |
-| Silent data loss on broker failure | `acks=1`, or `min.insync.replicas=1` | Under-replicated partitions; ISR shrink events |
-| Producer blocks or throws | Broker slow or unavailable, buffer full | `send()` latency, buffer-exhausted errors |
-| Failover loses recent records | Async cross-region replication lag | Replication lag per partition (sets RPO) |
-| DLQ fills unnoticed | No owner, no alert | DLQ depth and age |
+| `order-events` | Kafka, 48 partitions | Seven consumer groups (`notifications`, `payments`, `restaurant`, `loyalty`, `status-builder`, `dispatch`, `analytics`) advance independently. `status-builder` replays, and routing is by `order_id`. |
+| `order-status` | Kafka, compaction and 30-day retention | `order-tracking` rebuilds from recent orders' latest statuses |
+| `courier-locations` | Kafka, 12 partitions, `acks=1` | 50,000 records/s at peak; `analytics` reads 6 hours of history; a lost ping is replaced within 4 s |
+| `dispatch-requests` | Kafka, keyed by `zone_id` | Each matching pool can use one serial matcher per partition, with a key for the zone |
+| `receipt-emails` | SQS standard with `receipt-emails-dlq` | Independent jobs with their own retries; no order or replay needed |
 
-### Lag
+In a Pub/Sub variant of the event fan-out, the platform uses a topic `order-events` with subscriptions `notifications-sub`, `payments-sub`, and `restaurant-sub`, and ordering key `order_id`. Each subscription tracks its own acknowledgements. Distinct ordering keys can make progress independently while the subscriber and provider have spare capacity. The producers of an order's events must publish in the same region for ordered delivery. The tracking team still needs a rebuildable status store, and replay requires configuring retention.
 
-Lag is the distance between the latest offset and the group's committed offset.
+The broker comparison in section 3 covers delivery and replay. Check who will run the broker and what they pay for. Managed services can handle patching, disks, and failover. Storage, requests, and traffic between zones still affect the bill. [Messaging in Production](04-messaging-in-production.md) estimates those costs for this workload.
 
-```text
-partition:  [ o0  o1  o2  ...  o998  o999 ]
-                  ^ committed = 100       ^ latest = 999
-lag = 899 records
-```
+### When not to add a broker
 
-Alert on lag in time (age of the oldest unprocessed record), not in records. One million records is 30 s on a busy topic and 4 hours on a quiet one.
+- The caller needs the result, as `checkout` needs the authorization.
+- One consumer handles work that is written with a business row at low rates. A table queue is enough, and it is already an outbox.
+- A reader needs to see its own write at once. Events reach views after a delay.
+- Two services exchange requests and responses, and none of the work can wait.
 
-| Broker family | Slow consumer causes | Pressure on producer | Data loss when |
-|---|---|---|---|
-| Log (Kafka, Kinesis) | Lag | None | Lag exceeds retention; records are deleted unread |
-| Queue (RabbitMQ, SQS) | Queue depth | RabbitMQ blocks publishers at its memory or disk alarm; SQS has no limit on depth | Messages exceed their TTL or max retention (SQS: 14 days) |
+## 11. Interview use
 
-> [!CAUTION]
-> Kafka retention applies by time and by size, whichever is hit first. A traffic spike with a size cap shortens effective retention, and a consumer that was 2 hours behind starts losing records. Alert when retention measured in time falls below the worst consumer lag.
+- State what checkout returns. The app gets the saved order ID and `PENDING_RESTAURANT`. Later the restaurant decides whether it can fulfill the order.
+- Show the first failure after commit. A missing HTTP response can leave a saved order, so a retry uses the same request ID. A required kitchen handoff needs a durable job or outbox row.
+- Name the requirement that led to the transport. `status-builder` replays shared order facts, so the platform uses a log. Receipt emails need independent retries, so the platform uses a queue.
+- State the order scope and the key: "Ordered per `order_id` within a partition. Four services write the key, so consumers merge each producer's facts and dedupe on `event_id`; only the delivery status is forced forward."
+- State the guarantee with its boundary: "At-least-once delivery, dedup on `event_id` in the consumer's transaction, and an idempotency key on the card capture."
+- Name the dual write and its fix: "The order and the outbox row commit together, and a relay or CDC publishes the row."
+- Say what each decoupling costs: a backlog to watch, a contract with unknown readers, and a flow that no single service shows.
 
-### Backpressure on the producer
+## 12. Recall drill
 
-When the broker or network is slower than the producer, the Kafka producer fills its local buffer (`buffer.memory`, 32 MB default) and then blocks `send()` for up to `max.block.ms` (60 s default) before throwing. The application must decide what that means: block the request thread, return 503 to the client, or drop low-value events. Choose per topic; an audit event and a click event need different answers.
+Write each answer, then open it.
 
-### Scaling consumers and catching up
+<details><summary>1. Checkout takes 395 ms at 150 orders/s. What changes when it waits 2 s for the push deadline?</summary>About 59 threads are occupied on average in steady state. At 2.355 s, the offered work would need about 353 threads. With 256 threads the pool completes about 109 requests/s, including errors. The excess queues, is rejected, or expires depending on admission and deadlines.</details>
 
-Autoscale consumers on lag in time (for example with KEDA). The maximum is the partition count for consumer groups. Size for recovery, not steady state: after a 12-hour outage the consumer must process the backlog and live traffic together. Plan for 3 to 5 times steady-state throughput.
+<details><summary>2. What does an ack do in each of the three broker families?</summary>A delete-on-ack queue deletes the message. A log deletes nothing; the group's offset moves and retention removes records later. A topic with per-subscription acks marks the message done for that subscription only.</details>
 
-### Retries, poison pills, and DLQs
+<details><summary>3. A receipt worker is still sending when the job's lease expires. What can happen to that job and to the other jobs?</summary>Another worker can receive the same job, while other jobs remain available independently. An active worker can extend its lease. The send still needs to be safe to repeat.</details>
 
-A poison pill is a record the consumer can never process. Retrying it forever blocks its partition.
+<details><summary>4. A Kafka consumer finishes a later record while an earlier record on the same partition is still running. Where does its replacement resume after a crash?</summary>The group keeps its committed offset at the earlier unfinished record. The replacement starts there and can read the later record again. Committing beyond the earlier record would skip unfinished work on restart.</details>
 
-```mermaid
-flowchart LR
-    A[main topic<br/>orders] --> B[consumer]
-    B -- success --> C[commit offset]
-    B -- transient error,<br/>retry with backoff --> B
-    B -- still failing after N tries --> D[DLQ topic<br/>orders.dlq]
-    D --> E[owner investigates,<br/>fixes, replays]
-```
+<details><summary>5. The push for o-58231 is slow. What happens to the next event on partition 47?</summary>Kafka can append it while the push is running. A consumer that sends one push at a time waits to handle it. A worker pool keyed by order can handle a different order sooner, and the group still commits only up to its earliest unfinished record.</details>
 
-Three retry designs:
+<details><summary>6. FoodReady (stage 3) arrives after CourierArriving (stage 5). Why must status-builder not skip it as a lower stage?</summary>The two events come from different producers that race, so their stages are not a version order. Skipping would lose the food-ready fact. status-builder records FoodReady in its own field, keeps showing the furthest step, dedupes on event_id, and rejects only transitions that must be monotonic, such as moving an order back from Delivered.</details>
 
-| Design | How | Cost |
-|---|---|---|
-| In-process retry with backoff | Retry the same record a few times | Blocks the partition while retrying |
-| Retry topics | Publish the failed record to `orders.retry.30s`, then `.5m`, then the DLQ | Frees the partition; order for that key is lost |
-| Visibility timeout (SQS) | Unacked message reappears after the timeout; after `maxReceiveCount` deliveries it moves to the DLQ | Built in; no ordering in standard queues |
+<details><summary>7. Which duplicates does Kafka's idempotent producer remove?</summary>A producer retry after a lost ack, within one producer session, because the broker drops a batch whose sequence number it has already written. Redeliveries after a consumer crash, a rebalance, or a replay are new reads of a record written once.</details>
 
-![SQS visibility timeout and redrive to a DLQ](assets/messaging-and-streams/07-sqs-visibility-timeout.svg)
+<details><summary>8. Why is a hash of order, type, and courier a bad event_id for CourierAssigned?</summary>A courier assigned, replaced, and assigned again produces the same hash twice, so the third assignment is dropped as a copy of the first. A per-type sequence number gives it a new ID.</details>
 
-Classify the failure before retrying:
+<details><summary>9. Pub/Sub exactly-once delivery is on for payments-sub. Can payments still process a Delivered twice?</summary>Yes. A publisher retry creates a copy with a new message ID, a seek redelivers acked messages, and the guarantee covers only pull subscribers connected in the same region. The capture still needs an idempotency key.</details>
 
-- Schema mismatch: the producer shipped a new shape and deserialization fails for every new record. Fix the consumer; do not DLQ the whole stream.
-- Bad data for one key: one record or one customer's records fail. DLQ them; the rest flow.
-- Dependency outage: the payment API returns 500 for every record. Pause consumption and retry for hours. Sending a million good records to the DLQ is the wrong response.
+<details><summary>10. What does one topic buy status-builder when it reads eight event types for an order?</summary>It has one input and a shared append order for records routed to the same partition. Business events can still arrive out of order. Consumers that need only some types still fetch the topic and can use the type header to skip decoding the rest.</details>
 
-Sending `o42` to the DLQ and committing `o43` means later events for that key are processed without `o42`. For per-key state machines, either park every later record for that key too or make the consumer tolerate the gap.
+<details><summary>11. Which compatibility mode does order-status need, and why?</summary>BACKWARD_TRANSITIVE. order-tracking rebuilds from 30 days of records written under older schemas, so each new schema must read every earlier version, which consumers deploy first.</details>
 
-> [!WARNING]
-> A DLQ nobody reads loses data slowly. Give each DLQ an owner, a depth alert, and a replay procedure that has been run at least once.
+<details><summary>12. checkout inserts the order, then publishes OrderPlaced, and crashes between the two. What breaks, and what are two fixes?</summary>The order exists and no service hears of it. Write an outbox row in the order's transaction and publish it with a polling relay or with CDC.</details>
 
-## 8. What This Does Not Solve
+<details><summary>13. In the choreographed lifecycle, RestaurantAccepted never arrives for an order. Who notices?</summary>An expected event needs a timer or a check on pending state. The workflow variant starts an eight-minute timer at placement. If the timeout wins, it records cancellation and starts kitchen cancellation and authorization release.</details>
 
-- It does not make the end-to-end operation faster. It moves work out of the request path. The user now sees stale data instead of a slow response, and the design must say how stale is acceptable.
-- It does not remove the dependency on `Inventory`. If `Inventory` stays down, lag grows until retention or a business deadline is hit.
-- It does not give exactly-once side effects. Idempotency does.
-- It does not order events across keys, partitions, or topics. A consumer of `OrderCreated` on one topic and `PaymentRequested` on another can see them in either order. Put them on one topic with the same key, or make the consumer accept either order.
-- It does not replace a database. A compacted topic is a key-value table without secondary indexes or ad hoc queries.
+<details><summary>14. With prefetch 1, a 20 ms push call, and a 2 ms broker round trip, what is one consumer's throughput?</summary>About 45 messages/s (1 ÷ 22 ms). With a few messages prefetched, the round trip overlaps the work and the consumer reaches 50/s.</details>
 
-Fail open or closed:
+<details><summary>15. Checkout committed o-58231 and lost its HTTP reply. It also restarted before sending the order to the tablet. What does the app retry return, and how does the kitchen still receive the order?</summary>The same checkout request ID resolves to the saved order and its current status. A Postgres job inserted in the order transaction survives the restart. The worker claims it and sends o-58231 to the restaurant, which uses that order ID for a repeat-safe handoff. The kitchen still has to accept the order.</details>
 
-| Situation | Choice |
-|---|---|
-| Broker rejects writes (ISR below minimum) for an audit or payment event | Fail closed: reject the user request, or write to the outbox and publish later |
-| Broker rejects writes for an analytics click | Fail open: drop or buffer locally |
-| Consumer cannot reach a dependency | Pause and retry; do not DLQ the stream |
-| Schema registry unreachable | Producers use cached schemas; block only new schema registrations |
+## 13. Related notes
 
-## 9. Numbers
-
-Partition count is the larger of what the write rate needs and what the slowest consumer group needs:
-
-```text
-partitions = max( peak_write_MBps / per_partition_MBps,
-                  peak_records_per_s / per_consumer_records_per_s )  × headroom
-```
-
-A Kafka partition sustains roughly 10 MB/s of writes (it varies with record size, compression, and replication). A consumer thread's rate depends on its work, from tens of records per second (calls an external API) to tens of thousands (in-memory transform).
-
-```text
-Workload:     1 M orders/day ≈ 12/s average, 100/s peak; 2 KB each
-
-Write rate:   100/s × 2 KB = 200 KB/s peak  → far below 10 MB/s; writes need 1 partition
-
-Consumers:    FraudCheck calls an API, 50 ms per record → 20 records/s per consumer
-              peak 100/s ÷ 20 = 5 consumers
-              × 3 for catching up after an outage = 15 consumers
-Partitions:   16  (consumer rate sets the count, not write rate)
-
-Storage:      average rate for storage, peak rate for throughput
-              12/s × 2 KB × 604,800 s (7 days) ≈ 14.5 GB
-              × replication factor 3            ≈ 44 GB
-
-Recovery:     12 h outage → 12/s × 43,200 s ≈ 520 K records backlog
-              15 consumers × 20/s = 300/s, minus 12/s live = 288/s net
-              520 K ÷ 288/s ≈ 30 min to catch up
-
-Durability:   RF 3, min.insync.replicas = 2, acks = all
-```
-
-| Number | Value |
-|---|---|
-| Kafka partition write rate | ~10 MB/s |
-| Kafka end-to-end p99 | 5 to 50 ms |
-| SQS latency | tens of ms |
-| Kafka default retention | 7 days |
-| Kafka `session.timeout.ms` / `max.poll.interval.ms` | 45 s / 5 min |
-| Kafka max message size (default) | ~1 MB |
-| SQS visibility timeout / retention | 30 s default / 4 days default, 14 max |
-| SQS max message size | 1 MiB |
-| Kinesis retention | 24 h default, up to 365 days |
-
-## 10. Interview Use
-
-Introduce a broker when you hear:
-
-- several systems react to the same event (topic or log),
-- bursts the downstream cannot absorb (queue or log as buffer),
-- the caller must not depend on the callee's availability,
-- replay, backfill, or rebuilding a read model,
-- keeping a second store in sync with the database (outbox or CDC).
-
-Do not add a broker to a request-response API with one consumer and no async work.
-
-State the messaging part of a design in five sentences:
-
-1. Why: "A broker between `Checkout` and `Inventory` so an `Inventory` outage does not fail checkout."
-2. Shape: "`OrderCreated` has three consumers, so it is a topic on a log."
-3. System: "Kafka, because we need multi-consumer reads and a 30-day replay for backfills."
-4. Key and count: "Keyed by `order_id` for per-order order; 16 partitions, set by the fraud consumer's rate."
-5. Guarantee: "At-least-once delivery, consumers dedupe on `event_id`, outbox on the producer side, DLQ with an owner and an alert."
-
-| Prompt | Messaging shape |
-|---|---|
-| Notification system | Topic per event type; one consumer group per channel (email, push, SMS); idempotency key per notification |
-| News feed | Post events fan out to per-user timelines on write, except for accounts with many followers |
-| Payments | Outbox in the payments database; consumers idempotent on `payment_id`; ledger as the source of truth |
-| Real-time analytics | CDC or events into Kafka, stream processor with event-time windows, results to an OLAP store |
-| Order workflow | Saga over events with compensations, or a workflow engine |
-
-Mistakes that cost points:
-
-- Claiming exactly-once without naming its boundary.
-- Naming a product before the property that requires it.
-- Drawing an arrow between services without saying whether it is a synchronous call or an event.
-
-## 11. Quick Reference
-
-```text
-at-most-once   commit, then process        crash loses the record
-at-least-once  process, then commit        crash repeats the record   (default)
-exactly-once   one transaction             only inside one system
-rule: at-least-once + idempotent consumer + outbox
-```
-
-```text
-order:  per partition (broker guarantees)
-        per key       (you choose the key)
-        global        (one partition; does not scale)
-cost of per-partition order: head-of-line blocking
-```
-
-Terms:
-
-- Offset: a record's integer position in one partition.
-- Consumer group: consumers sharing a topic, one owner per partition.
-- Share group: consumers sharing records of the same partitions, with per-record acks.
-- ISR: the replicas that have caught up with the leader.
-- Outbox: a table written in the business transaction and published by a relay.
-- CDC: turning a database's replication log into a stream of row changes.
-- DLQ: where records that keep failing are parked for an owner to fix and replay.
-
-## 12. Related Notes
-
+- [Kafka Topics, Partitions, and the Log](../14-kafka/01-topics-partitions-and-the-log.md): partitions, key hashing, segments, retention, and compaction.
+- [Kafka Replication and Failover](../14-kafka/02-replication-and-failover.md): replicas, `acks`, `min.insync.replicas`, and leader election.
+- [Kafka Consumer Groups and Offsets](../14-kafka/03-consumer-groups-and-offsets.md): the poll loop, commits, lag, and rebalancing.
+- [Kafka Delivery Guarantees](../14-kafka/04-delivery-guarantees.md): the idempotent producer, transactions, retry topics, and share groups.
+- [Messaging in Production](04-messaging-in-production.md): sizing, overload, lag, retries and DLQs, hot keys, multi-region, and anti-patterns.
 - [Stream Processing](02-stream-processing.md): windows, watermarks, and state built on these logs.
-- [Access Patterns and Keys](../03-data-modeling/01-access-patterns-and-keys.md): choosing keys, which carries over to partition keys.
-- [LSM Trees](../04-storage/04-lsm-trees.md): the same append-only storage idea inside a database.
+- [Derived Data: Failure Modes and Repair](03-derived-data-failure-modes.md): outbox relays, drift, reconciliation, and backfills.
+- [Distributed Transactions](../06-consistency/03-distributed-transactions.md): two-phase commit, the outbox and inbox, and sagas.
+- [Idempotency Tokens](../06-consistency/04-idempotency-tokens.md) and [Idempotency Across External Effects](../06-consistency/06-idempotency-for-external-effects.md): duplicate requests and calls to outside systems.
+- [Redis Streams and Work Queues](../13-redis/06-streams-and-work-queues.md): consumer groups and pending entries in Redis.
 - [Partitioning and Sharding](../05-scaling-data/02-partitioning-and-sharding.md): hash partitioning and hot keys in general.
-- [Distributed Transactions](../06-consistency/03-distributed-transactions.md): sagas and why 2PC is avoided.
+
+Sources: Amazon SQS docs for [message quotas](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/quotas-messages.html), [visibility timeout](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html), [ChangeMessageVisibility](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/APIReference/API_ChangeMessageVisibility.html), [DeleteMessage](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/APIReference/API_DeleteMessage.html), [long polling](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-short-and-long-polling.html), [dead-letter queues](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html), [FIFO delivery logic](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/FIFO-queues-understanding-logic.html), and [FIFO deduplication](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/FIFO-queues-exactly-once-processing.html); [Kinesis Data Streams quotas](https://docs.aws.amazon.com/streams/latest/dev/service-sizes-and-limits.html); Google Cloud Pub/Sub docs for [subscription properties](https://docs.cloud.google.com/pubsub/docs/subscription-properties), [lease management](https://docs.cloud.google.com/pubsub/docs/lease-management), [flow control](https://docs.cloud.google.com/pubsub/docs/flow-control), [push subscriptions](https://docs.cloud.google.com/pubsub/docs/push), [ordering](https://docs.cloud.google.com/pubsub/docs/ordering), [exactly-once delivery](https://docs.cloud.google.com/pubsub/docs/exactly-once-delivery), [replay](https://docs.cloud.google.com/pubsub/docs/replay-overview), and [quotas](https://docs.cloud.google.com/pubsub/quotas); RabbitMQ 4.4 docs for [confirms and prefetch](https://www.rabbitmq.com/docs/confirms), [consumers](https://www.rabbitmq.com/docs/consumers), [quorum queues](https://www.rabbitmq.com/docs/quorum-queues), [priority](https://www.rabbitmq.com/docs/priority), [streams](https://www.rabbitmq.com/docs/streams), [direct reply-to](https://www.rabbitmq.com/docs/direct-reply-to), and [limits](https://www.rabbitmq.com/docs/limits), and the archived [delayed-message exchange](https://github.com/rabbitmq/rabbitmq-delayed-message-exchange); Apache Kafka 4.4 [producer](https://kafka.apache.org/44/configuration/producer-configs/), [consumer](https://kafka.apache.org/44/configuration/consumer-configs/), and [broker](https://kafka.apache.org/44/configuration/broker-configs/) configuration and the [4.4.0 release announcement](https://kafka.apache.org/blog/2026/10/22/apache-kafka-4.4.0-release-announcement/); Confluent Schema Registry docs for [compatibility](https://docs.confluent.io/platform/current/schema-registry/fundamentals/schema-evolution.html) and [subject name strategies](https://docs.confluent.io/platform/current/schema-registry/fundamentals/serdes-develop/index.html); Debezium's [outbox event router](https://debezium.io/documentation/reference/stable/transformations/outbox-event-router.html) and [outbox pattern post](https://debezium.io/blog/2019/02/19/reliable-microservices-data-exchange-with-the-outbox-pattern/); PostgreSQL [SELECT locking clause](https://www.postgresql.org/docs/current/sql-select.html); Martin Fowler, [What do you mean by "Event-Driven"?](https://martinfowler.com/articles/201701-event-driven.html); Confluent, [the listen-to-yourself pattern](https://developer.confluent.io/courses/microservices/the-listen-to-yourself-pattern/).

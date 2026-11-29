@@ -752,7 +752,7 @@ Opening      delivery, not scheduling; isolation, digests, lanes, no duplicate s
 
 - The scheduler: [Workflow Engine As A Service](11-workflow-engine-as-a-service.md) and [Workflow Engine, Argo flavor](12-workflow-engine-argo-flavor.md).
 - The in-app inbox: [Read-Heavy Feeds](02-read-heavy-feeds.md). Live in-app updates: [Realtime Messaging](03-realtime-messaging.md) and [WebSockets and SSE](../01-request-path/03-websockets-and-sse.md).
-- Foundations: [Messaging and Streams](../08-async/01-messaging-and-streams.md) for the durable queue, at-least-once delivery, the outbox and DLQs; [Idempotency Tokens](../06-consistency/04-idempotency-tokens.md); [Idempotency Across External Effects](../06-consistency/06-idempotency-for-external-effects.md).
+- Foundations: [Messaging and Streams](../08-async/01-messaging-and-streams.md) for the durable queue, at-least-once delivery and the outbox; [Messaging in Production](../08-async/04-messaging-in-production.md) for retries and DLQs; [Idempotency Tokens](../06-consistency/04-idempotency-tokens.md); [Idempotency Across External Effects](../06-consistency/06-idempotency-for-external-effects.md).
 - Curriculum: bucket B14, delivery flavor, in the [prompt index](../12-curriculum/03-prompt-index.md).
 - Apple's APNs and Google's Firebase Cloud Messaging documentation: token lifecycle, error responses, payload limits, collapse identifiers, priority.
 - Email deliverability: SPF, DKIM and DMARC; the Gmail and Yahoo bulk-sender requirements from 2024; SES and SendGrid guidance on suppression lists and reputation.

@@ -1,0 +1,118 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 620" width="1200" height="620" role="img" aria-label="Record states in the share group receipt-senders: a fetch moves a record from Available to Acquired and adds 1 to its delivery count; accept moves it to Acknowledged; release or lock expiry returns it to Available below the limit of 5; reject, or a failed fifth attempt, moves it to Archived and, from Kafka 4.4, to the DLQ topic dlq.receipt-senders. Below, receipt-email-jobs partition 2 has the share-partition start offset at 88,412 and end offset at 88,418, with records in each state." xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2933; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #5b6573; }
+  .okt { fill: #2f8a4a; }
+  .hlt { fill: #c8741f; }
+  .newt { fill: #3b6fd8; }
+  .band { font-size: 13px; font-weight: 600; letter-spacing: 1px; fill: #5b6573; }
+  .panel { fill: #f4f6fa; stroke: #d5dbe6; }
+  .box { fill: #ffffff; stroke: #c9ced6; stroke-width: 1.5; }
+  .box-ink { fill: #ffffff; stroke: #1f2933; stroke-width: 1.5; }
+  .box-new { fill: #ffffff; stroke: #3b6fd8; stroke-width: 2.5; }
+  .box-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
+  .box-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 2; }
+  .cell { fill: #eef0f3; stroke: #c9ced6; }
+  .cell-new { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .cell-dash { fill: #ffffff; stroke: #8c959f; stroke-width: 1.2; stroke-dasharray: 5 4; }
+  .tag { fill: #e3ecfb; stroke: none; }
+  .ln { stroke: #1f2933; stroke-width: 2; fill: none; }
+  .ln-grey { stroke: #5b6573; stroke-width: 2; fill: none; }
+  .ln-hl { stroke: #c8741f; stroke-width: 2.5; fill: none; }
+  .ln-new { stroke: #3b6fd8; stroke-width: 2; fill: none; }
+  .ln-ok { stroke: #2f8a4a; stroke-width: 2; fill: none; }
+  .ln-dash { stroke: #5b6573; stroke-width: 1.5; fill: none; stroke-dasharray: 6 5; }
+  .ln-hl-dash { stroke: #c8741f; stroke-width: 2; fill: none; stroke-dasharray: 7 5; }
+  .head { fill: #1f2933; }
+  .head-mute { fill: #5b6573; }
+  .head-hl { fill: #c8741f; }
+  .head-new { fill: #3b6fd8; }
+  .head-ok { fill: #2f8a4a; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-mute" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-hl" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-new" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-ok" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+<rect width="1200" height="620" fill="#ffffff"/>
+<text class="band" font-size="15" x="30" y="36">RECORD STATES IN SHARE GROUP RECEIPT-SENDERS</text>
+<rect class="box-ink" x="40" y="110" width="170" height="56" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="125.0" y="144">Available</text>
+<rect class="box-new" x="400" y="110" width="170" height="56" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="485.0" y="135">Acquired</text>
+<text class="muted" font-size="12" text-anchor="middle" x="485.0" y="155">locked to one consumer</text>
+<rect class="box-ok" x="800" y="60" width="170" height="56" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="885.0" y="94">Acknowledged</text>
+<rect class="box-hl" x="800" y="190" width="170" height="56" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="885.0" y="224">Archived</text>
+<rect class="box" x="1040" y="190" width="130" height="56" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="1105.0" y="215">DLQ topic</text>
+<text class="muted" font-size="12" text-anchor="middle" x="1105.0" y="235">dlq.receipt-senders</text>
+<path class="ln-new" d="M212,128 H392" marker-end="url(#hb)"/>
+<text class="newt" font-size="13" text-anchor="middle" x="302" y="120">fetch: delivery count +1</text>
+<path class="ln-grey" d="M400,158 H220" marker-end="url(#hm)"/>
+<text class="muted" font-size="13" text-anchor="middle" x="310" y="178">release, or the lock expires,</text>
+<text class="muted" font-size="13" text-anchor="middle" x="310" y="196">while the count is below 5</text>
+<path class="ln-ok" d="M572,124 C660,124 700,88 792,88" marker-end="url(#hg)"/>
+<text class="okt" font-size="13" text-anchor="middle" x="680" y="86">accept</text>
+<path class="ln-hl" d="M572,150 C660,150 700,218 792,218" marker-end="url(#ho)"/>
+<text class="hlt" font-size="13" text-anchor="middle" x="690" y="238">reject, or a failed</text>
+<text class="hlt" font-size="13" text-anchor="middle" x="690" y="256">attempt at count 5</text>
+<path class="ln-hl" d="M972,218 H1032" marker-end="url(#ho)"/>
+<text class="muted" font-size="12" text-anchor="middle" x="1105" y="266">Kafka 4.4,</text>
+<text class="mono muted" font-size="12" text-anchor="middle" x="1105" y="282">share.version=2</text>
+<path class="ln-new" d="M450,110 C450,70 520,70 520,104" marker-end="url(#hb)"/>
+<text class="newt" font-size="13" text-anchor="middle" x="485" y="62">renew (4.2): restart the lock</text>
+<text class="band" font-size="15" x="30" y="330">RECEIPT-EMAIL-JOBS PARTITION 2</text>
+<rect class="cell" x="40" y="400" width="98" height="86" rx="6"/>
+<text class="mono" font-size="12" text-anchor="middle" x="89.0" y="422">88,410</text>
+<text class="muted" font-size="12" text-anchor="middle" x="89.0" y="448">done</text>
+<rect class="cell" x="143" y="400" width="98" height="86" rx="6"/>
+<text class="mono" font-size="12" text-anchor="middle" x="192.0" y="422">88,411</text>
+<text class="muted" font-size="12" text-anchor="middle" x="192.0" y="448">done</text>
+<rect class="box-new" x="246" y="400" width="98" height="86" rx="6"/>
+<text class="mono" font-size="12" text-anchor="middle" x="295.0" y="422">88,412</text>
+<text font-size="12" font-weight="600" text-anchor="middle" x="295.0" y="448">Acquired</text>
+<text class="mono" font-size="12" text-anchor="middle" x="295.0" y="470">rs-07 #1</text>
+<rect class="box-ok" x="349" y="400" width="98" height="86" rx="6"/>
+<text class="mono" font-size="12" text-anchor="middle" x="398.0" y="422">88,413</text>
+<text font-size="12" font-weight="600" text-anchor="middle" x="398.0" y="448">Acknowledged</text>
+<text class="mono" font-size="12" text-anchor="middle" x="398.0" y="470">rs-07 #1</text>
+<rect class="box-ink" x="452" y="400" width="98" height="86" rx="6"/>
+<text class="mono" font-size="12" text-anchor="middle" x="501.0" y="422">88,414</text>
+<text font-size="12" font-weight="600" text-anchor="middle" x="501.0" y="448">Available</text>
+<text class="mono" font-size="12" text-anchor="middle" x="501.0" y="470">#2</text>
+<rect class="box-new" x="555" y="400" width="98" height="86" rx="6"/>
+<text class="mono" font-size="12" text-anchor="middle" x="604.0" y="422">88,415</text>
+<text font-size="12" font-weight="600" text-anchor="middle" x="604.0" y="448">Acquired</text>
+<text class="mono" font-size="12" text-anchor="middle" x="604.0" y="470">rs-11 #1</text>
+<rect class="box-hl" x="658" y="400" width="98" height="86" rx="6"/>
+<text class="mono" font-size="12" text-anchor="middle" x="707.0" y="422">88,416</text>
+<text font-size="12" font-weight="600" text-anchor="middle" x="707.0" y="448">Archived</text>
+<text class="mono" font-size="12" text-anchor="middle" x="707.0" y="470">rejected #1</text>
+<rect class="box-new" x="761" y="400" width="98" height="86" rx="6"/>
+<text class="mono" font-size="12" text-anchor="middle" x="810.0" y="422">88,417</text>
+<text font-size="12" font-weight="600" text-anchor="middle" x="810.0" y="448">Acquired</text>
+<text class="mono" font-size="12" text-anchor="middle" x="810.0" y="470">rs-03 #5</text>
+<rect class="box-ok" x="864" y="400" width="98" height="86" rx="6"/>
+<text class="mono" font-size="12" text-anchor="middle" x="913.0" y="422">88,418</text>
+<text font-size="12" font-weight="600" text-anchor="middle" x="913.0" y="448">Acknowledged</text>
+<text class="mono" font-size="12" text-anchor="middle" x="913.0" y="470">rs-11 #1</text>
+<rect class="cell-dash" x="967" y="400" width="98" height="86" rx="6"/>
+<text class="mono" font-size="12" text-anchor="middle" x="1016.0" y="422">88,419</text>
+<text class="muted" font-size="12" text-anchor="middle" x="1016.0" y="448">not fetched</text>
+<rect class="cell-dash" x="1070" y="400" width="98" height="86" rx="6"/>
+<text class="mono" font-size="12" text-anchor="middle" x="1119.0" y="422">88,420</text>
+<text class="muted" font-size="12" text-anchor="middle" x="1119.0" y="448">not fetched</text>
+<path class="ln-new" d="M243,370 V396" marker-end="url(#hb)"/>
+<text class="mono newt" font-size="13" text-anchor="middle" x="243" y="364">SPSO 88,412</text>
+<path class="ln-new" d="M964,370 V396" marker-end="url(#hb)"/>
+<text class="mono newt" font-size="13" text-anchor="middle" x="964" y="364">SPEO 88,418</text>
+<path class="ln-new" d="M243,500 V510 H964 V500"/>
+<text class="newt" font-size="13" text-anchor="middle" x="603.5" y="532">in-flight window: 7 offsets; new records stop when it spans 2,000</text>
+<text class="muted" font-size="13" x="40" y="570">rs-07, rs-11, rs-03: consumers in receipt-senders   #n: delivery count   done: acknowledged and behind the SPSO</text>
+<text class="muted" font-size="13" x="40" y="594">The SPSO stays at 88,412 until that record is acknowledged or archived. 88,414 waits for a second delivery after its lock on rs-03 expired.</text>
+</svg>

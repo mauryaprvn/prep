@@ -1,0 +1,127 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 730" width="1200" height="730" role="img" aria-label="The dispatch producer, PID 83017 epoch 0, sends batch seq 412 to 414 to the leader of order-events partition 47; the response is lost and the producer resends the batch. With idempotence off the leader appends three duplicates at offsets 3,867,426 to 3,867,428. With the idempotent producer the leader finds seq 412 to 414 among the last five batches for PID 83017, appends nothing, and replies with offset 3,867,422." xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2933; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #5b6573; }
+  .okt { fill: #2f8a4a; }
+  .hlt { fill: #c8741f; }
+  .newt { fill: #3b6fd8; }
+  .band { font-size: 13px; font-weight: 600; letter-spacing: 1px; fill: #5b6573; }
+  .panel { fill: #f4f6fa; stroke: #d5dbe6; }
+  .box { fill: #ffffff; stroke: #c9ced6; stroke-width: 1.5; }
+  .box-ink { fill: #ffffff; stroke: #1f2933; stroke-width: 1.5; }
+  .box-new { fill: #ffffff; stroke: #3b6fd8; stroke-width: 2.5; }
+  .box-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
+  .box-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 2; }
+  .cell { fill: #eef0f3; stroke: #c9ced6; }
+  .cell-new { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .cell-dash { fill: #ffffff; stroke: #8c959f; stroke-width: 1.2; stroke-dasharray: 5 4; }
+  .tag { fill: #e3ecfb; stroke: none; }
+  .ln { stroke: #1f2933; stroke-width: 2; fill: none; }
+  .ln-grey { stroke: #5b6573; stroke-width: 2; fill: none; }
+  .ln-hl { stroke: #c8741f; stroke-width: 2.5; fill: none; }
+  .ln-new { stroke: #3b6fd8; stroke-width: 2; fill: none; }
+  .ln-ok { stroke: #2f8a4a; stroke-width: 2; fill: none; }
+  .ln-dash { stroke: #5b6573; stroke-width: 1.5; fill: none; stroke-dasharray: 6 5; }
+  .ln-hl-dash { stroke: #c8741f; stroke-width: 2; fill: none; stroke-dasharray: 7 5; }
+  .head { fill: #1f2933; }
+  .head-mute { fill: #5b6573; }
+  .head-hl { fill: #c8741f; }
+  .head-new { fill: #3b6fd8; }
+  .head-ok { fill: #2f8a4a; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-mute" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-hl" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-new" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-ok" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+<rect width="1200" height="730" fill="#ffffff"/>
+<text class="band" font-size="15" x="30" y="40">PRODUCER</text>
+<text class="band" font-size="15" x="860" y="40">BROKER 3</text>
+<rect class="box-ink" x="30" y="56" width="250" height="124" rx="8"/>
+<text font-size="15" font-weight="600" x="50" y="86">dispatch</text>
+<text class="mono" font-size="13" x="50" y="112">PID 83017 · epoch 0</text>
+<text class="mono" font-size="13" x="50" y="136">batch for p47: seq 412–414</text>
+<text class="muted" font-size="13" x="50" y="160">3 records</text>
+<rect class="box-ink" x="860" y="56" width="310" height="124" rx="8"/>
+<text font-size="15" font-weight="600" x="880" y="86">leader of order-events p47</text>
+<text class="mono muted" font-size="13" x="880" y="112">replicas 3, 5, 1</text>
+<text class="mono muted" font-size="13" x="880" y="136">acks=all</text>
+<text class="mono" font-size="13" x="300" y="84">① Produce  PID 83017 · epoch 0 · seq 412–414</text>
+<path class="ln-new" d="M284,96 H852" marker-end="url(#hb)"/>
+<text class="mono hlt" font-size="13" x="300" y="124">② the response is lost: the request times out</text>
+<path class="ln-hl-dash" d="M852,136 H292" marker-end="url(#ho)"/>
+<text class="mono" font-size="13" x="300" y="164">③ retry: the same batch, seq 412–414</text>
+<path class="ln-new" d="M284,176 H852" marker-end="url(#hb)"/>
+<rect class="panel" x="30" y="210" width="555" height="500" rx="10"/>
+<text class="band" font-size="14" x="50" y="242">IDEMPOTENCE OFF</text>
+<text class="muted" font-size="14" x="50" y="266">the leader appends the retry as new records</text>
+<rect class="cell" x="50" y="286" width="515" height="28" rx="4"/>
+<text class="mono" font-size="13" x="64" y="305">3,867,422</text>
+<text class="mono" font-size="13" x="170" y="305">o-58211:CourierAssigned:3</text>
+<text class="mono muted" font-size="13" text-anchor="end" x="551" y="305">seq 412</text>
+<rect class="cell" x="50" y="320" width="515" height="28" rx="4"/>
+<text class="mono" font-size="13" x="64" y="339">3,867,423</text>
+<text class="mono" font-size="13" x="170" y="339">o-58231:CourierAssigned:1</text>
+<text class="mono muted" font-size="13" text-anchor="end" x="551" y="339">seq 413</text>
+<rect class="cell" x="50" y="354" width="515" height="28" rx="4"/>
+<text class="mono" font-size="13" x="64" y="373">3,867,424</text>
+<text class="mono" font-size="13" x="170" y="373">o-58250:CourierAssigned:1</text>
+<text class="mono muted" font-size="13" text-anchor="end" x="551" y="373">seq 414</text>
+<rect class="cell" x="50" y="388" width="515" height="28" rx="4"/>
+<text class="mono" font-size="13" x="64" y="407">3,867,425</text>
+<text class="mono" font-size="13" x="170" y="407">o-58297:FoodReady:1</text>
+<text class="muted" font-size="13" text-anchor="end" x="551" y="407">restaurant</text>
+<rect class="box-hl" x="50" y="422" width="515" height="28" rx="4"/>
+<text class="mono" font-size="13" x="64" y="441">3,867,426</text>
+<text class="mono" font-size="13" x="170" y="441">o-58211:CourierAssigned:3</text>
+<text class="hlt" font-size="13" text-anchor="end" x="551" y="441">duplicate</text>
+<rect class="box-hl" x="50" y="456" width="515" height="28" rx="4"/>
+<text class="mono" font-size="13" x="64" y="475">3,867,427</text>
+<text class="mono" font-size="13" x="170" y="475">o-58231:CourierAssigned:1</text>
+<text class="hlt" font-size="13" text-anchor="end" x="551" y="475">duplicate</text>
+<rect class="box-hl" x="50" y="490" width="515" height="28" rx="4"/>
+<text class="mono" font-size="13" x="64" y="509">3,867,428</text>
+<text class="mono" font-size="13" x="170" y="509">o-58250:CourierAssigned:1</text>
+<text class="hlt" font-size="13" text-anchor="end" x="551" y="509">duplicate</text>
+<text class="hlt" font-size="13" x="50" y="554">every consumer of p47 reads o-58231:CourierAssigned:1</text>
+<text class="hlt" font-size="13" x="50" y="576">twice, at 3,867,423 and 3,867,427</text>
+<rect class="panel" x="615" y="210" width="555" height="500" rx="10"/>
+<text class="band" font-size="14" x="635" y="242">IDEMPOTENT PRODUCER</text>
+<text class="muted" font-size="14" x="635" y="266">the leader matches the sequence numbers</text>
+<rect class="cell" x="635" y="286" width="515" height="28" rx="4"/>
+<text class="mono" font-size="13" x="649" y="305">3,867,422</text>
+<text class="mono" font-size="13" x="755" y="305">o-58211:CourierAssigned:3</text>
+<text class="mono muted" font-size="13" text-anchor="end" x="1136" y="305">seq 412</text>
+<rect class="cell" x="635" y="320" width="515" height="28" rx="4"/>
+<text class="mono" font-size="13" x="649" y="339">3,867,423</text>
+<text class="mono" font-size="13" x="755" y="339">o-58231:CourierAssigned:1</text>
+<text class="mono muted" font-size="13" text-anchor="end" x="1136" y="339">seq 413</text>
+<rect class="cell" x="635" y="354" width="515" height="28" rx="4"/>
+<text class="mono" font-size="13" x="649" y="373">3,867,424</text>
+<text class="mono" font-size="13" x="755" y="373">o-58250:CourierAssigned:1</text>
+<text class="mono muted" font-size="13" text-anchor="end" x="1136" y="373">seq 414</text>
+<rect class="cell" x="635" y="388" width="515" height="28" rx="4"/>
+<text class="mono" font-size="13" x="649" y="407">3,867,425</text>
+<text class="mono" font-size="13" x="755" y="407">o-58297:FoodReady:1</text>
+<text class="muted" font-size="13" text-anchor="end" x="1136" y="407">restaurant</text>
+<rect class="box" x="635" y="434" width="515" height="236" rx="8"/>
+<text font-size="14" font-weight="600" x="655" y="462">producer state for PID 83017 on p47</text>
+<text class="muted" font-size="13" x="655" y="484">epoch 0 · the last five batches it appended</text>
+<rect class="cell" x="655" y="498" width="260" height="26" rx="4"/>
+<text class="mono" font-size="13" x="669" y="516">seq 400–402  →  3,867,348</text>
+<rect class="cell" x="655" y="529" width="260" height="26" rx="4"/>
+<text class="mono" font-size="13" x="669" y="547">seq 403–405  →  3,867,367</text>
+<rect class="cell" x="655" y="560" width="260" height="26" rx="4"/>
+<text class="mono" font-size="13" x="669" y="578">seq 406–408  →  3,867,385</text>
+<rect class="cell" x="655" y="591" width="260" height="26" rx="4"/>
+<text class="mono" font-size="13" x="669" y="609">seq 409–411  →  3,867,406</text>
+<rect class="box-ok" x="655" y="622" width="260" height="26" rx="4"/>
+<text class="mono" font-size="13" x="669" y="640">seq 412–414  →  3,867,422</text>
+<path class="ln-ok" d="M1015,636 H923" marker-end="url(#hg)"/>
+<text class="okt" font-size="13" text-anchor="end" x="1136" y="613">③ matches:</text>
+<text class="okt" font-size="13" text-anchor="end" x="1136" y="633">append nothing,</text>
+<text class="okt" font-size="13" text-anchor="end" x="1136" y="653">reply 3,867,422</text>
+</svg>
