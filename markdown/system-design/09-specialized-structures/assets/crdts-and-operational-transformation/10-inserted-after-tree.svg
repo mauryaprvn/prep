@@ -1,49 +1,67 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 510" width="1200" height="510" xml:space="preserve">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 540" width="1200" height="540" xml:space="preserve">
 <style>
   text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1c1c1c; white-space: pre; }
-  .t { font-size: 20px; font-weight: 600; }
-  .l { font-size: 16px; }
-  .lm { font-size: 15px; fill: #7d7a74; }
-  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; }
-  .mi { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; fill: #7d7a74; }
+  .t { font-size: 22px; font-weight: 600; }
+  .h { font-size: 18px; font-weight: 600; }
+  .l { font-size: 18px; }
+  .lm { font-size: 17px; fill: #66625c; }
+  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 17px; }
+  .mi { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; fill: #66625c; }
   .c { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 26px; font-weight: 500; }
-  .big { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 40px; font-weight: 600; }
+  .big { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 36px; font-weight: 600; }
 </style>
-<defs><marker id="a1c1c1c" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9" fill="none" stroke="#1c1c1c" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="a7d7a74" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9" fill="none" stroke="#7d7a74" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="a5b5bd6" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9" fill="none" stroke="#5b5bd6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="ae0533d" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9" fill="none" stroke="#e0533d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="a119c7d" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9" fill="none" stroke="#119c7d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
-<rect width="1200" height="510" fill="#ffffff"/>
+<defs><marker id="ag" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9" fill="none" stroke="#7d7a74" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="ar" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9" fill="none" stroke="#c9412c" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="ao" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9" fill="none" stroke="#0b7a61" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="an" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9" fill="none" stroke="#4b4bc4" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+<rect width="1200" height="540" fill="#ffffff"/>
 <text class="t" x="40" y="46" text-anchor="start">"abc", then X and Y both typed after a</text>
-<rect x="116" y="100" width="68" height="60" rx="10" fill="#f1eee8" stroke="none" stroke-width="1.5"/>
-<text class="c" x="150" y="139" text-anchor="middle" style="fill:#1c1c1c">a</text>
-<text class="mi" x="104" y="136" text-anchor="end">(1,S)</text>
-<rect x="306" y="270" width="68" height="60" rx="10" fill="#ebeafd" stroke="none" stroke-width="1.5"/>
-<text class="c" x="340" y="309" text-anchor="middle" style="fill:#5b5bd6">Y</text>
-<text class="mi" x="340" y="356" text-anchor="middle">(4,B)</text>
-<rect x="466" y="270" width="68" height="60" rx="10" fill="#ebeafd" stroke="none" stroke-width="1.5"/>
-<text class="c" x="500" y="309" text-anchor="middle" style="fill:#5b5bd6">X</text>
-<text class="mi" x="500" y="356" text-anchor="middle">(4,A)</text>
-<rect x="626" y="270" width="68" height="60" rx="10" fill="#f1eee8" stroke="none" stroke-width="1.5"/>
-<text class="c" x="660" y="309" text-anchor="middle" style="fill:#1c1c1c">b</text>
-<text class="mi" x="660" y="356" text-anchor="middle">(2,S)</text>
-<rect x="626" y="410" width="68" height="60" rx="10" fill="#f1eee8" stroke="none" stroke-width="1.5"/>
-<text class="c" x="660" y="449" text-anchor="middle" style="fill:#1c1c1c">c</text>
-<text class="mi" x="660" y="496" text-anchor="middle">(3,S)</text>
-<path d="M150,162 C150,230 340,210 340,266" fill="none" stroke="#7d7a74" stroke-width="1.5" stroke-linecap="round" marker-end="url(#a7d7a74)"/>
-<path d="M150,162 C150,230 500,210 500,266" fill="none" stroke="#7d7a74" stroke-width="1.5" stroke-linecap="round" marker-end="url(#a7d7a74)"/>
-<path d="M150,162 C150,230 660,210 660,266" fill="none" stroke="#7d7a74" stroke-width="1.5" stroke-linecap="round" marker-end="url(#a7d7a74)"/>
-<line x1="660" y1="380" x2="660" y2="406" stroke="#7d7a74" stroke-width="1.5" stroke-linecap="round" marker-end="url(#a7d7a74)"/>
-<text class="lm" x="200" y="136" text-anchor="start">children of a, newest first →</text>
-<line x1="820" y1="100" x2="820" y2="480" stroke="#e2ded6" stroke-width="1" stroke-linecap="round"/>
-<text class="lm" x="860" y="136" text-anchor="start">read depth first</text>
-<rect x="863" y="160" width="38" height="50" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.5"/>
-<text class="c" x="882.0" y="194.0" text-anchor="middle" style="fill:#1c1c1c">a</text>
-<rect x="907" y="160" width="38" height="50" rx="7" fill="#e0f4ee" stroke="none" stroke-width="1.5"/>
-<text class="c" x="926.0" y="194.0" text-anchor="middle" style="fill:#119c7d">Y</text>
-<rect x="951" y="160" width="38" height="50" rx="7" fill="#e0f4ee" stroke="none" stroke-width="1.5"/>
-<text class="c" x="970.0" y="194.0" text-anchor="middle" style="fill:#119c7d">X</text>
-<rect x="995" y="160" width="38" height="50" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.5"/>
-<text class="c" x="1014.0" y="194.0" text-anchor="middle" style="fill:#1c1c1c">b</text>
-<rect x="1039" y="160" width="38" height="50" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.5"/>
-<text class="c" x="1058.0" y="194.0" text-anchor="middle" style="fill:#1c1c1c">c</text>
-<text class="lm" x="860" y="260" text-anchor="start">(4,B) and (4,A) tie on the</text>
-<text class="lm" x="860" y="284" text-anchor="start">counter, so the site decides.</text>
+<rect x="285" y="80" width="90" height="40" rx="8" fill="#ffffff" stroke="#bdb8ad" stroke-width="1.4"/>
+<text class="l" x="330" y="106" text-anchor="middle">start</text>
+<line x1="330" y1="122" x2="330" y2="152" stroke="#7d7a74" stroke-width="1.8" stroke-linecap="round" marker-end="url(#ag)"/>
+<rect x="300" y="156" width="60" height="52" rx="8" fill="#f1eee8" stroke="none" stroke-width="1.4"/>
+<text class="c" x="330" y="191" text-anchor="middle" style="fill:#1c1c1c">a</text>
+<text class="mi" x="368" y="188" text-anchor="start">(1,S)</text>
+<text class="lm" x="40" y="380" text-anchor="start">children of a, newest first →</text>
+<line x1="330" y1="210" x2="120" y2="286" stroke="#7d7a74" stroke-width="1.8" stroke-linecap="round" marker-end="url(#ag)"/>
+<rect x="90" y="292" width="60" height="52" rx="8" fill="#ebe9fc" stroke="none" stroke-width="1.4"/>
+<text class="c" x="120" y="327" text-anchor="middle" style="fill:#4b4bc4">Y</text>
+<text class="mi" x="158" y="324" text-anchor="start">(4,B)</text>
+<line x1="330" y1="210" x2="330" y2="286" stroke="#7d7a74" stroke-width="1.8" stroke-linecap="round" marker-end="url(#ag)"/>
+<rect x="300" y="292" width="60" height="52" rx="8" fill="#ebe9fc" stroke="none" stroke-width="1.4"/>
+<text class="c" x="330" y="327" text-anchor="middle" style="fill:#4b4bc4">X</text>
+<text class="mi" x="368" y="324" text-anchor="start">(4,A)</text>
+<line x1="330" y1="210" x2="540" y2="286" stroke="#7d7a74" stroke-width="1.8" stroke-linecap="round" marker-end="url(#ag)"/>
+<rect x="510" y="292" width="60" height="52" rx="8" fill="#f1eee8" stroke="none" stroke-width="1.4"/>
+<text class="c" x="540" y="327" text-anchor="middle" style="fill:#1c1c1c">b</text>
+<text class="mi" x="578" y="324" text-anchor="start">(2,S)</text>
+<line x1="540" y1="346" x2="540" y2="400" stroke="#7d7a74" stroke-width="1.8" stroke-linecap="round" marker-end="url(#ag)"/>
+<rect x="510" y="406" width="60" height="52" rx="8" fill="#f1eee8" stroke="none" stroke-width="1.4"/>
+<text class="c" x="540" y="441" text-anchor="middle" style="fill:#1c1c1c">c</text>
+<text class="mi" x="578" y="438" text-anchor="start">(3,S)</text>
+<text class="lm" x="40" y="510" text-anchor="start">An arrow points from a character to one typed right after it.</text>
+<line x1="690" y1="80" x2="690" y2="500" stroke="#e2ded6" stroke-width="1.2" stroke-linecap="round"/>
+<text class="h" x="730" y="100" text-anchor="start">Children newest first</text>
+<rect x="730" y="116" width="40" height="48" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.4"/>
+<text class="c" x="750.0" y="149.0" text-anchor="middle" style="fill:#1c1c1c">a</text>
+<rect x="776" y="116" width="40" height="48" rx="7" fill="#e0f4ee" stroke="none" stroke-width="1.4"/>
+<text class="c" x="796.0" y="149.0" text-anchor="middle" style="fill:#0b7a61">Y</text>
+<rect x="822" y="116" width="40" height="48" rx="7" fill="#e0f4ee" stroke="none" stroke-width="1.4"/>
+<text class="c" x="842.0" y="149.0" text-anchor="middle" style="fill:#0b7a61">X</text>
+<rect x="868" y="116" width="40" height="48" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.4"/>
+<text class="c" x="888.0" y="149.0" text-anchor="middle" style="fill:#1c1c1c">b</text>
+<rect x="914" y="116" width="40" height="48" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.4"/>
+<text class="c" x="934.0" y="149.0" text-anchor="middle" style="fill:#1c1c1c">c</text>
+<text class="lm" x="730" y="194" text-anchor="start">X and Y stay next to a. (4,B) and (4,A) have</text>
+<text class="lm" x="730" y="218" text-anchor="start">the same counter, so the copy id decides.</text>
+<text class="h" x="730" y="300" text-anchor="start">Children oldest first</text>
+<rect x="730" y="316" width="40" height="48" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.4"/>
+<text class="c" x="750.0" y="349.0" text-anchor="middle" style="fill:#1c1c1c">a</text>
+<rect x="776" y="316" width="40" height="48" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.4"/>
+<text class="c" x="796.0" y="349.0" text-anchor="middle" style="fill:#1c1c1c">b</text>
+<rect x="822" y="316" width="40" height="48" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.4"/>
+<text class="c" x="842.0" y="349.0" text-anchor="middle" style="fill:#1c1c1c">c</text>
+<rect x="868" y="316" width="40" height="48" rx="7" fill="#fce8e3" stroke="none" stroke-width="1.4"/>
+<text class="c" x="888.0" y="349.0" text-anchor="middle" style="fill:#c9412c">X</text>
+<rect x="914" y="316" width="40" height="48" rx="7" fill="#fce8e3" stroke="none" stroke-width="1.4"/>
+<text class="c" x="934.0" y="349.0" text-anchor="middle" style="fill:#c9412c">Y</text>
+<text class="lm" x="730" y="394" text-anchor="start">The walk reads all of b's branch, b and c,</text>
+<text class="lm" x="730" y="418" text-anchor="start">before X, so both inserts land at the end.</text>
 </svg>

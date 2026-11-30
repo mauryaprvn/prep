@@ -1,46 +1,86 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 560" width="1200" height="560" xml:space="preserve">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630" xml:space="preserve">
 <style>
   text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1c1c1c; white-space: pre; }
-  .t { font-size: 20px; font-weight: 600; }
-  .l { font-size: 16px; }
-  .lm { font-size: 15px; fill: #7d7a74; }
-  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; }
-  .mi { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; fill: #7d7a74; }
+  .t { font-size: 22px; font-weight: 600; }
+  .h { font-size: 18px; font-weight: 600; }
+  .l { font-size: 18px; }
+  .lm { font-size: 17px; fill: #66625c; }
+  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 17px; }
+  .mi { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; fill: #66625c; }
   .c { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 26px; font-weight: 500; }
-  .big { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 40px; font-weight: 600; }
+  .big { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 36px; font-weight: 600; }
 </style>
-<defs><marker id="a1c1c1c" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9" fill="none" stroke="#1c1c1c" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="a7d7a74" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9" fill="none" stroke="#7d7a74" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="a5b5bd6" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9" fill="none" stroke="#5b5bd6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="ae0533d" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9" fill="none" stroke="#e0533d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="a119c7d" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9" fill="none" stroke="#119c7d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
-<rect width="1200" height="560" fill="#ffffff"/>
-<text class="t" x="40" y="46" text-anchor="start">Three edits to "abc", folded in two orders</text>
-<text class="m" x="40" y="100" text-anchor="start">Alice  insert(2,'x')     Bob  delete(1)     Carol  insert(1,'y')</text>
-<text class="lm" x="40" y="128" text-anchor="start">intended: "ayxc"</text>
-<text class="l" x="40" y="190" text-anchor="start">Copy P: Bob, then Carol</text>
-<text class="m" x="40" y="230" text-anchor="start">delete(1)               "ac"</text>
-<text class="m" x="40" y="262" text-anchor="start">insert(1,'y')           "ayc"</text>
-<text class="m" x="40" y="294" text-anchor="start" style="fill:#e0533d">Alice's x: past d → 1   tie with y at 1</text>
-<text class="m" x="40" y="326" text-anchor="start" style="fill:#e0533d">Alice &lt; Carol → x first</text>
-<rect x="43" y="380" width="38" height="50" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.5"/>
-<text class="c" x="62.0" y="414.0" text-anchor="middle" style="fill:#1c1c1c">a</text>
-<rect x="87" y="380" width="38" height="50" rx="7" fill="#fce8e3" stroke="none" stroke-width="1.5"/>
-<text class="c" x="106.0" y="414.0" text-anchor="middle" style="fill:#e0533d">x</text>
-<rect x="131" y="380" width="38" height="50" rx="7" fill="#fce8e3" stroke="none" stroke-width="1.5"/>
-<text class="c" x="150.0" y="414.0" text-anchor="middle" style="fill:#e0533d">y</text>
-<rect x="175" y="380" width="38" height="50" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.5"/>
-<text class="c" x="194.0" y="414.0" text-anchor="middle" style="fill:#1c1c1c">c</text>
-<text class="l" x="640" y="190" text-anchor="start">Copy Q: Carol, then Bob</text>
-<text class="m" x="640" y="230" text-anchor="start">insert(1,'y')           "aybc"</text>
-<text class="m" x="640" y="262" text-anchor="start">delete(2)               "ayc"</text>
-<text class="m" x="640" y="294" text-anchor="start">Alice's x: past y → 3</text>
-<text class="m" x="640" y="326" text-anchor="start">           past d → 2</text>
-<rect x="643" y="380" width="38" height="50" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.5"/>
-<text class="c" x="662.0" y="414.0" text-anchor="middle" style="fill:#1c1c1c">a</text>
-<rect x="687" y="380" width="38" height="50" rx="7" fill="#e0f4ee" stroke="none" stroke-width="1.5"/>
-<text class="c" x="706.0" y="414.0" text-anchor="middle" style="fill:#119c7d">y</text>
-<rect x="731" y="380" width="38" height="50" rx="7" fill="#e0f4ee" stroke="none" stroke-width="1.5"/>
-<text class="c" x="750.0" y="414.0" text-anchor="middle" style="fill:#119c7d">x</text>
-<rect x="775" y="380" width="38" height="50" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.5"/>
-<text class="c" x="794.0" y="414.0" text-anchor="middle" style="fill:#1c1c1c">c</text>
-<line x1="600" y1="180" x2="600" y2="440" stroke="#e2ded6" stroke-width="1" stroke-linecap="round"/>
-<text class="l" x="40" y="500" text-anchor="start">Both copies hold "ayc" when x arrives. After the delete, x and y share index 1,</text>
-<text class="l" x="40" y="526" text-anchor="start">and nothing in the index says x belonged to the right of b.</text>
+<defs><marker id="ag" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9" fill="none" stroke="#7d7a74" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="ar" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9" fill="none" stroke="#c9412c" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="ao" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9" fill="none" stroke="#0b7a61" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="an" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9" fill="none" stroke="#4b4bc4" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+<rect width="1200" height="630" fill="#ffffff"/>
+<text class="t" x="40" y="46" text-anchor="start">TP2: Alice's edit moves past the same two edits in different orders</text>
+<text class="m" x="40" y="90" text-anchor="start">alice = insert(2,'X')     bob = delete(1)     carol = insert(1,'Y')</text>
+<text class="lm" x="40" y="120" text-anchor="start">All were written for "abc". Alice put X to the right of b, Carol put Y to its left, and Bob deleted b.</text>
+<text class="lm" x="40" y="146" text-anchor="start">The result should be "aYXc".</text>
+<line x1="600" y1="170" x2="600" y2="600" stroke="#e2ded6" stroke-width="1.2" stroke-linecap="round"/>
+<text class="h" x="40" y="194" text-anchor="start">Bob's copy</text>
+<text class="m" x="40" y="234" text-anchor="start">1. applies bob</text>
+<text class="m" x="40" y="258" text-anchor="start" style="fill:#4b4bc4">   delete(1)</text>
+<rect x="380" y="214" width="40" height="48" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.4"/>
+<text class="c" x="400.0" y="247.0" text-anchor="middle" style="fill:#1c1c1c">a</text>
+<rect x="426" y="214" width="40" height="48" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.4"/>
+<text class="c" x="446.0" y="247.0" text-anchor="middle" style="fill:#1c1c1c">c</text>
+<text class="m" x="40" y="310" text-anchor="start">2. applies T(carol, bob)</text>
+<text class="m" x="40" y="334" text-anchor="start" style="fill:#4b4bc4">   insert(1,'Y')</text>
+<rect x="380" y="290" width="40" height="48" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.4"/>
+<text class="c" x="400.0" y="323.0" text-anchor="middle" style="fill:#1c1c1c">a</text>
+<rect x="426" y="290" width="40" height="48" rx="7" fill="#e0f4ee" stroke="none" stroke-width="1.4"/>
+<text class="c" x="446.0" y="323.0" text-anchor="middle" style="fill:#0b7a61">Y</text>
+<rect x="472" y="290" width="40" height="48" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.4"/>
+<text class="c" x="492.0" y="323.0" text-anchor="middle" style="fill:#1c1c1c">c</text>
+<text class="lm" x="40" y="372" text-anchor="start" style="fill:#0b7a61">Both copies have "aYc" here, so TP1 worked.</text>
+<text class="m" x="40" y="418" text-anchor="start">3. alice arrives: insert(2,'X')</text>
+<text class="m" x="40" y="446" text-anchor="start">   past delete(1)</text>
+<text class="m" x="300" y="446" text-anchor="start" style="fill:#4b4bc4">→ insert(1,'X')</text>
+<text class="m" x="40" y="474" text-anchor="start">   past insert(1,'Y')</text>
+<text class="m" x="300" y="474" text-anchor="start" style="fill:#c9412c">→ insert(1,'X')  (tie)</text>
+<text class="m" x="40" y="534" text-anchor="start" style="fill:#c9412c">4. applies insert(1,'X')</text>
+<rect x="380" y="504" width="40" height="48" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.4"/>
+<text class="c" x="400.0" y="537.0" text-anchor="middle" style="fill:#1c1c1c">a</text>
+<rect x="426" y="504" width="40" height="48" rx="7" fill="#fce8e3" stroke="none" stroke-width="1.4"/>
+<text class="c" x="446.0" y="537.0" text-anchor="middle" style="fill:#c9412c">X</text>
+<rect x="472" y="504" width="40" height="48" rx="7" fill="#fce8e3" stroke="none" stroke-width="1.4"/>
+<text class="c" x="492.0" y="537.0" text-anchor="middle" style="fill:#c9412c">Y</text>
+<rect x="518" y="504" width="40" height="48" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.4"/>
+<text class="c" x="538.0" y="537.0" text-anchor="middle" style="fill:#1c1c1c">c</text>
+<text class="l" x="40" y="590" text-anchor="start" style="fill:#c9412c">X is on the wrong side of Y</text>
+<text class="h" x="640" y="194" text-anchor="start">Carol's copy</text>
+<text class="m" x="640" y="234" text-anchor="start">1. applies carol</text>
+<text class="m" x="640" y="258" text-anchor="start" style="fill:#4b4bc4">   insert(1,'Y')</text>
+<rect x="980" y="214" width="40" height="48" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.4"/>
+<text class="c" x="1000.0" y="247.0" text-anchor="middle" style="fill:#1c1c1c">a</text>
+<rect x="1026" y="214" width="40" height="48" rx="7" fill="#ebe9fc" stroke="none" stroke-width="1.4"/>
+<text class="c" x="1046.0" y="247.0" text-anchor="middle" style="fill:#4b4bc4">Y</text>
+<rect x="1072" y="214" width="40" height="48" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.4"/>
+<text class="c" x="1092.0" y="247.0" text-anchor="middle" style="fill:#1c1c1c">b</text>
+<rect x="1118" y="214" width="40" height="48" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.4"/>
+<text class="c" x="1138.0" y="247.0" text-anchor="middle" style="fill:#1c1c1c">c</text>
+<text class="m" x="640" y="310" text-anchor="start">2. applies T(bob, carol)</text>
+<text class="m" x="640" y="334" text-anchor="start" style="fill:#4b4bc4">   delete(2)</text>
+<rect x="980" y="290" width="40" height="48" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.4"/>
+<text class="c" x="1000.0" y="323.0" text-anchor="middle" style="fill:#1c1c1c">a</text>
+<rect x="1026" y="290" width="40" height="48" rx="7" fill="#e0f4ee" stroke="none" stroke-width="1.4"/>
+<text class="c" x="1046.0" y="323.0" text-anchor="middle" style="fill:#0b7a61">Y</text>
+<rect x="1072" y="290" width="40" height="48" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.4"/>
+<text class="c" x="1092.0" y="323.0" text-anchor="middle" style="fill:#1c1c1c">c</text>
+<text class="lm" x="640" y="372" text-anchor="start" style="fill:#0b7a61">Both copies have "aYc" here, so TP1 worked.</text>
+<text class="m" x="640" y="418" text-anchor="start">3. alice arrives: insert(2,'X')</text>
+<text class="m" x="640" y="446" text-anchor="start">   past insert(1,'Y')</text>
+<text class="m" x="900" y="446" text-anchor="start" style="fill:#4b4bc4">→ insert(3,'X')</text>
+<text class="m" x="640" y="474" text-anchor="start">   past delete(2)</text>
+<text class="m" x="900" y="474" text-anchor="start" style="fill:#0b7a61">→ insert(2,'X')</text>
+<text class="m" x="640" y="534" text-anchor="start" style="fill:#0b7a61">4. applies insert(2,'X')</text>
+<rect x="980" y="504" width="40" height="48" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.4"/>
+<text class="c" x="1000.0" y="537.0" text-anchor="middle" style="fill:#1c1c1c">a</text>
+<rect x="1026" y="504" width="40" height="48" rx="7" fill="#e0f4ee" stroke="none" stroke-width="1.4"/>
+<text class="c" x="1046.0" y="537.0" text-anchor="middle" style="fill:#0b7a61">Y</text>
+<rect x="1072" y="504" width="40" height="48" rx="7" fill="#e0f4ee" stroke="none" stroke-width="1.4"/>
+<text class="c" x="1092.0" y="537.0" text-anchor="middle" style="fill:#0b7a61">X</text>
+<rect x="1118" y="504" width="40" height="48" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.4"/>
+<text class="c" x="1138.0" y="537.0" text-anchor="middle" style="fill:#1c1c1c">c</text>
+<text class="l" x="640" y="590" text-anchor="start" style="fill:#0b7a61">X and Y are where their authors put them</text>
 </svg>

@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 600" width="1200" height="600" xml:space="preserve">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 610" width="1200" height="610" xml:space="preserve">
 <style>
   text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; fill: #22262e; white-space: pre; }
   .t { font-size: 21px; font-weight: 650; }
@@ -11,81 +11,91 @@
   .mb { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; font-weight: 650; }
 </style>
 <defs><marker id="mi" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1.2,1.2 L8.8,5 L1.2,8.8" fill="none" stroke="#22262e" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="mm" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1.2,1.2 L8.8,5 L1.2,8.8" fill="none" stroke="#6b7280" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="mf" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1.2,1.2 L8.8,5 L1.2,8.8" fill="none" stroke="#a3a9b3" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="mt" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1.2,1.2 L8.8,5 L1.2,8.8" fill="none" stroke="#c98a0b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="md" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1.2,1.2 L8.8,5 L1.2,8.8" fill="none" stroke="#3a6ea5" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
-<rect width="1200" height="600" fill="#ffffff"/>
-<text class="t" x="40.0" y="48.0" text-anchor="start">The whole inverted index on one page</text>
-<text class="k" x="40.0" y="118.0" text-anchor="start">WRITE</text>
-<rect x="150.0" y="96.0" width="98.8" height="34.0" rx="7" fill="#f3f4f6" stroke="none"/>
-<text class="li" x="199.4" y="118.5" text-anchor="middle" style="fill:#22262e">document</text>
-<line x1="252.8" y1="113.0" x2="272.8" y2="113.0" stroke="#a3a9b3" stroke-width="1.4" stroke-linecap="round" marker-end="url(#mf)"/>
-<rect x="278.8" y="96.0" width="98.8" height="34.0" rx="7" fill="#f3f4f6" stroke="none"/>
-<text class="li" x="328.2" y="118.5" text-anchor="middle" style="fill:#22262e">analyzer</text>
-<line x1="381.6" y1="113.0" x2="401.6" y2="113.0" stroke="#a3a9b3" stroke-width="1.4" stroke-linecap="round" marker-end="url(#mf)"/>
-<rect x="407.6" y="96.0" width="185.2" height="34.0" rx="7" fill="#f3f4f6" stroke="none"/>
-<text class="li" x="500.2" y="118.5" text-anchor="middle" style="fill:#22262e">buffer + translog</text>
-<line x1="596.8" y1="113.0" x2="616.8" y2="113.0" stroke="#a3a9b3" stroke-width="1.4" stroke-linecap="round" marker-end="url(#mf)"/>
-<rect x="622.8" y="96.0" width="89.2" height="34.0" rx="7" fill="#f3f4f6" stroke="none"/>
-<text class="li" x="667.4" y="118.5" text-anchor="middle" style="fill:#22262e">refresh</text>
-<line x1="716.0" y1="113.0" x2="736.0" y2="113.0" stroke="#a3a9b3" stroke-width="1.4" stroke-linecap="round" marker-end="url(#mf)"/>
-<rect x="742.0" y="96.0" width="89.2" height="34.0" rx="7" fill="#f3f4f6" stroke="none"/>
-<text class="li" x="786.6" y="118.5" text-anchor="middle" style="fill:#22262e">segment</text>
-<line x1="835.2" y1="113.0" x2="855.2" y2="113.0" stroke="#a3a9b3" stroke-width="1.4" stroke-linecap="round" marker-end="url(#mf)"/>
-<rect x="861.2" y="96.0" width="70.0" height="34.0" rx="7" fill="#f3f4f6" stroke="none"/>
-<text class="li" x="896.2" y="118.5" text-anchor="middle" style="fill:#22262e">merge</text>
-<rect x="150.0" y="168.0" width="1010.0" height="214.0" rx="14" fill="#ffffff" stroke="#dde1e6" stroke-width="1.4"/>
-<text class="k" x="40.0" y="192.0" text-anchor="start">SEGMENT</text>
-<text class="h" x="176.0" y="200.0" text-anchor="start">term dictionary</text>
-<text class="l" x="176.0" y="222.0" text-anchor="start">FST in RAM → term block on disk</text>
-<rect x="176.0" y="236.0" width="70.0" height="34.0" rx="7" fill="#fdf0cf" stroke="none"/>
-<text class="c" x="211.0" y="258.5" text-anchor="middle" style="fill:#7a5200">redis</text>
-<line x1="250.0" y1="253.0" x2="290.0" y2="253.0" stroke="#a3a9b3" stroke-width="1.4" stroke-linecap="round" marker-end="url(#mf)"/>
-<text class="h" x="470.0" y="200.0" text-anchor="start">posting list, sorted by doc ID</text>
-<text class="l" x="470.0" y="222.0" text-anchor="start">gaps, packed in blocks of 128 · skip headers · block max score</text>
-<rect x="300.0" y="236.0" width="150.0" height="34.0" rx="7" fill="#e1ecf8" stroke="none"/>
-<text class="li" x="375.0" y="258.0" text-anchor="middle" style="fill:#1d4a7a">block 0</text>
-<rect x="460.0" y="236.0" width="150.0" height="34.0" rx="7" fill="#e1ecf8" stroke="none"/>
-<text class="li" x="535.0" y="258.0" text-anchor="middle" style="fill:#1d4a7a">block 1</text>
-<rect x="620.0" y="236.0" width="150.0" height="34.0" rx="7" fill="#e1ecf8" stroke="none"/>
-<text class="li" x="695.0" y="258.0" text-anchor="middle" style="fill:#1d4a7a">block 2</text>
-<rect x="780.0" y="236.0" width="150.0" height="34.0" rx="7" fill="#e1ecf8" stroke="none"/>
-<text class="li" x="855.0" y="258.0" text-anchor="middle" style="fill:#1d4a7a">block 3</text>
-<text class="h" x="176.0" y="312.0" text-anchor="start">also per segment</text>
-<rect x="176.0" y="326.0" width="108.4" height="34.0" rx="7" fill="#f3f4f6" stroke="none"/>
-<text class="li" x="230.2" y="348.5" text-anchor="middle" style="fill:#22262e">positions</text>
-<rect x="296.4" y="326.0" width="118.0" height="34.0" rx="7" fill="#f3f4f6" stroke="none"/>
-<text class="li" x="355.4" y="348.5" text-anchor="middle" style="fill:#22262e">doc-values</text>
-<rect x="426.4" y="326.0" width="175.6" height="34.0" rx="7" fill="#f3f4f6" stroke="none"/>
-<text class="li" x="514.2" y="348.5" text-anchor="middle" style="fill:#22262e">live-docs bitmap</text>
-<rect x="614.0" y="326.0" width="156.4" height="34.0" rx="7" fill="#f3f4f6" stroke="none"/>
-<text class="li" x="692.2" y="348.5" text-anchor="middle" style="fill:#22262e">filter bitsets</text>
-<text class="k" x="40.0" y="426.0" text-anchor="start">READ</text>
-<rect x="150.0" y="404.0" width="70.0" height="34.0" rx="7" fill="#f3f4f6" stroke="none"/>
-<text class="li" x="185.0" y="426.5" text-anchor="middle" style="fill:#22262e">query</text>
-<line x1="224.0" y1="421.0" x2="244.0" y2="421.0" stroke="#a3a9b3" stroke-width="1.4" stroke-linecap="round" marker-end="url(#mf)"/>
-<rect x="250.0" y="404.0" width="98.8" height="34.0" rx="7" fill="#f3f4f6" stroke="none"/>
-<text class="li" x="299.4" y="426.5" text-anchor="middle" style="fill:#22262e">analyzer</text>
-<line x1="352.8" y1="421.0" x2="372.8" y2="421.0" stroke="#a3a9b3" stroke-width="1.4" stroke-linecap="round" marker-end="url(#mf)"/>
-<rect x="378.8" y="404.0" width="127.6" height="34.0" rx="7" fill="#f3f4f6" stroke="none"/>
-<text class="li" x="442.6" y="426.5" text-anchor="middle" style="fill:#22262e">term lookup</text>
-<line x1="510.4" y1="421.0" x2="530.4" y2="421.0" stroke="#a3a9b3" stroke-width="1.4" stroke-linecap="round" marker-end="url(#mf)"/>
-<rect x="536.4" y="404.0" width="156.4" height="34.0" rx="7" fill="#f3f4f6" stroke="none"/>
-<text class="li" x="614.6" y="426.5" text-anchor="middle" style="fill:#22262e">WAND over BM25</text>
-<line x1="696.8" y1="421.0" x2="716.8" y2="421.0" stroke="#a3a9b3" stroke-width="1.4" stroke-linecap="round" marker-end="url(#mf)"/>
-<rect x="722.8" y="404.0" width="194.8" height="34.0" rx="7" fill="#f3f4f6" stroke="none"/>
-<text class="li" x="820.2" y="426.5" text-anchor="middle" style="fill:#22262e">AND filter bitsets</text>
-<line x1="921.6" y1="421.0" x2="941.6" y2="421.0" stroke="#a3a9b3" stroke-width="1.4" stroke-linecap="round" marker-end="url(#mf)"/>
-<rect x="947.6" y="404.0" width="127.6" height="34.0" rx="7" fill="#f3f4f6" stroke="none"/>
-<text class="li" x="1011.4" y="426.5" text-anchor="middle" style="fill:#22262e">local top-k</text>
-<text class="k" x="40.0" y="492.0" text-anchor="start">SHARDS</text>
-<rect x="150.0" y="470.0" width="127.6" height="34.0" rx="7" fill="#f3f4f6" stroke="none"/>
-<text class="li" x="213.8" y="492.5" text-anchor="middle" style="fill:#22262e">coordinator</text>
-<line x1="281.6" y1="487.0" x2="301.6" y2="487.0" stroke="#a3a9b3" stroke-width="1.4" stroke-linecap="round" marker-end="url(#mf)"/>
-<rect x="307.6" y="470.0" width="329.2" height="34.0" rx="7" fill="#f3f4f6" stroke="none"/>
-<text class="li" x="472.2" y="492.5" text-anchor="middle" style="fill:#22262e">scatter to one replica per shard</text>
-<line x1="640.8" y1="487.0" x2="660.8" y2="487.0" stroke="#a3a9b3" stroke-width="1.4" stroke-linecap="round" marker-end="url(#mf)"/>
-<rect x="666.8" y="470.0" width="194.8" height="34.0" rx="7" fill="#f3f4f6" stroke="none"/>
-<text class="li" x="764.2" y="492.5" text-anchor="middle" style="fill:#22262e">merge global top-k</text>
-<line x1="865.6" y1="487.0" x2="885.6" y2="487.0" stroke="#a3a9b3" stroke-width="1.4" stroke-linecap="round" marker-end="url(#mf)"/>
-<rect x="891.6" y="470.0" width="204.4" height="34.0" rx="7" fill="#f3f4f6" stroke="none"/>
-<text class="li" x="993.8" y="492.5" text-anchor="middle" style="fill:#22262e">fetch stored fields</text>
-<text class="li" x="40.0" y="560.0" text-anchor="start">Source of truth: the document store. The index is a copy you can rebuild, at 20–50% of the text size.</text>
+<rect width="1200" height="610" fill="#ffffff"/>
+<text class="t" x="40.0" y="48.0" text-anchor="start">How the parts of a search index fit together</text>
+<text class="k" x="40.0" y="108.0" text-anchor="start">SYNC</text>
+<rect x="150.0" y="86.0" width="166.0" height="34.0" rx="7" fill="#f3f4f6" stroke="none"/>
+<text class="li" x="233.0" y="108.5" text-anchor="middle" style="fill:#22262e">database commit</text>
+<line x1="320.0" y1="103.0" x2="340.0" y2="103.0" stroke="#a3a9b3" stroke-width="1.4" stroke-linecap="round" marker-end="url(#mf)"/>
+<rect x="346.0" y="86.0" width="146.8" height="34.0" rx="7" fill="#f3f4f6" stroke="none"/>
+<text class="li" x="419.4" y="108.5" text-anchor="middle" style="fill:#22262e">outbox or CDC</text>
+<line x1="496.8" y1="103.0" x2="516.8" y2="103.0" stroke="#a3a9b3" stroke-width="1.4" stroke-linecap="round" marker-end="url(#mf)"/>
+<rect x="522.8" y="86.0" width="290.8" height="34.0" rx="7" fill="#f3f4f6" stroke="none"/>
+<text class="li" x="668.2" y="108.5" text-anchor="middle" style="fill:#22262e">indexer, with version checks</text>
+<line x1="817.6" y1="103.0" x2="837.6" y2="103.0" stroke="#a3a9b3" stroke-width="1.4" stroke-linecap="round" marker-end="url(#mf)"/>
+<rect x="843.6" y="86.0" width="146.8" height="34.0" rx="7" fill="#f3f4f6" stroke="none"/>
+<text class="li" x="917.0" y="108.5" text-anchor="middle" style="fill:#22262e">index request</text>
+<text class="k" x="40.0" y="168.0" text-anchor="start">WRITE</text>
+<rect x="150.0" y="146.0" width="98.8" height="34.0" rx="7" fill="#f3f4f6" stroke="none"/>
+<text class="li" x="199.4" y="168.5" text-anchor="middle" style="fill:#22262e">document</text>
+<line x1="252.8" y1="163.0" x2="272.8" y2="163.0" stroke="#a3a9b3" stroke-width="1.4" stroke-linecap="round" marker-end="url(#mf)"/>
+<rect x="278.8" y="146.0" width="98.8" height="34.0" rx="7" fill="#f3f4f6" stroke="none"/>
+<text class="li" x="328.2" y="168.5" text-anchor="middle" style="fill:#22262e">analyzer</text>
+<line x1="381.6" y1="163.0" x2="401.6" y2="163.0" stroke="#a3a9b3" stroke-width="1.4" stroke-linecap="round" marker-end="url(#mf)"/>
+<rect x="407.6" y="146.0" width="252.4" height="34.0" rx="7" fill="#f3f4f6" stroke="none"/>
+<text class="li" x="533.8" y="168.5" text-anchor="middle" style="fill:#22262e">memory buffer + translog</text>
+<line x1="664.0" y1="163.0" x2="684.0" y2="163.0" stroke="#a3a9b3" stroke-width="1.4" stroke-linecap="round" marker-end="url(#mf)"/>
+<rect x="690.0" y="146.0" width="89.2" height="34.0" rx="7" fill="#f3f4f6" stroke="none"/>
+<text class="li" x="734.6" y="168.5" text-anchor="middle" style="fill:#22262e">refresh</text>
+<line x1="783.2" y1="163.0" x2="803.2" y2="163.0" stroke="#a3a9b3" stroke-width="1.4" stroke-linecap="round" marker-end="url(#mf)"/>
+<rect x="809.2" y="146.0" width="89.2" height="34.0" rx="7" fill="#f3f4f6" stroke="none"/>
+<text class="li" x="853.8" y="168.5" text-anchor="middle" style="fill:#22262e">segment</text>
+<line x1="902.4" y1="163.0" x2="922.4" y2="163.0" stroke="#a3a9b3" stroke-width="1.4" stroke-linecap="round" marker-end="url(#mf)"/>
+<rect x="928.4" y="146.0" width="70.0" height="34.0" rx="7" fill="#f3f4f6" stroke="none"/>
+<text class="li" x="963.4" y="168.5" text-anchor="middle" style="fill:#22262e">merge</text>
+<rect x="150.0" y="210.0" width="1010.0" height="214.0" rx="14" fill="#ffffff" stroke="#dde1e6" stroke-width="1.4"/>
+<text class="k" x="40.0" y="238.0" text-anchor="start">SEGMENT</text>
+<text class="h" x="176.0" y="242.0" text-anchor="start">term dictionary</text>
+<text class="l" x="176.0" y="264.0" text-anchor="start">block prefix → block → term</text>
+<rect x="176.0" y="278.0" width="70.0" height="34.0" rx="7" fill="#fdf0cf" stroke="none"/>
+<text class="c" x="211.0" y="300.5" text-anchor="middle" style="fill:#7a5200">redis</text>
+<line x1="256.0" y1="295.0" x2="432.0" y2="295.0" stroke="#a3a9b3" stroke-width="1.4" stroke-linecap="round" marker-end="url(#mf)"/>
+<text class="h" x="440.0" y="242.0" text-anchor="start">posting list, sorted by doc ID</text>
+<text class="l" x="440.0" y="264.0" text-anchor="start">gaps in blocks, with skip data and impacts</text>
+<rect x="440.0" y="278.0" width="150.0" height="34.0" rx="7" fill="#e1ecf8" stroke="none"/>
+<text class="li" x="515.0" y="300.0" text-anchor="middle" style="fill:#1d4a7a">block 0</text>
+<rect x="600.0" y="278.0" width="150.0" height="34.0" rx="7" fill="#e1ecf8" stroke="none"/>
+<text class="li" x="675.0" y="300.0" text-anchor="middle" style="fill:#1d4a7a">block 1</text>
+<rect x="760.0" y="278.0" width="150.0" height="34.0" rx="7" fill="#e1ecf8" stroke="none"/>
+<text class="li" x="835.0" y="300.0" text-anchor="middle" style="fill:#1d4a7a">block 2</text>
+<rect x="920.0" y="278.0" width="150.0" height="34.0" rx="7" fill="#e1ecf8" stroke="none"/>
+<text class="li" x="995.0" y="300.0" text-anchor="middle" style="fill:#1d4a7a">block 3</text>
+<text class="h" x="176.0" y="354.0" text-anchor="start">also in each segment</text>
+<rect x="176.0" y="368.0" width="108.4" height="34.0" rx="7" fill="#f3f4f6" stroke="none"/>
+<text class="li" x="230.2" y="390.5" text-anchor="middle" style="fill:#22262e">positions</text>
+<rect x="296.4" y="368.0" width="108.4" height="34.0" rx="7" fill="#f3f4f6" stroke="none"/>
+<text class="li" x="350.6" y="390.5" text-anchor="middle" style="fill:#22262e">BKD trees</text>
+<rect x="416.8" y="368.0" width="118.0" height="34.0" rx="7" fill="#f3f4f6" stroke="none"/>
+<text class="li" x="475.8" y="390.5" text-anchor="middle" style="fill:#22262e">doc values</text>
+<rect x="546.8" y="368.0" width="146.8" height="34.0" rx="7" fill="#f3f4f6" stroke="none"/>
+<text class="li" x="620.2" y="390.5" text-anchor="middle" style="fill:#22262e">stored fields</text>
+<rect x="705.6" y="368.0" width="175.6" height="34.0" rx="7" fill="#f3f4f6" stroke="none"/>
+<text class="li" x="793.4" y="390.5" text-anchor="middle" style="fill:#22262e">live-docs bitmap</text>
+<text class="k" x="40.0" y="474.0" text-anchor="start">SEARCH</text>
+<rect x="150.0" y="452.0" width="70.0" height="34.0" rx="7" fill="#f3f4f6" stroke="none"/>
+<text class="li" x="185.0" y="474.5" text-anchor="middle" style="fill:#22262e">query</text>
+<line x1="224.0" y1="469.0" x2="244.0" y2="469.0" stroke="#a3a9b3" stroke-width="1.4" stroke-linecap="round" marker-end="url(#mf)"/>
+<rect x="250.0" y="452.0" width="98.8" height="34.0" rx="7" fill="#f3f4f6" stroke="none"/>
+<text class="li" x="299.4" y="474.5" text-anchor="middle" style="fill:#22262e">analyzer</text>
+<line x1="352.8" y1="469.0" x2="372.8" y2="469.0" stroke="#a3a9b3" stroke-width="1.4" stroke-linecap="round" marker-end="url(#mf)"/>
+<rect x="378.8" y="452.0" width="233.2" height="34.0" rx="7" fill="#f3f4f6" stroke="none"/>
+<text class="li" x="495.4" y="474.5" text-anchor="middle" style="fill:#22262e">find terms and filters</text>
+<line x1="616.0" y1="469.0" x2="636.0" y2="469.0" stroke="#a3a9b3" stroke-width="1.4" stroke-linecap="round" marker-end="url(#mf)"/>
+<rect x="642.0" y="452.0" width="233.2" height="34.0" rx="7" fill="#f3f4f6" stroke="none"/>
+<text class="li" x="758.6" y="474.5" text-anchor="middle" style="fill:#22262e">filter, skip and score</text>
+<line x1="879.2" y1="469.0" x2="899.2" y2="469.0" stroke="#a3a9b3" stroke-width="1.4" stroke-linecap="round" marker-end="url(#mf)"/>
+<rect x="905.2" y="452.0" width="214.0" height="34.0" rx="7" fill="#f3f4f6" stroke="none"/>
+<text class="li" x="1012.2" y="474.5" text-anchor="middle" style="fill:#22262e">top k for this shard</text>
+<text class="k" x="40.0" y="540.0" text-anchor="start">SHARDS</text>
+<rect x="150.0" y="518.0" width="127.6" height="34.0" rx="7" fill="#f3f4f6" stroke="none"/>
+<text class="li" x="213.8" y="540.5" text-anchor="middle" style="fill:#22262e">coordinator</text>
+<line x1="281.6" y1="535.0" x2="301.6" y2="535.0" stroke="#a3a9b3" stroke-width="1.4" stroke-linecap="round" marker-end="url(#mf)"/>
+<rect x="307.6" y="518.0" width="233.2" height="34.0" rx="7" fill="#f3f4f6" stroke="none"/>
+<text class="li" x="424.2" y="540.5" text-anchor="middle" style="fill:#22262e">one copy of each shard</text>
+<line x1="544.8" y1="535.0" x2="564.8" y2="535.0" stroke="#a3a9b3" stroke-width="1.4" stroke-linecap="round" marker-end="url(#mf)"/>
+<rect x="570.8" y="518.0" width="146.8" height="34.0" rx="7" fill="#f3f4f6" stroke="none"/>
+<text class="li" x="644.2" y="540.5" text-anchor="middle" style="fill:#22262e">combine top k</text>
+<line x1="721.6" y1="535.0" x2="741.6" y2="535.0" stroke="#a3a9b3" stroke-width="1.4" stroke-linecap="round" marker-end="url(#mf)"/>
+<rect x="747.6" y="518.0" width="166.0" height="34.0" rx="7" fill="#f3f4f6" stroke="none"/>
+<text class="li" x="830.6" y="540.5" text-anchor="middle" style="fill:#22262e">fetch documents</text>
 </svg>

@@ -47,6 +47,6 @@
   <text x="255" y="304" text-anchor="middle" fill="#b91c1c" font-size="11" font-weight="bold">What the snapshot cadence trades</text>
   <text x="255" y="328" text-anchor="middle" fill="#7f1d1d" font-size="9.5">snapshot too rarely → long replay tail on every load/failover</text>
   <text x="255" y="346" text-anchor="middle" fill="#7f1d1d" font-size="9.5">snapshot too often → write amplification + storage cost</text>
-  <text x="255" y="368" text-anchor="middle" fill="#166534" font-size="9.5">CRDT variant: snapshot = compacted state AFTER tombstone GC</text>
-  <text x="255" y="386" text-anchor="middle" fill="#166534" font-size="9.5">(causal-stability watermark, F14 Beat 12) — bounds metadata bloat</text>
+  <text x="255" y="368" text-anchor="middle" fill="#166534" font-size="9.5">CRDT variant: save the library's full state, including</text>
+  <text x="255" y="386" text-anchor="middle" fill="#166534" font-size="9.5">ids and tombstones later edits may need (F14, section 12)</text>
 </svg>

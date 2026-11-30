@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 640" width="1200" height="640" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1c1c1c; white-space: pre; }
+  .t { font-size: 22px; font-weight: 600; }
+  .h { font-size: 18px; font-weight: 600; }
+  .l { font-size: 18px; }
+  .lm { font-size: 17px; fill: #66625c; }
+  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 17px; }
+  .mi { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; fill: #66625c; }
+  .c { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 26px; font-weight: 500; }
+  .big { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 36px; font-weight: 600; }
+</style>
+<defs><marker id="ag" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9" fill="none" stroke="#7d7a74" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="ar" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9" fill="none" stroke="#c9412c" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="ao" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9" fill="none" stroke="#0b7a61" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="an" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9" fill="none" stroke="#4b4bc4" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+<rect width="1200" height="640" fill="#ffffff"/>
+<text class="t" x="40" y="46" text-anchor="start">Every copy has seen the delete, and an insert after X is still on its way</text>
+<text class="h" x="640" y="92" text-anchor="middle">Alice</text>
+<text class="mi" x="640" y="116" text-anchor="middle">{A:1}</text>
+<line x1="640" y1="126" x2="640" y2="580" stroke="#d4d1c4" stroke-width="2" stroke-linecap="round"/>
+<text class="h" x="320" y="92" text-anchor="middle">Bob</text>
+<text class="mi" x="320" y="116" text-anchor="middle">{A:1}</text>
+<line x1="320" y1="126" x2="320" y2="580" stroke="#d4d1c4" stroke-width="2" stroke-linecap="round"/>
+<text class="h" x="1060" y="92" text-anchor="middle">Carol</text>
+<text class="mi" x="1060" y="116" text-anchor="middle">{A:1}</text>
+<line x1="1060" y1="126" x2="1060" y2="580" stroke="#d4d1c4" stroke-width="2" stroke-linecap="round"/>
+<text class="lm" x="40" y="92" text-anchor="start">All three have X,</text>
+<text class="lm" x="40" y="116" text-anchor="start">which is update (A,1).</text>
+<text class="m" x="654" y="150" text-anchor="start" style="fill:#4b4bc4">deletes X: (A,2), vector {A:2}</text>
+<text class="m" x="306" y="164" text-anchor="end" style="fill:#4b4bc4">types Z after X: (B,1)</text>
+<text class="mi" x="306" y="188" text-anchor="end">vector {A:1, B:1}</text>
+<line x1="320" y1="170" x2="634" y2="500" stroke="#4b4bc4" stroke-width="1.8" stroke-linecap="round" marker-end="url(#an)" stroke-dasharray="7 6"/>
+<text class="lm" x="500" y="420" text-anchor="end">insert Z,</text>
+<text class="lm" x="500" y="442" text-anchor="end">delayed</text>
+<line x1="640" y1="170" x2="326" y2="250" stroke="#7d7a74" stroke-width="1.8" stroke-linecap="round" marker-end="url(#ag)"/>
+<text class="lm" x="500" y="192" text-anchor="middle">delete X</text>
+<line x1="640" y1="170" x2="1054" y2="216" stroke="#7d7a74" stroke-width="1.8" stroke-linecap="round" marker-end="url(#ag)"/>
+<text class="lm" x="860" y="184" text-anchor="middle">delete X</text>
+<text class="mi" x="306" y="256" text-anchor="end">vector {A:2, B:1}</text>
+<text class="mi" x="1074" y="222" text-anchor="start">{A:2}</text>
+<line x1="320" y1="264" x2="634" y2="334" stroke="#7d7a74" stroke-width="1.8" stroke-linecap="round" marker-end="url(#ag)"/>
+<text class="mi" x="630" y="290" text-anchor="end">reports {A:2, B:1}</text>
+<line x1="1060" y1="232" x2="646" y2="306" stroke="#7d7a74" stroke-width="1.8" stroke-linecap="round" marker-end="url(#ag)"/>
+<text class="mi" x="900" y="296" text-anchor="start">reports {A:2}</text>
+<text class="m" x="656" y="356" text-anchor="start">lowest A entry in the reports is 2</text>
+<text class="l" x="656" y="384" text-anchor="start" style="fill:#c9412c">Too early to drop X.</text>
+<text class="lm" x="656" y="410" text-anchor="start">Bob's report covers (B,1), and Alice doesn't have it.</text>
+<text class="m" x="656" y="500" text-anchor="start" style="fill:#0b7a61">applies Z after X, vector {A:2, B:1}</text>
+<text class="l" x="656" y="528" text-anchor="start" style="fill:#0b7a61">Bob's report now counts, so the delete is stable.</text>
+<text class="lm" x="40" y="620" text-anchor="start">If Alice drops X too early, Z arrives and names a character that Alice's copy no longer has.</text>
+</svg>

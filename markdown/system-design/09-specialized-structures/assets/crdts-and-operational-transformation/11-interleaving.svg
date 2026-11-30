@@ -1,71 +1,86 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 470" width="1200" height="470" xml:space="preserve">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 540" width="1200" height="540" xml:space="preserve">
 <style>
   text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1c1c1c; white-space: pre; }
-  .t { font-size: 20px; font-weight: 600; }
-  .l { font-size: 16px; }
-  .lm { font-size: 15px; fill: #7d7a74; }
-  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; }
-  .mi { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; fill: #7d7a74; }
+  .t { font-size: 22px; font-weight: 600; }
+  .h { font-size: 18px; font-weight: 600; }
+  .l { font-size: 18px; }
+  .lm { font-size: 17px; fill: #66625c; }
+  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 17px; }
+  .mi { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; fill: #66625c; }
   .c { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 26px; font-weight: 500; }
-  .big { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 40px; font-weight: 600; }
+  .big { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 36px; font-weight: 600; }
 </style>
-<defs><marker id="a1c1c1c" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9" fill="none" stroke="#1c1c1c" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="a7d7a74" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9" fill="none" stroke="#7d7a74" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="a5b5bd6" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9" fill="none" stroke="#5b5bd6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="ae0533d" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9" fill="none" stroke="#e0533d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="a119c7d" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9" fill="none" stroke="#119c7d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
-<rect width="1200" height="470" fill="#ffffff"/>
+<defs><marker id="ag" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9" fill="none" stroke="#7d7a74" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="ar" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9" fill="none" stroke="#c9412c" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="ao" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9" fill="none" stroke="#0b7a61" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="an" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9" fill="none" stroke="#4b4bc4" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+<rect width="1200" height="540" fill="#ffffff"/>
 <text class="t" x="40" y="46" text-anchor="start">Alice types "Hi" and Bob types "Yo", both right after a</text>
-<text class="lm" x="40" y="104" text-anchor="start">position numbers between a = 10 and b = 20</text>
-<line x1="60" y1="200" x2="520" y2="200" stroke="#e2ded6" stroke-width="2" stroke-linecap="round"/>
-<line x1="60.0" y1="192" x2="60.0" y2="208" stroke="#7d7a74" stroke-width="2" stroke-linecap="round"/>
-<text class="m" x="60.0" y="182" text-anchor="middle">a</text>
-<text class="mi" x="60.0" y="230" text-anchor="middle">10</text>
-<line x1="520.0" y1="192" x2="520.0" y2="208" stroke="#7d7a74" stroke-width="2" stroke-linecap="round"/>
-<text class="m" x="520.0" y="182" text-anchor="middle">b</text>
-<text class="mi" x="520.0" y="230" text-anchor="middle">20</text>
-<line x1="152.0" y1="192" x2="152.0" y2="208" stroke="#5b5bd6" stroke-width="2" stroke-linecap="round"/>
-<text class="m" x="152.0" y="182" text-anchor="middle" style="fill:#5b5bd6">Y</text>
-<text class="mi" x="152.0" y="230" text-anchor="middle">12</text>
-<line x1="198.0" y1="192" x2="198.0" y2="208" stroke="#5b5bd6" stroke-width="2" stroke-linecap="round"/>
-<text class="m" x="198.0" y="182" text-anchor="middle" style="fill:#5b5bd6">H</text>
-<text class="mi" x="198.0" y="230" text-anchor="middle">13</text>
-<line x1="290.0" y1="192" x2="290.0" y2="208" stroke="#5b5bd6" stroke-width="2" stroke-linecap="round"/>
-<text class="m" x="290.0" y="182" text-anchor="middle" style="fill:#5b5bd6">o</text>
-<text class="mi" x="290.0" y="230" text-anchor="middle">15</text>
-<line x1="336.0" y1="192" x2="336.0" y2="208" stroke="#5b5bd6" stroke-width="2" stroke-linecap="round"/>
-<text class="m" x="336.0" y="182" text-anchor="middle" style="fill:#5b5bd6">i</text>
-<text class="mi" x="336.0" y="230" text-anchor="middle">16</text>
-<text class="m" x="40" y="280" text-anchor="start">Alice: H 13, i 16     Bob: Y 12, o 15</text>
-<rect x="43" y="320" width="38" height="50" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.5"/>
-<text class="c" x="62.0" y="354.0" text-anchor="middle" style="fill:#1c1c1c">a</text>
-<rect x="87" y="320" width="38" height="50" rx="7" fill="#fce8e3" stroke="none" stroke-width="1.5"/>
-<text class="c" x="106.0" y="354.0" text-anchor="middle" style="fill:#e0533d">Y</text>
-<rect x="131" y="320" width="38" height="50" rx="7" fill="#fce8e3" stroke="none" stroke-width="1.5"/>
-<text class="c" x="150.0" y="354.0" text-anchor="middle" style="fill:#e0533d">H</text>
-<rect x="175" y="320" width="38" height="50" rx="7" fill="#fce8e3" stroke="none" stroke-width="1.5"/>
-<text class="c" x="194.0" y="354.0" text-anchor="middle" style="fill:#e0533d">o</text>
-<rect x="219" y="320" width="38" height="50" rx="7" fill="#fce8e3" stroke="none" stroke-width="1.5"/>
-<text class="c" x="238.0" y="354.0" text-anchor="middle" style="fill:#e0533d">i</text>
-<rect x="263" y="320" width="38" height="50" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.5"/>
-<text class="c" x="282.0" y="354.0" text-anchor="middle" style="fill:#1c1c1c">b</text>
-<rect x="307" y="320" width="38" height="50" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.5"/>
-<text class="c" x="326.0" y="354.0" text-anchor="middle" style="fill:#1c1c1c">c</text>
-<text class="l" x="40" y="420" text-anchor="start" style="fill:#e0533d">both copies agree, and both words are gone</text>
-<line x1="600" y1="90" x2="600" y2="440" stroke="#e2ded6" stroke-width="1" stroke-linecap="round"/>
-<text class="lm" x="640" y="104" text-anchor="start">inserted-after links</text>
-<text class="m" x="640" y="170" text-anchor="start">H after a     i after H</text>
-<text class="m" x="640" y="202" text-anchor="start">Y after a     o after Y</text>
-<text class="m" x="640" y="280" text-anchor="start">each word is one chain</text>
-<rect x="643" y="320" width="38" height="50" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.5"/>
-<text class="c" x="662.0" y="354.0" text-anchor="middle" style="fill:#1c1c1c">a</text>
-<rect x="687" y="320" width="38" height="50" rx="7" fill="#e0f4ee" stroke="none" stroke-width="1.5"/>
-<text class="c" x="706.0" y="354.0" text-anchor="middle" style="fill:#119c7d">Y</text>
-<rect x="731" y="320" width="38" height="50" rx="7" fill="#e0f4ee" stroke="none" stroke-width="1.5"/>
-<text class="c" x="750.0" y="354.0" text-anchor="middle" style="fill:#119c7d">o</text>
-<rect x="775" y="320" width="38" height="50" rx="7" fill="#e0f4ee" stroke="none" stroke-width="1.5"/>
-<text class="c" x="794.0" y="354.0" text-anchor="middle" style="fill:#119c7d">H</text>
-<rect x="819" y="320" width="38" height="50" rx="7" fill="#e0f4ee" stroke="none" stroke-width="1.5"/>
-<text class="c" x="838.0" y="354.0" text-anchor="middle" style="fill:#119c7d">i</text>
-<rect x="863" y="320" width="38" height="50" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.5"/>
-<text class="c" x="882.0" y="354.0" text-anchor="middle" style="fill:#1c1c1c">b</text>
-<rect x="907" y="320" width="38" height="50" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.5"/>
-<text class="c" x="926.0" y="354.0" text-anchor="middle" style="fill:#1c1c1c">c</text>
-<text class="l" x="640" y="420" text-anchor="start" style="fill:#119c7d">both words intact</text>
+<line x1="600" y1="80" x2="600" y2="510" stroke="#e2ded6" stroke-width="1.2" stroke-linecap="round"/>
+<text class="h" x="40" y="100" text-anchor="start">Position numbers</text>
+<text class="lm" x="40" y="130" text-anchor="start">Each letter takes the midpoint of the gap on its right.</text>
+<text class="m" x="40" y="176" text-anchor="start" style="fill:#4b4bc4">Alice:  H = 15@A   i = 17@A</text>
+<text class="m" x="40" y="204" text-anchor="start" style="fill:#4b4bc4">Bob:    Y = 15@B   o = 17@B</text>
+<rect x="40" y="240" width="62" height="48" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.4"/>
+<text class="c" x="71.0" y="273.0" text-anchor="middle" style="fill:#1c1c1c">a</text>
+<text class="mi" x="71.0" y="308" text-anchor="middle">10</text>
+<rect x="108" y="240" width="62" height="48" rx="7" fill="#fce8e3" stroke="none" stroke-width="1.4"/>
+<text class="c" x="139.0" y="273.0" text-anchor="middle" style="fill:#c9412c">H</text>
+<text class="mi" x="139.0" y="308" text-anchor="middle">15@A</text>
+<rect x="176" y="240" width="62" height="48" rx="7" fill="#fce8e3" stroke="none" stroke-width="1.4"/>
+<text class="c" x="207.0" y="273.0" text-anchor="middle" style="fill:#c9412c">Y</text>
+<text class="mi" x="207.0" y="308" text-anchor="middle">15@B</text>
+<rect x="244" y="240" width="62" height="48" rx="7" fill="#fce8e3" stroke="none" stroke-width="1.4"/>
+<text class="c" x="275.0" y="273.0" text-anchor="middle" style="fill:#c9412c">i</text>
+<text class="mi" x="275.0" y="308" text-anchor="middle">17@A</text>
+<rect x="312" y="240" width="62" height="48" rx="7" fill="#fce8e3" stroke="none" stroke-width="1.4"/>
+<text class="c" x="343.0" y="273.0" text-anchor="middle" style="fill:#c9412c">o</text>
+<text class="mi" x="343.0" y="308" text-anchor="middle">17@B</text>
+<rect x="380" y="240" width="62" height="48" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.4"/>
+<text class="c" x="411.0" y="273.0" text-anchor="middle" style="fill:#1c1c1c">b</text>
+<text class="mi" x="411.0" y="308" text-anchor="middle">20</text>
+<rect x="448" y="240" width="62" height="48" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.4"/>
+<text class="c" x="479.0" y="273.0" text-anchor="middle" style="fill:#1c1c1c">c</text>
+<text class="mi" x="479.0" y="308" text-anchor="middle">30</text>
+<text class="l" x="40" y="356" text-anchor="start" style="fill:#c9412c">Every copy agrees, and the words are mixed.</text>
+<text class="h" x="640" y="100" text-anchor="start">Links to the character typed before</text>
+<rect x="860" y="120" width="60" height="52" rx="8" fill="#f1eee8" stroke="none" stroke-width="1.4"/>
+<text class="c" x="890" y="155" text-anchor="middle" style="fill:#1c1c1c">a</text>
+<text class="mi" x="928" y="152" text-anchor="start">(1,S)</text>
+<line x1="890" y1="174" x2="690" y2="216" stroke="#7d7a74" stroke-width="1.8" stroke-linecap="round" marker-end="url(#ag)"/>
+<rect x="660" y="220" width="60" height="52" rx="8" fill="#ebe9fc" stroke="none" stroke-width="1.4"/>
+<text class="c" x="690" y="255" text-anchor="middle" style="fill:#4b4bc4">Y</text>
+<text class="mi" x="728" y="252" text-anchor="start">(4,B)</text>
+<line x1="690" y1="274" x2="690" y2="310" stroke="#7d7a74" stroke-width="1.8" stroke-linecap="round" marker-end="url(#ag)"/>
+<rect x="660" y="314" width="60" height="52" rx="8" fill="#ebe9fc" stroke="none" stroke-width="1.4"/>
+<text class="c" x="690" y="349" text-anchor="middle" style="fill:#4b4bc4">o</text>
+<text class="mi" x="728" y="346" text-anchor="start">(5,B)</text>
+<line x1="890" y1="174" x2="890" y2="216" stroke="#7d7a74" stroke-width="1.8" stroke-linecap="round" marker-end="url(#ag)"/>
+<rect x="860" y="220" width="60" height="52" rx="8" fill="#ebe9fc" stroke="none" stroke-width="1.4"/>
+<text class="c" x="890" y="255" text-anchor="middle" style="fill:#4b4bc4">H</text>
+<text class="mi" x="928" y="252" text-anchor="start">(4,A)</text>
+<line x1="890" y1="274" x2="890" y2="310" stroke="#7d7a74" stroke-width="1.8" stroke-linecap="round" marker-end="url(#ag)"/>
+<rect x="860" y="314" width="60" height="52" rx="8" fill="#ebe9fc" stroke="none" stroke-width="1.4"/>
+<text class="c" x="890" y="349" text-anchor="middle" style="fill:#4b4bc4">i</text>
+<text class="mi" x="928" y="346" text-anchor="start">(5,A)</text>
+<line x1="890" y1="174" x2="1080" y2="216" stroke="#7d7a74" stroke-width="1.8" stroke-linecap="round" marker-end="url(#ag)"/>
+<rect x="1050" y="220" width="60" height="52" rx="8" fill="#f1eee8" stroke="none" stroke-width="1.4"/>
+<text class="c" x="1080" y="255" text-anchor="middle" style="fill:#1c1c1c">b</text>
+<text class="mi" x="1118" y="252" text-anchor="start">(2,S)</text>
+<line x1="1080" y1="274" x2="1080" y2="310" stroke="#7d7a74" stroke-width="1.8" stroke-linecap="round" marker-end="url(#ag)"/>
+<rect x="1050" y="314" width="60" height="52" rx="8" fill="#f1eee8" stroke="none" stroke-width="1.4"/>
+<text class="c" x="1080" y="349" text-anchor="middle" style="fill:#1c1c1c">c</text>
+<text class="mi" x="1118" y="346" text-anchor="start">(3,S)</text>
+<rect x="640" y="400" width="40" height="48" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.4"/>
+<text class="c" x="660.0" y="433.0" text-anchor="middle" style="fill:#1c1c1c">a</text>
+<rect x="686" y="400" width="40" height="48" rx="7" fill="#e0f4ee" stroke="none" stroke-width="1.4"/>
+<text class="c" x="706.0" y="433.0" text-anchor="middle" style="fill:#0b7a61">Y</text>
+<rect x="732" y="400" width="40" height="48" rx="7" fill="#e0f4ee" stroke="none" stroke-width="1.4"/>
+<text class="c" x="752.0" y="433.0" text-anchor="middle" style="fill:#0b7a61">o</text>
+<rect x="778" y="400" width="40" height="48" rx="7" fill="#e0f4ee" stroke="none" stroke-width="1.4"/>
+<text class="c" x="798.0" y="433.0" text-anchor="middle" style="fill:#0b7a61">H</text>
+<rect x="824" y="400" width="40" height="48" rx="7" fill="#e0f4ee" stroke="none" stroke-width="1.4"/>
+<text class="c" x="844.0" y="433.0" text-anchor="middle" style="fill:#0b7a61">i</text>
+<rect x="870" y="400" width="40" height="48" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.4"/>
+<text class="c" x="890.0" y="433.0" text-anchor="middle" style="fill:#1c1c1c">b</text>
+<rect x="916" y="400" width="40" height="48" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.4"/>
+<text class="c" x="936.0" y="433.0" text-anchor="middle" style="fill:#1c1c1c">c</text>
+<text class="l" x="640" y="488" text-anchor="start" style="fill:#0b7a61">Each word is one branch, so it stays whole.</text>
 </svg>

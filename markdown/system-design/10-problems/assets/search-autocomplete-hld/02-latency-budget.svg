@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 300" width="1200" height="300" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; fill: #22262e; white-space: pre; }
+  .t { font-size: 21px; font-weight: 650; }
+  .h { font-size: 16px; font-weight: 650; }
+  .l { font-size: 15px; fill: #6b7280; }
+  .li { font-size: 15px; }
+  .k { font-size: 14px; font-weight: 650; fill: #6b7280; letter-spacing: 0.8px; }
+  .c { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; }
+  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; fill: #6b7280; }
+  .mb { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; font-weight: 650; }
+</style>
+<defs><marker id="mi" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1.2,1.2 L8.8,5 L1.2,8.8" fill="none" stroke="#22262e" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="mm" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1.2,1.2 L8.8,5 L1.2,8.8" fill="none" stroke="#6b7280" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="mf" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1.2,1.2 L8.8,5 L1.2,8.8" fill="none" stroke="#a3a9b3" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="mt" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1.2,1.2 L8.8,5 L1.2,8.8" fill="none" stroke="#c98a0b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="md" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1.2,1.2 L8.8,5 L1.2,8.8" fill="none" stroke="#3a6ea5" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+<rect width="1200" height="300" fill="#ffffff"/>
+<text class="t" x="40.0" y="48.0" text-anchor="start">A 150 ms target after the last key</text>
+<rect x="60.0" y="130.0" width="358.0" height="56.0" rx="4" fill="#fdf0cf" stroke="none"/>
+<text class="li" x="240.0" y="155.0" text-anchor="middle" style="fill:#7a5200">debounce</text>
+<text class="m" x="240.0" y="175.0" text-anchor="middle" style="fill:#7a5200">50 ms</text>
+<rect x="420.0" y="130.0" width="358.0" height="56.0" rx="4" fill="#e1ecf8" stroke="none"/>
+<text class="li" x="600.0" y="155.0" text-anchor="middle" style="fill:#1d4a7a">network, both ways</text>
+<text class="m" x="600.0" y="175.0" text-anchor="middle" style="fill:#1d4a7a">50 ms</text>
+<rect x="780.0" y="130.0" width="34.0" height="56.0" rx="4" fill="#f3f4f6" stroke="none"/>
+<text class="m" x="798.0" y="164.0" text-anchor="middle" style="fill:#22262e">5</text>
+<line x1="798.0" y1="190.0" x2="798.0" y2="206.0" stroke="#a3a9b3" stroke-width="1.2" stroke-linecap="round"/>
+<text class="li" x="798.0" y="224.0" text-anchor="middle">gateway, 5 ms</text>
+<rect x="816.0" y="130.0" width="70.0" height="56.0" rx="4" fill="#3a6ea5" stroke="none"/>
+<text class="m" x="852.0" y="164.0" text-anchor="middle" style="fill:#ffffff">10</text>
+<line x1="852.0" y1="126.0" x2="852.0" y2="110.0" stroke="#a3a9b3" stroke-width="1.2" stroke-linecap="round"/>
+<text class="li" x="852.0" y="102.0" text-anchor="middle">suggest node, 10 ms</text>
+<rect x="888.0" y="130.0" width="70.0" height="56.0" rx="4" fill="#f3f4f6" stroke="none"/>
+<text class="m" x="924.0" y="164.0" text-anchor="middle" style="fill:#22262e">10</text>
+<line x1="924.0" y1="190.0" x2="924.0" y2="206.0" stroke="#a3a9b3" stroke-width="1.2" stroke-linecap="round"/>
+<text class="li" x="924.0" y="224.0" text-anchor="middle">render, 10 ms</text>
+<rect x="960.0" y="130.0" width="178.0" height="56.0" rx="4" fill="#ffffff" stroke="#a3a9b3" stroke-width="1.4" stroke-dasharray="4 4"/>
+<text class="li" x="1050.0" y="155.0" text-anchor="middle" style="fill:#6b7280">spare</text>
+<text class="m" x="1050.0" y="175.0" text-anchor="middle" style="fill:#6b7280">25 ms</text>
+<line x1="60.0" y1="260.0" x2="414.0" y2="260.0" stroke="#c98a0b" stroke-width="2" stroke-linecap="round"/>
+<text class="l" x="240.0" y="284.0" text-anchor="middle">before the request</text>
+<line x1="420.0" y1="260.0" x2="1140.0" y2="260.0" stroke="#3a6ea5" stroke-width="2" stroke-linecap="round"/>
+<text class="l" x="780.0" y="284.0" text-anchor="middle">request sent to results shown, 100 ms</text>
+</svg>

@@ -1,28 +1,92 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 380" width="1200" height="380" xml:space="preserve">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 575" width="1200" height="575" xml:space="preserve">
 <style>
   text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1c1c1c; white-space: pre; }
-  .t { font-size: 20px; font-weight: 600; }
-  .l { font-size: 16px; }
-  .lm { font-size: 15px; fill: #7d7a74; }
-  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; }
-  .mi { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; fill: #7d7a74; }
+  .t { font-size: 22px; font-weight: 600; }
+  .h { font-size: 18px; font-weight: 600; }
+  .l { font-size: 18px; }
+  .lm { font-size: 17px; fill: #66625c; }
+  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 17px; }
+  .mi { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; fill: #66625c; }
   .c { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 26px; font-weight: 500; }
-  .big { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 40px; font-weight: 600; }
+  .big { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 36px; font-weight: 600; }
 </style>
-<defs><marker id="a1c1c1c" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9" fill="none" stroke="#1c1c1c" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="a7d7a74" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9" fill="none" stroke="#7d7a74" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="a5b5bd6" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9" fill="none" stroke="#5b5bd6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="ae0533d" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9" fill="none" stroke="#e0533d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="a119c7d" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9" fill="none" stroke="#119c7d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
-<rect width="1200" height="380" fill="#ffffff"/>
-<text class="t" x="40" y="46" text-anchor="start">Merging a like counter: Alice saw 3, Bob saw 2, Bob's state arrives twice</text>
-<text class="l" x="40" y="108" text-anchor="start">one number, merge by +</text>
-<text class="m" x="40" y="150" text-anchor="start">3 + 2 = 5</text>
-<text class="m" x="40" y="182" text-anchor="start">5 + 2 = 7</text>
-<text class="big" x="40" y="290" text-anchor="start" style="fill:#e0533d">7</text>
-<text class="l" x="440" y="108" text-anchor="start">one number, merge by max</text>
-<text class="m" x="440" y="150" text-anchor="start">max(3, 2) = 3</text>
-<text class="m" x="440" y="182" text-anchor="start">max(3, 2) = 3</text>
-<text class="big" x="440" y="290" text-anchor="start" style="fill:#e0533d">3</text>
-<text class="l" x="840" y="108" text-anchor="start">one slot each, max per slot</text>
-<text class="m" x="840" y="150" text-anchor="start">[3, 0] and [0, 2] → [3, 2]</text>
-<text class="m" x="840" y="182" text-anchor="start">again → [3, 2]</text>
-<text class="big" x="840" y="290" text-anchor="start" style="fill:#119c7d">5</text>
-<text class="lm" x="40" y="344" text-anchor="start">A slot is written by one replica only, so its largest value is its newest.</text>
+<defs><marker id="ag" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9" fill="none" stroke="#7d7a74" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="ar" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9" fill="none" stroke="#c9412c" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="ao" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9" fill="none" stroke="#0b7a61" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="an" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9" fill="none" stroke="#4b4bc4" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+<rect width="1200" height="575" fill="#ffffff"/>
+<text class="t" x="40" y="46" text-anchor="start">Merging likes: replica A counted 3 and replica B counted 2</text>
+<text class="lm" x="40" y="84" text-anchor="start">B's state reaches A twice. The true total is 5.</text>
+<text class="h" x="40" y="130" text-anchor="start">one number, merge with +</text>
+<text class="m" x="40" y="166" text-anchor="start">3 + 2 = 5</text>
+<text class="m" x="40" y="194" text-anchor="start">5 + 2 = 7   resend</text>
+<text class="big" x="40" y="246" text-anchor="start" style="fill:#c9412c">7</text>
+<text class="h" x="430" y="130" text-anchor="start">one number, merge with max</text>
+<text class="m" x="430" y="166" text-anchor="start">max(3, 2) = 3</text>
+<text class="m" x="430" y="194" text-anchor="start">max(3, 2) = 3   resend</text>
+<text class="big" x="430" y="246" text-anchor="start" style="fill:#c9412c">3</text>
+<text class="l" x="84" y="244" text-anchor="start" style="fill:#c9412c">counts B's likes twice</text>
+<text class="l" x="474" y="244" text-anchor="start" style="fill:#c9412c">loses B's likes</text>
+<line x1="40" y1="280" x2="1160" y2="280" stroke="#e2ded6" stroke-width="1.2" stroke-linecap="round"/>
+<text class="h" x="40" y="318" text-anchor="start">one slot per replica, merge with max in each slot</text>
+<text class="lm" x="200" y="356" text-anchor="start">before</text>
+<text class="mi" x="223" y="380" text-anchor="middle">A</text>
+<text class="mi" x="275" y="380" text-anchor="middle">B</text>
+<text class="lm" x="400" y="356" text-anchor="start">after merge</text>
+<text class="mi" x="423" y="380" text-anchor="middle">A</text>
+<text class="mi" x="475" y="380" text-anchor="middle">B</text>
+<text class="lm" x="600" y="356" text-anchor="start">B resends</text>
+<text class="mi" x="623" y="380" text-anchor="middle">A</text>
+<text class="mi" x="675" y="380" text-anchor="middle">B</text>
+<text class="lm" x="800" y="356" text-anchor="start">more likes</text>
+<text class="mi" x="823" y="380" text-anchor="middle">A</text>
+<text class="mi" x="875" y="380" text-anchor="middle">B</text>
+<text class="lm" x="1000" y="356" text-anchor="start">after merge</text>
+<text class="mi" x="1023" y="380" text-anchor="middle">A</text>
+<text class="mi" x="1075" y="380" text-anchor="middle">B</text>
+<text class="l" x="40" y="418" text-anchor="start">replica A</text>
+<text class="l" x="40" y="474" text-anchor="start">replica B</text>
+<rect x="200" y="390" width="46" height="42" rx="7" fill="#ebe9fc" stroke="none" stroke-width="1.4"/>
+<text class="c" x="223" y="419" text-anchor="middle" style="fill:#4b4bc4">3</text>
+<rect x="252" y="390" width="46" height="42" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.4"/>
+<text class="c" x="275" y="419" text-anchor="middle" style="fill:#1c1c1c">0</text>
+<rect x="200" y="446" width="46" height="42" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.4"/>
+<text class="c" x="223" y="475" text-anchor="middle" style="fill:#1c1c1c">0</text>
+<rect x="252" y="446" width="46" height="42" rx="7" fill="#ebe9fc" stroke="none" stroke-width="1.4"/>
+<text class="c" x="275" y="475" text-anchor="middle" style="fill:#4b4bc4">2</text>
+<rect x="400" y="390" width="46" height="42" rx="7" fill="#e0f4ee" stroke="none" stroke-width="1.4"/>
+<text class="c" x="423" y="419" text-anchor="middle" style="fill:#0b7a61">3</text>
+<rect x="452" y="390" width="46" height="42" rx="7" fill="#e0f4ee" stroke="none" stroke-width="1.4"/>
+<text class="c" x="475" y="419" text-anchor="middle" style="fill:#0b7a61">2</text>
+<rect x="400" y="446" width="46" height="42" rx="7" fill="#e0f4ee" stroke="none" stroke-width="1.4"/>
+<text class="c" x="423" y="475" text-anchor="middle" style="fill:#0b7a61">3</text>
+<rect x="452" y="446" width="46" height="42" rx="7" fill="#e0f4ee" stroke="none" stroke-width="1.4"/>
+<text class="c" x="475" y="475" text-anchor="middle" style="fill:#0b7a61">2</text>
+<rect x="600" y="390" width="46" height="42" rx="7" fill="#e0f4ee" stroke="none" stroke-width="1.4"/>
+<text class="c" x="623" y="419" text-anchor="middle" style="fill:#0b7a61">3</text>
+<rect x="652" y="390" width="46" height="42" rx="7" fill="#e0f4ee" stroke="none" stroke-width="1.4"/>
+<text class="c" x="675" y="419" text-anchor="middle" style="fill:#0b7a61">2</text>
+<rect x="600" y="446" width="46" height="42" rx="7" fill="#e0f4ee" stroke="none" stroke-width="1.4"/>
+<text class="c" x="623" y="475" text-anchor="middle" style="fill:#0b7a61">3</text>
+<rect x="652" y="446" width="46" height="42" rx="7" fill="#e0f4ee" stroke="none" stroke-width="1.4"/>
+<text class="c" x="675" y="475" text-anchor="middle" style="fill:#0b7a61">2</text>
+<rect x="800" y="390" width="46" height="42" rx="7" fill="#ebe9fc" stroke="none" stroke-width="1.4"/>
+<text class="c" x="823" y="419" text-anchor="middle" style="fill:#4b4bc4">4</text>
+<rect x="852" y="390" width="46" height="42" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.4"/>
+<text class="c" x="875" y="419" text-anchor="middle" style="fill:#1c1c1c">2</text>
+<rect x="800" y="446" width="46" height="42" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.4"/>
+<text class="c" x="823" y="475" text-anchor="middle" style="fill:#1c1c1c">3</text>
+<rect x="852" y="446" width="46" height="42" rx="7" fill="#ebe9fc" stroke="none" stroke-width="1.4"/>
+<text class="c" x="875" y="475" text-anchor="middle" style="fill:#4b4bc4">4</text>
+<rect x="1000" y="390" width="46" height="42" rx="7" fill="#e0f4ee" stroke="none" stroke-width="1.4"/>
+<text class="c" x="1023" y="419" text-anchor="middle" style="fill:#0b7a61">4</text>
+<rect x="1052" y="390" width="46" height="42" rx="7" fill="#e0f4ee" stroke="none" stroke-width="1.4"/>
+<text class="c" x="1075" y="419" text-anchor="middle" style="fill:#0b7a61">4</text>
+<rect x="1000" y="446" width="46" height="42" rx="7" fill="#e0f4ee" stroke="none" stroke-width="1.4"/>
+<text class="c" x="1023" y="475" text-anchor="middle" style="fill:#0b7a61">4</text>
+<rect x="1052" y="446" width="46" height="42" rx="7" fill="#e0f4ee" stroke="none" stroke-width="1.4"/>
+<text class="c" x="1075" y="475" text-anchor="middle" style="fill:#0b7a61">4</text>
+<text class="l" x="40" y="526" text-anchor="start">total</text>
+<text class="m" x="400" y="526" text-anchor="start" style="fill:#0b7a61">5</text>
+<text class="m" x="600" y="526" text-anchor="start" style="fill:#0b7a61">5</text>
+<text class="lm" x="800" y="526" text-anchor="start">A shows 5 + 1 = 6</text>
+<text class="lm" x="800" y="548" text-anchor="start">B shows 5 + 2 = 7</text>
+<text class="m" x="1000" y="526" text-anchor="start" style="fill:#0b7a61">8   (5 + 1 + 2)</text>
 </svg>

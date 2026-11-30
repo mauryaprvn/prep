@@ -6,9 +6,9 @@ The interviewer is not testing whether you can recite "OT vs CRDT." They are tes
 
 A staff-level answer threads three claims through the whole hour:
 
-> 1. **The document is the shard, and it gets one coordinator.** Production collaborative editing is the **Jupiter model** (F14, Beat 6): a single per-document referee linearizes everyone's operations so each client only needs the easy convergence property (TP1), never the brutal TP2. The hard *systems* problem is placing exactly one coordinator per active doc and persisting it, a lease + fencing problem (F16), not just an algorithm problem.
-> 2. **Convergence is the easy half; intention is the half that ships bugs** (F14, Beat 2). Two replicas can agree on a state *neither user meant*: the interleaving anomaly, a "move" that duplicates an item, a format range that drifts. Name that distinction and you've shown you've been past the demo.
-> 3. **Pick the engine from the topology, not the hype** (F14, Beat 13). Always-online + central server → server-mediated **OT** (text) or **LWW-per-property + fractional indexing** (objects, Figma's actual choice). Offline / peer-to-peer / local-first → **CRDT**, and budget for its metadata tax. Paying CRDT's cost for offline powers a centralized product never uses is the classic miss.
+> 1. **The document is the shard, and it gets one coordinator.** Production collaborative editing is the **Jupiter model** (F14, section 5): a single per-document referee linearizes everyone's operations so each client only needs the easy convergence property (TP1), never the brutal TP2. The hard *systems* problem is placing exactly one coordinator per active doc and persisting it, a lease + fencing problem (F16), not just an algorithm problem.
+> 2. **Convergence is the easy half; intention is the half that ships bugs** (F14, sections 1 and 11). Two replicas can agree on a state *neither user meant*: the interleaving anomaly, a "move" that duplicates an item, a format range that drifts. Name that distinction and you've shown you've been past the demo.
+> 3. **Pick the engine from the topology, not the hype** (F14, section 14). Always-online + central server → server-mediated **OT** (text) or **LWW-per-property + fractional indexing** (objects, Figma's actual choice). Copies that must merge **without your server** → **CRDT**, and budget for its metadata. Offline editing alone doesn't decide this: if every change still goes through your server, compare OT with a CRDT for your longest offline sessions. A common mistake is to pay for a CRDT's metadata when the product needs neither direct merging nor its library and offline support.
 
 This note assumes the engine internals from **[F14: CRDTs and Operational Transformation](../09-specialized-structures/04-crdts-and-operational-transformation.md)** and builds the *system* around them. It is bucket B10 ([prompt index](../12-curriculum/03-prompt-index.md)); depends on F4 networking, F9 messaging, F10 reliability, F14 CRDT/OT, and leans on F16 consensus/leases for coordinator placement.
 
@@ -20,9 +20,9 @@ Spend the first two minutes here, because the whole field's literature lives in 
 
 The naive HLD says: "clients send edits to a stateless web server, it writes to a database, conflicts resolve with last-write-wins." That fails on contact with collaboration:
 
-- **Last-write-wins on the whole document loses edits.** Alice's `cart` and Bob's `cats` race; one silently vanishes (F14, Beat 1). The trust contract, "what I typed stays typed", is broken.
-- **A stateless server can't linearize.** OT's escape from TP2 *requires* a single linearizer per doc (F14, Beat 6). If two web servers both accept ops for the same doc with no single owner, you're back in peer-to-peer OT's correctness minefield.
-- **A round trip per keystroke is unusable.** At 100 ms RTT, locked or server-confirmed editing means your own letters lag. Local edits must be **optimistic and instant** (F14, Beat 1).
+- **Last-write-wins on the whole document loses edits.** Alice's `cart` and Bob's `cats` race; one silently vanishes (F14, opening). The trust contract, "what I typed stays typed", is broken.
+- **A stateless server can't linearize.** OT's escape from TP2 *requires* a single linearizer per doc (F14, section 5). If two web servers both accept ops for the same doc and nothing enforces one order, each creates its own history and their clients diverge.
+- **A round trip per keystroke is unusable.** At 100 ms RTT, locked or server-confirmed editing means your own letters lag. Local edits must be **optimistic and instant** (F14, opening).
 - **Cursors in the document bloat it forever.** Run selection/cursor updates through the durable op log and a one-hour session writes thousands of useless ops you'll never replay.
 
 The four realities that break the naive HLD:
@@ -54,7 +54,7 @@ If the design is "stateless servers + a database with LWW," push back immediatel
 ### Non-Functional
 
 - **Local-edit latency:** keystroke/drag echo is **local, ~0 ms**; remote propagation P50 < 100 ms, P99 < 300 ms to other editors in the same doc.
-- **Convergence:** all editors of a doc reach **identical state** after seeing the same ops (Strong Eventual Consistency, F14 Beat 2), and the converged state must preserve **intention**, not just agree.
+- **Convergence:** all editors of a doc reach **identical state** after seeing the same ops (Strong Eventual Consistency, F14, section 7), and the converged state must preserve **intention**, not just agree.
 - **Durability:** an acknowledged edit is **never lost**; the document survives coordinator crashes.
 - **Concurrency per doc:** tens–hundreds of simultaneous editors on a hot doc; **millions of docs** total, the vast majority idle.
 - **Availability:** a coordinator crash causes a brief reconnect, not data loss; editing resumes after failover.
@@ -62,7 +62,7 @@ If the design is "stateless servers + a database with LWW," push back immediatel
 ### Explicit Non-Goals (S4: What Not To Build)
 
 - **The transform-function / CRDT internals.** Those are F14. Here we *use* them.
-- **A peer-to-peer, serverless editor** (unless explicitly asked). With an always-online server we deliberately take the Jupiter/OT or LWW path and skip CRDT's TP2-free P2P powers and metadata tax (F14, Beat 13).
+- **A peer-to-peer, serverless editor** (unless explicitly asked). With an always-online server we deliberately take the Jupiter/OT or LWW path and skip CRDT's TP2-free P2P powers and metadata tax (F14, section 14).
 - **Media bytes / transcoding.** Embedded images and Miro assets are *references*; bytes live in object storage + CDN (B4) via presigned upload ([presigned-urls](../02-identity-and-access/08-presigned-urls.md)).
 - **Full-text search** across all docs: inverted index (B5).
 - **Real-time chat / comments delivery** as a messaging system, which is B2; comments here are just another object type, persisted, not a delivery problem.
@@ -76,12 +76,12 @@ Ask three or four, then commit. These materially change the design:
 
 | Question | Why it changes the design |
 | --- | --- |
-| **Always-online with a central server, or must it work offline/P2P?** | The single biggest fork (F14 Beat 13). Central+online → server-OT / LWW-per-property. Offline-first/local-first → CRDT, and you sign up for tombstone GC + metadata + stable replica ids. |
+| **Does every change go through your server, or must copies merge directly (P2P)?** | The single biggest fork (F14, section 14). Every change through your server → compare server-OT, rebasing, LWW-per-property, and a CRDT library. Direct merging → CRDT, and you must plan for metadata, history growth, and a separate replica id for each active writer. |
 | **Text/sequence or a set of objects?** | Text → ordered sequence → OT (Jupiter) or a sequence CRDT (RGA/YATA). Objects on a canvas → map of property registers + fractional index (Figma/Miro), *no* sequence CRDT needed. |
 | **How many concurrent editors per doc, and how big can a doc get?** | 2–10 editors and small docs are easy. Hundreds of editors / huge boards drive viewport-scoped sync, sharding the canvas, and coordinator CPU limits. |
-| **Is offline divergence bounded (minutes) or long (hours/days)?** | Long offline is OT's weak spot (big risky rebase) and CRDT's native strength. It can flip the engine choice. |
+| **Is offline divergence bounded (minutes) or long (hours/days)?** | For text, OT's merge work can grow with pending ops × missed revisions (F14, section 5). Test the longest session you support. The result may favor a CRDT, even if every change goes through your server. |
 | **Version history depth + restore granularity?** | Drives snapshot cadence and op-log retention. "Restore any point" = keep the full op log + periodic snapshots. |
-| **Rich text (formatting, comments, suggestions) or plain?** | Format-over-a-range is the intention-preservation hard case (F14 Beat 14): anchor marks to character identities, not offsets. |
+| **Rich text (formatting, comments, suggestions) or plain?** | Format-over-a-range is the intention-preservation hard case (F14, section 13): anchor marks to character identities, not offsets. |
 | **What's the permission model?** | View/comment/edit, link sharing, org policies, checked at the edge before ops reach the coordinator. |
 
 ---
@@ -196,15 +196,16 @@ The live document is a fold over its op log. This buys:
 
 ![Engine decision: server-OT vs LWW-per-property vs CRDT](assets/collaborative-editing-hld/03-engine-decision.svg)
 
-Do **not** open with "I'll use a CRDT." Open with the topology question (F14, Beat 13):
+Do **not** open with "I'll use a CRDT." Open with the topology question (F14, section 14):
 
 | If… | Engine | Why | Real system |
 | --- | --- | --- | --- |
 | Central server, online, **ordered text** | **Server-mediated OT (Jupiter)** | one linearizer ⇒ TP1 only; plain-text doc, tiny ops, no per-char metadata | Google Docs, Etherpad |
 | Central server, online, **set of objects** | **LWW per property + fractional indexing** | object props resolve last-writer-wins; "two people drag one shape, one wins" is acceptable; lighter than a full CRDT | **Figma** (explicitly *not* a classic CRDT), Miro |
-| **Offline / P2P / local-first** | **CRDT (Yjs/Automerge)** | commute by construction, no authority, native offline; pay tombstone+metadata GC | local-first notes, offline mobile |
+| Central server, **long offline text edits** | **Compare server-OT with a text CRDT** | OT's merge work can grow with pending ops × missed revisions; a CRDT has metadata and history to store | offline notes that sync through a server |
+| **Copies must merge without your server** | **CRDT (Yjs/Automerge)** | copies can merge directly, so no server has to order their edits; pay for metadata and history growth | notes that sync directly between devices |
 
-> **The staff line (F14):** "If I already have an always-online server, I reach for server-mediated OT or per-field LWW, which is lighter and has a small conflict surface. I reach for a CRDT only when I need offline or P2P, and then I budget for metadata and garbage collection up front."
+> **The staff line (F14):** "If every change goes through my server, I start with server-mediated OT for text or per-field LWW for objects. I compare a CRDT if long offline sessions or its library support make it a better fit. If copies must merge without my server, I use a CRDT and plan for metadata, replica ids, and old history up front."
 
 Both Google Docs and Miro pick a **central server**. Their split is the **data model**, a sequence (OT) vs a spatial set of objects (LWW-per-property), which is §13 vs §14.
 
@@ -243,7 +244,7 @@ This is the section that turns the F14 algorithm into an HLD, and where F16 (con
 
 ![Edit loop: optimistic local apply, send against a revision, reconcile against pending tail](assets/collaborative-editing-hld/04-edit-loop-pending-tail.svg)
 
-The loop that delivers "instant local echo + eventual convergence" (the Jupiter client model, F14 Beat 6):
+The loop that delivers "instant local echo + eventual convergence" (the Jupiter client model, F14, section 5):
 
 ```text
 1. Alice edits → APPLY LOCALLY immediately (optimistic), append to her PENDING tail @ rev 12
@@ -259,8 +260,8 @@ The loop that delivers "instant local echo + eventual convergence" (the Jupiter 
 Decisions that matter:
 
 - **Optimistic apply is non-negotiable.** Your own edits never wait for the server. The pending tail is the bookkeeping that lets you reconcile later without losing your local responsiveness.
-- **TP1 only, never TP2.** Because the coordinator is the single linearizer, every client transforms only against the server's stream, the entire reason production OT is tractable (F14, Beats 5–6).
-- **Offline = a growing pending tail.** Disconnected, you keep editing; the tail grows. On reconnect you **rebase the whole tail** against the server's newer revisions, then catch up. Long offline = a bigger, riskier rebase, OT's weak spot and the reason offline-heavy products lean CRDT (F14, Beat 13).
+- **TP1 only, never TP2.** Because the coordinator is the single linearizer, every client transforms only against the server's stream, the entire reason production OT is tractable (F14, sections 4 and 5).
+- **Offline = a growing pending tail.** Disconnected, you keep editing; the tail grows. On reconnect you **rebase the whole tail** against the server's newer revisions, then catch up. For text, the work can grow with pending ops × missed revisions (F14, section 5). Test your longest supported session before choosing between OT and a CRDT (F14, section 14).
 - **Idempotency on reconnect.** Each op carries a client-minted id; re-sending the pending tail after a reconnect dedups at the coordinator (same trick as B2 messaging).
 
 ---
@@ -275,7 +276,7 @@ Never replay a document from genesis. The pattern (same shape as B2's resume-fro
 - **Snapshots** are periodic compacted states at a rev. **Open a doc = load newest snapshot + replay the short tail since it.** A doc with 1,012 ops and a snapshot at 1,000 replays 12 ops, not 1,012.
 - **Version history is free**: "the doc at time T" = nearest snapshot + replay up to T. Restore = branch a new head from that state.
 - **Snapshot cadence is a tradeoff**: too rare → long replay on every cold load and every failover; too frequent → write amplification and storage cost. Tune to bound worst-case replay (e.g., snapshot every N ops or M minutes of a hot doc).
-- **CRDT variant**: a snapshot is the compacted state **after tombstone GC** at the causal-stability watermark (F14, Beat 12). This is how you bound the tombstone/metadata bloat that is CRDT's dominant operational cost (F14, Beat 11), and a dark replica that blocks the watermark is a named failure mode (§17).
+- **CRDT variant**: a snapshot saves the library's full state, including ids and tombstones that later updates may refer to. Don't use a causal-stability watermark to remove them from Yjs or Automerge. Yjs can't remove text tombstones while their order matters, and Automerge documents carry their history (F14, section 12). Let the library combine or compress its saved data. If the history is still too large, switch to a new document (§17.4).
 
 ---
 
@@ -283,7 +284,7 @@ Never replay a document from genesis. The pattern (same shape as B2's resume-fro
 
 ![Cursors and presence ride a separate ephemeral channel, not the document](assets/collaborative-editing-hld/06-presence-cursors-separate.svg)
 
-F14's Beat 17 is explicit: do not run cursors through the document model. Split the channels on the same socket:
+F14, section 13 keeps cursors and online status out of the document's history. Split the channels on the same socket:
 
 | | Document channel | Presence channel |
 | --- | --- | --- |
@@ -301,18 +302,18 @@ Why: a cursor moves constantly. Persisting those into the op log/CRDT writes tho
 
 The data model is an **ordered sequence** (text), so the engine is **server-mediated OT (Jupiter)** and the coordinator is a text linearizer.
 
-- **Engine.** Clients hold a pending tail; the coordinator linearizes and clients transform incoming ops against the tail (TP1 only), exactly §10. This is what Google Docs/Wave/Etherpad actually do (F14, Beat 15).
-- **Rich text is the hard part.** Bold/italic over a *range* must survive concurrent inserts inside the range. Anchor formatting as **marks tied to character identities**, not integer offsets (Peritext-style, F14 Beat 14); otherwise a concurrent insert drifts the bold onto the wrong text (a "convergent but wrong" bug, F14 Beat 16).
+- **Engine.** Clients hold a pending tail; the coordinator linearizes and clients transform incoming ops against the tail (TP1 only), exactly §10. Google described this design for Docs in 2010, Wave used it, and Etherpad uses a closely related one (F14, section 5).
+- **Rich text is the hard part.** Bold/italic over a *range* must survive concurrent inserts inside the range. Anchor formatting as **marks tied to character identities**, not integer offsets (Peritext-style, F14, section 13); otherwise a concurrent insert drifts the bold onto the wrong text (a "convergent but wrong" bug).
 - **Comments & suggestions** are objects anchored to text ranges (same anchoring problem); suggestions are a parallel proposed-op layer.
 - **Version history** falls out of the op log (§11): named versions are snapshots; "see changes" diffs replays.
-- **CRDT alternative** (state it to sound calibrated): Yjs/`Y.Text` over WebSocket would also work and adds offline/P2P, but with an always-online server you're paying its metadata tax for powers Docs doesn't need (F14, Beat 13).
+- **CRDT alternative** (state it to sound calibrated): Yjs/`Y.Text` over WebSocket would also work, and copies could merge directly. If every change goes through your server, choose it only if its editor integration or offline support is worth the metadata (F14, section 14).
 
 **Production gotchas to land:**
 
 | Gotcha | Why it bites | Mitigation |
 | --- | --- | --- |
 | **Format range drift** | concurrent insert moves an offset-based range | anchor marks to character ids (Peritext) |
-| **Long offline rebase** | huge pending tail rebased against server | bound offline; or use a CRDT for offline-heavy variants |
+| **Long offline rebase** | work can grow with pending ops × missed revisions | set and test an offline limit; compare a CRDT for longer sessions |
 | **Hot doc (100s of editors)** | one coordinator's CPU linearizing all ops | batch/coalesce ops, cap editors, server-side op throttling |
 | **Huge doc cold-open** | long replay tail | frequent snapshots; lazy-load sections |
 
@@ -326,9 +327,9 @@ Google Docs is the **central, online, ordered-text, server-OT** corner.
 
 The data model is a **set of objects on an infinite canvas** rather than a sequence, so the engine changes and new pressures appear.
 
-- **Object model = map of LWW property registers.** Each object is `{x, y, w, h, color, text, z}` where each property is a **last-write-wins register** and z-order is a **fractional index** (a position string between neighbors, the dense-order idea from sequence CRDTs, *minus* tombstones). This is **Figma's actual design** (F14, Beat 15): central server, LWW per property, fractional indexing, deliberately **not** a full CRDT.
+- **Object model = map of LWW property registers.** Each object is `{x, y, w, h, color, text, z}` where each property is a **last-write-wins register** and z-order is a **fractional index** (a position string between neighbors, the dense-order idea from sequence CRDTs, *minus* tombstones). This is **Figma's 2019 design** (F14, section 14): central server, LWW per property, fractional indexing, deliberately **not** a full CRDT.
 - **Why LWW is *fine* here but fatal for text.** Two people drag the same shape concurrently → LWW on `(x,y)` → one position wins. That's acceptable product behavior. In *text*, LWW would drop a whole edit; on a *canvas*, it picks one of two positions. The data model is what makes the cheaper engine correct.
-- **No sequence CRDT needed.** There's no ordered character stream, so **no interleaving anomaly** (F14, Beat 10) to defend against. A map-of-objects is lighter than RGA/YATA text.
+- **No sequence CRDT needed.** There's no ordered character stream, so **no interleaving anomaly** (F14, section 11) to defend against. A map-of-objects is lighter than RGA/YATA text.
 - **Viewport-scoped subscription is mandatory.** The board is effectively infinite; you **cannot** broadcast every object to every client. Each client subscribes only to objects **in or near its viewport**; pan/zoom changes the subscription. This is the spatial analog of Discord's "lazy guild" fan-out (B2).
 - **Drag coalescing.** Dragging emits 30–60 positions/sec. Stream a **throttled sample** so others see smooth motion (those intermediate frames are **lossy/droppable**), then **commit the final position losslessly** (it's the real state). Latency pressure is higher than text, because a laggy drag feels broken.
 - **Assets** (images, embeds) upload to object storage via **presigned URLs**; the object holds a reference, not bytes.
@@ -339,7 +340,7 @@ The data model is a **set of objects on an infinite canvas** rather than a seque
 | --- | --- | --- |
 | **Whole-board broadcast** | infinite canvas, thousands of objects | viewport-scoped subscription; spatial index/sharding of the board |
 | **Drag op storm** | 60 Hz × N draggers floods the channel | coalesce intermediate frames (lossy); commit final (lossless) |
-| **Concurrent move** | naive delete+reinsert duplicates/loses object | model move as a position register with LWW (F14, Beat 14), never delete+insert |
+| **Concurrent move** | naive delete+reinsert duplicates/loses object | model move as a position register with LWW (F14, section 13), never delete+insert |
 | **Z-order churn** | reordering many objects | fractional indexing; periodic rebalance of index strings |
 | **Giant boards** | one coordinator can't hold it all | shard the canvas by region; multiple coordinators per board |
 
@@ -370,7 +371,7 @@ The op log and ACL are the two strong islands: the op log carries order and dura
 3. **v2 (coordinator placement + leases).** Introduce `doc_id → owner` placement with leases + fencing (§9). Now coordinators scale horizontally across nodes; docs spin up/evict on demand. The big-scale unlock.
 4. **v3 (separate presence channel).** Move cursors off the durable path onto a lossy bus with throttling (§12). Pure scaling + cost win.
 5. **v4 (canvas / spatial doc type).** Add the object model (LWW-per-property + fractional index) and **viewport-scoped subscription** for Miro-style boards (§14). New doc type, same coordinator/placement/log machinery.
-6. **v5 (offline-first, if needed).** For a doc class that must edit offline for hours, swap the engine to a **CRDT** (Yjs/Automerge) for that class and add delta-sync + tombstone GC. Sequence late and per-doc-class because it changes the operational profile (F14, Beat 13).
+6. **v5 (direct merging or long offline sessions, if needed).** If copies must merge without the server, move that doc class to a **CRDT** (Yjs/Automerge). If every change still goes through the server, first test whether OT merges the longest offline sessions fast enough. A CRDT doc class needs delta sync, safe replica ids, and a plan for old history, but leave its tombstones to the library. Sequence late and per-doc-class because it changes the operational profile (F14, sections 12 and 14).
 7. **v6 (shard giant boards).** Partition a single huge board by canvas region across multiple coordinators when one can't hold it.
 
 Every step is safe because the live document is a fold over the op log. Any change to engine, placement, or representation can fall back to "rebuild from the log." Order and durability never depend on a coordinator staying up.
@@ -394,17 +395,21 @@ Every step is safe because the live document is a fold over the op log. Any chan
 ### 17.3 Interleaving anomaly / convergent-but-wrong
 
 - **Cause (text):** a naive sequence scheme shreds two concurrently-typed words into character soup; or a format range drifts; or a "move" duplicates an object.
-- **Response:** use an interleaving-resistant design (RGA/YATA/Fugue) for CRDT text; **anchor formats to char identities**; model **move as a position register with LWW**, never delete+insert (F14, Beats 10/14/16). Every replica agreeing on garbage is still a bug; intention is a separate test target.
+- **Response (text):** test text typed forward and in reverse, including runs from several copies. RGA can mix reverse typing, and Yjs can mix reverse runs from several copies. Fugue is proven not to mix in any of these cases (F14, section 11).
+- **Response (formats and moves):** **anchor formats to char identities** and model **move as a position register with LWW**, never delete+insert (F14, section 13). Every replica agreeing on garbage is still a bug; intention is a separate test target.
 
 ### 17.4 Tombstone / metadata bloat (CRDT variant)
 
-- **Cause:** edits + deletes accumulate tombstones and per-element metadata; a 5 KB doc backs onto MBs of state (F14, Beat 11).
-- **Response:** columnar encoding, and **causal-stability-driven compaction** at the min watermark (F14, Beat 12); bound document lifetime.
+- **Cause:** edits + deletes accumulate tombstones and per-element metadata; a 5 KB doc backs onto MBs of state (F14, section 12).
+- **Response:** check for code that replaces the whole text on every save, and send only the edits. Use the library's compact encoding and its own way to merge updates. Don't remove its tombstones yourself.
+- **If the history is still too large:** switch to a new document. Stop writes to the old one and collect pending changes. Then copy the current content into a document with a new id and send every client there. Never merge the old document's updates into the new one. Compare late changes with the old content and make them again as new edits. This drops undo and version history, so archive the old document if users need them (F14, section 12).
 
-### 17.5 GC blocked by a dark replica (CRDT variant)
+### 17.5 Tombstone cleanup is blocked (custom CRDT only)
 
-- **Cause:** a replica that synced once and vanished pins the causal-stability watermark; nothing can be GC'd.
-- **Response:** **replica eviction/expiry** policy with a rule for what happens if it ever returns (F14, Beat 16).
+- **Scope:** this applies only if you built the CRDT and its cleanup rule. Don't add this cleanup to Yjs or Automerge.
+- **Cause:** a replica stopped reporting, or its report covers updates this replica doesn't have. Either one holds back causal stability.
+- **Response:** fetch any missing updates. Use a report only after you've applied every update it covers. If the replica really is inactive, **expire it**. If it returns, it must download a fresh copy, and any unsent changes must be made again as new edits.
+- **Before removing a text tombstone:** check the algorithm's full rule, because a stable delete may not be enough. F14's RGA example also waits until the insert to the tombstone's right is stable (F14, section 12).
 
 ### 17.6 Presence/drag storm
 
@@ -426,10 +431,10 @@ Every step is safe because the live document is a fold over the op log. Any chan
 | **Coordinator compute** | active docs × editors × op rate | one stateful actor per active doc; hot docs need a core's worth of linearizing |
 | **Op-log + snapshot storage** | ops over doc lifetime, snapshot cadence | snapshot cadence trades replay length vs write/storage cost |
 | **Presence bandwidth** | cursor/drag rate × editors | can dwarf edit traffic; controlled by throttling + lossy channel |
-| **CRDT metadata (if used)** | tombstones + per-element metadata | the dominant CRDT cost; columnar encoding + GC |
+| **CRDT metadata (if used)** | tombstones + per-element metadata | the dominant CRDT cost; use the library's compact encoding, and switch to a new document if the history gets too large |
 | **Asset storage/CDN** | embedded media | object store + presigned upload (B4) |
 
-You pay per *active* document (a placed coordinator), then per op-log write, then per cursor byte if you are careless. The levers are coordinator density (docs/node), snapshot cadence (replay vs storage), and ruthlessly keeping presence off the durable path. Choosing OT/LWW over a CRDT for a centralized product is also a cost decision: you skip the metadata-GC bill.
+You pay per *active* document (a placed coordinator), then per op-log write, then per cursor byte if you are careless. The levers are coordinator density (docs/node), snapshot cadence (replay vs storage), and ruthlessly keeping presence off the durable path. Choosing OT/LWW over a CRDT for a centralized product is also a cost decision: you avoid the cost of CRDT metadata.
 
 ### 18.2 Team Boundary Design (S3)
 
@@ -446,7 +451,7 @@ Op Log + Engine own the source of truth and convergence; Placement owns single-w
 
 ### 18.3 What Not To Build (S4)
 
-Repeating the cuts: no peer-to-peer/serverless editor when a server exists (skip TP2 + CRDT metadata tax), no re-derivation of the transform function (that's F14), no media transcoding (B4), no cross-doc search (B5), no chat-delivery system for comments (comments are persisted objects, not B2). The seams: an offline-first variant goes to CRDT, media bytes to B4, cross-doc search to B5.
+Repeating the cuts: no peer-to-peer/serverless editor when a server exists (skip TP2 + CRDT metadata tax), no re-derivation of the transform function (that's F14), no media transcoding (B4), no cross-doc search (B5), no chat-delivery system for comments (comments are persisted objects, not B2). The seams: a variant that must merge without the server goes to a CRDT, media bytes to B4, cross-doc search to B5.
 
 ---
 
@@ -456,7 +461,7 @@ Repeating the cuts: no peer-to-peer/serverless editor when a server exists (skip
 2. **The live document is a fold over its op log.** Crash recovery is rebuild (snapshot + tail), not restore; version history is free.
 3. **Optimistic local apply + pending tail.** Your keystrokes never wait; reconcile against the server's stream afterward.
 4. **Convergence ≠ intention.** Interleaving, drifting formats, and duplicating moves are "convergent but wrong." Intention is a separate, harder bar.
-5. **Pick the engine from topology.** Central+online → OT (text) / LWW-per-property (objects). Offline/P2P → CRDT, and pay the metadata tax knowingly.
+5. **Pick the engine from topology.** Every change through your server → start with OT (text) or LWW-per-property (objects), and compare a CRDT for long offline sessions or its library support. Copies that merge without your server → CRDT, with a plan for its metadata.
 6. **Cursors are not the document.** Separate lossy ephemeral channel; never in the durable log.
 7. **Miro is Docs with a different data model**: a spatial set of objects → LWW-per-property + fractional index, not a sequence CRDT.
 8. **Viewport-scoped subscription** for canvases; **coalesce drags** (intermediate lossy, final lossless).
@@ -470,10 +475,10 @@ Repeating the cuts: no peer-to-peer/serverless editor when a server exists (skip
 - **Design Google Docs / a collaborative text editor**: server-mediated OT, per-doc coordinator, oplog+snapshot, rich-text marks anchored to char ids. (§13.)
 - **Design a collaborative whiteboard (Miro) / a Figma clone**: spatial objects, LWW-per-property + fractional indexing, viewport-scoped sync, drag coalescing. (§14.)
 - **Design Notion / a collaborative wiki**: block tree of objects; a hybrid of text blocks (OT/CRDT within a block) and an object/tree model between blocks.
-- **Design a local-first / offline-first collaborative notes app**: now CRDT (Yjs/Automerge) is the right call; budget tombstone GC, stable replica ids, delta sync (F14, Beat 13).
+- **Design a local-first / offline-first collaborative notes app**: first ask whether devices must merge without your server. If so, use a CRDT (Yjs/Automerge). If every change goes through your server, compare a CRDT with server-OT. If you use a CRDT, give each active writer its own replica id (Yjs uses a new one each session), and plan for delta sync and history growth (F14, sections 12 and 14).
 - **Design collaborative code editing**: text sequence + a CRDT (Yjs powers several) or server-OT; cursors/selections as presence.
 
-All are the same bucket. The differences are knobs: **data model** (sequence vs objects vs block tree), **topology** (central vs offline/P2P → engine choice), and **richness** (formats, comments, assets). The system spine is identical: per-doc coordinator + oplog/snapshot + separate presence channel.
+All are the same bucket. The differences are knobs: **data model** (sequence vs objects vs block tree), **topology** (every change through the server vs direct merging → engine choice), and **richness** (formats, comments, assets). The system spine is identical: per-doc coordinator + oplog/snapshot + separate presence channel.
 
 ---
 
@@ -496,7 +501,7 @@ All are the same bucket. The differences are knobs: **data model** (sequence vs 
 
 ## 22. References And Further Reading
 
-- **F14 in this repo, the engine**: [CRDTs and Operational Transformation](../09-specialized-structures/04-crdts-and-operational-transformation.md) (Jupiter, TP1/TP2, sequence CRDTs, tombstones/GC, OT-vs-CRDT, rich data, case studies). This note is the *system* around it.
+- **F14 in this repo, the engine**: [CRDTs and Operational Transformation](../09-specialized-structures/04-crdts-and-operational-transformation.md) (Jupiter, TP1/TP2, text CRDTs, tombstones, formatting and moves, and choosing between OT and CRDTs). This note is the *system* around it.
 - Nichols et al., "High-Latency, Low-Bandwidth Windowing in the Jupiter Collaboration System" (Xerox PARC, 1995): the server-referee model behind Google Docs.
 - Google Docs / Wave engineering write-ups on operational transformation in production.
 - Figma, "How Figma's multiplayer technology works": central server, **LWW per property + fractional indexing**, and the explicit choice *not* to use a full CRDT.

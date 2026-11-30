@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 520" width="1200" height="520" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; fill: #22262e; white-space: pre; }
+  .t { font-size: 21px; font-weight: 650; }
+  .h { font-size: 16px; font-weight: 650; }
+  .l { font-size: 15px; fill: #6b7280; }
+  .li { font-size: 15px; }
+  .k { font-size: 14px; font-weight: 650; fill: #6b7280; letter-spacing: 0.8px; }
+  .c { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; }
+  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; fill: #6b7280; }
+  .mb { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; font-weight: 650; }
+</style>
+<defs><marker id="mi" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1.2,1.2 L8.8,5 L1.2,8.8" fill="none" stroke="#22262e" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="mm" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1.2,1.2 L8.8,5 L1.2,8.8" fill="none" stroke="#6b7280" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="mf" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1.2,1.2 L8.8,5 L1.2,8.8" fill="none" stroke="#a3a9b3" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="mt" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1.2,1.2 L8.8,5 L1.2,8.8" fill="none" stroke="#c98a0b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="md" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1.2,1.2 L8.8,5 L1.2,8.8" fill="none" stroke="#3a6ea5" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+<rect width="1200" height="520" fill="#ffffff"/>
+<text class="t" x="40.0" y="48.0" text-anchor="start">Building a new index while tickets change</text>
+<text class="h" x="40.0" y="146.0" text-anchor="start">change log</text>
+<text class="h" x="40.0" y="236.0" text-anchor="start">database scan</text>
+<text class="h" x="40.0" y="326.0" text-anchor="start">new index</text>
+<line x1="190.0" y1="140.0" x2="1150.0" y2="140.0" stroke="#22262e" stroke-width="1.6" stroke-linecap="round" marker-end="url(#mi)"/>
+<text class="l" x="1150.0" y="124.0" text-anchor="end">time</text>
+<line x1="230.0" y1="96.0" x2="230.0" y2="440.0" stroke="#22262e" stroke-width="1.4" stroke-linecap="round" stroke-dasharray="6 5"/>
+<text class="li" x="240.0" y="100.0" text-anchor="start">saved position 500</text>
+<circle cx="420.0" cy="140.0" r="7" fill="#3a6ea5" stroke="#3a6ea5" stroke-width="1.6"/>
+<text class="mb" x="420.0" y="120.0" text-anchor="middle" style="fill:#1d4a7a">520</text>
+<text class="li" x="420.0" y="168.0" text-anchor="middle">T-801 v6 deleted</text>
+<circle cx="560.0" cy="140.0" r="7" fill="#3a6ea5" stroke="#3a6ea5" stroke-width="1.6"/>
+<text class="mb" x="560.0" y="120.0" text-anchor="middle" style="fill:#1d4a7a">530</text>
+<text class="li" x="560.0" y="168.0" text-anchor="middle">T-802 updated to v8</text>
+<circle cx="760.0" cy="140.0" r="7" fill="#3a6ea5" stroke="#3a6ea5" stroke-width="1.6"/>
+<text class="mb" x="760.0" y="120.0" text-anchor="middle" style="fill:#1d4a7a">540</text>
+<text class="li" x="760.0" y="168.0" text-anchor="middle">T-900 v1 created</text>
+<rect x="250.0" y="208.0" width="560.0" height="44.0" rx="8" fill="#f3f4f6" stroke="none"/>
+<circle cx="340.0" cy="230.0" r="5" fill="#22262e" stroke="#22262e" stroke-width="1.6"/>
+<text class="li" x="352.0" y="235.0" text-anchor="start">reads T-801 v5</text>
+<circle cx="660.0" cy="230.0" r="5" fill="#22262e" stroke="#22262e" stroke-width="1.6"/>
+<text class="li" x="672.0" y="235.0" text-anchor="start">reads T-802 v8</text>
+<rect x="250.0" y="298.0" width="560.0" height="44.0" rx="8" fill="#fdf0cf" stroke="none"/>
+<text class="li" x="530.0" y="325.0" text-anchor="middle" style="fill:#7a5200">write the tickets found by the scan</text>
+<rect x="826.0" y="298.0" width="310.0" height="44.0" rx="8" fill="#3a6ea5" stroke="none"/>
+<text class="li" x="981.0" y="325.0" text-anchor="middle" style="fill:#ffffff">replay changes after 500</text>
+<text class="k" x="250.0" y="382.0" text-anchor="start">after the scan</text>
+<text class="m" x="250.0" y="410.0" text-anchor="start">T-801 v5</text>
+<text class="m" x="250.0" y="436.0" text-anchor="start">T-802 v8</text>
+<text class="k" x="826.0" y="382.0" text-anchor="start">what the replay does</text>
+<text class="m" x="826.0" y="410.0" text-anchor="start">520: delete T-801</text>
+<text class="m" x="826.0" y="436.0" text-anchor="start">530: skip T-802 v8, already there</text>
+<text class="m" x="826.0" y="462.0" text-anchor="start">540: add T-900 v1</text>
+<text class="h" x="40.0" y="498.0" text-anchor="start">final result</text>
+<text class="mb" x="250.0" y="498.0" text-anchor="start" style="fill:#1d4a7a">T-802 v8 and T-900 v1</text>
+</svg>

@@ -1,816 +1,977 @@
 # Inverted Index
 
-You type `redis failover` into the search box of a support site that holds 100 million tickets, about 100 GB of text. The obvious program opens every ticket and checks whether both words are inside. Reading 100 GB at a few GB per second takes tens of seconds, and the search box has to answer in tens of milliseconds, on every keystroke, for every user.
+A support site holds 100 million tickets. Each one has about 1 KB of text, so together they take up 100 GB. A user searches for `redis failover`. A program that opens every ticket and looks for both words has to read all 100 GB, which takes 50 seconds at 2 GB/s. A search box needs its answer in tens of milliseconds.
 
-No amount of tuning closes a gap of three orders of magnitude, so the search engine never reads documents at query time. It reads a structure built in advance that goes the other way: from a word straight to the documents that contain it. That structure is the inverted index. With it, a query reads a few lists of document IDs and never opens the documents.
+A search engine does the reading earlier. When a ticket is added, the engine records which words it contains. A search for `redis failover` then reads the two records for those words and opens only the tickets it's going to show. The structure that holds these records is an **inverted index**.
 
 ## 1. From words to documents
 
-Open the index at the back of a textbook and look up "hashing". It says `42, 97, 210`. You never read the book to find those pages. Somebody read it once, wrote down every page each word appears on, and sorted the words alphabetically so you can find any one in seconds.
+Start with three short tickets:
 
-That page at the back of the book is an inverted index. A search engine builds the same thing, with document IDs where the book has page numbers.
+![Three tickets on the left each list their words: doc 0 is T-801, doc 1 is T-802 and doc 2 is T-803. On the right, each word lists the doc IDs that contain it, such as failover with docs 0 and 2.](assets/inverted-index/01-forward-vs-inverted.svg)
 
-![Left, three documents each list their words. Right, the same data flipped: each word lists the IDs of the documents that contain it.](assets/inverted-index/01-forward-vs-inverted.svg)
+The application stores tickets as shown on the left, with each ticket holding its own words. This is the **forward** direction, from a document to its words. To find `failover`, you have to check all three tickets.
 
-Take three tiny documents. The left side of the figure is how your application naturally stores them: each document holds its words. This is the **forward** view, document to words. To find the documents that mention `failover` in this view, you have to visit every document.
+The right side stores the same information by word, which is the **inverted** direction. To find `failover`, you read one row and get docs 0 and 2.
 
-The right side flips every arrow. Each word now points at the IDs of the documents that contain it. This is the **inverted** view, word to documents, and it is where the name comes from. To find `failover` you look up one row and read `1, 3`. You never touch the documents themselves.
+Each word the index can look up is called a **term**. Section 3 shows how text becomes terms, so for now you can read "term" as "word". The doc IDs stored for one term form its **posting list**, and each entry in the list is a **posting**. The **term dictionary** lists every term, along with where its posting list is stored.
 
-> [!TIP]
-> Forward: document → words. Inverted: word → documents. Inverted means the arrow is flipped.
+### Ticket IDs and doc IDs
 
-Two names you will see everywhere. The list of document IDs for one word is its **posting list**, and each entry in that list is a **posting**. The set of all words with their lists is the **term dictionary**. A **term** is a word after the engine has cleaned it up, which section 3 explains; until then, read "term" as "word".
+`T-801` is a **ticket ID**, which the application created. `0` is a **doc ID**, which the search engine assigned. Doc IDs start at 0 and go up by one for each document added. The engine stores each ticket ID with its document, so it can turn docs 0 and 2 back into `T-801` and `T-803` before returning them.
+
+Doc IDs have two useful properties. They're small integers, so they take up little space. And because each new document gets a higher doc ID than the one before, adding it to the end of a posting list keeps the list sorted.
+
+> [!IMPORTANT]
+> Applications must store ticket IDs, never doc IDs. Section 11 shows that each part of an index numbers its own documents, and that a document's doc ID can change.
 
 ### The index is a copy
 
-The documents are the real data. They live in a database or document store that your product owns, and that store is the **source of truth**. The inverted index is built from those documents and holds nothing the documents do not, so it is a derived copy arranged for one question: which documents contain this word.
+The tickets themselves live in the product's database, which is the **source of truth**. The inverted index is built from them, with three consequences:
 
-Three consequences follow. A copy can fall behind the original, so a document written a second ago may not be searchable yet. A copy can be thrown away and rebuilt from the source of truth, which is how you recover from bugs and change how text is processed. And nothing removes an entry from the copy on its own, so deletes need a path of their own. Section 14 comes back to all three.
+- The index can fall behind, so a ticket saved a moment ago might not be searchable yet.
+- You can delete the index and rebuild it from the database, for example to fix a bug or change how text is processed.
+- Deleting a ticket from the database doesn't remove it from the index. The delete has to be sent to the index too.
 
-The copy is not small. A full-text index typically costs 20% to 50% of the size of the text it indexes, at the low end when it stores only document IDs and at the high end when it also stores word positions for phrase search. For the 100 GB of tickets, expect 20 to 50 GB of index.
+Section 14 covers how to keep the two in step.
 
-With the lookup in place, the next question is what to do with a query of more than one word.
+The copy also takes up space. [Lucene](https://lucene.apache.org/core/), the library inside Elasticsearch, OpenSearch and Solr, gives 20% to 30% of the text's size as a rough guide. Your data and settings can push it higher. Section 6 estimates about 35 GB for these tickets, and section 13 adds the other data a search engine stores alongside the index.
 
 ## 2. Answering a query with sorted lists
 
-A query of one word is one lookup. A query like `redis failover` asks for documents that contain both words, so you fetch both posting lists and keep only the IDs that appear in both. That operation is an **intersection**, written `redis AND failover`.
+A one-word query reads one posting list. To find tickets that contain both `redis` and `failover`, the engine reads both lists and keeps the doc IDs that appear in each. This is an **intersection**, written `redis AND failover`.
 
-With a real corpus the lists are longer. Suppose `redis` appears in documents `2, 5, 8, 13, 21, 34` and `failover` in `5, 13, 40`.
+Posting lists are sorted by doc ID. Take slightly longer lists from a larger index, where `redis` is in docs 2, 5, 8, 13, 21 and 34, and `failover` is in docs 5, 13 and 40. The engine starts at the beginning of each list:
 
-![Two sorted lists drawn on a number line. IDs 5 and 13 appear in both and drop into the answer row.](assets/inverted-index/02-intersection.svg)
+![Six comparisons of the redis list and the failover list. The current ID in each list is outlined. Row 2 finds 5 in both lists and row 4 finds 13. After row 6 the redis list is empty, and the answer is 5 and 13.](assets/inverted-index/02-intersection.svg)
 
-Every posting list is kept sorted by document ID, and that one choice makes the intersection simple. Put a pointer at the start of each list and compare the two IDs:
+In row 1, the current IDs are 2 and 5. The `failover` list starts at 5 and only goes up, so it can't contain 2, and the engine moves the `redis` list forward. In row 2, both lists are at 5, so doc 5 is a match and both lists move forward. The same rule applies to every row: if the IDs match, keep the ID and move both lists. Otherwise, move the list with the smaller ID.
 
-```text
-redis    [2, 5, 8, 13, 21, 34]
-failover [5, 13, 40]
+The search stops when either list runs out. Neither list ever moves backward, so the number of steps is at most the two lengths added together. It's the same walk as the merge step in merge sort.
 
-2 vs 5    2 is smaller, move the redis pointer
-5 vs 5    equal: emit 5, move both
-8 vs 13   move redis
-13 vs 13  equal: emit 13, move both
-21 vs 40  move redis
-34 vs 40  move redis; redis is finished, so stop
-answer    [5, 13]
-```
+A query for either word is a **union**, written `redis OR failover`. The engine walks the lists in the same way but returns every ID it finds, once each. It has to finish both lists, because any remaining ID is also a match.
 
-The rule is the one in the figure: when the IDs are equal, emit and move both; otherwise move the pointer that sits on the smaller ID, because that smaller ID cannot appear later in the other list. Each list is read once from left to right, so the cost is the two lengths added together. You may know this from merge sort; it is the same merge step.
+> [!NOTE]
+> Typing two words doesn't always mean AND. Elasticsearch's [`match` query](https://www.elastic.co/guide/en/elasticsearch/reference/8.19/query-dsl-match-query.html) uses OR unless you set `operator` to `and`. With OR, tickets that contain both words usually rank higher, but tickets with only one can still appear.
 
-A query for either word, `redis OR failover`, is the same walk that emits every ID it sees, once. That is a **union**. The two operations differ in one way that matters later. An AND can stop as soon as either list runs out and can skip parts of the long list, which section 7 exploits. An OR has to visit every ID in every list.
+### Why use sorted lists instead of hash sets?
 
-Why sort the lists instead of storing each as a hash set? A hash set also answers "is document 13 in this list?", but sorted order gives you three things a hash set cannot. Two sorted lists intersect in one linear pass. Neighbouring IDs in a sorted list differ by small amounts, which makes the list compress to a fraction of its size (section 6). And a sorted list can jump to "the first ID at or after 10,000,000" without reading what comes before it (section 7). Every later speed-up in this note rests on one of the three.
+A hash set can also answer an AND quickly. For each ID in the shorter list, you check whether it's in the other list's set. Sorted lists are a better fit for a search engine for three reasons:
 
-> [!IMPORTANT]
-> Posting lists are sorted by document ID. Intersection, compression and skipping all depend on it.
+- They take less space. Neighboring IDs are close together, so the engine can store the differences between them in one or two bytes each (section 6). A hash set stores full IDs and also needs empty slots.
+- They can be skipped through. The engine can jump to the first ID at or after 20,450 without reading most of the earlier IDs (section 7).
+- They make it easier to score results. The engine moves through all the lists in doc ID order, so it has every matching term for doc 13 at the same time. It can score doc 13, keep it if it's one of the best so far, and move on. This is called **document-at-a-time** processing, and section 8 relies on it.
 
-The lookup only works if the word in the query and the word in the document are spelled the same way. A user who types `Redis` and a document that says `redis` should match, and so should `running` and `run`. That is the job of the analyzer.
+The lookup only works if the query and the document produce the same terms. A search for `Redis` should find a ticket that says `redis`, so the engine has to process both before comparing them.
 
 ## 3. Turning text into terms
 
-Before a document's text goes into the index, an **analyzer** turns it into terms. The same analyzer, or one that agrees with it, runs on the query. When both sides go through the same steps, they produce the same terms, and the dictionary lookup in section 1 finds a match.
+An **analyzer** turns text into terms. The engine runs one on each document when it's indexed, and on each query.
 
-![The title "Redis Failover: Running Replicas!" is split into four tokens, lowercased, and stemmed to redis, failover, run, replica. The query "running replica" goes through the same steps and becomes run, replica.](assets/inverted-index/03-analyzer.svg)
+![The title "Redis Failover: Running Replicas!" is split into four words, lowercased, and stemmed to redis, failover, run and replica. The query "running replica" goes through the same steps and becomes run and replica.](assets/inverted-index/03-analyzer.svg)
 
-Follow the title in the figure. Splitting on spaces and punctuation gives four **tokens**. Lowercasing makes `Redis` and `redis` the same. **Stemming** cuts a word to its root, so `running` becomes `run` and `replicas` becomes `replica`. The four outputs are the terms that go into the dictionary. The query `"running replica"` passes through the same steps and becomes `run` and `replica`, which match.
+This analyzer has three steps. It first splits the title at spaces and punctuation into four **tokens**. It then changes them to lowercase, so `Redis` becomes `redis`. The last step is **stemming**, which removes word endings, so `running` becomes `run` and `replicas` becomes `replica`. The results are the terms stored in the index. The query goes through the same steps and becomes `run` and `replica`, so it matches this title.
 
-Each step changes which queries can find the document:
+Each step affects which searches find a document:
 
-```text
-lowercase      Redis -> redis             case-insensitive matching
-punctuation    user-id -> user, id        or keep user-id whole; decides codes, logs, SKUs
-stop words     drop the, a, but           smaller index, some meaning lost
-stemming       running -> run             more matches, some of them wrong
-synonyms       car -> automobile          more matches, longer posting lists
-```
+| Step | Example | Effect on search |
+|---|---|---|
+| Lowercase | `Redis` → `redis` | Upper and lower case match each other. |
+| Split at punctuation | `us-east-1` → `us`, `east`, `1` | Each part can be found, but the index no longer has the whole name as one term. |
+| Remove stop words | Drop `the` and `a` | The index is smaller, but the removed words can't be searched for. |
+| Stem | `running` → `run` | More tickets match, including some that shouldn't. |
+| Add synonyms | `car` → `car`, `automobile` | More tickets match, and the engine has more posting lists to read. |
 
-Tokenisation decides which strings your users can find. Split `C++` into `c`, or `us-east-1` into `us`, `east` and `1`, and the engine works exactly as designed while failing the engineers who search for those strings. Identifiers, SKUs and log fields usually want a different analyzer from prose.
+Stemmers follow rules about word endings, so their output isn't always a real word. An English Porter stemmer reduces both `organization` and `organ` to `organ`, so a search for either one finds both. The widely used [Snowball English stemmer](https://snowballstem.org/algorithms/english/stemmer.html) turns `redis` into `redi` and `failover` into `failov`. Searches still work, because the same rule runs on the query. This note uses a simpler stemmer that leaves those two words alone, so the examples are easier to read.
 
-That is why the analyzer runs per field. A product document has a `title`, a `body`, a `tags` field and a `tenant_id`. A title match should count for more than a body match, a tag should match only exactly, and a tenant ID is not text at all: it is a mandatory filter (section 10).
+Names, codes and log fields usually need a different analyzer from ordinary text. One that turns `C++` into `c` would make a search for `C++` match every ticket that contains `c`. For an ID that must match exactly, store the whole value as one term.
+
+> [!TIP]
+> If a document is missing from the results, check its terms before you look at ranking. Elasticsearch's `_analyze` API shows the terms an analyzer produces. Run it on both the document text and the query.
 
 > [!WARNING]
-> The terms on disk were produced by the analyzer that was in force when each document was indexed. Change the analyzer and old documents keep their old terms, so queries analysed the new way silently miss them. An analyzer change needs a full reindex (section 14).
+> Changing the analyzer doesn't change terms that are already in the index. Old documents keep their old terms, so some searches will stop finding them without any error. You have to reindex the old documents (section 14).
 
-### What one posting records
+A query can use a different analyzer from the one used for indexing. For example, some systems add synonyms only to queries. The terms it produces still have to exist in the index.
 
-The analyzer emits one entry per occurrence, tagged with where it came from:
+### Each field has its own terms
 
-```text
-doc 42   title "Redis Cache Eviction"
+A ticket has several fields, such as `title`, `body`, `status` and `tenant_id`, and each one can have its own analyzer. The `title` and `body` hold ordinary text. `status` and `tenant_id` are stored whole, because `open` and `acme` must match exactly.
 
-redis    -> (doc 42, field title, position 0)
-cache    -> (doc 42, field title, position 1)
-eviction -> (doc 42, field title, position 2)
-```
+Each field also has its own terms. `title:redis` and `body:redis` are separate terms with separate posting lists. To search both fields, the engine looks up both terms. It can then give a match in the title a higher score than one in the body. The rest of this note leaves out the field name when only one field is involved.
 
-Grouped by term, these become the posting lists. A posting can therefore carry more than the document ID, and each extra field answers a question the ID cannot:
+### What a posting stores
+
+In section 1, doc 1 contained the words `redis cache eviction`. If those words are its title, indexing it adds these postings:
 
 ```text
-doc ID           which document matches
-term frequency   how many times the term occurs there; used for ranking (section 4)
-positions        where in the document; used for phrase queries (section 9)
-field            which field matched, so a title hit can outrank a body hit
-offsets          character ranges, used to highlight the match in a snippet
+title:redis      doc 1   frequency 1   positions [0]
+title:cache      doc 1   frequency 1   positions [1]
+title:eviction   doc 1   frequency 1   positions [2]
 ```
 
-These parts are read at different times, so engines store them in separate files. In Lucene, the library inside Elasticsearch, OpenSearch and Solr, document IDs and frequencies go in `.doc`, positions in `.pos`, offsets and payloads in `.pay`, and the term dictionary in `.tim` and `.tip`. A query for `redis AND failover` never opens `.pos`, because it needs no positions. That matters, because positions are the biggest part: on an index that stores them, the position stream is often larger than the document-ID stream.
+A posting can hold several kinds of information. Lucene stores them in separate files, so a query reads only the kinds it needs:
 
-You can now find the documents that match. A search box shows them in an order, best first, so the next step is deciding what "best" means.
+| Information | Used for | Main Lucene file |
+|---|---|---|
+| Doc ID | Finding matching documents | `.doc` |
+| Frequency: how many times the term appears in the field | Ranking (section 4) | `.doc` |
+| Positions: where the term appears, counted in words | Phrase searches (section 9) | `.pos` |
+| Offsets: where the term starts and ends, counted in characters | Highlighting matches | `.pay` |
+
+A search for `redis AND failover` doesn't need positions, so it never reads `.pos`. That saves a lot of reading, because positions often take up more space than doc IDs and frequencies together. You can choose whether to store positions and offsets for each field.
+
+The index can now find matching tickets. The next step is to decide which ones to show first.
 
 ## 4. Ranking the matches with BM25
 
-Ten thousand tickets may contain both `redis` and `failover`. A user reads the first ten. Ranking has to put the useful ten first, using only what the index knows: how often each word appears, how rare each word is, and how long each document is.
+Millions of tickets may contain `redis` or `failover`, but most users look only at the first ten. To choose those ten, the engine gives each match a score based on three ideas:
 
-Three observations drive every text-ranking formula:
+1. A ticket that says `failover` five times is probably more about failover than a ticket that says it once. Each extra mention should add less than the one before, or repeating a word would be an easy way to rank higher.
+2. Matching a rare word tells you more than matching a common one. If 200,000 tickets contain `failover` and 90 million contain `the`, matching `failover` tells you much more.
+3. A long ticket has more chances to contain a word, so a match in a short ticket should usually count for more.
 
-1. A ticket that says `failover` five times is probably more about failover than one that says it once. But the twentieth mention should not count twenty times as much as the first, or anyone can climb the ranking by repeating a word.
-2. Matching a rare word tells you much more than matching a common one. Thousands of tickets mention `redis`; very few mention `split-brain`.
-3. A ten-thousand-word ticket contains any given word by accident more often than a one-line title does, so long documents need to be marked down.
-
-The classic formula, TF-IDF, multiplies term frequency by a rarity weight. Its term frequency grows in a straight line, so it fails the first point: stuffing a word keeps paying. **BM25** is the formula that replaced it as the default in Lucene and in most search engines. It fixes the first point with a ceiling and the third with a length correction.
+**TF-IDF** is an older scoring method that multiplies how often a term appears in a document by how rare the term is. In its simplest form, 20 mentions score 20 times as much as one, which goes against the first idea. **BM25**, the default in Lucene, limits how much repeated mentions can add and adjusts for length:
 
 ```text
-score(D, Q) = sum over each query term q of
+score(D, Q) = the sum, over each query term q, of
 
-                       f(q, D) · (k1 + 1)
-     IDF(q) · ---------------------------------------
-              f(q, D) + k1 · (1 - b + b · |D| / avgdl)
+                       f(q, D) × (k1 + 1)
+     IDF(q) × ---------------------------------------
+              f(q, D) + k1 × (1 - b + b × |D| / avgdl)
 
   IDF(q) = ln( 1 + (N - n(q) + 0.5) / (n(q) + 0.5) )
 
-  f(q, D)  times q occurs in D            |D|    length of D in terms
-  avgdl    average document length        N      documents in the corpus
-  n(q)     documents that contain q
-  k1 = 1.2 and b = 0.75 by default in Lucene
+  f(q, D)  how many times q appears in this field of document D
+  |D|      the field's length in document D, in terms
+  avgdl    the field's average length
+  N        the number of documents that have this field
+  n(q)     how many of them contain q in this field
+  k1, b    settings; Lucene's defaults are k1 = 1.2 and b = 0.75
 ```
 
-The formula looks heavy, but each piece maps to one of the three observations.
+The first part, `IDF(q)`, is **inverse document frequency**, which measures how rare a term is. The fraction, called the **term frequency part** here, covers repeated words and document length.
 
-![BM25's term-frequency part rises steeply for the first few occurrences and flattens toward a ceiling of 2.2. A straight line for raw counts leaves the chart almost at once.](assets/inverted-index/04-bm25-saturation.svg)
+### Rare terms
 
-**`k1` sets the ceiling.** The fraction on the right grows with `f`, but it can never pass `k1 + 1`, which is 2.2. The figure plots it for a document of average length: one occurrence scores 1.00, two score 1.38, five score 1.77, and twenty score 2.08. The first occurrence earns almost half of everything the word can ever earn. Repeating a word stops paying quickly, which answers the first observation.
+IDF depends only on how many documents contain the term. With 100 million tickets:
 
-**`b` sets the length correction.** The term `|D| / avgdl` compares this document's length with the average. At `b = 0.75`, a document half the average length gets a denominator factor of 0.625, which raises its score, and one twice the average gets 1.75, which lowers it. Setting `b = 0` turns length correction off and `b = 1` applies it in full.
+| Term | Tickets that contain it | IDF |
+|---|---:|---:|
+| `the` | 90,000,000 | 0.11 |
+| `redis` | 3,000,000 | 3.51 |
+| `failover` | 200,000 | 6.21 |
+| `quorum` | 500 | 12.21 |
 
-**IDF rewards rare words.** With 100 million documents, a term found in 200,000 of them has `IDF = ln(1 + 99.8M / 200k) ≈ 6.21`. The word `the`, found in 90 million of them, has `IDF = ln(1 + 10M / 90M) ≈ 0.11`. Matching the rare term is worth about 59 times as much. Note that `N` and `n(q)` are counts over the whole corpus; section 13 shows what happens when no single machine knows them.
+The table rounds each IDF, but the calculations in this note use the full values. If everything else is the same, matching `failover` adds about 59 times as much to the score as matching `the`. The later sections use these same counts.
 
-> [!TIP]
-> BM25: rare words count most, repeats saturate at `k1 + 1`, long documents are marked down by `b`.
+### Repeated words and document length
 
-Production rankers add more signals on top: a boost for title matches, a bonus when query words appear close together (section 9), freshness, popularity, and, increasingly, a score from a neural model (section 15). BM25 stays underneath as the text signal.
+![The BM25 term frequency part for a document of average length. It's 1.00 at one mention, 1.38 at two, 1.77 at five and 2.08 at 20, and stays below 2.2. The raw count rises in a straight line and quickly leaves the chart.](assets/inverted-index/04-bm25-saturation.svg)
 
-BM25 has one more property that section 8 depends on. Each term's contribution has a known maximum: the term-frequency part cannot exceed `k1 + 1`, and IDF is fixed per term. So before scoring a single document, you know the most any term can add.
+For a ticket of average length, the term frequency part is 1.00 for one mention, 1.38 for two, 1.77 for five and 2.08 for twenty. It gets closer to `k1 + 1`, or 2.2, but never reaches it. A higher `k1` lets repeated words keep adding more to the score, and also raises that limit.
 
-At this point you have the whole idea: analyse, look up, intersect, rank. The rest of the note is about doing it on hundreds of millions of documents in milliseconds, and the first obstacle is the dictionary itself.
+Length is compared with the average, and `b` controls how much it matters. With `b = 0.75`, the length factor `(1 - b + b × |D| / avgdl)` is 0.625 for a ticket half the average length and 1.75 for one twice the average. The factor is in the denominator, so the shorter ticket scores higher. Setting `b = 0` turns off the length adjustment.
+
+### Scoring two tickets
+
+Section 2 found that docs 5 and 13 contain both words. Suppose the average ticket is 170 words long. Doc 5 is twice as long and mentions the words more often:
+
+| | Doc 5: 340 words | Doc 13: 85 words |
+|---|---:|---:|
+| Length factor | 1.75 | 0.625 |
+| `redis` | 3 mentions: 3.51 × 1.294 = 4.54 | 1 mention: 3.51 × 1.257 = 4.41 |
+| `failover` | 2 mentions: 6.21 × 1.073 = 6.67 | 1 mention: 6.21 × 1.257 = 7.81 |
+| Score | 11.21 | **12.22** |
+
+Doc 13 ranks first because it's short, even though it mentions each word only once. With `b = 0`, length wouldn't count, and doc 5 would win by 14.06 to 9.72. Before you change `k1` or `b`, measure the results on real searches where people have already judged which documents are relevant.
+
+BM25 scores are only useful for comparing results within the same query. A score of 12.22 doesn't mean the ticket is 12.22% relevant, and scores from different queries can't be compared. Many systems also use other signals, such as a higher weight for title matches, how recent a ticket is, or how close the query words are to each other (section 9).
+
+### The highest score a term can add
+
+The term frequency part is always below `k1 + 1`, and a term's IDF is the same for every document in the query. The most a term can add is therefore just under `2.2 × IDF`:
+
+```text
+redis      2.2 × 3.51 =  7.7
+failover   2.2 × 6.21 = 13.7
+```
+
+A ticket that contains only `redis` can never score as high as 7.7, so the engine knows this limit before it looks at the ticket. Section 8 uses it to avoid scoring most matches.
+
+> [!NOTE]
+> Lucene 8 and later [leave out the constant `k1 + 1`](https://issues.apache.org/jira/browse/LUCENE-8563), which divides these scores by 2.2. Elasticsearch's default BM25 [adds it back](https://github.com/elastic/elasticsearch/blob/main/server/src/main/java/org/elasticsearch/lucene/similarity/LegacyBM25Similarity.java). The order stays the same as long as every part of the score uses BM25 with the same `k1`. Lucene also rounds document lengths so that each fits in one byte, so a score you calculate by hand can differ slightly.
+
+Before the engine can score anything, it has to find each term's posting list. Section 1 treated the term dictionary as a simple table, but a large index can hold millions of terms.
 
 ## 5. Finding a term among millions
 
-Section 1 treated the term dictionary as a simple lookup table. On a real corpus it holds tens to hundreds of millions of distinct terms, because every typo, SKU, hex string and identifier is a term.
+Typos, codes and IDs are all terms, so an index can hold 100 million of them. One option is a hash map from each term to its posting list. At about 40 bytes for each term and its pointers, it would need about 4 GB of memory, even though most terms are rarely searched for. You could keep the hash map on disk, but hashing scatters similar words. It couldn't efficiently find every term that starts with `rep`, for example.
 
-A hash map from term to list location fails in two ways. Holding a hundred million strings with their pointers takes many gigabytes of heap per shard, more than you can keep in memory, and putting it on disk adds a disk read before every query even starts. A hash map also loses order, so it cannot answer "every term that starts with `rep`", which autocomplete, wildcards and range queries all need.
+Search engines keep the terms in sorted order on disk, divided into blocks. A much smaller **term index** records where the blocks are. It usually stays in the operating system's memory cache for files, called the **page cache**. The term dictionary stays on disk, and the engine reads only the blocks it needs.
 
-So engines keep the terms sorted on disk, in blocks, and keep a small index over those blocks in memory:
+### From a trie to a posting list
 
-```text
-term index       in RAM    maps a term to the disk block that holds it
-term dictionary  on disk   sorted terms, each with offsets into .doc, .pos, .pay
-```
+Lucene's term index stores the prefixes that its blocks have in common. A **trie** does this by storing one letter at each step, so prefixes that begin with the same letters share those steps. To follow a prefix, you start at the root and take one step for each letter.
 
-The RAM part has to be small enough to fit, which is where its data structure matters.
+![The term index on the left has the prefixes q, r and s, with ra, re and ro under r. The prefix re points to block 7. In block 7, the suffix dis stands for redis and gives offset 4096 in the .doc file. At that offset is the posting list for redis.](assets/inverted-index/05-term-dictionary.svg)
 
-### From a trie to an FST
+The term index holds prefixes of terms, so it doesn't contain `redis` itself. To look up `redis`:
 
-A **trie** stores strings as paths of letters from a root, so words that share a prefix share the path that spells it: `repair` and `replica` both start at the same `r → e → p` nodes. Looking up a term means following one edge per letter. Lucene uses a tighter version called a **finite state transducer (FST)**. It shares prefixes like a trie and also shares common endings, so a vocabulary full of `run`, `runs`, `running` and `runner` collapses further. As you walk the FST letter by letter it adds up an output value, and at the end of the word that value is the address of the term's block on disk.
+1. The engine follows `r`, then `e`. There's no `d` after `re`, so it stops. The prefix `re` points to block 7, which holds the terms that start with `re`.
+2. It loads block 7, from disk if it isn't already in the page cache. All the terms in this block start with `re`, so the block stores only the rest of each term. The engine looks for `dis` and finds offset 4096. The entry also holds the number of documents that contain the term, which is `n(q)` in section 4's IDF formula.
+3. It starts reading the `redis` posting list at offset 4096 in the `.doc` file.
 
-![In RAM, the path r-e-d-i-s is highlighted through an automaton whose prefixes are shared. The walk outputs block 7. On disk, block 7 lists redis, repair and replica with their posting-list offsets, and the redis row points to its posting list. A dashed bracket shows that stopping at "rep" lists repair and replica.](assets/inverted-index/05-term-dictionary.svg)
+Now look up `redix`, which isn't in this index. It starts with the same letters, so the engine loads block 7 and looks for `dix`. It isn't there, so the term doesn't exist and there's no posting list to read. If the term index has no block that could contain a term, the engine can stop before it even loads a block.
 
-Follow `redis` through the figure:
+By default, a Lucene block holds about 25 to 48 entries. If too many terms share one prefix, Lucene uses longer prefixes or splits the terms across several blocks.
 
-```text
-lookup("redis")
-  1. walk the FST in RAM: r -> e -> d -> i -> s; the output is block 7
-  2. read block 7 of the term dictionary from disk
-  3. find redis in the block and read its offset: .doc @ 4096
-  4. open the posting list at that offset
-```
+> [!NOTE]
+> Many articles, and Lucene versions before 10.3, describe the term index as a **finite state transducer (FST)**. An FST also follows letters to find a value, but it can save more space by sharing matching endings as well as matching beginnings. [Lucene 10.3](https://lucene.apache.org/core/10_3_0/core/org/apache/lucene/codecs/lucene103/blocktree/Lucene103BlockTreeTermsWriter.html) uses a trie for each field. Both connect block prefixes to blocks on disk. Since Lucene 8, the term index [can be read through the page cache](https://issues.apache.org/jira/browse/LUCENE-8635) instead of being loaded into the Java heap.
 
-Finding a list costs one step per letter, all in memory. Disk is read only for the block and the list. Mike McCandless reports the FST cutting term-index memory to a fraction of what a sorted map costs, which is how one machine can address billions of terms across its index files. See [Using Finite State Transducers in Lucene](https://blog.mikemccandless.com/2010/12/using-finite-state-transducers-in.html) and [Index 1,600,000,000 Keys with Automata and Rust](https://burntsushi.net/transducers/).
+### Prefixes, wildcards and typos
 
-### Autocomplete uses the same structure
+Because the terms are sorted, every term that starts with `rep` is next to the others. For `rep*`, the engine finds the first term that could match, such as `repair`, and reads forward until the terms no longer start with `rep`. In this example, it finds `repair` and `replica`, and then combines their posting lists in the same way as an OR.
 
-Because the structure is ordered, you can stop the walk early. Walk `r → e → p`, then list every word below that node: `repair`, `replica`. That is autocomplete, and in many engines the autocomplete structure and the term index are the same FST, not two copies of the vocabulary.
+Other searches have to check more terms. Matches for `*over` could be anywhere in the dictionary, so the engine may have to check every term. A **fuzzy** search allows for typos. For example, a search for `failovr` that allows one edit finds `failover`. Sorted terms let the engine skip groups of terms whose prefixes already need too many edits, but a fuzzy search can still match a lot of terms. Each match adds another posting list to combine, so engines limit how many terms these searches can use.
 
-```text
-prefix -> terms that start with it      autocomplete, ranked by what users search
-term   -> documents that contain it     search, ranked by relevance
-```
+### Autocomplete needs its own index
 
-Autocomplete ranks by behaviour rather than text: if many people search `redis cluster`, suggest it before `redis cache`, although both match `redis c`. Ranking the whole subtree at query time is too slow for a short prefix like `r`, whose subtree is most of the vocabulary. So high-traffic autocomplete stores the precomputed top completions at each prefix node. That costs memory and a rebuild as user behaviour changes, and in exchange every suggestion is one walk. [Search Autocomplete](../10-problems/06-search-autocomplete.md) builds the full system around this.
+Autocomplete also starts with a prefix, but it needs different data. The term index holds prefixes of single terms, such as `re`. Autocomplete has to suggest whole searches, such as `redis cluster`, and rank them by how often people use them.
 
-The dictionary now takes you to a posting list quickly. The list itself is still a plain array of integers, and for common terms that array is huge.
+It usually has its own trie or FST, built from past searches. After someone types `r`, checking every search that starts with `r` would take too long. Instead, a busy system stores the best suggestions at each prefix. This takes more memory, and the suggestions have to be updated as people's searches change, but each lookup only has to follow a few letters.
 
-## 6. Making posting lists small
+A trie finds matching prefixes. Autocomplete needs other features to correct typos, personalize suggestions, or block ones that shouldn't appear. [Search Autocomplete](../10-problems/06-search-autocomplete.md) covers the full system.
 
-The term `error` in a log index might appear in ten million documents. Stored as plain 32-bit integers, that one posting list is 40 MB. Across the whole vocabulary, an index stored this way would be larger than the text it indexes.
+The engine can now find a posting list, but the list itself can be large. The `redis` list has 3 million doc IDs.
 
-The fix uses the sorted order from section 2. Since IDs only go up, store the difference between each ID and the one before it, called the **gap**, instead of the ID itself:
+## 6. Making posting lists smaller
 
-![Doc IDs 1, 9, 420, 421, 900 become gaps 1, 8, 411, 1, 479. Raw storage is five 32-bit slots, 160 bits. Packed at 9 bits each, the same five values take 45 bits.](assets/inverted-index/06-gap-encoding.svg)
+Each doc ID can be stored in 4 bytes, so the 3 million doc IDs for `redis` take 12 MB. To estimate the size of the whole index, suppose a 1 KB ticket has 170 words, 100 of them different. Each different word creates a posting, so 100 million tickets create 10 billion postings. At 4 bytes each, the doc IDs alone would take 40 GB.
 
-Gaps are small numbers, and small numbers need few bits. The largest gap in the figure is 479, which fits in 9 bits. Store all five gaps at 9 bits each, write the width 9 once in the block header, and 160 bits become 45. To read the list back, add the gaps up as you go: 1, 1 + 8 = 9, 9 + 411 = 420, and so on.
+Because the IDs are in order, the engine can store a smaller number: the difference between each ID and the one before it. This is called a **gap**.
 
-> [!TIP]
-> Common terms compress best. The more documents a term appears in, the closer its IDs sit, so the smaller its gaps. The longest lists are the cheapest per entry.
+![Doc IDs 1, 9, 420, 421 and 900 become the gaps 1, 8, 411, 1 and 479. Five 32-bit numbers take 160 bits. At 9 bits each, the gaps take 45 bits.](assets/inverted-index/06-gap-encoding.svg)
 
-Real engines pack gaps in blocks of 128 at the block's widest gap, which is the scheme called **Frame of Reference**. Other codecs make other trades:
+The first gap is measured from 0. The largest gap, 479, needs 9 bits, so all five can be stored at 9 bits each. That takes 45 bits instead of 160, plus a small header that records the width. To get the IDs back, the engine adds up the gaps: 0 + 1 = 1, 1 + 8 = 9, 9 + 411 = 420, and so on.
 
-```text
-variable-byte    7 bits of value per byte, 1 bit says "more bytes follow"; a gap under 128 costs one byte
-Frame of Ref.    pack each block of 128 at the width of its largest gap
-PForDelta        pick a width that covers ~90% of the block, store the outliers separately
-Elias-Fano       about 2 + log2(u/n) bits per ID, with a fast built-in "jump to ID"
-Roaring bitmap   split IDs into 64K chunks; each chunk is an array, a bitmap or a run list
-SIMD-BP128       bit-packing decoded with vector instructions, billions of integers per second
-```
+### Packing postings in blocks
 
-One trade runs through all of them: smaller output against faster decoding. Elias-Fano and its relatives produce the smallest lists; Frame of Reference, PForDelta and SIMD-BP128 decode fastest. Ranked search jumps around inside lists far more than it reads them end to end, so decode speed wins, and Lucene's default format is block-based. Surveys put partitioned Elias-Fano and SIMD-BP128 as the practical leaders on different data; see [Pibiri and Venturini](https://arxiv.org/pdf/1908.10598) and the [SIGMOD'17 bitmap study](https://www.cs.purdue.edu/homes/csjgwang/pubs/SIGMOD17-Bitmap.pdf).
+If a whole list used one width, a single large gap would make every gap take up more space. Engines split the list into blocks and choose a width for each block, so a large gap affects only its own block. This note uses blocks of 128 postings, as Lucene 10.3 does. [Lucene 10.4](https://lucene.apache.org/core/10_4_0/core/org/apache/lucene/codecs/lucene104/Lucene104PostingsFormat.html) uses 256.
 
-The size result: a document ID that costs 4 bytes raw costs 1 to 2 bytes after gap encoding and block packing, and frequencies, which are mostly 1, cost well under a byte. A billion postings at 1.5 bytes is 1.5 GB instead of 4 GB. That difference decides whether the operating system's page cache can hold the index in RAM, and so it decides how fast a query is: decoding a posting block from the page cache takes on the order of 100 ns, and fetching a cold block from SSD takes on the order of 100 µs, a thousand times longer. See [Database Storage Engines](../04-storage/03-database-storage-engines.md).
+Common terms have smaller gaps, so each of their postings takes less space. If the matching tickets are spread randomly, the sizes are roughly:
 
-Compression creates a new problem. To find ID 10,000,000 in a gap-encoded list, you have to add up every gap before it. The list is small now, but you can only read it from the start.
+| Term | Average gap | Typical bits per gap | 4-byte IDs | Packed IDs |
+|---|---:|---:|---:|---:|
+| `redis` | 33 | 8 | 12 MB | 3 MB |
+| `failover` | 500 | 12 | 0.8 MB | 0.3 MB |
 
-## 7. Jumping through a list
+The width has to fit the largest gap in each block, which is why it's more than the average gap needs. If similar tickets arrive together, such as during an outage, their gaps are smaller and take up even less space.
 
-The intersection in section 2 walked both lists from the start. Look at what that costs when one list is short and the other is long. If `failover` has 3 postings and `redis` has 3 million, the walk reads 3 million `redis` IDs to find at most 3 matches.
+Packing every gap in a block at the same width is called **Frame of Reference** encoding. Engines use different methods for different lists:
 
-Turn it around. Loop over the short list, and for each of its IDs ask the long list one question: what is your first ID at or after this one? That operation is called **next-GEQ**, "next greater than or equal", also written `advance(d)`:
+| Method | How it works | Good for |
+|---|---|---|
+| Variable-byte | Uses 7 bits of each byte for the number and 1 bit to show whether another byte follows. A gap below 128 takes one byte. | Short lists, and postings left over after the last full block |
+| Frame of Reference | Uses the width of the block's largest gap. | Blocks with similar gaps, and fast decoding |
+| Patched Frame of Reference | Uses a width that fits most of the gaps and stores the few large ones separately. | Blocks with a few unusually large gaps |
+| Bitmap | Stores one bit for every document. | Terms found in a large share of documents |
+
+A bitmap for 100 million tickets is always 12.5 MB. That's wasteful for `failover`, but it stores the 90 million doc IDs for `the` at about 1.1 bits each. For more methods and how they compare, see [this survey of inverted index compression](https://arxiv.org/pdf/1908.10598).
+
+### Estimating the size of the index
+
+Suppose a test on sample tickets gives these average sizes:
 
 ```text
-for each doc ID d in failover:        3 entries
-    redis.advance(d)                  next-GEQ: a jump, not a scan
-    if redis.current == d: emit d
+doc IDs       10 billion postings  × 1.2 bytes  = 12 GB
+frequencies   10 billion postings  × 0.3 bytes  =  3 GB
+positions     17 billion words     × 1 byte     = 17 GB
+term dictionary, skip data and other data       ≈  3 GB
+                                          total ≈ 35 GB
 ```
 
-For this to be fast, the long list must be able to jump to `d` without decoding everything before it. So each block of 128 gaps gets a small header, called **skip data**, that records the last document ID in the block and where the next block starts.
+Most words appear once in a ticket, so frequencies take up little space. There's one position for every word, so positions make up about half of this index. Measure your own data before you choose hardware, because these averages depend on the text and the index settings.
 
-![The failover list has three IDs: 5,012, 20,450 and 30,877. The redis list is eight blocks of 128 IDs, each headed by its last ID. Each failover ID points down to the one redis block whose range covers it; those three blocks are decoded and the other five are skipped.](assets/inverted-index/07-skip-jumps.svg)
+A smaller index also makes searches faster, because more of it fits in the page cache. Reading and decoding a block already in memory takes roughly 100 ns. Reading it from an SSD takes roughly 100 µs, about 1,000 times as long. [Database Storage Engines](../04-storage/03-database-storage-engines.md) explains the page cache.
 
-Follow `5,012` in the figure. The first block ends at 1,900 and the second at 4,100, so neither can hold 5,012. The third ends at 6,050, so it can. The engine reads the headers, decodes only that block of 128, and finds its answer there. Three lookups decode three blocks. The other five are never decoded.
+Gaps do have a downside. To find one doc ID, the engine would normally have to add up every gap before it. The next section shows how to start partway through the list.
 
-> [!TIP]
-> Drive an AND from the shortest list. The cost becomes the length of the short list times the cost of one jump, whatever the length of the long list.
+## 7. Skipping through a list
 
-For very long lists one level of headers is still a lot to scan, so Lucene stacks several levels: a higher level has one entry per many blocks, and `next-GEQ` descends from coarse to fine. The textbook version in [Manning et al.](https://nlp.stanford.edu/IR-book/html/htmledition/faster-postings-list-intersection-via-skip-pointers-1.html) places about `sqrt(P)` evenly spaced skip pointers in a list of length `P`.
+Suppose a user searches for `quorum AND redis`. `quorum` is in 500 tickets and `redis` is in 3 million. The method in section 2 could read all 3 million `redis` IDs to find at most 500 matches.
 
-Skips speed up AND and do nothing for OR. An AND can jump past any range the short list does not touch. An OR must return every document in either list, so there is nothing to jump past.
-
-Skipping makes matching cheap. It does not help when the query is an OR over common words and the engine must still compute a BM25 score for every match. That is the next problem.
-
-## 8. Not scoring most matches
-
-Search for `redis OR failover OR cache` and millions of documents match. The simple plan scores every match, sorts them, and returns the top 10. Nearly all of that scoring is wasted, because only 10 results survive.
-
-Engines avoid it with **dynamic pruning**: skip any document that provably cannot make the top 10, without scoring it.
-
-Keep the best 10 results found so far in a small heap. The score of the 10th best is the bar a new document must clear to get in. Call it **θ** (theta). It starts at zero and only goes up as better documents arrive.
-
-Now recall the property from section 4: each term's contribution to a BM25 score has a known maximum. Before scoring a document, add up the maximums of the terms it could contain. That is the best score it could possibly reach. If the best case is below θ, the document cannot enter the top 10, so skip it without decoding its frequencies or computing anything.
-
-### Skipping whole blocks
-
-A per-term maximum is a loose bound, because it is the best score anywhere in the corpus. **Block-Max WAND** tightens it. When the engine writes each block of 128 postings (section 6), it also records the highest score any document in that block can get for that term. At query time it adds up the block maximums for each range of document IDs and compares the total with θ.
-
-![Eight columns, one per block of 128 doc IDs. Each column stacks the block maximum for redis and for failover. A dashed line marks θ = 3.0. Three columns reach 3.8, 4.1 and 3.4 and are scored; the other five stay below the line and are skipped without decoding.](assets/inverted-index/08-block-max-wand.svg)
-
-In the figure, θ is 3.0. The first column's best possible total is 1.1, so no document in those 128 can beat the current 10th result, and the block is never decoded. The second column can reach 3.8, so the engine decodes it and scores its documents properly. Five of the eight blocks are skipped whole.
-
-As better results fill the heap, θ rises, more blocks fall below it, and the query skips more. A query gets faster the longer it runs.
-
-### How WAND picks the next document
-
-The original algorithm, **WAND** (weak AND), applies the same bound one document at a time, and Block-Max WAND runs the same loop with block bounds:
+The engine can instead start with the shorter list and use it to decide where to look in the longer one. For each `quorum` ID, it asks for the first `redis` ID that's equal or higher. Lucene calls this operation `advance(d)`, and research papers call it **next-GEQ**, short for "next greater than or equal":
 
 ```text
-WAND
-  keep one cursor per query term, each sitting on its current doc ID
-  sort the cursors by doc ID
-  walk down them, adding each term's maximum score, until the sum reaches θ
-    the cursor where the sum first reaches θ is the pivot
-    no document before the pivot's doc ID can reach θ
-  advance every cursor to the pivot doc ID with next-GEQ (section 7)
-  fully score the pivot document; if it beats θ, push it into the heap and raise θ
+d = the first quorum ID
+while d exists:
+    r = redis.advance(d)
+    if r doesn't exist: stop
+    if r == d:
+        keep d
+        d = the next quorum ID
+    otherwise:
+        d = quorum.advance(r)
 ```
 
-Every document the cursors jump over was ruled out by arithmetic, never scored. **MaxScore** is a related method that splits the terms into those that can reach θ on their own and those that cannot, and only starts candidates from the first group.
+If `redis` moves past `d`, that document can't match. Any later match must be at `r` or after it, so the engine moves `quorum` forward to `r` or the next ID after it.
 
-All of these return exactly the same top 10 as scoring everything. Pruning only skips documents that could not have made the list. Lucene's move from MaxScore to Block-Max WAND sped up query evaluation by an order of magnitude ([the story](https://www.researchgate.net/publication/340573292_From_MAXSCORE_to_Block-Max_Wand_The_Story_of_How_Lucene_Significantly_Improved_Query_Evaluation_Performance), and [Mallia et al. on making it faster](https://www.antoniomallia.it/uploads/ECIR19a.pdf)).
+### Finding the right block
+
+To skip a block, the engine needs to know where its doc IDs end. Each block therefore has **skip data** that records its last doc ID and where the next block starts.
+
+![Eight redis blocks with their last doc IDs. Looking for 5,012 decodes block 2 and finds 5,012. Looking for 20,450 decodes block 5 and returns 20,466, which isn't a match. Looking for 30,877 decodes block 7 and finds 30,877. The other five blocks are skipped.](assets/inverted-index/07-skip-jumps.svg)
+
+To find `redis.advance(5,012)`, the engine checks the last ID in each block:
+
+1. Blocks 0 and 1 end at 1,900 and 4,100, so they can't contain 5,012.
+2. Block 2 ends at 6,050, so the answer must be there. The engine decodes only this block.
+3. The first gap in block 2 is measured from 4,100, the last ID in block 1. The engine starts there and adds the gaps until it reaches 5,012 or goes past it. It finds 5,012, so this is a match.
+
+For the next `quorum` ID, 20,450, the engine skips blocks 3 and 4 and decodes block 5. It finds that the next `redis` ID is 20,466, so 20,450 isn't a match. It then calls `quorum.advance(20,466)`, which returns 30,877. Block 7 contains 30,877, so that's a match. With no `quorum` IDs left, the search ends with 5,012 and 30,877.
+
+### When skipping helps
+
+The `redis` list has 3 million postings, or 23,438 blocks of 128. The 500 `quorum` lookups decode at most 500 of those blocks, about 2%.
+
+Now search for `failover AND redis`. `failover` is in 200,000 tickets, which is about 8.5 lookups for each `redis` block. If those tickets are spread evenly, the engine has to decode almost every block. Starting with `failover` still means fewer lookups than starting with `redis`, but skipping saves little decoding. Skipping saves the most when the short list has far fewer IDs than the long list has blocks.
+
+Checking the skip data for 23,438 blocks also takes time, so Lucene has a second level with one entry for every 32 blocks. That's 733 entries for `redis`. The engine uses the second level to get close to the right place, then checks the blocks in that group.
+
+Skipping works here because an AND needs both terms. If an OR needs every match, it can't skip any IDs. An OR that needs only the best 10 results can skip some, as long as it knows they can't score high enough.
+
+## 8. Skipping documents that can't reach the top results
+
+A search for `redis OR failover` can match up to 3.2 million tickets, but the user needs only the best 10. **Dynamic pruning** finds the same top 10 without scoring every match.
+
+The engine keeps the 10 best tickets it has found so far in a min-heap, with the lowest-scoring one on top. That ticket's score is **θ** (theta), the score to beat. The heap isn't full until the engine has found 10 matches, so it can't skip any tickets based on their scores before then. After that, a new ticket must score above θ to replace the one on top. Each replacement can raise θ, but it never goes down. In this example, the engine breaks ties by keeping the lower doc ID, so a later ticket with the same score can't enter the heap.
+
+### Using the highest score for each term
+
+Section 4 showed that `redis` can add up to 7.7 to a score and `failover` up to 13.7. Together, they can add up to 21.4. The engine compares these limits with θ:
+
+| θ | Tickets that could still beat θ | What the engine does |
+|---|---|---|
+| Below 7.7 | Those with either word | Checks both lists. |
+| From 7.7 up to 13.7 | Those with `failover` | Goes through `failover` and checks whether each ticket also has `redis`. |
+| 13.7 or higher | Those with both words | Treats the search as an AND and skips ahead as in section 7. |
+
+Once θ reaches 7.7, a ticket with only `redis` can't make the top 10. The engine no longer uses the 3 million `redis` postings to find tickets. It uses them only to add to the score of tickets found through `failover`, which is in 200,000 tickets.
+
+This method is called **MaxScore**. It also works with more terms. Suppose the search adds `cache`, which is in 5 million tickets and can add up to 6.6. Together, `redis` and `cache` can add up to 14.3. Once θ reaches 14.3, a ticket must contain `failover` to beat it. `redis` and `cache` are then **non-essential terms**, because even together they can't beat θ. The engine finds tickets using the remaining **essential term**, `failover`.
+
+**WAND** (weak AND) applies the same limits to each list's current position. Suppose θ is 15, `redis` is at doc 40, and `failover` is at doc 900. WAND puts the lists in order of their current doc IDs and adds their limits until the total is above θ:
+
+```text
+redis      doc 40    adds up to 7.7    total  7.7   can't beat 15
+failover   doc 900   adds up to 13.7   total 21.4   can beat 15
+```
+
+Docs 40 to 899 can contain only `redis`, so none of them can beat 15. Doc 900, the first one that could, is called the **pivot**. The engine calls `redis.advance(900)`. If that returns 900, doc 900 contains both words and gets scored. If it returns 905, the order has changed and the engine repeats the check, which makes doc 905 the next pivot. It then calls `failover.advance(905)`.
+
+### Using the highest score in each block
+
+A term's overall limit may come from a short ticket that uses the term many times. Most parts of its posting list have lower limits, so the engine also works out a limit for each block. **Block-Max WAND** adds these block limits to WAND, and MaxScore can use them too.
+
+Each term has its own blocks. `failover` is less common than `redis`, so 128 `failover` postings cover a wider range of doc IDs. The engine splits the doc IDs wherever a block for either term ends, then adds the two limits for each range:
+
+![The failover list has two blocks and the redis list has five, covering doc IDs 0 to 42,000. Their edges create six ranges with combined limits of 12.2, 14.8, 11.9, 15.4, 17.6 and 15.9. θ is 15.0, so the first three ranges are skipped.](assets/inverted-index/08-block-max-wand.svg)
+
+When θ is 15.0, the engine can skip the first three ranges, where the limits are 12.2, 14.8 and 11.9. It never has to decode F0, R0 or R1, because those blocks cover only skipped ranges. R2 covers docs 15,001 to 28,000. Its first part is skipped, but the engine still has to decode the block because docs 21,001 to 28,000 could beat θ.
+
+The last three ranges could contain a better result, so the engine looks for matching tickets there. A limit of 15.4 doesn't mean that any ticket actually scores 15.4, because the two highest scores may come from different tickets. If θ rises to 16, the engine can also skip any of the 15.4 and 15.9 ranges it hasn't reached yet.
+
+### How blocks store their limits
+
+A block is never changed after it's written, but its highest score can change. As new tickets arrive, `N`, `n(q)` and the average length change, and so do the BM25 scores. Storing one maximum score for each block would soon give the wrong limit.
+
+Lucene stores the frequency and length pairs that could produce the highest score, which it calls **impacts**. Suppose a `redis` block has three postings:
+
+```text
+3 mentions in a 340-word ticket    keep
+1 mention  in an 85-word ticket    keep
+1 mention  in a 200-word ticket    drop
+```
+
+The last ticket can't score higher than the second one, because they have the same number of mentions and the last ticket is longer. The first two can't be compared without the current average length and settings, so Lucene keeps both. During a search, it calculates both scores using the current values. For the tickets in section 4, the scores are 4.54 and 4.41, so the block's limit is 4.54.
+
+### When pruning saves less work
+
+Pruning saves more work when θ rises quickly. [The team that added Block-Max WAND to Lucene 8](https://pmc.ncbi.nlm.nih.gov/articles/PMC7148045/) found that searches ran 3 to 7 times faster in Lucene's own benchmarks. On two large web collections, searches for the top 10 results were 3.2 to 3.4 times faster, but searches for the top 1,000 were only 1.3 to 1.5 times faster. With more results to keep, θ is lower and the engine can skip less. Current Lucene uses a version of MaxScore with block limits for ordinary top-`k` OR searches. It uses WAND with block limits for some others, such as OR searches that must match at least two terms.
 
 > [!CAUTION]
-> Pruning works only when you need the top k. An exact count of all matches forces the engine to visit every match, so Elasticsearch stops counting at 10,000 by default and reports "10,000+" instead of giving up pruning.
+> Pruning doesn't count the documents it skips, so it can't give an exact total. By default, Elasticsearch counts accurately up to 10,000 matches. If there are more, it reports at least 10,000 and can keep skipping. Setting `track_total_hits` to `true` gives the exact total, but makes the engine visit every match.
 
-### One shard's query, end to end
-
-Here is everything so far in order, for one machine's share of the index:
-
-```text
-analyse the query
-  -> look up each term in the in-RAM term index           microseconds
-  -> open its posting lists from every segment             page cache
-  -> apply filters as cached bitsets                       tenant, time, ACLs (section 10)
-  -> Block-Max WAND over BM25                              most matches never scored
-  -> local top k
-  -> fetch stored fields for the k results                 title, snippet
-```
-
-On a warm index, analysis takes the low hundreds of microseconds, term lookups a few microseconds, decoding and WAND from hundreds of microseconds into the low milliseconds depending on how common the terms are, and fetching `k` stored documents a few hundred microseconds. The median query lands in the low milliseconds. The slow tail comes from cold blocks, large ORs and garbage-collection pauses.
-
-One query type does not fit this pipeline: a phrase. Document IDs say that two words occur in the same document, not that they are next to each other.
+BM25 uses how often each word appears, but it doesn't check whether the words are next to each other. Phrase searches need to know each word's position too.
 
 ## 9. Phrases and positions
 
-`"redis failover"` in quotes means the two words must be adjacent and in that order. A ticket with `redis` in the title and `failover` three paragraphs down matches `redis AND failover` but not the phrase. To check adjacency, the engine needs the positions stored in section 3.
+A search for `"redis failover"`, in quotes, finds only text where `redis` comes immediately before `failover` in the same field. The positions from section 3 let the engine check this.
 
-Run the document-level intersection first, exactly as before. Then, for each document that survives, intersect the two position lists. The phrase occurs wherever `failover` sits exactly one position after `redis`.
+The engine first finds documents that contain both words, which gives docs 5 and 13 from section 2. It then reads the positions in each document and looks for a `failover` position that's one higher than a `redis` position:
 
-![A number line of positions 0 to 14. redis occurs at 0, 5 and 12; failover at 6 and 13. Arrows marked +1 join 5 to 6 and 12 to 13.](assets/inverted-index/09-positions.svg)
+![Doc 5 has redis at positions 0, 5 and 12, and failover at 6 and 13. The phrase appears at 5 and 6, and at 12 and 13. Doc 13 has redis at 3 and failover at 20, so it doesn't contain the phrase.](assets/inverted-index/09-positions.svg)
 
-```text
-in one document
-  redis    at positions [0, 5, 12]
-  failover at positions [6, 13]
+Doc 5 contains the phrase twice. Doc 13 contains both words, but they aren't next to each other. Position lists are sorted too, so the engine can compare them as in section 2. The difference is that it looks for positions one apart instead of equal positions. For a three-word phrase, the third word must be two positions after the first.
 
-  5 + 1 = 6     match
-  12 + 1 = 13   match
-  0 + 1 = 1     failover is not at 1, no match
-```
+In section 4, doc 13 ranked above doc 5. If people searching for `redis failover` usually mean the phrase, you can keep the normal search and add a bonus for documents that contain it. Doc 5 could then rank first, and doc 13 would still be in the results. Requiring the phrase would remove doc 13 completely.
 
-This is the same two-pointer merge over sorted lists from section 2, one level deeper: document IDs inside a posting list, then positions inside a document. A phrase of `n` words walks `n` position lists together.
+### Allowing words between the terms
 
-A **proximity** query relaxes the rule. `"redis failover"~3` matches when the words are within three positions of each other, possibly reordered, and closer matches score higher.
+Phrase searches can allow a limited amount of movement, called **slop**. In Lucene, slop is the number of positions the words may move to match the phrase. `redis cluster failover` matches `"redis failover"~1` because moving `failover` back one position puts the two words next to each other. `failover redis` has the words in reverse order, so it needs a slop of at least 2. Closer matches score higher.
 
-Positions cost a lot. The position stream is often the largest part of the index, which is what pushes an index toward the 50% end of section 1's range, and a phrase query has to read it, so it touches more bytes than a term query and gives pruning less to skip.
+### Choosing how to support phrases
 
-> [!TIP]
-> If a few phrases are searched constantly, index them as single terms. A **shingle** is a word pair, such as `redis_failover`, stored as one term, so the phrase becomes one dictionary lookup with no position work.
+A phrase search has to read the positions for each document that contains all its words. If the words are common, it may have to check many documents, even if few contain the phrase. Section 6 estimated that positions make up about half the index, so you may want to store them only for some fields. An ID field that needs exact matches doesn't need them. The main options for a text field are:
 
-```text
-positions          intersect .pos at query time    large .pos stream     any phrase, proximity
-shingles           one term lookup                 larger dictionary     known hot phrases
-character n-grams  one term lookup                 much larger index     substring, wildcard
-```
+| Option | What it costs | Good for |
+|---|---|---|
+| Store positions | A larger index, and more reading during phrase searches | Any phrase, or words near each other |
+| Index pairs of words as single terms, called **shingles** | Many more terms, and a larger index | Frequent two-word phrases, such as `redis_failover` |
+| Check the original text | Slower phrase searches, because the engine has to read the text of each possible match | Logs, where phrase searches are rare and space matters more |
 
-Enable positions per field. An ID or tag field will never see a phrase query, and storing positions for it inflates the most expensive part of the index for no benefit.
+Elasticsearch's [`match_only_text`](https://www.elastic.co/docs/reference/elasticsearch/mapping-reference/match-only-text) field uses the last option. It also doesn't rank matches with BM25.
 
-Phrases still get scored. The other half of a typical query never does.
+Indexing short sequences of characters, called **character n-grams**, solves a different problem: searching for text inside words. With three-character n-grams, `failover` is stored as `fai`, `ail`, `ilo`, `lov`, `ove` and `ver`, so the engine can look up parts of the word. This makes the index much larger, and the engine may need to check the original text to confirm a longer match.
 
-## 10. Filters and doc-values
+These searches all look for words. Many also have conditions, such as showing only open tickets from one customer.
 
-Most real queries carry conditions that are not about relevance at all: `tenant = acme`, `status = open`, `created_at` in the last 30 days, `acl contains group-7`. A document either passes or it does not. Such a condition is a **filter**, and because it has no score, it can be handled much more cheaply than a ranked term.
+## 10. Filters, sorting and returned fields
 
-Represent each filter as a **bitset**: one bit per document in the segment, 1 if the document passes. Combining filters is then a bitwise AND, which a CPU does 64 documents at a time.
+A support agent at Acme searches for `redis`, but should see only `tenant_id = acme` and `status = open` tickets. These conditions are **filters**. Each ticket either passes or doesn't, and a filter doesn't change its score.
 
-![Columns are documents 0 to 11. Rows show bitsets for redis candidates, tenant = acme and status = open. The AND of the three rows is 1 only at documents 1, 7 and 10.](assets/inverted-index/10-filter-bitsets.svg)
+### Finding the documents that pass a filter
 
-Three properties make filters cheap. A filter is never scored, so none of section 4 or 8 runs. The set of documents with `tenant = acme` is the same for every query this hour, so the bitset can be computed once and reused. And a segment never changes once written (section 11), so a bitset cached for a segment stays valid until a merge replaces that segment. Stored as compressed bitmaps such as Roaring, `tenant = acme AND status = open` costs two cheap intersections.
+The engine chooses how to find matches based on the type of filter:
 
-```text
-ranked clause   redis        -> posting lists -> Block-Max WAND -> scored candidates
-                                                                       | AND
-filter          tenant=acme  -> cached bitset ---------------------------+--> results
-filter          status=open  -> cached bitset ---------------------------/
-```
+- For an exact value such as `status = open`, it uses that term's posting list. `open` is a term in the `status` field, so this is a normal index lookup.
+- For a range of numbers or dates, such as tickets from the last 30 days, Lucene uses a **BKD tree**. It stores the values in blocks and records the lowest and highest value for each part of the tree. A search can skip any part outside the range.
 
-> [!CAUTION]
-> Cache filters that many queries share, such as tenant, status and language. A per-user filter like `user_id = 12345` or a one-off time range will never be reused, and caching it evicts entries that would have been.
+If another condition has already narrowed down the results, the engine can check each remaining document instead. Suppose the tickets were created evenly over a year. The last 30 days would then include about 8 million of them. A search for `quorum` has only 500 matches, so it's faster to check those 500 dates than to collect 8 million doc IDs. To do this, the engine has to look up the date for each doc ID, using the stored columns described at the end of this section. Lucene compares the cost of the two methods and chooses between them.
 
-### The forward column you also need
+### Applying filters before choosing the top results
 
-The inverted index answers "which documents have this value?". Sorting by price, counting results per category for facets, and filtering on a numeric range need the opposite: "what is this document's value?". That is the forward direction from section 1, and engines store it separately as **doc-values**: a column per field, one value per document, written next to the inverted index and read through the page cache.
+The engine combines filters as part of the search. A document must pass every filter before it can be added to the top-10 heap:
 
-```text
-inverted index   "redis" -> [17, 42, 88]               matching
-doc-values       price[17] = 9.99, price[42] = 14.50   sorting, facets, range filters
-```
+![For docs 0 to 11, the tenant and status filters are combined. The redis posting list has docs 1, 2, 4, 7, 8 and 10. Docs 1, 7 and 10 pass both filters and are scored. Docs 2, 4 and 8 are skipped.](assets/inverted-index/10-filter-bitsets.svg)
 
-A search index is therefore both. Text matching reads the inverted index; sorting and aggregation read doc-values.
+Each filter in the figure is shown as a **bitset**, with one bit for each document. A 1 means the document passes. The engine combines the two filters with AND, then checks the bit for each `redis` match. Docs 2, 4 and 8 don't pass, so they aren't scored. The engine doesn't always need a bitset. It can also move through the filters' posting lists as in section 7.
 
-Filtering is one place where lexical search clearly beats vector search, as section 15 shows. Before that, there is a question every section so far has avoided: how does a new document get into structures that are sorted, compressed and cached?
+If the engine filtered after finding the top results, it could miss some. Suppose a search needs two results, and tickets from other customers score 20 and 19. θ would be 19, so pruning would skip an Acme ticket that could score at most 12. The filter would then remove the other two tickets and leave no results, even though Acme had a match. Filtering first lets only Acme tickets raise θ.
 
-## 11. Writing without editing: immutable segments
+### Reusing filter results
 
-Picture adding one new ticket that contains `redis`. The `redis` posting list is gap-encoded, packed in blocks with skip headers, possibly cached as part of a filter, and being read by hundreds of queries right now. Inserting an ID into its middle means re-encoding blocks and fixing headers under a lock that blocks those readers. No engine does this.
+If a filter is expensive and used often, the engine can keep its result as a bitset. It does this separately for each **segment**, a part of the index that can't change after it's written (section 11). Because a segment's documents don't change, the cached result stays valid for that segment. Deleted documents are checked separately.
 
-Instead the index is a set of **segments**. A segment is a small, complete index of its own, with its own term dictionary, posting lists and document numbering, and once it is written nobody edits it.
+A bitset for 100 million tickets takes 12.5 MB. Caching one for each of 1,000 users would take 12.5 GB, and each user's filter might never be used again. Lucene decides what to cache using these [rules](https://github.com/apache/lucene/blob/main/lucene/core/src/java/org/apache/lucene/search/UsageTrackingQueryCachingPolicy.java):
 
-![Documents gather in a memory buffer. A refresh writes them out as small segments A, B, C and D. Segments B and C each contain one crossed-out deleted document. A merge combines all four into one segment of 11 documents, dropping the two deleted ones.](assets/inverted-index/11-segments.svg)
-
-New documents collect in an in-memory buffer. Every so often the buffer is written out as a new small segment. A query searches every segment and combines the results:
-
-```text
-segment A    redis -> [1, 7, 9]      cache -> [7]
-segment B    redis -> [2, 4]         slot  -> [4]
-
-query "redis"   read A -> [1, 7, 9]
-                read B -> [2, 4]
-                combine -> candidates from both
-```
-
-Never editing pays off in several places at once. Readers see a stable snapshot with no locks. Lists can be sorted, compressed and memory-mapped because nothing will rewrite them. Cached filter bitsets stay valid. And a new segment appears to queries all at once or not at all.
+- It never caches a filter for a single term, such as `status = open`, because reading a posting list is already fast.
+- By default, it keeps track of the last 256 filters used. It can cache an expensive one, such as a date range, after 2 uses. Most others need 4 or 5.
+- It caches results only for [larger segments](https://github.com/apache/lucene/blob/main/lucene/core/src/java/org/apache/lucene/search/LRUQueryCache.java). They must have more than 10,000 documents and be more than half the average segment size.
 
 > [!TIP]
-> If you know LSM trees, you already know this design: a segment is an SSTable, and merging segments is compaction. The read, write and space trade-offs in [LSM Trees](../04-storage/04-lsm-trees.md) carry over unchanged.
+> Round time ranges when users don't need an exact time. A filter for the last 30 days that starts at `now-30d` has a new start time for every search, so its cached result can't be reused. In Elasticsearch, `now-30d/d` rounds the start to the beginning of the day, so every search that day can use the same result.
 
-### Merging
+### Looking up values by document
 
-The cost is segment count. Every refresh adds a segment, every query searches every segment, and the per-query work, open files and cache misses grow with the count. So a background process merges small segments into larger ones.
+A posting list takes you from a value to its documents. Some tasks need the opposite: starting with a document and looking up its values. This is the forward direction from section 1. Search engines store these values in two ways:
 
-A merge reads data that was already written and writes it again, so merging is a standing write cost. How hard to merge is the same choice LSM compaction makes:
+- **Doc values** store one field for many documents together, like a column in a table. The engine uses them for sorting by date, for **facets** such as the number of tickets in each category, and for the filter checks above.
+- **Stored fields** keep all of a document's saved fields together, like a row in a table. The engine uses them to return the ticket ID, title and other details. In Elasticsearch, the stored `_source` holds the original JSON document.
+
+| Structure | Example question |
+|---|---|
+| Posting list | Which docs contain `redis`? |
+| BKD tree | Which docs were created in the last 30 days? |
+| Doc values | When was each of these docs created? |
+| Stored fields | What should be shown for doc 5? |
+
+Sorting 10,000 matches by date reads only the `created_at` column. Getting the same dates from stored fields would mean reading 10,000 saved documents. Stored fields work best when the engine needs several fields from a few documents, such as the 10 results it will show.
+
+Every structure so far assumes that its data stays the same. New tickets still arrive all the time, so the engine needs a way to add them.
+
+## 11. Adding, updating and merging documents
+
+Suppose a new ticket contains `redis`. If it has the highest doc ID, its posting belongs at the end of the `redis` list. Adding it there would still change the list's last block, its skip data and the document count in the term dictionary. The ticket's other words have lists that would need the same changes, while searches are reading them. Compressed blocks are usually packed together, so there's no room to grow one without moving the data after it.
+
+Lucene avoids this by never changing an existing list. It collects new documents in memory, then writes them as a new **segment**. Each segment is a complete small index, with its own term dictionary, posting lists and doc IDs. Once a segment has been written, none of its documents or posting lists change.
+
+### Searching several segments
+
+Doc IDs start at 0 in every segment. To tell them apart during a search, Lucene gives each segment a **base** equal to the total number of documents in the segments before it. Suppose segment A has 3 documents and segment B has 2:
 
 ```text
-tiered     merge segments of similar size, keep a bounded number per size tier
-           lower write cost, more segments for each query to search
-           Lucene TieredMergePolicy (the default), Cassandra STCS
-
-levelled   keep non-overlapping levels, merge into the next level down
-           fewer segments to search, higher write cost
-           RocksDB, Cassandra LCS
+segment A   base 0   redis → [0, 1]   search-wide IDs 0 and 1
+segment B   base 3   redis → [0, 1]   search-wide IDs 3 and 4
 ```
 
-Lucene's `TieredMergePolicy` works out a budget for how many segments are allowed and, when the index is over budget, picks the cheapest merge that brings it back under. Measured write amplification for tiered designs runs from single digits into the low teens, which is below levelled.
+These search-wide IDs are only used for the current set of segments. The engine searches each segment and uses one heap for the results, so a high score in A raises θ and can help it skip blocks in B. To calculate IDF, it adds up the document counts from all the segments, so a term has the same IDF in each one. Each segment adds more work, because the engine has to look up every term again and go through another set of posting lists.
 
-Merge too lazily and queries slow down from searching too many segments. Merge too eagerly and merge I/O steals disk bandwidth from queries. Two levers follow. Merge throttling caps background merge I/O so it cannot starve queries. A **force-merge** collapses an index into one or a few large segments; see McCandless on [visualising segment merges](https://blog.mikemccandless.com/2011/02/visualizing-lucenes-segment-merges.html).
+### Updating a ticket
+
+Segment A contains the three tickets from section 1. Someone changes T-802 from `redis cache eviction` to `redis cache failover`, and someone else creates T-804 with the text `redis quorum loss`. Segments can't be edited, so the engine handles the update as a delete followed by an add:
+
+1. It looks up T-802 in the index. The ticket ID is stored as a term too, and its posting points to doc 1 in segment A.
+2. It marks that document as deleted. Each segment with deleted documents has a **live-docs bitmap**, which uses one bit for each document to show whether it's still live. The bitmap is stored separately. When it changes, Lucene writes a new version and leaves the rest of the segment alone.
+3. It adds the new version of T-802 to the memory buffer. T-804 goes into the same buffer.
+4. At the next refresh (section 12), the buffer becomes segment B. New searches see the delete and the new version together. Searches that are already running continue to use the old bitmap and segment A, so they see the old version of T-802.
+
+The left side of this figure shows both segments after the refresh:
+
+![Segment A has T-801 at doc 0, the deleted version of T-802 at doc 1 and T-803 at doc 2. Segment B has the new T-802 at doc 0 and T-804 at doc 1. After the merge, segment C has T-801 at doc 0, T-803 at doc 1, T-802 at doc 2 and T-804 at doc 3. Its redis list is 0, 2 and 3.](assets/inverted-index/11-segments.svg)
+
+A search for `redis` finds docs 0 and 1 in both segments. Doc 1 in segment A is deleted, so the engine skips it and returns T-801, T-802 and T-804. The deleted document and its posting still take up space. It's also still included in the document counts used to calculate IDF.
+
+### Merging segments
+
+Segments add up over time, so a background process **merges** some of them into a new one. The right side of the figure shows segments A and B merged into segment C:
+
+1. The merge skips deleted documents and assigns new doc IDs to the rest. In segment A, doc 0 stays doc 0 and doc 2 becomes doc 1. In segment B, docs 0 and 1 become docs 2 and 3.
+2. It reads the posting lists for each term in both segments, removes deleted documents, and changes the remaining doc IDs. For `redis`, `[0, 1]` in A becomes `[0]`, and `[0, 1]` in B becomes `[2, 3]`. The merged list is `[0, 2, 3]`. All of segment A's new IDs come before segment B's, so the list is already sorted.
+3. It writes segment C. New searches use C instead of A and B. The old files can be deleted once no search or saved commit needs them. Section 12 explains commits.
+
+T-803 was doc 2 before the merge and is now doc 1. Doc IDs can change like this whenever segments merge, so applications can't rely on them.
+
+A document can go through several merges, and each one reads and writes its data again. Merging too little makes searches slow because there are many segments to check. Merging too much uses disk bandwidth that searches and new writes need. Lucene's default `TieredMergePolicy` usually merges segments of similar sizes. It limits how many can build up, and regular merges normally create segments of up to 5 GB.
+
+> [!NOTE]
+> [LSM trees](../04-storage/04-lsm-trees.md) also write files that never change and combine them in the background. In an LSM tree, several files can contain versions of the same key, so a read has to find the newest version it's allowed to see. In a search index, the old version is marked as deleted, so only one version is live. A text search still has to check every segment, because a matching document could be in any of them.
+
+### When to use force-merge
+
+**Force-merge** reduces an index to a chosen number of segments, often just one. It can speed up searches on an index that won't receive any more writes, such as last month's logs.
 
 > [!WARNING]
-> Force-merge only an index that will never be written again, such as yesterday's log index. On a live index it creates segments too large for the merge policy to ever pick again, so the deleted documents inside them are never reclaimed and disk use grows forever.
+> Don't force-merge an index that still receives writes. This can create segments larger than 5 GB, and [Elasticsearch's guide](https://www.elastic.co/guide/en/elasticsearch/reference/8.17/indices-forcemerge.html) says regular merges don't include them. As their documents are updated or deleted, the old versions take up more space and slow down searches. [Current Lucene code](https://github.com/apache/lucene/blob/main/lucene/core/src/java/org/apache/lucene/index/TieredMergePolicy.java) does allow these segments to be merged again, but by default only when deleted documents make up more than 20% of both the segment and the whole index.
 
-### Deletes and updates
+The memory buffer raises two questions: what happens to its documents if the machine crashes, and when can searches find them?
 
-A segment cannot be edited, so a delete cannot remove anything. Each segment instead keeps a **live-docs bitmap** with one bit per document, and a delete flips that document's bit to "dead". Queries skip dead documents. The bytes stay on disk until a merge copies the segment without them, which is how the merge in the figure turns 13 documents into 11.
+## 12. From write request to commit
 
-An update is a delete of the old version plus an add of the new one:
+A new ticket must be protected from crashes, visible to searches, and saved in the main index files. These happen at different times. This section uses Elasticsearch's names and default settings:
 
-```text
-add        write the document into a new segment      fast
-delete     flip a bit in the live-docs bitmap         fast
-reclaim    a merge rewrites the segment without it    later
-```
+![A timeline with an index request, a translog fsync and acknowledgement, a refresh about 1 second later and a commit. The ticket can survive a crash after the fsync. Searches can find it after the refresh. Its segment is fsynced at the commit.](assets/inverted-index/12-write-lifecycle.svg)
 
-Keep two words apart here, because section 13 depends on it. A segment is local storage: one machine's index is made of many segments. A **shard** is a slice of the whole index that one machine owns, and each shard contains many segments. Segments merge within a shard and never across shards.
+### Protecting the write
 
-Segments explain how data is laid out. They do not explain when a write becomes visible, or when it is safe from a crash. Those are separate moments.
+When Elasticsearch receives a ticket, it adds the document to the memory buffer. It also writes the request to a log called the **translog**. It then uses `fsync` to make sure the log is on disk. By default, it does this on the primary shard and every allocated replica before it confirms the write. A **shard** is one part of the index, and a **replica** is another copy of that shard on a different machine. Section 13 covers both.
 
-## 12. Durable, searchable, on disk
+If one of these machines crashes before the next commit, it loads its last commit when it restarts and replays the later translog entries. [Write-Ahead Logging and Crash Recovery](../04-storage/02-write-ahead-logging.md) explains how this works.
 
-"The document is indexed" hides three events that happen at different times and cost different amounts.
+### Making the document searchable
 
-![A timeline of one write: index request, translog fsync and acknowledgement, refresh about one second later, and a later commit. Three bars underneath show when the write survives a crash (from the fsync), when a query can find it (from the refresh), and when its segment is fsynced (from the commit).](assets/inverted-index/12-write-lifecycle.svg)
+A **refresh** turns the memory buffer into a new segment and makes it visible to searches. The new files may exist only in the page cache at this point, so refreshing doesn't have to wait for an `fsync`. The default `refresh_interval` is 1 second. If you haven't set it yourself, Elasticsearch stops background refreshes for a shard that hasn't been searched for 30 seconds. The next search starts a refresh and waits for it to finish.
 
-```text
-index request
-  -> analyse, add postings to the in-memory buffer
-  -> append the operation to the translog and fsync      DURABLE (now the write is acknowledged)
-  -> refresh, about every 1 s: write the buffer as a new
-     segment into the page cache                          SEARCHABLE
-  -> commit: fsync the segments, start a new translog     ON DISK
-  -> merge in the background (section 11)
-```
+If a machine crashes after the refresh but before a commit, the new segment may be lost even though searches could already find it. The translog still has the request, so Elasticsearch can rebuild the document after it restarts. **Near real time** refers to the short wait between a confirmed write and the refresh that makes it searchable.
 
-Read the bars in the figure from top to bottom.
+### Saving the segments to disk
 
-**Durable.** Every operation is appended to a write-ahead log, which Elasticsearch calls the **translog**. Under the default `index.translog.durability=request`, the write is not acknowledged until the translog is fsynced on the primary and the replicas. If the machine crashes after that, the engine replays the translog on restart. [Write-Ahead Logging and Crash Recovery](../04-storage/02-write-ahead-logging.md) covers the same durability mechanism.
+A **commit** uses `fsync` on the segment files, then records which segments belong to the index. After a restart, Elasticsearch can use this commit without replaying the translog entries it covers. It can then delete the entries it no longer needs. In Elasticsearch, a **flush** commits the index and starts a new translog file. It does this automatically, for example when the translog gets too large. The main costs are writing to disk and waiting for `fsync`, so it happens much less often than a refresh.
 
-**Searchable.** A **refresh** turns the buffer into a new segment in the page cache and opens it for queries. Nothing is fsynced, so a refresh is cheap. Elasticsearch refreshes every second by default (`index.refresh_interval`). Since Elasticsearch 7, if you leave that setting at its default, a shard that has received no search for 30 seconds stops refreshing in the background until the next search arrives, and that search waits for a refresh first.
+### Finding a document you just saved
 
-**On disk.** A **commit** (Elasticsearch calls it a flush) fsyncs the segments themselves, after which the translog entries they cover can be dropped. It is expensive, so it runs on size or time thresholds.
+Suppose an agent saves T-804 and immediately searches for `quorum`. The write is protected, but the search may not find it until the next refresh. There are several ways to handle this:
 
-> [!IMPORTANT]
-> In time order: durable, then searchable, then on disk. An acknowledged write is safe but may not be findable for up to one refresh interval. "Near real time" means that interval.
+- If the next page needs only T-804, get it by ID. By default, Elasticsearch's GET by ID returns the latest version even if it hasn't been refreshed. This doesn't make the document appear in search results.
+- If the page needs to search, send the write with `refresh=wait_for`. Elasticsearch won't reply until a refresh makes the write visible. With the default refresh interval, this adds up to about a second to the request. If too many requests are already waiting, Elasticsearch refreshes immediately.
+- Avoid using `refresh=true` for every write. It refreshes the affected shards immediately, which creates many small segments that have to be searched and merged.
 
-The knobs move in opposite directions:
+These options work when the application writes directly to Elasticsearch. Section 14 covers applications that write to a database first.
 
-```text
-longer refresh_interval     staler search, fewer and larger segments, less merging
-                            bulk loads often turn refresh off and refresh once at the end
-shorter refresh_interval    fresher search, more small segments, more merging and CPU
-                            taken too far: segment explosion and slow queries
-translog.durability=async   higher write throughput; a crash loses up to sync_interval
-                            of writes that were already acknowledged
-```
+### Choosing refresh and durability settings
 
-For workloads that need a tweet to be searchable within a second of posting, Twitter's Earlybird is the reference design ([Busch et al.](https://notes.stephenholiday.com/Earlybird.pdf)). It keeps one active in-memory segment uncompressed, so a single writer can append to it while many readers search it, and compresses the segment only once it is full and frozen. That reverses section 6 on purpose: in the active segment, append speed and visibility matter more than size.
+| Setting | Benefit | Cost |
+|---|---|---|
+| Longer `refresh_interval` | Fewer small segments and merges, and often faster indexing | New documents take longer to appear in search. |
+| Shorter `refresh_interval` | New documents appear sooner | More small segments, and more work for searches and merges |
+| `translog.durability: async` | Writes don't wait for `fsync`, so more can be processed | A crash can lose confirmed writes. By default, the translog is synced every 5 seconds. |
 
-One machine can now index and search. When the index outgrows that machine, the data has to be split.
+For a large import, you can turn off automatic refreshes with `refresh_interval: -1`. Turn them back on and refresh the index when the import is done. Use `async` only if you can send any lost writes again from the source.
 
-## 13. Shards, replicas, and scores that disagree
+> [!NOTE]
+> Another option is to search new documents while they're still being added to memory. [Earlybird](https://cs.uwaterloo.ca/~jimmylin/publications/Busch_etal_ICDE2012.pdf), Twitter's real-time search engine, used this method to make tweets searchable within 10 seconds. One thread added postings while others read them, and searches checked the newest postings first. Memory barriers made sure readers saw the new data in the right order.
 
-Split the index into shards, each a slice of the documents with every posting derived from them, placed on different machines. Each shard is a full index of its slice, made of segments as in section 11, and runs the whole query pipeline from section 8 on its own.
+One machine can now add and search documents. The next step is to split an index that's too large for one machine.
 
-Choose the shard count from a target shard size, commonly tens of GB, small enough that a shard can be merged, recovered and moved in reasonable time. A hundred million documents whose index is about 150 GB, at 10 to 20 GB per shard, needs roughly 8 to 15 primary shards, each with replicas. The chain is corpus size, then index size (section 1), then shard size, then shard count, then replicas, then machines.
+## 13. Searching across shards
 
-Search engines almost always shard by document: if document 42 lives on shard 1, every posting that mentions document 42 lives on shard 1.
+A large index is divided into **shards**. Each one holds some of the documents and everything needed to search them, so it's a complete index with its own segments. Each shard has a main copy, called the **primary**, and can have extra copies called **replicas** on other machines. Replicas can also answer searches, and they keep the data available if a machine fails. Merges combine only segments from the same copy of a shard.
+
+### Choosing the number of shards
+
+The shard count depends on the size of the whole index, which includes more than posting lists. Suppose a test shows these sizes for the 100 million tickets:
 
 ```text
-by document   a write touches one shard; every query goes to every shard
-              the standard choice
-
-by term       a one-term query touches one shard; a write touches many shards
-              hot terms, multi-term queries and write fanout make it rare
+term dictionary, postings and positions (section 6)      35 GB
+compressed stored fields, including the ticket text      50 GB
+doc values and BKD trees                                 15 GB
+                                                 total  100 GB
 ```
 
-Document sharding keeps writes simple and pays at query time, because every query fans out to every shard.
+Elasticsearch [recommends](https://www.elastic.co/guide/en/elasticsearch/reference/8.17/size-your-shards.html) 10 GB to 50 GB per shard, and fewer than 200 million documents. At about 25 GB per shard, 100 GB needs 4 primary shards, each with 25 million tickets. With one replica of each, there are 8 shard copies using 200 GB in total. Leave free space too, because a merge has to write its new segment before the old ones can be deleted.
 
-![A coordinator sends the query to four shards, each made of segments. Each shard returns its local top 3 scores. The coordinator keeps 9.3, 8.1 and 7.7 as the global top 3.](assets/inverted-index/13-scatter-gather.svg)
+Elasticsearch doesn't let you change the number of primary shards in an existing index. To use a different number, you create a new index by splitting or reindexing the old one. If the data will double before your next planned rebuild, plan for 200 GB and start with 8 primary shards. Shards that are too large take a long time to move or recover. Using too many small ones means each search has to check more of them. Before choosing a number, test real searches on shards of the size you expect.
 
-A **coordinator** node sends the query to one replica of each shard. Each shard returns its local top `k` with scores, and the coordinator merges them into the global top `k`. This is **scatter-gather**. Replicas add read capacity and availability: the coordinator can pick a healthy replica, send a hedged copy to a second replica when the first is slow, and must decide whether to fail, return partial results, or warn when a shard is unreachable. The query finishes only when the slowest shard answers. [Partitioning and Sharding](../05-scaling-data/02-partitioning-and-sharding.md) covers the general mechanics.
+### Assigning documents to shards
 
-### Why scores stop being comparable
+Search engines usually assign each whole document to one shard, often using a hash of its ID. Adding or updating T-804 changes only that shard and its replicas, but a normal search has to check every shard because any of them could contain a match.
 
-The coordinator in the figure compares 9.3 from shard 1 with 8.1 from shard 0. That comparison assumes both shards scored the same way, and with BM25 they did not.
+Documents can also be assigned by customer. A search for Acme's tickets would then check only Acme's shard, but a large customer could overload theirs. [Partitioning and Sharding](../05-scaling-data/02-partitioning-and-sharding.md) explains how to handle these **hot shards**.
 
-IDF, from section 4, uses `N`, the number of documents, and `n(q)`, the number containing the term. Both are counts over the whole corpus, and under document sharding no shard knows them. Each shard computes IDF from its own counts. If `failover` happens to be rarer on shard 1 than on shard 0, shard 1 scores it higher, and two equally relevant documents get different scores depending on where they live.
+Another approach is to divide the index by term, so that each shard holds the full posting lists for some of the terms. A one-word search would then check only one shard. But adding a ticket with 100 different words could update many shards, and a search for two words may have to send a long posting list from one machine to another. That's why most search engines assign documents to shards instead.
 
-The symptom that produces bug reports is subtler. Replicas of the same shard can hold different numbers of deleted-but-not-yet-merged documents (section 11), and those still count toward local statistics. Run the same query twice, land on different replicas, and the results come back in a different order.
+### Finding and fetching the results
 
-The fix is an extra round trip before scoring. Elasticsearch calls it `dfs_query_then_fetch`: first collect `N` and `n(q)` from every shard, then score everywhere with the global values ([query-then-fetch against DFS query-then-fetch](https://www.elastic.co/blog/understanding-query-then-fetch-vs-dfs-query-then-fetch)). The default skips that trip and relies on each shard holding enough documents for its local counts to be close to the global ones. A small index, where that assumption is weakest, is usually best kept on one shard.
+The machine that receives the search is the **coordinator**. It sends the search to one copy of each shard, then combines the results. This is called **scatter-gather**. The figure uses the top 3:
 
-The distributed risks, with their fixes:
+![The coordinator sends the query to four shards, which each return the doc IDs and scores of their top 3. It combines the 12 results and chooses 9.3 from shard 1, 8.1 from shard 0 and 7.7 from shard 2. It then fetches those three documents.](assets/inverted-index/13-scatter-gather.svg)
+
+There are two main phases:
+
+1. In the **query phase**, each shard returns the doc IDs and scores of its 3 best results. The coordinator combines these 12 results and keeps the overall top 3. The shards don't return the ticket text yet.
+2. In the **fetch phase**, the coordinator asks shards 0, 1 and 2 for their chosen documents. Each request goes to the copy that returned the result in the first phase, and uses the same view of that index. This matters because the doc IDs belong to that view. Shard 3 has nothing to fetch.
+
+If all the scores can be compared fairly, this always finds the correct top 3. Suppose a ticket isn't in its own shard's top 3. At least three tickets on that shard rank above it, so it can't be in the overall top 3 either.
+
+Each search waits for the slowest shard it needs. Suppose each shard is slow for 1% of searches, independently of the others. At least one will be slow for about 4% of searches across 4 shards, 18% across 20 shards, and 63% across 100 shards. The coordinator can try to avoid slow copies. Some systems also send a second request to another copy if the first one takes too long. This is called a **hedged request**, and it adds load. If a shard can't respond, the system can return an error or the results from the other shards. If it returns partial results, the response should say so.
+
+### Why scores can differ between shards
+
+Scores are comparable only if every shard calculates them in the same way. By default, each Elasticsearch shard calculates IDF from its own documents. Suppose each of the four shards has 25 million tickets, but the 200,000 tickets that contain `failover` aren't spread evenly. Shard 0 has 80,000, shard 1 has 20,000, and the other two have 50,000 each. This can happen when tickets are assigned by customer.
+
+Compare two tickets that mention `failover` once. X has 110 words and is on shard 0. Y has 170 words and is on shard 1. The average length on both shards is 170 words:
+
+| Ticket | Score with its shard's IDF | Score with the IDF for all four shards |
+|---|---:|---:|
+| X, shard 0 | 5.74 × 1.169 = 6.71 | 6.21 × 1.169 = **7.26** |
+| Y, shard 1 | 7.13 × 1.000 = **7.13** | 6.21 × 1.000 = 6.21 |
+
+X is shorter, so it should rank higher. With separate IDFs, Y ranks higher because `failover` is rarer on shard 1. When shards have many documents spread evenly, their IDFs are usually close. A small index is more likely to have this problem, and using a single shard often avoids it.
+
+To use the same values everywhere, the engine can add a step before the search to collect term and document counts from each shard. The shards then use the combined totals when they score the results. Elasticsearch calls this `dfs_query_then_fetch`. It adds a round trip, which can be expensive for queries with many terms.
+
+Copies of the same shard can also give different scores. They may merge at different times, and deleted documents still count toward IDF until a merge removes them. If you run the same search twice, two different copies may answer it and put the results in a different order. In Elasticsearch, you can set `preference` to the user's session ID so that repeated searches normally use the same copies. Copies may also refresh at different times, so a new ticket could be missing from one copy for a short time. Using the same copy helps keep results consistent, but it doesn't guarantee that the user will see their latest write ([Elasticsearch's guide to consistent scoring](https://www.elastic.co/guide/en/elasticsearch/reference/8.17/consistent-scoring.html)).
+
+### Getting later pages of results
+
+Page 1,000 at 10 results per page covers results 9,991 to 10,000. All 10,000 best results could be on the same shard, so each shard has to return its top 10,000. With four shards, the coordinator combines up to 40,000 results but shows only 10. Elasticsearch calls this paging with `from` and `size`, and by default it doesn't allow their sum to go above 10,000.
+
+With `search_after`, each request includes the sort values from the last result on the previous page. Each shard returns only the next 10 results after that point. The sort must include a unique value to break ties, or the search could miss or repeat results. New tickets and merges can also affect the order between pages. A **point in time** lets every page use the same view of the index, but Elasticsearch has to keep its older files until that view is closed. This works well for a "next page" button. It can't jump straight to page 1,000 ([Elasticsearch pagination](https://www.elastic.co/guide/en/elasticsearch/reference/8.17/paginate-search-results.html)).
+
+### Counting categories across shards
+
+Top results can be combined exactly, but counts for the top categories may not be. Suppose each of these two shards returns only its largest category:
 
 ```text
-hot shard        one tenant or time range overloads one shard
-                 fix: a better routing key, or salting (see Partitioning and Sharding)
-slow shard       the query waits for the slowest shard
-                 fix: hedged requests, timeouts, partial results
-replica skew     replicas at different refresh points or delete counts
-                 fix: route a user's queries to the same replica
-fanout cost      every query burns CPU on every shard
-                 fix: fewer, larger shards; route by a filter key where possible
-shard-local IDF  scores do not compare across shards
-                 fix: dfs_query_then_fetch, or enough documents per shard
-global top k     a shard's local top k can miss a globally relevant document
-                 fix: ask each shard for k plus a margin
+shard 0   billing 60   login 50     returns billing 60
+shard 1   network 58   login 55     returns network 58
 ```
 
-Sharding makes the median query parallel and the slowest query slower, and it makes relevance itself local to each shard unless you pay the extra round trip.
+The coordinator chooses `billing` with 60 tickets, but `login` has 105 in total. Neither shard returned it because it was second on both. Elasticsearch reduces this risk by asking each shard for `size × 1.5 + 10` categories by default, where `size` is the number to show. Asking for more makes the counts more accurate but also takes more work. If there are more categories than the shards return, the counts may still be approximate ([terms aggregation](https://www.elastic.co/guide/en/elasticsearch/reference/8.17/search-aggregations-bucket-terms-aggregation.html)).
 
-That completes the steady state. What remains is what happens when the copy and the source of truth disagree.
+### One search from start to finish
 
-## 14. Freshness, deletes, and rebuilds
+Suppose an Acme agent runs an OR search for `redis failover` and wants the top 10 open tickets:
 
-Section 1 said the index is a copy. Every write to the source of truth therefore raises one question: how long until search reflects it? The right answer depends on what the search is for.
+1. The coordinator sends the search to one copy of each shard. The copy analyzes the text to get the terms `redis` and `failover`.
+2. For each segment, the copy looks up both terms and the filters for Acme and open tickets.
+3. It moves through the posting lists in doc ID order. It skips deleted documents, documents that don't pass the filters, and any that can't score high enough. Each remaining match gets a BM25 score. One top-10 heap is shared by all of that copy's segments.
+4. Each shard returns the doc IDs and scores of its top 10. The coordinator combines up to 40 results and keeps the best 10.
+5. It fetches the ticket ID, title and other details for those 10 from the shard copies that returned them.
+
+The search is only as up to date as the index. Next, you need a reliable way to send changes from the database to the index.
+
+## 14. Keeping the index up to date
+
+The tickets are stored in a database, and the search index is a copy. Changes reach the database before they appear in search, so decide how long each kind of change can take:
+
+| Delay | What users see until the index is updated |
+|---|---|
+| **Add lag** | A new ticket is missing. |
+| **Update lag** | Old text affects which searches find the ticket and how it ranks. |
+| **Delete lag** | A deleted ticket still appears. |
+| **Permission lag** | Someone may be unable to find a ticket they now have access to. Someone who lost access may still see it. |
+
+Deleted tickets and removed access usually need to be updated fastest. If a new ticket is briefly missing, it's often just inconvenient. Showing someone a ticket they no longer have access to is a security problem.
+
+Measure the time from when a change is committed in the database to when a search can find it. One way is to update a test ticket regularly and time how long the change takes to appear. Also track the age of the oldest change that hasn't been indexed. The number waiting doesn't tell you how long they've been waiting. A thousand changes might clear in a second, while one stuck change could wait for hours.
+
+### Recording every database change
+
+Suppose the application updates the database and then updates the search index. If it crashes between those steps, the index never gets the change. Updating the index first has a different problem: if the database write fails, search shows a change that doesn't exist. This is called the **dual-write problem**. Retrying doesn't fix it if the process crashes before it can retry.
+
+A safer approach is to save the change in the database first, along with a lasting record that the index needs to be updated. A separate service, the **indexer**, uses those records to update the index. There are two common ways to create them:
+
+- **Transactional outbox:** the same database transaction updates the ticket and adds a row to an outbox table. Either both are saved, or neither is. Another process sends the outbox rows to the indexer.
+- **Change data capture (CDC):** a service reads committed changes from the database's replication log and sends them to the indexer.
+
+If the indexer stops, changes wait in the outbox or the log. After a restart, it picks up from its last saved position. It should save a new position only after the index has accepted every change up to that point. If it crashes after updating the index but before saving its position, it will receive some changes again. The index must be able to handle duplicates. [Derived Data: Failure Modes and Repair](../08-async/03-derived-data-failure-modes.md) covers outbox and CDC failures in more detail.
+
+### Handling duplicate and out-of-order changes
+
+Changes may also arrive in the wrong order. Suppose T-802 is updated to version 7 and then to version 8, but the request for version 7 is delayed:
 
 ```text
-a user edits their profile       they expect to see the edit when they search
-public web search                minutes of lag are fine
-log search during an incident    seconds matter
-marketplace inventory            a stale delete sells something that is gone
-permission change                a stale grant and a stale revoke are different risks
+version 8 arrives   the index saves version 8
+version 7 arrives   without a version check, version 7 replaces it
 ```
 
-A stale grant hides a document from someone who may now see it, which is an annoyance. A stale revoke keeps showing a document to someone whose access was removed, which is a security incident.
+To prevent this, the database increases the ticket's version every time it changes, including when it's deleted. The indexer sends this number with each change. With `version_type=external`, Elasticsearch accepts a write only if its version is higher than the one already stored. In this example, it rejects version 7. It also rejects version 8 if it arrives again. Both errors are version conflicts. The indexer can treat them as successful because the index already has the same version or a newer one. It should still retry other errors. Each change must contain the whole ticket. If it contained only some fields, skipping an older change could lose data.
 
-A typical write path is asynchronous:
+Deletes need more care. Suppose T-802 is deleted at version 9, and a delayed write for version 8 arrives later. After Elasticsearch deletes a document, it keeps the version number for only 60 seconds by default (`index.gc_deletes`). If version 8 arrives after that, Elasticsearch may no longer know about version 9, and the deleted ticket could come back.
+
+There are two main ways to prevent this:
+
+- Process all changes for the same ticket in order. For example, use the ticket ID to send them all to the same partition. Retries must finish before any later change for that ticket. The indexer also needs to make sure a delayed request, or an old worker, can't write after a newer delete.
+- Instead of removing the document, replace it with a hidden record that has version 9 and no ticket text. This record is called a **tombstone**, and every search must filter it out. Keep it for as long as an older change could still be retried or replayed.
+
+### Showing users their latest change
+
+Even when the indexer is working normally, someone who just saved a ticket may not see it in their next search. There are two common options:
+
+- Show the saved ticket directly from the database. This works well if the page needs only that ticket. Adding it to search results is harder, because the page has to check whether it matches the filters and where it should rank.
+- Return a position from the change log that includes the update, and send it with the next search. Wait until the index has made all changes up to that position searchable. Set a time limit and decide what to show if it runs out. Each search must also use index copies that have reached that position. This takes more work and can slow down searches, but it supports searches that need to include the update.
+
+Setting `refresh=wait_for` on the indexer's requests isn't enough. It makes the indexer wait, but the application has already finished its database write and moved on.
+
+### Checking permissions
+
+Search results can contain old permissions. If someone must never see a ticket after losing access, check the database before showing each result. If the top 10 includes two tickets they can't access, get more results to fill the page.
+
+Filtering by permission in the index is still useful. It avoids fetching many results that would have to be removed. But result counts, facets and highlights also come from the index, so they can reveal information about tickets the user can no longer access. A final check on each result doesn't hide those details. If even that isn't allowed, don't show them, or calculate them using current permissions.
+
+### Rebuilding the index
+
+You may need to rebuild the index to change the analyzer or the number of shards, or to fix damaged data. Tickets can change while the database is being copied, and the new index must include those changes. If it doesn't, some will be missing when users switch to it. The steps are:
+
+1. Save a starting position. Create the new index and record the current position, 500, in the change log. Keep all later changes until the rebuild is finished. Continue updating the old index so it can still be used for searches.
+2. Scan the database. After saving the position, read every ticket and add it to the new index with its version. Use the main database, or a replica that has already reached position 500. Wait until every write has succeeded and no scan request can be retried.
+3. Replay the changes. Apply each change after position 500 to the new index in order, using version checks. Keep going until it catches up, then continue updating both indexes.
+4. Compare the indexes. Check ticket IDs and versions, and compare the results of some real searches. If the analyzer changed, the results may differ even when the tickets match.
+5. Switch to the new index. Searches use an **alias**, a name that points to an index. Move the alias from the old index to the new one in a single operation. Keep updating the old index until you're sure you won't need to switch back, then delete it.
+
+This example shows why the replay must start at the saved position:
+
+![Position 500 is saved before the scan. The scan reads T-801 version 5, and then T-801 is deleted at position 520. T-802 is updated to version 8 at position 530, before the scan reads it. T-900 is created at position 540 and isn't part of the scan. The replay deletes T-801, skips T-802 version 8 and adds T-900.](assets/inverted-index/13a-rebuild.svg)
+
+The scan reads T-801 before it's deleted at position 520, so the replay deletes it from the new index. T-802 is updated at 530 before the scan reads it. The scan already has version 8, so the replay skips that change. The scan stops at the highest ticket ID that existed when it started. T-900 is created at 540, so the scan doesn't read it, but the replay adds it. The new index ends up with the correct tickets.
+
+The replay starts only after every scan write is finished. Otherwise, a delayed write could add T-801 version 5 after it was deleted.
+
+The change log must list changes in the order they were committed, and a CDC log can do this. The highest ID in an outbox table isn't a safe starting position. Suppose one transaction updates T-850 and gets outbox ID 499, but hasn't committed yet. Another transaction gets ID 500 and commits first. If you save position 500, the scan can read T-850 before the first transaction commits. The replay starts after 500, so it misses the update. An indexer that reads outbox rows in ID order and remembers only the highest ID can miss changes in the same way.
+
+### Repairing missing changes
+
+To repair part of the index, replay the changes from a position before the problem started. If that part of the log has been deleted, scan the database and compare its ticket IDs and versions with the index. You can check a range of ticket IDs at a time.
+
+Check in both directions:
+
+- Find tickets that are missing from the index or have an older version there, and add or update them.
+- Find tickets in the index that are no longer in the database, and delete them or save a tombstone. Either way, use the version of the delete. Keep that version in the database even after the ticket's row is removed, because a lower one could let a delayed update bring the ticket back.
+
+A ticket may change while you're comparing it, so read its current database version again before making a repair. Use the same version rules for repairs as for normal updates. Don't rely only on scanning rows by `updated_at`. If a row has been permanently deleted, it won't appear in the scan. The scan can also miss a transaction that uses an earlier time but commits later.
+
+Once the index is up to date, searches can still miss tickets that use different words for the same idea.
+
+## 15. Combining keyword and vector search
+
+A search for `heart attack` doesn't match a page that says only `myocardial infarction`. They mean the same thing but don't share any terms. This is called **vocabulary mismatch**. Adding synonyms can help with known phrases, but they can't cover every way to say something.
+
+### Searching by meaning
+
+An **embedding model** turns text into a list of numbers called a **vector**. It's trained so that texts with similar meanings have vectors that are close together. The system creates a vector for each ticket before any searches happen. For each search, it creates a vector from the query and looks for the closest ticket vectors. This is called **dense retrieval**.
+
+Dense retrieval can match different wording, and models trained on several languages can match text across those languages. It's often less reliable than keyword search for exact IDs, rare names and code. A match is also harder to explain, because you can't point to the word that caused it. The quality depends on how well the model understands your type of text. If you change the model, you usually have to create every vector again.
+
+Comparing the query with every ticket takes longer as the number of tickets grows. Most large systems use **approximate nearest neighbor (ANN)** search instead. It's faster, but may miss some of the closest vectors. **Recall** is the share of the true closest results that a search finds.
+
+**HNSW** (hierarchical navigable small world) is a common ANN method. It builds a graph that links each vector to others nearby. The bottom layer contains every vector, and each layer above it has fewer. A search starts at the top and moves to closer vectors until it can't find a closer one. It then moves down a layer and starts from there. On the bottom layer, it keeps a list of the best candidates and checks their neighbors. Keeping more candidates usually improves recall but makes the search slower. More links between vectors can also improve recall, but they take more memory and make the graph slower to build. [Vector Search Internals](../../ai/ai-foundations/vector-search-internals.md) covers this in more detail.
+
+Vectors can take up much more space than the inverted index. For 100 million tickets, with 768 numbers for each vector:
 
 ```text
-write to the document store
-  -> emit a durable change event (outbox table or CDC)
-  -> indexing workers analyse the document
-  -> refresh publishes a new segment (section 12)
-  -> search can find it
-
-indexing lag = time from the committed write to the first query that can find it
+4 bytes per number   100 million × 768 × 4 = 307 GB
+1 byte per number    100 million × 768     =  77 GB
+graph links          100 million × 32 × 4  =  13 GB
 ```
 
-The user's write stays fast, and the document store keeps working when search is down. The cost is lag, and "eventually consistent" does not tell anyone how much. Set four separate budgets:
+The graph estimate allows 32 bottom-layer links per vector, at 4 bytes each before compression. Section 6 estimated 35 GB for postings, positions and the term dictionary. Storing each number in 1 byte instead of 4 is a form of **quantization**. It uses less memory but can reduce recall. Some systems use the smaller vectors to find candidates, then rerank them using the full vectors. They can keep the full vectors on disk.
 
-```text
-add lag      how long before a new document appears
-update lag   how long before an edit changes results and ranking
-delete lag   how long before removed content stops appearing
-revoke lag   how long before a permission change is enforced
-```
+### Filtering vector searches
 
-Delete and revoke lag should usually be tighter than add lag. Briefly missing a new document is better than briefly showing one that should be gone.
+Filters such as `tenant_id = acme` also apply to vector searches. There are three main ways to use them:
 
-Where read-your-writes matters, each option costs something. Indexing synchronously in the write path raises write latency and ties the document store's availability to search. Searching a small real-time buffer next to the main index for the author's next query adds a component. Showing the just-written document from the source of truth in the UI while search catches up avoids both, and works only where the UI knows what was written.
+| Method | How it works | Tradeoff |
+|---|---|---|
+| Exact search | Find the documents that pass the filter, then compare the query with all their vectors. | Finds the true closest matches, but takes longer when many documents pass. |
+| Filter after the search | Find the closest vectors, then remove those that don't pass the filter. | It may return fewer than `k` results, even when more documents pass. |
+| Filter during the search | Move through the graph, but return only vectors that pass the filter. | A strict filter can make the search check many vectors before it finds enough that pass. |
 
-### Deleted documents pile up
+If Acme has 20,000 tickets, an exact search needs about 15 million multiplications (20,000 × 768). A very strict filter may therefore be the easy case. If 1 million tickets pass, it needs about 768 million. Yet they're still only 1% of the tickets, so the graph search may have to check many that don't pass. The best choice depends on how many tickets pass and how close they are to the query.
 
-Section 11 made a delete a bit flip. Until a merge runs, dead documents still take disk, still cost CPU as queries step over them, and still count in the shard statistics from section 13. A merge reclaims space and also keeps scoring accurate.
+Lucene chooses for each segment. It uses exact search if few enough documents pass the filter. Otherwise, it searches the graph and applies the filter during the search. If it would check more vectors than there are documents that pass, it [switches to exact search](https://github.com/apache/lucene/blob/main/lucene/core/src/java/org/apache/lucene/search/AbstractKnnVectorQuery.java). Test recall and response time with strict, moderate and broad filters, because the strictest isn't always the slowest.
 
-### Rebuilding
+### Learned sparse search
 
-Because the index is derived, you can always build a new one:
+**SPLADE** uses a model to choose terms for each document and give each one a weight. It can add related terms that aren't in the text. For example, it might add `vehicle` to a document about cars. A search adds up the matching terms' weights, often after a model chooses terms and weights for the query too.
 
-```text
-read every document from the source of truth
-  -> build a new index version in the background, with the new analyzer or mapping
-  -> compare document counts and sample queries against the old index
-  -> switch the alias so queries go to the new index
-  -> delete the old index
-```
+This is called **learned sparse search**. The terms and weights can be stored in an inverted index, so the engine can also use compressed lists, skipping and score limits. Each document usually has more terms, which makes its posting lists larger and can make searches slower. Creating the terms also means running a model on every document, and often on each query.
 
-You need this for analyzer changes (section 3), new languages, new fields, boost changes that affect what was written, and suspected corruption. For the vector half of a hybrid system (section 15), upgrading the embedding model is the same operation.
+### Combining the results
 
-> [!IMPORTANT]
-> Test the rebuild path before you need it. If it has never run, you do not know that it works, and the incident that needs it is the worst time to find out.
+**Hybrid search** combines keyword and vector results:
 
-### Backfills, and the handoff that loses writes
+![A query goes to keyword search and vector search. Each returns its top 100 results. RRF combines the two lists, a cross-encoder scores the top 100 combined results, and the search returns the top 10.](assets/inverted-index/14-hybrid.svg)
 
-If the indexing pipeline was down for an hour, you need a repair that does not depend on a queue having kept everything:
+Both searches must use the same customer and permission filters. If either leaves one out, tickets that shouldn't be shown can enter the combined list.
 
-```text
-replay the change log from a stored offset          durable log or CDC
-scan documents updated after a timestamp
-rebuild a shard's documents by key range
-compare index version against document version      reconcile
-```
+BM25 and vector similarity scores use different scales, so you can't add them directly. **Reciprocal rank fusion (RRF)** uses each result's position instead. For each list that contains the document, it adds `1 / (60 + rank)`, with the first result at rank 1. The [original paper](https://plg.uwaterloo.ca/~gvcormac/cormacksigir09-rrf.pdf) used 60 as the constant. For example:
 
-The usual source of permanently missing documents is the dual write:
+| Document | Keyword rank | Vector rank | RRF score |
+|---|---:|---:|---:|
+| A | 1 | not found | 1/61 = 0.0164 |
+| B | 3 | 3 | 1/63 + 1/63 = 0.0317 |
 
-```text
-write the document store
-write the search index      if this fails, the two have diverged
-```
+B comes first because both searches found it. Another option is to change the scores to use a common scale, then combine them using weights. This uses the differences between scores, which RRF ignores. Choose and test the weights using searches with known good results.
 
-If the index write fails, search is missing a real document. If the document write fails after the index write succeeded, search returns a document that does not exist. Retries shrink the window and do not close it, because the process can die between the two writes. A durable change event, from an outbox table or log-based CDC, replaces the second write with something you can replay from a known offset.
+A **cross-encoder** is a model that reads the query and one document together, then gives the pair a score. It's often better at ranking than comparing separate vectors, but it has to run for each pair. Running it on 100 million tickets would be too slow, so it reranks only the best results, such as the top 100. It can't bring back a ticket that neither search found.
 
-Everything so far matches words. That is also where lexical search stops working.
+### Deciding when to add vector search
 
-## 15. Vector and hybrid retrieval
+Keyword search may be enough if people usually look for IDs, error codes or exact phrases. If they often describe the same problem in different words, test vector search on real queries where people have already marked the relevant tickets. Measure:
 
-BM25 cannot connect `heart attack` to a document that only says `myocardial infarction`, or `how do I cancel` to a page titled `subscription termination process`. No term matches, so no posting list holds the answer. This is **vocabulary mismatch**. Analyzer synonyms patch a few known cases; they do not scale to all of language.
+- **Recall@100** for the first searches: the share of relevant tickets that appear in the top 100. The cross-encoder can't improve a result that isn't in this list.
+- **nDCG@10** for the final list. This score is higher when the most relevant tickets are near the top of the first 10.
+- Response time and cost, including the cost of creating new vectors when the model changes.
 
-### Dense retrieval
-
-A **dense** retriever uses a neural model to turn every document and every query into a vector, a list of a few hundred numbers, such that texts with similar meaning get nearby vectors. Search becomes "find the document vectors nearest to the query vector". This handles paraphrase, synonyms and even other languages.
-
-It has real costs. You need an embedding model and the compute to run it on every document and query. A vector cannot explain why a document matched. And dense models are weakest where lexical search is strongest: exact identifiers, SKUs, rare names, code symbols and typos. Their quality also depends on how close your domain is to the data the model was trained on, and usually it is not close.
-
-Comparing the query with every vector is linear in the corpus, so production systems use approximate nearest-neighbour search, most often **HNSW** (hierarchical navigable small world). HNSW links each vector to a few nearby vectors and stacks sparser layers of these links on top. A search starts at the sparse top layer, moves greedily toward the query, and descends layer by layer, in roughly logarithmic time. Three settings control it:
-
-```text
-M                links per vector              higher: better recall, more memory
-                                               M=32 against M=16 roughly doubles the graph
-efConstruction   candidates kept while building   higher: better graph, slower build
-efSearch         candidates kept while querying   the recall against latency setting
-```
-
-On roughly ten million vectors, `efSearch = 500` might reach 98% recall at about 5 ms where `efSearch = 100` gives 85% at about 1 ms ([HNSW parameters](https://zilliz.com/ai-faq/what-are-the-key-configuration-parameters-for-an-hnsw-index-such-as-m-and-efconstructionefsearch-and-how-does-each-influence-the-tradeoff-between-index-size-build-time-query-speed-and-recall), [Pinecone on HNSW](https://www.pinecone.io/learn/series/faiss/hnsw/)). The graph and the vectors live in RAM, so memory dominates the cost; quantisation and disk-based indexes such as DiskANN give up some recall to reduce it. The other common vector index, IVF, groups vectors into clusters and keeps a list of vectors per cluster centre, which is an inverted index whose terms are cluster centres.
-
-### Filters are hard for vectors
-
-Section 10 made `tenant = acme` a cached bitset AND. With HNSW the same filter is hard, and each of the three options gives something up.
-
-Filtering first and searching only the passing vectors is correct. But HNSW moves along links between vectors, and when the filter removes most of them, the remaining vectors are poorly connected, the greedy search loses its path, and recall collapses exactly when the filter is most selective. Searching first and filtering afterwards can return fewer than `k` results, and misses documents that pass the filter but ranked just outside the unfiltered top `k`. Applying the filter during the graph search is what modern vector databases invest in, to get the correctness of the first option at the speed of the second. See [filters in vector search](https://yudhiesh.github.io/2025/05/09/the-achilles-heel-of-vector-search-filters/).
-
-This is a concrete reason heavily filtered, multi-tenant search often stays on the inverted index.
-
-### Learned sparse retrieval
-
-There is a middle option. **SPLADE** uses a neural model to predict which terms a document should be indexed under, with weights, including terms the document never uses: a document about cars also gets `vehicle` and `automobile`. The output is still terms and weights, so it goes into an ordinary inverted index and reuses everything in sections 2 to 8: the posting lists, the skips, the pruning. It costs a model at indexing time and produces heavier posting lists.
-
-```text
-lexical sparse (BM25)     exact terms, cheap, explainable, no training
-                          fails on vocabulary mismatch
-learned sparse (SPLADE)   model-predicted terms; same inverted index
-                          needs a model, heavier postings
-dense (bi-encoder)        meaning, paraphrase, cross-language
-                          opaque, model-dependent, weak on exact and rare terms
-```
-
-On the Amazon ESCI product-search benchmark, nDCG@10 is about 0.301 for BM25, 0.324 for off-the-shelf SPLADE and 0.388 for SPLADE fine-tuned on the data ([comparison](https://zilliz.com/learn/comparing-splade-sparse-vectors-with-bm25)).
-
-### Combining retrievers
-
-Production systems rarely choose one. **Hybrid retrieval** runs a lexical and a dense retriever side by side and merges their results.
-
-![The query goes to a lexical retriever (BM25 over the inverted index) and a dense retriever (HNSW over embeddings). Their results meet in RRF, the top 100 go to a cross-encoder, and the output is the top 10.](assets/inverted-index/14-hybrid.svg)
-
-The usual merge is **reciprocal rank fusion (RRF)**. A document's fused score is the sum, over the result lists it appears in, of `1 / (60 + rank)`. It uses only ranks, because a BM25 score and a cosine similarity sit on scales that cannot be compared. It is a few lines of code, and current benchmarks put BM25 fused with dense ahead of either alone, while BM25 still wins outright on a real share of exact and rare-term queries ([hybrid search](https://weaviate.io/blog/hybrid-search-explained)). Weighted score fusion, which normalises the scores and adds them with weights, can tune better and needs calibrating per corpus.
-
-A second stage then improves precision. A **cross-encoder** reads the query and one document together and outputs a relevance score. It is far more accurate than either retriever and far too slow to run on the whole corpus, because nothing can be precomputed per document. So it reranks only the top 50 to 100 candidates. Cross-encoders add roughly 10% to 25% accuracy, more in retrieval-augmented generation ([rerankers](https://www.pinecone.io/learn/series/rag/rerankers/)).
-
-The shape repeats what the inverted index already does inside one shard: cheap candidate generation, then expensive scoring of a few survivors. The hybrid pipeline applies the same pattern with heavier models at each stage.
-
-Vectors are the wrong tool for small corpora, exact-match domains, tight latency or cost budgets, and above all for teams with no evaluation set to prove the model helps on their own queries.
+Compare keyword, vector and hybrid search on the same queries. Check the results for IDs, names, paraphrases and filtered searches separately, because an average can hide a problem with one type. Add vector search only if the improvement is worth the extra cost.
 
 ## 16. Incidents
 
-### Relevance changes between two runs of the same query
+Try to explain each problem before opening the answer.
 
-Signal: the same query on an unchanged index returns the same documents in a different order, and the order follows which replica served it.
+### The same search returns results in a different order
 
-<details><summary>Cause and fix</summary><p>Each shard computes IDF from its local document counts, and replicas of the same shard hold different numbers of deleted-but-unmerged documents, so their counts differ (section 13). Confirm by pinning the query to one replica and re-running. Either make sure each shard holds enough documents for local counts to approximate global ones, or pay one extra round trip with <code>dfs_query_then_fetch</code>. A small index is better placed on one shard than tuned.</p></details>
+A user repeats a search, and the same tickets come back in a different order. The order depends on which shard copy answers.
 
-### A document was indexed successfully and cannot be found
+<details><summary>What to check and how to fix it</summary><p>Run the search several times against each copy, and compare their deleted document counts. If each copy always gives its own order, the copies probably calculate different IDFs because they've merged different deleted documents (section 13). Also check that they've all refreshed the same changes, and that tied results are sorted by a unique value.</p><p>Set <code>preference</code> to the user's session ID so their searches normally use the same copies. This gives each user a steadier order, but the copies can still score differently. If the problem is a small index spread across too many shards, use fewer. <code>dfs_query_then_fetch</code> can make scores comparable between shards, but it doesn't make sure every search uses the same copies.</p></details>
 
-Signal: the write was acknowledged, the document exists in the source of truth, and search returns nothing for about a second afterwards, or until the next search on a quiet index.
+### A saved ticket doesn't appear in search
 
-<details><summary>Cause and fix</summary><p>Acknowledgement means the translog was fsynced, which makes the write durable; searchability waits for the next refresh (section 12). At the default interval that is up to a second. On an index that has had no searches for 30 seconds, background refresh is paused and the next search triggers it. If the gap is much longer than the interval, refresh is being delayed by merge pressure or a very high segment count. If the product needs read-your-writes, section 14 lists the three options.</p></details>
+The database has the ticket, but a search for its title can't find it.
 
-### Query latency rises steadily over days with no change in traffic
+<details><summary>What to check and how to fix it</summary><p>Follow the ticket through each step:</p><ol><li>Check that its change reached the outbox or CDC log, and that the indexer processed it. If the change is missing, look for a dual write. If it's waiting, check for a delay or a change that keeps failing.</li><li>Get the ticket from the index by ID. If it isn't there, or its version is too old, look for a rejected write or a rebuild that missed the change (section 14).</li><li>If GET by ID finds the latest version but search doesn't, check the refresh settings (section 12). If refresh is working, check the search filters and compare the terms created from the title and the query (section 3).</li></ol><p>Fix the cause before you reindex the ticket, or the same thing can happen to other tickets. Then compare the database and index for other missing changes.</p></details>
 
-Signal: p99 climbs, the segment count per shard climbs with it, and merge threads are busy or throttled.
+### Searches get slower over several days
 
-<details><summary>Cause and fix</summary><p>Too many segments (section 11). Every query searches every segment, so per-query work grows with the count. Usually the refresh interval is too short for the write rate, or merge throttling is set so low that merging cannot keep up. Raise the refresh interval, which costs freshness, or give merges more I/O, which costs query latency. Bulk loads should turn refresh off and refresh once at the end.</p></details>
+Traffic hasn't changed, but searches are slower and each shard has more segments. Merges can't keep up.
 
-### Disk use keeps growing while the document count is flat
+<details><summary>What to check and how to fix it</summary><p>Every search checks every segment, so more segments mean more work (section 11). Check how often the index refreshes, how many requests use <code>refresh=true</code>, the write rate, and how busy the disks and merges are. Remove refreshes you don't need, or increase the refresh interval if new tickets can take longer to appear. If there are still too many segments, the merges need more disk capacity. Allowing merges to use more of a disk that's already busy can make searches slower.</p></details>
 
-Signal: an index that replaces documents at a steady rate grows without limit, while the live document count stays level.
+### Disk use grows but the number of tickets doesn't
 
-<details><summary>Cause and fix</summary><p>An update writes a new version and marks the old one dead, and only a merge removes the dead one (section 11). If someone force-merged this live index earlier, its segments are now too large for the merge policy ever to select, so the dead documents in them stay forever. Check the deleted-document ratio per segment. Force-merge only indexes that take no more writes; recovering a live index from it means reindexing.</p></details>
+Tickets are updated often. The number of live tickets stays the same, but the index keeps getting larger.
 
-### Search misses documents that exist, and the gap never closes
+<details><summary>What to check and how to fix it</summary><p>Each update leaves the old version in a segment until a merge removes it. Check the size and deleted document count of each segment. Also check whether an older point in time or a long-running search is keeping old files.</p><p>If an index that still receives writes was force-merged, its largest segments may not be merged again until enough documents are deleted (section 11). If you need the space sooner, rebuild the index, and make sure there's enough disk space for both copies while you do. Use normal merges for indexes that still receive writes.</p></details>
 
-Signal: specific documents stay absent from search indefinitely, and reindexing those documents fixes them.
+### A deleted ticket appears again
 
-<details><summary>Cause and fix</summary><p>The handoff from the document store to the indexer lost them: the dual-write failure in section 14. Retries do not close it, because the process can die between the two writes. Measure the real gap by comparing counts or versions between the two systems, repair by replaying the change log or scanning by key range, and replace the second write with an outbox or CDC so the handoff can be replayed.</p></details>
+Search stops showing a deleted ticket, but an hour later it's back. The database still shows it as deleted.
 
-### A query that matches almost nothing is slower than one that matches a lot
+<details><summary>What to check and how to fix it</summary><p>Compare the ticket's versions in the database, change log and index. Also look for an old write that arrived after the delete, perhaps from a retry, an old worker or a rebuild. Elasticsearch may no longer have the deleted version, so it can accept the old write (section 14).</p><p>Remove the ticket from search and find the old write. To stop this happening again, process each ticket's changes in order and make sure delayed requests and old workers can't write after a newer delete. If you can't guarantee that, keep a tombstone for as long as an old write could arrive. Then check for other deleted tickets that are still in the index.</p></details>
 
-Signal: a rare multi-word AND is slow, while queries on common words are fast.
+### Some updates are missing after a rebuild
 
-<details><summary>Cause and fix</summary><p>The intersection is being driven from the wrong list, scanning a long posting list instead of jumping through it with <code>next-GEQ</code>, or the field has no skip data (section 7). Drive from the shortest list. The other common cause is a query that looks like an AND and is really an OR: an OR cannot skip, so over common terms it visits everything and needs dynamic pruning (section 8) to be affordable.</p></details>
+The new index has the right number of tickets, but some have old text. Those tickets changed while the database was being scanned.
 
-### Adding a filter made the vector half of a hybrid query miss results
+<details><summary>What to check and how to fix it</summary><p>Check when the starting position was saved and which position the replay used. If the position was saved after the scan started, the replay may have missed changes to rows that had already been read. Also check for scan writes that finished after the replay started, and for outbox IDs used as positions. A row with a lower ID can be committed later. Section 14 covers each case.</p><p>Switch the alias back to the old index if it still receives every update. Save a new position, then scan the database and replay the changes from that position. Compare ticket IDs and versions before switching again. Matching counts can't show that some tickets have old text.</p></details>
 
-Signal: an unfiltered semantic query returns good results, and adding a selective filter returns very few or obviously wrong ones.
+### An exact phrase is slower than a common word
 
-<details><summary>Cause and fix</summary><p>The filtered approximate-search problem from section 15. Filtering after the search drops matches that fell outside the unfiltered top <code>k</code>; filtering before it leaves the HNSW graph too sparse to navigate. Measure recall against an exact nearest-neighbour search on the filtered set before tuning anything. When most traffic is filtered and multi-tenant, let the lexical half carry it.</p></details>
+A search for a phrase that appears in only 12 tickets is slower than a search for one of its words, which appears in millions.
 
-## 17. What this does not solve
+<details><summary>What to check and how to fix it</summary><p>Use Elasticsearch's Profile API to see where the time goes. If both words are common, the engine may check millions of tickets that contain them, even though only 12 have them next to each other. It has to read positions to find out (section 9). A search for one common word can use score limits to skip much of its list (section 8).</p><p>Add filters if users need only some of the tickets. If the same two-word phrases are searched often, test shingles. They make phrase searches faster, but they also make the index larger. If the field uses <code>match_only_text</code>, checking the original text may be what's slow.</p></details>
 
-**It is not a database.** The index holds what was indexed, under the analyzer in force at the time, with no transactions and no promise that it matches the current document. Anything that needs the authoritative value reads the document store.
+### Adding a filter makes vector search miss good results
 
-**It does not understand language.** Terms match terms. Stemming and synonyms imitate meaning by rewriting words at index time, and each one trades precision for recall. Section 15 is the real answer, and it brings failure modes of its own.
+Without a filter, vector search finds good matches. With one, it returns fewer results and misses relevant tickets.
 
-**It does not make relevance good.** BM25 ranks by word statistics. That is a reasonable starting point and knows nothing about your product, your users, or what they clicked. Good relevance comes from an evaluation set and a feedback loop, with the index underneath.
+<details><summary>What to check and how to fix it</summary><p>First, check whether the filter is applied after the vector search. If it is, good matches that pass the filter may never have been in the list. Apply it during the search instead. Then compare the filtered results with an exact search over the same tickets to measure recall. If the filter is already applied correctly, try keeping more candidates during the graph search. If few enough tickets pass, use exact search. Test filters that let through small, medium and large shares of the tickets (section 15).</p></details>
 
-**It does not enforce permissions by itself.** A permission filter reads permission data from the copy, which lags the source of truth, and the revoke budget in section 14 is a real exposure window. A design that needs a hard guarantee checks authorisation against the source of truth after retrieval.
+## 17. Design limits
 
-The index fails in two opposite directions.
+- Use the database to make changes and confirm important values. The index may have older versions.
+- BM25 compares words and doesn't know whether a result helped the user. To judge a ranking change, use real searches where people have already marked the relevant results.
+- A search can succeed even when tickets are missing from the index, so error rates won't show the problem. Monitor the delays in section 14, and compare the index with the database regularly.
+- Losing the index doesn't lose any tickets, but searches may be unavailable while it's rebuilt. Practice a rebuild so you know that it works and how long it takes. You can also restore a snapshot, then replay every change made since it was taken.
 
-On freshness it fails open. A lagging or half-built index returns fewer results than it should and raises no error, so users see missing content and nobody gets paged. Freshness needs a metric and an alert.
+## 18. Interview use
 
-On availability it fails closed, as long as it is treated as derived. Losing the index entirely costs search until a rebuild finishes and costs no data. That holds only if the rebuild path has actually been exercised.
+When you're asked to design search, start by finding out what people search for, which filters they use, how much data there is, and how quickly changes must appear. Then explain one search and one update, from start to finish. Use the workload to decide which of these topics to cover in detail.
 
-## 18. Interview Use
-
-| Question | A good answer | What a staff answer adds |
+| Question | Good answer | What to add for a staff-level answer |
 |---|---|---|
-| Why are posting lists sorted? | So two lists intersect in one linear merge. | Two more reasons: neighbouring IDs gap-encode to 1 to 2 bytes, and sorted order makes `next-GEQ` a jump, which skipping and pruning both need. A hash set gives none of the three. |
-| How do you find one list among 100M terms? | A sorted term dictionary with an in-memory index over it. | The in-RAM part is an FST: lookup cost is one step per letter, all in memory, disk is read only for the block and the list, and the same structure serves autocomplete. |
-| `a AND b` where `a` is rare and `b` is huge. | Intersect the two sorted lists. | Drive from the rare list and `advance` the long one with skip data, so the cost is the short length times one jump. Skips do not help an OR. |
-| Rank a billion candidates for `a OR b OR c`. | BM25 over the candidates, keep the top k. | Do not score them. Each term's BM25 contribution is bounded, so Block-Max WAND skips any block whose best possible total is below the current k-th score. Exact top k, and it speeds up as θ rises. |
-| Why BM25 over TF-IDF? | It is the modern default. | TF-IDF's term frequency is linear, so stuffing pays; BM25 caps it at `k1 + 1` and corrects for length with `b`. IDF uses corpus-wide counts, which matters once you shard. |
-| Define "near real time". | Documents are searchable about a second after indexing. | Three events: translog fsync makes the write durable, refresh makes it searchable, commit puts the segment on disk. Users feel the refresh interval. |
-| Relevance flips between runs. Why? | Caching or scoring differences. | IDF is computed per shard, and replicas differ in deleted-document counts. Fix with `dfs_query_then_fetch` and its round trip, enough documents per shard, or one shard for a small index. |
-| Segment or shard? | Both are parts of the index. | A segment is local, immutable storage, an SSTable; a shard is the slice one machine owns, and it holds many segments. Merges happen inside a shard. |
-| When do you add vectors? | When keyword search misses synonyms. | When an evaluation set proves it on your own queries. Name the costs: recall under selective filters, no explanation of matches, and re-embedding the corpus when the model changes. |
+| Why keep posting lists sorted? | Two lists can be combined in one pass. | Sorted lists also allow gap compression, skipping, and scoring one document at a time. A hash set can do a fast AND too, but it takes more space and can't skip ahead in order. |
+| How do you find one term among 100 million? | Use a sorted term dictionary with a small index. | Follow the prefixes in Lucene's term index, load one block, and find the rest of the term. Autocomplete uses its own data because it suggests popular searches. |
+| How do you run `a AND b` if `a` is rare and `b` is common? | Start with the shorter list. | Use `advance` to skip blocks in the longer list. Skipping helps most when the short list has far fewer IDs than the long one has blocks. |
+| How do you find the top 10 for `a OR b` without scoring every match? | Keep the best results in a heap. | Skip documents whose highest possible score can't beat θ. Block limits help skip more. The top 10 is exact, but the total count may not be. |
+| Why use BM25 instead of raw term counts? | It gives rare words more weight and adjusts for document length. | It also limits how much repeated words add. Each shard may use a different IDF, so test search quality on real queries. |
+| What happens when a document is updated? | The old version is deleted and a new one is added. | The old one is marked as deleted, and the new one goes into a new segment. A merge removes the old one later and can change doc IDs. |
+| What does "near real time" mean? | A new document appears after a short delay. | The translog protects the write, a refresh makes it searchable, and a commit saves its segment. If a separate indexer is used, its delay counts too. |
+| How does search work across shards? | Combine the best results from each shard. | Return doc IDs and scores first, then fetch the documents. Explain slow shards, deep pages, different IDFs, and why category counts may be approximate. |
+| How do you keep the database and index in sync? | Use an outbox or CDC. | Include versions, duplicates, changes that arrive out of order, and what happens if an old write arrives after a delete. Measure the delay, and compare both systems. |
+| How do you rebuild without downtime? | Build a new index and switch the alias. | Save a commit-ordered position before the scan. Finish the scan writes, replay changes from that position, compare the indexes, and keep updating the old one in case you need to switch back. |
+| When would you add vector search? | When keyword search misses different wording. | Test it on real searches with known good results. Include the cost of memory, filters and creating vectors again. Keep keyword search for exact IDs and rare names. |
 
-The design problem that uses this note most is [Search Autocomplete](../10-problems/06-search-autocomplete.md). The answer that loses the most ground describes search as "find the matches, then score them", because sections 7 and 8 exist to avoid most of both steps.
+For practice, try [Search Autocomplete](../10-problems/06-search-autocomplete.md). It suggests what someone may want to search for, so explain why a document search index isn't enough.
 
-## 19. Quick Reference
+## 19. Quick reference
 
-![The whole index on one page. WRITE: document, analyzer, buffer and translog, refresh, segment, merge. SEGMENT: term dictionary (FST in RAM, term block on disk) leading to a posting list in blocks, plus positions, doc-values, live-docs bitmap and filter bitsets. READ: query, analyzer, term lookup, WAND over BM25, AND filter bitsets, local top-k. SHARDS: coordinator, scatter to one replica per shard, merge global top-k, fetch stored fields.](assets/inverted-index/15-one-page-map.svg)
+![A summary of the whole system. Writes go through the analyzer, memory buffer and translog, refresh, segments and merges. Each segment has a term dictionary, posting lists and data used for filtering, sorting and showing results. Searches look up terms, then filter, skip and score documents before returning the top results. The coordinator combines results from the shards. The indexer uses the database's change log to keep the index up to date.](assets/inverted-index/15-one-page-map.svg)
 
-```text
-1  inverted index    word -> sorted doc IDs; a derived copy at 20-50% of the text, rebuildable
-2  sorted lists      AND = two-pointer merge, OR = union; sorting also enables gaps and skips
-3  analyzer          split, lowercase, stem, per field; query and index must agree
-                     changing it means a full reindex
-                     posting = doc ID · freq · positions · field · offsets; Lucene .doc .pos .pay .tim .tip
-4  BM25              rare words count most (IDF) · repeats cap at k1+1 = 2.2 · length norm b = 0.75
-                     TF at f = 1, 2, 5, 20 -> 1.00, 1.38, 1.77, 2.08
-                     IDF at 200k of 100M -> 6.21 · "the" at 90M -> 0.11
-5  term dictionary   sorted blocks on disk + FST in RAM; lookup = one step per letter
-                     the same FST, stopped at a prefix, is autocomplete
-6  compression       store gaps, pack 128 per block at the widest gap's bit width
-                     4 bytes raw -> 1-2 bytes per posting; page cache ~100 ns vs SSD ~100 µs
-7  skips             per-block "last ID" headers; next-GEQ decodes one block
-                     drive an AND from the shortest list; skips do not help OR
-8  pruning           θ = k-th best score so far; skip anything whose best possible score < θ
-                     Block-Max WAND skips whole blocks; exact top k; caps total hit counts
-9  phrases           doc intersection, then positions: pos(b) = pos(a) + 1
-                     positions are the costliest stream; shingles for hot phrases
-10 filters           unscored bitsets, cached per segment, combined with AND
-                     doc-values = the forward column for sort, facets, ranges
-11 segments          immutable mini-indexes; segment = SSTable, merge = compaction
-                     delete = live-docs bit; merge reclaims; never force-merge a live index
-12 lifecycle         translog fsync = durable · refresh ~1 s = searchable · commit = on disk
-13 shards            shard by document; scatter-gather; slowest shard sets latency
-                     IDF is per shard -> dfs_query_then_fetch or enough docs per shard
-14 freshness         four budgets: add · update · delete · revoke; revoke tightest
-                     rebuild: build new -> validate -> switch alias -> delete old
-                     dual writes lose documents; use outbox or CDC
-15 hybrid            BM25 or SPLADE + HNSW, fused with RRF 1/(60+rank), cross-encoder on top ~100
-                     vectors struggle with selective filters
-```
+| Topic | What to remember |
+|---|---|
+| Index | Each term has a sorted list of doc IDs. Doc IDs belong to a segment and can change, so applications store ticket IDs. |
+| Text | Documents and queries must produce matching terms. Changing an analyzer doesn't change existing terms. |
+| BM25 | Rare terms count more, repeated words add less each time, and document length affects the score. One term adds less than `(k1 + 1) × IDF`. |
+| Finding terms | Lucene follows a block prefix, loads the block, finds the term and gets its posting list. |
+| Compression | Gaps are stored in blocks, each with its own bit width. For `redis`, this uses about 1 byte per doc ID instead of 4. |
+| Skipping | `advance(d)` uses the last doc ID in each block to choose which one to decode. It can save a lot when the shorter list is much smaller. |
+| Top results | The engine skips documents that can't beat θ, the lowest score in the full heap. Impacts let each block's score limit use current statistics. |
+| Phrases | First find documents that contain all the words, then compare their positions. |
+| Filters | Apply filters before adding a result to the heap. Lucene decides which filters to cache. |
+| Segments | Updates mark the old version as deleted and add a new one. Merges remove deleted documents and can change doc IDs. Don't force-merge an index that still receives writes. |
+| Writes | With Elasticsearch's default settings, a write is protected when it's confirmed and becomes searchable after a refresh. A commit saves its segment. |
+| Shards | Each shard finds its own top results, and the coordinator combines them. A shard may calculate IDF from its own documents. Category counts can be approximate. |
+| Updates | Use an outbox or CDC, along with ticket versions. After a delete, keep a tombstone or process each ticket's changes in order and block old writes. |
+| Rebuilds | Save the position, scan, finish the scan writes, replay, compare, and switch the alias. Keep updating the old index until you won't need it. |
+| Vector search | It can find similar meanings, but it needs more memory and is harder to filter. RRF combines results using their ranks. A cross-encoder reranks only the best results. |
 
-## 20. Related Notes
+## 20. Check yourself
 
-- [Data Structures for Scale](00-overview.md): where the inverted index sits among the other specialised structures.
-- [LSM Trees](../04-storage/04-lsm-trees.md): segments are SSTables and merges are compaction, including the tiered and levelled choice in section 11.
-- [Write-Ahead Logging and Crash Recovery](../04-storage/02-write-ahead-logging.md) for the durability mechanism behind the translog.
-- [Partitioning and Sharding](../05-scaling-data/02-partitioning-and-sharding.md): the scatter-gather, hot-shard and salting mechanics section 13 applies to search.
-- [Search Autocomplete](../10-problems/06-search-autocomplete.md): the full system around the prefix walk in section 5.
-- [Bloom Filters](01-bloom-filters.md): another structure that trades exactness for something that fits in memory.
+Try each question before opening the answer.
+
+<details><summary>1. <code>raft</code> is in 1,000 documents and <code>database</code> is in 1 million. With 128 postings per block, up to how many <code>database</code> blocks does <code>raft AND database</code> decode? How would this change if <code>raft</code> were in 500,000 documents?</summary><p>The <code>database</code> list has 7,813 blocks (1,000,000 ÷ 128, rounded up). With 1,000 <code>raft</code> IDs, the search decodes at most 1,000 blocks, or about 13%. With 500,000 IDs, there would be about 64 lookups for each block. If the IDs are spread evenly, the search would decode almost every block.</p></details>
+
+<details><summary>2. In a search for <code>A OR B</code>, <code>A</code> can add up to 4 and <code>B</code> up to 9. If θ is 5, which documents can the engine skip? What if θ is 10?</summary><p>At 5, it can skip documents that contain only <code>A</code>. Documents with <code>B</code>, with or without <code>A</code>, might still beat 5. At 10, a document must contain both words. Together, they can add up to 13.</p></details>
+
+<details><summary>3. Segment A has 4 documents, and doc 2 is deleted. Segment B has 3 documents, and none are deleted. <code>cache</code> is in docs 1, 2 and 3 in A, and docs 0 and 2 in B. If A comes before B in the merge, what's the new posting list?</summary><p>Docs 0, 1 and 3 in A become 0, 1 and 2. Docs 0, 1 and 2 in B become 3, 4 and 5. After doc 2 in A is removed, the <code>cache</code> list is <code>[1, 2, 3, 5]</code>.</p></details>
+
+<details><summary>4. A search on an index with 8 shards asks for results 91 to 100. Assume each shard has at least 100 matches. How many results does each shard return, and how many does the coordinator combine? How many documents does it fetch?</summary><p>Each shard returns its top 100 doc IDs and scores, because all the results needed could be on one shard. The coordinator combines 800 results and fetches 10 documents. With <code>search_after</code>, each shard would return only the next 10 results. The coordinator would combine 80 and still fetch 10.</p></details>
+
+<details><summary>5. A ticket is deleted at version 12. Two minutes later, a delayed write for version 11 arrives. The index uses external versions and removes deleted documents. The default <code>gc_deletes</code> setting hasn't been changed. What could go wrong, and how would you prevent it?</summary><p>Elasticsearch keeps the deleted version for only 60 seconds by default, so it may no longer know about version 12. If so, it would accept version 11, and the ticket would come back. You could keep a tombstone for as long as old writes could arrive, and make every search filter it out. Or you could process each ticket's changes in order and stop delayed requests and old workers from writing after a newer delete. Increasing <code>gc_deletes</code> helps only if the new time is longer than any possible delay.</p></details>
+
+<details><summary>6. During a rebuild, the scan reads ticket T at version 3. The ticket is then updated to version 4. The change log's position is saved only after the scan finishes. What happens to the update in the new index? What should change?</summary><p>The new index keeps version 3. The scan read the ticket before the update, and the replay starts after it. Save the position before the scan starts, finish every scan write, and then replay all changes after that position. The replay will include version 4.</p></details>
+
+<details><summary>7. Document P is second in the keyword results and fourth in the vector results. Document Q is first in the keyword results but isn't in the vector results. With RRF and a constant of 60, which ranks higher?</summary><p>P scores 1/62 + 1/64 = 0.0318, and Q scores 1/61 = 0.0164. P ranks higher.</p></details>
+
+## 21. Related notes
+
+- [Data Structures for Scale](00-overview.md) compares this index with the other data structures in this folder.
+- [LSM Trees](../04-storage/04-lsm-trees.md) covers another system that writes fixed files and merges them.
+- [Write-Ahead Logging and Crash Recovery](../04-storage/02-write-ahead-logging.md) explains how logs like the translog protect writes.
+- [Partitioning and Sharding](../05-scaling-data/02-partitioning-and-sharding.md) covers shard keys, hot shards and resharding.
+- [Derived Data: Failure Modes and Repair](../08-async/03-derived-data-failure-modes.md) has more on outbox, CDC and repairs.
+- [Search Autocomplete](../10-problems/06-search-autocomplete.md) applies prefix lookup to a full system design.
+- [Vector Search Internals](../../ai/ai-foundations/vector-search-internals.md) explains vector search in more detail.

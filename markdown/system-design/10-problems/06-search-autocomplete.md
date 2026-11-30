@@ -1,708 +1,840 @@
 # Search Autocomplete
 
-## Interview Positioning
+## 1. Interview trap
 
-The interviewer tests whether you can **hit a ~100 ms end-to-end budget while serving relevant, ranked, fresh, typo-tolerant suggestions**, which forces almost everything to be precomputed, in RAM, and rebuilt offline.
+Pixie Search shows suggestions as people type. A simple design stores every possible suggestion in a **trie**, a tree where each step adds a letter. A full suggestion, such as `redis cluster`, is called a **completion**. When someone types `re`, the server finds that point in the tree, collects all the completions below it, sorts them by popularity and returns the top 10.
 
-A staff-level answer threads three claims through the whole hour:
+Short prefixes make this too slow. Suppose there are 5 million completions and 8% of them start with `a`. Each request for `a` checks 400,000 completions. At 1,000 of these requests a second, the servers check 400 million completions every second, just for `a`.
 
-> 1. **The latency budget dictates the architecture.** You get ~100 ms from keystroke to suggestions, and debounce + network eat most of it. The actual lookup gets single-digit milliseconds, so you **cannot rank a subtree at query time**. Answers are **precomputed top-K per prefix, held in RAM**.
-> 2. **Autocomplete is not "just a trie."** A raw trie gives prefix matching and nothing else. Ranking, typo tolerance, personalization, freshness/trending, abuse filtering, and language segmentation are all *added* on top (F12, Beat 16).
-> 3. **Build offline, serve read-only, swap atomically.** The suggestion index is a periodically rebuilt, immutable artifact compiled from query logs; serving nodes mmap it and answer reads. The "real-time" parts (trending, personalization) are *overlays* on that static core, not rebuilds of it.
+The other trap is to design only the prefix lookup. A popular suggestion may be unsafe, private or no longer relevant, or it may have been manipulated. A signed-in user's results must never be saved in a shared cache. Results can also arrive out of order, so suggestions for older text could replace the current ones.
 
-This note is bucket **B5** ([prompt index](../12-curriculum/03-prompt-index.md)); it depends on F2 key/index design, F8 caching, and **F12 inverted index & trie**. The engine internals (trie, FST, precomputed top-K, "what a trie doesn't solve") live in [Inverted Index](../09-specialized-structures/03-inverted-index.md) (section 5) and the [DSA trie note](../../dsa/trie-staff-interview-prep-go.md). This note builds the *system* around them.
+## 2. Dominant invariant
 
----
+Each request does a small, limited amount of work using data prepared in advance. Every suggestion must also pass the current safety and access rules. This leads to four rules:
 
-## 0. The Trap: Ranking at Query Time
+1. The time spent looking up a prefix depends on the length of the text and a fixed number of results, however many completions match (section 12).
+2. Each request uses one complete index version. Nodes switch versions only after checking the new one (section 13).
+3. Trending, personalization and typo correction can each be turned off and still leave useful suggestions. Safety and access checks can't be skipped. If a check can't run, the server doesn't show the results it protects (sections 17 and 18).
+4. Each user's own data stays out of the shared index and shared caches. A search can be added to the shared index only after it passes the privacy checks (sections 13 and 17).
 
-The naive design says: "store all terms in a trie; on each keystroke, walk to the prefix node, collect every completion in the subtree, sort by popularity, return the top 10." It is correct and it is too slow where it matters most:
+## 3. Recognition signal
 
-- **Hot prefixes are catastrophic.** Typing `a`, `re`, or `new` matches *millions* of completions. Walking and ranking that subtree on every keystroke, at the QPS of every search box on the internet, blows the few-ms lookup budget instantly.
-- **The budget is mostly gone before you start.** Of the ~100 ms, client debounce takes ~50 ms and the network round trip ~40 ms. The server has **single-digit milliseconds**, with no room for a subtree scan + sort.
-- **"Popularity" isn't in the trie.** A trie encodes *spelling*, not *behavior*. You want `reddit` before `redis` because more people search it, and that ranking signal has to come from somewhere and be baked in.
-- **A trie answers none of the real asks.** Typos, personalization, trending, safety: a raw trie does zero of these.
+Use this design when most of these are true:
 
-The four realities that break the naive model:
+- The system must respond as someone types, before they finish their search.
+- It returns a short, ranked list that depends on a prefix.
+- There are far more requests for suggestions than changes to the completions.
+- Popularity changes slowly for most completions, but a few can become popular within minutes.
+- An unsafe or private suggestion can cause harm even if nobody selects it.
 
-| Reality | What breaks | The fix |
-| --- | --- | --- |
-| **Tiny lookup budget** | query-time subtree ranking is too slow | **precompute top-K per prefix node** (Option B) |
-| **Behavioral ranking** | trie knows spelling, not popularity | build rank from query logs into the index |
-| **Stale index** | offline build lags reality by hours | a real-time **trending overlay** blended at query time |
-| **Messy human input** | exact-prefix misses typos | edit-distance / deletion-neighborhood fuzziness |
-
-If the design is "walk the trie and sort on each keystroke," push back immediately: that's the senior-vs-staff line.
+Finding documents that match a finished search is a different problem. [Inverted Index](../09-specialized-structures/03-inverted-index.md) covers that problem.
 
 ---
 
-## 1. Requirements
+## 4. Requirements
 
 ### Functional
 
-- As a user types a **prefix**, return the top **N** completions (typically 5–10), updating per keystroke.
-- Completions are **ranked by relevance** (popularity, behavior), not alphabetically.
-- **Typo tolerance**: a small misspelling still surfaces the intended term.
-- **Freshness**: newly popular / trending terms appear within minutes, not at the next full rebuild.
-- **Personalization / context**: results can reflect the user, their location, language, and session.
-- **Safety**: offensive, unsafe, or abusive completions are suppressed.
-- (Scope knob) **Query autocomplete** (suggest search queries) vs **entity autocomplete** (suggest specific things: users, places, products). Same machinery, different payloads.
+- Return up to 10 ranked completions for the text typed so far.
+- Use recent searches for ranking, and show searches that are becoming popular.
+- Find useful completions when the text has a small typo.
+- Personalize results for signed-in users who have this turned on.
+- Support different languages and ways of typing.
+- Stop showing blocked suggestions, and let users clear the search history used for personalization.
 
-### Non-Functional
+### Non-functional
 
-- **End-to-end latency:** ~**100 ms** perceived (keystroke → rendered suggestions); server lookup **P99 < ~10 ms**.
-- **QPS:** very high, potentially several keystrokes per query per user, across all users. Reads dominate massively.
-- **Freshness window:** trending terms reflected in **minutes**; the bulk index rebuilt **hourly/daily**.
-- **Availability:** suggestions are an *enhancement*, so degrade gracefully (fewer/staler suggestions) rather than block the search box. **Fail-open.**
-- **Index size:** the suggestion vocabulary (millions of terms) compresses to **low GBs** as an FST, small enough to replicate per serving node.
+- For 95% of requests, show results within 100 ms of sending the request. With a 50 ms debounce, that's 150 ms after the last key.
+- Keep the time on the suggest node below 10 ms for 99% of requests.
+- Once a search meets the trending limits, show it within 5 minutes if it passes the automatic checks.
+- Make sure blocked suggestions aren't served after about 60 seconds, even if a node stops receiving updates.
+- Keep suggestions working if one region fails. People must always be able to search, even when suggestions aren't available.
 
-### Explicit Non-Goals (S4: What Not To Build)
+### What not to build (S4)
 
-- **Full-text search / the results page.** Ranking *documents* for a complete query is the search bucket proper (inverted index, scatter-gather, BM25). Autocomplete suggests the *query*, then hands off.
-- **The crawler / corpus.** Where terms come from (web crawl, product catalog) is B13 / upstream.
-- **The ranking *model* training.** We design the *serving* path (candidate generation → re-rank). Model training is a separate offline system (like B1's ranking and B16).
-- **Spell-correction of the final query** beyond suggestion-time fuzziness ("did you mean") is a related but separate feature.
-- **General KV/caching internals.** That's F8.
-
----
-
-## 2. Clarifying Questions (S5)
-
-Ask three or four, then commit. These materially change the design:
-
-| Question | Why it changes the design |
-| --- | --- |
-| **Query suggestions or entity suggestions?** | Queries → suggest popular search strings (log-driven). Entities (users/places/products) → suggest from a catalog with per-entity attributes and access control. Different sources, same trie/FST. |
-| **How personalized?** | Global-only → one shared precomputed index, trivially cacheable. Per-user → candidate-generation + per-request re-rank (you can't precompute per user). |
-| **Typo tolerance required, and how aggressive?** | None → plain FST. Light → distance-1. Heavy/messy input → deletion-neighborhood or n-gram fallback, with more CPU/memory. |
-| **How fresh must trending be?** | "Next rebuild is fine" → just the offline pipeline. "Within minutes" → a real-time decayed-counter overlay merged at query time. |
-| **Multilingual / CJK?** | Languages without spaces (Chinese/Japanese) need segmentation; the "prefix" is not a byte prefix. Changes tokenization and the FST alphabet. |
-| **What's the suggestion vocabulary size and update rate?** | Millions of terms ≈ low-GB FST → replicate. Hundreds of millions (entities) → may need prefix-range sharding. |
-| **Safety bar?** | Public-facing autocomplete needs offensive/unsafe suppression and abuse-resistant trending, a real requirement, not a nicety. |
+- Search results. This system suggests a search, then sends it to the search service.
+- Training for ranking models. This design uses a trained model, but another team trains it.
+- A complete spelling-correction system for finished searches.
+- A tool for finding and reviewing unsafe content. The safety team makes those decisions, and this system applies them.
+- A separate index for each user. All users share one index, and personalization changes the order of its results and can add their own recent searches.
 
 ---
 
-## 3. Sizing: Request Rate and Index Size
+## 5. Clarifying questions (S5)
 
-The anchor: 5B searches/day, and each search emits ~5 suggestion requests (keystrokes, debounced).
+Ask the three or four questions that would change the design most, then continue using the answers.
+
+| Question | What the answer changes |
+|---|---|
+| Are you suggesting searches, or things such as people, products and files? | Searches come from search events. Things come from a catalog, and private ones need an access check before they're shown. |
+| Are results the same for everyone, or personalized? | Public results can be cached by a CDN. Personalized results can't be stored in shared caches. |
+| How quickly must new trends appear? | A daily index is enough if changes can wait until the next day. If they must appear within minutes, you also need a stream job and a small overlay. |
+| How quickly must a bad suggestion be removed? | The time limit controls how long nodes and CDNs can use old data. It also decides whether nodes must stop serving if updates fail. |
+| Which typing mistakes and languages should it support? | This determines how text is cleaned up, which other spellings are indexed, and how much work is done to handle typos. |
+| How many completions are there, and how long is each one? | This shows whether each node can hold a full copy. Billions of catalog items may need several shards. |
+| What can be stored about people's searches? | This affects event fields, retention, where data can be stored, and which searches can become suggestions. |
+
+---
+
+## 6. Sizing
+
+Pixie gets 5 billion searches a day. After debouncing, each one sends an average of five suggestion requests.
+
+### Requests
 
 ```text
-Traffic:  5 B × 5 = 25 B suggest requests/day ÷ 100 K ≈ 250 K/s avg, ~1 M/s peak
-          — several × the search QPS itself; every keystroke is a query
-
-Index — the counter-surprise, it's SMALL:
-          a few M head+torso strings × ~40 B ≈ ~200 MB raw
-          → FST with per-prefix top-K payloads ≈ low single-digit GB
-          ⇒ fits in RAM on EVERY node: replicate, never scatter-gather
-
-Serving:  in-memory prefix walk + stored top-K ≈ well under 1 ms
-          ⇒ ~50–100 K QPS/node ⇒ 1 M/s peak ÷ 50 K ≈ ~20 nodes/region
-          P99 < 10 ms holds because nothing leaves RAM and nothing fans out
-
-Build:    query logs (TBs/day) → aggregate → compile FST → publish
-          hourly/daily full build + a minutes-fresh trending overlay
+searches     5 billion/day ÷ 86,400 s                ≈  58,000/s on average
+                                        × 3.5 peak   ≈ 200,000/s at peak
+suggestions  5 billion × 5 = 25 billion/day          ≈ 290,000/s on average
+                                        × 3.5 peak   ≈ 1 million/s at peak
 ```
 
-Two headline insights:
+Suppose load tests show that one node can handle 10,000 requests a second, including personalization, and still meet the 10 ms limit. The service runs in four regions, and any three must be able to handle all the traffic. At peak, each of those three handles about 333,000 requests a second and needs 34 nodes, so four regions need 136. This assumes traffic is split evenly between the remaining regions and doesn't count on the CDN. Add more nodes to cover uneven traffic, failed nodes or availability zones, and nodes that are out of service during a deployment.
 
-1. **It's the most read-heavy system in the catalog.** Every keystroke is a query; reads outnumber writes by orders of magnitude *beyond* even a news feed. So you optimize reads to the floor: precomputed, in-memory, replicated.
-2. **The index is small enough to replicate.** Unlike the inverted index for full-text search (which shards across many nodes), the *suggestion* vocabulary is a few million strings, a few GB FST. Replicating it everywhere kills tail latency (no scatter-gather) and makes the read path embarrassingly parallel.
+### Index size
 
----
+The English (US) index has 5 million completions, with an average length of 20 bytes. Section 12 explains each part:
 
-## 3.5 Progressive Walkthrough: From One Office To A Billion Keystrokes A Day
+```text
+completion text     5 million × 20 bytes                     = 100 MB
+scores and flags    5 million × 16 bytes                     =  80 MB
+trie nodes          at most 10 million × 24 bytes            = 240 MB
+stored result lists fewer than 1 million × 100 IDs × 4 bytes < 400 MB
+                                                     total   < 820 MB
+```
 
-Read §1–§3 as *what* we're building and *why* the numbers force a particular shape. This section shows *how* the shape earns itself, one scale step at a time, so the abstract sections that follow (§7 latency budget, §8 the index, §9 build-and-swap, §10 personalization, §11 typo tolerance, §12 trending, §13 consistency model) read as deep dives on decisions the reader already lived through.
+Across all languages, there are 30 million completions, which take up to about 5 GB. Planning for 6 GB leaves some extra space. While switching versions, a node may hold two copies, or 12 GB. A server with 32 GB of memory can hold both, along with the trending data, block list and application. Each node can therefore hold every language and answer public requests without calling other services. This also makes it easy to move traffic to another node.
 
-The running example is **Pixie Search**, the search box shipped by the same fictional company from `distributed-rate-limiter-hld.md` (Pixie photo API), `object-storage-hld.md` (Pixie photo bytes), `ride-matching-hld.md` (Pixie Rides), and `notification-system-hld.md` (Pixie notifications). It starts as the in-app typeahead inside the photo product, then grows into a public consumer search competing with the Big Search Box.
+### Search events
 
-### 3.5.1 Phases At A Glance
-
-| Phase | Scale (users / vocab / autocomplete rps) | Added | Kept from the prior phase | Limit if you stop here |
-| --- | --- | --- | --- | --- |
-| **1: Office** | 10K / 100K terms / ~50 rps | Postgres `LIKE 'prefix%'` + b-tree | correct prefix contract | hot prefixes (`a`, `re`) scan tens of thousands of rows; ranking is alphabetic; popularity writes contend with reads |
-| **2: City** | 10M / 1M terms / ~20K rps | in-RAM FST + precomputed top-K per prefix + offline build + atomic snapshot swap + edge cache | prefix contract; behavior-based rank baked in at build | index reflects yesterday; everyone gets the same top-K; typos still miss; one region owns the world |
-| **3: Country** | 100M / 10M terms / ~200K rps | candidate-gen -> re-rank (personalization); deletion-neighborhood (SymSpell) for typos; Count-Min + decay for trending; safety filter; log flywheel | immutable-versioned artifact; edge cache of the *global* candidates; fail-open per overlay | one-region trending taints the world; bots push offensive spikes; CJK users get nothing; RTT to a single re-ranker breaks the budget for EU/AP |
-| **4: Planet** | 1B / 100M terms / ~2M rps | multi-region replicated FST + **regional** overlays; CJK/multilingual segmenter; PID climb-rate cap; safety classifier + human-review allowlist; canary + shadow-eval before regional flip | replicate-the-small-artifact, personalize-per-request, fail-open protocol | cost: the "replicate everywhere" rule starts to fray as the vocab crosses 100M and per-region overlays multiply |
-
-Notation: every phase both **adds** a mechanism and **keeps** the shape of the phase before it. The kernel that survives all four phases is "walk a prefix -> return a precomputed top-K, in a few milliseconds." Only the implementation underneath changes.
+The system saves one event for each submitted search. The event says whether the user picked a suggestion and includes the last list shown. At 500 bytes each, 5 billion events take 2.5 TB a day. Saving a 500-byte event for all 25 billion suggestion requests would take 12.5 TB. It would also save unfinished text, including text typed or pasted by mistake. To measure when people stop without searching, the page sends a small, anonymous sample of counts without the text they typed.
 
 ---
 
-### 3.5.2 Phase 1: Office (10K users, 100K terms, ~50 rps)
+## 7. Access patterns
 
-**The requirement.** 10K Pixie employees use an internal photo-collection tool. The search box autocompletes hashtags, collection names, and colleague handles. Vocabulary is ~100K rows. Peak concurrent typers ~50, and each debounces at 200 ms on the client so we see ~50 rps on the server.
+| Action | How often | Data used | Goal |
+|---|---|---|---|
+| Get public suggestions | Very often | CDN, then memory on the suggest node | Fast and cacheable |
+| Get personalized suggestions | Often | Memory on the suggest node, then the user's profile | Fast and never stored in shared caches |
+| Record a submitted search | 58,000/s on average | Search event log | Doesn't delay the search |
+| Build the index | Daily | 30 days of counts | Correct and reproducible |
+| Update trends | Continuously, with a new set every 30 s | The last 10 minutes of events | Up to date and hard to manipulate |
+| Block a suggestion | Rarely | Block list | Takes effect within the time limit |
+| Clear search history | Rarely | User profile | Takes effect immediately on that device |
 
-**Simplest correct design.** A single Postgres table `suggestions(term TEXT PRIMARY KEY, popularity INT, safe BOOL)` with a b-tree index on `term`. Read path is one query:
+Reading by prefix is by far the most common action, so the index is organized around it. The system turns search events into rankings later, so this doesn't slow down searches or suggestions.
+
+---
+
+## 8. Source of truth
+
+| Data | Source of truth |
+|---|---|
+| Submitted searches | Search event log, until the retention period ends |
+| Products, people and other catalog items | The catalog or service that owns them, including access rules |
+| Which suggestions are blocked | The safety team's policy store |
+| A user's settings and recent searches | The profile store |
+
+Everything else can be rebuilt from these sources. The safety team's decisions need their own source of truth, because neither search events nor older indexes contain every block. To rebuild an old index, you also need its settings, text-processing rules and the filters used to build it. Keep these with each version.
+
+---
+
+## 9. Derived views and their freshness
+
+| View | Built from | Normal update time |
+|---|---|---|
+| Daily counts | Search events | Once a day |
+| Prefix index | Daily counts, catalog data and the safety rules | Once a day |
+| Trending overlay | Search events and the safety rules | Within about 3 minutes of meeting the trending limits |
+| Block list on each node | Policy store | Within 10 seconds |
+| Profile copy on each node | Profile store | Within 30 seconds, or sooner after history is cleared |
+| CDN response | Suggest nodes | Within 30 seconds |
+
+These views update at different rates, so the daily index, trending overlay and block list are sent to nodes separately. This also means the block list applies to every index version. Going back to an older index won't bring blocked suggestions back.
+
+---
+
+## 10. Key design
+
+| Data | Key or partition | Why |
+|---|---|---|
+| Search event | `user_key`, a pseudonymous ID | Spreads events across partitions and keeps each user's events together. |
+| First trending count | `(locale, query, user_key hash % 16)` | Splits a popular search across 16 partitions, with each user always in the same one. |
+| Combined trending count | `(locale, query)` | Adds the 16 counts together. |
+| Index version | `(locale, index_version)` | Identifies a set of files that never changes. |
+| Trending overlay | `(locale, overlay_version)` | Identifies a small set that replaces the previous one. |
+| Block list | `block_version`, with `published_at` | Shows which rules a copy has and how old it is. |
+| Profile | `user_id`, with `history_version` | Shows whether a copy includes the last time the user cleared their history. |
+| Public response in the CDN | `(API version, locale, q)` | Keeps cookies, user IDs and other unrelated values out of the cache key. |
+
+A `locale` combines a language and a country, such as `en-US`. In these keys, `query` is the finished search after text processing. `q` is the text sent from the search box.
+
+In each index version, completions are sorted by their processed text. Each one's position in this order is its **local ID**. If `redis` is ID 4 in v42, it may have a different ID in v43, so other services must never use local IDs. The trending overlay, block list and profiles identify completions by locale and text. Each node matches these to the local IDs in its own version.
+
+---
+
+## 11. Baseline architecture
+
+![The browser sends public requests through the CDN and personal requests through the gateway. Both can reach a suggest node, which keeps the prefix index, trending overlay and block list in memory. It uses the profile store only for personal requests. Submitted searches become events for the daily build and trending job. The safety team publishes the block list.](assets/search-autocomplete-hld/01-architecture.svg)
+
+Signed-out users use the public path, which can return a response from the CDN. Signed-in users who have turned on personalization use a separate path that skips the CDN. This difference is important because when the CDN already has a response, the request never reaches the suggest node. The node can't personalize a result it never sees.
+
+### Public and personal requests
+
+Public requests use `GET` and have only two parameters:
+
+```text
+Request
+GET /v1/suggest/public?q=red&locale=en-US
+
+Response header
+Cache-Control: public, max-age=0, s-maxage=30
+```
+
+`s-maxage=30` lets the CDN reuse a response for 30 seconds. `max-age=0` means a browser has to check before reusing its own copy. This endpoint ignores cookies, and the CDN uses only the path, `q` and `locale` as its cache key. Don't use `stale-while-revalidate` or `stale-if-error`, because they'd allow the CDN to use a response for longer than 30 seconds. That could leave a blocked suggestion visible after the time limit.
+
+Public requests put `q` in the URL, so CDN and server logs shouldn't save it.
+
+Personal requests use `POST`, which keeps the typed text out of the URL:
+
+```text
+Request
+POST /v1/suggest/personal
+{"q": "red", "locale": "en-US", "min_history_version": 8}
+
+Response header
+Cache-Control: private, no-store
+```
+
+The gateway gets the user ID from the sign-in session, never from the request body. Section 15 explains `min_history_version`. Under [HTTP caching rules](https://www.rfc-editor.org/rfc/rfc9111.html), `private` means shared caches can't store the response, and `no-store` means no cache can.
+
+Both responses include `q`, the results and the index version. The page needs `q` to check whether it should show the results. The index version helps with debugging.
+
+### What the suggest node does
+
+For each request, the suggest node:
+
+1. Checks that its block list is recent enough. If not, it stops returning suggestions (section 17).
+2. Cleans up the text using the same rules as the index, such as changing it to lowercase. These rules are called **normalization**.
+3. Gets up to 100 candidates from the prefix index and adds any matching trending ones.
+4. Removes blocked suggestions and any the user doesn't have access to.
+5. Looks for typo matches if fewer than three candidates are left, then applies the same checks to them.
+6. For personal requests, adds matching searches from the user's recent history, checks those too, and reorders the candidates.
+7. Removes duplicates and returns up to 10 suggestions.
+
+Ten results are shown, but the index provides up to 100 so that some can be removed or reordered. This limit also keeps ranking fast. Personalization can only choose from these 100, plus searches from the user's own history. If a useful completion is outside this group, reordering can't find it.
+
+The node doesn't run a safety model for each request. Completions are checked before they're added to the index or overlay, and the block list handles later decisions. If a safety model stops working, nothing new is approved. Existing suggestions continue to work using the latest block list.
+
+### Latency budget
+
+A **debounce** waits for a short pause in typing before sending a request. It's separate from the 100 ms request time:
+
+![A 150 ms target from the last key. It has 50 ms for debounce, 50 ms for the network, 5 ms for the gateway, 10 ms for the suggest node, 10 ms to render the results and 25 ms to spare.](assets/search-autocomplete-hld/02-latency-budget.svg)
+
+The 100 ms after debouncing is a plan for the main parts of a request. You can't add each part's p95 to get the p95 for the whole request. Measure the full time too, because slow steps don't always happen in the same request. In 2010, Facebook said that its typeahead felt jumpy when getting a result took [more than 100 ms](https://engineering.fb.com/2010/05/17/web/the-life-of-a-typeahead-query/).
+
+The time between keystrokes decides whether debouncing reduces requests. Suppose someone types `redis` at 0, 120, 210, 420 and 580 ms:
+
+| Debounce | Requests sent | Time added before each request |
+|---:|---|---:|
+| 50 ms | `r`, `re`, `red`, `redi`, `redis` | 50 ms |
+| 150 ms | `red`, `redi`, `redis` | 150 ms |
+
+Every gap is longer than 50 ms, so a 50 ms debounce doesn't remove any requests in this example. A 150 ms debounce removes two but makes people wait 100 ms longer. Use actual typing data to choose a value.
+
+### Ignoring late responses
+
+A response for older text can arrive after a newer one. In the same example, the request for `red` is sent first but finishes last:
+
+![Requests for red and redi are sent at 260 and 470 ms. The response for redi arrives at 530 ms while the search box says redi, so the page shows it. The response for red arrives at 560 ms, when the box still says redi, so the page ignores it.](assets/search-autocomplete-hld/03-late-response.svg)
+
+The page shows a response only if its `q` exactly matches the text in the box. It also checks that the locale and user haven't changed since it sent the request. This stops personal results from appearing after someone signs out or switches accounts. The page also cancels older requests with `AbortController` to save work, but it still needs these checks. The response may have already arrived before the cancellation.
+
+The page doesn't retry failed suggestion requests. If the user keeps typing, the next key sends a new request, and retries would add traffic when the service is already having problems. The user can still type and search if suggestions don't appear.
+
+### The 90-second version
+
+> Pixie builds a prefix index from submitted searches once a day. Prefixes with more than 100 matching completions have a stored list of the top 100, so every lookup is limited. Each suggest node keeps the index, a trending overlay and a block list in memory. The CDN can cache public results for 30 seconds. Personalized requests skip the CDN and change the order of up to 100 shared candidates. The page ignores responses that don't match the current text. If personalization or trending fails, Pixie uses the remaining data. A node stops returning suggestions if its block list is more than 30 seconds old.
+
+---
+
+## 12. Scaling bottleneck: short prefixes
+
+A short prefix such as `a` can match hundreds of thousands of completions, but only a few are shown. Each lookup needs a fixed limit on its work.
+
+### Giving each prefix a range
+
+Sort completions by their processed text, then use each one's position as its local ID. Completions with the same prefix are next to each other, so a trie node needs only the first and last IDs in its range.
+
+The examples use seven completions. Each score is the expected number of searches per hour, which section 13 explains. `K` is the maximum number of results in a stored list. It's 2 in the figures and 100 in production:
+
+![Seven completions have IDs 0 to 6. The prefix re covers IDs 0 to 6, and red covers 2 to 6. Both store the list 3, 4 for reddit and redis. The prefix redi covers IDs 4 and 5. It has only two completions, so it doesn't need a stored list.](assets/search-autocomplete-hld/04-prefix-index.svg)
+
+A lookup for `red` follows its letters to the range 2–6. Five completions are in this range, which is more than `K`, so the node stores the top two: IDs 3 and 4. Their scores show that `reddit` comes before `redis`.
+
+A lookup for `redi` finds the range 4–5. There are only two completions, so the node checks both scores and sorts them. If two scores are equal, the lower ID comes first. Stored lists use the same rule, so both methods return the same order.
+
+In production, the node does one of these:
+
+- If a prefix has 100 completions or fewer, it checks them all.
+- If it has more than 100, it reads the stored top 100.
+
+Either way, it checks at most 100 completions.
+
+### How much memory the lists use
+
+A completion has at most one prefix for each byte, so one that's 20 bytes long can appear under up to 20 prefixes. At that average length, 5 million completions can appear under prefixes up to 100 million times. Each prefix with a stored list has more than 100 of these, so there are fewer than 1 million lists. With 100 four-byte IDs each, they take less than 400 MB.
+
+Storing the same size list for every prefix could take up to 100 million × 400 bytes, or 40 GB. Short ranges don't need lists, which saves most of that space.
+
+The trie also joins steps that have no branches, so it stores `ux` as one step after `red`. Every prefix along that step has the same completions and can share a range and list. A trie like this, called a **radix trie**, has at most two nodes for each completion, not counting the root. That's where section 6 gets its limit of 10 million nodes. A full design should also include the labels on each step and some overhead, so measure the actual files before planning memory.
+
+### Comparing other methods
+
+| Method | How it works | When it fits |
+|---|---|---|
+| Check every completion | Scores every completion below the prefix, then sorts them. | A small list, or a limit on how many can match |
+| Store the top results | Stores up to `K` IDs for larger prefixes. | A fixed `K` and enough memory |
+| Search the range | Uses an index to find the highest score in a range. It splits the range there, then repeats this until it has `K` results. | When lists take too much memory or `K` varies |
+| Search a weighted FST | Stores weights along its paths and follows the best ones first. | When a compact FST is fast enough in tests |
+
+Searching the range doesn't need a list for each prefix. For `red`, it first finds `reddit` at ID 3. It splits 2–6 into 2–2 and 4–6, then finds the best score in each: `red bull` and `redis`. It chooses `redis` because it has the higher score. Each result can create at most two smaller ranges, so it checks at most `2K + 1` ranges. A **range maximum query (RMQ)** index can find the highest score in each range quickly. eBay's system uses RMQs for its prefix search. In production, it handled about 135,000 queries a second on an 80-core server at 50% CPU, with a [p99 below 2 ms](https://arxiv.org/abs/2005.06213). Its service also includes other search methods and spelling correction, so these figures aren't for RMQs alone.
+
+Pixie uses stored lists because `K` is always 100, and they fit in memory. They're also easy to check when building the index. If a load test shows that the lists use too much memory, Pixie can use range search with the same IDs and scores.
+
+A **finite state transducer (FST)** maps text to values. It can save space by sharing both the beginnings and endings of words, so the same node may be used for several prefixes. For example, `testing` and `resting` can share the nodes after their first letter. If you stored a list on one of those nodes, both prefixes would get the same results, even if they needed different ones. A trie avoids this because each node is reached by only one sequence of letters. You could also store each prefix as its own key in an FST, or use the weighted search in the table. Lucene's [`WFSTCompletionLookup`](https://github.com/apache/lucene/blob/main/lucene/suggest/src/java/org/apache/lucene/search/suggest/fst/WFSTCompletionLookup.java) finds the best paths during each search instead of storing lists for each prefix. The term index used for document search has a different purpose, as [Inverted Index](../09-specialized-structures/03-inverted-index.md) explains in section 5.
+
+### Keeping a full copy on each node
+
+Each node can hold all 30 million completions, so any node can answer any request. Splitting the index wouldn't make normal lookups faster. It would add network calls, and every request would depend on more nodes.
+
+If the data no longer fits on one node, start by giving different locales to different groups of nodes. Each request still uses only one group. If one locale is too large, split it by ranges of prefixes. Some short prefixes could cross a boundary, so store their full top lists in a separate index. Letters also get very different amounts of traffic, so set the boundaries based on requests and memory as well as the number of completions. Run more copies of the busiest parts, and make sure fuzzy searches check every part that could match.
+
+### Growing from one database
+
+At 10,000 users, Pixie has 100,000 completions in PostgreSQL and up to 50 requests a second. A B-tree index helps find matching completions:
 
 ```sql
-SELECT term
+CREATE INDEX suggestion_prefix
+ON suggestions (completion text_pattern_ops);
+
+SELECT completion
 FROM suggestions
-WHERE term LIKE 'red%' AND safe
-ORDER BY popularity DESC
+WHERE completion LIKE 'red%'
+ORDER BY score DESC, completion
 LIMIT 10;
 ```
 
-Client debounces at 200 ms. One app server, one Postgres, one small Redis in front for hot exact-prefix results (optional).
+This SQL shows a fixed prefix. The application must escape `%`, `_` and the escape character in user input, then pass the pattern as a parameter. If the database doesn't use the C locale, the index needs [`text_pattern_ops`](https://www.postgresql.org/docs/current/indexes-opclass.html) for this search. The index finds the matching rows, but PostgreSQL still has to sort them by score. If 8% start with `a`, it reads 8,000 rows. At 50 requests for `a` a second, it reads 400,000 rows a second. Test that this stays fast enough.
 
-```mermaid
-flowchart LR
-  U["User keystroke"] --> APP["App server<br/>(one box)"]
-  APP -->|"LIKE 'red%'"| PG[("Postgres<br/>suggestions(term, pop, safe)<br/>b-tree on term")]
-  PG -->|"top-10 by popularity"| APP
-  APP --> U
-```
+At 10 million users, there are 1 million completions and 20,000 requests a second. Each request for `a` now reads 80,000 rows, so Pixie moves to the in-memory index and builds a new version each day. The CDN caches public results.
 
-**Why it works at this size.** The b-tree makes `LIKE 'prefix%'` a range scan bounded to a small slice; Postgres cache holds hot pages; server-side latency sits around 15–25 ms even for a warm scan. The vocabulary is small enough that popularity updates (nightly batch) cause no contention. One box, one truth, correct prefix semantics.
+At 100 million users, there are 10 million completions and 200,000 requests a second. People also need faster trends, fewer problems from typos and personalized results. Pixie adds these as separate steps, each with its own limit and fallback.
 
-**The failures.** When Pixie launches the search box on its consumer product, three problems arrive at once but only one is fatal:
-
-1. **Hot prefix `a` matches 80K rows.** Postgres has to read every matching key (or at least sort them) before `LIMIT 10` can trim. On a 20K-rps read firehose, the CPU melts.
-2. **Ranking is stale and alphabetic.** `popularity` is a column value updated nightly; there is no behavior-based re-ranking, no CTR, no recency.
-3. **Every keystroke round-trips to Postgres.** The 100 ms budget in §7 evaporates the moment RTT + connection cost + query planning add up.
-
-The hot prefix scan is the fatal one. The other two degrade the suggestions; this one caps how many requests the design can serve at all. Phase 2 keeps the prefix contract and stops scanning at read time: the top ten for every prefix is computed before the request arrives.
+Section 6 describes the last stage, with 30 million completions and a peak of 1 million requests a second. Pixie serves traffic from four regions, each with the full index. Trends are calculated separately for each locale, and each region has its own profile copies. A new index is tested on a small share of traffic before it's used everywhere.
 
 ---
 
-### 3.5.3 Phase 2: City (10M users, 1M terms, ~20K rps)
+## 13. Building and publishing the index
 
-**The requirement.** 10M Pixie users hit the consumer search box; each search averages ~4 debounced keystrokes; peak ~20K rps on `suggest()`. Vocabulary is ~1M query strings, aggregated from 30 days of query logs. Server budget: <10 ms P99.
+### Counting searches
 
-**Simplest correct design.** Split into an **offline build** and an **online read**:
+The build uses submitted searches, not each prefix typed. If someone types `redis` and searches for it once, that's one search, even if their browser sent five suggestion requests. The build checks events from the last 30 days:
 
-- Nightly (or hourly) job: pulls the last 30 days of `QueryLogEvent` rows -> counts + weights by recency/CTR -> compiles a Finite State Transducer (**FST**, a compressed automaton whose states/edges spell all terms; the same structure used by Lucene as its term dictionary, F12/Beat 16) -> **precomputes top-10 per prefix node** and writes them into the FST payload -> publishes an immutable, versioned snapshot `v42` to object storage.
-- Each of 12 serving nodes `mmap`s `v42` (~2 GB) into RAM. `suggest(prefix)` walks the FST in O(len(prefix)) and returns the payload. No scan, no sort.
-- An **atomic swap** replaces `v41` with `v42`: the node loads `v42` fully, then flips a single pointer. A half-built index is *never* served. Rollback is one pointer flip.
-- **Replicate, don't shard.** The FST is small enough (~2 GB) to fit on every node: every node answers every prefix. No scatter-gather, no cross-node fan-out.
-- **Edge cache the hot prefixes.** CDN caches short prefixes (`a`, `re`, `new`) for tens of seconds; one cached answer serves millions.
+1. Remove events from tests, known bots and other invalid sources.
+2. Apply the same normalization as the suggest node, plus approved spelling corrections. For example, searches for `recieve` count toward `receive`. Otherwise, a common mistake could become a suggestion.
+3. Count each user once per query per day. This stops one person from raising a score by repeating a search. It also prevents retried events from being counted twice on the same day. The day comes from the original event time, and retries keep both that time and the same `user_key`.
 
-```mermaid
-flowchart LR
-  subgraph READ["Read path (server time < 10 ms)"]
-    U["User keystroke"] --> CDN["Edge cache<br/>hot prefixes (a, re, new)"]
-    CDN -->|"miss"| LB["Load balancer"]
-    LB --> N1["Suggest node 1<br/>mmap FST v42 (~2 GB)"]
-    LB --> N2["Suggest node 2<br/>mmap FST v42"]
-    LB --> N3["Suggest node N<br/>mmap FST v42"]
-  end
-  subgraph BUILD["Build path (hourly / daily, offline)"]
-    LOG[("Query logs<br/>append-only, source of truth")]
-    LOG --> AGG["Aggregate + weight<br/>(popularity, recency, CTR)"]
-    AGG --> COMP["Compile FST<br/>+ top-10 per prefix node"]
-    COMP --> ART[("Snapshot store (S3)<br/>v41, v42, v43 (immutable)")]
-  end
-  ART -.->|"pull v43, then flip pointer v42 -> v43"| N1
-  ART -.->|"pull v43, then flip pointer"| N2
-  ART -.->|"pull v43, then flip pointer"| N3
-  U -.->|"typed + chosen"| LOG
-```
-
-**Why it works at this size.** Server-side latency drops to 2–4 ms P99 because the answer already exists at the prefix node. The hot prefix `a` costs a single CDN hit for the whole planet. Ranking by behavior is baked in: `reddit` precedes `redis` because the build weighed them by usage. The index is disposable: a corrupt node just re-pulls `v42` from S3. And the flywheel now closes, because every logged keystroke feeds the next build.
-
-**The failures.** Three sharp things arrive together as the product globalizes:
-
-1. **The index is hours stale.** An election happens at 21:00; the current FST was built at 03:00. `el` still returns `elephant` first for another six hours.
-2. **Everyone sees the same top-K.** A developer typing `ja` gets `japan` not `javascript`. Personalization is impossible against a globally shared FST.
-3. **Typos are ignored.** `recieve` returns nothing; the FST does exact prefixes only.
-
-Each of the three is a real bug, and none of them is a reason to rebuild the FST. Phase 3 leaves the index as it is and adds **overlays** that read at query time, one for freshness, one for personalization, one for typos.
-
----
-
-### 3.5.4 Phase 3: Country (100M users, 10M terms, ~200K rps)
-
-**The requirement.** 100M active searchers, 10M-term vocab (query + trending topics), ~200K rps on `suggest()`. Deliver minutes-fresh trending, per-user relevance, typo tolerance, and offensive-term suppression, all inside the same ~5 ms server budget.
-
-**Simplest correct design.** Four overlays on the Phase-2 core, none of which touch the FST build itself:
-
-1. **Personalization = candidate-gen + re-rank.** The FST returns a global **top-200** for the prefix (cheap, precomputed, shared). A per-request re-ranker scores those 200 using user history, locale, session, and a small model, then returns the top-10. Crucially: the edge cache holds the *global top-200*, and re-rank happens *after* the cache, so cache hit rate stays high.
-2. **Typo tolerance = deletion-neighborhood (SymSpell).** Precompute every string reachable by ≤k deletions from each term into a hash-lookup dictionary. At query time, generate the input's delete-variants and hash-match. Cap edit distance by input length; bias corrections toward popular terms so `recieve` -> `receive` beats a rare exact-but-unhelpful match.
-3. **Freshness = Count-Min sketch + decay.** A streaming pipeline consumes the live query log; a Count-Min sketch (F11) keeps bounded-memory approximate frequencies; exponential decay ages spikes out; `trendingScore(term)` is blended at query time as `final = alpha*static + beta*trending`.
-4. **Safety = suppression + trending abuse filter.** Build-time suppression list on offensive completions; a per-term abuse detector on the trending path (drop spikes whose climb rate is bot-shaped).
-
-Symptom -> move -> section that formalizes it:
-
-| Symptom at Phase 2 -> 3 boundary | Move in Phase 3 | Section that owns the deep dive |
-| --- | --- | --- |
-| yesterday's ranks on breaking events (`el` -> `elephant` on election night) | streaming Count-Min + exponential decay, blended at read time | §12 Trending |
-| `recieve` returns nothing | precomputed deletion-neighborhood, layered with distance-1 then n-gram fallback | §11 Typo |
-| every user sees the same top-K | candidate-gen (FST global top-200) -> per-request re-rank; personalize *after* the edge cache | §10 Personalization |
-| offensive terms surface in top slots | build-time suppression list + trending abuse detector | §12 gotcha + §15.5 |
-| edge cache defeated by personalization | cache the *global* candidates; personalization is a downstream stage | §10 "cache fragmentation" row |
-
-Numbered walk-through of a single Phase-3 read, so the reader can see all four overlays fire in one request. A user in Berlin types `rec` at 21:03 during breaking news:
-
-1. **Client debounces** ~50 ms; on pause, POSTs `suggest(prefix="rec", ctx)` to the nearest edge.
-2. **Edge cache miss**: `rec` in this locale isn't warmed yet.
-3. **Suggest node** walks the FST for `rec` -> global top-200 candidates in ~1 ms; also enumerates delete-variants of `rec` and unions their matches (typo overlay).
-4. **Trending overlay** injects `rec_recall_ballot` and `rec_election_2026` (both spiking now in EU); blends `alpha*static + beta*trending`.
-5. **Re-ranker** applies user features (this developer historically clicked `redis`, `react` when typing `rec`), plus locale (EU) and time-of-day.
-6. **Safety filter** drops one candidate whose classifier score exceeds threshold and one on the suppression list.
-7. **Return top-10** in ~5 ms server time; the client renders. The `(prefix, chosen)` pair is logged, feeding tomorrow's FST build.
-
-```mermaid
-flowchart LR
-  U["User keystroke"] --> CDN["Edge cache<br/>global candidates (top-200)"]
-  CDN -->|"miss"| LB["Load balancer"]
-  LB --> SUG["Suggest node<br/>FST v43 + delete-neighborhood dict"]
-  SUG -->|"top-200 candidates"| RERANK["Re-ranker<br/>user history + locale + fast model"]
-  SUG <-->|"trendingScore(term)"| TREND["Trending service<br/>Count-Min + decay"]
-  RERANK --> SAFE["Safety filter<br/>suppression list + classifier"]
-  SAFE --> U
-  U -.->|"logged: (prefix, chosen)"| LOG[("Query logs")]
-  LOG --> STREAM["Streaming counter<br/>bounded memory (F11)"]
-  STREAM --> TREND
-  LOG --> BUILD["Nightly build<br/>-> FST v44"]
-  BUILD -.->|"atomic swap"| SUG
-```
-
-**Why it works at this size.** The FST payload stays global-shared, so one build serves everyone, while the *smart* parts (freshness, taste, forgiveness, safety) live as small overlays each of which respects the ~5 ms budget individually. Fail-open drops overlays one by one: no trending -> serve static ranks; no re-rank -> serve global candidates; no fuzzy -> serve exact prefixes only. The box always helps.
-
-**The failures.** Four failure modes surface once traffic goes global:
-
-1. **A single region owns trending.** A US spike leaks into EU rankings, and vice versa; a US outage takes trending offline everywhere.
-2. **Bots weaponize the trending path.** A coordinated fleet drives an offensive term into the top-K within minutes; the abuse detector wasn't tight enough because there was no rate-limit on climb.
-3. **CJK users get nothing.** "Prefix" is byte-prefix; Chinese/Japanese have no spaces, so the FST alphabet is wrong.
-4. **Re-rank latency for EU/AP**: the model server lives in US-East; every EU request eats 150 ms of RTT just to score candidates.
-
-Two of the four come from one global copy: trending is computed in a single region, and the re-rank model is served from a single region. Phase 4 replicates the index and the overlays per region, caps how fast a term may climb into trending, segments languages that do not put spaces between words, and gates every regional flip behind an evaluation.
-
----
-
-### 3.5.5 Phase 4: Planet (1B users, 100M terms, ~2M rps)
-
-**The requirement.** 1B DAUs, ~100M-term vocab (query + entity autocomplete), ~2M rps aggregate `suggest()`. Sub-100 ms globally, all major languages, adversarial abuse defended, every ranking change evaluated before shipping to any user.
-
-**Simplest correct design: nine engineered moves.** Each is a Phase-3 concept made regional or hardened; each links to the §-number that owns the formal treatment.
-
-| # | Move | Why | Section that owns it |
-| --- | --- | --- | --- |
-| 1 | **Multi-region serving.** US-East, US-West, EU, and AP each carry the full FST snapshot and their own overlays. | RTT + regulatory + failure isolation | §9, §16.2 |
-| 2 | **Regional trending overlays.** A spike in EU stays in EU rankings; global-only spikes still propagate through a slower global overlay. | freshness signals are local | §12 |
-| 3 | **Canary + shadow eval before regional flip.** A new FST version serves 1% of a region while the old version serves the rest; metrics gate the flip. | you cannot roll a bad ranking to 250M users at once | §14 v3 + §15.1 |
-| 4 | **Layered fuzzy: deletion-neighborhood + Levenshtein automaton + n-gram fallback.** Cascade returns as soon as enough good results exist. | messy mobile input, long inputs, gram-scale typos | §11 |
-| 5 | **PID controller on trending climb rate.** Rate-limits how fast a term can climb the overlay; kills bot-shaped spikes before they hit top-K. | trending is an attack surface | §12 gotcha + §15.3 |
-| 6 | **Safety classifier + human-review allowlist for top slots on high-traffic prefixes.** Auto-filter is the floor; human review is the ceiling for the very top. | offensive amplification is correctness, not polish | §15.5 |
-| 7 | **CJK / multilingual segmenter as the FST alphabet.** "Prefix" becomes segmenter-aware (e.g., bigram-prefix for Chinese), not byte-prefix. | languages without spaces | §11 note + §2 CJK question |
-| 8 | **Per-user candidate-gen model (light) + per-request re-rank (heavy).** Cold-start users still get the global candidates; personalization is stage 2. | budget-preserving personalization at 1B users | §10 |
-| 9 | **Fail-open protocol codified per overlay.** Drop trending -> static; drop re-rank -> global candidates; drop fuzzy -> exact prefix. Ordered, drilled. | every smart layer must degrade in a defined order | §13, §15 |
-
-```mermaid
-flowchart TB
-  subgraph GLOB["Global fabric"]
-    GLOG[("Global query logs<br/>append-only, replicated cross-region")]
-    CANARY["Canary + shadow eval<br/>gates every regional FST flip"]
-  end
-  subgraph USE_R["US-East region"]
-    CDN_USE["CDN US-E"] --> SUG_USE["Suggest US-E<br/>FST v44 + fuzzy"]
-    SUG_USE --> RR_USE["Re-rank US-E"]
-    RR_USE --> SAFE_USE["Safety US-E<br/>classifier + allowlist"]
-    SUG_USE <--> TREND_USE["Trend US-E<br/>Count-Min + PID climb cap"]
-  end
-  subgraph USW_R["US-West region"]
-    CDN_USW["CDN US-W"] --> SUG_USW["Suggest US-W<br/>FST v44 + fuzzy"]
-    SUG_USW --> RR_USW["Re-rank US-W"]
-    RR_USW --> SAFE_USW["Safety US-W"]
-    SUG_USW <--> TREND_USW["Trend US-W<br/>PID climb cap"]
-  end
-  subgraph EU_R["EU region"]
-    CDN_EU["CDN EU"] --> SUG_EU["Suggest EU<br/>FST v44 + fuzzy"]
-    SUG_EU --> RR_EU["Re-rank EU"]
-    RR_EU --> SAFE_EU["Safety EU"]
-    SUG_EU <--> TREND_EU["Trend EU<br/>PID climb cap"]
-  end
-  subgraph AP_R["AP region (CJK segmenter)"]
-    CDN_AP["CDN AP"] --> SUG_AP["Suggest AP<br/>FST v44 + segmenter"]
-    SUG_AP --> RR_AP["Re-rank AP"]
-    RR_AP --> SAFE_AP["Safety AP"]
-    SUG_AP <--> TREND_AP["Trend AP<br/>PID climb cap"]
-  end
-  GLOG --> SUG_USE
-  GLOG --> SUG_USW
-  GLOG --> SUG_EU
-  GLOG --> SUG_AP
-  CANARY -.->|"1% flip -> full flip"| SUG_USE
-  CANARY -.-> SUG_USW
-  CANARY -.-> SUG_EU
-  CANARY -.-> SUG_AP
-```
-
-**Why it works at this size.** Each region is a self-contained failure domain: an outage in AP does not drop trending in EU. Each ranking change lands via canary + shadow eval, so a bad build is caught before it reaches even 1% of a region's users. The core kernel, "walk a prefix, return a precomputed top-K in single-digit ms", is unchanged from Phase 2; only the *count* of copies and the *sophistication* of the overlays around it have grown.
-
-**The limit beyond Phase 4.** Cost. Replicating a 100M-term FST across four regions, N nodes per region, plus the memory for four overlays, eventually costs more than the "replicate everywhere" rule is worth. The next move would be prefix-range sharding within a region, for an entity vocabulary (Maps places, a product catalog) that crosses ~10 GB per shard. Reach for it only when the vocabulary forces it; §16.1 has the cost model and §9 explains why replication is the default.
-
----
-
-### 3.5.6 Carrying It Forward
-
-The four phases and the additions between them:
+Pixie gives recent days more weight. Each older day counts for 0.9 times as much as the next. With three days of searches for `redis`:
 
 ```text
-Phase 1: LIKE 'prefix%' on Postgres
-         (correct prefix contract, dies at hot prefixes)
-   |
-   v add: precomputed top-K per node, offline build, atomic swap, replicate, edge cache
-Phase 2: FST + top-K, mmap, one snapshot for the world
-         (single-digit ms reads, hours stale, one-size-fits-all)
-   |
-   v add: candidate-gen -> re-rank, deletion-neighborhood typos, Count-Min trending, safety
-Phase 3: FST core + four query-time overlays
-         (minutes-fresh, personalized, forgiving, safe -- single region)
-   |
-   v add: regional isolation, PID climb cap, CJK segmenter, canary + shadow eval, fail-open drill
-Phase 4: multi-region replicated FST + regional overlays + adversarial defense
-         (planet-scale, all languages, gated releases, degrades gracefully)
+                     users    weight
+today              110,000    1.00     110,000
+yesterday          100,000    0.90      90,000
+two days ago        90,000    0.81      72,900
+
+272,900 ÷ (1.00 + 0.90 + 0.81) = 100,701 users a day
+100,701 ÷ 24                   ≈ 4,200 an hour
 ```
 
-Three properties held through every transition, and §7–§13 build on them:
+Here, "today" means the latest full day. The actual build uses 30 days, and days without searches count as 0 but still affect the total weight. The result is an estimate of users per hour. Since each user counts once a day, this note uses it as the expected number of searches per hour.
 
-1. **Precompute the answer; overlay the freshness.** The FST is always yesterday's; the smart parts are always overlays. Rebuilds are batch; freshness is streaming.
-2. **Replicate the small artifact; personalize per-request.** The index is global-shared and cacheable. Personalization is a downstream stage that follows the edge cache, not upstream; otherwise the cache fragments per user and dies.
-3. **Fail-open in a defined order.** Drop trending first, drop re-rank second, drop fuzzy third. A static global top-K is always better than an empty box. §13 codifies this per subsystem; §15 drills each drop.
+### Avoiding a feedback loop
+
+People pick the first suggestion more often because it's easier to see. If every pick adds to its score, it's more likely to stay first. Over time, suggestions shown near the top can keep their place even if others would be more useful.
+
+Events record whether the search was typed in full or picked, and where the suggestion appeared. Pixie uses fully typed searches for popularity and measures picks separately. Suppose people normally pick the first suggestion 10% of the time and the fifth 2% of the time:
+
+| Completion | Position | Picked | Usual for that position | Compared with usual |
+|---|---:|---:|---:|---:|
+| A | 1 | 8% | 10% | 0.8 times |
+| B | 5 | 4% | 2% | 2 times |
+
+A gets more picks, but B does better for its position. These figures are only an example. Usual rates should come from randomized tests or another method that compares similar users and prefixes. Give a small, random share of requests a different order, using only suggestions that are already approved. Without that, the system may never learn about suggestions it rarely shows.
+
+### Keeping private searches out of the index
+
+People type names, addresses and passwords into search boxes. Their searches shouldn't become public suggestions just because they appear in the logs. Before a search can be added, Pixie:
+
+- Checks that enough different users searched for it. For example, it might require at least 50 over 30 days.
+- Removes searches that look like phone numbers, email addresses, passwords or other private information.
+- Applies the safety rules, including stricter checks for names and other sensitive topics.
+
+The minimum number of users isn't enough on its own. More than 50 people could search for the same private information. The privacy team chooses the limits and how long events are kept. Deleting a user's events affects the index the next time it's built, unless an urgent removal needs a block rule. The block list should store only what it needs, and may use a protected hash instead of private text.
+
+### Filling the stored lists
+
+After filtering, the build sorts the completions by text, assigns local IDs, and finds each prefix's range. It then goes through the completions from highest to lowest score. For each prefix with more than `K` matches, it adds a completion's ID until the list has `K` entries:
+
+![Completions are added from highest to lowest score. Reddit and redis fill the lists for re and red. With K set to 2, both lists are full, so the other five completions aren't added.](assets/search-autocomplete-hld/05-build-lists.svg)
+
+Completions are processed in score order, so each list is already sorted. The build uses local ID to break ties. It visits each completion's prefixes once. For the English index, that's at most 100 million visits, not counting the cost of sorting.
+
+### Publishing a version
+
+Each build creates a new set of files for one locale. A **manifest** lists these files, their checksums, the index version, the file format and the normalization rules used. The build uploads the files first. Once they're all available, it publishes the manifest, so nodes don't start using an incomplete version.
+
+Before publishing v42, the pipeline checks it against v41:
+
+- Are all the files there, and do their checksums match?
+- Do the ranges, scores and stored lists match a smaller, slower test build?
+- Did the number of completions, or the top results for common prefixes, change more than expected?
+- Do important test searches still work, and are any blocked suggestions included?
+- Can a node load it within its memory and time limits?
+
+The new version first gets a copy of real requests without showing its results. This is called **shadow traffic**. If that works, 1% of users get v42. Pixie compares speed, safety reports, how often users search without choosing a suggestion, and how often they find a useful result. If nothing goes wrong, it releases v42 gradually in each region.
+
+### Switching versions on a node
+
+Each node prepares v42 while v41 continues to handle requests:
+
+![While requests use v41, the node downloads v42, checks its files, loads it and tests it. It then switches one pointer. Request A started on v41 and finishes with it, while request B starts with v42. The node frees v41 after A finishes.](assets/search-autocomplete-hld/06-switch-index.svg)
+
+1. The node downloads v42 and checks the manifest, files and checksums.
+2. It loads the data into memory and runs test searches. Mapping a file with `mmap` doesn't load all its data, so without this step, the first users could wait for disk reads.
+3. It gets the trending overlay built for v42, then matches its entries and the current block rules to v42's local IDs. If that overlay isn't ready, it uses only daily results.
+4. It puts the index and matching overlay and block data into one object, called a **serving view**. It then switches one pointer so new requests use this view.
+5. Requests already in progress keep using the old view. The node frees it after the last one finishes.
+
+Each request chooses one serving view at the start and uses it until the end, so it never mixes IDs from different versions. When trending or block data changes, the node creates another view that uses the same index. If an index and a block update arrive together, the node checks the latest block list again before switching. An older update can't replace a newer one.
+
+Different nodes may use different versions during a release. The personal path sends requests from the same session to the same index version when possible, so suggestions don't keep changing as someone types. A random session ID is enough for this. On the public path, results may change briefly because each prefix is cached separately. To keep them consistent, Pixie could add a release group to the URL and cache key. This would mean fewer requests share the same cached response, so Pixie doesn't do it.
+
+### Going back to an older version
+
+Each node keeps v41 on disk until v42 has proved reliable. To go back, it loads and checks v41, gets an overlay built for v41, matches the overlay and current block rules to v41's IDs, and switches the pointer. It must use the current block list. Otherwise, a suggestion blocked after v41 was built could return.
+
+A server must support the new file format before any version that uses it is published. Keep support for the old format until you no longer need to return to it.
 
 ---
 
-## 4. Core Entities
+## 14. Trending searches
+
+The daily index can't react to events that happen after it's built. Pixie uses recent searches to create a small **trending overlay**. Nodes combine it with the daily index for each request, so a new trend doesn't have to wait for the next build.
+
+### Finding new trends
+
+The trending job counts how many different users search for each query in each locale. It uses the last 10 minutes of data and updates every minute. It multiplies that count by 6 to get an hourly rate, called the **recent rate**. Suppose 6,667 people search for `election results` in 10 minutes. Its recent rate is about 40,000 an hour.
+
+To find out if this is unusual, the job needs a **usual rate** that was counted in the same way. It uses the median rate for the same 10 minutes and day of the week over the last four weeks. For `election results`, that's 200 an hour.
+
+It can't use the daily score for this comparison. That score counts each person once a day and spreads the total over 24 hours, while the recent rate can count the same person in several 10-minute periods. Suppose each person searches for `weather` three times a day, and traffic at the busiest time is 3.5 times the average. The recent rate could be more than 10 times the daily score every day, even when nothing unusual is happening. The usual rate already includes those repeat searches and busy times.
+
+A query must meet all these conditions before it can be added:
+
+- It had at least 1,000 different users in the last 10 minutes.
+- Its recent rate is at least 5 times its usual rate. A new query has a usual rate of 0.
+- It has enough different networks and account ages to pass the checks for fake activity.
+- It passes the privacy filters and current safety rules.
+
+These numbers are examples, so test different limits for each locale. In a small locale, 1,000 users may be too many. A single 10-minute window can also make a trend appear and disappear too often. To prevent this, use a higher limit to add a trend than to remove it.
+
+### Combining trending and daily results
+
+Pixie keeps the daily score and adds half of any increase above the usual rate:
 
 ```text
-Term          { text, popularity_score, language, type: query|entity, safe: bool }
-PrefixNode    { prefix → top-K [ (term, score) ] }       // the precomputed payload (Option B)
-SuggestIndex  { immutable FST snapshot, version }         // built offline, mmap'd, replicated
-TrendingDelta { term → decayed recent count }             // real-time overlay (minutes fresh)
-UserContext   { user_id, locale, location, recent_queries, session }  // for re-rank
-QueryLogEvent { prefix, chosen_suggestion, ts, user }     // feeds tomorrow's build
+final score = daily score + 0.5 × max(0, recent rate - usual rate)
 ```
 
-Durable/authoritative vs derived:
+If a query isn't more popular than usual, its score doesn't change. Using half of the increase keeps a short spike from changing the order too much. The increase counts people differently from the daily score, so treat 0.5 as a setting and measure how well it works. For the prefix `el`, the daily score and usual rate for `election results` both happen to be 200:
 
-- **Source of truth:** the **query logs** (and any entity catalog). Everything else is derived from them.
-- **Derived, rebuildable:** the **SuggestIndex** (FST + top-K), compiled from logs; can be rebuilt anytime. The **TrendingDelta**, a decayed view of the recent log stream.
-- **Per-request, ephemeral:** the re-ranked, personalized result list.
+![Final scores for the prefix el: election results goes from 200 to 20,100, electrician stays at 5,000, election recount goes from 0 to 4,000, and elephant stays at 3,000. Blue shows the daily score, and yellow shows the added trending score.](assets/search-autocomplete-hld/07-trending.svg)
 
-The discipline: the index is **disposable**. If a serving node's snapshot is corrupt, you re-pull the last good immutable version; you never repair it in place.
+`election results` moves to first place. `election recount` wasn't in the daily index but ranks third. The overlay has its own prefix lookup. If it only changed the scores of existing completions, it couldn't find new ones.
 
----
+The node combines the top `K` results from the daily index with every overlay result that matches the prefix. Each completion appears once. If the same text is in both, the node uses the higher final score. This always finds the correct top `K` because trending never lowers a score. If a completion isn't in the overlay or the daily top `K`, at least `K` others rank above it, and adding trends can't lower their scores. If trending could lower scores, something outside the daily top `K` could move into the results, and the node might miss it. Personalization and filtering happen after this step and can only use the candidates it finds.
 
-## 5. Access Patterns
+Each locale's overlay has at most 10,000 entries, sorted by text. Scanning every matching entry would still be too much work for a short prefix such as `a`. Each overlay also stores the top `K` **final scores** for larger prefixes, as in section 12. A node combines its daily top `K` with the overlay's top `K`, so it uses at most `2K` candidates. This still gives the correct top `K`. To keep final scores consistent, the overlay is built for a specific index version. The manifest includes that version, so a node can use the overlay only with that index. During a release, the job publishes separate overlays for v41 and v42. If there isn't one for the current index, the node uses only daily results.
 
-| Pattern | Frequency | Path | Notes |
-| --- | --- | --- | --- |
-| Prefix lookup | the firehose | edge cache → serving node FST → top-K | < 10 ms; mostly cache/RAM |
-| Re-rank (personalized) | per request (if on) | candidate gen → re-rank with context | stage 2, small set |
-| Typo-tolerant lookup | per request (if fuzzy) | edit-distance automaton / deletion table | bounded distance |
-| Trending merge | per request | blend TrendingDelta into score | minutes-fresh overlay |
-| Build index | hourly/daily | logs → aggregate → FST → publish | offline, atomic swap |
-| Update trending | continuous | stream → Count-Min + decay | bounded memory (F11) |
-| Log keystroke/choice | per request | append to query logs | closes the data flywheel |
+### How quickly a trend appears
 
-The dominant pattern by far is **prefix lookup**: latency-critical, in-memory, edge-cached. Everything else exists to keep that lookup's answer relevant and fresh.
-
----
-
-## 6. Source Of Truth vs Derived Views
+Once enough people have searched for something, the next steps can take this long:
 
 ```text
-SOURCE OF TRUTH (durable)
-  Query Logs        — every prefix typed + suggestion chosen; the behavioral signal
-  Entity Catalog    — (entity mode) the things being suggested
-
-DERIVED (rebuildable, disposable)
-  Suggest Index     — FST + precomputed top-K per prefix = aggregate(logs)
-  Trending Delta    — decayed recent counts = stream(logs)
-  Edge cache        — hot prefixes' results
+send events to the stream                       10 s
+finish the one-minute count                     60 s
+wait for late events                            10 s
+run automatic privacy and safety checks         10 s
+wait for the next overlay                       30 s
+wait for the node to check for updates          10 s
+wait for an older CDN response to expire        30 s
+                                        total  160 s
 ```
 
-The suggestion index is a compiled, cached function of the query logs. This buys:
+This takes 160 seconds, so it fits within the 5-minute target with 140 seconds to spare. Check the actual time from start to finish, because delays and retries can add to it. If a person must review the search, it can take longer than 5 minutes. It stays out of the overlay until it's approved.
 
-1. **Recovery is "rebuild," not "repair."** A bad index version is fixed by republishing from logs or rolling back to the previous immutable snapshot.
-2. **The data flywheel.** Usage produces logs; logs produce a better index; a better index drives more usage. The system improves itself, but only *if* you log choices.
-3. **Free experimentation.** Ranking changes are a new build + A/B, not a storage migration, the same "ranking is a read-time/build-time overlay, not a storage change" property as read-heavy feeds.
+Each entry expires 10 minutes after the event time of its latest count. Nodes ignore expired entries when finding the top results, so old trends don't stay if the job stops. If any entry has expired, its stored list may be missing the next-best result. The node then stops using the whole overlay and returns daily results until a new overlay arrives. The job normally replaces each overlay before this happens.
 
----
+### Making trends harder to manipulate
 
-## 7. The Latency Budget
+Counting each user once isn't enough, because attackers can create many accounts. Pixie also compares networks, devices and account ages, gives less weight to suspicious activity, and holds unusual increases for review. These checks should run before someone can use a trend to get more attention. The safety team can also block a suggestion using the same process as section 17.
 
-![The ~100 ms budget waterfall](assets/search-autocomplete-hld/01-latency-budget-waterfall.svg)
+A few common-sense limits are easier to understand and test than a PID controller. A controller could slow down a rising score but can't tell whether the searches are real.
 
-> **Bridge from §3.5.** Phase 1's LIKE was fine because 50 rps hid the true budget. Phase 2 made it non-negotiable: this section is the formal accounting of the ~5 ms the server actually gets, and why "precompute + replicate + edge cache" is the only architecture that respects it.
+### When to use a sketch
 
-Start the design from the budget, because it forces every later decision:
+Suppose there are 200,000 searches a second at peak. Over 10 minutes, that's up to 120 million searches. If storing each user, query and locale took 40 bytes, this would need about 4.8 GB across the job's partitions. This estimate doesn't include framework overhead or copies used for recovery, so test the job with real data. It's still small enough that Pixie starts with exact counts.
 
-| Stage | ~Time | Lever |
-| --- | --- | --- |
-| Client **debounce** | ~50 ms | wait out the next keystroke (*deliberate*), cuts QPS dramatically |
-| Network **RTT** (each way) | ~20 ms ×2 | edge POPs close to users |
-| **Edge cache** hot prefixes | ~0 on hit | short prefixes (`a`, `re`) are cached and shared |
-| **Server lookup** | **< ~10 ms** | precomputed top-K in RAM, *no* subtree scan |
-| Render | a few ms | client |
+To handle a very popular search, the first step splits its users across 16 partitions. Each user is always in the same one. The partitions can count users separately, and adding their counts doesn't count anyone twice.
 
-The server gets single-digit milliseconds, so the answer must already exist. That is why §8 precomputes top-K per node, §9 keeps the index in RAM and replicated, and the "smart" parts (personalization, trending) are *small overlays* on a precomputed core, not full computations.
-
-(Debounce is the cheapest, most-forgotten lever: it both cuts perceived latency churn and slashes backend QPS by only firing after the user pauses.)
+If exact counts no longer fit, a [Count-Min Sketch](../09-specialized-structures/06-count-min-sketch.md) can estimate how often each query appears. It never undercounts events, but it can overcount them, and it can't list the queries it counted. Keep a separate list of likely queries, then use a method for counting different users before approving any of them. With decay, older searches count for less over time.
 
 ---
 
-## 8. The Index: Trie/FST With Precomputed Top-K
+## 15. Personalization
 
-![Trie/FST with precomputed top-K per prefix node](assets/search-autocomplete-hld/02-trie-fst-topk-node.svg)
+Pixie can't store the best results for every user and prefix. Instead, it starts with up to 100 shared candidates and adds matching searches from the user's recent history. It then changes their order for that user.
 
-> **Bridge from §3.5.** This is the abstract form of Phase 2's kernel: top-K per prefix, mmap'd, replicated. Phase 3 stacked overlays on top of it without changing the payload; Phase 4 replicated it per region unchanged. If a single decision in this HLD is load-bearing, it is Option B (precomputed top-K), and this section is where you defend it against the interviewer's "why not just walk the subtree?" pushback.
+Each profile has the user's settings, recent searches, topics they're interested in, and a `history_version`. The suggest node keeps a copy for up to 30 seconds. If it doesn't have one, it can wait up to 3 ms for the profile store. If that takes too long, it uses the shared order. The rest of the node's 10 ms limit is for the prefix lookup and ranking.
 
-The data structure (engine details in F12, Beat 16):
+### Ranking for one user
 
-- **A path from the root spells a prefix.** Typing `red` walks three edges to the node representing all terms under `red`.
-- **Store the answer at the node (Option B).** Each prefix node holds its **precomputed top-K completions**, ranked by behavior. A lookup is "walk to the node, return its list": O(prefix length), predictable, no subtree scan.
-- **Option A (walk + rank at query time)** is simpler but dies on hot prefixes (`a`, `re`), too slow for the budget. **High-QPS systems pay the build cost (Option B)** to make reads predictable. (Same "precompute to make the tail predictable" instinct as Block-Max WAND in F12.)
-- **What ships is an FST, not a pointer trie.** A Finite State Transducer compresses millions of sorted terms into a compact automaton that fits in RAM, often *the same FST* as the term dictionary used for full-text search (F12, Beat 16). The interview tell is knowing a raw pointer-per-node trie is a teaching tool, not the production structure.
-- **Ranking lives at build time.** The top-K stored at each node is computed from query-log popularity (+ recency, CTR). "Ranked by behavior, not text" is the whole reason `reddit` precedes `redis`.
+Popular searches can have much higher scores than others, so using them directly could outweigh the user's interests. This example uses `log10(score)` and then adds points. Suppose a developer who often searches for Redis types `red`:
 
-**The memory↔update tradeoff:** Option B costs memory (top-K at every node) and build complexity (recompute on each rebuild). That's the price of a predictable few-ms read, and it's the right trade for a read-firehose.
+| Completion | Shared score | `log10(score)` | Added points | Final score |
+|---|---:|---:|---|---:|
+| `redis` | 4,200 | 3.62 | 0.80 for repeated searches | **4.42** |
+| `reddit` | 9,000 | 3.95 | 0 | 3.95 |
+| `redux` | 2,000 | 3.30 | 0.40 for a programming interest | 3.70 |
+| `red bull` | 2,400 | 3.38 | 0 | 3.38 |
+| `redis cluster` | 700 | 2.85 | 0.40 for a programming interest | 3.25 |
 
----
+`redis` moves to first place and `redux` moves ahead of `red bull`. These added points are only an example. A production system might use a trained model, but it should still have a time limit and a tested fallback. If the model is slow or stops working, the node returns the shared order.
 
-## 9. Build Offline, Serve Read-Only, Swap Atomically
+When a search comes only from the user's history, it doesn't have a shared score. Give it a base score that allows it to appear, but doesn't always put it first. It still has to pass the normal checks. Show someone's recent searches only in their own results, and never add them to the shared index or public CDN responses.
 
-![Build-and-swap pipeline](assets/search-autocomplete-hld/03-build-and-swap-pipeline.svg)
+### Clearing search history
 
-> **Bridge from §3.5.** Phase 2 first ran the build → swap → serve loop; Phase 3 added overlays (trending, personalization, fuzzy, safety) without touching this pipeline; Phase 4 wrapped the flip in canary + shadow evaluation before letting any region promote a new snapshot. The "immutable, versioned, roll back by pointer flip" property below is what made every one of those additions safe.
+Suppose a user clears their history. The profile store deletes it and increases `history_version` from 7 to 8. The response includes the new version, and the page includes `min_history_version: 8` in its later requests. The node uses a profile only if its version is at least 8:
 
-The serving/build split:
+- If its copy is version 7, it ignores it and asks the profile store for a newer one.
+- If a replica of the profile store also returns version 7, the node uses the shared results.
+- After getting version 8, it can personalize results without using the deleted searches.
 
-```text
-OFFLINE (minutes–hours):
-  query logs → aggregate (count, weight by recency/CTR, dedup) → build FST + top-K
-            → publish an immutable, versioned snapshot (v42)
+Any new searches after that are added to the version 8 profile. The version increases again if the user clears their history again. A response sent before the history was cleared may arrive afterward, so the page also cancels old requests and clears its results. Before showing any later response, it checks that the request included the current version. If it doesn't, the page ignores it.
 
-ONLINE (read path, <100 ms):
-  keystroke → edge cache → serving node (mmap'd FST v42, in RAM) → top-K
-           → (and the keystroke/choice is logged, feeding tomorrow's build)
-```
-
-Decisions that matter:
-
-- **Serving is read-only against an immutable snapshot.** No serving node ever mutates the index. Builds happen elsewhere; the result is shipped as a versioned artifact.
-- **Atomic swap.** A serving node loads `v42` fully, then flips a pointer from `v41`→`v42` in one step. A half-built index is **never** served. Roll back = flip the pointer back.
-- **Replicate, don't shard (usually).** A few-million-term FST is low-GB, so replicate the whole thing on every serving node so any node answers any prefix with no scatter-gather. Shard by prefix-range only when a vertical (e.g., Maps) outgrows a node.
-- **The flywheel closes here.** Logged keystrokes and chosen suggestions are the input to the next build, so the system learns what to suggest from what people actually pick.
+On other devices, the server may use the old profile until its copy expires, up to 30 seconds later. If every device must stop using it immediately, the server has to check the latest version for every request. This can be slower and adds another service that must be available. The same rule applies when someone turns off personalization. The server must also remove deleted searches from any data used to create the profile, or a later update could bring them back.
 
 ---
 
-## 10. Personalization: Candidate Generation and Re-Rank
+## 16. Typos and different languages
 
-![Candidate generation then per-request re-rank](assets/search-autocomplete-hld/04-candidate-gen-rerank.svg)
+### Matching an unfinished word
 
-> **Bridge from §3.5.** Phase 3's "everyone-sees-the-same" break is what forces this section. The move is to split into candidate-gen and re-rank, and to *cache the global candidates* so personalization sits downstream of the edge cache. That keeps the box both personal and fast. Phase 4 keeps the same two stages but makes the re-rank regional so EU users don't cross an ocean to score 200 candidates.
+Suppose someone types `recie` while trying to type `receive`. Turning `recie` into the full word takes two edits: add `e` after `c` to get `receie`, then add `v` to get `receive`. A whole-word check with a limit of one edit would miss it. They haven't finished typing, so the system looks for a prefix that's close to what they've typed:
 
-You cannot precompute top-K for a billion users × every prefix, so the work splits into two stages (the same shape as recommendations, B16):
+![With up to one edit, recie matches the prefix rece, which includes receipt, receive and recent. It also matches reci, which includes recipe. It doesn't match reco. When compared as complete words, only recipe is one edit from recie. Receive needs two.](assets/search-autocomplete-hld/08-fuzzy-prefix.svg)
 
-1. **Candidate generation.** The FST returns a **global top-N** for the prefix (cheap, precomputed, shared). N is a few hundred.
-2. **Re-rank per request.** Score those candidates with **user/context signals**: search history (a developer typing `ja` → `javascript`), location (in Jakarta → `jakarta`), session context, recency, and a small fast model. Return the personalized top-K.
+Adding, removing or replacing one character counts as one edit. Swapping two characters next to each other also counts as one. `recie` is one edit from `rece`, so all completions under `rece` can match. It's also one edit from `reci`, so `recipe` can match too. The results include `recipe`, `receipt`, `receive` and `recent`. After the next letter, `reciev` matches only `receive` in this small example.
 
-Why two stages: ranking the whole vocabulary per request is too slow; generating a small candidate set first (the FST's job) means you spend the precious ranking budget on only a few hundred items. **Personalization lives entirely in stage 2, and the index stays global and shared**, which is what keeps it cacheable and small.
+The node builds a **Levenshtein automaton**, which recognizes text within a set number of edits. The version used here also counts swapped neighboring characters as one edit. It follows the automaton and trie together, and skips any part of the trie that already needs too many edits. When it reaches a matching prefix, it uses that prefix's range and stored list. Lucene's [`FuzzySuggester`](https://github.com/apache/lucene/blob/main/lucene/suggest/src/java/org/apache/lucene/search/suggest/analyzing/FuzzySuggester.java) also matches prefixes with edits. By default, it allows one edit, starts at 3 characters, and requires the first to match exactly.
 
-**Production gotchas to land:**
+Pixie uses those defaults and adds some limits of its own. It looks for typos only when fewer than three candidates pass the checks. It stops after 100 matching prefixes or 2 ms, then combines their results and checks them again. This means it may miss some matches. Exact matches always come first, so a common correction can't hide a rare name that was typed correctly. Other completions lose points for each edit before they're ranked. For languages that use more than one byte per character, edits are counted by Unicode character, not by byte.
 
-| Gotcha | Why it bites | Mitigation |
-| --- | --- | --- |
-| **Re-rank latency** | personalization must fit ~5 ms | tiny model, precomputed user features, cap candidate count |
-| **Privacy leakage** | one user's private queries must not suggest to another | per-user signals stay per-user; never fold private queries into the global index |
-| **Cold-start users** | no history to personalize on | fall back to global + location/locale defaults |
-| **Cache fragmentation** | personalization defeats edge caching | cache the *global* candidate set; personalize after the cache |
+### Choosing a typo method
 
----
+| Method | What it can match | Cost |
+|---|---|---|
+| Match prefixes with a Levenshtein automaton | Unfinished words | More work for each lookup, so it needs limits |
+| SymSpell | Whole words with typos | A large index of words with letters removed |
+| Character n-grams | Text with similar groups of characters | A larger index, and matches that need more checks |
 
-## 11. Typo Tolerance
+[SymSpell](https://github.com/wolfgarbe/SymSpell) creates versions of each word with letters removed. At lookup, it does the same with the typed word and looks for matches. Two words can share one of these versions and still need too many edits to match. For example, `abc` and `bca` both become `bc` when `a` is removed, but they're two edits apart. Check the actual number of edits before returning a match.
 
-![Three typo-tolerance strategies](assets/search-autocomplete-hld/05-typo-tolerance.svg)
+For a 20-character completion, allowing up to two removals creates 1 + 20 + 190 = 211 versions. Five million completions create about 1 billion entries, or 8.4 GB at 8 bytes each. This doesn't include the text or extra space used by the table. Storing only prefixes of each entry can save memory, but that doesn't make SymSpell match unfinished words.
 
-> **Bridge from §3.5.** Phase 3 introduced deletion-neighborhood (SymSpell) as the first typo overlay. Phase 4 layered all three approaches below into a cascade and swapped the FST alphabet from bytes to a CJK segmenter for AP. This section is the menu you pick from at each of those steps.
+SymSpell could still correct the finished words in a longer search. A list of 500,000 words with an average length of 8 would need about 18.5 million entries, or 148 MB at the same size. Pixie could use it for those words and the automaton for the last word, which the user is still typing.
 
-A raw FST does exact prefixes only, and humans misspell. Three approaches, layered in practice:
+### Writing and typing different languages
 
-| Strategy | How | Trade |
-| --- | --- | --- |
-| **A · Deletion neighborhood (SymSpell)** | precompute all strings reachable by ≤k deletions from each term; at query time, hash-match the input's delete-variants | + very fast lookups · − large precomputed dictionary |
-| **B · Edit-distance automaton** | build a Levenshtein automaton for the input at distance k, intersect with the term FST (handles insert/delete/substitute/transpose) | + no extra dictionary, exact recall · − more CPU/query (what Lucene/ES fuzzy uses) |
-| **C · N-gram fallback** | index char 2–3-grams; a typo still shares most grams; rank by overlap | + robust to messy input · − fuzzier, needs re-ranking |
+The build and suggest node must use the same normalization rules, including the same version. The manifest includes that version, so a node can reject an index it can't use. The rules depend on the language. For example, uppercase `I` becomes lowercase `ı` in Turkish and `i` in English. Pixie uses the processed text for matching and keeps the original for display. Removing accents can help people find words, but test it first, because an accent can change a word's meaning.
 
-A production stack **layers** them: exact-prefix → distance-1 → distance-2 → n-gram, returning as soon as enough good results appear. Two staff details: **cap edit distance by input length** (short words get stricter tolerance) and **bias corrections toward popular terms** so `recieve`→`receive` beats a rare exact-but-unhelpful match.
+Not every language uses spaces between words, but matching from the start doesn't need word breaks. `北` is already the start of `北京`. Many people type Chinese words using **pinyin**, which spells them with Latin letters. Adding `beijing` as another way to find `北京` lets the first letters find it. These extra spellings are called **aliases**. For Japanese, aliases can use the pronunciation written in kana. Korean characters can be split into letters, so the unfinished character `하` can match the start of `한국`.
+
+An **input method editor (IME)** turns typed letters or sounds into characters. Before someone confirms their choice, the search box can contain temporary text. `compositionstart` and `compositionend` events tell the page when this process starts and ends. In browsers that support it, an input event's [`isComposing`](https://developer.mozilla.org/en-US/docs/Web/API/InputEvent/isComposing) value is also true during this time. Pixie can use that text to look for aliases, but it must not replace it while the user is typing. For each language, test whether temporary text gives useful results. If it doesn't, wait until the user confirms their choice.
+
+The prefix index finds completions from the beginning, so `bull` doesn't find `red bull`. To match the start of any word, Pixie could add aliases for each one. If completions average three words, 5 million completions need about 15 million keys. An inverted index of the words is another option. It finds completions that contain every finished word and have a word that starts with the last part typed. Both options take more space, so first check whether people need this kind of search.
 
 ---
 
-## 12. Freshness and Trending
+## 17. Safety, removal and private suggestions
 
-![Trending: streaming counter, decay, blend into rank](assets/search-autocomplete-hld/06-trending-decay-merge.svg)
+Completions pass the safety rules before they're added to the index or overlay, but rules can change after that. The block list applies those changes without waiting for a new index or overlay.
 
-> **Bridge from §3.5.** Phase 3 introduced Count-Min + exponential decay + blend-at-query-time as the fix for a hours-stale FST. Phase 4 added a PID controller on climb rate (so a bot fleet can't push a term into the top-K in five minutes) and made the counters regional so a US spike doesn't taint EU rankings. This section is where each of those pieces is formalized.
+### Removing a suggestion
 
-The offline build is hours stale, but some terms spike *now* (election night, a breaking name, a viral product). A real-time overlay fixes it:
+The safety team's service publishes a new block list as soon as a rule changes. It also publishes a new copy every 5 seconds, even if nothing has changed. Each copy has a version and the time it was published. Nodes check for a new copy every 10 seconds and verify its signature. They never replace a newer version with an older one. Each rule identifies text after normalization and can also cover related spellings. It applies to daily, trending, typo and personalized results.
 
-```text
-live query stream → streaming counter (Count-Min sketch / top-K, F11 — bounded memory)
-                  → exponential time decay (recent weighs more; old spikes fade)
-                  → blend at query time: score = α·static_popularity + β·trending_now
-```
+A node returns suggestions only if its block list was published within the last 30 seconds. It uses the time the service published the list. Downloading an old list again doesn't make it newer. If the list is too old, the node reports that it's unhealthy and returns a `503` error with `Cache-Control: no-store`. Each request checks this too, because it can take time to stop sending traffic to the node. Clocks must stay in sync. If a node's clock may be wrong, stop using that node until it's fixed.
 
-So `el` returns `elon, elephant, …` normally, but `election results, electoral college, …` on election night, within minutes, without rebuilding the whole index.
+A CDN might save a response just before its node starts using the new list. The response can stay in the cache for 30 more seconds:
 
-**Production gotchas to land:**
+![After a block is published, a node that gets updates may use the old list for 10 seconds. The CDN can then return a saved response until 40 seconds. If updates fail, a node may use the old list until 30 seconds, and the CDN may return its saved response until 60 seconds.](assets/search-autocomplete-hld/09-removal.svg)
 
-| Gotcha | Why it bites | Mitigation |
-| --- | --- | --- |
-| **Manipulation** | spikes are easy to fake (bot queries) | abuse/spam filtering on the trending path; rate-limit climb speed |
-| **Unsafe amplification** | trending can surface misinformation/offensive surges | safety classifier + allowlists; human review for top slots |
-| **Decay tuning** | too slow = stale, too fast = jittery | tune half-life per vertical; smooth |
+Normally, the suggestion can be served for about 40 seconds. If updates fail, it can take about 60. Sending requests and responses can add a little more time. If the removal limit were shorter, nodes and the CDN would have to use data for less time. Responses must also include the time they've already spent in any CDN layer. Without it, each layer could keep a response for another 30 seconds. Clearing the CDN can remove responses sooner, but the limit shouldn't depend on it. A suggestion that's already on the page may stay there until the results change. If it needs to disappear sooner, the page must check for updates or hide old results.
 
-Recency raises relevance and opens an attack surface at the same time, because the counter an attacker inflates is the counter that promotes a suggestion.
+If all nodes have old block lists, suggestions stop, but people can still search. Showing suggestions again requires a recent list. Returning old suggestions would break the safety rule, even if it kept the feature available.
+
+### Products, people and private files
+
+Some completions come from a catalog. The system must remove them when an item is deleted, hidden or no longer available. If users can see different items, it must also check their access. Even a private file's name can reveal information, so check access before showing it. Checking only after the user selects it is too late.
+
+Anything that depends on a user's access must use a personal request and can't go in a shared cache. If checking access takes too long, leave the item out. A request that asks for 100 candidates may have fewer than 10 left after these checks. Pixie can ask for more within its time limit, or return fewer results. Checking access after ranking could hide results the user should see. An index split by company or workspace can help find more allowed items, but it still needs a check using the latest permissions.
 
 ---
 
-## 13. Consistency Model per Subsystem
+## 18. Consistency and fallback
 
-> **Bridge from §3.5.** This table is the formal statement of Phase 4's fail-open protocol: the ordered degradation drilled in Phase 3 (drop trending -> static; drop re-rank -> global; drop fuzzy -> exact) shows up here as the "failure response" column, per subsystem. Read the table as "for each smart layer, what invariant survives when it falls over?"
+### What users can expect
 
-| Subsystem | What's stored | Consistency | Failure response |
-| --- | --- | --- | --- |
-| **Query Logs** | typed prefixes + choices | Durable, append-only (source of truth) | Buffer/retry; lossless |
-| **Suggest Index** | FST + top-K snapshot | **Immutable, versioned**; eventually fresh (rebuild lag) | **Fail-open**: serve last good version; roll back on bad build |
-| Edge cache | hot prefix results | Eventually consistent (short TTL) | Fail-open: miss → serving node |
-| Trending Delta | decayed counts | Approximate, eventually consistent | Fail-open: drop overlay, serve static ranks |
-| Personalization | per-user features | Best-effort | Fail-open: global results |
-| Entity catalog (entity mode) | suggestible entities | Stronger (don't suggest deleted/private entities) | Filter on read against catalog |
+| Data | What Pixie guarantees |
+|---|---|
+| Index, trending and block data | Each request uses one complete serving view. Different nodes may use different views while updates are released. |
+| Daily results | They can be up to a day old, plus the time to build and release the index. |
+| Trends | Nodes ignore expired entries and can use only daily results. Public responses in the CDN can stay for up to 30 seconds longer. |
+| Block list | Nodes don't use a list that's more than 30 seconds old. With the CDN, the limit is about 60 seconds. |
+| Cleared history | The device that cleared it uses only profiles with the new version. Other devices may take up to 30 seconds. |
+| What the page shows | The page shows a result only if its text, locale, user and history version still match. |
 
-Autocomplete is a fail-open enhancement. Every "smart" layer (trending, personalization, fuzzy) can be dropped under stress to degrade to "static global top-K," and the box still helps. The only strong requirement is that the index served is a complete, valid snapshot (never half-built) and, in entity mode, that you do not suggest things the user cannot access.
+### If something fails
 
----
+| Problem | What happens |
+|---|---|
+| Profile or ranking model is slow | Use the shared order. If profile rules, such as blocked topics, can't be checked, leave out affected suggestions. |
+| Typo search takes too long | Use the matches found before the limit. If it hasn't found any, use the exact matches. |
+| Trending job stops | Let trends expire and use daily results. |
+| Daily build fails | Keep using the last good index. Alert the team when it's older than the target. |
+| New index fails its checks | Keep using the current one. |
+| Block list is too old | Return an error and stop showing suggestions until it's updated. |
+| Access check fails | Don't show items that need that check. |
+| One region fails | Send requests to the other three. They already have the index and enough capacity. |
 
-## 14. Migration Playbook (S1): Evolving Under Load Without Downtime
-
-1. **v0 (DB `LIKE 'prefix%'`).** Launch. A SQL prefix query with an index. Correct, simple, dies under QPS and can't rank by behavior. Fine at tiny scale.
-2. **v1 (in-memory trie/FST + precomputed top-K).** Build the suggestion index from logs; serve from RAM. The core unlock: reads become single-digit ms.
-3. **v2 (build-and-swap pipeline + edge cache).** Move the build offline, ship immutable versioned snapshots, atomic-swap, and cache hot prefixes at the edge. Now you scale reads horizontally by replicating the snapshot.
-4. **v3 (typo tolerance).** Add fuzzy lookup (distance-1, then deletion-neighborhood / n-gram fallback). Pure read-path addition.
-5. **v4 (trending overlay).** Add the streaming decayed-counter blended at query time for minutes-fresh suggestions. Independent of the bulk build.
-6. **v5 (personalization).** Add candidate-generation + per-request re-rank with user/context features. The index stays global; personalization is a read-time stage (cache the global candidates *before* personalizing).
-7. **v6 (safety + multilingual).** Suppression lists / classifier on completions and trending; segmentation for CJK.
-
-The index is a disposable, immutable artifact derived from logs. Every change is a new build or a new read-time overlay, never a migration of authoritative state. You can A/B and roll back instantly.
-
----
-
-## 15. Failure Modes and Recovery
-
-### 15.1 Bad index build published
-
-- **Detection:** post-build validation (size, sample queries, eval metrics) before publish; canary serving nodes.
-- **Response:** the snapshot is **immutable and versioned**, so roll back the pointer to the previous good version. A half-built index is never swapped in. No user-visible corruption.
-
-### 15.2 Hot-prefix overload
-
-- **Cause:** `a`, `re`, `new`, the short prefixes hit by everyone.
-- **Response:** these are **edge-cached and shared** (one cached answer serves millions); the precomputed top-K means even a cache miss is a cheap node read. Debounce thins the QPS further.
-
-### 15.3 Trending pipeline lag or manipulation
-
-- **Detection:** overlay staleness alarm; anomaly detection on climb rate.
-- **Response:** **fail-open**. Drop the trending overlay and serve static ranks (slightly stale, still useful). For manipulation: spam-filter the counter, rate-limit how fast a term can climb, safety-gate top slots.
-
-### 15.4 Personalization/model slow or down
-
-- **Response:** **fail-open** to the **global candidate set** (skip stage 2). The user still gets good generic suggestions; nobody sees an empty box.
-
-### 15.5 Unsafe suggestion surfaces
-
-- **Detection:** safety classifier + suppression list at build and on the trending path.
-- **Response:** suppress offensive/unsafe completions; allowlist for sensitive prefixes; human review for the very top suggestions on high-traffic prefixes. Treat this as correctness, not polish.
-
-### 15.6 Serving node snapshot corruption / loss
-
-- **Response:** re-pull the last good immutable version (the index is derived/disposable). Worst case: a node serves slightly stale until re-warm. No data loss.
+When a node is overloaded, first turn off typo matching. It uses the most CPU, and many requests don't need it. If that doesn't help, stop personalization, then turn down some requests quickly. Test this order using real traffic, because another step may use more CPU. Safety and access checks must always run. Turning down some requests early helps stop a long queue from slowing down the rest.
 
 ---
 
-## 16. Staff-Level Tradeoffs
+## 19. Failure modes
 
-### 16.1 Cost Model (S2)
+Each incident starts with the first sign of a problem. Decide what you'd check before opening the answer.
 
-| Axis | Driver | Where the money goes |
-| --- | --- | --- |
-| **Serving RAM** | index size × replicas | the FST is replicated on every node; RAM × fleet is the main cost |
-| **Read CPU** | QPS × per-lookup work | kept tiny by precomputed top-K + edge cache; debounce cuts QPS |
-| **Build pipeline** | log volume × rebuild cadence | TBs of logs aggregated hourly/daily; offline, batchable |
-| **Trending** | stream volume | bounded by sketches (F11), not per-term rows |
-| **Personalization** | per-request re-rank | a small model × QPS; cap candidate count |
+### Old suggestions replace newer ones
 
-You trade build cost and serving RAM for a single-digit-ms read at enormous QPS. Replicating a small index is cheap relative to the read volume it serves; debounce + edge cache are the highest-leverage cost cuts. Personalization is the one thing that fights caching, so you cache the *global* layer and personalize after.
+On slow connections, people type `redi`, but the page switches back to results for `red`.
 
-### 16.2 Team Boundary Design (S3)
+<details><summary>Cause and fix</summary>Check the order the responses arrive. The older one may finish last. Show it only if its text, locale, user and history version still match. Canceling the old request saves work, but the page still needs this check because the response may already have arrived (section 11).</details>
 
-| Service | Owns | Contract |
-| --- | --- | --- |
-| **Suggest Serving** | FST lookup, top-K read, fuzzy match | `suggest(prefix, ctx) → candidates[]` |
-| **Index Build** | logs → aggregate → FST → publish | emits versioned immutable snapshots |
-| **Trending** | streaming counter + decay | `trendingScore(term)` overlay |
-| **Personalization / Ranking** | candidate re-rank, user features | `rerank(user, candidates[]) → ranked[]` |
-| **Safety** | suppression list / classifier | filters completions + trending |
-| **Logging** | capture prefixes + choices | the flywheel input |
+### Some users get results meant for someone else
 
-Index Build owns the offline artifact; Serving owns the read path; Trending and Personalization are overlays behind narrow contracts, so they iterate without touching the core index. Ranking is deliberately a separate `rerank()` service (same pattern as read-heavy feeds) so the model team ships independently.
+Personal searches appear after someone signs out, or in another user's account.
 
-### 16.3 What Not To Build (S4)
+<details><summary>Cause and fix</summary>Stop using the affected cached responses. Check for personal results on the public endpoint, cookies that change public results, and missing <code>private, no-store</code> headers. Keep the two endpoints separate, and don't use cookies on the public one. Cancel old requests when the user changes, and check the user before showing results. Make sure any other shared caches don't store personal responses (sections 11 and 15).</details>
 
-Repeating the cuts: no full-text results ranking (that's the search-results system), no crawler, no model-training pipeline, no general cache infra. Autocomplete suggests the *query/entity* in <100 ms and hands off. The seams: results page goes to full-text search, corpus to the crawler (B13), training to offline ML.
+### Requests are slow right after an index update
 
----
+The new index passes its file checks, but response times rise when each node starts using it.
 
-## 17. Mental Models To Carry Out Of This Note
+<details><summary>Cause and fix</summary>Check for page faults, disk reads and memory use. <code>mmap</code> doesn't load the whole file, so the first requests may wait for the disk. Load the data and run test searches before switching. Make sure the node has enough memory for both versions, and keep the old one until its last request finishes (section 13).</details>
 
-1. **The latency budget designs the system.** ~5 ms server time ⇒ precomputed, in-RAM, replicated. Everything follows.
-2. **Precompute top-K per prefix node (Option B).** Never rank a subtree at query time; hot prefixes make that fatal.
-3. **What ships is an FST, not a pointer trie**, and often the *same* FST as the term dictionary.
-4. **Build offline, serve read-only, swap atomically.** Immutable versioned snapshots; roll back by pointer flip.
-5. **Replicate, don't shard**: the suggestion vocabulary is small (low-GB); replication kills tail latency.
-6. **Autocomplete is not a trie**: ranking, typos, personalization, trending, safety are added layers (F12, Beat 16).
-7. **Personalization = candidate generation + per-request re-rank** (the B16 shape); keep the index global, personalize after the cache.
-8. **Trending = a decayed streaming counter blended at query time**, a minutes-fresh overlay on an hours-stale index.
-9. **Fail open.** Drop trending → static; drop personalization → global; drop fuzzy → exact. The box always helps.
-10. **The data flywheel:** log choices → better index → more usage. If you don't log, you don't learn.
+### A blocked suggestion returns after going back to an older index
 
----
+An update has problems, so nodes go back to v41. A suggestion blocked yesterday appears again.
 
-## 18. Canonical Prompts
+<details><summary>Cause and fix</summary>First, stop returning the suggestion. The list may be part of the index, or the node may have loaded an old list with v41. Publish block lists separately, and never replace a newer list with an older one. Before switching to v41, match its completions to the current rules (sections 13 and 17).</details>
 
-- **Design typeahead / search autocomplete** (the classic): FST + precomputed top-K, ~100 ms budget, build-and-swap. (§7–9.)
-- **Design typeahead with personalization and typo tolerance** (the modern version): add candidate-gen + re-rank, fuzzy lookup, trending. (§10–12.)
-- **Design Google search-box suggestions**: all of the above at planet scale, with safety and multilingual.
-- **Design Twitter / Twitter-search autocomplete**: query + entity (users, hashtags) suggestions; heavy trending weight (what's happening *now*).
-- **Design an e-commerce / app search typeahead**: entity suggestions from a catalog, with availability/locale filters and product ranking.
+### Suggestions stop in every region at once
 
-All are the same bucket. The differences are knobs: **payload** (query strings vs entities with attributes), **personalization depth**, **typo aggressiveness**, **freshness/trending weight**, and **safety bar**. The core is identical: a precomputed top-K FST, served from RAM, built offline and swapped.
+All regions return errors, but the indexes are fine. The safety service stopped publishing its block list about 30 seconds ago.
 
----
+<details><summary>Cause and fix</summary>The nodes are correctly refusing to use an old list. Don't remove this limit just to restore suggestions. Check the publisher, signatures, file storage and clocks, then publish a new signed list. Run the publisher and its storage in more than one region, and send an alert well before 30 seconds. People can still search while suggestions are unavailable (section 17).</details>
 
-## 19. Drill Questions
+### A trend doesn't appear
 
-- Decompose the 100 ms budget. Where does it go, and how much does the server actually get?
-- Why can't you rank the subtree at query time? Which prefixes make that fatal, and what do you do instead?
-- Walk the build pipeline from raw query logs to a served suggestion. Where does ranking get baked in?
-- Why replicate the index instead of sharding it? When would you shard?
-- How do you publish a new index without ever serving a half-built one? How do you roll back?
-- Add typo tolerance. Compare deletion-neighborhood vs edit-distance automaton vs n-grams. Which for messy mobile input?
-- A term goes viral at 9pm. How does it reach suggestions by 9:05 without rebuilding the whole index?
-- You can't precompute per-user top-K. How do you personalize within the latency budget?
-- Personalization breaks your edge cache. How do you keep both?
-- An offensive term starts trending from bot traffic. Trace every defense in your design.
-- For CJK languages with no spaces, what changes about "prefix"?
-- At 10× QPS, what breaks first: serving RAM, read CPU, or the build pipeline? Defend it.
+Enough people search for something, but it still isn't suggested after 5 minutes.
+
+<details><summary>Cause and fix</summary>Follow it through each step. Compare the user count, recent rate, usual rate and limits, then check for late events, account checks, privacy filters or a pending safety review. If it was approved, check for an overlay made for the node's current index. Also look for expired entries, an old serving view or a CDN response. If it's still under review, adding it sooner would skip a safety step (section 14).</details>
+
+### An attack puts a suggestion near the top
+
+Many new accounts search for the same phrase. It reaches the minimum number of users and becomes a trend.
+
+<details><summary>Cause and fix</summary>Block the phrase first, and remove it from the overlay. Compare the accounts, networks, devices and times to find other signs of the attack. Improve the checks, test them on past attacks and normal events, and review other recent trends. Counting each account once won't stop someone who controls many accounts (sections 14 and 17).</details>
+
+### A typo hides the correct name
+
+Someone types an uncommon name correctly, but the top result is a more popular word that's one edit away.
+
+<details><summary>Cause and fix</summary>Check whether typo matches are ranked together with exact matches. Keep exact matches first and lower the score for each edit. Look for typos only when there are too few allowed exact matches. Add uncommon names, languages and text with accents to the test searches (section 16).</details>
+
+### Popular suggestions almost never change
+
+A few suggestions stay at the top, even though people often choose others when they're shown first.
+
+<details><summary>Cause and fix</summary>Check how many searches were typed in full, how many came from suggestions, and where each suggestion appeared. If every pick counts the same, suggestions near the top keep adding to their scores. Count typed searches for popularity, and compare picks with the usual rate for each position. Test a different order with a small, random group (section 13).</details>
 
 ---
 
-## 20. References And Further Reading
+## 20. Staff-level tradeoffs
 
-- **F12 in this repo, the engine**: [Inverted Index](../09-specialized-structures/03-inverted-index.md), section 5 (trie/FST, precomputed top-K, ranking by behavior, "what a trie doesn't solve") and the [DSA trie note](../../dsa/trie-staff-interview-prep-go.md). This note is the *system* around them.
-- Finite State Transducers for autocomplete: Lucene's FST / the "Index 1,600,000,000 Keys with Automata and Rust" (BurntSushi) write-up.
-- SymSpell (Wolf Garbe): deletion-neighborhood spelling correction; and Levenshtein automata (Schulz & Mihov) for FST fuzzy matching.
-- Count-Min sketch (Cormode & Muthukrishnan): bounded-memory streaming frequency, for trending (F11).
-- Engineering blogs: Twitter typeahead, Etsy / e-commerce search suggestions, Elasticsearch "search-as-you-type" / completion suggester.
-- Foundations in this repo: [F8 caching](../07-read-path/01-caching-and-read-scaling.md) (edge cache, hot keys), [F11 sketches](../09-specialized-structures/00-overview.md) (Count-Min for trending), [read-heavy-feeds-hld](02-read-heavy-feeds.md) ("ranking is a read-time overlay" parallel).
+| Question | Good answer | What to add for a staff-level answer |
+|---|---|---|
+| Why not sort all matches for each request? | Short prefixes have too many. | Use numbers to show how much work `a` creates. Store lists only for prefixes with more than `K` matches, and show the limit on memory. Compare this with range search and weighted search. |
+| Trie or FST? | An FST takes less space. | An FST may use one node for several prefixes, so don't store a prefix's results on it. Use a trie, store each prefix as a key, or search by weight. |
+| Should you split the index? | Not if it fits on each node. | Include both versions needed during an update. Split by locale first. Splitting by prefix also has to handle very short prefixes, uneven traffic and typo searches. |
+| How do you publish an index safely? | Build it separately, then switch to it. | Check and warm up the files, use one serving view per request, and keep the old one until its requests finish. Use a separate block list when going back to an older index. |
+| How do new trends appear? | Use a stream job. | Compare the recent rate with the usual rate for that time and day, include new searches in the overlay, and explain why the top results are correct. Use expiry times and checks for fake activity. |
+| How do you personalize results and use a CDN? | Cache only shared results. | A CDN response can't be personalized later, so use separate paths. Never store personalized results in shared caches. |
+| What can fail without stopping suggestions? | Features such as trends and personalization. | Personalization, trends and typo matching have fallbacks. Safety and access checks don't, so suggestions may stop even when the index works. |
+| What happens at 10 times the traffic? | Add more nodes. | Work per lookup stays the same, so the number of nodes and network cost grow with traffic. Search data also grows if there are 10 times more searches. The index grows only if there are more completions. |
+
+### Migration playbook (S1)
+
+Pixie can move from PostgreSQL to the new index without stopping suggestions:
+
+1. Start saving events. Record submitted searches, with the required privacy filters and retention period. Keep using PostgreSQL for suggestions.
+2. Build indexes without using them. Check all ranges and stored lists against a simpler method. Also check the normalization, privacy and safety rules.
+3. Copy some requests to the new nodes. Use shadow traffic, but keep showing PostgreSQL results. First use the same completions and scores in both systems to find bugs. Then change the ranking separately and review the differences.
+4. Test the block list and access checks. Run removal, outdated data and permission tests. Both systems must use the same current rules before the new results are shown.
+5. Move public traffic gradually. Start with 1% of users, then increase it in each region. Use separate cache keys for results from each system, so they don't mix during the test. Compare speed, errors, how useful suggestions are and any safety reports.
+6. Add other features separately. Turn on trending, typo matching and personalization one at a time. Each needs its own fallback. Personalization must use the private path from its first test.
+7. Remove the old path. Wait until Pixie has recovered from tests of a failed region, an older index and a block list that stops updating. Before this step, users can be moved back to PostgreSQL if it's still updated and applies the current rules. After this step, going back means loading an older index, with the same current rules.
+
+### Cost model (S2)
+
+These are example prices. Replace them with your own:
+
+| Cost | Calculation | Monthly cost |
+|---|---|---:|
+| Suggest nodes | 136 nodes × $0.80/hour × 730 hours | about $79,000 |
+| Data sent to users | 25 billion/day × 1 KB × 30 days = 750 TB, at $0.03/GB | about $22,500 |
+| Search event storage | 2.5 TB/day × 30 days = 75 TB, at $23/TB-month | about $1,700 |
+
+There are about 750 billion requests a month, so suggest nodes cost about $0.11 per million. Each 1 KB response includes headers. These costs don't include the profile store, stream job, daily builds, CDN request fees, replicas of search event data, or extra nodes for failures within a region.
+
+Nodes are the largest cost in this example. A CDN response can save work on a node, but data must still be sent to the user. Fewer requests cut both costs, but a longer debounce makes people wait. Before adding a complex model, check how much CPU time it uses and how many more nodes it needs.
+
+### Team boundaries (S3)
+
+| Team | Owns | What other teams use |
+|---|---|---|
+| Search client | Debouncing, cancellation and checks on late responses | Searches and suggestion picks with no unfinished text |
+| Suggest serving | Request APIs, nodes, time limits, fallbacks and CDN rules | `suggest(q, locale)` for public and personal requests |
+| Index and ranking | Event counts, daily builds, quality checks and ranking models | Versioned index files and ranking models |
+| Trending | Counts, limits and checks for fake activity | Versioned overlays for each index |
+| Safety and privacy | Policies, event filters, reviews and the block list | Signed block lists with the time they were published |
+| Profiles | Settings, history and deletion | A profile that meets the requested `history_version` |
+| Catalogs | Items, availability and access rules | Item updates and access checks |
+
+The safety and privacy team sets the rules, and the suggest serving team makes sure every response follows them. The serving team can't extend the 30-second block list limit just to keep suggestions working. Versioned files let the index and trending teams release changes separately, while the serving team keeps the final checks in one place.
+
+---
+
+## 21. Canonical prompts
+
+| Prompt | What changes |
+|---|---|
+| Design search autocomplete or typeahead | Focus on prefix lookup, the latency budget, index updates, CDN use and late responses. |
+| Design Google-style search suggestions | Add trends, different languages, safety, personalization and serving from several regions. |
+| Design social media user search | Suggest people and hashtags, use each user's connections, and check blocked and private accounts. |
+| Design shopping autocomplete | Suggest products and categories, and check stock, location and other selling rules. |
+| Design autocomplete for private files | Check access before showing file names. Keep results out of shared caches, and make sure removed access takes effect quickly. |
+| Design an address search box | Use location and catalog data. Support different languages, word orders and shortened street names. |
+
+---
+
+## 22. Drill questions
+
+<details><summary>1. A prefix has 100 completions and K is 100. Does it need a stored list? What if it has 101?</summary>With 100, it doesn't need one. The node checks and sorts them all. With 101, it stores the top 100. Either way, a lookup uses at most 100 completions (section 12).</details>
+
+<details><summary>2. There are 2 million completions. Each is 30 bytes long and every character uses one byte. If K is 50, what's the most memory the stored lists can use?</summary>The completions appear under prefixes up to 60 million times. Each list is for a prefix with more than 50 of them, so there are fewer than 1.2 million lists. With 50 four-byte IDs in each, they take less than 240 MB. This doesn't include the trie, text or extra data (section 12).</details>
+
+<details><summary>3. Why can't you simply add a list of results to each node in a minimal FST?</summary>Different prefixes can use the same node when they have the same endings, but need different results. A trie uses a separate node for each prefix. You could also use each prefix as its own key or search weighted paths (section 12).</details>
+
+<details><summary>4. When should you use a weighted or range search instead of stored lists?</summary>Use one if the lists don't fit in memory or you need different numbers of results. Test its worst-case speed. Stored lists are simple and work well when K stays the same and they fit in memory (section 12).</details>
+
+<details><summary>5. The index has 100 candidates. Personalization prefers result 250. Can it be shown?</summary>It can't come from reordering the shared candidates, because it isn't one of them. It can appear if it's also in the user's history and passes the checks. Otherwise, the system needs more candidates or another way to find them (sections 11 and 15).</details>
+
+<details><summary>6. The user types at 0, 100, 220 and 300 ms. Which characters cause requests with a 110 ms debounce?</summary>The gaps are 100, 120 and 80 ms. Only the second gap is longer than 110 ms, so the second character sends a request at 210 ms. The last one sends a request at 410 ms. The first and third don't send requests because the next key arrives within 110 ms (section 11).</details>
+
+<details><summary>7. Personalization happens after the CDN in an architecture diagram. What's wrong?</summary>If the CDN has the response, it returns it without calling the service that personalizes results. Use separate paths. The personal path skips the CDN, and its responses use <code>private, no-store</code> (section 11).</details>
+
+<details><summary>8. A node switches to v42 while a request is still using v41. How do you make this safe?</summary>Check, load and test v42 before switching. Each request chooses one serving view at the start and uses it until the end. New requests use the v42 view. The node frees v41 only after its last request finishes, so it needs enough memory for both versions (section 13).</details>
+
+<details><summary>9. You need to switch back to v41. Which trending data and block rules should it use?</summary>Use an overlay built for v41, or only daily results if there isn't one. Always use the current block list and match its rules to v41's local IDs. An old block list could bring blocked suggestions back (section 13).</details>
+
+<details><summary>10. "Daily news" has a daily score of 1,000, a usual rate of 1,500 and a recent rate of 9,500. What's its final score? Why can the node combine only each source's top results?</summary>Its score is 1,000 + 0.5 × (9,500 - 1,500) = 5,000. Trending can only raise scores, so any correct result must be in the daily top K or the overlay. The overlay's own top K uses final scores, so it includes every overlay result that could make the final list. If trending could lower scores, the daily top K might not have enough results (section 14).</details>
+
+<details><summary>11. A trend expires while it's in an overlay's stored list. Why not just leave it out?</summary>The next-best trend may not be in the list, so the result could be wrong. Stop using the whole overlay and return daily results until a new one arrives. The new one should normally arrive before any trend expires (section 14).</details>
+
+<details><summary>12. The nodes check for block list changes every 20 seconds and can use a list for 45 seconds. The CDN can save a response for 15 seconds. How long can a blocked suggestion be served, not counting the time to send requests and responses?</summary>If updates work, it can take up to 20 + 15 = 35 seconds. If they don't, it can take 45 + 15 = 60 seconds. This assumes every node stops on time and the CDN counts the age of each response correctly (section 17).</details>
+
+<details><summary>13. A user clears their search history. One cached profile is on version 12, but the request needs version 13. What happens?</summary>The node ignores version 12 and asks the profile store for version 13 or later. If it can't get one in time, it returns shared results. It must not use the old profile, or the deleted searches could affect the results (section 15).</details>
+
+<details><summary>14. Why doesn't a one-edit, whole-word search for "recie" find "receive"?</summary>The full word is two edits away. Autocomplete needs to match part of it. <code>recie</code> is one edit from the prefix <code>rece</code>, so the node can show the best completions under it. This can also include other words, such as <code>receipt</code> (section 16).</details>
+
+<details><summary>15. Trending, personalization and the safety service all stop. What can you still show?</summary>First, keep using the last block list. Before it's 30 seconds old, you can show daily results, with any unexpired trends, in the shared order. The trending data already passed its checks before it was published. Once the list is more than 30 seconds old, stop showing suggestions. People can still search (sections 17 and 18).</details>
+
+### Mistakes that cost points
+
+- Sorting every match for short prefixes, without estimating how much work it takes.
+- Storing prefix results on shared FST nodes.
+- Promising 200 personalized candidates when each list has only 10.
+- Personalizing a response after the CDN has already returned it.
+- Assuming that `mmap` loads all the files into memory.
+- Comparing a trend with a rate that was counted differently, or leaving out new searches.
+- Using a method for complete words to correct a word the user is still typing.
+- Continuing to show suggestions when safety or access checks don't work.
+- Letting people's private searches become public suggestions.
+
+---
+
+## 23. Quick reference
+
+| Topic | What to remember |
+|---|---|
+| Lookup | Check all completions if there are 100 or fewer. Otherwise, use the stored top 100. |
+| Memory | The English index takes less than about 820 MB. All languages take up to about 5 GB, and the plan uses 6 GB for each version. |
+| Traffic | There are 25 billion requests a day, with a peak of about 1 million a second. Four regions use 136 nodes, and any three can handle the peak. |
+| Speed | Aim for 100 ms after sending a request. A 50 ms debounce makes it 150 ms after the last key. |
+| Page checks | Show a response only if its text, locale, user and history version still match. |
+| Index updates | Build it, check it, test it with copied requests, release it gradually, and switch one serving view at a time. |
+| Popularity | Count each user once per query per day. Measure picks separately, and compare them with the usual rate for each position. |
+| Trends | Add half of the increase above the usual rate for that time and day. Include new searches, and ignore overlays after any entry expires. |
+| Personalization | Reorder up to 100 shared candidates and add the user's matching searches. Never use a shared cache. |
+| Typos | Match unfinished text to nearby prefixes. Limit the work and keep exact matches first. |
+| Removal | A node can use a block list for 30 seconds, and the CDN can keep a response for another 30. |
+| Fallback | Trends, personalization and typo matching can be turned off. Safety and access checks can't. |
+
+---
+
+## 24. Related notes
+
+- [Inverted Index](../09-specialized-structures/03-inverted-index.md) explains how to find and rank documents after someone submits a search.
+- [Caching and Read Scaling](../07-read-path/01-caching-and-read-scaling.md) covers CDN caching and popular keys.
+- [Stream Processing](../08-async/02-stream-processing.md) explains windows and late events, which trending uses.
+- [Count-Min Sketch](../09-specialized-structures/06-count-min-sketch.md) explains approximate counts and decay.
+- [Counters, Top-K and Leaderboards](13-counters-and-analytics.md) covers other counts and top results.
+- [Trie interview notes](../../dsa/trie-staff-interview-prep-go.md) cover trie code and problems.
+- For the curriculum, see B5 in the [prompt index](../12-curriculum/03-prompt-index.md), section 4.3 in [Design Problem Patterns](../12-curriculum/04-problem-patterns.md), and drill D7 in [Drills](../11-drills/00-overview.md).

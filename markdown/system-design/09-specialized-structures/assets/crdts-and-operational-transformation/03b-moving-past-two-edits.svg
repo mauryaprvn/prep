@@ -1,0 +1,142 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 780" width="1200" height="780" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1c1c1c; white-space: pre; }
+  .t { font-size: 22px; font-weight: 600; }
+  .h { font-size: 18px; font-weight: 600; }
+  .l { font-size: 18px; }
+  .lm { font-size: 17px; fill: #66625c; }
+  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 17px; }
+  .mi { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; fill: #66625c; }
+  .c { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 26px; font-weight: 500; }
+  .big { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 36px; font-weight: 600; }
+</style>
+<defs><marker id="ag" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9" fill="none" stroke="#7d7a74" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="ar" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9" fill="none" stroke="#c9412c" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="ao" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9" fill="none" stroke="#0b7a61" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="an" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9" fill="none" stroke="#4b4bc4" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+<rect width="1200" height="780" fill="#ffffff"/>
+<text class="t" x="40" y="46" text-anchor="start">How the text changes on Alice's laptop before Carol's edit arrives</text>
+<text class="lm" x="40" y="88" text-anchor="start">Bob and Carol each wrote their edit for "abc", before receiving anyone else's.</text>
+<text class="l" x="40" y="140" text-anchor="start">Bob's laptop</text>
+<rect x="180" y="112" width="40" height="48" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.4"/>
+<text class="c" x="200.0" y="145.0" text-anchor="middle" style="fill:#1c1c1c">a</text>
+<text class="mi" x="200.0" y="180" text-anchor="middle">0</text>
+<rect x="226" y="112" width="40" height="48" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.4"/>
+<text class="c" x="246.0" y="145.0" text-anchor="middle" style="fill:#1c1c1c">b</text>
+<text class="mi" x="246.0" y="180" text-anchor="middle">1</text>
+<rect x="272" y="112" width="40" height="48" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.4"/>
+<text class="c" x="292.0" y="145.0" text-anchor="middle" style="fill:#1c1c1c">c</text>
+<text class="mi" x="292.0" y="180" text-anchor="middle">2</text>
+<line x1="322" y1="136" x2="460" y2="136" stroke="#7d7a74" stroke-width="1.8" stroke-linecap="round" marker-end="url(#ag)"/>
+<text class="m" x="391" y="124" text-anchor="middle" style="fill:#4b4bc4">insert(2,'Y')</text>
+<rect x="468" y="112" width="40" height="48" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.4"/>
+<text class="c" x="488.0" y="145.0" text-anchor="middle" style="fill:#1c1c1c">a</text>
+<rect x="514" y="112" width="40" height="48" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.4"/>
+<text class="c" x="534.0" y="145.0" text-anchor="middle" style="fill:#1c1c1c">b</text>
+<rect x="560" y="112" width="40" height="48" rx="7" fill="#ebe9fc" stroke="none" stroke-width="1.4"/>
+<text class="c" x="580.0" y="145.0" text-anchor="middle" style="fill:#4b4bc4">Y</text>
+<rect x="606" y="112" width="40" height="48" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.4"/>
+<text class="c" x="626.0" y="145.0" text-anchor="middle" style="fill:#1c1c1c">c</text>
+<text class="l" x="680" y="140" text-anchor="start">Carol's laptop</text>
+<rect x="812" y="112" width="40" height="48" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.4"/>
+<text class="c" x="832.0" y="145.0" text-anchor="middle" style="fill:#1c1c1c">a</text>
+<text class="mi" x="832.0" y="180" text-anchor="middle">0</text>
+<rect x="858" y="112" width="40" height="48" rx="7" fill="#ebe9fc" stroke="none" stroke-width="1.4"/>
+<text class="c" x="878.0" y="145.0" text-anchor="middle" style="fill:#4b4bc4">b</text>
+<text class="mi" x="878.0" y="180" text-anchor="middle">1</text>
+<rect x="904" y="112" width="40" height="48" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.4"/>
+<text class="c" x="924.0" y="145.0" text-anchor="middle" style="fill:#1c1c1c">c</text>
+<text class="mi" x="924.0" y="180" text-anchor="middle">2</text>
+<line x1="954" y1="136" x2="1062" y2="136" stroke="#7d7a74" stroke-width="1.8" stroke-linecap="round" marker-end="url(#ag)"/>
+<text class="m" x="1008" y="124" text-anchor="middle" style="fill:#4b4bc4">delete(1)</text>
+<rect x="1070" y="112" width="40" height="48" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.4"/>
+<text class="c" x="1090.0" y="145.0" text-anchor="middle" style="fill:#1c1c1c">a</text>
+<rect x="1116" y="112" width="40" height="48" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.4"/>
+<text class="c" x="1136.0" y="145.0" text-anchor="middle" style="fill:#1c1c1c">c</text>
+<line x1="40" y1="210" x2="1160" y2="210" stroke="#e2ded6" stroke-width="1.2" stroke-linecap="round"/>
+<text class="h" x="40" y="246" text-anchor="start">Alice's laptop</text>
+<text class="lm" x="40" y="284" text-anchor="start">version 0</text>
+<rect x="40" y="298" width="40" height="48" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.4"/>
+<text class="c" x="60.0" y="331.0" text-anchor="middle" style="fill:#1c1c1c">a</text>
+<text class="mi" x="60.0" y="366" text-anchor="middle">0</text>
+<rect x="86" y="298" width="40" height="48" rx="7" fill="#ebe9fc" stroke="none" stroke-width="1.4"/>
+<text class="c" x="106.0" y="331.0" text-anchor="middle" style="fill:#4b4bc4">b</text>
+<text class="mi" x="106.0" y="366" text-anchor="middle">1</text>
+<rect x="132" y="298" width="40" height="48" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.4"/>
+<text class="c" x="152.0" y="331.0" text-anchor="middle" style="fill:#1c1c1c">c</text>
+<text class="mi" x="152.0" y="366" text-anchor="middle">2</text>
+<text class="lm" x="430" y="284" text-anchor="start">version 1</text>
+<rect x="430" y="298" width="40" height="48" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.4"/>
+<text class="c" x="450.0" y="331.0" text-anchor="middle" style="fill:#1c1c1c">X</text>
+<text class="mi" x="450.0" y="366" text-anchor="middle">0</text>
+<rect x="476" y="298" width="40" height="48" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.4"/>
+<text class="c" x="496.0" y="331.0" text-anchor="middle" style="fill:#1c1c1c">a</text>
+<text class="mi" x="496.0" y="366" text-anchor="middle">1</text>
+<rect x="522" y="298" width="40" height="48" rx="7" fill="#ebe9fc" stroke="none" stroke-width="1.4"/>
+<text class="c" x="542.0" y="331.0" text-anchor="middle" style="fill:#4b4bc4">b</text>
+<text class="mi" x="542.0" y="366" text-anchor="middle">2</text>
+<rect x="568" y="298" width="40" height="48" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.4"/>
+<text class="c" x="588.0" y="331.0" text-anchor="middle" style="fill:#1c1c1c">c</text>
+<text class="mi" x="588.0" y="366" text-anchor="middle">3</text>
+<text class="lm" x="860" y="284" text-anchor="start">version 2</text>
+<rect x="860" y="298" width="40" height="48" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.4"/>
+<text class="c" x="880.0" y="331.0" text-anchor="middle" style="fill:#1c1c1c">X</text>
+<text class="mi" x="880.0" y="366" text-anchor="middle">0</text>
+<rect x="906" y="298" width="40" height="48" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.4"/>
+<text class="c" x="926.0" y="331.0" text-anchor="middle" style="fill:#1c1c1c">a</text>
+<text class="mi" x="926.0" y="366" text-anchor="middle">1</text>
+<rect x="952" y="298" width="40" height="48" rx="7" fill="#ebe9fc" stroke="none" stroke-width="1.4"/>
+<text class="c" x="972.0" y="331.0" text-anchor="middle" style="fill:#4b4bc4">b</text>
+<text class="mi" x="972.0" y="366" text-anchor="middle">2</text>
+<rect x="998" y="298" width="40" height="48" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.4"/>
+<text class="c" x="1018.0" y="331.0" text-anchor="middle" style="fill:#1c1c1c">Y</text>
+<text class="mi" x="1018.0" y="366" text-anchor="middle">3</text>
+<rect x="1044" y="298" width="40" height="48" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.4"/>
+<text class="c" x="1064.0" y="331.0" text-anchor="middle" style="fill:#1c1c1c">c</text>
+<text class="mi" x="1064.0" y="366" text-anchor="middle">4</text>
+<line x1="184" y1="322" x2="420" y2="322" stroke="#7d7a74" stroke-width="1.8" stroke-linecap="round" marker-end="url(#ag)"/>
+<text class="m" x="302.0" y="308" text-anchor="middle" style="fill:#4b4bc4">insert(0,'X')</text>
+<text class="lm" x="302.0" y="350" text-anchor="middle">Alice's edit</text>
+<line x1="620" y1="322" x2="850" y2="322" stroke="#7d7a74" stroke-width="1.8" stroke-linecap="round" marker-end="url(#ag)"/>
+<text class="m" x="735.0" y="308" text-anchor="middle" style="fill:#4b4bc4">insert(3,'Y')</text>
+<text class="lm" x="735.0" y="350" text-anchor="middle">Bob's edit, changed</text>
+<text class="h" x="40" y="424" text-anchor="start">Carol's edit, always meaning b</text>
+<text class="m" x="40" y="462" text-anchor="start" style="fill:#4b4bc4">delete(1)</text>
+<text class="lm" x="40" y="486" text-anchor="start">written for version 0</text>
+<text class="m" x="430" y="462" text-anchor="start" style="fill:#4b4bc4">delete(2)</text>
+<text class="lm" x="430" y="486" text-anchor="start">written for version 1</text>
+<text class="m" x="860" y="462" text-anchor="start" style="fill:#4b4bc4">delete(2)</text>
+<text class="lm" x="860" y="486" text-anchor="start">written for version 2</text>
+<line x1="230" y1="466" x2="420" y2="466" stroke="#7d7a74" stroke-width="1.8" stroke-linecap="round" marker-end="url(#ag)"/>
+<text class="lm" x="325.0" y="454" text-anchor="middle">past Alice's edit</text>
+<line x1="620" y1="466" x2="850" y2="466" stroke="#7d7a74" stroke-width="1.8" stroke-linecap="round" marker-end="url(#ag)"/>
+<text class="lm" x="735.0" y="454" text-anchor="middle">past insert(3,'Y')</text>
+<text class="l" x="40" y="530" text-anchor="start" style="fill:#0b7a61">Apply delete(2) to version 2: b is removed, and the text is "XaYc".</text>
+<line x1="40" y1="560" x2="1160" y2="560" stroke="#e2ded6" stroke-width="1.2" stroke-linecap="round"/>
+<text class="h" x="40" y="596" text-anchor="start">What goes wrong if the second step uses the edit Bob sent</text>
+<text class="m" x="40" y="646" text-anchor="start">Carol's delete(2)</text>
+<text class="lm" x="40" y="670" text-anchor="start">written for version 1</text>
+<rect x="250" y="622" width="40" height="48" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.4"/>
+<text class="c" x="270.0" y="655.0" text-anchor="middle" style="fill:#1c1c1c">X</text>
+<text class="mi" x="270.0" y="690" text-anchor="middle">0</text>
+<rect x="296" y="622" width="40" height="48" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.4"/>
+<text class="c" x="316.0" y="655.0" text-anchor="middle" style="fill:#1c1c1c">a</text>
+<text class="mi" x="316.0" y="690" text-anchor="middle">1</text>
+<rect x="342" y="622" width="40" height="48" rx="7" fill="#fce8e3" stroke="none" stroke-width="1.4"/>
+<text class="c" x="362.0" y="655.0" text-anchor="middle" style="fill:#c9412c">b</text>
+<text class="mi" x="362.0" y="690" text-anchor="middle">2</text>
+<rect x="388" y="622" width="40" height="48" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.4"/>
+<text class="c" x="408.0" y="655.0" text-anchor="middle" style="fill:#1c1c1c">c</text>
+<text class="mi" x="408.0" y="690" text-anchor="middle">3</text>
+<text class="m" x="500" y="646" text-anchor="start">Bob's insert(2,'Y')</text>
+<text class="lm" x="500" y="670" text-anchor="start" style="fill:#c9412c">written for version 0</text>
+<rect x="720" y="622" width="40" height="48" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.4"/>
+<text class="c" x="740.0" y="655.0" text-anchor="middle" style="fill:#1c1c1c">a</text>
+<text class="mi" x="740.0" y="690" text-anchor="middle">0</text>
+<rect x="766" y="622" width="40" height="48" rx="7" fill="#f1eee8" stroke="none" stroke-width="1.4"/>
+<text class="c" x="786.0" y="655.0" text-anchor="middle" style="fill:#1c1c1c">b</text>
+<text class="mi" x="786.0" y="690" text-anchor="middle">1</text>
+<rect x="812" y="622" width="40" height="48" rx="7" fill="#fce8e3" stroke="none" stroke-width="1.4"/>
+<text class="c" x="832.0" y="655.0" text-anchor="middle" style="fill:#c9412c">c</text>
+<text class="mi" x="832.0" y="690" text-anchor="middle">2</text>
+<text class="l" x="900" y="640" text-anchor="start" style="fill:#c9412c">Same number, different</text>
+<text class="l" x="900" y="664" text-anchor="start" style="fill:#c9412c">places: b, and the gap before c</text>
+<text class="l" x="40" y="750" text-anchor="start" style="fill:#c9412c">T treats them as tied and returns delete(3). That removes Y from version 2, leaving "Xabc".</text>
+</svg>

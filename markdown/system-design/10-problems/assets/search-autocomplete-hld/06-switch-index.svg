@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 430" width="1200" height="430" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; fill: #22262e; white-space: pre; }
+  .t { font-size: 21px; font-weight: 650; }
+  .h { font-size: 16px; font-weight: 650; }
+  .l { font-size: 15px; fill: #6b7280; }
+  .li { font-size: 15px; }
+  .k { font-size: 14px; font-weight: 650; fill: #6b7280; letter-spacing: 0.8px; }
+  .c { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; }
+  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; fill: #6b7280; }
+  .mb { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; font-weight: 650; }
+</style>
+<defs><marker id="mi" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1.2,1.2 L8.8,5 L1.2,8.8" fill="none" stroke="#22262e" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="mm" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1.2,1.2 L8.8,5 L1.2,8.8" fill="none" stroke="#6b7280" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="mf" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1.2,1.2 L8.8,5 L1.2,8.8" fill="none" stroke="#a3a9b3" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="mt" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1.2,1.2 L8.8,5 L1.2,8.8" fill="none" stroke="#c98a0b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="md" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1.2,1.2 L8.8,5 L1.2,8.8" fill="none" stroke="#3a6ea5" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+<rect width="1200" height="430" fill="#ffffff"/>
+<text class="t" x="40.0" y="48.0" text-anchor="start">Switching one node from v41 to v42</text>
+<text class="h" x="40.0" y="136.0" text-anchor="start">v41</text>
+<text class="h" x="40.0" y="212.0" text-anchor="start">v42</text>
+<text class="h" x="40.0" y="288.0" text-anchor="start">request A</text>
+<text class="h" x="40.0" y="350.0" text-anchor="start">request B</text>
+<rect x="190.0" y="110.0" width="574.0" height="40.0" rx="6" fill="#3a6ea5" stroke="none"/>
+<text class="li" x="478.0" y="135.0" text-anchor="middle" style="fill:#ffffff">new requests use v41</text>
+<rect x="766.0" y="110.0" width="172.8" height="40.0" rx="6" fill="#e1ecf8" stroke="none"/>
+<text class="li" x="852.4" y="135.0" text-anchor="middle" style="fill:#1d4a7a">finish request A</text>
+<text class="l" x="952.8" y="135.0" text-anchor="start">free v41</text>
+<rect x="228.4" y="186.0" width="169.8" height="40.0" rx="6" fill="#f3f4f6" stroke="none"/>
+<text class="li" x="314.8" y="211.0" text-anchor="middle">download</text>
+<rect x="401.2" y="186.0" width="131.4" height="40.0" rx="6" fill="#f3f4f6" stroke="none"/>
+<text class="li" x="468.4" y="211.0" text-anchor="middle">check files</text>
+<rect x="535.6" y="186.0" width="227.4" height="40.0" rx="6" fill="#f3f4f6" stroke="none"/>
+<text class="li" x="650.8" y="211.0" text-anchor="middle">warm up and test</text>
+<rect x="766.0" y="186.0" width="384.0" height="40.0" rx="6" fill="#3a6ea5" stroke="none"/>
+<text class="li" x="958.0" y="211.0" text-anchor="middle" style="fill:#ffffff">new requests use v42</text>
+<line x1="766.0" y1="90.0" x2="766.0" y2="372.0" stroke="#22262e" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="6 5"/>
+<text class="h" x="766.0" y="396.0" text-anchor="middle">switch one pointer</text>
+<line x1="670.0" y1="282.0" x2="938.8" y2="282.0" stroke="#3a6ea5" stroke-width="3" stroke-linecap="round"/>
+<circle cx="670.0" cy="282.0" r="5" fill="#3a6ea5" stroke="#3a6ea5" stroke-width="1.6"/>
+<circle cx="938.8" cy="282.0" r="5" fill="#3a6ea5" stroke="#3a6ea5" stroke-width="1.6"/>
+<text class="l" x="658.0" y="287.0" text-anchor="end">starts on v41</text>
+<text class="l" x="952.8" y="287.0" text-anchor="start">ends on v41</text>
+<line x1="823.6" y1="344.0" x2="996.4" y2="344.0" stroke="#3a6ea5" stroke-width="3" stroke-linecap="round"/>
+<circle cx="823.6" cy="344.0" r="5" fill="#3a6ea5" stroke="#3a6ea5" stroke-width="1.6"/>
+<circle cx="996.4" cy="344.0" r="5" fill="#3a6ea5" stroke="#3a6ea5" stroke-width="1.6"/>
+<text class="l" x="1010.4" y="349.0" text-anchor="start">only v42</text>
+</svg>

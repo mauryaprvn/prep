@@ -1,16 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 440" font-family="monospace, sans-serif">
   <rect width="880" height="440" fill="#f8fafc" rx="12"/>
   <text x="440" y="30" text-anchor="middle" fill="#0f172a" font-size="16" font-weight="bold">Pick the Convergence Engine — Topology Decides, Not Hype</text>
-  <text x="440" y="50" text-anchor="middle" fill="#475569" font-size="11">The mistake is paying CRDT's metadata tax for offline/P2P powers a centralized product never uses (F14, Beat 13)</text>
+  <text x="440" y="50" text-anchor="middle" fill="#475569" font-size="11">Copies that merge without your server need a CRDT. Otherwise, compare the options (F14, section 14).</text>
 
   <!-- Q1 -->
   <rect x="330" y="72" width="220" height="50" fill="#f1f5f9" stroke="#475569" stroke-width="1.5" rx="8"/>
-  <text x="440" y="94" text-anchor="middle" fill="#0f172a" font-size="11" font-weight="bold">Always-online central server?</text>
-  <text x="440" y="111" text-anchor="middle" fill="#475569" font-size="9">or must it work offline / peer-to-peer?</text>
+  <text x="440" y="94" text-anchor="middle" fill="#0f172a" font-size="11" font-weight="bold">All changes via your server?</text>
+  <text x="440" y="111" text-anchor="middle" fill="#475569" font-size="9">or must copies merge directly (P2P)?</text>
 
   <!-- yes branch -->
   <line x1="380" y1="122" x2="250" y2="150" stroke="#16a34a" stroke-width="1.5"/>
-  <text x="300" y="138" fill="#15803d" font-size="9" font-weight="bold">yes, centralized</text>
+  <text x="305" y="134" text-anchor="end" fill="#15803d" font-size="9" font-weight="bold">all via your server</text>
 
   <!-- Q2 data shape -->
   <rect x="60" y="155" width="320" height="44" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5" rx="8"/>
@@ -39,15 +39,18 @@
 
   <!-- no branch -> CRDT -->
   <line x1="500" y1="122" x2="640" y2="160" stroke="#ea580c" stroke-width="1.5"/>
-  <text x="600" y="138" fill="#9a3412" font-size="9" font-weight="bold">offline / P2P / local-first</text>
+  <text x="600" y="138" fill="#9a3412" font-size="9" font-weight="bold">copies merge directly</text>
   <rect x="560" y="170" width="280" height="150" fill="#fff7ed" stroke="#ea580c" stroke-width="1.5" rx="8"/>
   <text x="700" y="194" text-anchor="middle" fill="#9a3412" font-size="11" font-weight="bold">CRDT (Yjs / Automerge)</text>
-  <text x="700" y="216" text-anchor="middle" fill="#9a3412" font-size="9">commute by construction; no</text>
-  <text x="700" y="230" text-anchor="middle" fill="#9a3412" font-size="9">central authority needed</text>
-  <text x="700" y="250" text-anchor="middle" fill="#9a3412" font-size="9">RGA/YATA text avoids interleaving</text>
-  <text x="700" y="270" text-anchor="middle" fill="#b91c1c" font-size="9">PAY: tombstone + metadata GC,</text>
-  <text x="700" y="284" text-anchor="middle" fill="#b91c1c" font-size="9">stable replica ids, initial sync</text>
-  <text x="700" y="306" text-anchor="middle" fill="#1d4ed8" font-size="9" font-style="italic">→ local-first notes, offline mobile</text>
+  <text x="700" y="216" text-anchor="middle" fill="#9a3412" font-size="9">copies merge directly; no server</text>
+  <text x="700" y="230" text-anchor="middle" fill="#9a3412" font-size="9">has to order their edits</text>
+  <text x="700" y="250" text-anchor="middle" fill="#9a3412" font-size="9">test concurrent typing both ways</text>
+  <text x="700" y="270" text-anchor="middle" fill="#b91c1c" font-size="9">PAY: metadata, history growth,</text>
+  <text x="700" y="284" text-anchor="middle" fill="#b91c1c" font-size="9">one id per active writer, initial sync</text>
+  <text x="700" y="306" text-anchor="middle" fill="#1d4ed8" font-size="9" font-style="italic">→ notes synced between devices</text>
+
+  <text x="700" y="340" text-anchor="middle" fill="#475569" font-size="9">Long offline text edits through your server?</text>
+  <text x="700" y="354" text-anchor="middle" fill="#475569" font-size="9">Compare OT with a CRDT. Offline alone doesn't decide it.</text>
 
   <text x="440" y="378" text-anchor="middle" fill="#0f172a" font-size="11" font-weight="bold">Cursors/presence are NOT the document. They ride a separate ephemeral last-write-wins channel either way.</text>
   <text x="440" y="404" text-anchor="middle" fill="#475569" font-size="10">Both Docs and Miro choose a CENTRAL server. The split is the data model: a sequence (OT) vs a spatial set of objects (LWW-per-property).</text>

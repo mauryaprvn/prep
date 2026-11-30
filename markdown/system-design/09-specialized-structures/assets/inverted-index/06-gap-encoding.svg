@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 470" width="1200" height="470" xml:space="preserve">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 440" width="1200" height="440" xml:space="preserve">
 <style>
   text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; fill: #22262e; white-space: pre; }
   .t { font-size: 21px; font-weight: 650; }
@@ -11,8 +11,8 @@
   .mb { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; font-weight: 650; }
 </style>
 <defs><marker id="mi" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1.2,1.2 L8.8,5 L1.2,8.8" fill="none" stroke="#22262e" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="mm" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1.2,1.2 L8.8,5 L1.2,8.8" fill="none" stroke="#6b7280" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="mf" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1.2,1.2 L8.8,5 L1.2,8.8" fill="none" stroke="#a3a9b3" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="mt" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1.2,1.2 L8.8,5 L1.2,8.8" fill="none" stroke="#c98a0b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="md" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1.2,1.2 L8.8,5 L1.2,8.8" fill="none" stroke="#3a6ea5" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
-<rect width="1200" height="470" fill="#ffffff"/>
-<text class="t" x="40.0" y="48.0" text-anchor="start">Store the differences, then pack them at the smallest width that fits</text>
+<rect width="1200" height="440" fill="#ffffff"/>
+<text class="t" x="40.0" y="48.0" text-anchor="start">Five doc IDs stored as gaps, 9 bits each</text>
 <text class="h" x="40.0" y="126.0" text-anchor="start">doc IDs</text>
 <text class="h" x="40.0" y="196.0" text-anchor="start">gaps</text>
 <rect x="155.0" y="102.0" width="70.0" height="34.0" rx="7" fill="#e1ecf8" stroke="none"/>
@@ -55,5 +55,4 @@
 <rect x="202.0" y="380.0" width="50.0" height="30.0" rx="4" fill="#3a6ea5" stroke="none"/>
 <rect x="256.0" y="380.0" width="50.0" height="30.0" rx="4" fill="#3a6ea5" stroke="none"/>
 <text class="l" x="334.0" y="401.0" text-anchor="start">the block header stores the width, 9</text>
-<text class="li" x="40.0" y="450.0" text-anchor="start">A real block holds 128 gaps. A common term has small gaps, so its list packs tightest.</text>
 </svg>

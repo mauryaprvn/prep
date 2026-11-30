@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 620" width="1200" height="620" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; fill: #22262e; white-space: pre; }
+  .t { font-size: 21px; font-weight: 650; }
+  .h { font-size: 16px; font-weight: 650; }
+  .l { font-size: 15px; fill: #6b7280; }
+  .li { font-size: 15px; }
+  .k { font-size: 14px; font-weight: 650; fill: #6b7280; letter-spacing: 0.8px; }
+  .c { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; }
+  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; fill: #6b7280; }
+  .mb { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; font-weight: 650; }
+</style>
+<defs><marker id="mi" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1.2,1.2 L8.8,5 L1.2,8.8" fill="none" stroke="#22262e" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="mm" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1.2,1.2 L8.8,5 L1.2,8.8" fill="none" stroke="#6b7280" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="mf" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1.2,1.2 L8.8,5 L1.2,8.8" fill="none" stroke="#a3a9b3" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="mt" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1.2,1.2 L8.8,5 L1.2,8.8" fill="none" stroke="#c98a0b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="md" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1.2,1.2 L8.8,5 L1.2,8.8" fill="none" stroke="#3a6ea5" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+<rect width="1200" height="620" fill="#ffffff"/>
+<text class="t" x="40.0" y="48.0" text-anchor="start">How suggestions are served and kept up to date</text>
+<rect x="40.0" y="96.0" width="130.0" height="180.0" rx="10" fill="#f3f4f6" stroke="none"/>
+<text class="h" x="105.0" y="192.0" text-anchor="middle" style="fill:#22262e">browser</text>
+<rect x="250.0" y="96.0" width="130.0" height="64.0" rx="10" fill="#f3f4f6" stroke="none"/>
+<text class="h" x="315.0" y="125.0" text-anchor="middle" style="fill:#22262e">CDN</text>
+<text class="l" x="315.0" y="146.0" text-anchor="middle">30 s copies</text>
+<rect x="250.0" y="212.0" width="130.0" height="64.0" rx="10" fill="#f3f4f6" stroke="none"/>
+<text class="h" x="315.0" y="241.0" text-anchor="middle" style="fill:#22262e">gateway</text>
+<text class="l" x="315.0" y="262.0" text-anchor="middle">checks sign-in</text>
+<line x1="174.0" y1="128.0" x2="242.0" y2="128.0" stroke="#22262e" stroke-width="1.6" stroke-linecap="round" marker-end="url(#mi)"/>
+<text class="l" x="208.0" y="116.0" text-anchor="middle">public</text>
+<line x1="174.0" y1="244.0" x2="242.0" y2="244.0" stroke="#22262e" stroke-width="1.6" stroke-linecap="round" marker-end="url(#mi)"/>
+<text class="l" x="208.0" y="232.0" text-anchor="middle">personal</text>
+<rect x="460.0" y="84.0" width="530.0" height="204.0" rx="14" fill="#ffffff" stroke="#3a6ea5" stroke-width="1.8"/>
+<text class="h" x="725.0" y="116.0" text-anchor="middle">suggest node</text>
+<text class="l" x="725.0" y="140.0" text-anchor="middle">everything a public request needs is in memory</text>
+<line x1="384.0" y1="128.0" x2="452.0" y2="128.0" stroke="#22262e" stroke-width="1.6" stroke-linecap="round" marker-end="url(#mi)"/>
+<text class="l" x="418.0" y="116.0" text-anchor="middle">miss</text>
+<line x1="384.0" y1="244.0" x2="452.0" y2="244.0" stroke="#22262e" stroke-width="1.6" stroke-linecap="round" marker-end="url(#mi)"/>
+<rect x="475.0" y="196.0" width="150.0" height="34.0" rx="7" fill="#e1ecf8" stroke="none"/>
+<text class="li" x="550.0" y="218.5" text-anchor="middle" style="fill:#1d4a7a">prefix index</text>
+<rect x="468.0" y="366.0" width="164.0" height="68.0" rx="10" fill="#fdf0cf" stroke="none"/>
+<text class="h" x="550.0" y="397.0" text-anchor="middle" style="fill:#22262e">daily build</text>
+<text class="l" x="550.0" y="418.0" text-anchor="middle">index v42, once a day</text>
+<line x1="550.0" y1="362.0" x2="550.0" y2="296.0" stroke="#22262e" stroke-width="1.6" stroke-linecap="round" marker-end="url(#mi)"/>
+<rect x="637.2" y="196.0" width="175.6" height="34.0" rx="7" fill="#e1ecf8" stroke="none"/>
+<text class="li" x="725.0" y="218.5" text-anchor="middle" style="fill:#1d4a7a">trending overlay</text>
+<rect x="643.0" y="366.0" width="164.0" height="68.0" rx="10" fill="#fdf0cf" stroke="none"/>
+<text class="h" x="725.0" y="397.0" text-anchor="middle" style="fill:#22262e">trending job</text>
+<text class="l" x="725.0" y="418.0" text-anchor="middle">new set every 30 s</text>
+<line x1="725.0" y1="362.0" x2="725.0" y2="296.0" stroke="#22262e" stroke-width="1.6" stroke-linecap="round" marker-end="url(#mi)"/>
+<rect x="825.0" y="196.0" width="150.0" height="34.0" rx="7" fill="#e1ecf8" stroke="none"/>
+<text class="li" x="900.0" y="218.5" text-anchor="middle" style="fill:#1d4a7a">block list</text>
+<rect x="818.0" y="366.0" width="164.0" height="68.0" rx="10" fill="#f3f4f6" stroke="none"/>
+<text class="h" x="900.0" y="397.0" text-anchor="middle" style="fill:#22262e">safety team</text>
+<text class="l" x="900.0" y="418.0" text-anchor="middle">new copy every 5 s</text>
+<line x1="900.0" y1="362.0" x2="900.0" y2="296.0" stroke="#22262e" stroke-width="1.6" stroke-linecap="round" marker-end="url(#mi)"/>
+<rect x="1050.0" y="150.0" width="120.0" height="72.0" rx="10" fill="#f3f4f6" stroke="none"/>
+<text class="h" x="1110.0" y="183.0" text-anchor="middle" style="fill:#22262e">profile store</text>
+<text class="l" x="1110.0" y="204.0" text-anchor="middle">personal only</text>
+<line x1="994.0" y1="186.0" x2="1042.0" y2="186.0" stroke="#22262e" stroke-width="1.6" stroke-linecap="round" marker-end="url(#mi)"/>
+<rect x="40.0" y="512.0" width="130.0" height="64.0" rx="10" fill="#f3f4f6" stroke="none"/>
+<text class="h" x="105.0" y="550.0" text-anchor="middle" style="fill:#22262e">search service</text>
+<line x1="105.0" y1="280.0" x2="105.0" y2="504.0" stroke="#22262e" stroke-width="1.6" stroke-linecap="round" marker-end="url(#mi)"/>
+<text class="l" x="116.0" y="400.0" text-anchor="start">submitted search</text>
+<rect x="468.0" y="512.0" width="340.0" height="64.0" rx="10" fill="#e1ecf8" stroke="none"/>
+<text class="h" x="638.0" y="541.0" text-anchor="middle" style="fill:#1d4a7a">search events</text>
+<text class="l" x="638.0" y="562.0" text-anchor="middle">one event for each submitted search</text>
+<line x1="174.0" y1="544.0" x2="460.0" y2="544.0" stroke="#22262e" stroke-width="1.6" stroke-linecap="round" marker-end="url(#mi)"/>
+<line x1="550.0" y1="508.0" x2="550.0" y2="442.0" stroke="#22262e" stroke-width="1.6" stroke-linecap="round" marker-end="url(#mi)"/>
+<line x1="725.0" y1="508.0" x2="725.0" y2="442.0" stroke="#22262e" stroke-width="1.6" stroke-linecap="round" marker-end="url(#mi)"/>
+</svg>

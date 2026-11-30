@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 400" width="1200" height="400" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; fill: #22262e; white-space: pre; }
+  .t { font-size: 21px; font-weight: 650; }
+  .h { font-size: 16px; font-weight: 650; }
+  .l { font-size: 15px; fill: #6b7280; }
+  .li { font-size: 15px; }
+  .k { font-size: 14px; font-weight: 650; fill: #6b7280; letter-spacing: 0.8px; }
+  .c { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; }
+  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; fill: #6b7280; }
+  .mb { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; font-weight: 650; }
+</style>
+<defs><marker id="mi" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1.2,1.2 L8.8,5 L1.2,8.8" fill="none" stroke="#22262e" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="mm" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1.2,1.2 L8.8,5 L1.2,8.8" fill="none" stroke="#6b7280" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="mf" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1.2,1.2 L8.8,5 L1.2,8.8" fill="none" stroke="#a3a9b3" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="mt" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1.2,1.2 L8.8,5 L1.2,8.8" fill="none" stroke="#c98a0b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="md" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1.2,1.2 L8.8,5 L1.2,8.8" fill="none" stroke="#3a6ea5" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+<rect width="1200" height="400" fill="#ffffff"/>
+<text class="t" x="40.0" y="48.0" text-anchor="start">How long a blocked suggestion can still be served</text>
+<line x1="280.0" y1="100.0" x2="280.0" y2="330.0" stroke="#dde1e6" stroke-width="1.2" stroke-linecap="round"/>
+<text class="m" x="280.0" y="90.0" text-anchor="middle">0 s</text>
+<line x1="416.0" y1="100.0" x2="416.0" y2="330.0" stroke="#dde1e6" stroke-width="1.2" stroke-linecap="round"/>
+<text class="m" x="416.0" y="90.0" text-anchor="middle">10 s</text>
+<line x1="552.0" y1="100.0" x2="552.0" y2="330.0" stroke="#dde1e6" stroke-width="1.2" stroke-linecap="round"/>
+<text class="m" x="552.0" y="90.0" text-anchor="middle">20 s</text>
+<line x1="688.0" y1="100.0" x2="688.0" y2="330.0" stroke="#dde1e6" stroke-width="1.2" stroke-linecap="round"/>
+<text class="m" x="688.0" y="90.0" text-anchor="middle">30 s</text>
+<line x1="824.0" y1="100.0" x2="824.0" y2="330.0" stroke="#dde1e6" stroke-width="1.2" stroke-linecap="round"/>
+<text class="m" x="824.0" y="90.0" text-anchor="middle">40 s</text>
+<line x1="960.0" y1="100.0" x2="960.0" y2="330.0" stroke="#dde1e6" stroke-width="1.2" stroke-linecap="round"/>
+<text class="m" x="960.0" y="90.0" text-anchor="middle">50 s</text>
+<line x1="1096.0" y1="100.0" x2="1096.0" y2="330.0" stroke="#dde1e6" stroke-width="1.2" stroke-linecap="round"/>
+<text class="m" x="1096.0" y="90.0" text-anchor="middle">60 s</text>
+<text class="l" x="40.0" y="90.0" text-anchor="start">since the block is published</text>
+<text class="h" x="40.0" y="144.0" text-anchor="start">node gets updates</text>
+<text class="l" x="40.0" y="166.0" text-anchor="start">every 10 s</text>
+<rect x="280.0" y="130.0" width="136.0" height="30.0" rx="4" fill="#c98a0b" stroke="none"/>
+<text class="li" x="348.0" y="150.0" text-anchor="middle" style="fill:#ffffff">old block list</text>
+<rect x="416.0" y="166.0" width="408.0" height="30.0" rx="4" fill="#fdf0cf" stroke="none"/>
+<text class="li" x="620.0" y="186.0" text-anchor="middle" style="fill:#7a5200">CDN copy saved at the last moment</text>
+<text class="h" x="832.0" y="186.0" text-anchor="start">gone</text>
+<text class="h" x="40.0" y="254.0" text-anchor="start">node gets no updates</text>
+<text class="l" x="40.0" y="276.0" text-anchor="start">stops after 30 s</text>
+<rect x="280.0" y="240.0" width="408.0" height="30.0" rx="4" fill="#c98a0b" stroke="none"/>
+<text class="li" x="484.0" y="260.0" text-anchor="middle" style="fill:#ffffff">old block list</text>
+<rect x="688.0" y="276.0" width="408.0" height="30.0" rx="4" fill="#fdf0cf" stroke="none"/>
+<text class="li" x="892.0" y="296.0" text-anchor="middle" style="fill:#7a5200">CDN copy saved at the last moment</text>
+<text class="h" x="1104.0" y="296.0" text-anchor="start">gone</text>
+<text class="l" x="40.0" y="374.0" text-anchor="start">A page that already shows the suggestion keeps it until its results change. The limits also leave out time to send responses.</text>
+</svg>
