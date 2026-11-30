@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 560" width="1200" height="560" role="img" aria-label="Upload up9 sends 50 parts of 100 MB in parallel. Each gets a part row. Completion adds v1 and marks up9 complete in one transaction" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2933; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #5b6573; }
+  .okt { fill: #2f8a4a; }
+  .hlt { fill: #c8741f; }
+  .newt { fill: #3b6fd8; }
+  .band { font-size: 13px; font-weight: 600; letter-spacing: 1px; fill: #5b6573; }
+  .panel { fill: #f4f6fa; stroke: #d5dbe6; }
+  .box { fill: #ffffff; stroke: #c9ced6; stroke-width: 1.5; }
+  .box-ink { fill: #ffffff; stroke: #1f2933; stroke-width: 1.5; }
+  .box-new { fill: #ffffff; stroke: #3b6fd8; stroke-width: 2.5; }
+  .box-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
+  .box-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 2; }
+  .cell { fill: #eef0f3; stroke: #c9ced6; }
+  .cell-new { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .cell-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 1.5; }
+  .cell-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 1.5; }
+  .bar { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .bar-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
+  .ln { stroke: #1f2933; stroke-width: 2; fill: none; }
+  .ln-grey { stroke: #5b6573; stroke-width: 2; fill: none; }
+  .ln-hl { stroke: #c8741f; stroke-width: 2.5; fill: none; }
+  .ln-new { stroke: #3b6fd8; stroke-width: 2; fill: none; }
+  .ln-ok { stroke: #2f8a4a; stroke-width: 2; fill: none; }
+  .ln-dash { stroke: #5b6573; stroke-width: 1.5; fill: none; stroke-dasharray: 6 5; }
+  .axis { stroke: #c9ced6; stroke-width: 1.5; fill: none; }
+  .head { fill: #1f2933; }
+  .head-mute { fill: #5b6573; }
+  .head-hl { fill: #c8741f; }
+  .head-new { fill: #3b6fd8; }
+  .head-ok { fill: #2f8a4a; }
+  .dot { fill: #1f2933; }
+  .dot-t { fill: #ffffff; font-size: 13px; font-weight: 700; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-mute" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-hl" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-new" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-ok" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+<rect width="1200" height="560" fill="#ffffff"/>
+<text class="band" font-size="15" x="40" y="36">CLIENT</text>
+<rect class="box" x="40" y="50" width="250" height="300" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="165" y="80">u42/concert.mp4</text>
+<text class="muted" font-size="13" text-anchor="middle" x="165" y="102">5 GB, 50 parts of 100 MB</text>
+<rect class="cell-new" x="70" y="118" width="190" height="34" rx="5"/>
+<text font-size="14" font-weight="600" text-anchor="middle" x="165" y="140">part 1</text>
+<rect class="cell-new" x="70" y="162" width="190" height="34" rx="5"/>
+<text font-size="14" font-weight="600" text-anchor="middle" x="165" y="184">part 2</text>
+<rect class="cell-new" x="70" y="206" width="190" height="34" rx="5"/>
+<text font-size="14" font-weight="600" text-anchor="middle" x="165" y="228">part 3</text>
+<rect class="cell" x="70" y="250" width="190" height="34" rx="5"/>
+<text font-size="14" text-anchor="middle" x="165" y="272">...</text>
+<rect class="cell-new" x="70" y="294" width="190" height="34" rx="5"/>
+<text font-size="14" font-weight="600" text-anchor="middle" x="165" y="316">part 50</text>
+<text class="band" font-size="15" x="450" y="36">UPLOAD AND PART ROWS</text>
+<rect class="cell" x="450" y="50" width="310" height="46" rx="5"/>
+<text class="mono" font-size="14" font-weight="600" x="466" y="79">up9: open</text>
+<path class="ln" d="M292,73 H446" marker-end="url(#h)"/>
+<circle class="dot" cx="340" cy="73" r="11"/>
+<text class="dot-t" font-size="13" text-anchor="middle" x="340" y="77.5">1</text>
+<text class="muted" font-size="13" x="359" y="64">create</text>
+<rect class="cell-new" x="450" y="118" width="310" height="34" rx="5"/>
+<text class="mono" font-size="14" x="466" y="140">up9, 1 -&gt; x8101</text>
+<path class="ln-new" d="M262,135 H446" marker-end="url(#hb)"/>
+<rect class="cell-new" x="450" y="162" width="310" height="34" rx="5"/>
+<text class="mono" font-size="14" x="466" y="184">up9, 2 -&gt; x8102</text>
+<path class="ln-new" d="M262,179 H446" marker-end="url(#hb)"/>
+<rect class="cell-new" x="450" y="206" width="310" height="34" rx="5"/>
+<text class="mono" font-size="14" x="466" y="228">up9, 3 -&gt; x8103</text>
+<path class="ln-new" d="M262,223 H446" marker-end="url(#hb)"/>
+<rect class="cell" x="450" y="250" width="310" height="34" rx="5"/>
+<text class="mono" font-size="14" x="466" y="272">...</text>
+<rect class="cell-new" x="450" y="294" width="310" height="34" rx="5"/>
+<text class="mono" font-size="14" x="466" y="316">up9, 50 -&gt; x8150</text>
+<path class="ln-new" d="M262,311 H446" marker-end="url(#hb)"/>
+<circle class="dot" cx="370" cy="157" r="11"/>
+<text class="dot-t" font-size="13" text-anchor="middle" x="370" y="161.5">2</text>
+<text class="newt" font-size="13" font-weight="600" text-anchor="middle" x="605" y="352">Parts are sent in parallel. Retry only the one that fails.</text>
+<path class="ln" d="M165,352 V466 H296" marker-end="url(#h)"/>
+<circle class="dot" cx="165" cy="396" r="11"/>
+<text class="dot-t" font-size="13" text-anchor="middle" x="165" y="400.5">3</text>
+<text font-size="14" font-weight="600" x="186" y="392">complete</text>
+<text class="muted" font-size="13" x="186" y="412">with 50 ETags</text>
+<rect class="box-ok" x="300" y="410" width="860" height="130" rx="10"/>
+<circle class="dot" cx="326" cy="438" r="11"/>
+<text class="dot-t" font-size="13" text-anchor="middle" x="326" y="442.5">4</text>
+<text class="band" font-size="15" x="346" y="443">ONE TRANSACTION IN ONE INDEX PARTITION</text>
+<rect class="box" x="325" y="460" width="254" height="64" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="452.0" y="487.0">check up9 and parts</text>
+<text class="muted" font-size="13" text-anchor="middle" x="452.0" y="507.0">still open and unchanged</text>
+<rect class="box" x="603" y="460" width="254" height="64" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="730.0" y="487.0">add object row v1</text>
+<text class="muted" font-size="13" text-anchor="middle" x="730.0" y="507.0">points to the part list</text>
+<rect class="box" x="881" y="460" width="254" height="64" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="1008.0" y="487.0">mark up9 complete</text>
+<text class="muted" font-size="13" text-anchor="middle" x="1008.0" y="507.0">save its result</text>
+<path class="ln-ok" d="M605,364 V406" marker-end="url(#hg)"/>
+<text class="band" font-size="15" x="850" y="36">AFTER THE COMMIT</text>
+<rect class="box-ok" x="850" y="50" width="310" height="152" rx="8"/>
+<text class="mono" font-size="14" font-weight="600" x="868" y="82">u42/concert.mp4, v1</text>
+<text class="muted" font-size="13" x="868" y="110">50 locations, stored in the row</text>
+<text class="muted" font-size="13" x="868" y="130">or in a separate manifest record</text>
+<text class="mono okt" font-size="14" font-weight="600" x="868" y="162">up9: complete</text>
+<text class="okt" font-size="13" font-weight="600" x="868" y="186">the video is visible now</text>
+<path class="ln-ok" d="M1005,406 V206" marker-end="url(#hg)"/>
+</svg>

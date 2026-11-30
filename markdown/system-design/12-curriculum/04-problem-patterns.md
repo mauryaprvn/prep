@@ -392,9 +392,9 @@ The problems share a metadata service (bucket, key, version, chunk locations) se
 
 | Concept | How it works here |
 |---|---|
-| Metadata and data split | The metadata service maps a key to chunk IDs and the nodes that hold them. Clients stream bytes directly to data nodes, so metadata servers never carry the payload. |
+| Metadata and data split | The metadata service maps a key to chunk IDs, and a chunk map lists the nodes that hold each chunk, so repair doesn't rewrite object rows. Payload bytes skip the metadata servers. In S3, clients send them to front ends that stream to storage nodes; in GFS, clients send them directly to chunkservers. |
 | Chunking | A large object is split into chunks (GFS used 64 MB) placed on different nodes, so one object's reads spread over many disks. |
-| Replication versus erasure coding | Three replicas cost 3x the storage. Reed-Solomon (10, 4) stores 10 data and 4 parity fragments at 1.4x and survives the loss of any 4, at the cost of extra reads to reconstruct. |
+| Replication versus erasure coding | Three replicas cost 3x the storage. Reed-Solomon (10, 4) stores 10 data and 4 parity fragments at 1.4x and survives the loss of any 4, at the cost of extra reads to reconstruct. Spread over three zones, one zone holds 5 of the 14, so (10, 4) can't survive losing it. (5, 4) can survive losing a zone and one more fragment, at 1.8x. |
 | Placement across failure domains | Replicas or fragments go to different racks and availability zones, so a rack losing power leaves enough copies. |
 | Multipart upload | The client uploads parts in parallel and retries only the parts that failed, and a final commit joins the part IDs into one object. |
 | Presigned URLs | The API signs a time-limited URL, and the client uploads or downloads directly from storage without passing bytes through application servers. |

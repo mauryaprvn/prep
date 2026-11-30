@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 480" width="1200" height="480" role="img" aria-label="The scan returns three keys, records u42/trips/, seeks to u42/trips0 to skip the group, and stops at u43/avatar.png" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2933; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #5b6573; }
+  .okt { fill: #2f8a4a; }
+  .hlt { fill: #c8741f; }
+  .newt { fill: #3b6fd8; }
+  .band { font-size: 13px; font-weight: 600; letter-spacing: 1px; fill: #5b6573; }
+  .panel { fill: #f4f6fa; stroke: #d5dbe6; }
+  .box { fill: #ffffff; stroke: #c9ced6; stroke-width: 1.5; }
+  .box-ink { fill: #ffffff; stroke: #1f2933; stroke-width: 1.5; }
+  .box-new { fill: #ffffff; stroke: #3b6fd8; stroke-width: 2.5; }
+  .box-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
+  .box-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 2; }
+  .cell { fill: #eef0f3; stroke: #c9ced6; }
+  .cell-new { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .cell-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 1.5; }
+  .cell-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 1.5; }
+  .bar { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .bar-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
+  .ln { stroke: #1f2933; stroke-width: 2; fill: none; }
+  .ln-grey { stroke: #5b6573; stroke-width: 2; fill: none; }
+  .ln-hl { stroke: #c8741f; stroke-width: 2.5; fill: none; }
+  .ln-new { stroke: #3b6fd8; stroke-width: 2; fill: none; }
+  .ln-ok { stroke: #2f8a4a; stroke-width: 2; fill: none; }
+  .ln-dash { stroke: #5b6573; stroke-width: 1.5; fill: none; stroke-dasharray: 6 5; }
+  .axis { stroke: #c9ced6; stroke-width: 1.5; fill: none; }
+  .head { fill: #1f2933; }
+  .head-mute { fill: #5b6573; }
+  .head-hl { fill: #c8741f; }
+  .head-new { fill: #3b6fd8; }
+  .head-ok { fill: #2f8a4a; }
+  .dot { fill: #1f2933; }
+  .dot-t { fill: #ffffff; font-size: 13px; font-weight: 700; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-mute" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-hl" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-new" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-ok" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+<rect width="1200" height="480" fill="#ffffff"/>
+<text class="band" font-size="15" x="40" y="36">KEYS IN THE INDEX, IN ORDER</text>
+<rect class="cell-ok" x="40" y="54" width="330" height="42" rx="5"/>
+<text class="mono" font-size="14" font-weight="600" x="56" y="80">u42/avatar.png</text>
+<rect class="cell-ok" x="40" y="108" width="330" height="42" rx="5"/>
+<text class="mono" font-size="14" font-weight="600" x="56" y="134">u42/concert.mp4</text>
+<rect class="cell-ok" x="40" y="162" width="330" height="42" rx="5"/>
+<text class="mono" font-size="14" font-weight="600" x="56" y="188">u42/sunset.jpg</text>
+<rect class="cell-new" x="40" y="216" width="330" height="42" rx="5"/>
+<text class="mono" font-size="14" font-weight="600" x="56" y="242">u42/trips/2025/beach.jpg</text>
+<rect class="cell" x="40" y="270" width="330" height="42" rx="5"/>
+<text class="mono muted" font-size="14" x="56" y="296">u42/trips/2025/snow.jpg</text>
+<rect class="cell" x="40" y="324" width="330" height="42" rx="5"/>
+<text class="mono muted" font-size="14" x="56" y="350">u42/trips/2026/lake.jpg</text>
+<rect class="cell-hl" x="40" y="378" width="330" height="42" rx="5"/>
+<text class="mono" font-size="14" font-weight="600" x="56" y="404">u43/avatar.png</text>
+<path class="ln-ok" d="M376,56 H390 V202 H376"/>
+<circle class="dot" cx="414" cy="129" r="11"/>
+<text class="dot-t" font-size="13" text-anchor="middle" x="414" y="133.5">1</text>
+<text font-size="14" font-weight="600" x="434" y="124">seek to u42/</text>
+<text class="muted" font-size="13" x="434" y="144">and return 3 keys</text>
+<circle class="dot" cx="414" cy="237" r="11"/>
+<text class="dot-t" font-size="13" text-anchor="middle" x="414" y="241.5">2</text>
+<text class="newt" font-size="14" font-weight="600" x="434" y="232">record u42/trips/</text>
+<text class="muted" font-size="13" x="434" y="252">as a common prefix</text>
+<path class="ln-new" d="M372,248 C396,262 396,382 374,394" marker-end="url(#hb)"/>
+<circle class="dot" cx="414" cy="322" r="11"/>
+<text class="dot-t" font-size="13" text-anchor="middle" x="414" y="326.5">3</text>
+<text class="newt" font-size="14" font-weight="600" x="434" y="317">seek to u42/trips0</text>
+<text class="muted" font-size="13" x="434" y="337">the rest of the group is skipped</text>
+<circle class="dot" cx="414" cy="399" r="11"/>
+<text class="dot-t" font-size="13" text-anchor="middle" x="414" y="403.5">4</text>
+<text class="hlt" font-size="14" font-weight="600" x="434" y="394">stop</text>
+<text class="muted" font-size="13" x="434" y="414">u43/ is outside the prefix</text>
+<text class="band" font-size="15" x="740" y="36">RESPONSE</text>
+<rect class="box-new" x="740" y="54" width="420" height="290" rx="8"/>
+<text font-size="15" font-weight="600" x="764" y="88">Contents</text>
+<text class="mono" font-size="14" x="784" y="120">u42/avatar.png</text>
+<text class="mono" font-size="14" x="784" y="148">u42/concert.mp4</text>
+<text class="mono" font-size="14" x="784" y="176">u42/sunset.jpg</text>
+<path class="axis" d="M764,206 H1136"/>
+<text font-size="15" font-weight="600" x="764" y="240">CommonPrefixes</text>
+<text class="mono newt" font-size="14" font-weight="600" x="784" y="272">u42/trips/</text>
+<text class="muted" font-size="13" x="764" y="320">4 results, counting the prefix</text>
+<text class="muted" font-size="14" x="740" y="392">In ASCII, 0 comes right after /, so u42/trips0</text>
+<text class="muted" font-size="14" x="740" y="414">sorts after every key that starts with u42/trips/.</text>
+</svg>
