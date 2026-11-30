@@ -1,440 +1,173 @@
 # Worked Key Designs
 
-Knowing the method is not the same as having used it. The three notes before this one give you a sequence: write the access patterns, pick a source of truth for each fact, choose the primary key, the partition key and the sort key, count what each copy costs, and decide consistency per pattern. Applying that sequence under time pressure is a separate skill, and the only way to get it is to have done it before.
+A redirect supplies a short code. A home feed supplies a viewer ID. A payment retry supplies an operation token. Each input gives the service a different route to the records it needs.
 
-Eight products follow. They were chosen because between them they cover the access shapes almost every system is built from: point reads at enormous scale, a hybrid feed, append-and-scan, metadata beside blobs, strongly consistent money, strongly consistent contention, a search projection, and short-lived counters that live in a cache on purpose.
+For each case, trace the supplied values to the authoritative row or derived path. Then identify a load spike or failure and check whether the route still meets the read or write contract. The cases apply the access-pattern, copy, and lifecycle decisions from chapters 01–03.
 
-Each one states the access patterns, the source of truth, the keys, the hot key and its mitigation, the consistency level per pattern, and the failure that actually happens in production. Read one, cover the page, and try to produce the keys yourself before reading the next.
+## 1. URL shortener: routing a hot point read
 
-## 1. URL shortener: point reads at scale
+| Operation | Route | Contract |
+|---|---|---|
+| Create link | Conditionally insert a new `short_code` | Return only after the mapping is stored. The first redirect must see it. |
+| Resolve `short_code` | Read `links[short_code]` or a fresh cached redirect | Honor the link's expiry and disable policy. |
+| List a user's links | Query a user-routed index by `owner_id`, ordered by `(created_at, short_code)` | The dashboard accepts index lag and uses a stable page boundary. |
 
-`POST /shorten(long_url) -> short_code`, then `GET /{short_code} -> redirect`, at roughly 100 reads per write, with redirect p99 under 50 ms.
+The authoritative row holds the destination, owner, creation and expiry times, and status. A random seven-character base62 code has about 3.5 trillion possible values. Claim it with a conditional insert and retry on collision. Base62 encoding an already unique generated ID is another option, but its visible structure may reveal a timestamp or allow enumeration. A code locates a link. If links are private, add an appropriate access check.
 
-The access patterns are lopsided, which is the whole character of the design:
+Hashing many distinct codes distributes their rows. A viral link can still send 100,000 requests/s to one route. The overall reads-to-writes ratio does not predict cache hit rate. Measure reuse per code and the rate of misses at each layer. A CDN can serve public cached redirects while an origin cache absorbs repeated misses from an edge. Gate origin fills so a cold cache or edge rollout does not consume all database capacity.
 
-- `GET url BY short_code`, at very high QPS
-- `INSERT url(short_code, long_url, owner_id)`, at low QPS
-- `LIST urls BY owner_id`, rarely, for the owner's dashboard
+Set the HTTP status for the move's semantics and set explicit cache policy for the product's visibility requirements. For public mutable links, an example is a temporary redirect with a shared freshness lifetime no greater than 30 seconds or the remaining time to expiry, whichever is shorter. Prevent stale serving when the freshness contract expires. That leaves a bounded window in which an ordinary disable can take effect. If disables must apply immediately, use a checked redirect path from the outset. For links that must resolve immediately after creation, avoid negative caching of unassigned codes and send a cache miss to a source that can see the creation commit. Carry the original validity deadline through each cache layer so a later fill cannot extend it. Count requests in CDN logs as well as at the origin. Requests satisfied by a browser cache never reach either. [HTTP redirect semantics](https://www.rfc-editor.org/rfc/rfc9110.html#name-redirection-3xx) · [HTTP cache freshness](https://www.rfc-editor.org/rfc/rfc9111.html#name-freshness)
 
-A relational database or a key-value store keyed by `short_code` owns the truth. At very high read rates the managed key-value store is simpler to operate than a fleet of read replicas, and the access pattern is a single-key read, so you give up nothing by choosing it.
+## 2. Follow graph and home timeline: routing both directions
 
-```text
-urls
-  short_code   STRING  PK          -- base62 of a Snowflake, or random
-  long_url     TEXT
-  owner_id     ULID
-  created_at   TIMESTAMP
-  expires_at   TIMESTAMP NULL
+| Operation | Available values | Route |
+|---|---|---|
+| List posts by author | `author_id`, page cursor | Read the author's posts ordered by `(posted_at, post_id)`. |
+| Open a post | `post_id` | Resolve a stable `post_id → (author_id, posted_at)` directory entry, then read the post. |
+| List followed accounts | `viewer_id` | Read authoritative edges by `(follower_id, followee_id)`. |
+| Find recipients for a new post | `author_id` | Read a reverse edges projection by `(followee_id, follower_id)`. |
+| Read a home timeline | `viewer_id`, cursor | Merge prepared entries with recent posts from authors fetched at read time. |
 
-owner_urls_idx (GSI)
-  partition = owner_id
-  sort      = created_at DESC
-```
+Maintain the directory as part of publishing the post. If its entry cannot be made visible on the same commit path, an ID-only lookup needs an explicit pending or retry contract. An endpoint that carries the full post route can skip the directory. Keep the authoritative edge and its reverse projection updated with committed changes as in chapter 02.
 
-`short_code` is both the public identifier and the primary key, which goes against the usual advice to separate them, and here it is right: the code is the whole product. Generating it has two workable answers and one trap. Hashing the long URL is the trap, because hashes truncated to a short length collide, and two users shortening the same URL may legitimately need different codes for separate analytics. Base62 of a Snowflake is unique with no lookup, at up to 11 characters, since `62^11 ≈ 5.2 × 10^19` has to cover `2^63 ≈ 9.2 × 10^18`, and it reveals creation time. A random 7-character code gives `62^7 ≈ 3.5 × 10^12` possibilities, needs a uniqueness check on insert and a retry on collision, and reveals nothing.
+Prepared timeline rows can hold `(viewer_id, score, post_id)` and a base route. For a stable ranked traversal, pin the score ordering to a ranking version for the cursor, and break ties with `post_id`. Apply a current visibility check before returning content. The author's privacy change and the viewer's unfollow can otherwise leave old posts in a prepared list. The viewer can get immediate confirmation from the authoritative follow edge while the reverse list catches up.
 
-Avoid sequential auto-increment codes entirely. They tell any visitor how many URLs you have ever created and let anyone walk every link you host.
+Choose which authors to prepare using the measurements from chapter 02. Suppose fan-out workers can write 20,000 entries/s and a single author with 500 followers posts twice a second during a burst. Preparing everyone's entries adds 1,000/s, before retries. It may fit if enough of those followers open their feeds. A single post to one million followers needs 200,000 entries/s for a five-second deadline, so this worker pool cannot prepare it in time. A read-time merge is a candidate if its measured fetch and merge cost fits the read budget. Track how long eligible posts wait to become visible and the read latency of mixed pages. [Read-Heavy Feeds](../10-problems/02-read-heavy-feeds.md)
 
-Partition by hash of `short_code`, which has no skew by construction. Cache `code:v1:{short_code} -> long_url` with a long TTL, filled on read; at 100:1 reads to writes the cache serves nearly every redirect.
+## 3. Channel messages: paging history and resuming after a disconnect
 
-The hot key is one viral link taking 100,000 QPS. Serve it from the CDN, which can cache an HTTP redirect without touching your backend at all. Pick the status code deliberately, because it decides what you can measure: browsers cache a `301` permanently, so later clicks never reach you and your click analytics stop, while a `302` or `307` keeps every click visible and costs you the traffic.
+Channel history and reconnect look similar. History asks what was sent before a position in display order. Reconnect asks what changes were committed after the client's last consumed change. A late arrival can belong earlier in display order and still be a new change.
 
-Eventual consistency is fine throughout, because a redirect that is a second stale harms nobody.
+| Operation | Route and order |
+|---|---|
+| Page history | Route by `(workspace_id, channel_id)`. Read by `(sent_at DESC, message_id DESC)` and resume below the last tuple. |
+| Edit or delete | Supply the exact workspace, channel, and message key, or resolve the message ID through a lookup before applying the write. |
+| Resume after disconnect | Read the channel change stream after its last acknowledged replay position. |
+| List my channels | Query a reverse membership index by `(workspace_id, user_id)`. |
+| Search messages | Query a text projection scoped to the workspace and current channel access. |
 
-The failure is the cache going down and handing the database the full read load. Either provision the database for that or add a small in-process LRU cache on each redirect server, so a cache outage degrades latency instead of failing requests.
+![History includes m103 below the tied timestamp cursor. Reconnect applies the later commit at position 541, even though m108 has an earlier send time, before saving checkpoint 541.](assets/worked-key-designs/01-history-and-reconnect.svg)
 
-Everything here was decided by one dominant read. The next design has two reads that want opposite things.
+Apply stream changes in commit order, including edits and deletes, and save the highest contiguous applied position. If the stream has expired that position, reload a current history snapshot and resume from the corresponding stream position. Avoid discarding any changes committed between the reload and the new subscription.
 
-## 2. Follow graph and home timeline: the hybrid
+A hot channel can serve recent history from a cache keyed by workspace and channel. Authorize each caller, and include any additional visibility scope if the cached result differs between members. An acknowledged send guarantees a committed message. To give the sender read-your-writes, route their refresh to a current read path or merge the known committed message as in chapter 02. Time buckets bound history per group but still send current writes to the active bucket. Use measured read/write load to decide whether a hot channel also needs coalescing, admission limits or a different write layout.
 
-Users follow each other in one direction, the home timeline shows the newest or highest-ranked posts from followed accounts, and a few accounts have 100 million followers. That last clause is the design.
+Search has its own update contract. If delete version 8 reaches it before edit version 7, keep a delete marker or equivalent version floor and reject the late edit. Search can suppress the result immediately only if the query path checks current source state or another path with the required visibility guarantee. [Realtime Messaging](../10-problems/03-realtime-messaging.md)
 
-- `GET tweet BY tweet_id`
-- `LIST tweets BY author_id ORDER BY ts DESC`
-- `LIST home_timeline(viewer_id) ORDER BY rank DESC LIMIT 50`
-- `LIST followers(user_id)`, `LIST following(user_id)`
-- `INSERT tweet`, `FOLLOW(a, b)`, `UNFOLLOW(a, b)`
+## 4. Video metadata and blobs: publishing a verified rendition
 
-Tweets and follow edges are the source of truth. A wide-column store suits tweets, which are appends followed by range scans inside a partition, and a key-value store suits edges.
+The metadata store owns ownership, visibility and publish state. The object store holds video bytes. A stable `video_id` identifies the metadata. One upload generation has object paths such as `videos/{video_id}/{generation}/master` and `videos/{video_id}/{generation}/720p`. Each active rendition row records the exact object key. The key in common makes both sides traceable while uploads and publish decisions have separate commit points.
 
-```text
-tweets                       (wide-column)
-  partition = author_id
-  sort      = (ts DESC, tweet_id)
-  cols: text, media_ids, reply_to_id, ...
+| Metadata state | What has happened | If a worker stops here |
+|---|---|---|
+| `pending_upload` | Allocate the ID and generation before returning an upload target. | The client can retry the same upload, or an expiry job can close the uncompleted generation. |
+| `processing` | Verify the intended master object and enqueue transcoding durably. | A retry can find the verified master and continue. |
+| `ready` | Confirm uploaded renditions and conditionally publish their manifest if the generation is still active. | Readers can stream the committed generation. A retry uses the same manifest or has no effect. |
 
-follow edges                 (two tables, on purpose)
-  following:  partition = follower_id,  sort = followee_id
-  followers:  partition = followee_id,  sort = follower_id
+A stale transcoder can finish after the owner deletes the video or replaces its master. Its generation check prevents publishing obsolete output. A cleanup job reclaims abandoned objects only after it verifies that their generation cannot become active. Set master retention from the re-encoding requirement and deletion policy. A public or signed delivery URL can outlive a metadata visibility change until its bounded lifetime ends. For stronger immediate checks, make each serving path enforce current visibility.
 
-home_timeline                (cache, with durable backing)
-  partition = viewer_id
-  sort      = score DESC
-  cols: tweet_id, author_id, reason
-```
+List uploads by an index on `(channel_id, published_at, video_id)`. Fetch metadata by `video_id` and authorize before issuing a playback locator. Search is an independent projection.
 
-The edge is stored twice because each direction needs its own partition key, which is the many-to-many shape from [Access Patterns and Keys](01-access-patterns-and-keys.md) meeting a partitioned store. Without the `followers` table, "list the followers of this celebrity" is a query over every edge in the system. Tweet IDs are Snowflakes: sortable, and generated without coordination.
+A viral video can receive one million view events/s. Even 64 evenly fed counter shards average 15,625 increments/s each. Route events to those 64 shards and aggregate each shard once per second. Under that arrangement, flushing one batch per shard reduces the counter updates to about 64/s while the stream still receives the full event rate. For an example display contract, count events through a published processing checkpoint, deduplicate retried batches, and render a rounded total. Monitor the age of the checkpoint separately from rounding and any event loss. A pipeline that buffers only in memory must explicitly account for the events it can lose on restart. [Video Streaming](../10-problems/05-video-streaming.md) · [Object Storage](../10-problems/08-object-storage.md)
 
-The timeline itself is the fan-out decision from [Indexes, Copies, and Caches](02-indexes-copies-and-caches.md), and here is where the numbers land. An author with 500 followers costs 500 timeline writes per post, which is cheap for a single-lookup read. An author with 100 million followers costs 100 million writes per post, and a celebrity posting four times an hour would dominate the write load of the entire system. So the design is a hybrid with an explicit threshold, somewhere around 10,000 followers: below it, fan out on write; above it, keep the post in the author's timeline and let the timeline builder merge those few accounts in at read time. The threshold is tuned from your write budget and your read latency budget, not taken from anyone's blog post.
+## 5. Payments: recovering a charge and posting it once
 
-Partitioning follows the reads: tweets by `author_id`, timelines by `viewer_id`, edges by whichever direction leads the key. All of an author's tweets land in one partition, which is exactly what "list tweets by author" needs.
-
-The timeline tolerates a few seconds of lag. Follow and unfollow need read-your-writes for the person doing it, and a block or a privacy change has to apply on the very next read, which makes it one of the few strong requirements in a feed system.
-
-The failure is the fan-out queue backing up during a spike, leaving timelines minutes behind. Set an SLO you can alert on, such as "posts visible to followers within 60 s at p99", and alert on consumer lag against it rather than on the queue depth. For the full design, see [Read-Heavy Feeds](../10-problems/02-read-heavy-feeds.md).
-
-That design copies data forward to make reads cheap. The next one keeps a single ordered copy and lives or dies by its sort key.
-
-## 3. Channel messages: append and scan
-
-Channels with members. Append messages, page backwards, edit, delete, react, thread and search.
-
-- `INSERT message into channel`
-- `LIST messages WHERE channel_id = ? AND (ts, id) < cursor LIMIT 50`, scrolling back
-- `LIST messages WHERE channel_id = ? AND ts > last_seen`, catching up on reconnect
-- `LIST channels WHERE workspace_id = ? AND member_id = ?`
-- `EDIT message`, `DELETE message`
-- `SEARCH messages WHERE workspace_id = ? AND text MATCHES q`
-
-A wide-column store owns the messages. The search index is a projection fed by change events.
-
-```text
-messages
-  partition = (workspace_id, channel_id)
-  sort      = (ts DESC, message_id)
-  cols: sender_id, text, edited_at, deleted_at, thread_id, reactions{}
-
-channel_members
-  partition = (workspace_id, channel_id)
-  sort      = user_id
-
-user_channels                     -- reverse copy, for "my channels"
-  partition = (workspace_id, user_id)
-  sort      = channel_id
-
-search_index (Elasticsearch)
-  one document per message: workspace_id, channel_id, text, sender_id, ts
-```
-
-`(workspace_id, channel_id)` puts each channel in one partition, so paging is a single-partition read. On a hash-partitioned store the workspace's channels are spread across the cluster rather than stored together, and `workspace_id` is in the key to scope every access to one workspace and keep IDs unique within it. On a range-partitioned store the same prefix would also keep a workspace contiguous, which is the difference the earlier note warned about.
-
-The sort key `(ts DESC, message_id)` carries its tie-breaker. In a busy channel two messages share a timestamp routinely, and without `message_id` the cursor has no stable order to continue from.
-
-The hot key is `#general` in a 50,000-person workspace. Cache the last 100 messages per channel under `channel:last100:v1:{channel_id}`, updated on each send, so opening a channel is one cache read. Rate-limit sends per channel to bound both the write rate and the delivery fan-out. For genuinely enormous channels, add a time bucket, `partition = (workspace_id, channel_id, day_bucket)`, which bounds the partition at the cost of making "scroll back far enough" cross partitions.
-
-Consistency splits by who is reading: read-your-writes for the sender, which means acknowledging only after the durable write, and eventual within about a second for everyone else. Search lags by seconds, and the UI should not imply otherwise.
-
-The failure worth designing for is edits and deletes reaching search out of order. Apply an old "edit" after a "delete" and the message reappears in search results after a user deleted it. Keep a tombstone in the source, emit a `deleted` event, and make search updates idempotent and version-checked by writing each document with the source row's version as an external version, so the index rejects any update older than what it already holds. For delivery to connected clients, see [Realtime Messaging](../10-problems/03-realtime-messaging.md).
-
-All three designs so far keep their data in a database. The next one cannot.
-
-## 4. Video metadata and blobs: two stores, one key
-
-Users upload videos of several gigabytes, the system transcodes them into several resolutions, and viewers stream them worldwide. Metadata covers title, description, owner, tags, view count and likes.
-
-- `GET video metadata BY video_id`
-- `LIST videos BY channel_id ORDER BY published_at DESC`
-- `INCR view_count(video_id)`, very hot
-- `STREAM video bytes`, served by the CDN and never by the database
-- `SEARCH videos BY text, tags, filters`
-
-The source of truth splits three ways by access shape: metadata in a relational or document store, bytes in an object store, and view counts in a sharded counter that is periodically folded into the metadata row.
-
-```text
-videos
-  PK = video_id (Snowflake)
-  channel_id, title, desc, tags[], status,
-  master_s3_key, duration_s, created_at, published_at
-
-renditions
-  PK = (video_id, rendition)        -- 1080p, 720p, 480p, ...
-  cols: s3_key, codec, bitrate, status
-
-view_counts_sharded
-  PK = (video_id, shard_id 0..63)
-  cols: count
-
-videos_by_channel (GSI)
-  partition = channel_id, sort = published_at DESC
-
-search_index (Elasticsearch)
-  one document per video
-```
-
-The object path `s3://vids/{video_id}/{rendition}.mp4` embeds the database key, which is what links the two stores in both directions: a row locates its bytes, and an object path names the row that owns it.
-
-Keep the binary out of the database. Video bytes in rows make backups, replication and restores slow and expensive, and they give up the parallel transfer an object store provides. Keep the original master upload permanently, because transcoding again from the master is far cheaper than asking creators to upload again.
-
-The hot key is a viral video taking a million view events per second. `UPDATE videos SET views = views + 1` serializes on one row, and even 64 counter shards leave about 15,600 increments per second per shard, which is still a lot for one row. So buffer increments in memory per server or in a stream aggregated per second, and add batched totals to the shards, with an aggregator summing the shards every few seconds for display.
-
-Consistency is strong for the owner's edits and approximate for views. The product states the contract: "1.2M views", a few seconds behind.
-
-The failure is the aggregator falling behind and the visible count freezing. Alert on aggregator lag, and note that displaying a rounded value hides small delays for free. For the full designs, see [Video Streaming](../10-problems/05-video-streaming.md) and [Object Storage](../10-problems/08-object-storage.md).
-
-Everything so far has tolerated staleness somewhere. The next two cannot tolerate it anywhere.
-
-## 5. Payments: idempotency and a ledger
-
-The system charges a card. Clients on bad networks retry the same request. A double charge is unacceptable, and every cent has to reconcile.
-
-- `POST /charge` with `Idempotency-Key: K`: if `K` was seen, return the stored result, otherwise process
-- `GET payment BY payment_id`
-- `LIST payments BY customer_id ORDER BY ts DESC`
-- `GET balance BY account_id`, which is derived
-
-The source of truth has two parts, and keeping them separate is the design. `payments` is relational and transactional, and answers "what happened to this request?". `ledger_entries` is append-only, and is the accounting record that balances are derived from.
+The payment attempt records the operation's outcome. The ledger records its accounting effect. The provider performing the external charge has its own operation record. The system needs to recover when the provider succeeds before the local final transaction commits.
 
 ```text
 payments
-  payment_id        ULID PK
-  idem_key          TEXT
-  request_hash      BYTEA                       -- hash of the request parameters
-  customer_id       ULID
-  amount_cents      BIGINT
-  currency          CHAR(3)
-  status            ENUM('pending','succeeded','failed')
-  result_json       JSONB
-  created_at, updated_at
-  UNIQUE (customer_id, idem_key)                -- the idempotency invariant
+  PK (payment_id)
+  UNIQUE (customer_id, operation, idempotency_key)
+  request_fingerprint, status, saved_response, provider_request_key
 
-ledger_entries (append-only)
-  entry_id    ULID PK
-  account_id  ULID
-  payment_id  ULID
-  delta_cents BIGINT
-  posted_at   TIMESTAMP
-  type        ENUM(...)
-  -- balance(account_id) = SUM(delta_cents)
+ledger_entries
+  PK (account_id, sequence)
+  UNIQUE (payment_id, posting_role)
+  amount_minor_units, currency
 
-accounts (snapshot for fast reads)
-  account_id     PK
-  balance_cents  -- derived from ledger_entries
-  as_of_entry_id
+balances
+  PK (account_id)
+  balance_minor_units, through_sequence
 ```
 
-`UNIQUE (customer_id, idem_key)` is the whole idempotency mechanism, and it has to be the constraint rather than a check in code. Application code that asks "have I seen this key?" and then inserts loses the race: two concurrent retries both pass the check and both insert. The constraint makes the database reject the second one, which is the pattern from [Consistency, Lifecycle, and Tenancy](03-consistency-lifecycle-and-tenancy.md).
+Compare a retry's amount, currency, target, and other effective parameters with its saved request fingerprint. An owned operation token cannot be reused for a different request. The service can list attempts by a customer-scoped index ordered by `(created_at, payment_id)` while editing and recovering a single attempt by its primary key.
 
-Store a hash of the request parameters alongside the key, so that a retry arriving with the same key and different parameters gets an error instead of somebody else's stored result. Stripe's API behaves this way and prunes keys once they are at least 24 hours old, after which a reused key is a new request. Pick your own retention window and document it.
+| Step | Payment row | Provider and ledger |
+|---|---|---|
+| Claim | Commit `pending` with stable provider request key derived from `payment_id`. | Queue or recover pending work from durable state. |
+| External call times out | Keep `pending`. | The card may already be charged. Look up the original outcome, or retry with the same provider key while its deduplication contract permits it. |
+| Recover success | In one transaction record `succeeded` and the terminal response, and post the required unique ledger entries. | A second completion attempt sees the terminal row or loses the guarded update. An accepted response follows the commit. |
 
-Partition both tables by `customer_id` or `account_id`, so one customer's history is one partition.
+For a simple USD charge, the posting roles might be a debit to processor receivables and an equal credit to merchant payable. Validate one posting per role and equal amounts in the same currency before committing. Refunds are separate operations with their own postings.
 
-Do not cache money for decisions. A displayed balance can be cached if it carries its meaning with it: "this balance includes entries up to `entry_id = X`". Show pending transactions separately, because they are not in the balance yet.
+Provide an in-progress response when the effect is still unknown. If the provider's retry window expires, stop automatic attempts to charge and reconcile against its operation records. The local token alone cannot prevent an external duplicate. Stripe API v1, for example, can prune keys after they are at least 24 hours old. Pick and document the application's own retry and recovery periods. [Stripe idempotent request contract](https://docs.stripe.com/api/idempotent_requests)
 
-The hot key is a marketplace platform account with millions of transactions a day. Give the largest accounts dedicated capacity and partition the ledger as `(account_id, year_month)`, so one account's history is bounded per partition.
+A balance used to authorize a stored-value debit needs an atomic floor check. Starting with 100 credits, accepting 70 leaves 30, and the next 70-credit debit must fail. One implementation guards the account balance row, assigns its next sequence under that same guard, and commits the balance and ledger entries together. The ledger is the durable history, with the balance a transactionally maintained summary. A display may show a cached balance with its through-sequence. The next debit reads a current authoritative path. IDs generated before commit do not establish ledger order. Calendar buckets can bound historical reads for a large account; they leave its current admission load on the same guarded state. [Payments and Ledgers](../10-problems/14-payments-and-ledgers.md)
 
-Consistency is strong throughout. The idempotency check and the payment insert are one transaction, and ledger entries are durable before the response returns.
+## 6. Seat reservations: guarding the active hold
 
-The failure that defines the design is crashing after the processor charged the card and before the result was saved. Write ahead, in this order:
+Route a seat update by `(event_id, seat_id)`. Keep the active `hold_id`, holder, and expiry on the authoritative seat row. A user-routed list of holds may help the UI, but the seat row decides ownership. A seat map can show advisory availability if the product accepts the cost of contention at checkout. Every acceptance checks the current row.
 
-1. In one transaction, insert the `pending` row, which claims the idempotency key.
-2. Call the processor only if that insert succeeded, passing a processor-side idempotency key derived from `payment_id`.
-3. On a retry, find the row by `idem_key`. If it is still `pending`, ask the processor for the outcome of that `payment_id`, or repeat the call with the same processor-side key, which the processor deduplicates, then write the final state.
+| Attempt | Atomic condition | Result |
+|---|---|---|
+| Acquire H1 | Seat is available or its previous hold has expired. | Set `held`, with H1, the holder and the deadline. |
+| Acquire H2 after H1 expires | H1 is past its deadline. | Replace H1 with H2 in one write. |
+| Late checkout or cleanup for H1 | Current hold ID must equal H1. Checkout also needs a matching user and an unexpired hold. | Reject against H2. |
 
-The processor-side key is what makes step 3 safe. Without one, never call the processor a second time for the same payment.
+Check expiry at the guarded transition using the policy’s trusted time. A voluntary release checks the current holder and hold ID. Cleanup can remove expired holds later, using a condition on the same hold ID and deadline. If checkout calls a payment provider, one model moves the unexpired hold into a durable `purchase_pending` state before the external call. That state prevents reassignment while the outcome is unknown. Finalize a matching successful attempt as sold, or release the matching attempt after a confirmed failure. Use the retry protocol from §5, and reconcile outcomes that remain unknown.
 
-The ledger is the source of truth and the balance is a projection, so reconciliation runs hourly comparing the stored balance against the sum of entries. The balance is never written directly: every change is a new entry. The moment code can write a balance, there are two sources of truth for the same number. See [Idempotency Tokens](../06-consistency/04-idempotency-tokens.md).
+During an on-sale burst, many requests can compete for one seat. Section-based placement can spread writes to different seats when the route includes the section. It cannot split one seat's decision. A waiting room limits admission before either the store or the downstream processor overloads. [Scarce-Resource Reservation](../10-problems/07-scarce-resource-reservation.md)
 
-Payments need strong consistency across rows that different customers rarely share. The next design needs it on rows that a hundred thousand people want at once.
+## 7. Product search: building a replacement while updates arrive
 
-## 6. Seat reservation: strong consistency under contention
+The product table owns each `product_id`, its fields, and the version of updates or deletion. A search document keyed by the same ID stores searchable text, filter attributes, and display fields. A product detail or checkout request reads price and availability against the authority because search can lag. The seller dashboard can use a seller-scoped base index.
 
-A venue has fixed seats. Users view a seat map, hold a seat for five minutes, then pay. At sale start, 100,000 users compete for 10,000 seats, and each seat goes to exactly one buyer.
+Suppose the service needs a new index with different text processing. Copying a live table then flipping the route can drop changes that arrived during the copy.
 
-- `GET seat_map BY event_id`
-- `RESERVE(event_id, seat_id, user_id, TTL = 5 min)`, which must be atomic
-- `RELEASE(event_id, seat_id, user_id)`
-- `PURCHASE(event_id, seat_id, user_id)`, converting the hold to a sale
-- `LIST holds BY user_id`
+| Step | What closes the gap |
+|---|---|
+| Capture | Take a source snapshot paired with a durable change-stream position. Retain changes after that point. |
+| Build | Copy the snapshot into the new index. Apply updates and deletions from the stream using source versions and retained delete markers. |
+| Validate | Confirm coverage, complete applied progress through a stated checkpoint for each relevant stream partition, and parity at corresponding versions. Compare expected behavior for ranking and filters separately. |
+| Switch | Move the read alias in one operation after the remaining lag fits the read contract. Require a successful removal of the old target and verify the final pointer. Keep ingestion active, and keep the previous index current while it is a rollback target. |
 
-The source of truth needs atomic conditional writes on the seat record: a relational database, or a strongly consistent key-value store such as Spanner or DynamoDB with conditional writes. The property is what matters here, not the product.
+For example, the snapshot contains product 42 at version 6, and stream position 417 records its deletion at version 7. Apply position 417 before marking that checkpoint complete. The new index then omits product 42 even if a slow backfill still holds version 6. Keep consuming changes throughout validation. An older backfill row or replayed event must not overwrite a later update or recreate a deleted document. The index alias determines read routing; the source checkpoint and replay determine freshness. [Elasticsearch aliases](https://www.elastic.co/docs/manage-data/data-store/aliases) · [PostgreSQL logical decoding and exported snapshots](https://www.postgresql.org/docs/18/logicaldecoding-explanation.html)
 
-```text
-seats
-  PK = (event_id, seat_id)
-  state          ENUM('available','held','sold')
-  held_by        ULID NULL
-  held_until     TIMESTAMP NULL
-  sold_to        ULID NULL
-  version        INT                  -- optimistic lock
+If you cache a search result, include normalized query, filters, sort, page or cursor, region, and any scope that changes visibility. Distinguish the index version when changing query semantics. A short TTL limits reuse but does not replace access checks or product validation. Monitor oldest unapplied change and failed events, and designate a bounded degraded response. For example, a category browse endpoint can remain available as a separately labeled operation while keyword search is unavailable. [Inverted Index](../09-specialized-structures/03-inverted-index.md)
 
-holds (with TTL)
-  PK = hold_id
-  event_id, seat_id, user_id, expires_at
-```
+## 8. Rate limiter counters: one admission decision per scope
 
-`(event_id, seat_id)` with `event_id` leading puts all of an event's seats together. For very large events, partition by `(event_id, section)` so load spreads while operations within a section stay local.
+Consider an export endpoint with a policy of at most 100 admissions per account per aligned server minute. Store `(window_number, admitted_count)` under `(policy_id, account_id)`. A Redis instance serving the key can be the authority for this short-lived state if the outage contract accepts possible counter loss or rejects decisions until safe operation resumes.
 
-Cache the seat map's structure, meaning sections and layout, which never changes. Read live seat state from the source of truth every time. A cached "available" for a seat that sold five seconds ago sends a user into a checkout that is going to fail.
+Use a server clock and one atomic operation. Read the current window and count. Start at zero only on a newer window number from the authoritative server clock. Reject a backward or uncertain window observation, including after clock correction or failover. If the count is below 100, increment and allow. Otherwise deny. Set the key's expiry in the same operation so the active window's state survives through its end. A Redis script can implement the whole decision. Separate `INCR` and `EXPIRE` calls can leave a counter without expiry if the process stops between them. Prevent eviction from clearing live counter state when the limit requires healthy-store exactness. [Redis INCR and rate-limiter patterns](https://redis.io/docs/latest/commands/incr/) · [Redis scripting semantics](https://redis.io/docs/latest/develop/programmability/eval-intro/)
 
-The hot key is the event itself at sale start, and the limit is contention on the same rows rather than raw throughput, which is why extra capacity does not help. Put a waiting room in front to admit users in batches, rate-limit per event, and make the hold a single conditional write that also handles expiry:
+The policy allows 100 at 00:59.9 and another 100 at 01:00.1. This is an exact count within each aligned window. A limit for any trailing minute needs a different algorithm. Loss of accepted increments during failover or delayed aggregation from local counters introduces a separate kind of over-admission.
 
-```sql
-UPDATE seats
-SET state = 'held', held_by = $user, held_until = now() + interval '5 minutes'
-WHERE event_id = $event AND seat_id = $seat
-  AND (state = 'available' OR (state = 'held' AND held_until < now()));
--- 1 row: the hold is yours.  0 rows: offer another seat.
-```
+Hashing spreads independent accounts, but an abusive account can still overload a single authority. An edge can skip calls for accounts already known to be over the limit until that window ends. To split a hard global limit, assign disjoint budgets whose sum is at most 100 for each window, or coordinate the decision centrally. Summing independently updated counters leaves a race between reading the sum and admitting. If the authority is unavailable, loses its state, or times out without confirming the outcome, a hard-limit path denies an unconfirmed permit. An ambiguous check may already have spent a permit. Resume from an intact count or after a safely new window begins. A best-effort path may admit using an explicitly capped fallback budget, with clear accounting of what it could admit in addition to the original allowance. [Distributed Rate Limiter](../10-problems/01-distributed-rate-limiter.md)
 
-The `held_until < now()` clause is there because the sweeper may not have run yet, and a seat whose hold expired two seconds ago must be sellable now.
+## 9. Applying the designs to new access patterns
 
-Consistency is linearizable per seat. Analytics on top can be eventual.
+<details><summary>Hotel booking must hold the same room type across three nights. What prevents partial success?</summary>Store inventory by hotel, room type, and night. Check and decrement all three available counts in one transaction, then commit a reservation with a unique scoped request token. A per-night guard on its own can leave the first two nights booked when the third fails. If the store cannot coordinate those keys, the workflow needs explicit hold, expiry and rollback semantics.</details>
 
-The failure is a client crashing mid-hold, leaving the seat held until expiry. Two things together handle it: a sweeper that releases expired holds, and the expiry checks at both read time and write time shown above. Without the checks, a stalled sweeper blocks seats that are logically free; without the sweeper, `state` stays wrong in every report.
+<details><summary>A direct-message inbox orders conversations by most recent activity. What do a message key and an inbox cursor each include?</summary>Store messages by conversation and a stable message order. Project an inbox per participant keyed by user and ordered by (last_activity, conversation_id). The second field breaks ties. If newer activity can move a conversation between pages, state that the inbox is live or provide a stable traversal. Enforce current membership when serving the projection.</details>
 
-Redis is not the source of truth for seats, however fast it is. It can be the waiting-room queue or the throttle. Seat state belongs in a durable, replicated, transactional store. See [Scarce-Resource Reservation](../10-problems/07-scarce-resource-reservation.md).
+<details><summary>A sensor sends late batches and a monitoring screen must report both device activity and ingestion health. Which clocks govern the two reads?</summary>Use event time for the device-activity view and receipt time for ingestion health. Encode a tie-breaker for event-time scans and test the retention policy against later arrivals. Check current write throughput separately from per-bucket size.</details>
 
-The last two designs are the opposite case: one where the authoritative store cannot serve the query at all, and one where the cache is allowed to be the only copy.
-
-## 7. Product search: a projection that must be rebuildable
-
-100 million products, searched by keyword plus filters on category, price range, brand and rating, plus a sort, with p99 under 200 ms.
-
-- `SEARCH(query_text, filters{}, sort, page) -> products[]`
-- `GET product BY product_id`, after a click
-- `LIST products BY seller_id`, for the seller dashboard
-
-The source of truth and the search shape live in different stores, because no single store serves both well. Products live in a relational or document store, and a search engine holds a projection.
-
-```text
-products (Postgres or document store: source of truth)
-  product_id ULID PK
-  title, description, brand_id, category_id, price_cents, currency,
-  inventory_status, attributes JSON, created_at, updated_at, version
-
-product_search (Elasticsearch: projection)
-  _id = product_id
-  fields:
-    title (analyzed), description (analyzed),
-    brand_id (keyword), category_id (keyword),
-    price_cents (numeric), rating (numeric), in_stock (bool),
-    embedding (dense vector, if semantic search is in scope)
-```
-
-`product_id` links them: the search document's `_id` is the database primary key. Updates travel one way only. Write the database, emit `product_updated`, and let a consumer update the search document using `version`, so a slow older update cannot overwrite a newer one.
-
-The search engine routes documents to shards by hashing `_id`, and you choose the number of primary shards from the index size. Elastic's guidance is shards of roughly 10 to 50 GB holding at most about 200 million documents each.
-
-Cache the results of popular queries briefly under `q:v1:{hash(query + filters)}`, because a small set of queries is usually a large share of traffic, and cache product pages separately under `product:v1:{id}`. The hot key is a trending product on launch day, which the product-page cache handles, possibly with a short popular-products list held in application memory.
-
-Search is eventual, with seconds of lag. The product page reads the source of truth, so a click from a stale result still shows current data.
-
-The failures are indexing lag and indexing stopping. Alert when lag exceeds something like 60 s, and if indexing stops entirely, fall back to category listing pages served from the database until the projection is repaired.
-
-Never treat the search index as the source of truth, because mapping changes, shard-count changes and engine upgrades all require a reindex, and a reindex needs a source. Make the rebuild plan part of the design: build a new index alongside the old one, validate it, switch the alias atomically, then delete the old index. See [Inverted Index](../09-specialized-structures/03-inverted-index.md) and [Search Autocomplete](../10-problems/06-search-autocomplete.md).
-
-Every design so far has kept its truth in a durable store. The last one deliberately does not.
-
-## 8. Rate limiter counters: the cache as the only copy
-
-"At most 100 requests per minute per API key", across hundreds of thousands of keys, deciding in under a millisecond, with small inaccuracy acceptable.
-
-- `CHECK_AND_INC(api_key, ts) -> allowed | denied`
-
-Redis is the source of truth here, which contradicts the rule from the earlier notes, and the contradiction is deliberate and bounded: the data lives for a minute, and the product accepts losing it if Redis fails. That sentence is what makes the exception legitimate. Without it, this is the mistake the rule exists to prevent.
-
-```text
-rate_limit:{api_key}:{minute_bucket}    INT   (TTL = 2 minutes)
-```
-
-or, for a token bucket:
-
-```text
-rate_limit:{api_key}    HASH {tokens, last_refill_ts}
-```
-
-The key is the API key plus a time bucket for window algorithms, and the algorithm decides the key shape. A **fixed window** keeps one counter per key per minute and is the simplest thing that works, with a known flaw: a client can send 100 requests at 00:59.9 and 100 more at 01:00.1, so 200 requests land within 0.2 s while neither window is violated. A **sliding window** weights the previous window's count or keeps timestamps, smoothing that boundary for more state or computation. A **token bucket** allows a burst up to the bucket size and then refills at a steady rate, and is the common default for public API limits.
-
-Partition by hash of `api_key`; Redis Cluster places each key in one of 16,384 hash slots. Keep each counter in a single key so the TTL expires the whole record together, and update it atomically with `INCR` plus `EXPIRE`, or with a Lua script for a token bucket.
-
-The hot key is an abusive client sending millions of requests a minute. Keep a local counter in each server that syncs to Redis every N requests or every few milliseconds, accepting that the limit becomes approximate. Deny at the edge once a key is known to be over, with no Redis call at all. And spread the worst keys over several Redis keys or shards, summing on check.
-
-Consistency is approximate and documented: "fixed one-minute windows, so a client can briefly reach twice the limit across a window boundary".
-
-The failure is Redis being unavailable, and the answer is a product decision rather than a technical one. Fail open, allowing traffic and alerting, which suits read endpoints where blocking real users is worse than some abuse. Or fail closed, denying traffic, which suits login, payments and expensive writes where unlimited traffic is worse than errors. See [Distributed Rate Limiter](../10-problems/01-distributed-rate-limiter.md).
-
-## 9. Twenty more, in compressed form
-
-Say each of these out loud in one breath, in the form "PK is X, sort key is Y, partition by Z, index on W for pattern P, the hot key is V, consistency is C". The point is the speed, not the detail.
-
-1. **Pastebin.** `pastes(paste_id PK, content_s3_key, created_at, expires_at, owner_id NULL)`. Views in `paste_views(paste_id, shard_id, count)`. `paste_id` is random base62. Partition by hash. Database TTL on `expires_at`.
-2. **Nearby restaurants.** `restaurants(restaurant_id PK, name, geohash, lat, lng, ...)` with an index on `geohash`, or an S2 or H3 cell. Query the cell prefix and its neighbours. See [Geospatial Indexing](../09-specialized-structures/02-geospatial-indexing.md).
-3. **Direct messages.** `messages(partition = conversation_id, sort = (ts, message_id))` with `conversation_id = sorted_concat(user_a, user_b)`. `user_conversations(partition = user_id, sort = last_ts DESC)` for the inbox.
-4. **RSS reader.** `subscriptions(user_id, feed_id)`, `feed_items(partition = feed_id, sort = published_at DESC)`, `read_state(user_id, item_id, read_at)`. Merge at read time, because each user follows few feeds.
-5. **Shopping cart.** `carts(partition = user_id, sort = item_id, qty, added_at)` with a TTL, and conditional updates on a `version` column for quantity changes.
-6. **Hotel booking.** `room_inventory(hotel_id, date, room_type, count)` with a transactional conditional decrement per night, plus `reservations(reservation_id PK, hotel_id, room_type, check_in, check_out, user_id)`.
-7. **IoT metrics.** `metrics(partition = (sensor_id, day_bucket), sort = ts, value)`, rolled up into `metrics_hourly` and `metrics_daily`, with raw data on a 30-day TTL.
-8. **Notifications.** `notifications(notif_id PK, user_id, type, payload, status, scheduled_at)`, `notif_dedupe(user_id, dedupe_key)` unique, `user_notif_index(partition = user_id, sort = scheduled_at DESC)`. See [Notification System](../10-problems/10-notification-system.md).
-9. **Comment threads.** `comments(partition = post_id, sort = comment_id)`. Materialized path for subtree reads, `parent_id` for one level at a time, chosen by the dominant read.
-10. **Stock ticker.** The latest quote in Redis as `quote:{symbol}`, history in `ohlc(partition = (symbol, granularity), sort = ts)`. Strong for exchange writes, eventual for charts.
-11. **MFA secrets.** `mfa(partition = user_id, sort = factor_type, secret_encrypted, status, created_at)`, encrypted at rest with per-tenant keys, with an audit record on every read and write.
-12. **Crawler frontier.** `urls(url_hash PK, status, last_crawled_at, next_due_at)` with `url_hash = sha256(url)`, an index on `next_due_at`, and a per-host rate limit in Redis.
-13. **Multiplayer match.** Live state in Redis as `match:{match_id}`; on completion, a summary row `matches(match_id PK, players[], outcome, started_at, ended_at)` in durable storage, with the tick log going to a stream for replays.
-14. **Subscription billing.** `subscriptions(sub_id PK, customer_id, plan_id, status, current_period_end)` and `invoices(invoice_id PK, customer_id, period_start, period_end, amount, status)` with `UNIQUE (customer_id, period_start)`, plus a ledger for the money entries.
-15. **Feature flags.** `flags(PK = (tenant_id, flag_name), default, rules JSON)` and `flag_overrides(PK = (tenant_id, user_id, flag_name), value)`. The cache key includes a revision number so a config change invalidates cleanly.
-16. **Shared photo albums.** `albums(album_id PK, owner_id, ...)`, `photos(partition = album_id, sort = photo_id, s3_key)`, `album_shares(album_id, principal_id, role)`. Bytes and thumbnails in object storage under separate keys. Authorize every access.
-17. **Cron at scale.** `jobs(job_id PK, owner_id, schedule, payload, next_run_at)` plus a due list `job_runs_due(partition = minute_bucket, sort = job_id)`, so the dispatcher reads one bucket per minute. Salt the bucket if one minute holds too many jobs.
-18. **Audit log.** Append-only `audit(partition = (tenant_id, day_bucket), sort = (ts, audit_id))`, with indexes on `actor_id` and `resource_id` for "who touched X?". Long retention, cold storage after 90 days.
-19. **Search history.** `search_history(partition = user_id, sort = query_hash, last_searched_at)`, upserted on each search and listed by `last_searched_at DESC` through an index. A small Redis sorted set per user also works.
-20. **Lock service.** `lock:{resource} -> {owner, lease_until, token}`, acquired with set-if-not-exists and extended with heartbeats. Return an increasing fencing token with each grant, and have the protected resource reject writes carrying an older token. See [Consensus, Leases, and Fencing](../06-consistency/05-consensus-leases-and-fencing.md).
-
-## What this does not solve
-
-**The scope of an entry.** Each entry settles the data model: the access patterns, the source of truth, the keys and the consistency level per pattern. The request path, the deployment, the capacity plan and the operational story stay open, and the notes in `10-problems/` carry those through.
-
-**The numbers.** The 10,000-follower threshold, the 64 counter shards and the 60-second indexing-lag alert follow from the traffic each example assumes. Your traffic produces different ones, so they are starting points to tune.
-
-**Reuse on the next product.** The value of each design is the chain from the access pattern to the key, and the keys are the end of that chain. A product whose reads differ even slightly needs the chain run again, so keys recited without it produce the wrong model.
+<details><summary>A job worker still thinks it owns a lease after another worker receives a new lease. Where must the stale write be rejected?</summary>Store the current lease holder and token at the authority. Every grant gets a newer fencing token. The new worker establishes its token at the protected resource. The resource atomically rejects a token below the highest it has accepted. A stale worker’s local record cannot override that fence.</details>
 
 ## Interview Use
 
-These are the shapes interviewers reach for, so recognizing which one you are in is most of the speed advantage. A link shortener and a rate limiter are both "one key, enormous read rate" and diverge only on durability. A timeline and a search index are both "a projection that can be rebuilt" and diverge on who maintains it.
-
-| Question | A good answer | What a staff answer adds |
-|---|---|---|
-| Design the data model for a URL shortener. | A table keyed by `short_code`, with a cache in front. | Chooses the code generation scheme with its trade-off, rejects hashing the URL and sequential codes with reasons, puts the viral link on the CDN, and picks the redirect status code by what it does to analytics. |
-| How does the timeline scale to a celebrity? | Mentions fan-out on write and its cost. | Computes both write budgets, sets an explicit threshold, runs the hybrid, and names timeline lag with an SLO and the metric that catches it. |
-| How do you prevent a double charge? | An idempotency key. | Puts a unique constraint underneath it, stores the request hash to reject mismatched retries, and sequences the processor call so a crash mid-charge is recoverable with a processor-side key. |
-| 100,000 users want 10,000 seats. | A conditional write per seat. | Identifies contention rather than throughput as the limit, handles expired holds in the same conditional write, adds a waiting room, and refuses to put seat state in Redis. |
-| Why not put search in Postgres? | Says a search engine is better at relevance. | Keeps Postgres as the source of truth, treats the index as a rebuildable projection with a versioned one-way update path, and names the alias swap as the rebuild mechanism. |
-
-Mistakes that cost points: making the search index or the cache the only copy without the bounded justification the rate limiter has; fan-out on write with no threshold; an idempotency check in application code; caching live seat or balance state; and reciting keys without naming the access pattern that produced them.
-
-## Quick Reference
-
-```text
-URL shortener      PK short_code (random base62 or base62 Snowflake)
-                   cache + CDN; 301 kills analytics, 302/307 keeps them
-timeline           tweets by author_id; edges stored twice; timeline by viewer_id
-                   hybrid fan-out with a follower threshold
-channel messages   partition (workspace_id, channel_id), sort (ts DESC, message_id)
-                   tie-breaker mandatory; search updates version-checked
-video              metadata in a database, bytes in object storage, path embeds the key
-                   sharded counters + buffering; views are approximate, and stated
-payments           UNIQUE (customer_id, idem_key) is the mechanism
-                   append-only ledger; balance derived; never written directly
-seats              PK (event_id, seat_id); one conditional write that also clears
-                   expired holds; linearizable per seat; Redis is not the store
-product search     Postgres owns it, Elasticsearch projects it, version-gated updates
-                   rebuild = new index, validate, swap alias, delete old
-rate limiter       Redis IS the source of truth, for one minute, by agreement
-                   fixed window can double the limit across a boundary
-                   decide fail-open or fail-closed per endpoint
-
-the shapes
-  point read at scale      cache + CDN, hot key is one item
-  hybrid feed              threshold between write-time and read-time work
-  append + range scan      partition by the container, sort by (ts, id)
-  metadata + blobs         two stores, one key, bytes never in the database
-  money                    constraint + append-only ledger + reconciliation
-  contention               conditional write; contention, not throughput, is the limit
-  search                   rebuildable projection, one-way versioned updates
-  short-lived counters     the cache may own it, if you can state the loss
-```
+| When the prompt adds… | Demonstrate… |
+|---|---|
+| A second lookup | What values it has, where the route resolves, and the update and freshness cost of the additional path. |
+| A hot value | Whether one item, one logical group, or a shared pool is overloaded. Tie the mitigation to the measured source. |
+| A lost response or stale worker | Which operation can repeat, which record remembers the result, and which conditional write rejects the old attempt. |
+| A new derived representation | The place capture begins, which version guards the writes, and which checks pass before the read switch. |
 
 ## Related Notes
 
-- [Access Patterns and Keys](01-access-patterns-and-keys.md): the method these eight apply.
-- [Indexes, Copies, and Caches](02-indexes-copies-and-caches.md): fan-out, projections and the cache contract used throughout.
-- [Consistency, Lifecycle, and Tenancy](03-consistency-lifecycle-and-tenancy.md): the idempotency and conditional-write mechanisms behind designs 5 and 6.
-- [Read-Heavy Feeds](../10-problems/02-read-heavy-feeds.md), [Scarce-Resource Reservation](../10-problems/07-scarce-resource-reservation.md), [Distributed Rate Limiter](../10-problems/01-distributed-rate-limiter.md): the full designs these sketches point at.
+In these designs, each row has a defined grain and each current fact has an owner. The next chapter tests whether a relational schema expresses those rules without unwanted dependencies or duplicate facts. [Normalization](05-normalization.md)
+
+- [Access Patterns and Keys](01-access-patterns-and-keys.md) derives an identity, route and sort order from requirements.
+- [Indexes, Copies, and Caches](02-indexes-copies-and-caches.md) covers the costs of additional paths.
+- [Consistency, Lifecycle, and Tenancy](03-consistency-lifecycle-and-tenancy.md) explains how to protect a write and maintain it through deletion and migration.

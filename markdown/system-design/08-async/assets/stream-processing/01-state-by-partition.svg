@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 365" width="1200" height="365" role="img" aria-labelledby="title desc" xml:space="preserve">
+  <title id="title">Search events and local counts by partition</title>
+  <desc id="desc">Task A reads the two searches for u1 from p0. It updates the window count for u1 to two. Task B reads p1 and keeps its own local state for u2.</desc>
+  <style>
+    text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2933; white-space: pre; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .panel { fill: #f4f6fa; stroke: #d5dbe6; }
+    .card { fill: #fff; stroke: #c9ced6; stroke-width: 1.5; }
+    .result { fill: #eaf0ff; stroke: #3b6fd8; stroke-width: 1.5; }
+    .label { font-size: 15px; font-weight: 650; }
+    .record { font-size: 14px; }
+    .muted { fill: #4b5563; }
+    .count { font-size: 15px; font-weight: 600; fill: #2856b2; }
+    .arrow { fill: none; stroke: #5b6573; stroke-width: 2; }
+  </style>
+  <defs>
+    <marker id="arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#5b6573"/>
+    </marker>
+  </defs>
+  <rect width="1200" height="365" fill="#fff"/>
+  <rect class="panel" x="20" y="20" width="1160" height="325" rx="10"/>
+  <text class="label" x="42" y="54">Kafka topic search-events</text>
+  <text class="label" x="487" y="54">Consumer group tasks</text>
+  <text class="label" x="790" y="54">Local state by user and window start</text>
+
+  <rect class="card" x="42" y="74" width="360" height="113" rx="8"/>
+  <text class="label" x="58" y="100">Partition p0</text>
+  <text class="mono record" x="58" y="130">40    u1    ramen    12:01</text>
+  <text class="mono record" x="58" y="159">41    u1    ramen    12:03</text>
+  <path class="arrow" d="M406,139 H477" marker-end="url(#arrowhead)"/>
+  <text class="muted" font-size="12" text-anchor="middle" x="442" y="127">read</text>
+  <rect class="card" x="487" y="74" width="218" height="113" rx="8"/>
+  <text class="label" x="503" y="104">Task A</text>
+  <text class="muted" font-size="14" x="503" y="135">Reads p0 in offset order</text>
+  <path class="arrow" d="M709,139 H780" marker-end="url(#arrowhead)"/>
+  <text class="muted" font-size="12" text-anchor="middle" x="744" y="127">update</text>
+  <rect class="result" x="790" y="74" width="367" height="113" rx="8"/>
+  <text class="mono count" x="806" y="108">(u1, 12:00) → 2</text>
+  <text class="muted" font-size="14" x="806" y="137">Offset 40 creates count 1.</text>
+  <text class="muted" font-size="14" x="806" y="160">Offset 41 increments it to 2.</text>
+
+  <rect class="card" x="42" y="216" width="360" height="96" rx="8"/>
+  <text class="label" x="58" y="242">Partition p1</text>
+  <text class="mono record" x="58" y="273">17    u2    ramen    12:02</text>
+  <path class="arrow" d="M406,265 H477" marker-end="url(#arrowhead)"/>
+  <text class="muted" font-size="12" text-anchor="middle" x="442" y="253">read</text>
+  <rect class="card" x="487" y="216" width="218" height="96" rx="8"/>
+  <text class="label" x="503" y="245">Task B</text>
+  <text class="muted" font-size="14" x="503" y="275">Reads p1</text>
+  <path class="arrow" d="M709,265 H780" marker-end="url(#arrowhead)"/>
+  <text class="muted" font-size="12" text-anchor="middle" x="744" y="253">update</text>
+  <rect class="result" x="790" y="216" width="367" height="96" rx="8"/>
+  <text class="mono count" x="806" y="251">(u2, 12:00) → 1</text>
+  <text class="muted" font-size="14" x="806" y="278">Task B keeps this count locally.</text>
+  <text class="muted" font-size="13" x="42" y="334">Input rows show the offset, user, query, and event time.</text>
+</svg>

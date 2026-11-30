@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="629" viewBox="0 0 1200 629" role="img" aria-labelledby="title description">
+  <title id="title">Admission in three regions</title>
+  <desc id="description">The allocator commits 1,500 export rights for each of three regions in the global grant ledger. The reserved rights go to local spenders ahead of requests. Each region checks uploads in local Redis and commits export debits in a local durable spend ledger before forwarding allowed requests.</desc>
+  <style>
+    text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #192536 }
+    .title { font-size: 30px; font-weight: 700 }
+    .head { font-size: 21px; font-weight: 650 }
+    .store { font-size: 19px; font-weight: 650 }
+    .detail { font-size: 18px; fill: #47566a }
+    .label { font-size: 17px; fill: #47566a }
+    .mono { font: 17px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace }
+    .node { fill: #fff; stroke: #bcc8d6; stroke-width: 1.5 }
+    .owner { fill: #fff; stroke: #5f8bc0; stroke-width: 1.7 }
+    .boundary { fill: #f7f9fc; stroke: #d3dce7; stroke-width: 1.5 }
+    .authority { fill: #fff; stroke: #c7bcab; stroke-width: 1.5 }
+    .ledger { fill: #fff; stroke: #7aa694; stroke-width: 1.6 }
+    .flow { fill: none; stroke: #203b59; stroke-width: 2.1; marker-end: url(#arrow) }
+    .segment { fill: none; stroke: #203b59; stroke-width: 2.1 }
+    .reserve { fill: none; stroke: #8c6835; stroke-width: 1.8; stroke-dasharray: 6 5; marker-end: url(#reserve) }
+    .bus { fill: none; stroke: #8c6835; stroke-width: 1.8; stroke-dasharray: 6 5 }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#203b59"/></marker>
+    <marker id="reserve" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#8c6835"/></marker>
+
+    <g id="regional-stack">
+      <rect width="360" height="310" rx="12" class="boundary"/>
+      <path d="M90 117V131M251 117V131" class="segment"/>
+      <path d="M90 153V169" class="flow"/>
+      <path d="M251 153V169" class="flow"/>
+      <path d="M20 83H10V273H20" class="flow"/>
+      <rect x="20" y="53" width="307" height="64" rx="8" class="owner"/>
+      <text x="173" y="81" class="head" text-anchor="middle">Gateway and limiter</text>
+      <text x="173" y="103" class="detail" text-anchor="middle">Serve local clients</text>
+      <text x="90" y="147" class="label" text-anchor="middle">Upload check</text>
+      <text x="251" y="147" class="label" text-anchor="middle">Export debit</text>
+      <rect x="20" y="169" width="140" height="70" rx="8" class="node"/>
+      <text x="90" y="198" class="store" text-anchor="middle">Redis Cluster</text>
+      <text x="90" y="224" class="label" text-anchor="middle">Local buckets</text>
+      <rect x="175" y="169" width="152" height="70" rx="8" class="ledger"/>
+      <text x="251" y="198" class="store" text-anchor="middle">Spend ledger</text>
+      <text x="251" y="224" class="mono" text-anchor="middle">1,500 rights</text>
+      <rect x="20" y="255" width="307" height="37" rx="8" class="node"/>
+      <text x="173" y="280" class="detail" text-anchor="middle">On allow, forward to Pixie app</text>
+    </g>
+  </defs>
+
+  <rect width="1200" height="629" fill="#fff"/>
+  <text x="32" y="48" class="title">Admission in three regions</text>
+  <text x="1168" y="47" class="mono" text-anchor="end">9,000 exports per UTC hour</text>
+  <path d="M32 70H1168" stroke="#d9e1eb"/>
+
+  <path d="M555 142H642" class="reserve"/>
+  <rect x="270" y="101" width="285" height="82" rx="8" class="authority"/>
+  <text x="292" y="135" class="head">Global allocator</text>
+  <text x="292" y="161" class="detail">Reserves rights in advance</text>
+  <rect x="642" y="101" width="320" height="82" rx="8" class="authority"/>
+  <text x="664" y="135" class="head">Durable grant ledger</text>
+  <text x="664" y="161" class="mono">4,500 reserved · 4,500 free</text>
+
+  <use href="#regional-stack" x="32" y="264"/>
+  <use href="#regional-stack" x="420" y="264"/>
+  <use href="#regional-stack" x="808" y="264"/>
+  <text x="52" y="298" class="head">North America · A</text>
+  <text x="440" y="298" class="head">Europe · B</text>
+  <text x="828" y="298" class="head">Asia Pacific · C</text>
+  <path d="M412 183V225H379" class="bus"/>
+  <path d="M412 225H1155" class="bus"/>
+  <path d="M379 225V466H359" class="reserve"/>
+  <path d="M767 225V466H747" class="reserve"/>
+  <path d="M1155 225V466H1135" class="reserve"/>
+  <text x="430" y="213" class="label">Committed grants, 1,500 rights per region</text>
+
+  <path d="M32 601H61" class="flow"/>
+  <text x="74" y="607" class="label">Regional request path</text>
+  <path d="M319 601H348" class="reserve"/>
+  <text x="361" y="607" class="label">Grant reservation and delivery</text>
+</svg>

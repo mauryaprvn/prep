@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="338" viewBox="0 0 1200 338" role="img" aria-labelledby="title description">
+  <title id="title">An upload on one server</title>
+  <desc id="description">The Pixie API process authenticates user 42 and spends the last token in the local bucket. The handler writes the photo. A request sent with an empty bucket receives 429 instead.</desc>
+  <style>
+    text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #192536 }
+    .title { font-size: 30px; font-weight: 700 }
+    .head { font-size: 21px; font-weight: 650 }
+    .detail { font-size: 18px; fill: #47566a }
+    .mono { font: 17px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace }
+    .zone { font-size: 17px; font-weight: 650; fill: #47566a }
+    .node { fill: #fff; stroke: #bcc8d6; stroke-width: 1.5 }
+    .owner { fill: #fff; stroke: #5f8bc0; stroke-width: 1.7 }
+    .boundary { fill: #f7f9fc; stroke: #d3dce7; stroke-width: 1.5 }
+    .reject-text { font-size: 18px; fill: #8c351f }
+    .flow { fill: none; stroke: #203b59; stroke-width: 2.1; marker-end: url(#arrow) }
+    .allow { fill: none; stroke: #368164; stroke-width: 2.2; marker-end: url(#allow) }
+    .reject { fill: none; stroke: #a84630; stroke-width: 1.8; marker-end: url(#reject) }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#203b59"/></marker>
+    <marker id="allow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#368164"/></marker>
+    <marker id="reject" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#a84630"/></marker>
+  </defs>
+
+  <rect width="1200" height="338" fill="#fff"/>
+  <text x="32" y="48" class="title">An upload on one server</text>
+  <text x="1168" y="47" class="mono" text-anchor="end">POST /photos   ·   user:42</text>
+  <path d="M32 70H1168" stroke="#d9e1eb"/>
+
+  <rect x="231" y="94" width="717" height="211" rx="12" class="boundary"/>
+  <text x="254" y="121" class="zone">Inside the Pixie API process</text>
+  <path d="M183 183H254" class="flow"/>
+  <path d="M415 183H482" class="flow"/>
+  <path d="M682 183H753" class="allow"/>
+  <path d="M923 183H993" class="flow"/>
+  <path d="M582 225V255" class="reject"/>
+
+  <rect x="32" y="143" width="151" height="80" rx="8" class="node"/>
+  <text x="107" y="176" class="head" text-anchor="middle">Client</text>
+  <text x="107" y="202" class="detail" text-anchor="middle">User 42</text>
+
+  <rect x="254" y="143" width="161" height="80" rx="8" class="node"/>
+  <text x="334" y="176" class="head" text-anchor="middle">Authenticate</text>
+  <text x="334" y="202" class="mono" text-anchor="middle">user:42</text>
+
+  <rect x="482" y="141" width="200" height="84" rx="8" class="owner"/>
+  <text x="582" y="166" class="head" text-anchor="middle">Local limiter</text>
+  <text x="582" y="190" class="detail" text-anchor="middle">In-memory bucket</text>
+  <text x="582" y="213" class="mono" text-anchor="middle">1 → 0 tokens</text>
+
+  <text x="717" y="164" class="detail" text-anchor="middle" style="fill:#297258">allow</text>
+  <rect x="753" y="143" width="170" height="80" rx="8" class="node"/>
+  <text x="838" y="176" class="head" text-anchor="middle">Upload handler</text>
+  <text x="838" y="202" class="detail" text-anchor="middle">Process photo</text>
+
+  <rect x="993" y="143" width="175" height="80" rx="8" class="node"/>
+  <text x="1080" y="176" class="head" text-anchor="middle">Photo storage</text>
+  <text x="1080" y="202" class="detail" text-anchor="middle">Write photo</text>
+
+  <rect x="473" y="255" width="218" height="34" rx="7" fill="#fff4ef"/>
+  <text x="582" y="278" class="reject-text" text-anchor="middle">If empty, return 429</text>
+</svg>

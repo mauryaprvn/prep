@@ -659,6 +659,14 @@ def markdown_to_html(note: Path, text: str, mermaid_assets: list[str]) -> str:
             output.append(table)
             continue
 
+        # Keep explicit Markdown fragment targets in generated previews.
+        anchor = re.fullmatch(r'<a id="([A-Za-z][A-Za-z0-9_-]*)"></a>', line)
+        if anchor:
+            close_blocks()
+            output.append(f'<a id="{anchor.group(1)}"></a>')
+            index += 1
+            continue
+
         heading = re.match(r"^(#{1,6})\s+(.*)$", line)
         if heading:
             close_blocks()

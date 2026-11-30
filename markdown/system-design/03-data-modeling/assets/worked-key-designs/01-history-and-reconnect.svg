@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="209" viewBox="0 0 1000 209"
+     role="img" aria-labelledby="title desc">
+  <title id="title">Paging channel history and resuming the change stream</title>
+  <desc id="desc">In display order, after 10:00:02 and message m104, a smaller tuple
+    at the same time includes m103. Separately, the durable stream resumes after
+    position 540. Position 541 carries the newly committed m108, whose earlier
+    sent time is 10:00:01. The client applies the change before saving position 541.</desc>
+  <defs>
+    <marker id="next" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6"
+            markerHeight="6" orient="auto">
+      <path d="M0 0L10 5L0 10Z" fill="#617691"/>
+    </marker>
+  </defs>
+  <style>
+    text { font: 16px ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #152439; }
+    .lane { font-size: 19px; font-weight: 550; }
+    .label { font-size: 15px; fill: #425570; }
+    .value { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .rail { stroke: #cad4e0; stroke-width: 1.5; }
+    .link { stroke: #617691; stroke-width: 1.6; marker-end: url(#next); }
+    .box { fill: #f3f6fa; stroke: #cad4e0; }
+    .step { fill: #e5efff; stroke: #4576c9; }
+    .result { fill: #e1f3ec; stroke: #348978; }
+    .blue { fill: #164da0; }
+    .green { fill: #096657; }
+  </style>
+
+  <rect width="1000" height="209" fill="#fff"/>
+
+  <text x="24" y="25" class="lane">History page</text>
+  <text x="148" y="25" class="label">display order</text>
+  <line x1="24" y1="72" x2="976" y2="72" class="rail"/>
+  <text x="24" y="50" class="label">Last row returned</text>
+  <rect x="24" y="56" width="210" height="32" rx="4" class="box"/>
+  <text x="129" y="77" class="value" text-anchor="middle">(10:00:02, m104)</text>
+  <line x1="234" y1="72" x2="377" y2="72" class="link"/>
+  <text x="305" y="50" class="label" text-anchor="middle">seek below the pair</text>
+  <text x="382" y="50" class="label">Matching older row</text>
+  <rect x="381" y="56" width="210" height="32" rx="4" class="result"/>
+  <text x="486" y="77" class="value green" text-anchor="middle">(10:00:02, m103)</text>
+
+  <text x="24" y="126" class="lane">Reconnect</text>
+  <text x="130" y="126" class="label">durable stream in commit order</text>
+  <line x1="24" y1="173" x2="976" y2="173" class="rail"/>
+  <text x="24" y="151" class="label">Saved position</text>
+  <rect x="24" y="157" width="118" height="32" rx="4" class="box"/>
+  <text x="83" y="178" class="value" text-anchor="middle">540</text>
+  <line x1="142" y1="173" x2="179" y2="173" class="link"/>
+  <text x="184" y="151" class="label">Newly committed event carries an earlier send time</text>
+  <rect x="183" y="157" width="376" height="32" rx="4" class="step"/>
+  <text x="371" y="178" class="value blue" text-anchor="middle">541 · m108 · sent_at 10:00:01</text>
+  <line x1="559" y1="173" x2="600" y2="173" class="link"/>
+  <rect x="604" y="157" width="135" height="32" rx="4" class="step"/>
+  <text x="672" y="178" text-anchor="middle">Apply change</text>
+  <line x1="739" y1="173" x2="779" y2="173" class="link"/>
+  <text x="784" y="151" class="label">Contiguous checkpoint</text>
+  <rect x="783" y="157" width="193" height="32" rx="4" class="result"/>
+  <text x="879" y="178" class="value green" text-anchor="middle">save 541</text>
+</svg>

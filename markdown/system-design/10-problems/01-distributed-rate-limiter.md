@@ -1,942 +1,717 @@
 # Distributed Rate Limiter
 
-## Interview Positioning
+## 0. Replicas and the admission invariant
 
-A rate limiter that is correct on one server is wrong on five. Move a `10 uploads/minute` bucket into five API replicas and each replica hands out its own ten, so the limit the product promised is silently `50/minute`. Nothing in the algorithm is broken. The state is in the wrong place.
+Pixie, a photo-sharing API, starts with one server and an in-memory bucket of ten upload tokens per user. User 42 has one token left when they send `POST /photos`.
 
-The design problem is therefore a question about state: which of it must be shared, how exactly it must be shared, and what happens to traffic when the shared store is unreachable. The algorithm is a later and smaller decision. A staff-level answer threads three claims through the hour:
+![One Pixie API process authenticates user 42, spends the last local token, and allows the upload handler to write to photo storage](assets/distributed-rate-limiter-hld/02-single-server-architecture.svg)
 
-> 1. The limiter's only real state is a few bytes per **(rule, subject)** pair, and that state is written on every request. The workload is an ops-rate problem at request volume, with a storage footprint of a few gigabytes.
-> 2. Every state touch is a read-modify-write, so it must be **atomic per key** or two replicas spend the same token. Atomicity is the correctness boundary, and it is drawn inside the store, not in gateway logic.
-> 3. Exactness, fail-open behaviour, and region scope are properties of **each rule**, not of the limiter. `POST /login` and `GET /search` want opposite answers, and a design with one global answer is wrong for half its traffic.
+The API verifies the user and spends the last token inside the process. The upload handler then writes the photo. If another upload arrives before a token refills, the check returns `429` without invoking the handler.
 
-**The recognition signal.** You are in this problem when the ask is protection, fairness, or quota enforcement; the per-key state is tiny; and the write rate equals the request rate. That last property rules out an ordinary database and forces an in-memory store with server-side atomic scripts.
+After Pixie scales to five servers, any server can receive the same user's uploads. If each server starts with its own full balance and receives ten simultaneous uploads for that user, the user can get up to 50 admissions, or permissions to start work. The budget needs an owner all five servers can reach.
 
-Class design, interfaces, and algorithm implementations are in the companion LLD note: [rate-limiter-lld.md](../../lld/rate-limiter-lld.md).
+The **admission invariant** is the rule that must hold after every decision. If an upload costs one token, each allowed upload must consume one token from the budget it belongs to. If two requests reach different gateways, the servers that handle incoming API traffic before the application, both still draw from the same budget. When they race for the last token and no new token refills between checks, one gets it and the other is denied. For a strict quota, the budget must still hold when a gateway retries a timed-out check or a state store fails over.
 
----
+A rate limit controls arrivals over time. If 100 allowed searches each hold a database connection for 30 seconds, a pool with 20 connections can still fill immediately. A concurrency limit controls how many searches may hold a connection at once. A single request can also belong to several budgets. A search might use both a personal allowance and a share of the backend's capacity.
 
-## 0. The Trap: One Counter Per User
+In an interview, start with the subject, the budget and its time semantics, and the guarantee during a failure. Those choices tell you which state needs a shared owner.
 
-Name this early, because the single-counter mental model fails in four separate ways and each one is a question an interviewer will ask.
+### Four cases that change the design
 
-The naive design says: keep a counter per user, increment it on each request, reject above the limit. Four things break it.
-
-| What the naive model assumes | What actually happens | Where this note fixes it |
-| --- | --- | --- |
-| One process holds the counter | N replicas hold N counters, so the effective limit is `N × intended` | Section 3.5, phase 2 |
-| Increment is one step | `GET` then `INCR` is two round trips with a race window; two replicas both read `tokens=1`, both allow | Section 3.5, phase 2 |
-| One rule governs a request | A single `GET /search` is governed by global capacity, tenant quota, API-key budget, per-user fairness, and per-IP abuse, all at once | Section 10 |
-| A request rate bounds the load | `100 requests/minute` permits 100 simultaneous 30-second queries, which exhausts a connection pool the rate limit never noticed | Section 9 |
-
-The fourth row is the one candidates miss. A rate limit bounds arrivals over time. A concurrency limit bounds work in flight. An endpoint that holds a database connection for seconds needs the second kind, and no setting of the first kind substitutes for it.
-
-> [!IMPORTANT]
-> The per-replica over-admission in row one is the single most-asked follow-up in this problem. If you draw a limiter without saying where its state lives, expect the interviewer to add a second replica and wait.
-
----
+| Case | Design question |
+| --- | --- |
+| Five servers accept the same user's uploads | Where do all five find the same balance? |
+| Two servers see one remaining token | Which operation decides who gets it? |
+| A search uses a tenant budget and a backend budget | What gets charged if one check allows and the other refuses? |
+| Slow searches occupy every connection | Which reservation bounds work that has already started? |
 
 ## 1. Requirements
 
-### Functional
+| Pixie rule | Budget | Decision during a dependency outage |
+| --- | --- | --- |
+| Upload allowance for each signed-in user | Start with up to 10 uploads and refill at 10/minute in each region | Reject uploads until the budget is available |
+| Search capacity in one region | Capacity based on load tests of that region's backend | Allow through a smaller per-gateway emergency budget if the backend can absorb it |
+| Partner's export quota across all regions | At most 9,000 admitted exports in an aligned UTC hour | During an allocator outage, a healthy regional spender can keep using reserved rights. Refuse new admissions if it cannot commit a debit or has no valid rights. |
 
-- **Identify the subject.** Build a limit key from user ID, API key, tenant ID, IP address, device ID, service identity, route, or a combination.
-- **Enforce configurable policies**, for example:
-  - `100 requests/minute per user`
-  - `20 requests/second per IP for /login`
-  - `1,000 weighted points/minute per tenant`
-  - `200 concurrent requests per API key`
-  - `50,000 requests/second of global capacity for an expensive backend`
-- **Decide per request**: allow, reject, shadow-reject (log the denial, serve the request), challenge, or delay.
-- **Tell the client what happened**: `429 Too Many Requests`, `Retry-After`, the limit, the remaining budget, and the reset time, where exposing those is safe.
-- **Change rules without a deploy** of the application services.
+Pixie charges the export quota when it grants permission to start an export. If the export later fails in the application, it still consumed an admission. Charging only completed exports requires a different contract and durable completion accounting.
 
-### Non-Functional
+The limiter evaluates each request and returns an allow, a confirmed limit denial, or a check error. A rule can run in **shadow mode**, which records what the rule would have decided while leaving the live decision alone. Pixie targets 10 ms of added p99 latency, meaning 99% of the requests should spend at most 10 ms on the check. The platform can update rules without deploying application code and sets expiry on disposable state so idle subjects stop occupying memory.
 
-- **Added latency** under 10 ms at p99 on the common path. The limiter sits in front of every request, so its latency is added to every route's budget.
-- **Availability above the system it protects.** A limiter that fails closed on a store timeout converts a cache incident into a full outage.
-- **Write throughput equal to request throughput**, multiplied by the number of rules per request. Denied requests still write.
-- **Bounded memory.** Idle subjects and expired windows age out without an operator sweeping them.
-- **Atomic per key** within one shard. Approximation across regions or local caches is allowed when it is deliberate and its bound is written down.
-- **Operable.** Shadow mode, staged enforcement, per-rule metrics, and rollback by config version.
+### Rules and decisions
 
-### Explicit Non-Goals (S4: What Not To Build)
+A rule needs a route match, a subject, a budget, and an action. Pixie can express a signup rule with a subject of trusted source IP and a login rule with a subject of verified account ID. A tenant search budget can spend points proportional to estimated query work. A connection-pool rule tracks active reservations and releases one when work ends.
 
-- **Historical traffic analytics.** The limiter's state is a few live counters with short TTLs. Querying "how often did tenant acme get throttled last quarter" is a job for the metrics pipeline that consumes the limiter's decision log.
-- **Billing-grade global exactness**, unless the interviewer asks for contractual quota enforcement. Section 12 shows what exactness costs and how to buy it for one rule rather than for all of them.
-- **Client-side limiting as the defence.** A cooperating SDK with backoff reduces load, and an attacker simply does not use it. Servers enforce.
-- **A general policy engine.** Rules match on request attributes and produce limits. Arbitrary business logic in the request path makes rule evaluation unbounded in cost and impossible to cache.
-- **Queueing excess work.** Rejecting is cheap and the client can retry. Holding requests converts a rate problem into a memory and timeout problem on the limiter. Internal job systems are the exception, covered in section 9.
+A normal check returns enough information to choose and explain the next action. An enforced denial can return `429 Too Many Requests` with a useful retry estimate. An authentication route can ask for an extra verification step instead. An internal work queue can delay jobs up to its own deadline and capacity. Each of these actions happens at a specified point in the request path.
 
----
+Bound how many new subjects a rule can create, and measure limiter availability separately for different rule classes. A degraded search route may remain available through a small emergency budget. For exports, the allocator reserves budget for each region in advance. A regional spender records each debit against its own reserved rights.
 
-## 2. Clarifying Questions (S5)
+### Scope (S4)
 
-Ask three or four, then commit to assumptions.
+Keep historical usage in an analytics pipeline. Enforce at a server-controlled entry point, where even clients without Pixie's SDK must pass the check. Use a small schema for rules so their matching cost is predictable. Synchronously reject excess public API traffic. An internal pipeline can choose bounded queueing when its callers can tolerate the delay.
 
-| Question | Why it changes the design |
+## 2. Clarifying questions (S5)
+
+| Ask | Design decision |
 | --- | --- |
-| **Are clients authenticated at the point the check runs?** | Decides whether strong per-user and per-tenant limits are possible at all, or whether you are limited to IP and route. |
-| **Is the goal abuse prevention, fairness, cost control, or backend protection?** | Abuse prevention fails closed; backend protection usually fails open behind a local limiter. Opposite defaults. |
-| **Reject, delay, challenge, or queue?** | Public APIs reject. Login flows challenge. Internal pipelines may delay, which changes the algorithm to a leaky bucket. |
-| **Is exact global enforcement required, and for which rules?** | Exact cross-region limits cost a round trip and an availability dependency. The answer is almost never "all of them". |
-| **How many rules apply to one request?** | Three rules at 1M RPS is 3M state operations per second, which decides whether descriptors must be batched into one call. |
-| **What is the peak RPS and the shape of the key distribution?** | A uniform key distribution shards cleanly. One tenant at 30% of traffic needs hot-key work from day one. |
+| Who should share a budget, and can you verify that identity at the check? | After authentication use the verified user, API key ID, or tenant. Before authentication use information the gateway can verify, such as the route and trusted source IP. |
+| Is the budget a burst plus a sustained rate, an aligned window, or any trailing interval? | Ten uploads immediately plus refill, ten per UTC minute, and ten in every trailing 60 seconds admit different traffic. |
+| Do we count attempts, admissions, completed work, or weighted cost? | The choice determines when to charge, how to handle retries and what an idempotency key identifies. An idempotency key lets the system recognize another attempt at the same operation. |
+| Which requests can continue when the shared state is unreachable? | Establish which routes can use a reduced local budget and which need a trustworthy decision. |
+| Which limits apply globally, and how much error is acceptable? | Record excess admissions and unused capacity separately. A strict cap can survive by refusing traffic even while some budget sits idle elsewhere. |
+| What are peak traffic and the busiest subjects? | Size both the fleet and its busiest shard, the server group that owns a subset of keys. An even average can hide a saturated owner. |
 
-The authentication question matters most, so settle it first. The limiter can only enforce limits on identities it can verify where the check runs. If the gateway has already validated a JWT, session, or API key, it can build trustworthy subjects and enforce fairness before traffic reaches application code:
+Pixie can apply a verified user rule after authenticating an upload. For signup, the gateway can combine a route-wide cap with a source-IP rule. An office may share one public IP through network address translation (NAT), so an IP rule groups those users together. It also misses activity distributed over many IPs.
 
-```text
-Authenticated at the edge:
-  user:123          -> 100 requests/minute
-  tenant:acme       -> 10,000 requests/minute
-  api_key:k_abc     -> 500 requests/minute
+For an authenticated search request, the gateway can form subjects such as `user:42`, `tenant:acme`, and `api_key_id:k123` from the same verified identity context. For anonymous signup it can form `route:/signup` and `ip:203.0.113.7+route:/signup`. If identifying the tenant depends on a database lookup in the application, that tenant check runs there. Keep a coarse edge or gateway check in front of it to protect the lookup itself.
 
-Anonymous at the edge:
-  ip:203.0.113.7                   -> 60 requests/minute
-  ip:203.0.113.7 + route:/login    -> 10 attempts/minute
-  global:/signup                   -> 5,000 requests/minute
-```
+## 3. Sizing the request path
 
-The anonymous keys still earn their place for signup and login abuse and for broad overload protection. They are weaker in both directions: one corporate NAT puts thousands of real users behind a single IP, and a botnet rotates through thousands of IPs to stay under a per-IP limit. Treat IP as a secondary signal, never as the only counting dimension.
-
----
-
-## 3. Sizing: An Ops-Rate Problem, Not A Storage Problem
-
-Assume a public HTTP API: 1M peak RPS, 100M daily active users, 2 to 5 rules per request (call it 3), a 10 ms p99 budget for the check, and three regions.
-
-**State operations** scale with requests times rules:
+Assume 1 million peak requests per second (RPS) across three regions, three applicable rules per request on average, and 10 million distinct active subjects with three live keys each. Size the busiest region, using the global figures here to estimate the amount of work.
 
 ```text
-1 M RPS x 3 rules = 3 M read-modify-writes/s
-
-one Redis node sustains roughly 100 K EVAL round trips/s
-  (simple pipelined GET/SET reaches ~1 M/s, but a Lua
-   read-modify-write is a full round trip plus script execution)
-
-3 M / 100 K  =>  ~30 nodes if each rule is its own call
-1 M / 100 K  =>  ~10 nodes if all 3 rules ride one call
+1,000,000 requests/s × 3 checks/request = 3,000,000 rule checks/s
+1 request to the limiter service per incoming request = up to 1,000,000 RPCs/s
+10,000,000 subjects × 3 keys/subject × 100 B/key = 3 GB on primaries
 ```
 
-Batching the three rules into a single call is a 3× difference in cluster size, so the first architecture you draw should already do it.
+A **primary** is the server in a shard that accepts updates. A **rule check** reads the current budget, evaluates the request, and updates the state if the algorithm charges it. A denial can still require a read and an evaluation. An **RPC** is a network call to the limiter service. That service can receive three Redis-backed checks in one RPC. Redis still evaluates all three. If the keys belong to three different shards, the limiter sends a command to each. If co-located keys can share a script, measure how much work that larger script saves.
 
-**Latency** is the tighter constraint:
+The 100 bytes per key is an illustrative average, including the key, value and their per-key overhead. Measure the actual average under the deployed Redis encoding, then add replication, process overhead under load, and headroom. For throughput, suppose a load test at the latency target supports 50,000 *representative rule checks* per primary per second. At 60% target utilization, 3 million checks/s requires about 100 primaries in aggregate before accounting for regional placement and skew. Recalculate with measured capacity, including the actual mixture of same-slot scripts, denials, and hot keys.
 
-```text
-same-region network RTT          ~0.5-1 ms
-gateway -> rate limit service    1 hop
-rate limit service -> Redis      1 hop
-                                 ----
-                                 ~2-4 ms with service and script time
-budget                           10 ms p99
-```
+The 10 ms target covers gateway-to-limiter networking, storage commands, and queueing in both services. If the limiter dispatches independent shard commands in parallel, the slowest required result controls the decision. Measure the combined p99 under peak load together with confirmed decisions, check timeouts, and fallback outcomes by rule class. The p99 of successful checks can look healthy while 5% of attempts time out. Set storage and service deadlines inside the latency budget to leave time for the gateway to apply its failure policy.
 
-Two sequential hops already spend a third of the budget, and p99 is where retries and tail latency live. That leaves no room for a per-rule round trip or a cross-region check on the request path. Anything that cannot fit must be made local, batched, or asynchronous.
+### Worked latency and memory estimates
 
-**Memory** is the loose constraint:
+Pixie also sets a 10 ms deadline for an individual limiter step. Reserve 2 ms at the gateway for processing a response or applying fallback. Give the limiter-service call an 8 ms deadline. Within that call, the service can allow at most 5 ms for shard responses and preserve time for its own routing and reply. These nested deadlines bound how long the caller waits for a decision. A slow shard can time out without waiting for its own default network timeout. The service must also bound its internal queue and cancel abandoned work where cancellation is safe. A debit already committed remains committed.
 
-```text
-~100 B per key (token count, last-refill timestamp, key name, overhead)
-10 M concurrently active subjects x 3 rules x 100 B = 3 GB
+For example, assume 0.7 ms for the gateway/service round trip, 0.8 ms for the service/store round trip, and 1.0 ms for service, queueing, and store execution on one sample. That request spends about 2.5 ms. If it calls three shards in sequence at 0.8 ms per round trip, the network portion rises from 1.5 ms to 3.1 ms. Parallel dispatch can avoid two sequential waits, but the response time then depends on the slowest required shard. Measure p99 for that combined request path under the actual workload.
 
-with a 10-minute idle TTL, inactive subjects never accumulate
-```
+For memory, size for live keys rather than daily active users. If traffic creates 20,000 *distinct* new bucket keys per second for ten minutes and none has expired yet, those arrivals alone can add 12 million live keys. At the illustrative 100 bytes per key that is about 1.2 GB on primaries, plus replication and overhead. Bursts of new keys can change the sizing constraint even with a flat overall request rate. Ordinary request traffic mainly stresses throughput. High-cardinality keys and sliding logs can make memory the tighter constraint.
 
-Three gigabytes across a ten-node cluster is nothing. The cluster exists for operations per second, not for capacity.
+## 3.5. From one process to 1 million requests per second
 
-> [!IMPORTANT]
-> The sizing decides the shape of the design: shard by key so no single node owns the write rate, keep values to a handful of fields, and make every touch one atomic batched call. Storage never enters the argument.
+![Pixie grows from one 50-RPS process to one million requests per second across three regions](assets/distributed-rate-limiter-hld/00-pixie-growth.svg)
 
----
+Pixie starts at about 50 RPS on one server. By 10,000 RPS it has five replicas in one region. At 200,000 RPS Pixie launches in three regions, so distant uploads can depend on an inter-region link just to check a budget. At 1 million RPS, a large tenant can saturate one shard, and a policy rollout can affect enough legitimate clients to require a controlled migration. Each stage keeps the same upload semantics from the previous stage or explicitly changes the rule's scope.
 
-## 3.5 Progressive Walkthrough: From One Server To 1M RPS
+### Phase 1. Refill one upload bucket
 
-**Running example: Pixie**, a photo-sharing API with two endpoints, `POST /photos` and `GET /search`. Each phase below grows Pixie's traffic by about an order of magnitude or adds one hostile constraint, exactly one thing breaks, and the next move is forced rather than chosen. Sections 4 to 18 then add the detail each phase skipped.
+A **token bucket** stores a balance and the time at which that balance was saved. It starts full. On each upload, the limiter adds elapsed time times the refill rate, caps the result at the bucket's capacity, then subtracts the cost if enough tokens exist. The system calculates refill when traffic arrives. No timer needs to visit idle users.
 
-```mermaid
-flowchart LR
-    P1[Phase 1<br/>1K users, 50 RPS<br/>one server]
-    P2[Phase 2<br/>100K users, 10K RPS<br/>N replicas, one region]
-    P3[Phase 3<br/>10M users, 200K RPS<br/>three regions]
-    P4[Phase 4<br/>100M DAU, 1M RPS<br/>production]
-    P1 --> P2 --> P3 --> P4
-```
-
-| Phase | New constraint | What is added | What still breaks after it |
+| Time | State after refill | Request | State after the decision |
 | --- | --- | --- | --- |
-| 1 | Any limit at all | In-process token bucket | Cannot survive a second server |
-| 2 | N replicas over-admit by N× | Shared state in Redis, one atomic script per check | One region is the availability ceiling |
-| 3 | Cross-region latency and partitions | Regional limits for loose rules, quota leases for strict ones | A single hot key still saturates one shard |
-| 4 | Skewed keys, rule changes, partial failure | Local prefilter, shard isolation, staged rollout, per-rule failure policy | Nothing structural; this is the staff answer |
+| 12:00:00 | 10 tokens | Ten uploads | Allow all ten. Save 0. |
+| 12:00:03 | 0.5 tokens | One upload | Deny. The saved balance can stay at 0 as of 12:00:00. |
+| 12:00:06 | 1 token | One upload | Allow. Save 0 as of 12:00:06. |
 
-### Phase 1: One Server, One Bucket
+Capacity controls the immediate burst and refill controls the sustained rate. Starting full, a bucket with capacity `B` and refill `r` can admit at most `B + r × Δt` units in an interval of length `Δt`. Pixie's 10-token bucket refilling at 10/minute can admit up to 20 units over 60 seconds if the interval includes both endpoints. If product promises a ceiling over every trailing minute, use the window semantics in section 9.
 
-Pixie launches on one box. Product asks for "no more than 10 photos per minute per user". One rule, one subject dimension, one process.
-
-A **token bucket** holds this. Each user gets a bucket of capacity 10 that gains tokens at 10 per minute. An upload takes one token; an empty bucket returns `429`. Tokens are not added by a background timer. They are computed on access from the elapsed time since the last access, which is why the structure costs `O(1)` memory per user and `O(1)` time per request regardless of how many users are idle.
-
-```mermaid
-flowchart LR
-    C[Client] --> S[Pixie API server]
-    S --> M[(In-process map<br/>user_id to bucket)]
-    S --> DB[(Postgres)]
-```
+When workers share a map, hold a lock around the complete update to the user's entry. The update stores the balance and its time together.
 
 ```text
-on request(user_id):
-  bucket = state[user_id] or new Bucket(capacity=10, refill=10/min)
-  elapsed = now - bucket.last_access
-  bucket.tokens = min(10, bucket.tokens + elapsed * 10/60)
-  bucket.last_access = now
-  if bucket.tokens >= 1:
-    bucket.tokens -= 1
-    return ALLOW
-  return DENY
+lock user bucket
+balance = min(capacity, saved_balance + rate × elapsed_since_save)
+if balance < cost: release lock and return DENY
+save (balance − cost, now)
+release lock and return ALLOW
 ```
 
-Capacity and refill rate are two independent settings, and the difference matters later. The refill rate sets the sustained throughput a user gets. The capacity sets how much of an unused allowance they may spend at once. A capacity of 10 with a refill of 10/minute lets a user who has been idle for a minute upload all ten photos in one second and then wait. Lowering capacity to 3 keeps the same long-run rate while smoothing the burst.
+An idle map needs cleanup under the same expiry rule as a shared store. Otherwise a launch with a few thousand users can grow into a map of everyone who ever uploaded. Once the load balancer can route the next upload to a different process, its worker lock has no effect on the first process's bucket.
 
-A fixed-window counter would also satisfy the stated requirement, and it has a boundary flaw: a user who sends 10 at 11:59:59 and 10 at 12:00:01 sends 20 in two seconds while no window ever recorded more than 10. The token bucket has no such edge because refill is continuous in elapsed time.
+### Phase 2. Share the bucket and consume the last token
 
-The structural lesson is that the algorithm (token bucket) and the subject (`user_id`) are independent choices. That separation survives every phase below even as the storage underneath it changes completely.
+Pixie's load balancer spreads requests across five API replicas. Give those replicas one shared bucket per user in the region.
 
-**Why phase 2 exists.** Pixie reaches the front page of a newsletter, traffic goes to 10K RPS, and one box cannot serve it. Adding replicas is routine. It also breaks the limit.
+![The load balancer sends two uploads to different API replicas, and both replicas check one bucket on the eu Redis primary](assets/distributed-rate-limiter-hld/03-shared-regional-bucket.svg)
 
-### Phase 2: Many Replicas, One Region
+The figure follows calls A and B to the same primary in `eu`. A's check executes first and consumes the remaining token. Replica A runs its upload handler. Replica B returns `429` after the primary refuses B's check. A **Redis replica** copies the primary's state asynchronously and can be promoted if the primary fails. Section 12 shows the specific state the new primary can recover.
 
-With five API replicas, each holding its own map, one user uploads `10 tokens × 5 replicas = 50 photos/minute` before any single bucket runs dry. The load balancer spreads their requests, so each replica sees a fifth of the traffic and applies the full limit to it. The limit promised to product is quietly five times looser, and nothing logs an error.
+The topology gives the requests one balance. The order of the operations inside Redis decides whether both requests can spend it.
 
-```mermaid
-flowchart LR
-    C[Clients] --> LB[Load Balancer]
-    LB --> S1[Replica 1<br/>own bucket: 10 tokens]
-    LB --> S2[Replica 2<br/>own bucket: 10 tokens]
-    LB --> S3[Replica 3<br/>own bucket: 10 tokens]
-    S1 -. each enforces 10/min .-> X[(Effective limit<br/>N x 10/min)]
-    S2 -.-> X
-    S3 -.-> X
-```
+![Two API replicas check one remaining token with separate commands and then with an atomic script](assets/distributed-rate-limiter-hld/01-last-token-race.svg)
 
-The fix is to move the bucket out of process so that every replica reads and writes the same bucket for `user:42`. A Redis Cluster is the usual choice, because the per-key state is a few bytes, the access pattern is a point read-modify-write, and the write rate equals the request rate. A disk-backed database would need the same number of writes with durability guarantees nobody asked for.
+When A and B both read 1 before either updates the balance, they can both admit an upload. Moving the decision into Redis makes refill, check, and consume **atomic**. The primary finishes one script before processing the next command, so B sees the balance A left. Which request wins depends on execution order. The figure assumes both arrivals fall within the same clock tick, so refill adds zero between them.
 
-```mermaid
-flowchart LR
-    C[Clients] --> LB[Load Balancer]
-    LB --> S1[API replica 1]
-    LB --> S2[API replica 2]
-    LB --> S3[API replica 3]
-    S1 -- EVALSHA --> R[(Redis Cluster<br/>rl:v1:r_upload:user:42)]
-    S2 -- EVALSHA --> R
-    S3 -- EVALSHA --> R
-```
+Redis fits the regional rule because each check changes a small keyed record, the key can be routed to one owner, and Pixie tolerates a bounded burst from a single reset. A transactional database can also enforce the rule using a conditional update at one row. It still has to serialize work on that row. Compare measured update capacity, replication cost, latency, and durability needs before choosing the store. Pixie spends the stronger durability budget on partner exports.
 
-Sharing the key is necessary and not sufficient. Writing it as `GET tokens` followed by `DECR` reintroduces the same bug one layer down: two replicas both read `tokens=1`, both decide they may proceed, both decrement, and both allow. The limit is now wrong by the number of requests that happen to interleave rather than by the replica count, which is harder to notice and harder to reproduce.
+Putting the debit inside `MULTI`/`EXEC` after a client-side read leaves the earlier read outside the transaction. Watching the key with Redis `WATCH` before the read makes the transaction conditional on the key remaining unchanged, but contending requests can then abort and retry. In the script, execution order settles the race during the first call. [Redis transactions](https://redis.io/docs/latest/develop/using-commands/transactions/)
 
-Refill, check, and decrement have to happen as one indivisible operation at the store. Redis runs Lua scripts single-threaded with no other command interleaved, which makes a script the natural place to draw that boundary:
+The script below assumes Redis 7 or later and a fixed bucket configuration for the key. Validate positive finite inputs before calling it, and pass the TTL as a positive integer. The service sends the key, capacity, tokens per second, request cost in tokens, and an idle time to live (TTL) in milliseconds. The TTL must cover a full refill from empty. Reject a permanently oversized request before calling the script. Each result has the decision, the whole tokens remaining, and a retry delay in milliseconds.
 
 ```lua
 -- KEYS[1] = bucket key
--- ARGV    = capacity, refill_per_sec, now_ms, cost, idle_ttl_ms
-local cap    = tonumber(ARGV[1])
-local rate   = tonumber(ARGV[2])
-local now_ms = tonumber(ARGV[3])
-local cost   = tonumber(ARGV[4])
-local ttl_ms = tonumber(ARGV[5])
+-- ARGV = capacity, tokens_per_second, cost, idle_ttl_ms
+local capacity = tonumber(ARGV[1])
+local rate = tonumber(ARGV[2])
+local cost = tonumber(ARGV[3])
+local ttl_ms = tonumber(ARGV[4])
 
-local state  = redis.call('HMGET', KEYS[1], 'tokens', 'last_ms')
-local tokens = tonumber(state[1]) or cap
-local last   = tonumber(state[2]) or now_ms
-
-tokens = math.min(cap, tokens + (now_ms - last) * rate / 1000)
+local clock = redis.call('TIME')
+local now_ms = tonumber(clock[1]) * 1000 + math.floor(tonumber(clock[2]) / 1000)
+local state = redis.call('HMGET', KEYS[1], 'tokens', 'last_ms')
+local last_ms = tonumber(state[2]) or now_ms
+local saved_tokens = tonumber(state[1]) or capacity
+local effective_ms = math.max(now_ms, last_ms)
+local tokens = math.min(capacity, saved_tokens + (effective_ms - last_ms) * rate / 1000)
 
 if tokens < cost then
-  redis.call('PEXPIRE', KEYS[1], ttl_ms)
-  return {0, math.floor(tokens)}
+  local wait_ms = (effective_ms - now_ms) + (cost - tokens) * 1000 / rate
+  return {0, math.floor(tokens), math.ceil(wait_ms)}
 end
 
-redis.call('HSET', KEYS[1], 'tokens', tokens - cost, 'last_ms', now_ms)
+local remaining = tokens - cost
+redis.call('HSET', KEYS[1], 'tokens', string.format('%.17g', remaining),
+           'last_ms', effective_ms)
 redis.call('PEXPIRE', KEYS[1], ttl_ms)
-return {1, math.floor(tokens - cost)}
+return {1, math.floor(remaining), 0}
 ```
 
-Three properties come out of this script, and a later section depends on each of them.
+The deny path changes neither balance nor expiry. A later check can compute the same refill from the last saved balance. By the time the key expires, ordinary elapsed time would have made the bucket full anyway. This relies on the TTL and time assumptions in section 7. Floating-point arithmetic and millisecond resolution are suitable for this approximate abuse rule.
 
-**It is atomic per key.** Every command inside one `EVALSHA` runs with no other client's command between them, so the read-modify-write cannot interleave. The guarantee rests on one condition: the keys the script touches live in one slot, so one script owns every mutation of them. Two rules on two shards are two scripts with no ordering between them, and section 12 picks up what that costs.
+The primary's clock avoids disagreement between gateways. The clamp also prevents a backwards step from crediting the same elapsed interval twice on that primary. A forward clock jump or promotion to a server with a different clock can still refill or expire a bucket early. The script's atomicity covers concurrent execution on one healthy primary. Section 12 covers what survives a failover. [Redis Lua API](https://redis.io/docs/latest/develop/programmability/lua-api/)
 
-**Idle keys expire themselves.** `PEXPIRE` on every path means memory tracks concurrently active subjects, not every subject who ever sent a request. Phase 1's in-process map had the same need and nobody noticed at 1,000 users.
+The limiter service can cache the script on each primary and call it with `EVALSHA`. If the primary returns `NOSCRIPT`, it did not execute that check. Load the script and retry within the existing deadline. If the service sees a timeout or loses the connection, it cannot infer whether the previous check ran. Section 12 handles that case. [Redis script cache](https://redis.io/docs/latest/develop/programmability/eval-intro/#cache-volatility)
 
-**The deny path does not write.** A client being refused costs one read and a TTL refresh, so a flood of rejected requests does not multiply the write load on the shard that is already under pressure.
+### Phase 3. Put admission decisions in each region
 
-> [!WARNING]
-> Refresh the TTL on the deny path as well. If only the allow path extends it, a subject under sustained refusal stops touching the key's expiry, the key expires mid-flood, the next request finds no state, and the bucket silently resets to full capacity. The limiter then admits a full burst to exactly the client it was refusing.
+A shared store in North America forces European uploads to wait for a transatlantic round trip. If that trip takes 80 ms, it alone exceeds the 10 ms budget. Move the upload bucket into each region. With three independently initialized buckets of 10, a user reaching all three can burst 30 uploads at once and sustain up to 30 uploads/minute after the burst. Pixie accepts this for the regional upload rule.
 
-`now_ms` arrives from the caller in the script above, which means the refill arithmetic depends on each replica's clock. A replica running two seconds fast grants two seconds of extra tokens on its first touch of every key. Calling `redis.call('TIME')` inside the script instead gives one clock for all callers; scripts replicate their effects rather than their source from Redis 5 onward, so a non-deterministic command inside a script is safe for replicas. Pass the time from the caller only when you need the same script to run against a store without a usable clock.
+A user who usually reaches the same region sees one budget. During routing failover, the same user may reach a region whose bucket starts full. Pixie makes that behavior part of the upload contract. A home region per user is another design when normal traffic stays near its home and the product prefers one owner. A request arriving elsewhere then pays the remote hop or waits for a safe ownership change.
 
-**Why phase 3 exists.** Pixie launches in Europe and Asia. Every check now crosses the Atlantic to the Redis cluster in `us-east-1`, which adds 80 to 150 ms to requests whose entire budget was 10 ms. A transatlantic partition also means European uploads depend on a link they cannot reach.
+For exports, enforcing 9,000 independently in all three regions permits 27,000 in an hour. Pixie instead gives each region a **quota grant**, a reserved share of the 9,000 rights for that hour. One right permits one export admission.
 
-### Phase 3: Three Regions
+![Three regional gateways check uploads in local Redis and exports in local spend ledgers, while a global allocator distributes committed grants off the request path](assets/distributed-rate-limiter-hld/06-multi-region-architecture.svg)
 
-One Redis Cluster in one region is the limiter's availability ceiling and its latency floor. During a partition every European gateway gets a timeout from the limiter and has to choose between admitting unchecked traffic and refusing everything. Both answers are bad, and which one is less bad depends on the rule.
+An upload in Europe checks Europe's Redis cluster, which owns the user's regional bucket. An export that passes its ordinary checks spends a right from the European grant at the local quota spender. The spender commits the debit in its durable ledger before the gateway forwards the request to the application.
 
-Two mechanisms resolve this, and the choice between them is per rule.
+The global allocator records each grant before issuing it. After committing three grants of 1,500, it can allocate at most 4,500 more this hour until it verifies an unused return. An existing grant lets Europe handle new admissions without contacting the allocator. Section 12 walks through how the allocator and spender recover when a region disappears during that hour.
 
-**Independent regional limits**, for rules where bounded overshoot is acceptable. Run one Redis Cluster per region and let each region enforce the full limit against the traffic it sees. The rule `user:42 → 10 uploads/min` becomes 10 per minute in each region the user reaches. For a user pinned to one region by latency-based DNS this is indistinguishable from the exact limit. A roaming user or a distributed attacker can reach `10 × R`, which for three regions is 30 uploads a minute against an abuse rule, and that is usually fine. It is not fine for a quota a customer pays for.
+### Phase 4. Protect the limiter itself
 
-**Quota leasing**, for a strict global rule. The allocator preallocates spend rights to regions, then the request path spends them locally. For a 9,000-request quota window, three grants of 1,500 reserve 4,500 from that window. The allocator can issue at most the remaining 4,500 until it learns which outstanding rights were unused.
+Pixie's large tenant Acme sends thousands of search requests per second. The tenant's requests all check one key, even if individual user keys spread evenly. Give unusually busy keys room away from ordinary user traffic, and reject obvious floods with a cheap prefilter at each gateway. A **prefilter** applies a separate local rule before a shared check. Its budget determines which bursts it drops early. Section 11 compares it with allocating spend rights.
 
-![Three regional grants reserve part of the global window](assets/distributed-rate-limiter-hld/08-quota-grants.svg)
+New rules start in shadow mode and roll out by cohort, a group assigned by a stable subject or region. When the shared check fails, the gateway consults the route's policy from section 1. The limiter now needs a stable way to map a request to the correct state and to report the decision that came back.
 
-The grant record includes the window, region, generation, and size. Each region's spending path durably consumes a right with the grant's identity. If regional failover can restore spent tokens, pause that grant until its state is recovered, or fence the previous spender and account for all of that grant as spent. A replacement allocator recovers committed grants before issuing new ones.
+By this stage, the request path and its operating controls cover these decisions.
 
-An expired grant may already have been spent. Reclaim only verified unused rights after ensuring that the old grant can no longer be used. For a fixed window, count ambiguous grants against that window. When the allocator is unavailable, regions can spend their valid, already allocated rights, then apply the rule's outage policy. Rights within the 9,000 cap are valid admits, including during the outage.
-
-If an approximate abuse rule allows duplicated rights, derive an error budget from the largest number of grants that can overlap after failover. With one grant of 1,500 per region outstanding, duplicating all three can permit 4,500 extra admits. Multiple overlapping grants need a larger bound. Smaller grants lower this bound if the maximum number outstanding stays fixed. They require more allocator calls.
-
-**Why phase 4 exists.** Pixie signs a national news outlet. Their `tenant:acme:/search` traffic drives thousands of requests per second at a single Redis key, so one shard in each region now carries a slice of traffic that the other shards do not see. At the same time support wants new rules shipped without a deploy, and a botnet has found `POST /signup`.
-
-### Phase 4: Production
-
-The earlier phases treated every key and every rule as equivalent. Real traffic is skewed on both axes: a few keys take most of the volume, a few rules misbehave, and one careless rule rollout refuses legitimate traffic faster than any outage. Five refinements turn the phase 3 design into something operable.
-
-```mermaid
-flowchart LR
-    C[Clients] --> CDN[CDN / WAF<br/>IP and geo abuse]
-    CDN --> GW[Gateway / Envoy<br/>local token buckets<br/>compiled rule cache]
-    GW -- common path --> RLS[Rate limit service]
-    RLS --> R[(Redis Cluster<br/>hot keys on isolated shards)]
-    GW -. store unreachable .-> Local[In-process emergency limiter]
-    Config[Versioned rule config] --> GW
-    Config --> RLS
-    GW --> Metrics[Metrics / audit / shadow log]
-    GW --> App[Application services]
-```
-
-1. **A local prefilter in front of the global check.** Each gateway runs an in-process bucket sized to a small fraction of the global limit, and only requests that pass it reach the rate limit service. The prefilter is deliberately loose, because its job is to absorb obvious floods before they become load on the limiter itself. Without it the rate limit service saturates first under attack, and it now sits in the path of every request.
-2. **Hot-key isolation.** Route predictably hot keys such as `global:/search` and `tenant:acme:*` onto their own shards, so one tenant's traffic cannot starve the shard that also holds a hundred thousand ordinary user keys. Section 11 covers how, and what splitting a key costs in exactness.
-3. **Shadow mode and staged enforcement.** A new rule first evaluates and logs without blocking, so you see how much real traffic it would have refused. Then it enforces for 1%, 10%, 50%, 100% of traffic, ramped by tenant or region. Every step is a config version, so rollback is a version change rather than a deploy.
-4. **A failure policy per rule.** `GET /search` fails open behind the local prefilter, because a limiter incident should not become a search outage. `POST /login`, `POST /signup`, and `POST /payment` fail closed, because a brief refusal costs less than a credential-stuffing run that nothing counted. Writing this as one global setting means it is wrong for half the routes.
-5. **Weighted cost and separated counting.** A GraphQL query that touches six resolvers costs 100 points where `GET /profile` costs 1, so the limit bounds work rather than request count. And the thing counted need not be the thing restricted: count failed `/login` attempts, then refuse the offending identity on every authentication route.
-
-> [!TIP]
-> Test your grasp of this phase by removing one of the five and naming the specific failure that follows. If you cannot, the corresponding section below is the one to reread.
-
----
-
-## 4. Core Entities
-
-| Entity | What it is |
+| Change | What it protects |
 | --- | --- |
-| **Request context** | Everything the limiter may match on: method, route template, headers, client IP, auth claims, API key ID, tenant, region, timestamp, and the request's cost. |
-| **Rule** | A policy: match conditions, which attributes form the subject, algorithm, limit, window or refill rate, action on breach, and failure behaviour. Identified by a stable ID such as `r_user_search_100rpm`. |
-| **Descriptor** | The subject a particular request belongs to under a particular rule, built from the request context. For example `user:42:route:GET_/v1/search`. |
-| **Limit state** | The few mutable fields the algorithm keeps for one `(rule, descriptor)` pair: token count and last-refill time, or a window counter, or a set of in-flight leases. |
-| **Decision** | `ALLOW`, `DENY`, `SHADOW_DENY`, or `ERROR`, plus the remaining budget, the reset time, and which rule decided. |
+| Gateway prefilter | Keeps obvious excess traffic away from the limiter service and Redis |
+| Isolation for Acme's search key | Preserves capacity for unrelated keys on other shards |
+| Shadow mode and stable cohorts | Gives operators a chance to see legitimate traffic that a new rule would refuse |
+| Per-rule fallback | Lets searches continue within a small emergency budget while strict exports require a provable debit |
+| Weighted search checks and separate outcome counters | Lets a rule protect server work or count failed attempts, even when each request has a different cost or outcome |
 
-The pair that is easy to confuse is rule and descriptor, and the key design in section 7 depends on keeping them apart. The rule says what the limit is. The descriptor says whose it is. Neither alone addresses a bucket.
+## 4. Core entities
 
----
+Trace one request from user 42 to `POST /photos`.
 
-## 5. Access Patterns
+| Entity | Value in the upload check |
+| --- | --- |
+| Request context | Method `POST`, route template `/photos`, authenticated user 42, region `eu` |
+| Rule | Stable ID `r_upload`, with an upload match, user scope, token bucket, capacity 10 and refill of 10 tokens/minute |
+| Descriptor | The concrete subject under that rule, `user:42` |
+| Limit state | The saved token balance and its timestamp for this rule and subject in `eu` |
+| Decision | Allow, limit denial, or check error, with budget and retry information where available |
 
-| Pattern | Volume | Latency need | Shape |
-| --- | --- | --- | --- |
-| Check and charge a descriptor | Equals request rate × rules per request | Under 10 ms p99, on the critical path | Point read-modify-write on one small key, atomic |
-| Read the rules that match a route | Equals request rate | Microseconds | Served from a compiled in-process cache, never a network call |
-| Publish a rule change | A few per day | Seconds | Write to a durable config store, then propagate |
-| Emit a decision record | Equals request rate, sampled | None, off the critical path | Fire and forget to the metrics and audit pipeline |
-| Answer "what is tenant acme's remaining budget" | Rare, from support tooling | Seconds | Read the key directly, or read it from the metrics pipeline |
+The rule defines whose traffic belongs together. The descriptor identifies the particular subject. User 42's search and upload budgets have different rule IDs, even if both use the same descriptor.
 
-Only the first pattern is on the request path, and it is the only one with hard requirements. Everything else is deliberately pushed off that path: rules are cached locally so a config store outage cannot refuse traffic, and decision records go to a pipeline so that logging cannot add latency.
+## 5. Access patterns
 
-The interface the gateway calls is deliberately narrow:
+| Operation | Frequency | How Pixie serves it |
+| --- | --- | --- |
+| Match applicable rules and extract subjects | Every request | Look up candidate rules by route and evaluate request-specific predicates in gateway memory |
+| Check and charge an applicable budget | Per checked rule | Read and conditionally update one key, or spend one reserved right for the partner quota |
+| Publish policy changes | Infrequent | Update durable config and distribute a versioned snapshot |
+| Record a decision | Continuously, with sampling where appropriate | Enqueue on the request path. Deliver asynchronously. |
+| Inspect remaining budget for support | Infrequent | Make an authorized read from its owner with scope and timestamp. A lease-based quota can report reserved and spent rights separately. |
+
+Pixie's gateway sends one request to the limiter service containing a policy version and a list of rule IDs, descriptors, and costs. The service validates the version before dispatching work by state owner. It answers with one status per check and any applicable retry and budget data. An unsupported policy version returns a check error before any debit. The gateway can rebuild the checks from a supported policy snapshot within the remaining deadline or apply the rule's outage policy. If work may already have run, retry only through a path that can return a prior committed result without charging it again.
+
+One Pixie request can carry a different cost per rule.
 
 ```text
-Check(domain, descriptors[], hits_addend, timestamp) -> {
-  overall_code: OK | OVER_LIMIT | ERROR,
-  per_descriptor_status[],
-  limit_headers,
-  reason
+Check(policy_version=42, region=eu, checks=[
+  {rule: r_search_capacity, subject: route:/search, cost: 12},
+  {rule: r_tenant_search,    subject: tenant:acme,   cost: 12},
+  {rule: r_user_search,      subject: user:42,       cost: 1}
+]) -> {
+  decisions: [ALLOW, ALLOW, DENY],
+  denial_reason: user_search_rate,
+  retry_after_ms: 540
 }
 ```
 
-The caller sends already-normalised descriptors and a cost, not request attributes and not business logic. That keeps rule matching deterministic, cacheable, and bounded in cost, and it is why all of a request's descriptors can ride one call. This is the shape Envoy's [global rate limiting](https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/other_features/global_rate_limiting.html) service protocol uses, where the gateway builds descriptors from route configuration and one gRPC call carries all of them.
+Once identity has been verified, the service receives normalized subjects and costs. This keeps arbitrary request parsing and business logic out of the shared check. The service still validates the rule IDs, supported config version, and bounds on each cost. A production system such as Envoy also sends descriptors to a separate service. Pixie's per-check cost and version fields are part of its own contract. [Envoy global rate limiting](https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/other_features/global_rate_limiting.html)
 
----
+## 6. Authoritative and disposable state
 
-## 6. Source Of Truth vs Derived Views
+The versioned policy store owns the rule definitions. Each gateway uses its last validated snapshot during a config outage so requests can still be evaluated. Observe the active version because different gateways can temporarily enforce different policies.
 
-The durable state is the **rule configuration**: which limits exist, what they match, their algorithm and bounds, their failure policy, and the version history of all of that. It is small, read constantly, written rarely, and losing it is a real incident because nobody can reconstruct it from traffic.
+For an approximate upload rule, the token balance records recent admissions and can be reinitialized after a failure. A single reset during ordinary operation can restore at most one bucket's capacity of extra tokens per affected key. Repeated resets can repeatedly restore that capacity. Pixie accepts the risk for this rule and monitors resets and evictions.
 
-The **limit state** in Redis is derived and disposable. If a shard loses its keys, every subject on it starts with a full bucket. The cost is bounded: at most one burst of `capacity` per affected subject, after which the refill rate takes over and the sustained limit holds again. There is no reconciliation to run and nothing to restore.
+The partner quota needs authoritative state for the hour. The allocator must preserve issued grants. A region must preserve spends and any admission IDs that identify retries, or stop using that grant and conservatively count the entire grant against the hour. Request logs and cached balances can help debug the outcome. A lost grant or spend record cannot be reconstructed safely from sampled logs.
 
-That asymmetry drives three decisions that would otherwise look arbitrary:
+Runbook decisions follow the kind of state that failed.
 
-- Redis needs no durability on the request path. Append-only persistence and replication protect against a cold start, not against data loss, so running with relaxed `fsync` is a reasonable choice here where it would not be for a ledger.
-- The config store carries the state that cannot be reconstructed, so it gets versioning, review, an audit trail, and a last-known-good cache on every gateway.
-- A gateway that cannot read config must keep serving from its cached rules. A gateway that cannot read limit state falls back to the per-rule failure policy. Different stores, different blast radius, different fallbacks.
+- If the configuration publisher is unavailable, use the last validated version. Track how long instances keep it and provide a way to withdraw a bad version. Version history and approval records are themselves durable.
+- If an ordinary bucket store is unavailable, apply the rule's fallback. Persistence can reduce cold-start resets. Choose how often to flush and what to replicate based on the amount of restored allowance the route can tolerate.
+- If a regional spender loses its debit history, stop using the affected grant unless that history can be recovered. The allocator keeps the entire retired grant reserved against the hour. A healthy spender with a different valid grant can continue.
+- If the allocator loses its reservation history, stop issuing new grants for that hour until the history is recovered. Existing rights can still be spent by healthy regional spenders. Issuance can resume for a later hour once its ledger is known to be empty and prior allocator instances can no longer issue grants for it.
 
-> [!NOTE]
-> Say this out loud in an interview. Candidates usually describe the counters as the system's state and then spend minutes defending Redis durability. Naming the rules as the source of truth and the counters as a cache changes which questions matter.
+## 7. Key design
 
----
-
-## 7. Key Design
-
-Phase 2 used `rl:v1:r_upload:user:42` without justifying its parts. Each one is there for a reason.
+A bucket key has a schema version, rule ID, scope, and encoded descriptor.
 
 ```text
-rl:v1:{rule_id}:{descriptor_hash}
+example key       rl:v1:eu:r_upload:<subject-digest>
+descriptor        user:42
+state fields      tokens = 0, last_ms = 1796040006000
+                  (12:00:06 UTC on 30 November 2026)
 ```
 
-**The rule ID must be in the key.** The same subject is governed by several rules at once. `user:42` has a search budget and an upload budget, and they are independent counters. Keying on the descriptor alone merges them.
+Canonicalize the descriptor before encoding it so all gateways produce the same key. When the identifier needs protection, use a keyed digest such as HMAC and keep the digest key out of logs. A plain hash of predictable IDs can be guessed. The rule ID keeps uploads and searches separate.
 
-**The descriptor is hashed.** A raw descriptor can carry a tenant name, an email, or an API key fragment, and Redis keys appear in slow logs, `MONITOR` output, key-space notifications, and support screenshots. Hashing bounds the key length and keeps identifiers out of all of those. Keep the mapping one-way and resolve keys back to subjects through the decision log instead.
+The policy version in section 5, such as `42`, identifies which rules and settings the gateway and service agreed to apply. The key schema version `v1` identifies how the bucket address and state are encoded. A config rollout can leave the bucket address unchanged. A key schema change can make the new rule see a separate balance, so plan how to carry state across it.
 
-**The version prefix allows a migration.** Changing the descriptor layout or the state fields under a live rule is otherwise impossible without a flag day. Bumping `v1` to `v2` lets both shapes coexist while traffic moves across.
+The same descriptor can name subjects under different rules. For example, `rl:v1:eu:r_upload:<u42>` and `rl:v1:eu:r_user_search:<u42>` use a digest of the same verified user ID. Their rule IDs prevent a search from draining the upload bucket. If a rule's subject is “user plus route,” encode both values in a stable order. If an operator needs to explain a specific decision, correlate its request ID with structured decision records instead of looking for a raw identity in Redis keys.
 
-Two optional prefixes earn their place when they help:
-
-```text
-rl:v1:{region}:{rule_id}:{descriptor_hash}     # regional limits, section 12
-rl:v1:{tenant_id}:{rule_id}:{descriptor_hash}  # isolate a noisy tenant, section 11
-```
-
-An end-to-end trace of one request:
-
-```text
-Request                user = 42, GET /v1/search
-Matching rule          id = r_user_search_100rpm
-                       limit = 100 requests/minute
-                       subject = user + route
-Descriptor             user:42:route:GET_/v1/search
-Redis key              rl:v1:r_user_search_100rpm:a18f09c2
-Stored state           tokens = 73
-                       last_ms = 1710000000000
-```
-
-So `user:42` calling `GET /v1/search` charges exactly that bucket. It does not charge user 99's bucket, the tenant bucket, or the global route bucket unless rules exist that name those subjects too.
-
-The fields stored depend on the algorithm, and all of them are small:
-
-```text
-token bucket      tokens, last_ms
-fixed window      counter, window_start_ms
-sliding counter   current_count, previous_count, current_window_start_ms
-concurrency       active_count, lease_id -> expiry set
-```
-
-### Choosing the TTL
-
-The TTL is not an arbitrary cleanup number. Expire a key too early and the bucket resets to full capacity, which hands a burst to the subject you were limiting. The floor is the time for an empty bucket to refill completely, because before that point the state still constrains the subject:
-
-```text
-refill time = capacity / rate
-            = 10 tokens / (10 per minute) = 60 s
-
-TTL = refill time + margin  =>  600 s
-```
-
-Above that floor the TTL only trades memory for nothing, so pick a comfortable multiple and stop thinking about it. Section 3's memory arithmetic already showed there is room.
-
-### Multiple keys in one script
-
-A script may only touch keys that live in the same Redis Cluster slot. Batching three of a request's rules into one script therefore needs their keys to hash to one slot, which hash tags provide: the cluster hashes only the substring inside `{}`.
-
-```text
-rl:v1:{user:42}:r_user_search_100rpm
-rl:v1:{user:42}:r_user_upload_10rpm
-```
-
-Both keys now land on one shard, so one script can charge both atomically. The cost is that all of `user:42`'s keys share a shard, which removes the cluster's ability to spread that subject's load. Use hash tags for keys that genuinely must be charged together, and leave unrelated rules on their natural slots to be batched by pipelining instead.
-
----
-
-## 8. Baseline Architecture
-
-### Where the check runs
-
-| Placement | Strength | Weakness | When to pick it |
-| --- | --- | --- | --- |
-| **In-process library** | Lowest possible latency, no dependency | Per-instance state over-admits by replica count; every service reimplements policy | As the local prefilter, never as the only enforcement |
-| **Dedicated service called by the app** | Rich business context, precise shared state | The hop happens after traffic already reached and occupied an application worker | When the limit depends on data only the application has |
-| **API gateway or service mesh** | Refuses traffic before it costs application capacity, one place for policy, native `429` handling | Sees only request-visible context unless auth claims are available there | The default for a public API |
-| **CDN or WAF edge** | Stops volumetric abuse near the client, protects the origin link | Little business context, coarse identity | The first layer, for IP, geography, and session abuse |
-
-These four compose; they are not four candidates for one slot. The production design uses the edge for volumetric abuse, the gateway for policy, an in-process prefilter to protect the limiter, and the dedicated service for shared state.
-
-```mermaid
-flowchart LR
-    Client[Client] --> CDN[CDN / WAF edge]
-    CDN --> GW[API gateway / Envoy fleet]
-    GW --> Local[Local prefilter<br/>in-process token buckets]
-    GW --> RLS[Rate limit service]
-    RLS --> Redis[(Redis Cluster)]
-    RLS --> ConfigCache[Compiled rule cache]
-    Config[Policy config store] --> ConfigCache
-    Config --> GW
-    RLS --> Metrics[Metrics / logs / audit]
-    GW --> App[Application services]
-```
-
-Drawn with its implementation details, the same architecture shows slot routing across three shards, the atomic `EVALSHA` call, the in-process fallback when Redis is unreachable, and the full response header set.
-
-![Distributed rate limiter architecture](assets/distributed-rate-limiter-hld/05-distributed-architecture.svg)
-
-Two of those details are easy to skim past. The arrows from the API servers to Redis are labelled `EVALSHA (atomic)`, which is where correctness lives; no amount of gateway logic recovers it if those become a read followed by a write. And the fallback box shows the effective limit during a Redis outage as an independent in-process bucket per server, which is the phase 2 over-admission reintroduced on purpose, for the rules where availability wins.
-
-### The request path
-
-1. The gateway validates enough identity to build trustworthy subjects: a verified JWT, a session, an API key ID, or an mTLS peer identity.
-2. It normalises the request into descriptors, one per matching rule, from its compiled rule cache.
-3. It evaluates its local prefilter buckets, refusing obvious floods with no network call.
-4. It sends all remaining descriptors and the request's cost to the rate limit service in one call.
-5. The service runs one atomic script per slot against Redis and collects the per-descriptor results.
-6. The gateway allows the request only if every enforced descriptor allowed it, and records any shadow denials without acting on them.
-7. On a denial it returns `429` with `Retry-After` and the headers from section 17, naming the rule that decided.
-
-Step 6 is where composition lives, and section 10 covers what "every rule allows it" costs when the rules are not co-located.
-
----
-
-## 9. Algorithm Choice Per Rule
-
-Phase 1 chose a token bucket for Pixie's uploads because the product wanted a small burst allowed under a fixed average rate. A real system runs mixed rules and chooses per rule.
-
-| Algorithm | State per key | Exactness | Burst behaviour | Use it for |
-| --- | --- | --- | --- | --- |
-| Fixed window counter | `O(1)`, two fields | Wrong at boundaries by up to 2× | Permits a double burst across the window edge | Coarse daily or monthly quotas where the edge does not matter |
-| Sliding window log | `O(requests in window)` | Exact | No boundary effect | Low-rate security limits: OTP, password reset, `/login` |
-| Sliding window counter | `O(1)`, three fields | Approximate, error bounded by the previous window's rate | Smoother than fixed window | "N requests in the last minute" semantics at high key counts |
-| Token bucket | `O(1)`, two fields | Exact on average rate | Explicit, tunable burst capacity | Most request-rate limits |
-| Leaky bucket | `O(1)`, plus a queue if delaying | Smooth output rate | Absorbs or delays a burst instead of refusing it | Shaping traffic into a downstream that cannot absorb spikes |
-| Concurrency limiter | `O(requests in flight)` | Exact while release works | Bounds work in flight, not arrivals | Expensive or long-running endpoints, connection pool protection |
-
-The sliding window counter is worth one line of mechanism, because its approximation is often misread as a vague one. It keeps the current window's count, the previous window's count, and the current window's start, then estimates the trailing-minute rate by weighting the previous window by how much of it still falls inside the trailing minute:
-
-```text
-15 s into the current minute:
-  estimate = previous_count x (45/60) + current_count
-```
-
-The error comes from assuming the previous window's requests were spread evenly through it. The bound is the previous window's count, and it holds that in `O(1)` space where the log needs one entry per request.
-
-**The recommended defaults.** Token bucket for most request-rate rules, because products almost always ask for a tunable burst under a fixed average rate. Sliding window counter where the product wrote "N in the last minute" and means it. Sliding log for low-cardinality security limits, where exactness matters and the key count is small enough that storing one entry per request is affordable. Concurrency limiter for expensive endpoints, long-running work, and downstream pool protection.
-
-![Algorithm selection decision tree](assets/distributed-rate-limiter-hld/07-algorithm-decision-tree.svg)
-
-The tree asks three questions in the order that eliminates the most options: whether the output rate must be smooth, which forces a leaky bucket; whether a controlled burst is acceptable, which selects the token bucket; and whether per-key memory is constrained at high key cardinality, which decides between the sliding counter and the sliding log. Fixed window is absent from the recommended path on purpose, and remains a fallback only where implementation simplicity outweighs a documented boundary burst.
-
-### The concurrency limiter is a different mechanism
-
-It is the one entry in the table that does not count arrivals, so it needs its own state and its own failure mode. Acquire adds a lease to a set and refuses when the set is at capacity. Release removes it on completion. The failure is a request that dies after acquiring and never releases, which leaks a slot permanently; one leak at a time eventually refuses all traffic while the backend sits idle. Give every lease a TTL slightly longer than the endpoint's timeout so an orphan expires on its own, and alert on the expiry rate, because a rising orphan count means requests are dying rather than completing.
-
-### GCRA, when one field is better than two
-
-Production limiters often store a single timestamp instead of a token count and a refill time. The **generic cell rate algorithm** keeps the theoretical arrival time of the next permitted request. With an emission interval `T = 1/rate` and a burst tolerance of `capacity × T`, a request of cost `n` is allowed when `TAT - now <= burst_tolerance`, and the allow path sets `TAT = max(now, TAT) + n × T`.
-
-It is the token bucket's arithmetic rearranged, so it enforces the same limit, and it has two practical advantages: one field instead of two, and no floating-point token count to accumulate rounding error across millions of partial refills. It also yields the exact wait time for `Retry-After` directly, as `TAT - burst_tolerance - now`, with no second calculation. Reach for it when the limiter is hot enough that one field per key and exact retry hints are worth the less familiar formulation. Cloudflare's [rate limiting](https://blog.cloudflare.com/counting-things-a-lot-of-different-things/) and the `throttled` family of libraries use it.
-
----
-
-## 10. Policy Composition
-
-Pixie began with one rule. By phase 4 a single `GET /search` from a signed-in user on a paying tenant is governed by five:
-
-```text
-global:/api/search                    50,000 requests/second
-tenant:acme:/api/search                2,000 requests/second
-api_key:k_123:/api/search                500 requests/minute
-user:u_456:/api/search                   100 requests/minute
-ip:203.0.113.7:/api/search                60 requests/minute
-```
-
-The decision is an `AND`: the request is allowed only if every enforced rule allows it, and the response names the most specific violated rule, because that is the one whose limit the client can act on. Telling a user they hit a global capacity limit tells them nothing they can do.
-
-Three things keep this cheap at 1M RPS instead of a chain of conditionals.
-
-**Compile the match, do not evaluate it per request.** Rules match on route templates and attributes, which means the set of rules applicable to `GET /v1/search` is known when the config version loads, not when the request arrives. Compile the config into a per-route plan once, cache it in the gateway, and a request looks up its plan rather than testing every rule. This keeps rule evaluation `O(rules for this route)` and makes the cost independent of how many rules the organisation has.
-
-**Charge in cost units, not requests.** A GraphQL query that touches six resolvers and a `GET /profile` consume very different backend capacity, so a limit expressed in requests bounds the wrong quantity. Assign each route or query a cost, pass it as the script's `cost` argument, and the same token bucket bounds work. GitHub's REST and GraphQL [rate limits](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api) are a worked example of exactly this, with a points budget and per-query costs.
-
-**Separate what you count from what you restrict.** The counting subject and the mitigation subject need not match. Count failed `/login` attempts per account, then refuse that account on every authentication route, including password reset and OTP verification, because an attacker who is rate limited on one route simply moves to the next. Cloudflare's [advanced rate limiting](https://blog.cloudflare.com/advanced-rate-limiting/) exposes these as separate expressions for this reason.
-
-### Partial charges
-
-A request that is denied by the fifth rule may already have spent a token under the first four. If the rules live on different shards there is no transaction across them, so those tokens are gone.
-
-Most systems accept this, and the reason is specific. The over-charge only occurs on requests that were refused anyway, its size is bounded by the number of rules, and its effect is that a client being throttled is throttled slightly harder than the strictest rule alone requires. For abuse protection that direction of error is harmless. For a paid quota it is not, because a customer paying for 1M requests a day should not lose budget to requests that were never served. Two options recover it: co-locate that rule's keys with a hash tag so one script decides and charges together, or evaluate in cost order and charge the paid quota last.
-
----
-
-## 11. Scaling Bottleneck: Hot Keys
-
-Pixie's `tenant:acme:/search` key is the phase 3 to phase 4 transition made concrete. Consistent hashing spreads *different* keys across shards. It does nothing for *one* key: every gateway in every region hashing `tenant:acme:/search` arrives at the same slot and therefore the same shard.
-
-Per-user keys spread evenly across the slots, so the cluster's average CPU looks healthy while one shard runs at 90%. Hot keys appear predictably: global capacity limits, large tenants, corporate NAT addresses, API keys shared across a customer's fleet, and the one endpoint everybody calls.
-
-| Option | What it costs |
+| Algorithm | Stored state |
 | --- | --- |
-| Give the hot key its own shard | Keeps exactness; needs routing config and operational attention per key |
-| Local prefilter in front of the global check | Cuts central load sharply; over-refuses during a burst because each gateway's slice is static |
-| Quota leasing to gateways | Cuts central writes to one call per lease; admits up to the outstanding lease total |
-| Split the key into N subkeys | Scales writes linearly; exactness becomes approximate unless a second step aggregates |
-| Partition a large tenant explicitly | Good for a handful of named customers; adds per-customer config to maintain |
+| Token bucket | Saved token balance and its timestamp |
+| Fixed window | Count and window ID, or a count keyed by window ID |
+| Sliding counter | Two aligned counts and the current window start |
+| Sliding log | Timestamp and unique ID for each retained event |
+| Concurrency limit | Active reservation IDs and any expiry or ownership information needed to recover them safely |
 
-Splitting deserves its arithmetic, because the approximation is not where people expect. Replace `global:/search` with `global:/search:0` through `global:/search:15`, each holding `limit/16`, and route each request to a subkey by hashing the client. Writes now spread over sixteen slots. The error is not in the total, which is still the limit. It is in the distribution: a client hashing to a subkey whose share is exhausted is refused while fifteen other subkeys hold unspent tokens. With uniform traffic the imbalance is small, and with skewed traffic one subkey starves early. Shrink the subkey count, or pick leasing instead, which has the same write reduction and a bound you can state.
+### Idle expiry
 
-The ordering for a staff answer: never split an exact contractual limit unless the business has accepted a stated approximation. For abuse protection, bounded approximation is almost always the right trade. For paid quotas, use leases or a single authoritative shard.
+The TTL is the time Redis keeps a key after the last successful charge in the sample script. An empty 10-token bucket with refill of 10/minute needs 60 seconds to reach capacity. Pixie uses 600 seconds, so under normal elapsed time an expired bucket and an exactly refilled bucket both start the next check full. Denied requests can leave the TTL alone with this policy. An expiry of 20 seconds could give a full burst after only 20 seconds. Forward clock jumps, administrative deletes, and eviction under memory pressure can also remove state early. Monitor those separately from expected idle expiry.
 
-For how Redis Cluster slot ownership, replication, and resharding behave under this load, see [Redis as a distributed system](../04-storage/06-redis-as-a-distributed-system.md).
+Other algorithms have their own retention rules. A fixed-window counter must live through the last instant in which that window can accept a charge. If older windows can still receive retried operations, retain enough state to resolve those retries.
 
-### The other half of the bottleneck is write volume
+### Redis Cluster slots
 
-Section 3 put the floor at 3M state operations per second. Six things reduce it, in rough order of effect:
+A **hash slot** is a numbered partition of the Redis keyspace. Redis Cluster assigns its 16,384 slots to primaries, and the client routes each key's commands to the primary that owns its slot. A script accessing several keys needs them in one slot. A **hash tag** places a chosen mapping value in braces so Redis hashes that portion of the key.
 
-- Evaluate local prefilters before any global check, so refused traffic never reaches the store.
-- Compile rule match plans so a request touches only its applicable descriptors.
-- Batch all of a request's descriptors into one service call, and all same-slot keys into one script.
-- Use quota leases for high-volume rules that tolerate a bounded overshoot.
-- Keep the deny path write-free, as in section 3.5's script.
-- Isolate the predictably hot keys so the rest of the cluster scales on averages.
+```text
+rl:v1:eu:{u42-digest}:r_upload
+rl:v1:eu:{u42-digest}:r_user_search
+```
 
----
+Keys with the same tag can participate in one script. Use that option for budgets that share a real ownership boundary. A per-user key and a global route key cannot both be co-located for every user while the users' traffic is spread across many shards. Independent keys can be dispatched in parallel to their respective owners. [Redis Cluster specification](https://redis.io/docs/latest/operate/oss_and_stack/reference/cluster-spec/)
 
-## 12. Consistency Model
+## 8. Baseline architecture
 
-Phase 2's script gives strong consistency per key within one region. Phase 3 traded global exactness for latency and availability, and bounded what it gave up. This section states the limits of both precisely.
+User 42 from Acme sends the search request from section 5. In this example, the three enforced budgets live on separate Redis primaries in `eu`.
 
-### Within one region
+![Numbered search admission path through the edge, gateway, regional limiter, and three Redis primaries, with policy publication and decision logs off the request path](assets/distributed-rate-limiter-hld/05-distributed-architecture.svg)
 
-Per-key state is strongly consistent when every update for that key goes through one shard and one atomic script. The guarantee rests on two conditions: the key maps to one slot, and every mutation path uses the script. Remove either and it fails. A debugging tool that runs `HSET` on a bucket directly, or a second code path that reads and writes without the script, breaks atomicity for that key while the script still looks correct.
+1. The edge proxy receives `GET /search` and routes it to a gateway in `eu`. It can drop obvious floods before they reach the gateway.
+2. The gateway verifies user 42 and their tenant Acme. The local prefilter permits this request. The gateway's cached policy version 42 matches three shared checks.
+3. The gateway calls the regional rate limit service once with all three checks. The service verifies the policy version before using the descriptors and costs.
+4. The service issues the checks in parallel to the primary that owns each key. The route and tenant budgets have 88 and 20 points after refill, so each spends 12. The personal bucket has only 0.1 token and needs one. Its primary refuses that check and leaves the saved bucket unchanged.
+5. The service returns two allows and one denial. At 100 tokens/minute, refilling another 0.9 token takes 540 ms. The result carries that estimate. The other primaries have already deducted 12 points each. Section 10 explains when those partial charges are acceptable.
+6. The gateway returns `429` with `Retry-After: 1` and the personal limit reason. The search service receives the request only if the enforced checks allow it. The gateway queues a decision event without waiting for its delivery.
 
-Across several rules the decision is not atomic, which is the partial-charge case from section 10. There is no mechanism here that gives it to you cheaply, only the choice to co-locate the keys that matter.
+The policy store publishes snapshots to the gateway and limiter service. Both use local copies while checking this request. For a partner export, Pixie also uses the regional quota spender shown in phase 3. The allocator reserves those grants in batches ahead of demand.
 
-A Redis failover is the one gap worth naming. Replication to a replica is asynchronous, so a primary that fails after acknowledging a script may lose its last writes, and the promoted replica serves slightly stale token counts. The effect is bounded by the replication lag at the moment of failure, usually milliseconds, so the limiter admits a small number of extra requests during a failover. That is the correct trade for this workload, and it is another consequence of the limit state being derived rather than authoritative.
+If the prefilter denies the request, the gateway can stop before making the RPC. If a shared check returns an error, the gateway follows the affected rule's outage policy. A **fail-closed** rule refuses traffic when the decision is unavailable. A **fail-open** rule lets traffic continue, potentially subject to a separate emergency cap. A confirmed limit breach still produces a denial.
 
-### Across regions
+If only the application can determine a rule's subject or cost, it can perform that check after routing and before expensive work. The gateway still protects the application from traffic it can identify earlier.
 
-| Design | Added latency | Availability | Exactness | Use when |
-| --- | --- | --- | --- | --- |
-| One global authority | A cross-region round trip for distant clients | Fails with the link to that region | Strongest | Billing-grade or contractual partner quotas |
-| Independent regional limits | None | Each region survives alone | Overshoots by up to the region count | Abuse protection, backend shielding |
-| Home region per tenant or user | None for pinned traffic, a round trip for the rest | Fails for the tenants homed in a lost region | Strong within a home partition | Tenant-local APIs where traffic is naturally pinned |
-| Quota leasing | None on the common path | Survives an allocator outage for one lease period | Overshoot bounded by outstanding leases | The default at global scale |
+### Placement by available context
 
-Leasing is the default because it is the only row that gives a low-latency common path and a number for its error. The sequence, with its failure behaviour:
-
-1. The allocator grants each region a time-bounded slice of the global budget.
-2. The region spends that slice against its local store, with no central write per request.
-3. The region reports usage and requests the next lease at around 70% spent, so renewal overlaps with spending.
-4. If the allocator is unreachable, the region spends what it holds and then applies the rule's failure policy.
-
-Step 4 is the part to say out loud. A lease does not remove the dependency on the allocator, it converts an outage from immediate to delayed by one lease period, which is enough time for the allocator to recover or be replaced. Shortening the lease tightens the overshoot bound and shortens that grace period at the same time, so the dial trades one safety property against the other.
-
----
-
-## 13. Migration Playbook (S1)
-
-Adding a limiter to an API that already has traffic is a separate problem from designing one, and it is where real deployments cause outages. The rule you are about to enforce has never been enforced, so nobody knows how much current traffic violates it.
-
-1. **Deploy the limiter in observe-only mode.** Gateways evaluate every rule, emit a decision record, and act on nothing. This is the shadow mode from phase 4, and at this stage it is the whole deployment. It costs the full request-path latency, so it also validates the latency budget against real traffic rather than a load test.
-2. **Read the shadow denials per rule before enforcing anything.** The useful number is not the total but the distribution: a rule that would refuse 0.01% of requests spread over many subjects is ready, while one that would refuse 40% of a single large tenant's traffic has the wrong limit or the wrong subject. Expect to change limits at this step.
-3. **Enforce for internal and test tenants first.** Real enforcement, real `429` responses, clients you can call.
-4. **Ramp by percentage of traffic, per region.** 1%, then 10%, 50%, 100%, holding at each step long enough to see a full traffic cycle including the daily peak. A limit that is comfortable at 02:00 refuses traffic at 20:00.
-5. **Watch three signals at every step**: the denial rate per rule, the limiter's own p99 contribution, and support contacts. The third catches what the first two cannot, because a client whose integration breaks files a ticket before your dashboards call it anomalous.
-6. **Roll back by config version.** Every step is a version change, so reverting is a config push and not a deploy. Keep the previous version cached on every gateway so a rollback does not depend on the config store being reachable.
-
-Two changes need more care than a new rule.
-
-**Changing a live limit downward.** Doubling a limit is safe to apply at once. Halving one refuses traffic that was legal a second ago, so it goes back through shadow mode and the ramp. Announce it to the clients it affects first, because the well-behaved ones can adapt and the badly-behaved ones were going to file tickets anyway.
-
-**Changing the key shape.** A new descriptor layout or a new state field under a live rule means existing keys are unreadable, and a flag day resets every bucket to full. The version prefix in section 7 is the mechanism: write `v2` keys alongside `v1`, enforce on `v1` while `v2` warms for one full window, then switch enforcement and let `v1` expire by TTL.
-
----
-
-## 14. Failure Modes
-
-Each incident below is written as the symptom you would actually see first.
-
-### The configured limit is being exceeded by about the replica count
-
-Signal: a subject's observed request rate sits near `limit × replica_count`, and no limiter error is logged.
-
-<details><summary>Cause and fix</summary>The limiter is using per-process state, so each replica enforces the full limit against its share of traffic. This is the phase 2 failure in section 3.5. Move the state to a shared store behind one atomic script. If you intended a local prefilter, size it to a fraction of the limit and keep the global check behind it.</details>
-
-### A client under sustained refusal suddenly gets a full burst through
-
-Signal: a sawtooth in a single subject's allowed requests, with a period equal to the key's TTL.
-
-<details><summary>Cause and fix</summary>The TTL is refreshed only on the allow path, so a continuously refused key stops having its expiry extended, expires, and the next request initialises a full bucket. Refresh the TTL on both paths, as in the script in section 3.5, and set the TTL above the refill time as section 7 describes.</details>
-
-### One Redis node is at 95% CPU while the rest are idle
-
-Signal: a flat cluster-average CPU graph next to one node's saturated graph, and `redis-cli --hotkeys` naming one key.
-
-<details><summary>Cause and fix</summary>A single key carries a disproportionate share of traffic, usually a global capacity limit or a large tenant. Consistent hashing does not help, because the key is one key. Section 11 covers the options; prefer an isolated shard for an exact limit and leasing for anything that tolerates a bounded overshoot.</details>
-
-### Every route's p99 rose by tens of milliseconds at once
-
-Signal: p99 up across unrelated endpoints, `rate_limit.redis_latency_ms` up, no change in application metrics.
-
-<details><summary>Cause and fix</summary>The limiter is on every request path, so its latency is added to every route. The limiter must have a timeout well inside the request's budget and a circuit breaker that stops calling a degraded store, falling through to the per-rule failure policy. A limiter without a timeout converts store latency into site-wide latency.</details>
-
-### Legitimate traffic is refused minutes after a config push
-
-Signal: `rate_limit.denied_total` steps up for one rule, correlated with a change in `rate_limit.config_version`.
-
-<details><summary>Cause and fix</summary>A rule reached enforcement without passing through shadow mode, or its limit was set from an estimate instead of observed traffic. Roll back to the previous config version, then take the rule through the section 13 sequence. Alert on a step change in the denial rate per rule rather than on the total, which hides one rule inside the aggregate.</details>
-
-### Redis memory climbs steadily and never plateaus
-
-Signal: used memory rising linearly with no corresponding rise in active subjects, and key count growing without bound.
-
-<details><summary>Cause and fix</summary>Either keys are written without a TTL, or a rule builds its descriptor from an unbounded attribute such as a raw path, a query string, or a client-supplied header. The second case is also an attack: any caller can mint unlimited keys. Validate descriptor components against an allowlist, use route templates rather than raw paths, cap the key cardinality per rule, and alert when a rule's distinct-key count crosses its budget.</details>
-
-### Total load rose after the limiter started refusing requests
-
-Signal: incoming RPS higher than before enforcement, dominated by clients receiving `429`.
-
-<details><summary>Cause and fix</summary>Clients retry immediately and in step, so refusal became a retry loop. Return `Retry-After` with a real value computed from the bucket state, document exponential backoff with jitter, and refuse the retries cheaply at the edge so they cost a connection rather than a limiter check. Section 17 covers the response contract.</details>
-
-### Everyone in one office building is throttled at once
-
-Signal: many distinct authenticated users refused, all sharing one client IP.
-
-<details><summary>Cause and fix</summary>An IP-based rule is counting a corporate NAT gateway as one client. Prefer an authenticated subject wherever the gateway has one, and keep IP rules for traffic that has no better identity. Section 18 covers which identities to trust.</details>
-
-### Limits are being applied to the wrong subject
-
-Signal: a user's remaining budget drops without matching requests from them, or a per-IP limit never triggers under an obvious flood.
-
-<details><summary>Cause and fix</summary>The gateway is reading a client-supplied `X-Forwarded-For` instead of the value its own trusted proxy appended. Any caller can then choose which bucket to spend, including someone else's. Trust only the hop your infrastructure inserted and parse the chain from the trusted end. Section 18 covers identity.</details>
-
-### The backend connection pool is exhausted while every rate limit shows headroom
-
-Signal: upstream timeouts and pool saturation, with `rate_limit.denied_total` near zero.
-
-<details><summary>Cause and fix</summary>Arrival rate is bounded; work in flight is not. A few hundred slow requests under a generous per-minute limit can hold every connection. Add a concurrency limiter on the expensive endpoints, as section 9 describes, including the lease TTL that prevents orphaned slots.</details>
-
----
-
-## 15. What This Does Not Solve
-
-- **A distributed attack from many identities.** Per-subject limits are per subject by construction. Ten thousand accounts each staying under their limit sum to ten thousand times the limit, which is why a global capacity rule exists and why the layer above this one is bot detection rather than rate limiting.
-- **Fairness between subjects under global pressure.** When a global capacity rule starts refusing, it refuses whoever arrives next. The subject that has been polite all day is refused alongside the one that caused the saturation. Fair queueing solves this and costs per-subject queues in the request path.
-- **Any exactness claim that crosses a region boundary without a round trip.** Section 12's table is the complete set of options, and every low-latency row trades exactness for it.
-- **Cost control on its own.** A limit bounds requests, and the expensive query still runs within its budget. Weighted cost in section 10 narrows this gap and does not close it; a per-request cost ceiling and query complexity limits are the complement.
-- **Protecting the limiter's own dependencies by default.** The limiter guards application capacity. The config store, the allocator, and the limiter fleet each need their own protection, and a limiter that is itself unlimited becomes the attack surface.
-
-The choices that fail open or closed, collected in one place: general read endpoints fail open behind a local prefilter, because a limiter incident should not be a site outage. Authentication, signup, payment, and OTP routes fail closed or challenge, because unlimited attempts are worse than a brief refusal. Rules enforcing a contractual limit against a third party fail closed, because exceeding them has a cost outside the system. None of these is a property of the limiter.
-
----
-
-## 16. Staff-Level Tradeoffs
-
-| Question an interviewer asks | A good answer | What a staff answer adds |
+| Where a check runs | What it can enforce | Cost to account for |
 | --- | --- | --- |
-| Where does the limiter run? | At the gateway, so traffic is refused before it costs application capacity. | Names it as four composed layers with different context and different failure behaviour, and says which rules live at each (section 8). |
-| Why not keep the counters in the application process? | Per-replica state over-admits by the replica count. | Keeps the local bucket on purpose as a prefilter sized to a fraction of the limit, so the limiter itself survives a flood (section 3.5, phase 4). |
-| Why not just one Redis call per check? | It is simple and exact per key. | Costs it: three rules at 1M RPS is 3M operations per second and a 3× cluster, so batching descriptors into one call is part of the design, not a later optimisation (section 3). |
-| How do you make it exact across regions? | A single authoritative region, and accept the latency. | Asks which rules need it, applies leasing to the rest, and states the overshoot as a number the business can accept (section 12). |
-| What happens when Redis is down? | Fail open with a local limiter. | Makes failure policy a per-rule property and names the routes that fail closed (section 15). |
-| What breaks first at scale? | Redis throughput. | One hot key, not aggregate throughput, and distinguishes what consistent hashing does and does not fix (section 11). |
-| How do you ship a new rule? | Put it in config and roll it out. | Shadow mode, read the shadow denials to set the limit, ramp by percentage and region, roll back by version (section 13). |
-| How much does it cost? | Redis is cheap. | Gives the per-request figure and compares it to the capacity it protects (below). |
+| Edge proxy or web application firewall | Broad limits by route, source IP, or other verified edge signals | A coarse identity can group unrelated users |
+| Gateway process | Verified user or API key after authentication, plus a local prefilter | Its local balances cover only this process |
+| Regional limiter service | Shared user, tenant, or backend capacity budgets | An RPC and each distinct state owner on the critical path |
+| Application or worker | Checks that require a business lookup, actual query cost, or a resource reservation | The request already uses some application capacity |
+
+An admitted search can still acquire a concurrency slot before it occupies a database connection. A login path with anonymous traffic can use a separate attempt policy and a challenge. A fresh export's final check spends a durable right from its regional grant.
+
+During a Redis outage, the gateway still knows which rule and route failed. The search policy can switch to a smaller in-process budget that is separate from the normal prefilter's allowance. The upload rule refuses while its bucket owner is unreachable. A fresh partner export can still proceed if its ordinary guards allow it under their outage policies and its regional spender can commit the debit. Section 10 shows how to retrieve an approval that already exists. [Envoy Gateway local and global limits](https://gateway.envoyproxy.io/docs/concepts/rate-limiting/)
+
+## 9. Algorithm choice per rule
+
+Choose the traffic contract first. The upload bucket in phase 1 admits an immediate burst and refills continuously. The export quota has an aligned window with one shared ceiling. A password reset policy might instead allow at most five admissions in *any* trailing hour.
+
+### Aligned and trailing windows
+
+A **fixed-window counter** maps a request to a named interval such as 12:00–12:01 UTC and increments that interval's admitted count up to its cap. A limit of ten per minute can allow ten just before 12:01 and ten immediately after. Both windows satisfy the cap. The backend still sees 20 nearly simultaneous arrivals.
+
+For an exact trailing-window limit, a **sliding log** checks the timestamps of prior admissions. At time `t`, remove entries at or before `t − W`, count the rest, and append the new event only if there is room. Store one entry per admission in the active interval. Use unique event IDs when several admissions can share a timestamp.
+
+![At 12:01:15 a trailing minute retains the last 45 seconds of the previous aligned minute](assets/distributed-rate-limiter-hld/07-sliding-window.svg)
+
+A **sliding counter** stores two adjacent aligned counts and the current window's start. At 12:01:15, 45 of the previous minute's 60 seconds still overlap the trailing interval. With 8 admissions in the previous minute and 2 so far in the current minute, it estimates `8 × 45/60 + 2 = 8`. If all eight old admissions were in the expired first 15 seconds, the true count is 2. If all eight were in the retained 45 seconds, the true count is 10. Use the log when either direction of error breaks the policy.
+
+For example, with a cap of 9, the sliding counter permits the next one-unit request because the estimated count reaches 9. If all eight previous admissions were in the retained interval, the actual count would reach 11. The sliding log sees 10 before that request and refuses it.
+
+### Output rate and work in flight
+
+A **leaky-bucket queue** first admits a bounded number of waiting items and then releases them downstream at a paced rate. An internal export worker can release ten jobs per second and reject further arrivals when its queue is full. Queue depth determines how long the last admitted job must wait.
+
+A **concurrency limiter** reserves a slot before work starts and releases it on completion. For a 20-connection pool, hold at most 20 active reservations for that pool. Give each reservation a unique ID so a repeated or delayed release cannot remove another request's slot. Recover orphaned reservations only when the underlying work has stopped. A TTL is safe for this purpose when the work is guaranteed to stop before expiry, or when a replacement owner can prevent the old worker from continuing. Otherwise expiry can admit a 21st active operation.
+
+### Timestamp representation of a token bucket
+
+The generic cell rate algorithm (GCRA) stores a **theoretical arrival time** `TAT`. Each unit of work advances that timestamp by one emission interval `T = 1/rate`. The time ahead of `now` represents what the bucket has already spent and is still refilling. With capacity `B`, the available balance is `B − max(TAT − now, 0) / T`.
+
+```text
+candidate = max(now, TAT) + cost × T
+allow when candidate ≤ now + B × T, then save candidate
+otherwise wait until TAT + cost × T − B × T if cost ≤ B
+```
+
+For `B = 3` and `T = 1 s`, a cost-2 request when idle advances `TAT` to two seconds ahead and leaves one available unit. A second cost-2 request at the same instant would advance it to four seconds ahead, so it must wait one second. A request whose cost exceeds `B` still exceeds the balance when the bucket is full, so waiting cannot help. An implementation can use integer time units if it defines how to round its configured rate.
+
+### Algorithm and state cost
+
+| Requirement | Mechanism | Cost to check |
+| --- | --- | --- |
+| Refill continuously with a configurable burst | Token bucket or equivalent timestamp representation | Constant state and arithmetic per subject |
+| Cap admissions in an aligned interval | Fixed-window counter | Small count per active window. Arrivals can bunch across an interval boundary. |
+| Cap every trailing interval exactly | Sliding log | One entry per retained admission plus expiration work |
+| Estimate a trailing count | Sliding counter | Two counts and a timestamp, with error under uneven arrivals |
+| Pace release of queued work | Leaky bucket with a bounded queue | A place to store waiting work and a defined maximum wait |
+| Bound simultaneous work | Concurrency reservations | A record per active reservation, plus a safe release path |
+
+A queue needs a deadline as well as a size limit. At ten jobs/s, a job behind 40 others waits roughly four seconds before release. An HTTP call with only two seconds left should receive a refusal or a separate asynchronous job contract. A concurrency check needs to follow the resource lifetime. For example, when an HTTP request times out but its database query keeps running, release the slot after the query has actually stopped. [NGINX rate-limiting and queueing example](https://docs.nginx.com/nginx/admin-guide/security-controls/controlling-access-proxied-http/)
+
+## 10. Policy composition
+
+A search from Acme's user 42 can match a regional backend-capacity rule, Acme's tenant rule, and a personal fairness rule. Each rule has its own key. All enforced rules must allow the request before the gateway starts a search. A shadow denial is recorded and has no effect on admission.
+
+Precompute the list of candidate rules for each route template when a policy version loads. A request then evaluates only the relevant predicates, such as whether the user belongs to Acme. Use weights when a budget controls work. A query estimated at 12 points spends 12 units of the tenant's work budget, while it may still spend one unit of a separate request budget.
+
+An Acme search can also match an API key quota. The point values and limits here are examples.
+
+```text
+regional:/search    50,000 points/second    charges 12 points
+tenant:acme          2,000 points/second    charges 12 points
+api_key_id:k123        500 requests/minute charges 1 request
+user:42               100 requests/minute charges 1 request
+```
+
+The routes share an estimated cost model for requests that use the same backend. The API key and user rules still count requests. Compute a cost above zero and under the per-request ceiling before charging, and compare estimates with actual backend usage over time.
+
+For authentication, the event that increments state and the request that consults it can differ. A response-side counter can count failed logins under an account. The following request can check that balance on several authentication routes. When several attempts are still in flight, the counter has yet to see their outcomes. If that delay matters, combine the failed-attempt rule with a pre-request attempt or concurrency limit. [Cloudflare on separate counting and matching expressions](https://blog.cloudflare.com/advanced-rate-limiting/)
+
+### Partial charges and retries
+
+Suppose the tenant rule spends one token and the personal rule refuses the request. If the tenant tracks attempts, the charge can be intentional. If both rules promise to count only admissions, the tenant balance is now lower than that promise permits. Repeating rejected attempts can accumulate charges, and a weight of 12 means one partial charge already costs 12 units.
+
+For rules in one slot, a script can check every balance first and write the deductions only after all checks pass. Validate inputs and state before writing because a Redis script error can leave earlier writes in place. For a fresh export on independent shards, run the ordinary guards first and place the authoritative export charge last. That protects it from a later guard denial. A timeout on the final call still leaves the debit's outcome unknown.
+
+![A fresh export consumes one right and records E42. Its retry retrieves the stored approval and leaves the balance unchanged.](assets/distributed-rate-limiter-hld/10-export-admission-retry.svg)
+
+On replay, verify the subject and operation, then look up the admission ID at its spender before rerunning budget guards. If the spender already approved that ID, replay the approval. A guard balance may have changed since the original debit. If the spender confirms there is no approval, run the guards and attempt a fresh debit with the same ID. If the original outcome is still ambiguous, wait for recovery before trying another debit.
+
+The final spend checks the ID again inside the same transaction that deducts the right and records the approval. Simultaneous retries can both see an empty lookup before reaching this transaction. Only one can commit a debit for that ID. Keep the record through the retry horizon, including across window changes. A confirmed temporary denial before a debit leaves the ID eligible for a later attempt. Before starting work, the application atomically creates a unique job reservation keyed by the same ID or returns the existing job. Only the holder of that reservation starts the export.
+
+## 11. Scaling bottleneck
+
+Redis Cluster distributes different keys across slots. Every regional request that touches Acme's search key still hits the one primary responsible for that key. If that primary's CPU saturates while its peers are idle, adding ordinary shards can spread other keys while leaving the bottleneck intact.
+
+| Approach | Effect |
+| --- | --- |
+| Isolate the key | Put it on a dedicated shard or store so it competes with less unrelated traffic. It still has one primary's throughput. |
+| Prefilter at gateways | Cheap local denials reduce shared checks during floods. Traffic can be refused locally while the shared budget has room. |
+| Split a budget into static shares | Distinct keys handle separate shares. Skew can exhaust one share while others sit idle. |
+| Grant dynamic shares | Reserve rights centrally and spend them near callers. Larger grants save allocator calls and can leave more budget sitting unused. |
+
+For a fixed regional window of 1,600 search admissions, give 16 partitions 100 rights each and route users by a stable hash. The fixed sum caps total admissions at 1,600 if all decrements survive failover. A partition receiving 150 eligible requests refuses 50 once its 100 run out, even with empty neighboring partitions. Check that the keys actually land on different primaries. Sixteen slots can still share a single primary.
+
+A local prefilter's effect depends on traffic split as well. Ten gateways each sized for a tenth of a budget can over-refuse when one sees half the traffic. In normal operation it can be set looser and the shared check still enforces the regional cap. During fail-open mode, only the emergency limits remain. Bound their aggregate using the maximum number of active gateways, burst settings, and any balances minted by restarts. If that aggregate would overload the backend, use a smaller fallback or reject.
+
+Measure checks and writes separately. The Lua denial path still occupies the shard. Batch gateway RPCs to cut network overhead and use grants or early rejections to reduce actual central work.
+
+### Estimate the effect of each scaling change
+
+![One search key sends 50,000 checks per second to one Redis primary. With disjoint grants, local spenders check each request and the allocator reserves rights in batches of 500.](assets/distributed-rate-limiter-hld/11-hot-key-architecture.svg)
+
+Suppose a regional check receives 50,000 attempts/s for one search key and the measured operating target is 30,000 checks/s per primary from section 3. Giving the key a dedicated primary can clear traffic from other keys, but this key already exceeds the target on its own. Distributing unrelated keys with additional primaries does not split this key's contention. Putting ten independent rules into one service RPC also does not reduce that key's own check rate.
+
+If the gateway prefilter can drop 40% of those attempts under the policy, about 30,000 reach the owner. If the backend policy can use an aligned budget partitioned over several spenders, each spender can use a private share. Validate the maximum share and expected skew. Choose dynamic grants when spare budget needs to move between spenders. In the lower path, three spenders in the same region each check and debit their own share. For an aligned budget with one right per admission, 50,000 successful spends/s and 500 rights per grant require about 100 allocations/s if every grant is fully used. Local spenders still handle all 50,000 successful decisions as well as any refusals. Lower average grant use increases allocator calls per admission.
+
+Distinguish CPU saturation from network round trips, memory pressure and write amplification. Cache route matches locally, combine independent calls per owner where useful, and keep denial cheap when the expiry policy supports it. Isolate predictable heavy rules so that a saturation event need not slow unrelated traffic.
+
+## 12. Consistency through failover and partitions
+
+### One primary serializes updates
+
+Atomic execution answers which caller spends the last token on that primary. It also defines a clear point at which an admission takes effect during normal operation. A **linearizable** admission history behaves like a single sequential execution. A decision that finishes before another check starts must precede that check in the sequence, including across failures. If A receives a successful debit before B starts, B's decision must reflect A's debit and any subsequent refill if both refer to the same active budget.
+
+![An acknowledged debit reaches the caller before the replica receives it, and promotion restores the previously spent token](assets/distributed-rate-limiter-hld/09-acknowledged-debit-loss.svg)
+
+The primary starts with one token and reports that A consumed it. A replica still has one because Redis replication is asynchronous. The primary fails and the replica takes over before receiving the debit. With no refill, B can then spend the same token. The state loses the record of one debit, so the system admits one extra request. Actual loss depends on the writes missing from the promoted copy and on subsequent resets and clock effects. A hard bound requires a bound on the missing committed work and any other source of restored budget. Typical replication lag alone cannot supply it. Redis `WAIT` can reduce the chance of loss by waiting for acknowledgments from replicas, but Redis failover can still lose acknowledged writes. [Redis Cluster write safety](https://redis.io/docs/latest/operate/oss_and_stack/reference/cluster-spec/#write-safety), [Redis WAIT](https://redis.io/docs/latest/commands/wait/)
+
+A timeout is ambiguous even if the primary stays healthy. The server may have committed a debit before its reply got lost. A best-effort abuse policy can accept conservative double charging or avoid retrying the debit. A strict policy replays the existing result by admission ID or checks the ID again atomically when committing the first debit, as in section 10.
+
+### Ownership across regions
+
+| Design | Guarantee and cost |
+| --- | --- |
+| Independent regional limits | Each region owns its own budget. Three full fixed-window budgets of 9,000 allow up to 27,000 total if each region enforces its own cap. |
+| Home region per subject | One owner per subject. A remote request must reach that owner. Failover must carry committed state and exclude the old owner before the new one spends. |
+| One global authority | The authority serializes admissions across regions. Distant requests pay a network round trip. Requests that cannot reach an authority capable of committing stop. |
+| Preallocated quota grants | Regions spend previously reserved rights locally. A strict allocation preserves the global cap. Regions can refuse while another region still has rights. |
+
+Imagine Region A and Region B both receive a request during a partition. There is one global right left. If each region treats it as locally available, they can admit two. A can admit safely if it already owns the right and B refuses. Prior allocation makes that decision possible without a cross-region message for either request.
+
+### Preserve the export cap with grants
+
+The allocator durably records a reservation against the current hour before telling a region to use it. It stores the window, the region, the amount, and a unique grant ID. The region reuses its grant request ID on retry so the allocator can return the existing grant. The regional spender commits each debit and admission ID as one operation before approving the export. Route retries for that ID to the same logical spend authority, or use a shared deduplication record that commits with the debit. With independent regional ID records, retrying in a second region can spend another right for the same export. One way to implement both authorities is a replicated log that commits through a majority and only promotes an owner whose state includes prior commits. If the required copies cannot agree, that authority stops issuing or spending.
+
+The committed debit is Pixie's admission event. To cap admissions in real UTC, the spender needs to establish that its durable commit point falls inside the grant's hour. A check that starts before noon can finish after noon. Account for clock uncertainty and commit latency in the spend protocol, and stop accepting new debits near the boundary if the spender cannot prove which hour a commit would land in. An approval committed at 11:59:59 can still be returned at 12:00:01 because the reply does not spend a right. Keep the prior approval available past the cutoff for retries.
+
+![The allocator keeps 4,500 rights reserved while Region A is unreachable. A verified close returns 600 and makes 5,100 rights available for new grants.](assets/distributed-rate-limiter-hld/08-quota-grants.svg)
+
+Start with grants A, B, and C of 1,500 each. The allocator can grant another 4,500 before recovering any unused rights. Suppose A then admits 900 exports and becomes unreachable. The allocator keeps all 1,500 counted against this hour because A may still admit the other 600 or may have admitted them already. If A returns during the same hour and verifies its final count of 900, it can close the grant and return 600 rights. With no intervening grants, 3,900 rights still count against the cap and 5,100 are available for new grants. A lease's expiry can stop future use if every spender enforces the cutoff, but elapsed time alone cannot tell the allocator which rights were spent.
+
+After a regional restart, recover the committed balance before continuing to spend. If the balance cannot be recovered, retire the grant without returning any rights. A separately reserved new grant can serve fresh admissions. It cannot resolve an admission ID whose prior outcome is still unknown.
+
+To return rights, the spender commits an irrevocable close in the same authority that commits debits and reports the final spend count from that closed state. If ownership changes, the commit path can enforce a **fence**. Each owner carries a generation number. The authority accepts debits only from the current generation and rejects requests from an old owner that resumes after a pause or partition. The close applies to the grant under every generation. The allocator credits a return at most once, after verifying the final spend count and that no owner can spend from the grant again.
+
+Request another grant before running out. If the region spends 100 rights/s and grant acquisition can take 500 ms, start renewal with more than 50 rights left to cover bursts and variation. During an allocator outage, a healthy region can use its remaining valid rights. With 300 left at 100 admissions/s, it has about three seconds of budget, possibly less if the hour ends first. It then rejects exports. The allocator enforces `sum of grant sizes − verified unused returns ≤ 9,000` for each hour. The sum still covers rights that were spent, rights still available to regions, and rights with unknown outcomes. If an approximate design knowingly duplicates up to three grants of 1,500 once, that policy allows up to 4,500 extra admits. If repeats are possible, include them in the bound.
+
+## 13. Migration playbook (S1)
+
+1. Add the rule in shadow mode using its own state namespace. Apply the same subject and charge semantics you plan to enforce. Observe per-rule denials, latency, and the distribution of affected subjects over a peak traffic cycle.
+2. Inspect whether predicted denials match the product policy. A low aggregate denial rate can hide a large impact on one tenant. Compare the affected cohort against its legitimate usage and retry behavior.
+3. Enforce for internal tenants, then increase a stable cohort by subject and region. All gateways that can serve a subject need the same cohort assignment. For a rule with one shared global budget, keep one authoritative counter and coordinate the cutover for the whole scope.
+4. Keep the last validated rollback version available. If an enforced budget must survive rollback, preserve its state or define how to reconcile it before switching. Watch denial reasons, check p99, dependency errors, and client impact throughout.
+
+A change to a descriptor or algorithm can invalidate the old balance. For an approximate change, run the new key in shadow from the same live traffic before switching. Observe over the algorithm's relevant history, then promote the warmed key instead of creating a third balance. Allowance differences during warmup can persist, so decide how much transition error is acceptable or explicitly migrate the balance. Merging or splitting subjects changes the contract, so verify the new policy against that new grouping. For the strict export quota, keep the same authority through a compatible rollout or cut over at a known hour boundary. Fence the old authority at cutover so it can no longer issue admissions and keep old outcomes available for retries.
+
+### Ramp a new tenant search limit
+
+Suppose Pixie plans to cap tenant searches at 1,000 requests/minute and runs the new rule in shadow for a peak traffic cycle. Suppose the shadow rule would refuse 100 of 100,000 requests overall, or 0.1%. If 80 of those refusals are in Acme's 200 requests, Acme would lose 40% of its traffic. Inspect Acme's route mix and cost, whether the descriptor merges unrelated applications, and whether its burst is expected. Choose the budget after examining that distribution. An authentication or safety rule can deliberately catch concentrated traffic, so compare the affected cohort with the objective of the rule.
+
+After internal tenants, expand through stable 1%, 10%, 50%, and 100% cohorts. Define the cohort unit explicitly. If the unit is tenant, 1% of tenants can account for far more than 1% of traffic. Hold each step through a representative peak. Shadow predicts decisions for observed requests. Clients may change the traffic mix once they receive real denials, so track enforcement denials, the limiter's added p99, retry traffic, and client reports. Shadow checks impose work too. Include them in the latency and capacity measurements.
+
+For a change from 100 to 40 requests/minute, the first step can reuse the old policy for enforcement and evaluate the lower policy separately. At the cutover, choose whether to carry existing debt into the new state or enforce using the warmed policy. Document the first-window behavior for affected clients. For a strict quota, a version rollback can change policy code while leaving the ledger in place. Switching to an older balance from before recent spends would restore budget.
+
+## 14. Failure modes
+
+### A user's burst grows after a scale-out
+
+Five replicas start accepting close to five times the user's usual upload burst, with no corresponding rise in storage errors. Compare the owner and key recorded by each gateway for the same verified user and rule. Five local full buckets explain the result. Move admission to one shared owner or give the replicas disjoint rights explicitly. If the gateway retains a local prefilter, keep shared enforcement for traffic that passes it.
+
+### A denied client periodically gets a full burst
+
+A 10-token bucket refilling at 10/minute unexpectedly serves ten more uploads about 20 seconds after it was drained. Check the TTL, eviction and reset counters, and recent clock steps. A correctly retained empty bucket should have only about 3.3 tokens at 20 seconds. If expiry is the cause, set the TTL to at least the full-refill time plus margin and update it on successful charges. The sample keeps expiry independent of denials. Even if denials renew expiry, a depleted bucket can sit idle for 20 seconds and start full on the next request.
+
+### One primary runs at 95% CPU
+
+Compare per-primary command rate and latency with the cluster totals. Attribute checks by rule and inspect a sample of busy keys. If Acme's tenant key dominates, adding more primaries for other slots can improve cluster averages while the busy owner remains saturated. Measure whether the key fits a dedicated primary. If it does not, reduce checks before they arrive or change how the owner's budget is divided.
+
+### Many routes become slower together
+
+The gateway's limiter time increases across unrelated routes, but handler time after admission stays flat. Compare time waiting for the rate limit service with Redis execution and queue time. A saturated shard can tie up limiter workers and spread latency to requests for otherwise healthy shards. Keep queue sizes and deadlines bounded. A circuit breaker temporarily skips calls to an unhealthy dependency and applies each rule's failure policy. When it tests recovery, limit probes and confirm timeouts fall before restoring full traffic.
+
+### A config push refuses legitimate traffic
+
+The total denial rate moves slightly, but one stable tenant cohort sees a sharp increase in refusals. Check which config version each gateway actually loaded, including whether the service and gateway agree. Compare rollout traffic with the shadow population and see whether the denial comes from the intended subject. Roll back the policy or enforcement cohort using the last validated version. Preserve authoritative quota spends across that change.
+
+### Memory rises with a flat active-user count
+
+Separate the increase in live key count from growth in value size. A bucket with no expiry leaves a stale key per former subject. A rule using a raw URL or arbitrary header can also create many keys for one active subject. Verify TTL coverage on actual created keys. Bound descriptor dimensions, use route templates, and track distinct keys per rule. A log-based rule also needs a check on retained entries per key.
+
+### Request volume rises after the gateway starts replying with 429
+
+Compare logical client operations to total attempts if clients send stable request IDs. Look for requests retried immediately or clustered around a common retry time. Return a meaningful wait based on the denying budget. Have cooperating clients honor the minimum delay and add jitter before retrying. Watch total attempts and backend traffic together. Early denials should cost less than a full store check when repeated excess traffic is obvious.
+
+### An office is throttled or the wrong user loses allowance
+
+If many affected authenticated users share a public IP, the limiter may be enforcing the office's shared budget as though it represented one person. Compare the matched rule and subject type. Move authenticated fairness to a verified user or tenant rule. If observed requests and charged identities disagree, trace a gateway request through its trusted proxy chain or verified credential. Repair the identity mapping before trusting the counters.
+
+### The request rate is below its cap and the pool is full
+
+Check admitted rate, service time, concurrent connections, and queries that continued after client disconnects. Even a steady five starts/s can occupy about 50 connections if each holds one for ten seconds on average. At peak, the distribution and burst can make occupancy higher. Acquire a reservation before occupying the shared resource and release it when the work actually ends. A timer can reclaim orphaned reservations only when it also prevents overlap with the old work.
+
+### Exports stop in one region or a retry spends twice
+
+For a one-region outage, inspect available grant rights, local commit health, and allocator connectivity. A healthy local spender may legitimately exhaust its reserved share while the allocator is unreachable. Requests continue after a new safe grant arrives. If a retry spends twice, compare both admission IDs and the authorities that processed them. Stable IDs work only when the accepting authority can see the existing outcome. Recover the prior answer before attempting another debit.
+
+## 15. Scope limits and per-rule outages
+
+A global backend cap can protect capacity when many subjects stay within individual limits, but it admits whoever arrives first. A quiet tenant can still be refused while a busy tenant uses most of the capacity. Per-tenant reservations or fair scheduling change who receives capacity. Rate limiting by identity also leaves the problem of deciding whether many identities belong to coordinated traffic.
+
+A weighted budget limits estimated work. One request can still exceed its estimate or occupy a connection for too long, so Pixie gives expensive searches a per-request cost ceiling, a deadline, and a separate concurrency rule.
+
+Pixie chooses outage behavior for each rule. Typical searches can use a reduced emergency budget if load tests show the backend can absorb it. A failed credential-attempt check can refuse or require a challenge when the alternative is unbounded attempts. For the export quota, a region can admit if it can commit a debit from a valid grant. When neither valid rights nor a safe renewal is available, stop admitting until one becomes available.
+
+A region can run out of emergency headroom even when its overall traffic looks normal. For example, if 24 gateways may each admit 80 search requests/s during a store outage, the steady-state upper bound is 1,920 requests/s before considering bursts or restart resets. If the backend can safely handle only 1,500 requests/s in that condition, a cap of 62 per gateway gives 1,488 requests/s before bursts. Choose the division using the active fleet limit and the extra load from bursts and restarts. Apply a separate policy to login or payment based on the consequences of uninhibited attempts.
+
+The limiter's own endpoints need load bounds. Bound config delivery and grant renewal traffic as well as Redis checks. For example, stagger renewal retries after an allocator outage so clients can recover without overwhelming the new authority with repeated requests.
+
+## 16. Staff-level trade-offs
+
+| Compare | Quantify before deciding |
+| --- | --- |
+| Shared check vs allocated rights | Added p99, allocator traffic, rights stranded during skew, and behavior when an owner cannot commit |
+| Disposable vs durable state | Which operation may be replayed or lost, how much extra traffic a reset allows, and which promises depend on durable records |
+| Regional vs globally scoped rules | How many regions a subject can reach and total risk if each region admits its full budget |
+| Availability vs enforced capacity | How much traffic can safely pass a degraded check and what existing traffic will see on rejection |
+
+### Interview follow-ups
+
+| Prompt | Work through the consequence |
+| --- | --- |
+| Where does the limiter run? | Put the earliest cheap check at the edge and use stronger rules wherever verified context is available. Walk an allowed request through all applicable owners. |
+| How many calls does one request need? | Count one gateway RPC and the commands it sends to storage. A primary can own several slots and receive several scripts. Pipelining can combine their network exchanges, while a strict final debit may require a later exchange. |
+| What changes after losing a primary? | Explain which acknowledged updates survive in that store. Then show what the same failure means for an approximate budget and a paid quota. |
+| How do you keep an exact cap across regions? | Compare one remote authority with disjoint durable grants. Quantify stranded capacity and write volume. |
+| What breaks first? | Name the busiest key or dependency. Compare its measured capacity to its own arrival rate. |
+| How do you launch a new policy? | Show shadow impact per subject, the cohort plan, and what state survives rollback. |
 
 ### Cost model (S2)
 
-At the section 3 scale, with roughly ten Redis primaries plus replicas and a service fleet sized for 1M RPS:
+Use illustrative unit prices and the throughput assumption from section 3. Suppose 100 primaries each need one replica, at a hypothetical \$0.20 per node-hour. With 730 hours/month, that is \$29,200/month. If a limiter-service instance handles 25,000 RPCs/s at the latency target, then 1 million RPCs/s needs 40 instances at full target load. At 60% utilization, round up to 67. At a hypothetical \$0.10 per instance-hour, that is \$4,891/month. Combined, the example costs about \$34,100/month before networking, telemetry, and the durable quota store.
 
-```text
-Redis        10 primaries + 10 replicas, memory-optimised
-             20 x ~$0.20/h x 730 h            ~  $2,900/month
-Service      1 M RPS / ~25 K RPS per instance = 40 instances
-             + headroom => 60 x ~$0.10/h x 730 ~  $4,400/month
-                                                 ------------
-                                                 ~$7,300/month
+An average of 200,000 requests/s over that month is about 526 billion requests, or about \$65 per billion. Peak throughput sets provisioned capacity. Average traffic supplies the cost denominator. Recalculate both after measuring traffic and accounting for regional headroom and failover.
 
-1 M RPS  =  ~2.6 x 10^12 requests/month
-         =>  ~$3 per billion requests
-```
+Suppose prefiltering cuts checks by 20% across the measured peak, evenly across regions and slots. The illustrative 3 million checks/s drops to 2.4 million. At the 30,000 checks/s operating target, the aggregate estimate drops from 100 primaries to 80. At the stated node price and one replica per primary, that's about \$5,840/month of potential store savings before rounding by region. If a single busy key still needs its own primary, or capacity must survive a regional failover, that saving may be smaller. To justify the design, compare this spend and the request latency it adds to the capacity and incidents it protects.
 
-Three dollars per billion requests is a rounding error against the application fleet the limiter protects, where one avoided capacity increment covers it. Cost is therefore never the argument against building this. The arguments are the latency it adds to every request and the dependency it introduces, which is why sections 3 and 14 spend more effort on those.
+### Team ownership (S3)
 
-### Team boundary (S3)
+The gateway team owns identity extraction, the rule schema, deadlines, enforcement rollout, and the limiter latency budget. Product teams own policy values and the client experience for their routes. The partner quota owner defines what an admission means and approves its behavior during partitions. Keep those semantics in the rule contract so the platform can change a storage mechanism without silently changing the product promise.
 
-The platform or gateway team owns the mechanism: the limiter fleet, the state store, the algorithm implementations, the latency SLO, and the failure policies available to choose from. Product teams own their own rules as reviewed configuration.
+Keep two versioned schemas between the teams. The request-context schema specifies which attributes the platform has verified and at which layer. The rule schema specifies matching fields, units, scope, expiry, cost and fallback. Product teams can propose a rate change without shipping application code. The platform can review whether the subject will create too many keys and require a shadow run for a change with wide impact. This gives teams a way to tune their own policy without adding independent counters inside each service.
 
-The contract between them is two schemas: which request attributes can form a subject, and what a rule may specify. Everything else is the platform team's to change.
-
-Get this cut wrong in the obvious direction and the failure is predictable. If a product team must file a ticket to adjust its own limit, limits stop being tuned, and the team ships an in-process limiter in its own service instead. That recreates the phase 2 over-admission inside a service nobody is monitoring for it. Self-service rules with a review step and a cardinality budget cost less than the limiters that appear when self-service does not exist.
-
----
-
-## 17. Client Contract
-
-A refusal is part of the API, so it has to tell a cooperating client what to do.
+## 17. Client contract
 
 ```http
 HTTP/1.1 429 Too Many Requests
-Retry-After: 17
-RateLimit-Limit: 100
-RateLimit-Remaining: 0
-RateLimit-Reset: 17
-RateLimit-Policy: 100;w=60
-X-RateLimit-Limit: 100
-X-RateLimit-Remaining: 0
-X-RateLimit-Reset: 1710000017
-X-RateLimit-Reason: user-rate
+Retry-After: 3
+Content-Type: application/json
+
+{"code":"upload_rate_limit"}
 ```
 
-`Retry-After` is the standard field from RFC 9110 and the one every HTTP client already understands, so it carries the real wait. The unprefixed `RateLimit-*` fields come from the IETF [rate limit headers draft](https://datatracker.ietf.org/doc/draft-ietf-httpapi-ratelimit-headers/), where `Reset` is a delta in seconds and `Policy` describes the window. The `X-` prefixed forms are the widely deployed legacy spelling, where `Reset` is conventionally a Unix timestamp rather than a delta. Emit both while clients migrate, and be explicit about which spelling carries which meaning, because a client that reads a delta as a timestamp waits until 1970 or until 2024 depending on the direction of its mistake.
+A confirmed limit breach yields `429`. If an outage prevents the limiter from making a trustworthy decision, Pixie can use `503 Service Unavailable` for a request it fails closed. `Retry-After` can be an HTTP date or a whole number of seconds. When Pixie has a state-based estimate, it sends seconds rounded up. [RFC 6585 §4](https://www.rfc-editor.org/rfc/rfc6585.html#section-4), [RFC 9110 §10.2.3](https://www.rfc-editor.org/rfc/rfc9110.html#section-10.2.3)
 
-Four rules for the contract itself.
+If a region exhausts its local grant while the allocator is unreachable, it cannot determine whether more global rights are available. Pixie returns `503` in that case and omits `Retry-After` if it cannot estimate recovery. If the allocator confirms the partner has exhausted its hourly quota, Pixie can return `429` with the estimated wait to the next hour.
 
-**Send the headers on success too, not only on `429`.** A client that learns its remaining budget on every response can slow down before it is refused, which is the outcome both sides want. A client that only learns at the point of refusal has no way to avoid refusal.
+For a token bucket, with half a token left, a cost of one and a refill of 10/minute, the wait is roughly three seconds under normal clock behavior. For a fixed-window denial, it is the time until the next window. If several enforced rules deny, use the longest known wait when all must clear. Other callers can spend the budget before this client retries, so clients still need backoff with jitter and a bounded retry policy.
 
-**Compute `Retry-After` from the state, not from the window.** For a token bucket the honest answer is the time until the next token of this cost is available, which is `(cost - tokens) / rate`, and GCRA in section 9 yields it directly. For a fixed window the answer is the time to the window edge. Returning a fixed constant instead has every refused client retry at the same instant.
+For a verified client's own quota, Pixie can show a remaining budget and its scope on successful responses as well. Keep internal and shared thresholds private where disclosure would harm enforcement. If adopting the IETF proposal for quota fields, pin the draft version in the API contract. Draft 12 uses `RateLimit` for current information and `RateLimit-Policy` for the policy. Document the units of any legacy fields an existing client uses. [IETF RateLimit draft 12](https://datatracker.ietf.org/doc/draft-ietf-httpapi-ratelimit-headers/12/)
 
-**Name the rule that refused, at a useful granularity.** `X-RateLimit-Reason: user-rate` tells a client something it can act on. Returning the global capacity rule tells them nothing, and returning the internal rule ID leaks your policy structure.
+### Fields clients can act on
 
-**Do not expose a limit that helps an attacker tune traffic.** For an authenticated client's own quota, the numbers are theirs and should be visible. For an anonymous abuse rule on `/login`, publishing the exact threshold and reset tells an attacker precisely how to stay beneath it. Return `429` and `Retry-After` there and nothing further.
+Use a public reason such as `upload_rate_limit` or `tenant_export_quota` so a client can pick the correct retry or reduce work of the affected kind. Keep internal rule names in the operator logs. For a customer's own verified quota, success responses can give them a recent remaining budget with its time window and scope. If the result comes from one region's reserved rights, report that scope explicitly. A snapshot is advisory once other requests can spend the same balance.
 
----
+For compatibility with existing clients, preserve the units they already use. GitHub documents its `x-ratelimit-reset` as a UTC Unix timestamp, while the numeric form of `Retry-After` is a delay. For example, an epoch reset 12 seconds ahead maps to a delay of 12 seconds at the time the response is generated. A client that treats the Unix value as a delay may wait far too long. [GitHub REST response headers](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api)
 
-## 18. Identity And Observability
+A cooperative client can wait at least the advertised delay, add jitter, and stop once its own retry budget is exhausted. For mutations, reuse the operation's idempotency key. A published wait on an anonymous abuse route can be coarse if exposing precise state would reveal internal thresholds.
 
-### Which identity to count
+## 18. Identity and observability
 
-The quality of the subject decides the quality of the limit, so this is a design decision and not plumbing.
+Use a verified user or tenant ID, the ID of an authenticated API key, or a verified service identity. Take a source IP from the network peer if no trusted proxy forwarded the request. Behind proxies, configure the known topology and use the value derived from the trusted portion of the forwarded chain. In an ingress that receives traffic directly from the internet, strip or overwrite untrusted forwarding headers before propagating them. Store the API key's ID rather than its secret.
 
-- **API key ID**, never the raw secret, so the key never reaches a Redis key, a log, or a metric label.
-- **User ID from a verified JWT or session**, verified at the gateway. An unverified claim is a client-chosen bucket.
-- **Tenant or account ID** from the same auth context, for quota rules.
-- **Service identity from mTLS or SPIFFE** for internal traffic, where the peer certificate is the identity.
-- **IP address** as a secondary signal only. One NAT is thousands of users, and a botnet is thousands of IPs, so an IP rule both over-counts real users and under-counts a determined attacker.
+Measure latency and outcomes by stable rule and route IDs. Track dependency errors, emergency decisions, evictions, distinct keys per rule, config version, and grant use versus reserved rights. An increase in denials after a rollout needs a different response from an increase in check errors or emergency admissions after a store outage. Use sampled decision records with a request ID, outcome, rule ID, scope and config version for individual investigations. Keep raw credentials and user IDs out of logs and metric labels.
 
-`X-Forwarded-For` is client-supplied by default and therefore chooses which bucket to charge. Trust only the entry your own proxy appended, parse the chain from the trusted end inward, and configure the number of trusted hops explicitly rather than taking the leftmost value.
-
-### What to measure
+### Example metrics
 
 ```text
-rate_limit.checks_total{rule, route, decision}
-rate_limit.denied_total{rule}
-rate_limit.shadow_denied_total{rule}
-rate_limit.errors_total{rule, cause}
-rate_limit.latency_ms             limiter's own contribution
-rate_limit.redis_latency_ms
-rate_limit.local_rejections_total  prefilter effectiveness
-rate_limit.distinct_keys{rule}     cardinality against its budget
-rate_limit.config_version
+rate_limit_requests_total{route,outcome}              one gateway outcome
+rate_limit_checks_total{rule,route,outcome}           one result per rule
+rate_limit_shadow_checks_total{rule,route,outcome}    observe rollout impact
+rate_limit_dependency_errors_total{dependency,cause}
+rate_limit_check_duration_seconds{stage,outcome}      histogram
+rate_limit_local_rejections_total{route,policy}
+rate_limit_distinct_keys{rule,region}                 estimated gauge
+rate_limit_unspent_grant_rights{region,quota_class}
+rate_limit_active_config{region,version}              bounded version info
 ```
 
-Three of these catch incidents; the rest describe steady state. `denied_total` **per rule** catches a bad rollout that the aggregate hides. `distinct_keys` per rule catches the cardinality attack from section 14 before it fills memory. `config_version` makes every other graph interpretable, because a step change in denials next to a version change is a diagnosis rather than a mystery.
+Use request counts to assess client impact and rule-check counts to assess store work. One denied request can contribute to several rule denials. For rollout analysis, inspect sampled events or a controlled tenant report instead of adding an unbounded tenant label to every metric. Store the client-visible reason and the internal rule ID alongside a request ID so a support question can be answered without repeating the debit.
 
-Keep `rule` and `route` as the only high-cardinality labels. A metric labelled by user or tenant has as many series as there are subjects, which moves the capacity problem into the metrics pipeline.
+Bound the gateway outcome labels to ordinary allow, confirmed denial, dependency failure, and emergency allow. A dependency error can still end in an emergency allow at the gateway. Compare each outcome's request rate with its limiter latency distribution so fast ordinary approvals cannot hide a rise in timeouts or fallback traffic.
 
-Sample decision records with the rule ID, the subject type, the action, the remaining budget, the reset, and the config version. Never log raw API keys, tokens, or personal identifiers. Attach the denial reason to the gateway access log so a support question about one request is answerable without a replay.
+Run replay and shadow evaluation with the real charge semantics and an isolated state namespace. A candidate policy that counts only responses needs the original response outcome in the replay input. Use policy-version annotations to align changes in denials, errors, and latency with deployment times.
 
-Four operational controls are worth building before you need them: shadow mode, an enforcement percentage, per-tenant overrides with an emergency allowlist, and a simulator that replays recent traffic against a proposed rule. The last one turns step 2 of section 13 from a wait into a query.
+## 19. Design recap
 
----
+An upload has a regional per-user token bucket. One primary handles all checks for that key and serializes each refill and debit. Losing that primary can restore spent tokens. Pixie budgets for that error on this rule.
 
-## 19. Mental Models To Carry Out Of This Note
+An export consumes a right durably reserved against its partner's UTC-hour cap. The allocator can commit the grant before the regional work arrives, so admissions need no cross-region lookup on the common path. When a region cannot safely spend or get more rights, availability drops and the cap still holds.
 
-**A key has two halves: rule and descriptor.** The rule says what the limit is, the descriptor says whose it is, and the storage key is a function of both. If you can name both halves for any request, you can answer what gets counted where, and most follow-up questions in this problem reduce to that.
+Backend search has a capacity rule and a concurrency rule. The first limits arrivals, while the second limits work occupying pooled resources. The gateway's prefilter reduces work at the shared limiter during floods.
 
-**Local for speed, central for correctness, leases to bound the difference.** A local bucket is fast and over-admits by the replica count. A central store is correct and adds a dependency to every request. A lease is fast on the common path and over-admits by at most what is outstanding, which is a number you choose.
+## 20. Canonical prompts
 
-**Exactness, failure behaviour, and region scope are properties of a rule.** They are not properties of the limiter. A design that sets them once for everything is wrong for some of its traffic by construction, and surfacing them per rule is most of what separates a staff answer here.
-
-**The counters are a cache; the rules are the system.** Losing limit state costs one bounded burst. Losing the rule configuration means nobody knows what the limits were.
-
----
-
-## 20. Canonical Prompts
-
-These interview prompts are all this problem:
-
-- Design a rate limiter for a public API.
-- Design an API gateway, where limiting is one of its responsibilities.
-- Design per-tenant quota enforcement for a SaaS product with paid tiers.
-- Design protection for a login endpoint against credential stuffing.
-- Design admission control in front of an expensive machine learning inference service.
-- Design fair scheduling of a shared downstream dependency across internal services.
-- Design abuse prevention for a signup or messaging endpoint.
-- Design cost control for a GraphQL API where query cost varies by orders of magnitude.
-
-The last two drift toward neighbouring problems. Abuse prevention beyond per-subject limits becomes bot detection. GraphQL cost control needs query complexity analysis before the limiter sees a cost. Say where the boundary is instead of stretching this design across it.
-
----
-
-## 21. Drill Questions
-
-<details><summary>You have five API replicas and a 100 requests/minute per-user limit. A user reports being allowed 500. What is the bug, and what is the fix that does not add a network call to every request?</summary>Per-replica in-process state, so each replica applies the full limit to its fifth of the traffic. The fix with no added call on the common path is to keep a local bucket sized to roughly limit/replicas as a prefilter and put the shared check behind it; traffic under the limit still pays one call, so the only way to avoid it entirely is quota leasing, where the replica spends a locally held slice. Section 3.5, phases 2 and 4.</details>
-
-<details><summary>Why is GET then DECR wrong against a shared Redis, and why does adding a Redis transaction not fix it?</summary>Two callers can both read tokens=1 and both decrement. MULTI/EXEC makes the commands atomic as a group but cannot branch on a value read inside the same transaction, so the decision still happens on the client with a stale read. The fix is a server-side script, where the read, the branch, and the write are one unit. Section 3.5, phase 2.</details>
-
-<details><summary>Your global 50,000 requests/second capacity rule is pinning one Redis node while the rest of the cluster is idle. Give two fixes and the error each introduces.</summary>Split the key into N subkeys each holding limit/N, which spreads writes and refuses clients hashing to an exhausted subkey while others hold tokens. Or lease slices of the global budget to gateways, which reduces writes to one call per lease and admits up to the outstanding lease total. Section 11.</details>
-
-<details><summary>A rule refuses a client continuously. Every ten minutes that client gets a full burst through. Why?</summary>The TTL is refreshed only when a request is allowed, so the key expires under sustained denial and the next request initialises a full bucket. Refresh the TTL on the deny path too, and keep the TTL above the refill time. Section 3.5 and section 7.</details>
-
-<details><summary>A request is governed by five rules and the fifth refuses it. The first four already charged a token. Is that a bug?</summary>Not for abuse protection: the over-charge only affects requests that were refused anyway, it is bounded by the rule count, and it errs toward throttling a client that is already over a limit. It is a bug for a paid quota, where a customer loses budget to unserved requests. Fix it by co-locating that rule's key with a hash tag so one script charges together, or by evaluating the paid quota last. Section 10.</details>
-
-<details><summary>Which rules fail open and which fail closed, and what is wrong with answering "fail open" for all of them?</summary>General read endpoints fail open behind a local prefilter, so a limiter incident is not a site outage. Authentication, signup, payment, and OTP fail closed, because unlimited attempts cost more than a brief refusal. Contractual third-party limits fail closed. A single global answer is wrong for whichever half of the traffic it does not fit. Section 15.</details>
-
-<details><summary>A client is at 10 requests per minute against a 100 per minute limit, and the backend pool is exhausted. What is missing?</summary>A concurrency limit. The rate limit bounds arrivals, and a few hundred slow requests within that rate can hold every connection. Add a lease-based concurrency limiter on the expensive endpoints with a lease TTL above the endpoint timeout, so a request that dies without releasing does not leak the slot permanently. Section 9.</details>
-
-<details><summary>You need to add a 1,000 requests/minute per-tenant limit to a live API. What is the first step, and what number decides the limit?</summary>Deploy it in shadow mode, evaluating and logging without blocking, then read the shadow denials per tenant. The number that decides the limit is the distribution rather than the total: a limit that would refuse a few tenths of a percent spread across many tenants is ready, while one refusing a large share of a single tenant has the wrong value or the wrong subject. Section 13.</details>
-
-<details><summary>Redis memory grows without bound while the active user count is flat. Name two causes and the control for each.</summary>Keys written without a TTL, fixed by setting PEXPIRE on every path. Or a rule building descriptors from an unbounded attribute such as a raw path or a client-supplied header, which also lets any caller mint keys at will; fix it with an allowlist of descriptor components, route templates rather than raw paths, and a per-rule cardinality budget with an alert. Section 14.</details>
-
-<details><summary>Your limiter adds 3 ms at p99 normally. Redis degrades to 200 ms. What should every route's p99 do, and what makes that true?</summary>It should rise by the limiter's timeout, not by 200 ms, and then stop rising as the circuit breaker opens and requests fall through to the per-rule failure policy. That is only true if a timeout well inside the request budget and a breaker exist. Without them the limiter converts store latency into site-wide latency on every route. Section 14.</details>
-
-### Mistakes that cost points
-
-- Describing a limiter without saying where its state lives.
-- Reading and then writing the counter instead of one atomic operation.
-- Treating rate limiting as one counter per user, with no composition.
-- Choosing fail-open or fail-closed once, globally.
-- Claiming exact global limits across regions without naming their cost.
-- Assuming consistent hashing solves a hot key.
-- Omitting TTLs, then having no answer for memory growth.
-- Trusting `X-Forwarded-For` as given.
-- Conflating a rate limit with a concurrency limit.
-- Shipping a new rule straight to full enforcement.
-
----
-
-## 22. Quick Reference
-
-| Section | The one thing it decides |
+| Prompt | First distinction to settle |
 | --- | --- |
-| 3. Sizing | Ops rate and latency bind; storage does not. Batch a request's rules into one call. |
-| 3.5 Walkthrough | In-process bucket, then shared state with an atomic script, then regional limits plus leases, then operability. |
-| 7. Key design | `rl:v1:{rule_id}:{descriptor_hash}`; TTL above `capacity / rate`; hash tags only for keys charged together. |
-| 8. Architecture | Edge, gateway, local prefilter, rate limit service, store. Composed layers, not alternatives. |
-| 9. Algorithms | Token bucket by default; sliding counter for trailing-window semantics; sliding log for low-rate security; concurrency limiter for work in flight. |
-| 10. Composition | `AND` across rules, compiled per-route plans, cost units, counting subject separate from mitigation subject. |
-| 11. Hot keys | Isolate a shard for exact limits, lease or split for the rest. |
-| 12. Consistency | Atomic per key per shard; across regions choose leasing unless a rule needs an authority. |
-| 13. Migration | Shadow, read the denials, internal tenants, ramp by percentage and region, roll back by version. |
-| 15. Limits | Per-subject limits do not stop a distributed attack and do not give fairness under global pressure. |
-| 17. Client contract | `Retry-After` computed from state, headers on every response, name the actionable rule. |
+| Design public API rate limiting | Decide the subject and time semantics after authentication |
+| Protect password resets | Clarify the trailing-window rule, completion signal, and outage behavior |
+| Enforce a partner export quota | Define the admission event, retry identity, and global guarantee |
+| Protect a shared inference pool | Bound work in flight alongside arrival cost and burst |
+| Build an API gateway with rate limiting | Establish which identity and route information each enforcement layer can verify |
+| Protect signup or outbound messaging | Decide which attempt counters and outcomes can be tied to a persistent subject |
+| Allocate shared downstream capacity across services | Decide whether fairness needs reserved shares, a scheduler, or an aggregate cap |
+| Limit GraphQL workload | Estimate per-query work before execution and set a ceiling for a single query |
 
----
+## 21. Drill questions
 
-## 23. Related Notes
+<details><summary>Four upload gateways each start with six tokens for one customer. Requests can reach all four. How many simultaneous uploads can pass, and what changes with one shared atomic bucket?</summary>Up to 24 with four full balances. A single shared six-token bucket admits six and refuses the rest at that instant. All decisions for the key go through the same primary and each sees earlier deductions.</details>
 
-- [Redis as a distributed system](../04-storage/06-redis-as-a-distributed-system.md) for persistence, replication, cluster slot ownership, resharding, and hot-key behaviour in the store this design depends on.
-- [Rate limiter LLD](../../lld/rate-limiter-lld.md) for class design, interfaces, and the algorithm implementations.
+<details><summary>A Redis primary acknowledges the last token, then fails before the replica receives the debit. The next request starts after the acknowledgment. What can happen?</summary>The promoted replica can admit the second request from the restored token. Both scripts were atomic on their respective primary. The combined history breaks the real-time guarantee because the acknowledged debit disappeared.</details>
 
-## 24. References And Further Reading
+<details><summary>The last successful charge empties a 12-token bucket that refills at six per minute. Can it expire 30 seconds later?</summary>An empty bucket needs two minutes to refill. After 30 seconds it would have only three tokens. Expiring then can restore nine extra tokens. Keep the key for at least two minutes under ordinary elapsed time, with a margin for the implementation.</details>
 
-- [Hello Interview: Design a Distributed Rate Limiter](https://www.hellointerview.com/learn/system-design/problem-breakdowns/distributed-rate-limiter) for interview framing, gateway placement, and staff-level expectations.
-- [Redis: token bucket rate limiter with Redis and Go](https://redis.io/docs/latest/develop/use-cases/rate-limiter/go/) for the atomic script pattern and distributed state.
-- [Envoy: global rate limiting](https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/other_features/global_rate_limiting.html) and [Envoy Gateway: rate limiting](https://gateway.envoyproxy.io/docs/concepts/rate-limiting/) for the descriptor protocol and the local-plus-global pattern.
-- [Cloudflare: how we built rate limiting capable of scaling to millions of domains](https://blog.cloudflare.com/counting-things-a-lot-of-different-things/) for edge placement, per-location counting, and GCRA in production.
-- [Cloudflare: advanced rate limiting](https://blog.cloudflare.com/advanced-rate-limiting/) for counting dimensions beyond IP and for separating the counting expression from the mitigation expression.
-- [Stripe: rate limits](https://docs.stripe.com/rate-limits) for a production example of layered global, endpoint, resource, and concurrency limiters, plus backoff guidance.
-- [GitHub: REST API rate limits](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api) for primary and secondary limits, point costs, concurrency limits, and client-facing headers.
-- [IETF: RateLimit header fields for HTTP](https://datatracker.ietf.org/doc/draft-ietf-httpapi-ratelimit-headers/) for the standardised header spelling and semantics.
-- [NGINX: limiting access to proxied HTTP resources](https://docs.nginx.com/nginx/admin-guide/security-controls/controlling-access-proxied-http/) for leaky-bucket behaviour at a gateway.
+<details><summary>A strict quota is 1,200 per hour. Each of two regions has 500 rights. One region last reported 300 spent before disappearing. How many more rights can be issued, and when can that change?</summary>Only 200 unallocated rights can be issued. The missing region may have used its last 200. If its authority can confirm exactly 300 spent and permanently close the grant, it can safely return 200 more.</details>
+
+<details><summary>A global check allows a search, but a later user rule denies it. What makes the first charge acceptable?</summary>It is acceptable if the first rule measures attempts. If the first rule counts admissions, it needs a shared atomic decision with the other checks or an admission protocol that preserves the intended charge event. Checking it last avoids later guard denials, and retries still need a stable ID.</details>
+
+<details><summary>At peak, 200,000 requests/s each match three rules stored on different primaries. How much work remains after batching?</summary>Up to 200,000 gateway RPCs/s, 600,000 rule checks/s, and up to 600,000 shard commands/s before a local filter. One RPC per request does not make the three owners share script execution.</details>
+
+<details><summary>A worker lease expires while the worker still owns a database connection. Does the concurrency cap hold?</summary>A new worker may acquire the freed slot and exceed the cap. The expired worker must have ended, or the system must revoke its ability to continue before replacing it.</details>
+
+<details><summary>The spender approved an export before noon. The reply was lost. The retry arrives after noon when an ordinary budget would deny a fresh request. What should happen?</summary>Verify the caller and operation, then fetch the original approval by ID at the same logical spender before checking mutable budgets. The prior debit belongs to the earlier hour. Replay it without spending a noon right. Use the same unique application job reservation so the replay cannot start a second export.</details>
+
+<details><summary>Two workers each read one token before beginning a MULTI/EXEC debit. Can both admit, and how does WATCH change it?</summary>Both can act on the earlier reads even if the two transactions execute one after the other. WATCH guards the balance read by causing EXEC to abort if the key changed. One worker must retry or give up. In a script the read and decision are inside the same atomic operation as the debit.</details>
+
+<details><summary>One budget receives 50,000 checks/s and a primary is sized to 30,000. What would adding shards, prefiltering two in five requests, and using grants change?</summary>Adding unrelated shards leaves 50,000 checks/s on that key. Dropping two in five at the gateway leaves 30,000, with no further headroom at the target. With local grants of 500 and full use, 50,000 spends/s needs roughly 100 grant allocations/s. Check the cost of local spending and the effect of unused shares.</details>
+
+<details><summary>Why can a 1% rollout by tenant generate far more than 1% of denials? What do you look at before expanding it?</summary>Tenants have unequal traffic and needs. Check shadow and live denial distributions for the enrolled cohort, especially high-volume clients. Compare their routes and costs to the rule's objective and confirm all gateways agree on cohort membership.</details>
+
+<details><summary>Traffic is flat and Redis memory is rising. Which measurements distinguish retention from a bad descriptor?</summary>Check key count and entries per key by rule, sample TTLs on newly created keys, and compare distinct subjects to expected identities. A fixed key per subject without TTL retains old keys. A raw URL dimension can create many keys for the same subject.</details>
+
+<details><summary>Redis responds in 200 ms during an incident. The complete limiter callback has 10 ms to finish. What sets the gateway's wait?</summary>The gateway caps its own limiter call and reserves time to act on the result. The service caps shard time and bounds queueing within that deadline. A breaker can skip calls to the sick dependency. The route's total p99 also depends on the other work it does and how often the limiter hits its deadline.</details>
+
+### Mistakes to catch in an interview
+
+- A diagram leaves the owner of each budget unspecified.
+- A debit uses a stale client-side read.
+- Request batching is counted as a reduction in all store work.
+- A region reissues uncertain spend rights on expiry alone.
+- A rollback restores an older balance and credits recent spends again.
+- An endpoint uses its arrival cap as the sole control on pooled work.
+- Every route inherits the same outage response.
+
+## 22. Quick reference
+
+| Design check | State the answer |
+| --- | --- |
+| Ownership | Rule, subject, time scope, and owner of each balance |
+| Atomicity | Where the read, decision, and debit occur together |
+| Failover | Which acknowledged mutations survive and what policy uses restored or missing state |
+| Cross-region budget | Independent regional allowances, a remote owner, or reserved regional rights |
+| Retries | Whether the outcome can be replayed and how long the ID survives |
+| Operation | Capacity at peak, local fallback under failure, and rollout cohorts |
+
+## 23. Related notes
+
+- [Redis Persistence: RDB and AOF](../13-redis/05-persistence-rdb-and-aof.md), [Redis Replication and Failover](../13-redis/07-replication-and-failover.md), and [Redis Cluster](../13-redis/08-redis-cluster.md) cover the state store in more depth.
+- [Rate limiter LLD](../../lld/rate-limiter-lld.md) covers class design, interfaces, and algorithm implementations.
+
+## 24. References
+
+- [Redis scripting](https://redis.io/docs/latest/develop/programmability/eval-intro/), [Redis Lua API](https://redis.io/docs/latest/develop/programmability/lua-api/), and [Redis Cluster specification](https://redis.io/docs/latest/operate/oss_and_stack/reference/cluster-spec/) document atomic execution and the store's consistency boundary.
+- [Envoy global rate limiting](https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/other_features/global_rate_limiting.html) shows a production descriptor-based interface.
+- [Stripe rate limits](https://docs.stripe.com/rate-limits) gives examples of endpoint, global, resource and concurrency limits.
+- [HTTP 429](https://www.rfc-editor.org/rfc/rfc6585.html#section-4), [Retry-After](https://www.rfc-editor.org/rfc/rfc9110.html#section-10.2.3), and [RateLimit header fields draft 12](https://datatracker.ietf.org/doc/draft-ietf-httpapi-ratelimit-headers/12/) specify the client-facing fields.

@@ -1,31 +1,54 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="800" height="300" viewBox="0 0 800 300" role="img" aria-labelledby="t d" xml:space="preserve">
-<title id="t">Continuing through messages with the same timestamp</title><desc id="d">Six messages in descending order, three of them sharing the timestamp 10:00:02. Page one ends at m104. A strict timestamp boundary skips m103, an inclusive one repeats m105 and m104, and the time-and-id pair cuts exactly after m104.</desc>
-<style>text{font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;white-space:pre}.m{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace}.cut{stroke-width:1.5;stroke-dasharray:6 4}</style>
-<rect width="800" height="300" fill="#ffffff"/>
-<text x="24" y="26" font-size="19" fill="#44403c" font-weight="600">Continuing through messages with the same timestamp</text>
-<text x="24" y="47" font-size="13" fill="#78716c">Descending order, page size three. Three rows share 10:00:02.</text>
-
-<rect x="34" y="94" width="320" height="80" rx="5" fill="#e8ede8" stroke="#6f8c75" stroke-width="1.5"/>
-<text x="46" y="84" font-size="11.5" fill="#a8a29e" class="m">message   sent_at</text>
-<text x="46" y="116" font-size="12.5" fill="#44403c" class="m">m106      10:00:03</text>
-<text x="46" y="142" font-size="12.5" fill="#44403c" class="m">m105      10:00:02</text>
-<text x="46" y="168" font-size="12.5" fill="#44403c" class="m">m104      10:00:02</text>
-<text x="46" y="196" font-size="12.5" fill="#78716c" class="m">m103      10:00:02</text>
-<text x="46" y="222" font-size="12.5" fill="#78716c" class="m">m102      10:00:01</text>
-<text x="46" y="248" font-size="12.5" fill="#78716c" class="m">m101      10:00:00</text>
-<text x="246" y="84" font-size="11.5" fill="#6f8c75" font-weight="600">page 1</text>
-
-<line class="cut" x1="34" y1="124" x2="372" y2="124" stroke="#c96f4a"/>
-<text x="382" y="121" font-size="12.5" fill="#c96f4a" class="m">sent_at &lt;= 10:00:02</text>
-<text x="382" y="138" font-size="12" fill="#78716c">returns m105 and m104 a second time</text>
-
-<line class="cut" x1="34" y1="176" x2="372" y2="176" stroke="#6f8c75"/>
-<text x="382" y="173" font-size="12.5" fill="#6f8c75" class="m">(sent_at, message_id) &lt; (10:00:02, m104)</text>
-<text x="382" y="190" font-size="12" fill="#78716c">cuts between m104 and m103, which is the boundary</text>
-
-<line class="cut" x1="34" y1="206" x2="372" y2="206" stroke="#c96f4a"/>
-<text x="382" y="226" font-size="12.5" fill="#c96f4a" class="m">sent_at &lt; 10:00:02</text>
-<text x="382" y="243" font-size="12" fill="#78716c">drops m103 entirely: nothing ever returns it</text>
-
-<text x="24" y="282" font-size="12.5" fill="#78716c">The cursor carries both values from the last row returned. A timestamp alone cannot name a position inside a tie.</text>
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1000" height="354" viewBox="0 0 1000 354" role="img" aria-labelledby="title desc">
+  <title id="title">Continuing through a timestamp tie</title>
+  <desc id="desc">Continuing through a timestamp tie. Channel 42 · sort by sent_at DESC, message_id DESC · LIMIT 3</desc>
+  <defs><marker id="arrow-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#617691"/></marker><marker id="arrow-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#4576C9"/></marker><marker id="arrow-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#348978"/></marker><marker id="arrow-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#BA782C"/></marker><marker id="arrow-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#C7607A"/></marker><marker id="arrow-violet" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#8C72C4"/></marker></defs>
+  <style>text{font-family:ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;white-space:pre}.mono{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace}</style>
+  <rect width="1000" height="354" fill="#ffffff"/>
+  <text x="34" y="32" font-size="22" font-weight="550" fill="#152439">Continuing through a timestamp tie</text>
+  <text x="35" y="56" font-size="16" fill="#425570">Channel 42 · sort by sent_at DESC, message_id DESC · LIMIT 3</text>
+  <g transform="translate(0,-70)">
+  <text x="45" y="167" font-size="16" font-weight="400" fill="#152439" text-anchor="start" class="mono">Time</text>
+  <text x="178" y="167" font-size="16" font-weight="400" fill="#152439" text-anchor="start" class="mono">ID</text>
+  <text x="281" y="167" font-size="16" font-weight="400" fill="#152439" text-anchor="start" class="mono">Page</text>
+  <rect x="40" y="178" width="348" height="31" rx="5" fill="#E5EFFF" stroke="none" stroke-width="1"/>
+  <text x="45" y="200" font-size="17" font-weight="450" fill="#164DA0" text-anchor="start" class="mono">10:00:03</text>
+  <text x="178" y="200" font-size="17" font-weight="450" fill="#164DA0" text-anchor="start" class="mono">m106</text>
+  <text x="281" y="200" font-size="17" font-weight="450" fill="#164DA0" text-anchor="start" class="mono">1</text>
+  <rect x="40" y="210" width="348" height="31" rx="5" fill="#E5EFFF" stroke="none" stroke-width="1"/>
+  <text x="45" y="232" font-size="17" font-weight="450" fill="#164DA0" text-anchor="start" class="mono">10:00:02</text>
+  <text x="178" y="232" font-size="17" font-weight="450" fill="#164DA0" text-anchor="start" class="mono">m105</text>
+  <text x="281" y="232" font-size="17" font-weight="450" fill="#164DA0" text-anchor="start" class="mono">1</text>
+  <rect x="40" y="242" width="348" height="31" rx="5" fill="#E5EFFF" stroke="none" stroke-width="1"/>
+  <text x="45" y="264" font-size="17" font-weight="450" fill="#164DA0" text-anchor="start" class="mono">10:00:02</text>
+  <text x="178" y="264" font-size="17" font-weight="450" fill="#164DA0" text-anchor="start" class="mono">m104</text>
+  <text x="281" y="264" font-size="17" font-weight="450" fill="#164DA0" text-anchor="start" class="mono">1</text>
+  <rect x="40" y="282" width="348" height="31" rx="5" fill="#E1F3EC" stroke="none" stroke-width="1"/>
+  <text x="45" y="304" font-size="17" font-weight="450" fill="#096657" text-anchor="start" class="mono">10:00:02</text>
+  <text x="178" y="304" font-size="17" font-weight="450" fill="#096657" text-anchor="start" class="mono">m103</text>
+  <text x="281" y="304" font-size="17" font-weight="450" fill="#096657" text-anchor="start" class="mono">2</text>
+  <rect x="40" y="314" width="348" height="31" rx="5" fill="#E1F3EC" stroke="none" stroke-width="1"/>
+  <text x="45" y="336" font-size="17" font-weight="450" fill="#096657" text-anchor="start" class="mono">10:00:01</text>
+  <text x="178" y="336" font-size="17" font-weight="450" fill="#096657" text-anchor="start" class="mono">m102</text>
+  <text x="281" y="336" font-size="17" font-weight="450" fill="#096657" text-anchor="start" class="mono">2</text>
+  <rect x="40" y="346" width="348" height="31" rx="5" fill="#E1F3EC" stroke="none" stroke-width="1"/>
+  <text x="45" y="368" font-size="17" font-weight="450" fill="#096657" text-anchor="start" class="mono">10:00:00</text>
+  <text x="178" y="368" font-size="17" font-weight="450" fill="#096657" text-anchor="start" class="mono">m101</text>
+  <text x="281" y="368" font-size="17" font-weight="450" fill="#096657" text-anchor="start" class="mono">2</text>
+  <line x1="40" y1="278" x2="389" y2="278" stroke="#4576C9" stroke-width="2" stroke-dasharray="5 4"/>
+  <text x="205" y="397" font-size="16" font-weight="450" fill="#425570" text-anchor="middle" class="mono">Cursor (10:00:02, m104)</text>
+  <text x="448" y="164" font-size="17" font-weight="450" fill="#425570" text-anchor="start">Predicate on page 2</text>
+  <text x="761" y="164" font-size="17" font-weight="450" fill="#425570" text-anchor="start">Returned IDs</text>
+  <line x1="448" y1="190" x2="963" y2="190" stroke="#CAD4E0" stroke-width="1"/>
+  <text x="448" y="211" font-size="16" font-weight="450" fill="#152439" text-anchor="start" class="mono">sent_at &lt; 10:00:02</text>
+  <text x="761" y="211" font-size="16" font-weight="450" fill="#9A3451" text-anchor="start" class="mono">m102  m101</text>
+  <text x="761" y="236" font-size="15" font-weight="450" fill="#9A3451" text-anchor="start">Skips m103</text>
+  <line x1="448" y1="255" x2="963" y2="255" stroke="#CAD4E0" stroke-width="1"/>
+  <text x="448" y="276" font-size="16" font-weight="450" fill="#152439" text-anchor="start" class="mono">sent_at ≤ 10:00:02</text>
+  <text x="761" y="276" font-size="16" font-weight="450" fill="#8B4907" text-anchor="start" class="mono">m105  m104  m103</text>
+  <text x="761" y="301" font-size="15" font-weight="450" fill="#8B4907" text-anchor="start">Repeats m105 and m104</text>
+  <line x1="448" y1="321" x2="963" y2="321" stroke="#CAD4E0" stroke-width="1"/>
+  <text x="448" y="342" font-size="16" font-weight="450" fill="#152439" text-anchor="start" class="mono">(sent_at, message_id) &lt; cursor</text>
+  <text x="761" y="342" font-size="16" font-weight="450" fill="#096657" text-anchor="start" class="mono">m103  m102  m101</text>
+  <text x="761" y="367" font-size="15" font-weight="450" fill="#096657" text-anchor="start">Resumes inside the tie</text>
+  </g>
 </svg>

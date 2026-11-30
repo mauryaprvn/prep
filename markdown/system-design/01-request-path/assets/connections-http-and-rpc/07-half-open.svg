@@ -49,7 +49,7 @@
   <line x1="800" y1="158" x2="812" y2="194" stroke="#3b82f6" stroke-width="3"/>
   <line x1="814" y1="158" x2="826" y2="194" stroke="#3b82f6" stroke-width="3"/>
   <rect x="850" y="76" width="318" height="200" rx="10" fill="url(#gInk)" stroke="none" stroke-width="0"/>
-  <text x="874" y="108" class="h">order service</text>
+  <text x="874" y="108" class="h">edge server</text>
   <text x="874" y="130" class="s">holds no state for this 4-tuple</text>
   <text x="874" y="168" class="s">It either closed long ago, or the</text>
   <text x="874" y="190" class="s">packets never reach it, so it has</text>

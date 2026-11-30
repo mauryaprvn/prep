@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 400" width="1200" height="400" role="img" aria-label="The primary acknowledges ZINCRBY, dies before sending it to the replica, and the promoted replica never has the write" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2933; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #5b6573; }
+  .okt { fill: #2f8a4a; }
+  .hlt { fill: #c8741f; }
+  .newt { fill: #3b6fd8; }
+  .band { font-size: 13px; font-weight: 600; letter-spacing: 1px; fill: #5b6573; }
+  .panel { fill: #f4f6fa; stroke: #d5dbe6; }
+  .box { fill: #ffffff; stroke: #c9ced6; stroke-width: 1.5; }
+  .box-ink { fill: #ffffff; stroke: #1f2933; stroke-width: 1.5; }
+  .box-new { fill: #ffffff; stroke: #3b6fd8; stroke-width: 2.5; }
+  .box-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
+  .box-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 2; }
+  .cell { fill: #eef0f3; stroke: #c9ced6; }
+  .cell-new { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .tag { fill: #e3ecfb; stroke: none; }
+  .tick { fill: #8c959f; }
+  .wedge { fill: #fdf3e7; stroke: #c8741f; stroke-width: 1.5; }
+  .ln { stroke: #1f2933; stroke-width: 2; fill: none; }
+  .ln-grey { stroke: #5b6573; stroke-width: 2; fill: none; }
+  .ln-hl { stroke: #c8741f; stroke-width: 2.5; fill: none; }
+  .ln-new { stroke: #3b6fd8; stroke-width: 2; fill: none; }
+  .ln-dash { stroke: #5b6573; stroke-width: 1.5; fill: none; stroke-dasharray: 6 5; }
+  .life { stroke: #c9ced6; stroke-width: 1.5; fill: none; stroke-dasharray: 4 5; }
+  .axis { stroke: #c9ced6; stroke-width: 1.5; fill: none; }
+  .head { fill: #1f2933; }
+  .head-mute { fill: #5b6573; }
+  .head-hl { fill: #c8741f; }
+  .head-new { fill: #3b6fd8; }
+  .dot { fill: #1f2933; }
+  .dot-t { fill: #ffffff; font-size: 13px; font-weight: 700; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-mute" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-hl" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-new" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+<rect width="1200" height="400" fill="#ffffff"/>
+<text font-size="15" font-weight="600" x="40" y="95">worker</text>
+<path class="axis" d="M140,90 H1160"/>
+<text font-size="15" font-weight="600" x="40" y="195">primary</text>
+<path class="axis" d="M140,190 H1160"/>
+<text font-size="15" font-weight="600" x="40" y="295">replica</text>
+<path class="axis" d="M140,290 H1160"/>
+<path class="ln" d="M170,90 L270,186" marker-end="url(#h)"/>
+<text class="mono" font-size="12" x="212" y="116">ZINCRBY … 900 player:42</text>
+<rect class="box" x="276" y="176" width="110" height="28" rx="4"/>
+<text class="mono" font-size="12" text-anchor="middle" x="331" y="195">9130 → 10030</text>
+<path class="ln-grey" d="M392,186 L480,94" marker-end="url(#hm)"/>
+<text class="mono okt" font-size="12" font-weight="600" x="300" y="150">reply 10030</text>
+<rect class="box-ok" x="486" y="74" width="220" height="32" rx="5"/>
+<text class="okt" font-size="13" font-weight="600" text-anchor="middle" x="596" y="95">worker: points saved</text>
+<path class="ln-dash" d="M400,194 L470,250"/>
+<text class="mono muted" font-size="12" x="470" y="246">not sent yet</text>
+<text class="hlt" font-size="30" font-weight="700" text-anchor="middle" x="560" y="196">✕</text>
+<text class="hlt" font-size="14" font-weight="600" x="580" y="196">primary dies</text>
+<rect class="box-new" x="760" y="274" width="220" height="32" rx="5"/>
+<text class="newt" font-size="13" font-weight="600" text-anchor="middle" x="870" y="295">promoted to primary</text>
+<text class="mono hlt" font-size="13" font-weight="600" x="1000" y="295">player:42 = 9130</text>
+<text font-size="14" x="40" y="360">The worker was told the write succeeded. The new primary never received it, so the 900 points are gone.</text>
+</svg>

@@ -433,7 +433,7 @@ W = 3, R = 1   → ______</pre>
 
 <section class="page">
   <div class="sticky tl"><b>Typical defaults (say "typical")</b>Relational → single-leader, scale up then shard. KV / wide-column → consistent-hash sharding, leaderless. Document → sharded by document key. Columnar → disaggregated compute/storage. Search / time-series → sharded + replicated. Every default has an exception: NewSQL is the relational model with sharded-with-consensus distribution.</div>
-  <p>CAP and replication mechanics live in <a href="../../markdown/system-design/05-scaling-data/03-multi-region-and-disaster-recovery.md">Multi-Region Design and Disaster Recovery</a> and <a href="../../markdown/system-design/04-storage/06-redis-as-a-distributed-system.md">Redis as a Distributed System</a>.</p>
+  <p>CAP and replication mechanics live in <a href="../../markdown/system-design/05-scaling-data/03-multi-region-and-disaster-recovery.md">Multi-Region Design and Disaster Recovery</a> and <a href="../../markdown/system-design/13-redis/07-replication-and-failover.md">Redis Replication and Failover</a>.</p>
 
 <!-- ═══════════════ STEP 7 DECISION TREE ═══════════════ -->
   <div class="hf-here" data-steps="Three axes, OLTP/OLAP, Landscape, Families, Engine, Distribution, Decision tree, Polyglot" data-at="7" style="margin-top:30px"></div>

@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="222" viewBox="0 0 1000 222"
+     role="img" aria-labelledby="title desc">
+  <title id="title">Resolving the customer region at sale time</title>
+  <desc id="desc">Customer C-9 has California dimension key 9001 from January 1 inclusive
+    until February 1 exclusive. Texas dimension key 9002 begins on February 1. A sale on
+    January 15 arrives in March. The loader uses the sale time and gives the fact key 9001.</desc>
+  <defs>
+    <marker id="next" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6"
+            markerHeight="6" orient="auto">
+      <path d="M0 0L10 5L0 10Z" fill="#617691"/>
+    </marker>
+    <marker id="open-end" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6"
+            markerHeight="6" orient="auto">
+      <path d="M0 0L10 5L0 10Z" fill="#348978"/>
+    </marker>
+  </defs>
+  <style>
+    text { font: 16px ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #152439; }
+    .label { fill: #425570; font-size: 15px; }
+    .key { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .lane { font-size: 19px; font-weight: 550; }
+    .blue { fill: #164da0; }
+    .green { fill: #096657; }
+    .lookup { fill: none; stroke: #617691; stroke-width: 1.6; marker-end: url(#next); }
+  </style>
+
+  <rect width="1000" height="222" fill="#fff"/>
+  <text x="24" y="27" class="lane">Customer C-9</text>
+  <text x="172" y="27" class="label">effective dates</text>
+
+  <text x="89" y="55" class="label" text-anchor="middle">Jan 1 · start</text>
+  <text x="450" y="55" class="label" text-anchor="middle">Feb 1 · Texas starts</text>
+  <rect x="89" y="64" width="361" height="30" rx="4" fill="#e5efff" stroke="#4576c9"/>
+  <rect x="450" y="64" width="477" height="30" rx="4" fill="#e1f3ec" stroke="#348978"/>
+  <text x="269" y="84" class="blue" text-anchor="middle">California · key 9001</text>
+  <text x="689" y="84" class="green" text-anchor="middle">Texas · key 9002</text>
+  <path d="M927 79H970" fill="none" stroke="#348978" stroke-width="1.6" marker-end="url(#open-end)"/>
+
+  <line x1="252" y1="94" x2="252" y2="107" stroke="#4576c9" stroke-width="1.5"/>
+  <circle cx="252" cy="94" r="4" fill="#4576c9"/>
+  <text x="252" y="128" class="blue" text-anchor="middle">Jan 15 · sale</text>
+
+  <rect x="717" y="153" width="259" height="32" rx="4" fill="#f3f6fa" stroke="#cad4e0"/>
+  <text x="846" y="174" text-anchor="middle">March · purchase record arrives</text>
+  <path d="M717 169H252V138" class="lookup"/>
+  <text x="480" y="158" class="label" text-anchor="middle">look up the effective row at sale time</text>
+  <text x="252" y="204" class="key blue" text-anchor="middle">fact stores key 9001</text>
+</svg>

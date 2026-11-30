@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 376" width="1200" height="376" role="img" aria-labelledby="title desc" xml:space="preserve">
+  <title id="title">Publishing and correcting one search count</title>
+  <desc id="desc">The first two searches give u1 a count of two. A newer search from u7 advances the watermark past the end of u1's window. An older search from u1 arrives late while the state is still retained, raising the published count to three.</desc>
+  <style>
+    text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2933; white-space: pre; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .panel { fill: #f4f6fa; stroke: #d5dbe6; }
+    .card { fill: #fff; stroke: #c9ced6; stroke-width: 1.5; }
+    .publish { fill: #eaf0ff; stroke: #3b6fd8; stroke-width: 1.5; }
+    .correct { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 1.5; }
+    .label { font-size: 15px; font-weight: 650; }
+    .muted { fill: #4b5563; }
+    .blue { fill: #2856b2; }
+    .green { fill: #24683a; }
+    .arrow { fill: none; stroke: #5b6573; stroke-width: 2; }
+  </style>
+  <defs>
+    <marker id="arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#5b6573"/>
+    </marker>
+  </defs>
+  <rect width="1200" height="376" fill="#fff"/>
+  <rect class="panel" x="20" y="20" width="1160" height="336" rx="10"/>
+  <text class="label" x="42" y="54">u1's search count for [12:00, 12:05)</text>
+  <text class="muted" font-size="14" x="42" y="79">Records arrive left to right. The timestamp in each record decides its window.</text>
+
+  <rect class="card" x="42" y="100" width="333" height="182" rx="8"/>
+  <text class="label" x="60" y="130">Two searches arrive for u1</text>
+  <text class="mono" font-size="14" x="60" y="165">12:01   ramen</text>
+  <text class="mono" font-size="14" x="60" y="190">12:03   ramen</text>
+  <text class="muted" font-size="14" x="60" y="244">Local window count is 2.</text>
+  <path class="arrow" d="M380,193 H428" marker-end="url(#arrowhead)"/>
+
+  <rect class="publish" x="434" y="100" width="332" height="182" rx="8"/>
+  <text class="label" x="452" y="130">The watermark advances</text>
+  <text class="mono" font-size="14" x="452" y="165">u7 event time     12:07:30</text>
+  <text class="mono" font-size="14" x="452" y="190">Watermark      ≈ 12:05:30</text>
+  <text class="blue" font-size="14" font-weight="600" x="452" y="244">Publish (u1, 12:00) = 2.</text>
+  <path class="arrow" d="M771,193 H819" marker-end="url(#arrowhead)"/>
+
+  <rect class="correct" x="825" y="100" width="332" height="182" rx="8"/>
+  <text class="label" x="843" y="130">u1's salad search arrives late</text>
+  <text class="mono" font-size="14" x="843" y="165">Event time        12:04</text>
+  <text class="mono" font-size="14" x="843" y="190">Processing time   12:08</text>
+  <text class="mono" font-size="14" x="843" y="215">Watermark      ≈ 12:05:30</text>
+  <text class="green" font-size="14" font-weight="600" x="843" y="251">Replace (u1, 12:00) with 3.</text>
+
+  <text class="muted" font-size="14" x="42" y="320">The window accepts corrections until the watermark reaches the cleanup cutoff near 12:07.</text>
+</svg>

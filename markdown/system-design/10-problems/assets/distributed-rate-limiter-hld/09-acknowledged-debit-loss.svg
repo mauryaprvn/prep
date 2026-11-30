@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="375" viewBox="0 0 1200 375" role="img" aria-labelledby="title description">
+  <title id="title">Failover restores a spent token</title>
+  <desc id="description">The primary starts with one token and acknowledges A's debit. Its replica still has one token. The primary fails before the copy arrives. The promoted replica allows B to spend the same token.</desc>
+  <style>
+    text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #192536 }
+    .title { font-size: 30px; font-weight: 700 }
+    .head { font-size: 20px; font-weight: 650 }
+    .detail { font-size: 18px; fill: #47566a }
+    .mono { font: 17px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace }
+    .loss { fill: #8c351f; font-weight: 650 }
+  </style>
+
+  <rect width="1200" height="375" fill="#fff"/>
+  <text x="32" y="48" class="title">Failover restores a spent token</text>
+  <text x="1168" y="47" class="mono" text-anchor="end">No refill between checks</text>
+  <path d="M32 70H1168" stroke="#d9e1eb"/>
+
+  <path d="M288 117H1067" stroke="#bcc8d6" stroke-width="2"/>
+  <g fill="#fff" stroke="#203b59" stroke-width="2">
+    <circle cx="344" cy="117" r="7"/><circle cx="576" cy="117" r="7"/>
+    <circle cx="808" cy="117" r="7"/><circle cx="1040" cy="117" r="7"/>
+  </g>
+  <g class="head" text-anchor="middle">
+    <text x="344" y="158">Initial state</text>
+    <text x="576" y="158">A receives allow</text>
+    <text x="808" y="158">Primary fails</text>
+    <text x="1040" y="158">B receives allow</text>
+  </g>
+
+  <rect x="32" y="178" width="1136" height="142" rx="10" fill="#f7f9fc" stroke="#d3dce7"/>
+  <rect x="701" y="179" width="214" height="140" fill="#fff4ef"/>
+  <path d="M32 249H1168M231 178V320M459 178V320M691 178V320M925 178V320" stroke="#d3dce7" fill="none"/>
+  <text x="52" y="220" class="head">Original primary</text>
+  <text x="52" y="291" class="head">Original replica</text>
+  <g class="detail" text-anchor="middle">
+    <text x="344" y="220">1 token</text>
+    <text x="576" y="220">0 tokens</text>
+    <text x="808" y="220" class="loss">Debit lost</text>
+    <text x="1040" y="220">Offline</text>
+    <text x="344" y="291">1 token</text>
+    <text x="576" y="291">1 token</text>
+    <text x="808" y="280">Promoted</text>
+    <text x="808" y="306" class="loss">Still has 1 token</text>
+    <text x="1040" y="291">0 tokens</text>
+  </g>
+  <text x="32" y="351" class="detail">Redis acknowledged A before the replica received the debit.</text>
+</svg>

@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 350" width="980" height="350" role="img" aria-label="One string key per player costs about 108 bytes; one field in a 500-field listpack hash costs about 7 bytes" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2933; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #5b6573; }
+  .okt { fill: #2f8a4a; }
+  .hlt { fill: #c8741f; }
+  .newt { fill: #3b6fd8; }
+  .band { font-size: 13px; font-weight: 600; letter-spacing: 1px; fill: #5b6573; }
+  .panel { fill: #f4f6fa; stroke: #d5dbe6; }
+  .box { fill: #ffffff; stroke: #c9ced6; stroke-width: 1.5; }
+  .box-ink { fill: #ffffff; stroke: #1f2933; stroke-width: 1.5; }
+  .box-new { fill: #ffffff; stroke: #3b6fd8; stroke-width: 2.5; }
+  .box-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
+  .box-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 2; }
+  .cell { fill: #eef0f3; stroke: #c9ced6; }
+  .cell-new { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .tag { fill: #e3ecfb; stroke: none; }
+  .tick { fill: #8c959f; }
+  .wedge { fill: #fdf3e7; stroke: #c8741f; stroke-width: 1.5; }
+  .ln { stroke: #1f2933; stroke-width: 2; fill: none; }
+  .ln-grey { stroke: #5b6573; stroke-width: 2; fill: none; }
+  .ln-hl { stroke: #c8741f; stroke-width: 2.5; fill: none; }
+  .ln-new { stroke: #3b6fd8; stroke-width: 2; fill: none; }
+  .ln-dash { stroke: #5b6573; stroke-width: 1.5; fill: none; stroke-dasharray: 6 5; }
+  .life { stroke: #c9ced6; stroke-width: 1.5; fill: none; stroke-dasharray: 4 5; }
+  .axis { stroke: #c9ced6; stroke-width: 1.5; fill: none; }
+  .head { fill: #1f2933; }
+  .head-mute { fill: #5b6573; }
+  .head-hl { fill: #c8741f; }
+  .head-new { fill: #3b6fd8; }
+  .dot { fill: #1f2933; }
+  .dot-t { fill: #ffffff; font-size: 13px; font-weight: 700; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-mute" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-hl" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-new" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+<rect width="980" height="350" fill="#ffffff"/>
+<text class="band" font-size="15" x="40" y="40">ONE STRING KEY PER PLAYER</text>
+<text class="mono" font-size="14" x="40" y="64">SET region:12345678 eu</text>
+<rect class="cell" x="40" y="78" width="208.0" height="52" rx="3"/>
+<text font-size="13" font-weight="600" text-anchor="middle" x="144.0" y="100">key SDS</text>
+<text class="mono muted" font-size="13" text-anchor="middle" x="144.0" y="120">32 B</text>
+<rect class="cell" x="248.0" y="78" width="208.0" height="52" rx="3"/>
+<text font-size="13" font-weight="600" text-anchor="middle" x="352.0" y="100">dict entry</text>
+<text class="mono muted" font-size="13" text-anchor="middle" x="352.0" y="120">32 B</text>
+<rect class="cell" x="456.0" y="78" width="78.0" height="52" rx="3"/>
+<text font-size="13" font-weight="600" text-anchor="middle" x="495.0" y="100">bucket</text>
+<text class="mono muted" font-size="13" text-anchor="middle" x="495.0" y="120">12 B</text>
+<rect class="cell" x="534.0" y="78" width="208.0" height="52" rx="3"/>
+<text font-size="13" font-weight="600" text-anchor="middle" x="638.0" y="100">robj + "eu"</text>
+<text class="mono muted" font-size="13" text-anchor="middle" x="638.0" y="120">32 B</text>
+<text class="hlt" font-size="16" font-weight="700" x="758.0" y="100">≈ 108 B</text>
+<text class="hlt" font-size="15" font-weight="600" x="758.0" y="122">× 30 M = 3.2 GB</text>
+<text class="band" font-size="15" x="40" y="180">ONE FIELD IN A 500-FIELD LISTPACK HASH</text>
+<text class="mono" font-size="14" x="40" y="204">HSET region:24691 178 eu</text>
+<text class="muted" font-size="13" x="270" y="204">24691 = 12345678 / 500, field 178 = the remainder</text>
+<rect class="cell-new" x="40" y="218" width="19.5" height="52" rx="3"/>
+<rect class="cell-new" x="59.5" y="218" width="26.0" height="52" rx="3"/>
+<text class="okt" font-size="16" font-weight="700" x="101.5" y="240">≈ 7 B: field 3 B, value 4 B</text>
+<text class="okt" font-size="15" font-weight="600" x="101.5" y="262">60,000 hashes × 3.6 KB ≈ 220 MB</text>
+<text class="muted" font-size="14" x="40" y="312">Same scale. The hash pays its key, entry, and header once for 500 players,</text>
+<text class="muted" font-size="14" x="40" y="334">and it stays a listpack under the 512-field limit.</text>
+</svg>

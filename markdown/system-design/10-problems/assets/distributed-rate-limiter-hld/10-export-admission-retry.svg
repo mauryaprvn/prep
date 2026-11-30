@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="403" viewBox="0 0 1200 403" role="img" aria-labelledby="title description">
+  <title id="title">An export retried with the same admission ID</title>
+  <desc id="description">E42 is verified and looked up. The original request clears the guards, commits a single debit, and loses its reply. The retry retrieves the committed approval before ordinary guards. The grant stays at two rights and the job is reserved once.</desc>
+  <style>
+    text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #192536 }
+    .title { font-size: 30px; font-weight: 700 }
+    .head { font-size: 21px; font-weight: 650 }
+    .detail { font-size: 18px; fill: #47566a }
+    .label { font-size: 17px; font-weight: 650; fill: #47566a }
+    .mono { font: 17px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace }
+    .node { fill: #fff; stroke: #bcc8d6; stroke-width: 1.5 }
+    .commit { fill: #fff; stroke: #5f8bc0; stroke-width: 1.7 }
+    .replay { fill: #fff; stroke: #7aa694; stroke-width: 1.6 }
+    .flow { fill: none; stroke: #203b59; stroke-width: 2.1; marker-end: url(#arrow) }
+    .wait { fill: #8c351f }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#203b59"/></marker>
+  </defs>
+
+  <rect width="1200" height="403" fill="#fff"/>
+  <text x="32" y="48" class="title">An export retried with the same admission ID</text>
+  <text x="1168" y="47" class="mono" text-anchor="end">E42</text>
+  <path d="M32 70H1168" stroke="#d9e1eb"/>
+  <text x="32" y="108" class="detail">Verify the caller and operation on both attempts. Route E42 to the same spend authority.</text>
+
+  <text x="32" y="173" class="label">First request</text>
+  <path d="M407 176H455" class="flow"/>
+  <path d="M693 176H745" class="flow"/>
+  <rect x="171" y="137" width="236" height="78" rx="8" class="node"/>
+  <text x="191" y="168" class="head">Look up E42</text>
+  <text x="191" y="193" class="detail">No stored approval</text>
+  <rect x="455" y="137" width="238" height="78" rx="8" class="node"/>
+  <text x="475" y="168" class="head">Check guards</text>
+  <text x="475" y="193" class="detail">They allow the request</text>
+  <rect x="745" y="130" width="423" height="94" rx="8" class="commit"/>
+  <text x="765" y="159" class="head">Commit one debit</text>
+  <text x="765" y="184" class="detail">Recheck ID and save approval atomically</text>
+  <text x="765" y="208" class="mono">3 → 2 rights</text>
+  <text x="1147" y="208" class="detail wait" text-anchor="end">Reply lost</text>
+
+  <text x="32" y="290" class="label">Retry E42</text>
+  <path d="M407 292H455" class="flow"/>
+  <rect x="171" y="253" width="236" height="78" rx="8" class="node"/>
+  <text x="191" y="284" class="head">Look up E42</text>
+  <text x="191" y="309" class="detail">Approval exists</text>
+  <rect x="455" y="253" width="713" height="78" rx="8" class="replay"/>
+  <text x="475" y="284" class="head">Replay approval before mutable guards</text>
+  <text x="475" y="309" class="detail">The application reserves job E42 once.</text>
+  <text x="1147" y="309" class="mono" text-anchor="end">2 rights remain</text>
+
+  <path d="M32 353H1168" stroke="#d9e1eb"/>
+  <text x="32" y="382" class="detail wait">If the outcome is still unknown, wait for recovery before attempting another debit.</text>
+</svg>

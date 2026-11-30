@@ -579,7 +579,7 @@ Signal: resident memory steps to twice the normal level on a schedule.
 
 **It can't tell you what it holds.** There is no iteration and no way to recover a key. Anything that lists or scans members needs the real set.
 
-**It can't count per key.** Section 7's estimator counts distinct keys from the whole array. Per-key frequency needs a Count-Min sketch, and distinct counts alone are cheaper with HyperLogLog.
+**It can't count per key.** Section 7's estimator counts distinct keys from the whole array. Per-key frequency needs a [Count-Min sketch](06-count-min-sketch.md), and distinct counts alone are cheaper with HyperLogLog.
 
 **It can't delete without paying.** Section 11's counting and cuckoo filters add deletes, with more memory or with inserts that can fail.
 

@@ -1,294 +1,212 @@
 # Consistency, Lifecycle, and Tenancy
 
-The keys are chosen and the copies have repair paths. Three questions are still open, and each one of them has sunk a design that got everything earlier right.
-
-How consistent does each read have to be, given that making everything strongly consistent is unaffordable and making everything eventual breaks invariants silently? What happens to data over time, when a user asks to be forgotten and their rows sit in a database, a search index, three caches, a warehouse and an append-only log? And when many customers share the same tables, what stops one tenant's query from returning another tenant's rows?
-
-This note answers those three. They sit together because each one is a property of the model rather than of the code: you cannot add any of them later without rewriting keys, and two of them cannot be tested into existence afterwards.
+A ticketing service lets many organizers sell seats, publish events, and export attendance. The seat row owns availability. A search index and a dashboard answer other queries from copies, as in [Indexes, Copies, and Caches](02-indexes-copies-and-caches.md). The seat purchase, the search listing, and the dashboard each need a different guarantee. Start with what each operation must observe or preserve.
 
 ## 1. Consistency is chosen per access pattern
 
-"How consistent is this system?" has no useful answer. The question is how consistent each access pattern has to be, and a single product usually needs three or four different answers.
+Tell the reader or writer which outcome the service promises. Some promises concern real-time order, while others concern transaction isolation, the view within one session, or how far a replica can lag.
 
-Here are the levels, from the strongest down:
+| Requirement | Guarantee | Example |
+|---|---|---|
+| A check that begins after a completed update sees that update or a later one | **Linearizability**. Operations on an object appear to occur at one instant between invocation and response, in an order that respects real-time precedence. | After the venue closes reservations, later single-object availability checks reflect the closure. |
+| Concurrent transactions have the same effect as some sequential execution | **Serializability**. The order need not respect real-time precedence across completed transactions. **Strict serializability** also preserves that order. | A transfer changes two account balances, and concurrent transfers behave as if applied one at a time. |
+| A session sees its acknowledged writes and avoids going backward | **Read-your-writes** and **monotonic reads**, respectively. Each constrains what one session observes. | An organizer sees title version 8 right after editing it, and refreshes that have already seen version 8 avoid returning version 7. |
+| One path can serve a visibly older answer | **Bounded staleness** sets a maximum delay under a stated clock and update model. **Eventual consistency** promises convergence after writes stop and replication can finish, with no time bound. | Public discovery can use a search projection that is up to 30 seconds behind. If the service cannot establish that bound, it needs a different path or an unavailable response. |
 
-```text
-stronger
-  linearizable           a read sees every write that completed before it started
-  serializable           transactions behave as if run one at a time
-  ------------------------------------------------------------------
-  read-your-writes       a client sees its own writes
-  monotonic reads        a client never sees older data after newer data
-  bounded staleness      reads lag by at most a stated time
-  eventual               replicas converge if writes stop
-  approximate            the value has a stated error
-weaker
-```
+A linearizable `get` followed by a linearizable `put` can still interleave with another buyer's `get` and `put`. To decide whether both can claim the same seat, specify an atomic claim operation. Conversely, a database that promises serializability across transactions can choose an order without guaranteeing that a later-starting transaction observes every earlier-completed one. Name the real-time requirement separately when it matters. [Herlihy and Wing on linearizability](https://www.cs.columbia.edu/~wing/publications/HerlihyWing89a.pdf), [PostgreSQL transaction isolation](https://www.postgresql.org/docs/current/transaction-iso.html)
 
-The top two are often treated as one thing and are not. Linearizability is about single objects and real time: once a write completes, every later read sees it. Serializability is about transactions: a set of multi-row transactions behaves as though they ran one after another. A system can give you either without the other. For isolation levels and what each one actually permits, see [Transaction Isolation and MVCC](../06-consistency/01-transaction-isolation-and-mvcc.md).
+| Step | Organizer's event page | Public search |
+|---|---|---|
+| The service acknowledges the edit to version 8 | The source has committed version 8. | The index still has version 7. |
+| Organizer loads the event immediately | Route to a replica that has applied version 8, wait for one, or read from the source. | Version 7 remains eligible while the source-to-index delay is within 30 seconds. |
+| The index cannot establish its freshness within the budget | Continue to enforce the event page's session guarantee. | Use a suitable fallback or report that search is unavailable. |
 
-Now put a payment system against that ladder. "Insert a charge with this idempotency key" has to reject a concurrent duplicate, so it needs the strong end. "List my past charges" can lag by seconds. "Trending merchants this week" is a statistic, and ±5% changes nothing for anyone. Three patterns, one system, three different answers, and a design that picks one level for the whole system either overpays for all three or breaks the first.
-
-So the deliverable from this section is a list: for each access pattern, the level it needs, and for each strong one, the invariant being protected.
+A projection backed by reliable replay can converge and still exceed the 30-second budget during an outage. Check the age of the source position the projection has fully applied. An **approximate** answer has a separate numerical error contract. An attendance estimate can be fresh and approximate, or exact for yesterday's snapshot.
 
 ## 2. Picking the mechanism that protects each invariant
 
-Choosing a level does not provide it. Each strong pattern needs a specific mechanism, and the useful move is to take the cheapest one that holds the invariant.
+An **invariant** is a condition every accepted state change must preserve. The write must check the condition and make the change within the same atomic operation or isolation boundary. Compare the state before and after two requests to check that the mechanism holds under contention.
 
-Four invariants come up in nearly every interview, and each has a canonical answer:
+### Holding and selling one seat
 
-| Invariant | What must never happen |
+Seat `12A` can be available, held, or sold. A held row records `hold_id`, the customer, and `hold_until`. Use the authoritative store's time at the decision point. The next operation treats a hold as expired once `now >= hold_until`, even if the expired row still exists.
+
+![A newer hold replaces an expired hold, so the old checkout is rejected](assets/consistency-lifecycle-and-tenancy/07-seat-hold-race.svg)
+
+Priya’s hold `H1` expires at 10:05. Jules claims `H2` at 10:06. Priya’s late checkout with `H1` fails, and Jules can sell the seat using the current, unexpired `H2`.
+
+The expiry condition releases the hold logically. An expiry job can clear an expired `H1` only if `H1` is still the current hold. This keeps a delayed job from clearing `H2`. If the seat and order must agree, create the order and sell the seat in one transaction, or define a recovery protocol when the state spans stores. A payment-provider call spans a boundary outside this transaction.
+
+### Protecting retries and balances
+
+The chapter 01 send recorded a scoped retry token beside the message. Apply the same mechanism to a checkout: atomically claim `(customer_id, request_token)`, store the operation inputs and result, and return the same result for the same request during its retention window. Reusing the token for different inputs returns a conflict. A database uniqueness constraint rejects a second claim within that scope. If the request also calls a payment provider, record the pending operation with a stable provider key. A retry can wait or get a pending response. Use the provider’s idempotency mechanism and reconcile an ambiguous outcome before starting a new charge.
+
+A **ledger** records append-only entries for audit and reconciliation. If the service also promises a nonnegative available balance, enforce that rule in the write transaction. For example, a conditional debit from a $100 balance for $80 succeeds once, leaving $20. Another $80 debit fails the same condition. Append each accepted debit to the ledger atomically with the balance change. Independently appending two accepted debits could overspend the account.
+
+| Other case | Mechanism to evaluate |
 |---|---|
-| Uniqueness (email, idempotency key) | two concurrent writers both succeed |
-| Money and balances | a double debit, or a balance below its floor |
-| Inventory reservation | seat 12A sold to two buyers |
-| Permission revoke at the enforcement point | a revoked principal passes the next check |
+| One organizer email per tenant | Use a unique constraint on `(tenant_id, email)` with the product's null and normalization rules. |
+| Two admins edit the same title | **Optimistic locking** updates the row only if its version still matches the reader's version. Re-read on conflict and retry within a limit, or show the conflict. |
+| A rule spans rows, such as a capacity checked over many reservations | Use a constraint, lock a shared capacity row for the check and update, or use serializable isolation and retry the entire transaction on a serialization failure. An atomic commit at a weaker isolation level may allow concurrent checks to both pass. |
+| Permission is revoked before the next request | Check the current decision at the authorization point or require an applied policy version that includes the revoke. If freshness cannot be verified, deny the protected action. |
+| Dashboard and source disagree | A reconciliation job compares results to the authority and repairs or alerts on drift. The write-side mechanism still protects the invariant. |
 
-The mechanisms, cheapest first, with the condition each one needs to work.
+### Exact values and approximation
 
-**A unique constraint.** The database rejects the second writer. Use it wherever it fits, because it is the only option on this list that cannot be bypassed by an application bug: it lives below your code. Most "did we already do this?" problems are a unique constraint that somebody decided to write in application code instead.
-
-**An idempotency key.** The client sends a key with the request, the server stores the key with the result, and a retry returns the stored result rather than performing the work again. The mechanism underneath is the unique constraint above, on `(customer_id, idem_key)`. See [Idempotency Tokens](../06-consistency/04-idempotency-tokens.md).
-
-**Optimistic locking.** The row carries a `version`, and updates are conditional: `UPDATE ... WHERE id = ? AND version = ?`. A concurrent writer makes the update affect zero rows, and the client re-reads and retries. This works when conflicts are rare; when they are common, every writer retries forever and you want a different design.
-
-**A conditional write, or compare-and-set.** Set a single key's state only if it currently holds an expected value, such as "set the seat to `held` only if it is `available`". This is the single-key version of optimistic locking, and the only form of atomicity some key-value stores offer.
-
-**A transaction.** Atomic changes across several rows in one database, for invariants that span rows. Reach for it when the invariant genuinely spans rows, and notice when it does not.
-
-**A reservation with a TTL.** Hold a resource for N seconds and release it on timeout. Seats, carts and leases all work this way, and the TTL is what prevents an abandoned checkout from holding inventory forever.
-
-**A ledger.** Append entries and derive the balance from them rather than updating a balance in place. This is what makes money systems auditable and reconcilable, and it converts a contended update into an append.
-
-**A reconciliation job.** Scan for drift between a projection and the source of truth, then alert or repair. This is not a substitute for the mechanisms above, it is how you find out when one of them was missing.
-
-For these in depth, see [Concurrency Control](../06-consistency/02-concurrency-control.md).
-
-### Exact, or approximate with a stated error
-
-One more decision cuts across the list. Money and counted votes must be exact. View counts, trending lists, leaderboard positions past the top 100, and distinct-user counts on dashboards can be approximate, and saying so out loud unlocks the cheap implementations: sharded counters, buffered increments, HyperLogLog, Count-Min Sketch.
-
-Approximate is a commitment with a number in it, not a shrug. Write it the way you would write an SLO: "the view count is approximate, may lag by up to 10 s, and may under-count by the events lost when a buffering node crashes."
-
-The two failure modes here are symmetrical. Make everything strongly consistent and the system is unaffordable at scale. Make everything eventual and some invariant breaks quietly, in a way that shows up in a reconciliation report months later. For each pattern, name the invariant and the mechanism, or name the error bound.
+The balance and seat count used to accept a purchase need exact enforcement. A dashboard can have a separate contract, such as an estimate of distinct attendees within 2% for 95% of estimates above a defined sample size and no more than 60 seconds behind. Validate both error and freshness. An estimator's sampling error and events lost from a failed buffer are separate sources of error.
 
 ## 3. Time, and what happens to a row after it stops being interesting
 
-Consistency decides what a read sees now. The rest of this note is about what happens to the row over the years the schema will live.
+A ticket scanner records an offline check-in at 09:50. The server inserts it at 10:07 and corrects the gate field at 10:09. Store the timestamps that answer distinct questions.
 
-Three timestamps appear in most tables and mean different things. **`created_at`** is when the row was inserted, by the database clock, and it is for debugging and audit. **`updated_at`** is when the row last changed, set by a trigger or by every write path. **`event_time`** is when the real-world thing happened, and it can be minutes behind `created_at` for an offline mobile client or weeks behind during a backfill. Analytics and time-series queries use `event_time`, because `created_at` has your ingestion delay baked into it, and a chart built on the wrong one shows a spike every time a backfill runs.
-
-Retention has three mechanisms and you will probably use two. A **database TTL** expires rows at a stored time in DynamoDB, Cassandra and Redis. An **application sweeper** deletes rows past their expiry where the store has no TTL. **Object lifecycle rules** in S3 and GCS move objects to colder classes and then delete them.
-
-> [!WARNING]
-> DynamoDB's TTL deletes expired items in a background process that can run a day or more after the expiry time. Until it does, the items still appear in reads, queries and scans. If a read must not see expired items, filter on the expiry attribute yourself rather than trusting the TTL to have run.
-
-**Soft delete or hard delete** is a real choice with four consequences:
-
-| | Soft delete (`deleted_at`) | Hard delete |
+| Time | Example | Use |
 |---|---|---|
-| Reversible | yes, within the retention window | no, except from backups |
-| Query impact | every query must filter deleted rows; partial indexes `WHERE deleted_at IS NULL` keep that cheap | none |
-| Meets an erasure request | no: the data is still there | yes, once every copy is gone |
-| Audit | keeps the history | loses it unless it is logged elsewhere |
+| `event_time` | 09:50 | When the check-in happened. Group attendance by this time, accounting for delayed delivery and device clock quality. |
+| `created_at` | 10:07 | When this row was inserted. Use it to measure ingestion delay or apply an insertion-based retention policy. |
+| `updated_at` | 10:09 | When the row was last changed. Set it consistently on writes. |
 
-Most systems want both: a soft delete for a window, to support undo and a recycle bin, followed by a background hard delete that also emits a `deleted` event. That event is the part people forget, and the next paragraph is why.
+Define the policy clock for each deadline. For example, if check-ins expire 30 days after `event_time`, an offline import gets the same cutoff as an on-time check-in. If the policy starts at ingestion, calculate from `created_at` instead. Choose explicitly whether an import older than the cutoff should be rejected or accepted for limited offline processing.
+
+**Time to live (TTL)** tells a system when a record becomes eligible for cleanup. Store enough information to enforce the product deadline during reads and writes. For example, DynamoDB deletes expired items asynchronously, typically within a few days. For `GetItem`, check the returned expiry before serving it. `Query` and `Scan` can filter expired items after reading them. To fill a page when results are filtered, keep following the store's continuation marker until the page is full or the results run out. [DynamoDB TTL](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/TTL.html), [Reading expired DynamoDB items](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/ttl-expired-items.html)
+
+An application sweeper can reclaim expired rows when the store has no TTL. Object lifecycle rules can archive or remove blobs later. If a product offers undo, a **soft delete** marks a row with `deleted_at` while keeping its data. Active reads must filter it. A **hard delete** removes the record from that store. Retention, undo, logical visibility and erasure from copies each need an explicit rule.
 
 ## 4. Deleting data from every store that has a copy
 
-The previous note filled the system with copies on purpose. Deletion is where that decision presents its bill.
+An organizer deletes event poster `asset-7`. Its metadata is in the database, the bytes are in object storage, and thumbnails and descriptions appear in search, caches and exports. Suppose the product promises that a confirmed deletion stops serving the poster immediately and active copies are purged within 24 hours. Record which stores are covered, their deadlines, and any policy exceptions. The procedure must also prevent a replay or restore from bringing the poster back.
 
-> [!IMPORTANT]
-> A delete in the source of truth is not a delete in the system. Every projection holding a copy, meaning the search index, the caches, the warehouse and any other service, has to receive the deletion, or deleted content keeps appearing in search results for months.
+| Step | Authoritative state | Copies and reads |
+|---|---|---|
+| Confirm logical deletion | One transaction marks `asset-7` deleted at version 9 and stores a delete event in an outbox. The event can be published even if the service crashes after commit. | Reads starting after the confirmation check authoritative visibility before serving the asset. A cached search hit cannot serve the asset by itself. |
+| Propagate | A worker publishes the delete with the asset identity and version. | Consumers atomically replace the live entry with a **tombstone**, a small deletion marker with version 9, where they apply versioned updates. Repeating this event has the same effect. |
+| Replay an older update | The create or update from version 8 arrives late. | Consumers compare versions and keep the tombstone. An old update cannot recreate the record. |
+| Rebuild or restore | Load a snapshot and apply later changes and deletion records preserved beyond that snapshot. | Keep restored data out of service until it has applied the deletions required by policy. |
 
-The right to erasure under GDPR requires deletion in every store that holds the user's data, within a stated time. Most stores can simply delete. The event log cannot, because it is append-only by design, which leaves two approaches.
+For immediate visibility, include direct media links in the contract. A link that grants direct access to a blob until its signature expires can still work after metadata deletion. If the deadline is immediate, route downloads through a check that enforces deletion or otherwise revoke access at the serving layer. Cache eviction and projection propagation still reclaim the copies.
 
-**Crypto-shredding.** Encrypt each user's personal data with a per-user key held in a separate store. To forget the user, delete the key. The events stay where they are, and the personal data inside them can no longer be decrypted by anyone, including you.
+List every recipient of the delete, including object versions, export or warehouse jobs, event logs, and backups. Verify propagation using per-store completion and age. Reconcile active copies against the source or deletion records. Keep tombstones for the replay and recovery horizon. An older archived event can recreate content if its deletion marker expires while the event is still accepted for replay.
 
-**Short retention for personal data.** Topics carrying personal data get short retention, and long-term storage holds only de-identified data. The cost is a limit on how far back you can replay, which is a real loss if replay is your repair path for projections.
+Event logs often expire segments instead of editing individual records. Minimize sensitive payloads in long-lived logs and keep personal-data topics only as long as the policy permits. This limits how far back a projection can rebuild by replay. **Cryptographic erasure** makes encrypted payloads inaccessible by destroying the relevant keys. It depends on every usable copy of the key being gone and on tracking any plaintext in other stores. [NIST guidance on cryptographic erase](https://csrc.nist.gov/pubs/sp/800/88/r2/final)
 
-Backups hold the data too. State how long they are kept and how erasure applies to them, because "we deleted it everywhere except the backups" is the answer an auditor is specifically listening for.
+For backups that remain until scheduled expiry, define their access and retention and how pending deletions are reapplied before serving restored data. Record when the procedure has met each part of the policy. The stop-serving deadline and the deadlines for removing or expiring copies can differ.
 
 ## 5. Changing the schema while the system serves traffic
 
-Retention handles rows leaving. The other thing that happens over years is the shape changing, and on a live system the shape cannot change in one step.
+The ticketing service is replacing `events.title` with `display_title`. Old application instances, exports, and event editors still read or write `title`. A direct rename can break them before the deployment rolls through. **Expand and contract** first adds the new shape alongside the old, then retires the old shape after traffic has moved.
 
-Some changes are genuinely cheap. Adding a nullable column is cheap in current databases: in Postgres, `ADD COLUMN` with no default, or with a non-volatile default, stores the default in the table metadata and does not rewrite the table. A volatile default such as `clock_timestamp()` rewrites the whole table and all its indexes, which is a different operation wearing the same syntax.
+![Old and new event title reads and writes through an online migration](assets/consistency-lifecycle-and-tenancy/08-online-schema-migration.svg)
 
-Renaming a column is instant as DDL in Postgres and still breaks your deployment, because every running application instance that uses the old name fails the moment the rename lands, and a fleet cannot switch names at a single instant. Changing a column's type usually rewrites the table and has the same fleet problem on top.
+1. Add nullable `display_title`. Existing reads and writes continue using `title`.
+2. Confirm that every writer updates both fields atomically, including admin jobs and supported rollback versions. A database trigger can supply compatibility when older writers still exist. Keep reads on `title`.
+3. Backfill in bounded, repeatable batches. Fill missing values from the current `title` in the same row update. Validate that the fields match and the new field is populated for all affected rows before serving any reads from it.
+4. Route a small fraction of reads to `display_title` and compare errors, latency, and results. Expand that fraction while both fields stay current. During this phase, switch reads back to `title` if the checks fail.
+5. After the observation and rollback window, confirm that old readers are retired and constraints allow new-only writes. For example, an old `NOT NULL` requirement may need removal before new rows can omit `title`. Stop writing `title`. From this point, restoring old reads requires resynchronizing `title` before serving them.
+6. Drop `title` after confirming that services, jobs and other dependencies have stopped using it. Check lock acquisition, and keep a recovery plan for the removed data.
 
-> [!WARNING]
-> Even an instant `ALTER TABLE` takes an `ACCESS EXCLUSIVE` lock in Postgres. If a long-running transaction already holds a lock on the table, the `ALTER` waits, and every query arriving afterwards queues behind the `ALTER`. A migration that was supposed to take a millisecond then stops all traffic to that table. Set `lock_timeout` to a few seconds on migration sessions and retry, so a blocked migration fails instead of taking the site down.
+The backfill can race with a live edit. Suppose it reads `title = 'Jazz Night'`, then an editor writes `'Jazz at 8'` to both fields. A job writing the earlier value unconditionally would put `display_title` behind. For this same-table PostgreSQL example, scope an `UPDATE events SET display_title = title WHERE ... AND display_title IS NULL` to one key range. Under Read Committed, a concurrent matching row update is rechecked against the newer version. When null is a valid copied value, use a separate completion marker or a version to distinguish it from unfinished work.
 
-For renames, type changes and anything else that cannot be atomic, use expand and contract:
+For a migration to another store, capture a source snapshot at a known position in a durable change stream. Copy the snapshot, apply later changes in version order per row, and measure progress through the last fully applied stream position. Compare the stores at a common position or by equal row versions before moving reads. [PostgreSQL Read Committed updates](https://www.postgresql.org/docs/current/transaction-iso.html#XACT-READ-COMMITTED)
 
-![Expand and contract in six steps, with dual-write before backfill](assets/consistency-lifecycle-and-tenancy/08-online-schema-migration.svg)
-
-1. **Add** the new column or table beside the old one.
-2. **Dual-write**: the application writes both on every change.
-3. **Backfill**: a background job copies existing rows into the new column, in batches.
-4. **Switch reads** to the new column, still writing both.
-5. **Validate**: compare old and new for a period, with both still being written.
-6. **Drop** the old column, after the application has stopped writing it.
-
-The order of steps 2 and 3 is the part that goes wrong. Dual-write has to start before the backfill: if the backfill runs first, every row changed while it was running is missing from the new column, and the only way to find out is a comparison you may not run. Each step is a separate deploy, and both the old and the new application version have to work at every one of them. Steps 1 to 5 are reversible and step 6 is not, so take a backup before it. The whole sequence takes days or weeks on a busy system, which is the honest answer when an interviewer asks how long a migration takes.
+In PostgreSQL, adding a column without a default or with a non-volatile default can avoid a table rewrite. A volatile default like `clock_timestamp()` requires one. Those cost differences are separate from lock acquisition. `ALTER TABLE` acquires `ACCESS EXCLUSIVE` unless a subcommand specifies a weaker lock. A pending exclusive request can queue new queries behind it while prior work finishes. Use a short `lock_timeout` chosen for the service's budget, monitor blockers, and retry outside the busy window when needed. [PostgreSQL ALTER TABLE](https://www.postgresql.org/docs/current/sql-altertable.html), [PostgreSQL lock timeout](https://www.postgresql.org/docs/current/runtime-config-client.html#GUC-LOCK-TIMEOUT)
 
 ## 6. Putting the tenant in the key
 
-The last question is the one that turns a modeling mistake into a security incident. In a multi-tenant system many customers share the same physical stores, and the same error shows up as either a noisy neighbour or a cross-tenant data leak.
+Tenant A and tenant B each own `doc-7`, a document with ticketing details. The composite key `(tenant_id, document_id)` makes those two distinct rows. On a SQL table, `WHERE document_id = 'doc-7'` can return both unless the query is scoped. The model needs a routing identity and an enforcement step.
 
-The usual first defence is a filter in every query:
+![The same document IDs with SQL filtering, a scoped repository and PostgreSQL row-level security](assets/consistency-lifecycle-and-tenancy/09-tenancy-key-vs-where.svg)
+
+1. Authenticate the caller and authorize the tenant scope and the requested action. The scope comes from trusted application code after verifying membership or an authorized admin delegation. A tenant ID supplied by the caller is an input to that check.
+2. Use the scope in keys and lookups. A repository method such as `GetDocument(authorizedTenant, documentID)` requires the tenant argument and issues a scoped lookup. Review also the paths that skip that method, including raw queries, background jobs, and caches. A cache key needs tenant scope, and a cached result must still meet the action's authorization requirement.
+3. Add a database boundary where appropriate. PostgreSQL **row-level security (RLS)** can enforce which existing rows the app role can access and which new versions it may write. Set the verified tenant locally inside the transaction that runs the query. A pooled connection can be reused by the next request after the transaction ends.
+
+For the app role, use an explicitly scoped policy and enable RLS on the table. The same comparison applies to existing and new rows. This example assumes `tenant_id` is a UUID.
 
 ```sql
-SELECT * FROM documents WHERE id = $1 AND tenant_id = $2;
+ALTER TABLE documents ENABLE ROW LEVEL SECURITY;
+CREATE POLICY tenant_rows ON documents TO app_runtime
+  USING (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid)
+  WITH CHECK (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid);
 ```
 
-That is a runtime check that depends on every query being written correctly, forever. A new feature, an admin tool or a debug endpoint that omits `AND tenant_id = $2` returns another tenant's row, and nothing in the system objects.
+At the start of the application transaction, use parameter binding with `SELECT set_config('app.tenant_id', $1, true)`. The third argument makes the setting transaction-local. `USING` filters existing rows. `WITH CHECK` rejects inserts and updated row versions outside the scope. An unset or empty setting gives no matching rows and rejects out-of-scope writes. Use a separate runtime role without ownership, superuser privileges or `BYPASSRLS`. Table owners normally bypass RLS unless the table uses `FORCE ROW LEVEL SECURITY`. The policy relies on trusted code controlling the setting. Other applicable permissive policies can widen visibility, so check the runtime role’s effective policies. [PostgreSQL row security](https://www.postgresql.org/docs/current/ddl-rowsecurity.html), [PostgreSQL configuration functions](https://www.postgresql.org/docs/current/functions-admin.html#FUNCTIONS-ADMIN-SET)
 
-![The same forgotten tenant filter against three designs](assets/consistency-lifecycle-and-tenancy/09-tenancy-key-vs-where.svg)
+Key-oriented APIs can require scope for the normal lookup. With `tenant_id` as the DynamoDB partition key, `GetItem` needs the full primary key and `Query` needs the partition key value. A separately granted `Scan` can still traverse tenants. A scoped path can also have privileged alternatives, so the application or store must enforce who can use each path. [DynamoDB key conditions](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Query.KeyConditionExpressions.html)
 
-Making the tenant part of the key, as `PRIMARY KEY (tenant_id, document_id)`, is structural rather than procedural. What it actually blocks depends on the store, and the differences matter more than the general advice:
+Use the same relationship scope for dependent rows. An attachment that references `(tenant_id, document_id)` can use both columns in its foreign key, which enforces that the referenced document belongs to the attachment's tenant. [PostgreSQL foreign keys](https://www.postgresql.org/docs/current/ddl-constraints.html#DDL-CONSTRAINTS-FK)
 
-**In SQL, it blocks less than people assume.** `WHERE document_id = 'doc-7'` still runs, using an index if one fits and scanning if not, and it returns `doc-7` from every tenant. The composite key enforces per-tenant uniqueness and makes per-tenant scans cheap. It does not reject the query.
+### Choosing isolation for shared workloads
 
-**In DynamoDB and Cassandra, it blocks the common path.** `GetItem` and `Query` require the partition key, and Cassandra rejects a query that would scan all partitions unless it says `ALLOW FILTERING`. A `Scan` with a filter still reads every tenant, so the escape hatch is still there, it is just no longer the thing you type by accident.
+| Layout | What it gives | What you operate |
+|---|---|---|
+| Shared tables | One data layout for many small tenants | Row-level boundaries, fair use, and a shared failure domain |
+| Schema or database per tenant | A separate namespace or database boundary | More migrations and connections. Check restore and relocation procedures for the chosen engine. |
+| Cluster or region per tenant | Dedicated capacity or location for tenants that need it | Separate infrastructure, monitoring, upgrade and recovery work |
 
-**In the data-access layer, it can block at compile time.** If every repository method takes a `tenantID` and no method exists without one, a forgotten filter does not compile. This protects the code that goes through the layer, and raw SQL and scans go around it.
+A tenant can use enough shared connections or CPU to slow other customers even when every query returns the right rows. Measure per-tenant load and enforce quotas before it consumes shared capacity. Use finer partitioning or dedicated capacity where measured load and residency requirements justify the added operations. Authorize administrative access too. Audit significant permission and financial changes with actor, action, scope and timestamp, under a defined retention policy.
 
-**In Postgres, row-level security blocks it in the database.** A policy predicate is added to every query from the application role: the request sets the tenant once per session or transaction with something like `SET app.tenant_id = ...`, and the policy `USING (tenant_id = current_setting('app.tenant_id')::uuid)` filters everything. Superusers and roles with `BYPASSRLS` always bypass policies, and the table owner bypasses them too unless the table has `FORCE ROW LEVEL SECURITY`, so run the application as a separate role or the protection is decorative.
+<details><summary>A product manager asks for strong consistency everywhere. What does the ticketing service specify?</summary>List the guarantees per operation. A seat change must validate the current hold and claim it once. An organizer's event page must reflect their acknowledged edit. Discovery can tolerate a measured delay and must fall back or report unavailability beyond that budget. Numerical accuracy for an attendance estimate is a different requirement.</details>
 
-Use the tenant in the key and a tenant-required data-access layer everywhere, and add row-level security where a leak would be severe. None of this is authorization: a tenant in the key prevents a class of bug, and you still authorize every request against the principal making it.
-
-### How much isolation to buy
-
-| Approach | What it gives | What it costs | Fits |
-|---|---|---|---|
-| Shared tables | cheap; one schema to migrate | noisy neighbours; one incident affects everyone | many small tenants |
-| Schema or database per tenant | per-tenant backup, restore and move | many migrations to run; connection and catalog overhead | enterprise and mid-size tenants |
-| Cluster or region per tenant | strong isolation; residency control | high operational cost per tenant | large or compliance-bound tenants |
-
-Most systems end up mixing these, with shared tables for the free tier and dedicated databases or clusters for the largest customers. Where the cut-off goes is a business decision with an architecture cost attached, so it is worth pricing both sides before someone sells a contract that assumes the expensive one.
-
-**The noisy tenant** is the other half of the problem. One customer sends 100 times its usual traffic, from a load test, a launch or a runaway script, and everyone else slows down. Three mitigations, applied together: per-tenant quotas and rate limits before requests reach the data layer, a partition key that keeps that tenant's load on its own partitions, and dedicated capacity for the largest tenants. Whether the partition key isolates the damage or concentrates it is the hash-versus-range decision from [Access Patterns and Keys](01-access-patterns-and-keys.md), which is a good illustration of why that decision is hard to revisit later. See [Distributed Rate Limiter](../10-problems/01-distributed-rate-limiter.md).
-
-Four smaller habits come from the same discipline and cost almost nothing. Authorize every read, including the ones from admin tools. Do not reveal existence: return the same response, usually `404`, for "does not exist" and "exists but you cannot see it", with similar timing. Use IDs with random bits in URLs as a second line of defence. And write an append-only audit record, with who, what, when and the before and after values, for every write that moves money, changes permissions or touches personal data, with its own retention policy.
-
-<details><summary>Check yourself: a product manager asks for "strong consistency" across the whole application. What do you ask back, and what do you propose?</summary>
-Ask which reads have to see which writes, because "strong" is not one property (section 1): linearizability and serializability are different guarantees with different costs, and most patterns need neither. Propose the per-pattern list instead: name the invariants that genuinely need protecting, such as uniqueness of the idempotency key and the balance floor, give each one a mechanism, and state a staleness bound for everything else. The output is a short table, not a global setting.</details>
-
-<details><summary>Check yourself: you are three days into an expand-and-contract migration. The backfill finished, reads are switched, and comparison shows 400 rows where the new column is empty. What happened?</summary>
-Almost certainly the dual-write started after the backfill, or was deployed to only part of the fleet (section 5). Rows written during the gap were never copied, and the backfill had already passed them. The fix is to re-run the backfill for the affected range now that dual-write is confirmed everywhere, then re-run the comparison before dropping anything. The lesson for the next migration is that step 2 precedes step 3 and has to be fully rolled out before step 3 starts.</details>
+<details><summary>The title backfill reports 400 missing values before read cutover. What do you check?</summary>Keep reads on title. Compare row versions with the completed batch ranges. Check for a skipped range, a failed transformation or an old writer that bypassed dual-write. Repair the cause, re-run affected batches, and repeat the parity comparison before moving traffic.</details>
 
 ## Incidents
 
 ### A tenant sees another tenant's record
 
-Signal: a support report, or an audit log entry showing a row returned to a principal outside its tenant.
+Compare the caller's verified tenant, the tenant used in the request transaction, the returned row, and any cache key.
 
-<details><summary>Cause and fix</summary>A query path without the tenant predicate: a new endpoint, an admin tool, a debug route, or a cache key that omitted the tenant (section 6). The filter was procedural, so nothing enforced it. Short term, find every query path and add the predicate. Structurally, put the tenant in the key, make the data-access layer require a tenant ID, add row-level security on the sensitive tables, and add a test that runs every endpoint as two tenants.</details>
+<details><summary>Cause and fix</summary>A missing query predicate, an incorrect setting on a pooled connection, a scope-bypassing role, or an unscoped cache can each cross tenants. Trace the request through its actual path. Verify each endpoint with two tenant scopes and test reads and writes when the scope is absent.</details>
 
-### A migration takes the site down for a minute
+### Queries queue during a metadata-only migration
 
-Signal: a spike of queued queries on one table during a deploy; `pg_stat_activity` showing everything waiting behind a DDL statement.
+The migration statement is waiting for a table lock and requests that previously completed quickly now queue.
 
-<details><summary>Cause and fix</summary>The `ALTER TABLE` could not take its `ACCESS EXCLUSIVE` lock because a long transaction held the table, and every query that arrived afterwards queued behind the waiting `ALTER` (section 5). Set `lock_timeout` on migration sessions so the migration fails fast and retries, and run migrations when no long transactions are open.</details>
+<details><summary>Cause and fix</summary>A long transaction can hold a lock that conflicts with the pending ALTER, and later traffic can queue behind the pending request. Inspect the blocker, use a migration-specific lock timeout, and retry at a safer time.</details>
 
-### Deleted content keeps appearing in search
+### Deleted content reappears in search
 
-Signal: a user deletes something, it disappears from the product, and search results still show it days later.
+A search hit returns after the delete event was processed.
 
-<details><summary>Cause and fix</summary>The deletion reached the source of truth and not the projection (section 4). Either no delete event is emitted, or the search consumer ignores deletes. Emit a deletion event from the hard-delete path, make the projection consume it, and add an orphan count to reconciliation: documents in the projection with no source row.</details>
+<details><summary>Cause and fix</summary>Check whether a replay applied an older update after a deletion marker expired or was omitted from a rebuild. Fix version handling and tombstone retention, then compare active copies and replay position against the deletion records.</details>
 
 ### Expired rows are still being returned
 
-Signal: rows past their TTL appearing in queries and scans, sometimes for more than a day.
+A scan admits an item whose expiry predates the read.
 
-<details><summary>Cause and fix</summary>DynamoDB TTL deletion is a background process with no latency guarantee (section 3). The data model is correct and the read is wrong. Filter on the expiry attribute in any read that must not see expired items, and treat the TTL as a storage-reclamation mechanism rather than an access-control one.</details>
+<details><summary>Cause and fix</summary>Inspect the read's logical deadline check. Storage TTL reclaims rows asynchronously. The application or read filter must reject the expired row while it remains stored.</details>
 
-### Two charges with the same idempotency key both succeed
+### Two requests with the same token both create a charge
 
-Signal: duplicate charges found in reconciliation; both requests returning success within milliseconds of each other.
+Trace the request token through the authoritative claim and both provider attempts.
 
-<details><summary>Cause and fix</summary>The idempotency check was a read followed by a write in application code, so two concurrent requests both read "not seen" before either wrote (section 2). Nothing below the application enforced it. Replace it with a unique constraint on `(customer_id, idem_key)` and treat the constraint violation as the duplicate-detected path.</details>
-
-## What this does not solve
-
-**From a level to a mechanism.** A consistency level names the guarantee one access pattern needs. The guarantee arrives only once something enforces it, which is the constraint, conditional write or transaction from section 2. Section 1's list is the specification and section 2 is the implementation.
-
-**Compatibility between deployed versions.** Expand and contract keeps both the old and the new shape present at every step, so no step needs the whole fleet to switch at one instant. Whether a step is safe depends on the code reading those shapes, and each step is a separate deploy during which both application versions are running. Establishing that both work is your work rather than the procedure's.
-
-**The authorization check.** A tenant in the key scopes what a query can reach, which is the class of cross-tenant bug section 6 removes. Scope and identity are separate facts: the key records which tenant owns the row, and the principal who sent the request is established elsewhere, so every request still carries an authorization check.
-
-**Erasure.** A soft delete sets a flag and leaves the bytes where they are, which hides content from readers and leaves it available to anyone querying the table directly. An erasure request is met by a hard delete in every store holding a copy, and an event log, which cannot be edited row by row, is handled by crypto-shredding or short retention (section 4).
-
-**Drift.** A reconciliation job compares a projection against the source of truth and reports the rows that differ. It runs after the writes it is checking, so it tells you drift happened and bounds when. Preventing it is the single writer from [Indexes, Copies, and Caches](02-indexes-copies-and-caches.md) and the constraints in section 2.
-
-**Fail open or fail closed.** Fail open: rate-limit checks on read endpoints, view counters, search falling back to listings, a cache falling back to the database where capacity allows. Fail closed: idempotency checks for payments, seat holds, permission checks, rate limits on login and payment endpoints, and every tenant scope.
+<details><summary>Cause and fix</summary>The local operation may be using a read followed by an unguarded write, or the provider may be receiving a fresh retry key. Enforce uniqueness on the local scope, preserve provider identity across retries, and reconcile ambiguous provider outcomes.</details>
 
 ## Interview Use
 
-Raise consistency when you propose the first write that has an invariant, raise lifecycle when someone asks about scale over time or about GDPR, and raise tenancy the moment the product is described as serving businesses rather than people.
-
-| Question | A good answer | What a staff answer adds |
-|---|---|---|
-| What consistency does this system need? | Says that different patterns need different levels. | Gives the per-pattern list, separates linearizability from serializability, and attaches a mechanism to each strong pattern and an error bound to each approximate one. |
-| How do you stop double charges? | An idempotency key. | Puts a unique constraint on `(customer_id, idem_key)` underneath it, explains that a read-then-write check in application code loses the race, and returns the stored result on retry. |
-| How do you change this schema with no downtime? | Add, dual-write, backfill, switch reads, validate, drop. | States that dual-write must precede the backfill and why, notes that only step 6 is irreversible, and raises the `ACCESS EXCLUSIVE` lock queue as the way an instant DDL still causes an outage. |
-| How do you delete a user's data? | Hard delete in the source and cascade to the projections. | Enumerates the stores, handles the append-only log with crypto-shredding or short retention, names the backup retention, and adds the orphan metric that proves the cascade worked. |
-| How do you keep tenants apart? | A tenant filter in every query. | Puts the tenant in the key, says precisely what that blocks in SQL versus DynamoDB, adds a tenant-required data-access layer and row-level security with the `BYPASSRLS` and `FORCE` caveats, and keeps authorization as a separate check. |
-
-Mistakes that cost points: one consistency level for the whole system; an idempotency check written in application code; a backfill that starts before dual-write; treating soft delete as erasure; and relying on a `WHERE tenant_id` convention as the only tenant boundary.
+| Question | Evidence to bring |
+|---|---|
+| What must the read see? | Name the write, version, audience, freshness and behavior when the read path falls behind. |
+| Where do concurrent operations meet? | Show two calls, the atomic condition, the accepted state change, and any external retry boundary. |
+| How does the delete stay deleted? | Show immediate visibility, per-store propagation, versioned deletion, rebuild and restore. |
+| When can you move reads to a new schema? | Show compatible writers, guarded backfill, parity before cutover and the period when both fields are current. |
+| How do you prevent cross-tenant reads and writes? | Trace the authorized tenant through request scope, keys and enforcement, including a pooled connection and a cache. |
 
 ## Quick Reference
 
 ```text
-consistency, per pattern
-  linearizable      single object, real-time order
-  serializable      transactions behave as if serial
-  (different guarantees; one does not imply the other)
-  read-your-writes / monotonic / bounded staleness / eventual / approximate
-
-mechanism per invariant, cheapest first
-  unique constraint        uniqueness, idempotency keys   (below your code: use it)
-  idempotency key          retry safety                   (a unique constraint underneath)
-  optimistic lock          version column, rare conflicts
-  conditional write        single-key compare-and-set
-  transaction              invariants spanning rows
-  reservation with TTL     seats, carts, leases
-  ledger                   money: append, derive the balance
-  reconciliation           finds drift; prevents nothing
-
-time
-  created_at  insert time        updated_at  last change
-  event_time  when it happened   <- analytics uses this one
-  DynamoDB TTL deletes in the background, possibly a day late: filter on reads
-
-deletion
-  soft  reversible, still present, not erasure
-  hard  cascade to search, caches, warehouse, other services, or it comes back
-  log   crypto-shred (delete the per-user key) or keep retention short
-  state how backups are covered
-
-online schema change
-  add -> dual-write -> backfill -> switch reads -> validate -> drop
-  dual-write BEFORE backfill, always
-  only the drop is irreversible
-  lock_timeout on migration sessions: a waiting ALTER queues every later query
-
-tenancy
-  tenant in the key is structural; a WHERE clause is a convention
-  SQL:       the composite key does not reject a query missing the tenant
-  DynamoDB:  Query/GetItem require the partition key; Scan still crosses tenants
-  Postgres RLS: watch BYPASSRLS, and the owner unless FORCE ROW LEVEL SECURITY
-  still authorize every request. the key is not permission
-  noisy tenant: quotas + tenant-aware partition key + dedicated capacity
+read contract      operation order, transaction isolation, session view, or lag
+invariant          check and change inside the same enforcement boundary
+expiry             policy clock and logical cutoff; reclaim storage separately
+deletion           suppress reads, propagate versions, reconcile, enforce on restore
+migration          compatible writes -> guarded backfill -> verify -> switch reads
+tenancy            verified scope -> scoped paths -> enforcement and role checks
 ```
 
 ## Related Notes
 
-- [Access Patterns and Keys](01-access-patterns-and-keys.md): the keys, including the hash-versus-range choice that decides whether a tenant is isolated or concentrated.
-- [Indexes, Copies, and Caches](02-indexes-copies-and-caches.md): the copies that deletion has to reach and that reconciliation measures.
-- [Worked Key Designs](04-worked-key-designs.md): these decisions applied to eight products.
-- [Transaction Isolation and MVCC](../06-consistency/01-transaction-isolation-and-mvcc.md): what each isolation level actually permits.
-- [Concurrency Control](../06-consistency/02-concurrency-control.md): the mechanisms in section 2, in depth.
-- [Idempotency Tokens](../06-consistency/04-idempotency-tokens.md): the retry-safety pattern end to end.
+[Worked Key Designs](04-worked-key-designs.md) applies these checks to eight products, including seat reservation, payment, video metadata and a rebuildable search projection.
+
+- [Access Patterns and Keys](01-access-patterns-and-keys.md) develops access contracts and key choices.
+- [Indexes, Copies, and Caches](02-indexes-copies-and-caches.md) develops projection freshness and repair.
+- [Transaction Isolation and MVCC](../06-consistency/01-transaction-isolation-and-mvcc.md) traces concurrent transactions under isolation levels.
+- [Concurrency Control](../06-consistency/02-concurrency-control.md) covers optimistic and pessimistic enforcement.
+- [Idempotency Tokens](../06-consistency/04-idempotency-tokens.md) works through retry safety end to end.

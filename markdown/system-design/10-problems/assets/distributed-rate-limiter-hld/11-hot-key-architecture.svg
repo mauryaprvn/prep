@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="538" viewBox="0 0 1200 538" role="img" aria-labelledby="title description">
+  <title id="title">Scaling a hot search key</title>
+  <desc id="description">On the left, all 50,000 checks per second land on one Redis primary configured for a target of 30,000. On the right, multiple spenders in one region each hold a disjoint grant of 500 rights against an aligned budget. With full use at 50,000 successful unit spends per second, the allocator issues about 100 grants per second.</desc>
+  <style>
+    text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #192536 }
+    .title { font-size: 30px; font-weight: 700 }
+    .head { font-size: 21px; font-weight: 650 }
+    .detail { font-size: 18px; fill: #47566a }
+    .label { font-size: 17px; fill: #47566a }
+    .mono { font: 17px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace }
+    .node { fill: #fff; stroke: #bcc8d6; stroke-width: 1.5 }
+    .boundary { fill: #f7f9fc; stroke: #d3dce7; stroke-width: 1.5 }
+    .bottleneck { fill: #fff4ef; stroke: #c77056; stroke-width: 1.6 }
+    .spender { fill: #fff; stroke: #5f8bc0; stroke-width: 1.7 }
+    .authority { fill: #fff; stroke: #c7bcab; stroke-width: 1.5 }
+    .flow { fill: none; stroke: #203b59; stroke-width: 2.1; marker-end: url(#arrow) }
+    .reserve { fill: none; stroke: #8c6835; stroke-width: 1.8; stroke-dasharray: 6 5; marker-end: url(#reserve) }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#203b59"/></marker>
+    <marker id="reserve" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#8c6835"/></marker>
+  </defs>
+
+  <rect width="1200" height="538" fill="#fff"/>
+  <text x="32" y="48" class="title">Scaling a hot search key</text>
+  <text x="1168" y="47" class="mono" text-anchor="end">Regional search budget</text>
+  <path d="M32 70H1168" stroke="#d9e1eb"/>
+
+  <rect x="32" y="94" width="447" height="402" rx="12" class="boundary"/>
+  <text x="55" y="131" class="head">One primary checks every request</text>
+  <text x="55" y="157" class="detail">50,000 attempts/s for the same key</text>
+  <path d="M255 247V274" class="flow"/>
+  <path d="M255 337V365" class="flow"/>
+  <rect x="55" y="184" width="401" height="63" rx="8" class="node"/>
+  <text x="255" y="223" class="head" text-anchor="middle">Gateway fleet</text>
+  <rect x="55" y="274" width="401" height="63" rx="8" class="node"/>
+  <text x="255" y="313" class="head" text-anchor="middle">Limiter routes by key</text>
+  <rect x="55" y="365" width="401" height="108" rx="8" class="bottleneck"/>
+  <text x="78" y="399" class="head">Redis primary</text>
+  <text x="78" y="428" class="mono">50,000 checks/s</text>
+  <text x="78" y="453" class="detail">Target: 30,000 checks/s</text>
+
+  <rect x="506" y="94" width="662" height="402" rx="12" class="boundary"/>
+  <text x="529" y="131" class="head">Several spenders share the budget</text>
+  <text x="529" y="157" class="detail">Disjoint grants in one region, one right per admission</text>
+  <path d="M686 309H708Q716 309 716 301V233Q716 225 724 225H745" class="flow"/>
+  <path d="M686 309H745" class="flow"/>
+  <path d="M686 309H708Q716 309 716 317V385Q716 393 724 393H745" class="flow"/>
+  <path d="M974 309H954Q946 309 946 301V233Q946 225 938 225H918" class="reserve"/>
+  <path d="M974 309H918" class="reserve"/>
+  <path d="M974 309H954Q946 309 946 317V385Q946 393 938 393H918" class="reserve"/>
+
+  <rect x="529" y="276" width="157" height="66" rx="8" class="node"/>
+  <text x="608" y="303" class="head" text-anchor="middle">Gateway fleet</text>
+  <text x="608" y="328" class="label" text-anchor="middle">Route checks</text>
+
+  <rect x="745" y="199" width="173" height="52" rx="8" class="spender"/>
+  <rect x="745" y="283" width="173" height="52" rx="8" class="spender"/>
+  <rect x="745" y="367" width="173" height="52" rx="8" class="spender"/>
+  <g class="head" text-anchor="middle">
+    <text x="832" y="232">Spender 1</text>
+    <text x="832" y="316">Spender 2</text>
+    <text x="832" y="400">Spender 3</text>
+  </g>
+
+  <rect x="974" y="276" width="171" height="66" rx="8" class="authority"/>
+  <text x="1060" y="303" class="head" text-anchor="middle">Allocator</text>
+  <text x="1060" y="328" class="label" text-anchor="middle">500 rights / grant</text>
+
+  <path d="M529 441H1145" stroke="#d9e1eb"/>
+  <text x="529" y="468" class="detail">50,000 local spends/s</text>
+  <text x="1145" y="468" class="detail" text-anchor="end">≈100 grants/s when fully used</text>
+
+  <path d="M32 518H61" class="flow"/>
+  <text x="74" y="524" class="label">Per-request work</text>
+  <path d="M260 518H289" class="reserve"/>
+  <text x="302" y="524" class="label">Batched grant</text>
+</svg>

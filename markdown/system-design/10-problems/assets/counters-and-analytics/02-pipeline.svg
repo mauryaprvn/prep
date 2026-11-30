@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 670" width="1200" height="670" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2430; white-space: pre; }
+  .t { font-size: 21px; font-weight: 600; }
+  .h { font-size: 18px; font-weight: 600; }
+  .l { font-size: 17px; }
+  .s { font-size: 15px; fill: #8b919c; }
+  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; }
+  .ms { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; fill: #8b919c; }
+</style>
+<rect width="1200" height="670" fill="#ffffff"/>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#1f2430"/></marker><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#c98a12"/></marker><marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#2c7a5b"/></marker></defs>
+<text class="t" x="40" y="50" text-anchor="start">Pixie's counting pipeline: one event log, two stream stages, four outputs, and a daily exact recount</text>
+<rect x="40" y="90" width="200" height="135" rx="8" fill="#fafbfc" stroke="#d9dde3" stroke-width="1.5"/>
+<text class="h" x="56" y="120" text-anchor="start" style="fill:#1f2430">Apps and API</text>
+<text class="m" x="56" y="148" text-anchor="start">each event gets</text>
+<text class="m" x="56" y="172" text-anchor="start">an ID</text>
+<rect x="290" y="90" width="240" height="135" rx="8" fill="#fafbfc" stroke="#d9dde3" stroke-width="1.5"/>
+<text class="h" x="306" y="120" text-anchor="start" style="fill:#1f2430">Event log (Kafka)</text>
+<text class="m" x="306" y="148" text-anchor="start">views, likes:</text>
+<text class="m" x="306" y="172" text-anchor="start">  key user_id</text>
+<text class="m" x="306" y="196" text-anchor="start">clicks: click_id</text>
+<rect x="580" y="90" width="260" height="135" rx="8" fill="#fafbfc" stroke="#d9dde3" stroke-width="1.5"/>
+<text class="h" x="596" y="120" text-anchor="start" style="fill:#1f2430">Stage 1</text>
+<text class="m" x="596" y="148" text-anchor="start">count per partition</text>
+<text class="m" x="596" y="172" text-anchor="start">1-minute windows</text>
+<text class="m" x="596" y="196" text-anchor="start">drop dup click_ids</text>
+<rect x="890" y="90" width="270" height="135" rx="8" fill="#fafbfc" stroke="#d9dde3" stroke-width="1.5"/>
+<text class="h" x="906" y="120" text-anchor="start" style="fill:#1f2430">Stage 2</text>
+<text class="m" x="906" y="148" text-anchor="start">regroup by key:</text>
+<text class="m" x="906" y="172" text-anchor="start">photo, creator, ad</text>
+<text class="m" x="906" y="196" text-anchor="start">sum per key, minute</text>
+<polyline points="240,158 286,158" fill="none" stroke="#1f2430" stroke-width="2" marker-end="url(#a)"/>
+<polyline points="530,158 576,158" fill="none" stroke="#1f2430" stroke-width="2" marker-end="url(#a)"/>
+<polyline points="840,158 886,158" fill="none" stroke="#1f2430" stroke-width="2" marker-end="url(#a)"/>
+<line x1="1025" y1="225" x2="1025" y2="262" stroke="#1f2430" stroke-width="2"/>
+<line x1="390" y1="262" x2="1059" y2="262" stroke="#1f2430" stroke-width="2"/>
+<polyline points="390,262 390,297" fill="none" stroke="#1f2430" stroke-width="2" marker-end="url(#a)"/>
+<rect x="290" y="300" width="200" height="100" rx="8" fill="#fafbfc" stroke="#d9dde3" stroke-width="1.5"/>
+<text class="h" x="306" y="330" text-anchor="start" style="fill:#1f2430">Counter store</text>
+<text class="m" x="306" y="358" text-anchor="start">photo totals</text>
+<text class="m" x="306" y="382" text-anchor="start">10 s read cache</text>
+<polyline points="613,262 613,297" fill="none" stroke="#1f2430" stroke-width="2" marker-end="url(#a)"/>
+<rect x="513" y="300" width="200" height="100" rx="8" fill="#fafbfc" stroke="#d9dde3" stroke-width="1.5"/>
+<text class="h" x="529" y="330" text-anchor="start" style="fill:#1f2430">Trending</text>
+<text class="m" x="529" y="358" text-anchor="start">last 60 minutes</text>
+<text class="m" x="529" y="382" text-anchor="start">per photo, top 100</text>
+<polyline points="836,262 836,297" fill="none" stroke="#1f2430" stroke-width="2" marker-end="url(#a)"/>
+<rect x="736" y="300" width="200" height="100" rx="8" fill="#fafbfc" stroke="#d9dde3" stroke-width="1.5"/>
+<text class="h" x="752" y="330" text-anchor="start" style="fill:#1f2430">Leaderboard</text>
+<text class="m" x="752" y="358" text-anchor="start">Redis sorted set</text>
+<text class="m" x="752" y="382" text-anchor="start">one key per week</text>
+<polyline points="1059,262 1059,297" fill="none" stroke="#1f2430" stroke-width="2" marker-end="url(#a)"/>
+<rect x="959" y="300" width="200" height="100" rx="8" fill="#fafbfc" stroke="#d9dde3" stroke-width="1.5"/>
+<text class="h" x="975" y="330" text-anchor="start" style="fill:#1f2430">Ad minutes</text>
+<text class="m" x="975" y="358" text-anchor="start">advertiser</text>
+<text class="m" x="975" y="382" text-anchor="start">dashboard</text>
+<text class="ms" x="1012" y="250" text-anchor="end">per-key, per-minute counts</text>
+<polyline points="310,225 310,255 140,255 140,477" fill="none" stroke="#1f2430" stroke-width="2" marker-end="url(#a)"/>
+<text class="ms" x="150" y="290" text-anchor="start">copy</text>
+<rect x="40" y="480" width="250" height="100" rx="8" fill="#fafbfc" stroke="#d9dde3" stroke-width="1.5"/>
+<text class="h" x="56" y="510" text-anchor="start" style="fill:#1f2430">Object storage</text>
+<text class="m" x="56" y="538" text-anchor="start">raw events,</text>
+<text class="m" x="56" y="562" text-anchor="start">kept for years</text>
+<rect x="340" y="480" width="300" height="100" rx="8" fill="#fafbfc" stroke="#d9dde3" stroke-width="1.5"/>
+<text class="h" x="356" y="510" text-anchor="start" style="fill:#1f2430">Daily batch job</text>
+<text class="m" x="356" y="538" text-anchor="start">exact dedup by click_id</text>
+<text class="m" x="356" y="562" text-anchor="start">final fraud verdicts</text>
+<rect x="690" y="480" width="200" height="100" rx="8" fill="#dcefe5" stroke="#2c7a5b" stroke-width="1.5"/>
+<text class="h" x="706" y="510" text-anchor="start" style="fill:#2c7a5b">Invoices</text>
+<text class="m" x="706" y="538" text-anchor="start">per advertiser,</text>
+<text class="m" x="706" y="562" text-anchor="start">per day</text>
+<rect x="940" y="480" width="220" height="100" rx="8" fill="#fafbfc" stroke="#d9dde3" stroke-width="1.5"/>
+<text class="h" x="956" y="510" text-anchor="start" style="fill:#1f2430">Reconcile</text>
+<text class="m" x="956" y="538" text-anchor="start">batch vs stream,</text>
+<text class="m" x="956" y="562" text-anchor="start">alert above 0.1%</text>
+<polyline points="290,530 336,530" fill="none" stroke="#1f2430" stroke-width="2" marker-end="url(#a)"/>
+<polyline points="640,530 686,530" fill="none" stroke="#1f2430" stroke-width="2" marker-end="url(#a)"/>
+<polyline points="890,530 936,530" fill="none" stroke="#1f2430" stroke-width="2" marker-end="url(#a)"/>
+<polyline points="1059,400 1059,477" fill="none" stroke="#1f2430" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#a)"/>
+<line x1="40" y1="610" x2="1160" y2="610" stroke="#d9dde3" stroke-width="1.5"/>
+<text class="s" x="40" y="645" text-anchor="start">The event log is the source of truth. Every box after it is derived and can be rebuilt by replaying the log or rerunning the batch job.</text>
+</svg>

@@ -575,7 +575,7 @@ The same decisions show up in notifications, dashboards, live scores, and collab
 - [Connections, HTTP, and RPC](01-connections-http-and-rpc.md): TCP and TLS cost, keepalive, half-open connections, and draining under these sockets.
 - [Single-Threaded Servers](02-single-threaded-servers.md): the event loop that lets one edge hold hundreds of thousands of sockets.
 - [Messaging and Streams](../08-async/01-messaging-and-streams.md): the durable log, offsets, and at-least-once delivery behind cursors.
-- [Redis as a Distributed System](../04-storage/06-redis-as-a-distributed-system.md): Pub/Sub, Streams, and failover behaviour.
+- [Redis Streams and Work Queues](../13-redis/06-streams-and-work-queues.md), [Redis Cluster](../13-redis/08-redis-cluster.md#63-streams-and-pubsub), and [Redis Replication and Failover](../13-redis/07-replication-and-failover.md): Streams, Pub/Sub on a cluster, and failover behaviour.
 - [CRDTs and Operational Transformation](../09-specialized-structures/04-crdts-and-operational-transformation.md): merging concurrent edits that arrive over these connections.
 
 <a id="go-websocket-example"></a>

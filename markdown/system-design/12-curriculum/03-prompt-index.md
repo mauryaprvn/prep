@@ -29,7 +29,7 @@ This page aggregates every bucket's **Canonical Prompts** (Beat 12 in [adr.md](0
 | **[B5] Search / autocomplete** | Twitter search, Google Search, typeahead, autocomplete | Inverted index / trie with near-real-time indexing under a tight latency budget | ✅ [HLD](../10-problems/06-search-autocomplete.md) |
 | **[B6] Scarce-resource reservation** | Ticketmaster, Airbnb booking, flash sale / limited drop, airline seat booking, OpenTable / appointments, parking / EV-charging / GPU-quota reservation | One unit, many claimants; hold then commit under contention without overselling | ✅ [HLD](../10-problems/07-scarce-resource-reservation.md) |
 | **[B7 Money / ledger](../10-problems/14-payments-and-ledgers.md)** | Payment system, Stripe, Amazon shopping cart | Balanced postings, idempotency and provider reconciliation | 🟢 written |
-| **[B8] Counters / analytics** | YouTube likes counter, ad click aggregator | Hot-key counting and dedup at firehose scale; sketches instead of exact rows | 🟡 defined |
+| **[B8] Counters / analytics** | YouTube likes counter, ad click aggregator | Each event counted once in the number its reader trusts; hot keys pre-aggregated in the stream; exact batch recount for billing | ✅ [HLD](../10-problems/13-counters-and-analytics.md) |
 | **[B9] File sync / cloud storage** | Dropbox | Chunk, dedup, conflict-resolve; Merkle diff of client vs. server state | 🟡 defined |
 | **[B10] Collaborative editing** | Google Docs, collaborative whiteboard (Miro) | Concurrent mutations must converge; OT / CRDT under low latency | ✅ [HLD](../10-problems/09-collaborative-editing.md) |
 | **[B11] Distributed coordination** | Distributed lock manager (Chubby), distributed rate limiter | Agreement on shared state; leases and fencing over consensus | ✅ [HLD](../10-problems/01-distributed-rate-limiter.md) |
@@ -62,7 +62,7 @@ The article's "core infrastructure primitives" mostly live in **foundations and 
 | URL shortener (TinyURL) | [D1] drill ([Drills](../11-drills/00-overview.md)) | Key generation, base62, read/write ratio, sharding |
 | API rate limiter (algorithms) | [D2] drill | Token / leaky bucket, sliding window — single-node first |
 | Unique ID generator (Snowflake) | [F18] [Unique ID Generation](../05-scaling-data/06-unique-id-generation.md) | Clock + machine id + sequence; worker-ID leases, clock rollback, ordering guarantees |
-| Distributed cache (Redis) | [F8] caching + [redis-internals](../04-storage/05-redis-internals.md) | Eviction, write policy, stampede, hot keys |
+| Distributed cache (Redis) | [F8] caching + [Redis Expiry and Eviction](../13-redis/04-expiry-and-eviction.md) | Eviction, write policy, stampede, hot keys |
 | Key-value store (DynamoDB) | [F3]/[F6] + [storage engines](../04-storage/03-database-storage-engines.md) | Quorum, anti-entropy, tunable consistency |
 | API gateway | [F4] networking & connection patterns | Auth, routing, throttling, request shaping |
 | Object store (S3 / OCI / blob) | [Object Storage HLD](../10-problems/08-object-storage.md) — worked HLD (F3/F5) | Durable blob substrate; B4 media & B9 sync build on it |

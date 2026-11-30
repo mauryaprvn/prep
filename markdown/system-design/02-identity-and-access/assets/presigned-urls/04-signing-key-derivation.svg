@@ -38,21 +38,22 @@
 
   <rect x="40" y="208" width="640" height="120" rx="10" fill="#fff" stroke="#e5e7eb"/>
   <text x="56" y="232" class="cap">What actually gets signed</text>
-  <text x="56" y="258" class="mono">CanonicalRequest = METHOD + URI + sortedQuery +</text>
-  <text x="56" y="276" class="mono">                   headers + UNSIGNED-PAYLOAD</text>
-  <text x="56" y="302" class="mono">StringToSign = "AWS4-HMAC-SHA256" + date +</text>
-  <text x="56" y="320" class="mono">               scope + SHA256(CanonicalRequest)</text>
+  <text x="56" y="258" class="mono">CanonicalRequest = PUT + path + sortedQuery +</text>
+  <text x="56" y="276" class="mono">             headers + header names + UNSIGNED-PAYLOAD</text>
+  <text x="56" y="302" class="mono">StringToSign = algorithm + timestamp +</text>
+  <text x="56" y="320" class="mono">               scope + HEX(SHA256(CanonicalRequest))</text>
 
   <circle cx="752" cy="268" r="30" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
   <text x="752" y="272" text-anchor="middle" class="op" fill="#92400e">HMAC</text>
   <line x1="680" y1="268" x2="720" y2="268" stroke="#334155" stroke-width="1.8" marker-end="url(#a)"/>
-  <path d="M 1013 146 L 1013 268 L 786 268" fill="none" stroke="#2e7d32" stroke-width="1.8" stroke-dasharray="5 3" marker-end="url(#a)"/>
-  <text x="900" y="260" text-anchor="middle" class="op" fill="#2e7d32">kSigning</text>
+  <path d="M 1013 146 L 1013 192 L 752 192 L 752 236" fill="none" stroke="#2e7d32" stroke-width="1.8" stroke-dasharray="5 3" marker-end="url(#a)"/>
+  <text x="885" y="184" text-anchor="middle" class="op" fill="#2e7d32">key: kSigning</text>
+  <text x="700" y="250" text-anchor="middle" class="op">message</text>
 
   <rect x="820" y="240" width="270" height="56" rx="10" fill="#dcefdc" stroke="#2e7d32" stroke-width="2"/>
   <text x="955" y="264" text-anchor="middle" class="node">X-Amz-Signature</text>
   <text x="955" y="282" text-anchor="middle" class="op" fill="#2e7d32">goes into the URL</text>
   <line x1="782" y1="268" x2="818" y2="268" stroke="#334155" stroke-width="1.8" marker-end="url(#a)"/>
 
-  <text x="560" y="400" text-anchor="middle" class="foot">No call to AWS happens here, and the secret never leaves the signer, so signing is local arithmetic.</text>
+  <text x="560" y="400" text-anchor="middle" class="foot">Signature calculation is local with valid credentials in memory. Credential retrieval or refresh can use the network.</text>
 </svg>

@@ -340,7 +340,7 @@ Redis exposes the sketch as a string value with three commands. `PFADD key eleme
 
 The dense format is the one from this note with a 64-bit MurmurHash64A: `p = 14`, 16,384 registers of 6 bits, 12,288 bytes of registers plus a 16-byte header, 12,304 bytes in all. Redis takes the address from the low 14 bits and counts trailing zeros in the upper 50, which is this note's layout read from the other end. Every bit of a good hash is equally random, so the two conventions are equivalent. The header also caches the last computed count, and any register change invalidates it.
 
-A key with few elements doesn't use 12 KB. Redis starts every key in a **sparse** encoding that run-length encodes the registers: one or two bytes cover a run of up to 16,384 zero registers, and one byte covers up to four equal non-zero registers. A key with a few hundred elements stays far below the 12 KB dense size. Redis converts to the dense format when the sparse form passes `hll-sparse-max-bytes`, 3,000 bytes by default, or when a register needs a value above 32. The [Redis internals note](../04-storage/05-redis-internals.md) covers how Redis picks compact encodings in general.
+A key with few elements doesn't use 12 KB. Redis starts every key in a **sparse** encoding that run-length encodes the registers: one or two bytes cover a run of up to 16,384 zero registers, and one byte covers up to four equal non-zero registers. A key with a few hundred elements stays far below the 12 KB dense size. Redis converts to the dense format when the sparse form passes `hll-sparse-max-bytes`, 3,000 bytes by default, or when a register needs a value above 32. The [Redis memory layout note](../13-redis/03-how-a-key-is-stored-in-memory.md) covers how Redis picks compact encodings in general.
 
 ### BigQuery
 
@@ -392,7 +392,7 @@ Signal: "readers who visited on both days" is negative, or larger than either da
 
 **It can't tell you whether a given visitor was seen.** The registers don't record IDs, so membership needs a Bloom filter or the real set.
 
-**It can't count per item.** It answers how many distinct visitors there were, not how often each one came. Per-item frequency needs a Count-Min sketch.
+**It can't count per item.** It answers how many distinct visitors there were, not how often each one came. Per-item frequency needs a [Count-Min sketch](06-count-min-sketch.md).
 
 **It can't delete or subtract.** A merge only raises registers, so a removed visitor, a GDPR erasure, or a "this week minus Monday" query can't be applied to a sketch. Rebuild from the source, or keep sketches small enough in time to expire.
 
@@ -446,5 +446,5 @@ Unlike a Bloom filter's error, HyperLogLog's error goes both ways: a run is as l
 
 - [Data Structures for Scale](00-overview.md): which sketch answers which question.
 - [Bloom Filters](01-bloom-filters.md): the membership sketch, and the same empty-slot inversion as linear counting in section 6.
-- [Redis Internals](../04-storage/05-redis-internals.md): compact encodings like the sparse format in section 9.
+- [Redis Memory Layout](../13-redis/03-how-a-key-is-stored-in-memory.md): compact encodings like the sparse format in section 9.
 - [Stream Processing](../08-async/02-stream-processing.md): windowed aggregation, where per-window sketches from section 7 are merged.

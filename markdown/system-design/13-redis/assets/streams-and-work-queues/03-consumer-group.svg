@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 470" width="1200" height="470" role="img" aria-label="Consumer group scorers: 901 acknowledged, 902 pending with w3, 903 pending with w5, 904 to 906 not yet delivered" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2933; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #5b6573; }
+  .okt { fill: #2f8a4a; }
+  .hlt { fill: #c8741f; }
+  .newt { fill: #3b6fd8; }
+  .band { font-size: 13px; font-weight: 600; letter-spacing: 1px; fill: #5b6573; }
+  .panel { fill: #f4f6fa; stroke: #d5dbe6; }
+  .box { fill: #ffffff; stroke: #c9ced6; stroke-width: 1.5; }
+  .box-ink { fill: #ffffff; stroke: #1f2933; stroke-width: 1.5; }
+  .box-new { fill: #ffffff; stroke: #3b6fd8; stroke-width: 2.5; }
+  .box-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
+  .box-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 2; }
+  .cell { fill: #eef0f3; stroke: #c9ced6; }
+  .cell-new { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .tag { fill: #e3ecfb; stroke: none; }
+  .tick { fill: #8c959f; }
+  .wedge { fill: #fdf3e7; stroke: #c8741f; stroke-width: 1.5; }
+  .ln { stroke: #1f2933; stroke-width: 2; fill: none; }
+  .ln-grey { stroke: #5b6573; stroke-width: 2; fill: none; }
+  .ln-hl { stroke: #c8741f; stroke-width: 2.5; fill: none; }
+  .ln-new { stroke: #3b6fd8; stroke-width: 2; fill: none; }
+  .ln-dash { stroke: #5b6573; stroke-width: 1.5; fill: none; stroke-dasharray: 6 5; }
+  .life { stroke: #c9ced6; stroke-width: 1.5; fill: none; stroke-dasharray: 4 5; }
+  .axis { stroke: #c9ced6; stroke-width: 1.5; fill: none; }
+  .head { fill: #1f2933; }
+  .head-mute { fill: #5b6573; }
+  .head-hl { fill: #c8741f; }
+  .head-new { fill: #3b6fd8; }
+  .dot { fill: #1f2933; }
+  .dot-t { fill: #ffffff; font-size: 13px; font-weight: 700; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-mute" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-hl" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-new" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+<rect width="1200" height="470" fill="#ffffff"/>
+<text class="band" font-size="15" x="40" y="44">STREAM jobs:scoring</text>
+<rect class="box-ok" x="40" y="62" width="166" height="62" rx="8"/>
+<text class="mono okt" font-size="14" font-weight="600" text-anchor="middle" x="123" y="88">match 901</text>
+<text class="mono muted" font-size="12" text-anchor="middle" x="123" y="110">…0123-0</text>
+<text class="okt" font-size="13" text-anchor="middle" x="123" y="146">acknowledged</text>
+<rect class="box-hl" x="220" y="62" width="166" height="62" rx="8"/>
+<text class="mono hlt" font-size="14" font-weight="600" text-anchor="middle" x="303" y="88">match 902</text>
+<text class="mono muted" font-size="12" text-anchor="middle" x="303" y="110">…0123-1</text>
+<text class="hlt" font-size="13" text-anchor="middle" x="303" y="146">pending · w3</text>
+<rect class="box-hl" x="400" y="62" width="166" height="62" rx="8"/>
+<text class="mono hlt" font-size="14" font-weight="600" text-anchor="middle" x="483" y="88">match 903</text>
+<text class="mono muted" font-size="12" text-anchor="middle" x="483" y="110">…0471-0</text>
+<text class="hlt" font-size="13" text-anchor="middle" x="483" y="146">pending · w5</text>
+<rect class="cell" x="580" y="62" width="166" height="62" rx="8"/>
+<text class="mono" font-size="14" font-weight="600" text-anchor="middle" x="663" y="88">match 904</text>
+<text class="mono muted" font-size="12" text-anchor="middle" x="663" y="110">…0471-1</text>
+<rect class="cell" x="760" y="62" width="166" height="62" rx="8"/>
+<text class="mono" font-size="14" font-weight="600" text-anchor="middle" x="843" y="88">match 905</text>
+<text class="mono muted" font-size="12" text-anchor="middle" x="843" y="110">…0902-0</text>
+<rect class="cell" x="940" y="62" width="166" height="62" rx="8"/>
+<text class="mono" font-size="14" font-weight="600" text-anchor="middle" x="1023" y="88">match 906</text>
+<text class="mono muted" font-size="12" text-anchor="middle" x="1023" y="110">…0902-1</text>
+<path class="ln-new" d="M573,52 V176"/>
+<text class="newt" font-size="13" font-weight="600" text-anchor="middle" x="573" y="194">last-delivered ID</text>
+<text class="muted" font-size="13" text-anchor="middle" x="843" y="146">not delivered yet: lag = 3</text>
+<text class="band" font-size="15" x="40" y="236">PENDING ENTRIES LIST (PEL)</text>
+<text class="muted" font-size="13" font-weight="600" x="40" y="262">entry</text>
+<text class="muted" font-size="13" font-weight="600" x="220" y="262">consumer</text>
+<text class="muted" font-size="13" font-weight="600" x="400" y="262">idle</text>
+<text class="muted" font-size="13" font-weight="600" x="560" y="262">deliveries</text>
+<rect class="box" x="36" y="274" width="640" height="34" rx="4"/>
+<text class="mono" font-size="13" x="44" y="296">match 902</text>
+<text class="mono" font-size="13" x="224" y="296">w3</text>
+<text class="mono hlt" font-size="13" x="404" y="296">75 s</text>
+<text class="mono" font-size="13" x="564" y="296">1</text>
+<rect class="box" x="36" y="314" width="640" height="34" rx="4"/>
+<text class="mono" font-size="13" x="44" y="336">match 903</text>
+<text class="mono" font-size="13" x="224" y="336">w5</text>
+<text class="mono" font-size="13" x="404" y="336">4 s</text>
+<text class="mono" font-size="13" x="564" y="336">1</text>
+<text class="hlt" font-size="13" x="40" y="372">pending = 2: delivered, not acknowledged</text>
+<text class="muted" font-size="13" x="40" y="398">XACK of 901 deleted its PEL record. The entry itself stays in the stream until trimmed.</text>
+<text class="band" font-size="15" x="800" y="236">CONSUMERS</text>
+<rect class="box-hl" x="800" y="258" width="360" height="44" rx="8"/>
+<text class="hlt" font-size="14" font-weight="600" x="820" y="286">w3: crashed while scoring 902</text>
+<rect class="box" x="800" y="314" width="360" height="44" rx="8"/>
+<text font-size="14" x="820" y="342">w5: scoring 903</text>
+<text class="newt" font-size="13" x="800" y="386">After 60 s idle, XAUTOCLAIM moves 902 to w5</text>
+<text class="newt" font-size="13" x="800" y="406">and raises its delivery count to 2.</text>
+</svg>

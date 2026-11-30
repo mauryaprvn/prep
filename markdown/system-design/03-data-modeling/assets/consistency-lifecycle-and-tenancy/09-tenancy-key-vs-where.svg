@@ -1,85 +1,52 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 620" role="img" aria-labelledby="t d">
-  <title id="t">Three layers of tenant isolation</title>
-  <desc id="d">The same buggy query, SELECT by document_id without tenant_id, run against three designs: a WHERE filter only, tenant_id leading the key with a data-access layer that requires a tenant, and Postgres row-level security. Only the last two stop the leak, and only row-level security stops it inside the database.</desc>
-  <style>
-    text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1e293b; }
-    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
-    .title { font-size: 18px; font-weight: 700; }
-    .sub { font-size: 13px; fill: #475569; }
-    .head { font-size: 15px; font-weight: 700; }
-    .lbl { font-size: 13px; font-weight: 600; }
-    .small { font-size: 12px; fill: #334155; }
-    .bad { font-size: 13px; font-weight: 700; fill: #9f1239; }
-    .good { font-size: 13px; font-weight: 700; fill: #0f5132; }
-    .panel { fill: #f8fafc; stroke: #94a3b8; stroke-width: 1.2; }
-    .code { fill: #ffffff; stroke: #cbd5e1; stroke-width: 1; }
-    .bug { fill: #fff1f2; stroke: #be123c; stroke-width: 1.4; }
-    .row-a { fill: #dbeafe; stroke: #1d4ed8; stroke-width: 1.2; }
-    .row-b { fill: #e2e8f0; stroke: #475569; stroke-width: 1.2; }
-    .layer { fill: #eef2ff; stroke: #4338ca; stroke-width: 1.2; }
-  </style>
-
-  <text x="600" y="30" text-anchor="middle" class="title">Tenant isolation: the same forgotten filter against three designs</text>
-  <text x="600" y="52" text-anchor="middle" class="sub">Bug: a new admin endpoint for tenant A runs the query below without tenant_id. Two tenants each own a document with id doc-7.</text>
-
-  <rect x="300" y="68" width="600" height="34" rx="6" class="bug"/>
-  <text x="600" y="90" text-anchor="middle" class="mono">SELECT * FROM documents WHERE document_id = 'doc-7'</text>
-
-  <!-- Panel 1 -->
-  <rect x="20" y="120" width="370" height="480" rx="10" class="panel"/>
-  <text x="205" y="146" text-anchor="middle" class="head">1. Filter in application code</text>
-  <rect x="40" y="160" width="330" height="58" rx="6" class="code"/>
-  <text x="52" y="182" class="mono">PRIMARY KEY (document_id)</text>
-  <text x="52" y="204" class="mono">-- every query must add tenant_id</text>
-  <text x="40" y="244" class="lbl">What the database does</text>
-  <text x="40" y="264" class="small">Runs the query. Nothing in the schema</text>
-  <text x="40" y="282" class="small">knows that tenant_id was required.</text>
-  <text x="40" y="318" class="lbl">Rows returned</text>
-  <rect x="40" y="330" width="330" height="30" rx="5" class="row-b"/>
-  <text x="52" y="350" class="mono">tenant B | doc-7 | "B's contract"</text>
-  <text x="40" y="392" class="small">(With globally unique ids, exactly one row</text>
-  <text x="40" y="410" class="small">comes back, and it may be another tenant's.)</text>
-  <text x="205" y="470" text-anchor="middle" class="bad">Leak: tenant A sees tenant B's row.</text>
-  <text x="205" y="492" text-anchor="middle" class="small">Protection exists only in code paths</text>
-  <text x="205" y="510" text-anchor="middle" class="small">that remembered the filter.</text>
-
-  <!-- Panel 2 -->
-  <rect x="415" y="120" width="370" height="480" rx="10" class="panel"/>
-  <text x="600" y="146" text-anchor="middle" class="head">2. tenant_id leads the key</text>
-  <rect x="435" y="160" width="330" height="58" rx="6" class="code"/>
-  <text x="447" y="182" class="mono">PRIMARY KEY (tenant_id, document_id)</text>
-  <text x="447" y="204" class="mono">repo.Get(ctx, tenantID, docID)</text>
-  <text x="435" y="244" class="lbl">SQL database</text>
-  <text x="435" y="264" class="small">Still runs the query (index skip or scan).</text>
-  <text x="435" y="282" class="small">Returns doc-7 from every tenant. The key</text>
-  <text x="435" y="300" class="small">alone does not block it.</text>
-  <text x="435" y="334" class="lbl">DynamoDB / Cassandra</text>
-  <text x="435" y="354" class="small">GetItem / Query need the partition key.</text>
-  <text x="435" y="372" class="small">Cassandra rejects a full scan unless the</text>
-  <text x="435" y="390" class="small">query says ALLOW FILTERING. Scan still works.</text>
-  <rect x="435" y="410" width="330" height="40" rx="6" class="layer"/>
-  <text x="600" y="435" text-anchor="middle" class="small">Data-access layer: no method without tenantID</text>
-  <text x="600" y="480" text-anchor="middle" class="good">Blocked in the repository layer,</text>
-  <text x="600" y="500" text-anchor="middle" class="good">and in key-only APIs.</text>
-  <text x="600" y="524" text-anchor="middle" class="small">Raw SQL and Scan bypass it.</text>
-
-  <!-- Panel 3 -->
-  <rect x="810" y="120" width="370" height="480" rx="10" class="panel"/>
-  <text x="995" y="146" text-anchor="middle" class="head">3. Row-level security (Postgres)</text>
-  <rect x="830" y="160" width="330" height="66" rx="6" class="code"/>
-  <text x="842" y="180" class="mono">CREATE POLICY tenant_rows ON documents</text>
-  <text x="842" y="198" class="mono">  USING (tenant_id = current_setting(</text>
-  <text x="842" y="216" class="mono">    'app.tenant_id')::uuid)</text>
-  <text x="830" y="244" class="lbl">What the database does</text>
-  <text x="830" y="264" class="small">Adds the policy predicate to every query</text>
-  <text x="830" y="282" class="small">from the application role. The session</text>
-  <text x="830" y="300" class="small">sets the tenant once per request.</text>
-  <text x="830" y="334" class="lbl">Rows returned</text>
-  <rect x="830" y="346" width="330" height="30" rx="5" class="row-a"/>
-  <text x="842" y="366" class="mono">tenant A | doc-7 | "A's invoice"</text>
-  <text x="830" y="408" class="small">Superusers and BYPASSRLS roles always skip</text>
-  <text x="830" y="426" class="small">policies; table owners skip them unless</text>
-  <text x="830" y="444" class="small">FORCE ROW LEVEL SECURITY. Use a separate app role.</text>
-  <text x="995" y="490" text-anchor="middle" class="good">Blocked inside the database.</text>
-  <text x="995" y="512" text-anchor="middle" class="small">Wrong session tenant is the remaining risk.</text>
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1000" height="407" viewBox="0 0 1000 407" role="img" aria-labelledby="title desc">
+  <title id="title">One document ID, two tenants</title>
+  <desc id="desc">Tenants A and B each have doc-7. Before RLS, the raw query returns both unless it adds the authorized tenant predicate. PostgreSQL row-level security scopes the app role to tenant A in its transaction, filters B from SELECT, rejects proposed inserts for B, and fails closed if the local setting is unset.</desc>
+  <defs><marker id="arrow-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#617691"/></marker><marker id="arrow-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#4576C9"/></marker><marker id="arrow-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#348978"/></marker><marker id="arrow-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#BA782C"/></marker><marker id="arrow-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#C7607A"/></marker><marker id="arrow-violet" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#8C72C4"/></marker></defs>
+  <style>text{font-family:ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;white-space:pre}.mono{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace}</style>
+  <rect width="1000" height="407" fill="#ffffff"/>
+  <text x="34" y="32" font-size="22" font-weight="550" fill="#152439">One document ID, two tenants</text>
+  <text x="35" y="56" font-size="16" fill="#425570"></text>
+  <g transform="translate(0,-70)">
+  <text x="35" y="126" font-size="18" font-weight="500" fill="#152439" text-anchor="start" class="mono">documents</text>
+  <text x="35" y="151" font-size="16" font-weight="450" fill="#425570" text-anchor="start" class="mono">PK (tenant_id, document_id)</text>
+  <rect x="35" y="162" width="271" height="63" rx="3" fill="#FFFFFF" stroke="#CAD4E0" stroke-width="1"/>
+  <line x1="35" y1="193" x2="306" y2="193" stroke="#CAD4E0" stroke-width="1"/>
+  <text x="48" y="184" font-size="17" font-weight="450" fill="#152439" text-anchor="start" class="mono">(A, doc-7)</text>
+  <text x="48" y="216" font-size="17" font-weight="450" fill="#152439" text-anchor="start" class="mono">(B, doc-7)</text>
+  <text x="374" y="126" font-size="17" font-weight="450" fill="#152439" text-anchor="start" class="mono">WHERE document_id = &#x27;doc-7&#x27;</text>
+  <text x="374" y="150" font-size="16" font-weight="450" fill="#425570" text-anchor="start">Caller authorized for A · before RLS</text>
+  <text x="374" y="184" font-size="17" font-weight="450" fill="#152439" text-anchor="start">Raw query</text>
+  <text x="374" y="216" font-size="17" font-weight="450" fill="#152439" text-anchor="start">Repository adds tenant_id = A</text>
+  <path d="M318,194 L355,194" fill="none" stroke="#617691" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-ink)"/>
+  <path d="M672,178 L709,178" fill="none" stroke="#617691" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-ink)"/>
+  <path d="M672,210 L709,210" fill="none" stroke="#617691" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-ink)"/>
+  <text x="724" y="184" font-size="17" font-weight="450" fill="#425570" text-anchor="start">A returned</text>
+  <rect x="825" y="162" width="105" height="30" rx="3" fill="#FFF0D9" stroke="none" stroke-width="1"/>
+  <text x="842" y="184" font-size="17" font-weight="450" fill="#8B4907" text-anchor="start">B leaks</text>
+  <text x="724" y="216" font-size="17" font-weight="450" fill="#164DA0" text-anchor="start">Only A returned</text>
+  <line x1="35" y1="244" x2="966" y2="244" stroke="#CAD4E0" stroke-width="1"/>
+  <text x="35" y="273" font-size="18" font-weight="500" fill="#152439" text-anchor="start">PostgreSQL row-level security</text>
+  <rect x="35" y="284" width="213" height="32" rx="3" fill="#FFFFFF" stroke="#CAD4E0" stroke-width="1"/>
+  <text x="141.5" y="306" font-size="16" font-weight="450" fill="#152439" text-anchor="middle">Verified tenant A</text>
+  <path d="M257,300 L295,300" fill="none" stroke="#4576C9" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-blue)"/>
+  <rect x="306" y="284" width="295" height="32" rx="3" fill="#E5EFFF" stroke="#CAD4E0" stroke-width="1"/>
+  <text x="453.5" y="306" font-size="16" font-weight="450" fill="#164DA0" text-anchor="middle">Set A for this transaction</text>
+  <path d="M610,300 L648,300" fill="none" stroke="#4576C9" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-blue)"/>
+  <rect x="659" y="284" width="307" height="32" rx="3" fill="#FFFFFF" stroke="#CAD4E0" stroke-width="1"/>
+  <text x="812.5" y="306" font-size="16" font-weight="450" fill="#152439" text-anchor="middle">app_runtime under RLS</text>
+  <text x="35" y="346" font-size="16" font-weight="450" fill="#425570" text-anchor="start">Statement</text>
+  <text x="342" y="346" font-size="16" font-weight="450" fill="#425570" text-anchor="start">Policy check</text>
+  <text x="675" y="346" font-size="16" font-weight="450" fill="#425570" text-anchor="start">Result</text>
+  <line x1="35" y1="353" x2="966" y2="353" stroke="#CAD4E0" stroke-width="1"/>
+  <text x="35" y="373" font-size="17" font-weight="450" fill="#152439" text-anchor="start" class="mono">SELECT doc-7</text>
+  <text x="342" y="373" font-size="16" font-weight="450" fill="#152439" text-anchor="start" class="mono">USING</text>
+  <text x="675" y="373" font-size="17" font-weight="450" fill="#164DA0" text-anchor="start">A returned · B filtered</text>
+  <line x1="35" y1="384" x2="966" y2="384" stroke="#CAD4E0" stroke-width="1"/>
+  <text x="35" y="404" font-size="17" font-weight="450" fill="#152439" text-anchor="start" class="mono">INSERT (B, doc-8)</text>
+  <text x="342" y="404" font-size="16" font-weight="450" fill="#152439" text-anchor="start" class="mono">WITH CHECK</text>
+  <text x="675" y="404" font-size="17" font-weight="450" fill="#8B4907" text-anchor="start">B rejected</text>
+  <text x="35" y="440" font-size="16" font-weight="450" fill="#425570" text-anchor="start">Tenant unset</text>
+  <text x="342" y="440" font-size="16" font-weight="450" fill="#425570" text-anchor="start" class="mono">SELECT → 0 rows</text>
+  <text x="675" y="440" font-size="16" font-weight="450" fill="#425570" text-anchor="start" class="mono">INSERT → rejected</text>
+  </g>
 </svg>

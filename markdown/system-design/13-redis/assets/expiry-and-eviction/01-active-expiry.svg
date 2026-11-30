@@ -1,0 +1,128 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 430" width="1200" height="430" role="img" aria-label="One run of the active expiry cycle: batches of 20 keys with 9, 4, and 1 expired; the run stops after the batch at 5%" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2933; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #5b6573; }
+  .okt { fill: #2f8a4a; }
+  .hlt { fill: #c8741f; }
+  .newt { fill: #3b6fd8; }
+  .band { font-size: 13px; font-weight: 600; letter-spacing: 1px; fill: #5b6573; }
+  .panel { fill: #f4f6fa; stroke: #d5dbe6; }
+  .box { fill: #ffffff; stroke: #c9ced6; stroke-width: 1.5; }
+  .box-ink { fill: #ffffff; stroke: #1f2933; stroke-width: 1.5; }
+  .box-new { fill: #ffffff; stroke: #3b6fd8; stroke-width: 2.5; }
+  .box-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
+  .box-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 2; }
+  .cell { fill: #eef0f3; stroke: #c9ced6; }
+  .cell-new { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .tag { fill: #e3ecfb; stroke: none; }
+  .tick { fill: #8c959f; }
+  .wedge { fill: #fdf3e7; stroke: #c8741f; stroke-width: 1.5; }
+  .ln { stroke: #1f2933; stroke-width: 2; fill: none; }
+  .ln-grey { stroke: #5b6573; stroke-width: 2; fill: none; }
+  .ln-hl { stroke: #c8741f; stroke-width: 2.5; fill: none; }
+  .ln-new { stroke: #3b6fd8; stroke-width: 2; fill: none; }
+  .ln-dash { stroke: #5b6573; stroke-width: 1.5; fill: none; stroke-dasharray: 6 5; }
+  .life { stroke: #c9ced6; stroke-width: 1.5; fill: none; stroke-dasharray: 4 5; }
+  .axis { stroke: #c9ced6; stroke-width: 1.5; fill: none; }
+  .head { fill: #1f2933; }
+  .head-mute { fill: #5b6573; }
+  .head-hl { fill: #c8741f; }
+  .head-new { fill: #3b6fd8; }
+  .dot { fill: #1f2933; }
+  .dot-t { fill: #ffffff; font-size: 13px; font-weight: 700; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-mute" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-hl" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-new" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+<rect width="1200" height="430" fill="#ffffff"/>
+<text class="band" font-size="15" x="60" y="44">ONE RUN OF THE CYCLE · BATCHES OF 20 KEYS FROM THE EXPIRES TABLE, IN CURSOR ORDER</text>
+<rect class="cell" x="60" y="74" width="24" height="30" rx="3"/>
+<rect class="box-hl" x="88" y="74" width="24" height="30" rx="3"/>
+<rect class="box-hl" x="116" y="74" width="24" height="30" rx="3"/>
+<rect class="cell" x="144" y="74" width="24" height="30" rx="3"/>
+<rect class="box-hl" x="172" y="74" width="24" height="30" rx="3"/>
+<rect class="box-hl" x="200" y="74" width="24" height="30" rx="3"/>
+<rect class="cell" x="228" y="74" width="24" height="30" rx="3"/>
+<rect class="cell" x="256" y="74" width="24" height="30" rx="3"/>
+<rect class="box-hl" x="284" y="74" width="24" height="30" rx="3"/>
+<rect class="cell" x="312" y="74" width="24" height="30" rx="3"/>
+<rect class="box-hl" x="340" y="74" width="24" height="30" rx="3"/>
+<rect class="cell" x="368" y="74" width="24" height="30" rx="3"/>
+<rect class="box-hl" x="396" y="74" width="24" height="30" rx="3"/>
+<rect class="box-hl" x="424" y="74" width="24" height="30" rx="3"/>
+<rect class="cell" x="452" y="74" width="24" height="30" rx="3"/>
+<rect class="cell" x="480" y="74" width="24" height="30" rx="3"/>
+<rect class="box-hl" x="508" y="74" width="24" height="30" rx="3"/>
+<rect class="cell" x="536" y="74" width="24" height="30" rx="3"/>
+<rect class="cell" x="564" y="74" width="24" height="30" rx="3"/>
+<rect class="cell" x="592" y="74" width="24" height="30" rx="3"/>
+<text font-size="14" font-weight="600" x="640" y="87">9 of 20 expired: 45%</text>
+<text class="hlt" font-size="14" x="640" y="107">above 10%: check another batch</text>
+<circle class="dot" cx="36" cy="89" r="11"/>
+<text class="dot-t" font-size="13" text-anchor="middle" x="36" y="93.5">1</text>
+<path class="ln-grey" d="M340,108 V146" marker-end="url(#hm)"/>
+<rect class="cell" x="60" y="154" width="24" height="30" rx="3"/>
+<rect class="box-hl" x="88" y="154" width="24" height="30" rx="3"/>
+<rect class="cell" x="116" y="154" width="24" height="30" rx="3"/>
+<rect class="cell" x="144" y="154" width="24" height="30" rx="3"/>
+<rect class="cell" x="172" y="154" width="24" height="30" rx="3"/>
+<rect class="cell" x="200" y="154" width="24" height="30" rx="3"/>
+<rect class="box-hl" x="228" y="154" width="24" height="30" rx="3"/>
+<rect class="cell" x="256" y="154" width="24" height="30" rx="3"/>
+<rect class="cell" x="284" y="154" width="24" height="30" rx="3"/>
+<rect class="cell" x="312" y="154" width="24" height="30" rx="3"/>
+<rect class="cell" x="340" y="154" width="24" height="30" rx="3"/>
+<rect class="cell" x="368" y="154" width="24" height="30" rx="3"/>
+<rect class="cell" x="396" y="154" width="24" height="30" rx="3"/>
+<rect class="cell" x="424" y="154" width="24" height="30" rx="3"/>
+<rect class="cell" x="452" y="154" width="24" height="30" rx="3"/>
+<rect class="cell" x="480" y="154" width="24" height="30" rx="3"/>
+<rect class="box-hl" x="508" y="154" width="24" height="30" rx="3"/>
+<rect class="cell" x="536" y="154" width="24" height="30" rx="3"/>
+<rect class="box-hl" x="564" y="154" width="24" height="30" rx="3"/>
+<rect class="cell" x="592" y="154" width="24" height="30" rx="3"/>
+<text font-size="14" font-weight="600" x="640" y="167">4 of 20 expired: 20%</text>
+<text class="hlt" font-size="14" x="640" y="187">above 10%: check another batch</text>
+<circle class="dot" cx="36" cy="169" r="11"/>
+<text class="dot-t" font-size="13" text-anchor="middle" x="36" y="173.5">2</text>
+<path class="ln-grey" d="M340,188 V226" marker-end="url(#hm)"/>
+<rect class="cell" x="60" y="234" width="24" height="30" rx="3"/>
+<rect class="box-hl" x="88" y="234" width="24" height="30" rx="3"/>
+<rect class="cell" x="116" y="234" width="24" height="30" rx="3"/>
+<rect class="cell" x="144" y="234" width="24" height="30" rx="3"/>
+<rect class="cell" x="172" y="234" width="24" height="30" rx="3"/>
+<rect class="cell" x="200" y="234" width="24" height="30" rx="3"/>
+<rect class="cell" x="228" y="234" width="24" height="30" rx="3"/>
+<rect class="cell" x="256" y="234" width="24" height="30" rx="3"/>
+<rect class="cell" x="284" y="234" width="24" height="30" rx="3"/>
+<rect class="cell" x="312" y="234" width="24" height="30" rx="3"/>
+<rect class="cell" x="340" y="234" width="24" height="30" rx="3"/>
+<rect class="cell" x="368" y="234" width="24" height="30" rx="3"/>
+<rect class="cell" x="396" y="234" width="24" height="30" rx="3"/>
+<rect class="cell" x="424" y="234" width="24" height="30" rx="3"/>
+<rect class="cell" x="452" y="234" width="24" height="30" rx="3"/>
+<rect class="cell" x="480" y="234" width="24" height="30" rx="3"/>
+<rect class="cell" x="508" y="234" width="24" height="30" rx="3"/>
+<rect class="cell" x="536" y="234" width="24" height="30" rx="3"/>
+<rect class="cell" x="564" y="234" width="24" height="30" rx="3"/>
+<rect class="cell" x="592" y="234" width="24" height="30" rx="3"/>
+<text font-size="14" font-weight="600" x="640" y="247">1 of 20 expired: 5%</text>
+<text class="okt" font-size="14" x="640" y="267">at or below 10%: stop until the next tick</text>
+<circle class="dot" cx="36" cy="249" r="11"/>
+<text class="dot-t" font-size="13" text-anchor="middle" x="36" y="253.5">3</text>
+<rect class="box-hl" x="60" y="318" width="24" height="18" rx="3"/>
+<text class="muted" font-size="13" x="92" y="332">expired: deleted now</text>
+<rect class="cell" x="260" y="318" width="24" height="18" rx="3"/>
+<text class="muted" font-size="13" x="292" y="332">deadline not reached: left alone</text>
+<text font-size="14" font-weight="600" x="60" y="380">time budget</text>
+<rect class="cell" x="170" y="366" width="800" height="20" rx="3"/>
+<rect class="cell-new" x="170" y="366" width="200" height="20" rx="3"/>
+<text class="newt" font-size="13" font-weight="600" text-anchor="middle" x="270" y="381">≤ 25 ms</text>
+<text class="muted" font-size="12" text-anchor="middle" x="170" y="408">0</text>
+<text class="muted" font-size="12" text-anchor="middle" x="370" y="408">25 ms</text>
+<text class="muted" font-size="12" text-anchor="middle" x="970" y="408">100 ms: next run</text>
+</svg>

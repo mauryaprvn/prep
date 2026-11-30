@@ -1,343 +1,215 @@
 # Index Types
 
-Everything in [Index Fundamentals](07-index-fundamentals.md) and [Composite and Covering Indexes](08-composite-and-covering-indexes.md) assumed one structure: the default ordered index, which engine documentation calls a B-tree and which is physically a B+ tree in most row stores. It is the right default, and it serves point lookups, ranges, sorts and left-anchored prefixes.
+A service desk holds tickets and schedules background jobs. A B-tree can list one customer's tickets by creation time, using the key order developed in [Composite and Covering Indexes](08-composite-and-covering-indexes.md). Finding tickets whose tags contain both `urgent` and `legal` needs a path from each tag to matching rows. Start with the predicate and the required order, then choose a structure that can reduce the work.
 
-It is the right default because most OLTP predicates are scalar and ordered. Ask where a value sits in a sorted interval and the ordered tree answers directly.
+PostgreSQL calls a structure such as B-tree or GIN an **index access method**. Within a method, an **operator class** connects an indexed data type to the operators and semantics the index can support. For each choice, check which operators locate candidates, which fields the index carries, and whether the result still needs a recheck or sort.
 
-The trap is treating every predicate as though it were an ordered scalar predicate, because several common questions are not:
-
-```text
-Does this row contain an element?
-Does this row overlap a range or a shape?
-Can I ignore 99.9% of rows before indexing anything?
-Can I summarize a block of pages instead of indexing every row?
-Can I combine many weak filters cheaply?
-Can I search human text, or find what is near this point?
-```
-
-Each of those wants a different physical shape. This note maps the query shape to the index shape, and the order of the mapping matters more than the names: say why the ordered index stops fitting, and the replacement follows.
-
-![A decision tree from query shape to index type](assets/index-types/07-index-type-decision-tree.svg)
-
-## 1. The ordered default, and the hash index that rarely beats it
-
-Start by being clear about when nothing else is needed.
+## 1. Comparing ordered and equality-only lookups
 
 ```sql
-SELECT *
-FROM orders
+SELECT ticket_id, created_at, status
+FROM tickets
 WHERE customer_id = 42
-  AND created_at >= '2026-01-01'
-ORDER BY created_at
+  AND created_at >= TIMESTAMPTZ '2026-01-01 00:00:00+00'
+ORDER BY created_at, ticket_id
 LIMIT 50;
+
+CREATE INDEX tickets_by_customer_time
+  ON tickets (customer_id, created_at, ticket_id);
 ```
 
-```sql
-CREATE INDEX idx_orders_customer_created ON orders (customer_id, created_at);
-```
+The B-tree seeks into customer 42's time range, reads in the requested order and can stop at 50 qualifying rows. The unique `ticket_id` breaks time ties. This same index can serve some equality lookups on the leading column. A text-prefix search has its own requirements for the operator and collation. [PostgreSQL index types](https://www.postgresql.org/docs/current/indexes-types.html)
 
-This works because every matching entry forms one contiguous run: pin `customer_id = 42`, then walk the `created_at` range in sorted order. The same structure serves equality lookup, range scan, prefix scan and sort avoidance, which is four jobs from one write tax.
+A PostgreSQL **hash index** supports a single column and equality. It goes directly to a bucket for the hash of the search value. The index holds the hash, so the database checks candidate rows for collisions. Consider it for an equality-only lookup on a long key, such as a URL, if it measures better for that workload. A B-tree also serves range reads, ordering, and uniqueness enforcement. [PostgreSQL hash indexes](https://www.postgresql.org/docs/current/hash-index.html)
 
-A **hash index** sounds more direct for the equality case, and on disk it almost never is. It is useful only for equality, such as `WHERE session_token = ?`, and it cannot do `ORDER BY`, ranges, prefixes, or "the next 50 after this cursor". An ordered B+ tree lookup is already only a few page reads and it includes all of those operations at no extra cost. Hashing earns its keep in memory, in Redis dictionaries, language maps, hash joins and dedupe sets. As a table index it is a narrow tool, and "use a hash index for equality" sounds clever until the next question is how you paginate it.
+## 2. Partial indexes for a fixed subset
 
-The first real alternatives are not different tree families at all. They are ordered indexes with a different membership rule, or with a different key expression.
-
-## 2. Partial indexes: refusing to index most of the table
-
-`status = 'shipped'` was a bad index in the fundamentals note because it matched a quarter of the table. But some statuses are rare and operationally important:
+A worker wants the earliest runnable job. Completed jobs account for most stored rows, while the worker only polls jobs that are pending and due.
 
 ```sql
-SELECT * FROM jobs WHERE status = 'pending' ORDER BY run_at LIMIT 1;
-```
+SELECT job_id, run_at
+FROM jobs
+WHERE status = 'pending' AND run_at <= statement_timestamp()
+ORDER BY run_at, job_id
+LIMIT 1;
 
-If `pending` is 0.1% of the rows, a full index on `(status, run_at)` still carries entries for the 99.9% that are done, failed or cancelled. A **partial index** keeps only the slice that matters:
-
-```sql
-CREATE INDEX idx_jobs_pending_run_at
-  ON jobs (run_at)
+CREATE INDEX jobs_pending_by_run_at
+  ON jobs (run_at, job_id)
   WHERE status = 'pending';
 ```
 
-The index is now tiny, stays hot in cache, and costs nothing to maintain for rows outside the predicate, because those rows never enter it. A row that finishes leaves the index entirely, which is also why a job-queue index stays small no matter how large the table grows.
+A **partial index** includes rows that meet a defined predicate. The `status` condition determines membership. The indexed pair orders the eligible jobs. The statement's clock value bounds the scan to jobs already due, and `job_id` breaks ties. A clock-dependent condition belongs in the query. Index predicates require immutable expressions, whose results depend only on their inputs. Selecting a job identifies a candidate. Concurrent workers need a guarded claim, such as selecting and locking the job inside the transaction that changes its status. [PostgreSQL partial indexes](https://www.postgresql.org/docs/current/indexes-partial.html), [PostgreSQL CREATE INDEX](https://www.postgresql.org/docs/current/sql-createindex.html)
 
-![Partial and expression indexes as variants of the ordered index](assets/index-types/08-partial-expression-index.svg)
+![Partial index membership compared with an expression index key](assets/index-types/08-partial-expression-index.svg)
 
-There is one hard rule. The query predicate must imply the index predicate. The planner can use `idx_jobs_pending_run_at` for `WHERE status = 'pending'` and not for `WHERE status IN ('pending', 'failed')`, because the index is a promise about a subset and the query has stepped outside it.
+The PostgreSQL planner must recognize at plan time that the query's predicate **implies** the index predicate. `status = 'pending' AND run_at <= $1` implies `status = 'pending'` even when the time is a parameter. A query for both pending and failed rows may need rows the index excludes. A generic prepared plan for `status = $1` cannot assume it will receive `pending`. A custom plan can consider the value bound for that execution. Test the actual prepared query as well as the one with a literal. [PostgreSQL partial predicate matching](https://www.postgresql.org/docs/current/indexes-partial.html), [PostgreSQL prepared query plans](https://www.postgresql.org/docs/current/sql-prepare.html)
 
-| Access pattern | Partial index |
-|---|---|
-| job queue: the next runnable job | `ON jobs (run_at) WHERE status='pending'` |
-| soft delete: list the live rows | `ON users (tenant_id, created_at) WHERE deleted_at IS NULL` |
-| a rare incident state | `ON orders (created_at) WHERE status='cancelled'` |
-| a sparse optional field | `ON profiles (phone) WHERE phone IS NOT NULL` |
+As jobs reach completed status, their new row versions fall outside the index. In PostgreSQL, old index entries can remain until cleanup. A small backlog can make the index much smaller than a full index, while churn and page reuse affect its actual size and write cost. Compare the same workload before assuming it stays in cache.
 
-A partial index is not a faster index. It is a refusal to index rows the hot query can never legally return, which is why it changes the economics of a low-cardinality column rather than merely tuning it.
+Another partial index can serve live accounts with `WHERE deleted_at IS NULL` and lead its key with `tenant_id` if requests are scoped by tenant. In both cases a predicate chooses the rows. The next example changes the value stored for each selected row.
 
-## 3. Expression indexes: indexing the value the query actually compares
+## 3. Expression indexes for a computed key
 
-This query looks indexed and is not:
+Suppose the service defines login labels to be case-insensitive. A B-tree on raw `login_label` orders the original text. `WHERE lower(login_label) = lower($1)` compares computed text, for which the raw index supplies no direct seek.
 
 ```sql
-CREATE INDEX idx_users_email ON users (email);
+CREATE UNIQUE INDEX users_login_ci ON users (lower(login_label));
 
-SELECT * FROM users WHERE lower(email) = lower('Alice@Example.com');
+SELECT user_id
+FROM users
+WHERE lower(login_label) = lower($1);
 ```
 
-The index is sorted by the raw `email`, and the function changes the value before the comparison, so the raw index cannot seek that ordering. The predicate is not sargable against it, and `EXPLAIN` shows a sequential scan over an indexed column, which is a confusing thing to debug if you do not know to look for it.
+The **expression index** stores the lowercased value as its key. The example assumes `login_label` is required and the product requires one user per lowercased label. A nonunique lookup can use the same definition without `UNIQUE`. Choose one. Define the normalization policy and collation for the identifiers your product accepts. A lookup on a lowercased login label does not establish a general rule for email addresses. [PostgreSQL expression indexes](https://www.postgresql.org/docs/current/indexes-expressional.html)
 
-Index the computed value instead:
+Use the indexed expression in the query or an expression the planner recognizes as equivalent. PostgreSQL requires the index expression to use immutable operations. For example, `date_trunc('day', created_at)` for a `timestamptz` can depend on the session time zone. For a single day, compute the two midnight boundaries in the chosen zone and query the raw timestamp range `created_at >= $1 AND created_at < $2`. That can use an ordinary timestamp index. [PostgreSQL CREATE INDEX](https://www.postgresql.org/docs/current/sql-createindex.html), [PostgreSQL date and time functions](https://www.postgresql.org/docs/current/functions-datetime.html)
+
+The trade-off is computing and maintaining the value during writes. A B-tree on `((profile->>'country'))` is another option when the workload repeatedly compares one scalar. When a query needs to look inside many different fields or elements, start with the operators it actually uses.
+
+## 4. GIN for rows with searchable elements
+
+A `tickets` row can carry `tags text[]` and `metadata jsonb`. A tag query looks for members of the array, so an index on the order of entire array values is a poor match for that predicate.
 
 ```sql
-CREATE INDEX idx_users_email_ci ON users (lower(email));
-CREATE UNIQUE INDEX uq_users_email_ci ON users (lower(email));
+CREATE INDEX tickets_tags_gin ON tickets USING gin (tags);
+
+SELECT ticket_id FROM tickets
+WHERE tags @> ARRAY['urgent', 'legal']::text[];
 ```
 
-The index key is now the normalized email, and the query has to use the same expression, or one the planner can prove is equivalent.
-
-| Query | Index |
-|---|---|
-| case-insensitive login | `ON users (lower(email))` |
-| day bucket | `ON events (date_trunc('day', created_at))` |
-| normalized phone | `ON contacts (normalize_phone(phone))` |
-| JSON scalar projection | `ON users ((profile->>'country'))` |
-
-The cost is write-time computation: every insert or update touching the source columns recomputes the expression and maintains the index. An expensive expression moves work from reads to writes, and an unstable one, meaning anything not deterministic, cannot be indexed at all.
-
-Both of the variants so far keep one key per row. The next three change that relationship.
-
-## 4. GIN: when one row contains many searchable things
-
-An ordered index entry is one row and one key. That shape breaks when a single row holds a set of searchable elements:
-
-```sql
-documents(id, title, tags text[], metadata jsonb)
-
-SELECT * FROM documents WHERE tags @> ARRAY['urgent'];
-```
-
-Sorting the whole `tags` array achieves nothing, because the question is not where the array sorts. The question is which rows contain the element `urgent`.
-
-A **GIN index** inverts the relationship, storing one posting list per element:
+A PostgreSQL **GIN** index can extract searchable keys from each value. For array containment, its **postings** associate each tag with matching tuple locations. The example labels those locations by ticket ID for readability.
 
 ```text
-urgent -> [doc7, doc12, doc91]
-db     -> [doc7, doc44]
+urgent  →  [T7, T12, T91]
+legal   →  [T12, T91, T104]
+require both tags  →  [T12, T91]
 ```
 
+A different operator class can extract different keys and answer different questions.
+
+| Query operator | Matching PostgreSQL GIN class |
+|---|---|
+| `tags @> ARRAY['urgent']` for array containment | `array_ops` |
+| `metadata ? 'source'` for a top-level key in a JSON object | `jsonb_ops`, the JSONB default |
+| `metadata @> '{"source":"email"}'::jsonb` for JSON containment | `jsonb_ops` or `jsonb_path_ops`. The latter supports a narrower set of operators, which excludes `?`. |
+| `search_terms @@ query` for a `tsvector` and `tsquery` | `tsvector_ops` |
+
+Adding one ticket can update postings for several distinct extracted keys. Batching and representation determine the physical writes. With `fastupdate` enabled, PostgreSQL can accumulate changes in a pending list and merge them later. A large list adds work to searches, and a write that triggers cleanup can be slower. Measure key fan-out, read latency, and write latency under the ingestion pattern you expect. [PostgreSQL GIN operator classes and fast update](https://www.postgresql.org/docs/current/gin.html)
+
+## 5. GiST and SP-GiST for overlap and distance
+
+Room 7 can have a booking from 08:30 to 09:15 that overlaps a request for 09:00 to 10:00. With half-open intervals `[start, end)`, a booking ending at 09:00 can sit immediately before that request. Sorting by start time alone leaves the database checking relevant earlier starts to find those that end inside or after the window.
+
 ```sql
-CREATE INDEX idx_documents_tags ON documents USING GIN (tags);
-CREATE INDEX idx_documents_metadata ON documents USING GIN (metadata);
-```
-
-![Specialized index shapes: GIN postings, BRIN block summaries and bitmaps](assets/index-types/09-specialized-index-shapes.svg)
-
-The read win is obvious. The write cost is equally obvious once you picture it: one row can create many index entries. A document with 40 tags, or a JSON object with 80 keys, produces postings for every searchable element rather than one small entry. GIN is read-heavy by nature, and that is a property of the structure rather than of any implementation.
-
-Use it when the row contains many searchable members: an array containing an element, a JSONB value having a key or containing a shape, a full-text term appearing in a document. Do not use it for scalar equality, where `user_id = ?` still wants the boring ordered index.
-
-## 5. GiST and SP-GiST: when the predicate is overlap or nearness
-
-Some values have no single total order that answers the query. Room booking is the clearest case:
-
-```sql
-SELECT * FROM bookings
+SELECT booking_id
+FROM bookings
 WHERE room_id = 7
-  AND reserved_during && tstzrange($start, $end);
-```
+  AND reserved_during && tstzrange($1, $2, '[)');
 
-The `&&` operator means overlaps. An ordered tree can sort ranges by start time, and overlap is not a function of start time: a booking that starts earlier can still overlap the window if it ends later. What you need is a structure that stores bounding information and prunes the ranges that cannot possibly match.
-
-```sql
-CREATE INDEX idx_bookings_time ON bookings USING GiST (reserved_during);
-```
-
-**GiST** is a framework for balanced search trees over richer predicates: geometric boxes, ranges, nearest-neighbour distance, containment. **SP-GiST** is the related family for partitioned spaces, covering tries, quadtrees and radix-like layouts.
-
-One PostgreSQL detail is worth knowing before you write this. To put both the `room_id` equality and the `reserved_during` overlap into one GiST index, the scalar column needs an operator class from `btree_gist`:
-
-```sql
 CREATE EXTENSION IF NOT EXISTS btree_gist;
 
-CREATE INDEX idx_bookings_room_time
-  ON bookings USING GiST (room_id, reserved_during);
+CREATE INDEX bookings_room_time ON bookings
+  USING gist (room_id, reserved_during);
 ```
 
-Without it, you combine an ordinary index filter on `room_id` with a GiST index on the range, or partition the table by room and keep a range index inside each partition. The syntax is not the design idea. The design idea is that overlap needs a structure which can eliminate impossible ranges before anything is rechecked.
+The parameters are the requested `timestamptz` start and end. The PostgreSQL `&&` operator means overlaps. **GiST** is a framework for search trees that can store bounding keys and skip subtrees. Here the built-in range operator class supports overlap for `reserved_during`, and `btree_gist` supplies equality for scalar `room_id`. A branch bounded to 07:00–08:45 can be skipped for a 09:00–10:00 query. [PostgreSQL range indexing](https://www.postgresql.org/docs/current/rangetypes.html#RANGETYPES-INDEXING), [PostgreSQL btree_gist](https://www.postgresql.org/docs/current/btree-gist.html)
 
-The word to keep is **lossy**. A GiST index can say "this page might contain rows that overlap your range", and the executor usually rechecks the real condition after fetching the candidates. That is the contract rather than a defect: prune aggressively, then verify exactly. If your operator is ordinary equality or ordering, this is the wrong tool and the ordered index is still the right one.
+Pruning a subtree and checking a leaf are different steps. Some operator classes store approximate leaf information and require a recheck. PostgreSQL's built-in GiST range test can be exact at the leaf. A lossy bitmap from chapter 07 can still require block-level rechecks in a different part of the plan. **SP-GiST** is another framework, which partitions the search space into regions or prefixes. Check the selected class for the required overlap or distance operator. [PostgreSQL GiST](https://www.postgresql.org/docs/current/gist.html), [GiST range implementation](https://raw.githubusercontent.com/postgres/postgres/REL_18_STABLE/src/backend/utils/adt/rangetypes_gist.c), [PostgreSQL SP-GiST](https://www.postgresql.org/docs/current/spgist.html)
 
-## 6. BRIN: when the heap is already in the right order
-
-Picture a billion-row append-only events table where rows arrive roughly in `created_at` order, and a query asking for one hour of it:
+To enforce non-overlap across concurrent writes, add an exclusion constraint instead of relying on the lookup. Assuming `room_id` and `reserved_during` are non-null and bookings use nonempty half-open intervals, the constraint rejects two rows with equal room IDs and overlapping times.
 
 ```sql
-events(event_id, created_at, tenant_id, payload)
-
-SELECT * FROM events
-WHERE created_at >= '2026-05-01 10:00'
-  AND created_at <  '2026-05-01 11:00';
+ALTER TABLE bookings ADD CONSTRAINT bookings_no_overlap
+  EXCLUDE USING gist (room_id WITH =, reserved_during WITH &&);
 ```
 
-An ordered index on `created_at` works and is large, because it stores one entry per row and there are a billion of them. A **BRIN index** stores one summary per block range instead:
+The exclusion constraint creates its supporting index. Use that for the overlap query when it fits, instead of creating a duplicate index on the same columns. [PostgreSQL constraints on ranges](https://www.postgresql.org/docs/current/rangetypes.html#RANGETYPES-CONSTRAINT)
+
+Some GiST and SP-GiST operator classes can return nearest neighbors in distance order. For a planar `stations.location point`, a default GiST index on `location` can support `ORDER BY location <-> point(10, 20) LIMIT 5`. Here `<->` compares distances in the chosen local coordinate system. Such a lookup depends on the actual distance ordering operator, not just on indexing a spatial type. [PostgreSQL GiST supported operators](https://www.postgresql.org/docs/current/gist.html), [PostgreSQL SP-GiST supported operators](https://www.postgresql.org/docs/current/spgist.html)
+
+## 6. BRIN for pruning block ranges
+
+A large event table groups much of its data by `event_time` because events usually arrive in occurrence order. A **BRIN** index stores summaries of physical block ranges. Its default timestamp min/max class can answer whether an entire range might contain rows in a time window.
+
+```sql
+CREATE INDEX events_time_brin ON events USING brin (event_time)
+  WITH (pages_per_range = 128);
+
+SELECT event_id, event_time
+FROM events
+WHERE event_time >= TIMESTAMPTZ '2026-05-01 10:04:00+00'
+  AND event_time <  TIMESTAMPTZ '2026-05-01 10:06:00+00';
+```
+
+![Min/max summaries exclude two block ranges and retain one for recheck](assets/index-types/09-specialized-index-shapes.svg)
+
+The query can skip blocks 0–127 because their maximum is 10:03. It can skip blocks 256–383 because their minimum is 10:07. The summary for 128–255 intersects the query window, so PostgreSQL visits those blocks and rechecks rows against the predicate. BRIN decides which ranges to visit. It does not supply sorted output. [PostgreSQL BRIN](https://www.postgresql.org/docs/current/brin.html)
+
+If a late 10:01 event lands in blocks 256–383, the summary can widen to 10:01–10:10. The query now needs to check that range, even if no timestamp there is between 10:04 and 10:06. Global ordering matters only insofar as it keeps each range's summary useful. An unsummarized range also cannot be excluded using a summary. Vacuum or explicit summarization can add missing summaries.
+
+Smaller `pages_per_range` gives more summary entries and can reduce candidate blocks. Larger ranges use fewer entries and may need more rechecks. Compare `EXPLAIN (ANALYZE, BUFFERS)` before and after a backfill, including affected heap blocks and rows removed by recheck. Decide whether local summaries are selective enough for the workload. [PostgreSQL BRIN configuration and maintenance](https://www.postgresql.org/docs/current/brin.html)
+
+## 7. Persistent bitmap indexes and transient bitmaps
+
+For an analytics query, `country = 'US'`, `status = 'paid'`, and `device = 'ios'` may each match many records. A **persistent bitmap index** can store compressed sets of matching row positions keyed by value. This sketch shows one bit for each record.
 
 ```text
-blocks 0-127     min=10:00 max=10:03
-blocks 128-255   min=10:03 max=10:07
-blocks 256-383   min=10:07 max=10:10
+record             1 2 3 4 5 6 7 8
+country = 'US'     1 1 0 1 0 1 1 0
+status  = 'paid'   0 1 1 1 0 1 0 0
+device  = 'ios'    0 1 0 0 1 1 0 1
+AND                0 1 0 0 0 1 0 0
 ```
 
-```sql
-CREATE INDEX idx_events_created_brin ON events USING BRIN (created_at);
-```
+The engine can combine the matching sets before fetching rows 2 and 6. The reduction depends on how the predicates overlap. Oracle Database supports stored bitmap indexes and documents them for read-mostly warehouse workloads. Frequent concurrent changes can contend on shared bitmap index entries. Measure that effect for the engine and update pattern. [Oracle Database bitmap indexing](https://docs.oracle.com/en/database/oracle/oracle-database/19/dwhsg/data-warehouse-optimizations-techniques.html)
 
-The query compares its window against those summaries and skips the block ranges that cannot match, and the index is tiny because it indexes page ranges rather than rows.
+The PostgreSQL bitmap heap scan from [Index Fundamentals](07-index-fundamentals.md) builds a working bitmap for the query from index results. It can combine bitmaps from separate indexes with `BitmapAnd` or `BitmapOr` and then visit heap blocks. The stored indexes retain their own access methods. [PostgreSQL combining indexes](https://www.postgresql.org/docs/current/indexes-bitmap-scans.html)
 
-BRIN's entire bet is physical correlation. When new rows append in time order, it is nearly free. When a backfill inserts old events randomly across the heap, or updates scatter rows, each block range's min and max widen until they all overlap the query and the pruning collapses to nothing. A BRIN index is not a small ordered index; it is a table of contents for a heap whose physical order already carries meaning, and it is worthless on a heap where it does not.
+## 8. Text and spatial search inside or beside the database
 
-## 7. Bitmap indexes: many weak filters that are strong together
+A search for `red laptop` can normalize text to searchable terms and combine posting lists from section 4. Phrase and relevance rules depend on the search contract. PostgreSQL can index a `tsvector` with GIN to find candidates matching a `tsquery`. The query can then run scoring or sorting on the matches it needs. [PostgreSQL text search indexes](https://www.postgresql.org/docs/current/textsearch-indexes.html)
 
-A single low-cardinality predicate is weak, exactly as the fundamentals note argued:
+A radius query can first retrieve candidates whose cells or bounds intersect the search area. Include diagonal cells when the area reaches them. Then check actual distance for each candidate. This separates a cheap conservative test that retains all possible matches from the exact test that admits results.
 
-```sql
-WHERE country = 'US'       -- maybe 40% of users
-WHERE status  = 'paid'     -- maybe 25%
-WHERE device  = 'ios'      -- maybe 35%
-```
+![A radius intersects diagonal cells and exact distance rejects a candidate](assets/index-types/10-search-spatial-indexes.svg)
 
-Combined, the intersection can be small, and a **bitmap index** is built to exploit that. Each predicate value becomes a bitset of matching row positions, and combining predicates is a bitwise operation:
+The figure uses a local planar grid to show the steps. PostGIS offers a database-native version with `ST_DWithin` and an available spatial index. Choose a coordinate type and distance units that fit the product. For example, `ST_DWithin` on PostGIS `geography` uses metres. [PostGIS ST_DWithin](https://postgis.net/docs/ST_DWithin.html)
 
-```text
-country=US    11010110
-status=paid   01110100
-device=ios    01011101
-AND result    01010100
-```
+A separate search or spatial service becomes a candidate when relevance features, traffic, or scaling requirements justify it. It introduces a derived representation with an update lag, recovery procedure, and rebuild path. Retain an authoritative source for writes and any current access checks needed before returning results, as in [Denormalization](06-denormalization.md).
 
-That is why bitmap indexes are a warehouse tool. They turn many low-cardinality filters into fast bit operations, and they fit hot OLTP badly, because every insert, delete and update has to maintain compressed bitmaps under concurrency.
+## 9. Choosing an index for a query
 
-PostgreSQL has no persistent bitmap index in the Oracle sense. It builds a bitmap during a plan, which is the bitmap heap scan from [Index Fundamentals](07-index-fundamentals.md): collect matching locators, group them by heap page, read the heap in page order. That is a transient structure rather than a stored index, and the intuition carries across even though the object does not.
+| What the read needs | Candidate | What to verify |
+|---|---|---|
+| Scalar equality, range, or order | B-tree. Compare hash for equality-only. | Key order, stop point, coverage, and actual page work. |
+| A fixed subset or computed value | Partial or expression index, which can be combined. | Provable predicate, immutable definition, and matching expression. |
+| Membership in a structured value or text terms | GIN with a matching operator class. | Supported operators, candidate counts, and key fan-out on write. |
+| Overlap or nearest neighbors | GiST or SP-GiST with a matching class. | Pruning, recheck, distance units, and any independent write invariant. |
+| Pruning a large physical heap by summaries | BRIN. | Narrow range summaries, candidate blocks, and maintenance. |
+| Intersection of several result sets | Stored bitmap where supported, or transient bitmap scans. | Correlation between filters, row fetches, and update cost. |
 
-## 8. Search and geospatial: where the index becomes a second system
+<details><summary>A generic prepared worker uses <code>status = $1</code> and binds pending. Why might its partial index be absent?</summary>The plan must prove eligibility without assuming a value for $1. Keep the status literal in the dedicated pending-job query if that is its contract. Leave due time bound as a parameter or statement clock. Compare plans with the actual parameters and choose based on measured read and write work.</details>
 
-Two query families are large enough to leave the index conversation entirely.
-
-Searching for "red laptop" is not scalar equality. The access pattern is tokenize, normalize, find the documents for each term, intersect, score, rank, facet and highlight, and the core structure is an inverted index mapping each term to a posting list.
-
-Finding drivers within 2 km of a point is not "sort latitude" or "sort longitude", because neither column alone preserves nearness in two dimensions. The design move is to partition space into cells or tree regions, fetch the nearby candidate regions, then run an exact distance check on what comes back.
-
-![Search and geospatial indexes leaving the ordinary index model](assets/index-types/10-search-spatial-indexes.svg)
-
-Treat both as projections rather than as sources of truth. Your OLTP table owns the product record or the driver location event, and the search or geo index is a derived read model kept current by writes, streams or refresh jobs. That means it needs a staleness budget and a rebuild plan, which is the contract from [Denormalization](06-denormalization.md). "We add Elasticsearch" is not an index design, it is a second system with its own operational story.
-
-## 9. The matrix, now that the shapes are familiar
-
-With the reasoning in place, the table is useful as a lookup:
-
-| Query shape | Index type | What it unlocks | Cost or caveat |
-|---|---|---|---|
-| `= K`, ranges, `ORDER BY`, prefix | ordered B-tree / B+ tree | one structure for lookup, scan and sort | the default; still pays the write tax |
-| pure equality, nothing else | hash | direct equality lookup | no ranges, no sort; rarely worth it on disk |
-| a small fixed subset of rows | partial | indexes only rows the query can return | the query predicate must imply the index predicate |
-| a function-wrapped column | expression | makes a computed predicate seekable | the query must use the same expression |
-| array, JSONB, containment | GIN | element to row postings | write-heavy: one row can create many entries |
-| range, geometry, nearest | GiST / SP-GiST | overlap, containment, nearest-neighbour candidates | lossy: a recheck is part of the contract |
-| huge append-only correlated table | BRIN | block-range pruning from a tiny index | collapses when physical correlation breaks |
-| many low-cardinality filters | bitmap | fast bitwise AND and OR | read-mostly analytics, not hot OLTP |
-| human text | inverted index | term to posting list, plus ranking | a projection: eventual, and needs a rebuild path |
-| nearby in two dimensions | geospatial | cell or tree candidates, then exact distance | the grid or tree choice is its own design |
-
-The move that separates a staff answer is saying why the ordered index stops fitting before naming the replacement. Not "use GIN", but "the row contains many searchable elements, so I need element-to-row postings, and in Postgres that is GIN". Not "use BRIN", but "the table is append-only and physically correlated with time, so block summaries prune most of the pages". The index name is the last word, not the first.
-
-<details><summary>Check yourself: a <code>jobs</code> table has 500 million rows and a worker polls <code>WHERE status='pending' ORDER BY run_at LIMIT 1</code> several times a second. Which index, and how big is it?</summary>
-A partial index on `(run_at) WHERE status = 'pending'` (section 2). Its size tracks the pending backlog rather than the table, so with a few thousand pending jobs it is a few hundred kilobytes and stays in cache permanently, and a completed job leaves the index instead of sitting in it forever. A full index on `(status, run_at)` would hold 500 million entries to serve a query that can only ever return rows from a tiny slice. Make sure the query predicate matches the index predicate exactly: adding `OR status='retrying'` silently disqualifies it.</details>
-
-<details><summary>Check yourself: a BRIN index on an events table worked beautifully for a year and now prunes almost nothing. What happened?</summary>
-Physical correlation broke (section 6). Something is writing rows out of time order, most likely a backfill of historical events, a bulk reload, or updates relocating rows across the heap. Each block range's min and max have widened until nearly every range overlaps any query window, so the summaries can no longer exclude anything. Either restore the correlation, by writing historical data into a separate partition rather than interleaving it, or accept that this table now needs an ordinary ordered index with its much larger footprint.</details>
+<details><summary>A BRIN query started visiting more blocks after an import. What do you check?</summary>Compare the same window and actual block and recheck counts. Check whether newly added ranges are unsummarized, whether their min/max values now span the window, and whether the query changed. Summarize missing ranges and evaluate pruning before replacing the index.</details>
 
 ## Incidents
 
-### A query ignores an index on exactly the column it filters
+### A computed predicate still scans the table
 
-Signal: `EXPLAIN` showing a sequential scan while an index on that column exists, and the predicate wraps the column in a function.
+Compare the expression, collation and operator in the query with the index definition. Check eligibility first, then estimated and actual work. Even an eligible index can lose to a scan on a broad filter.
 
-<details><summary>Cause and fix</summary>The index is sorted by the raw value and the predicate compares a computed one, so it is not sargable (section 3). Create an expression index on the computed value, and make the query use the identical expression.</details>
+### A tagged-ticket table has write-latency spikes
 
-### A partial index stopped being used after a small query change
-
-Signal: the index is used in production and ignored in a new code path that filters on an additional status.
-
-<details><summary>Cause and fix</summary>The query predicate no longer implies the index predicate (section 2). `status IN ('pending','failed')` is outside a `WHERE status='pending'` index's promise. Either keep the query inside the subset, or build a second partial index for the other value.</details>
-
-### Writes to a tagged-documents table are slow
-
-Signal: insert latency disproportionate to row size on a table with a GIN index; the rows carry large arrays or JSON.
-
-<details><summary>Cause and fix</summary>GIN creates one entry per searchable element, so a row with 40 tags writes 40 postings (section 4). This is inherent. Reduce what is indexed, for instance by indexing a projection of the JSON rather than the whole document, or move the search workload to a projection in a dedicated engine.</details>
-
-### An overlap query is slow despite a GiST index
-
-Signal: a range-overlap query returning few rows while the plan shows many candidate rows rechecked.
-
-<details><summary>Cause and fix</summary>GiST is lossy and the recheck is part of its contract (section 5), so a slow query usually means the index is not pruning well. On PostgreSQL, check whether the scalar equality column is in the index at all, which needs `btree_gist`, since filtering on it after the fact leaves the overlap search spanning every room.</details>
-
-## What this does not solve
-
-**Non-selective predicates.** Every type here changes how matching rows are found. How many rows match belongs to the predicate and the data. A partial index changes the rows the index holds and leaves the query's result count where it was.
-
-**GIN and GiST.** GIN stores one entry per searchable item in a row, so a row with many terms becomes many entries. GiST stores a lossy summary, so a match comes back as a candidate the engine rechecks against the row. Both are chosen for read shapes that justify those costs.
-
-**BRIN's dependence on physical order.** BRIN summarizes ranges of heap pages, so it pays off only while the column's order still matches the physical order of those pages. Nothing in the index maintains that correlation, and nothing warns you when it is lost.
-
-**A search or geo engine.** It runs beside the database rather than inside it, so it needs a staleness budget, a one-way update path and a rebuild plan. Those are system decisions, and section 8 is where they start.
-
-**Portability of the names.** GIN, GiST, BRIN and `btree_gist` are PostgreSQL spellings. The query shapes are universal, and which structures you can reach for depends on your engine.
+Compare the number of keys extracted per changed row and whether pending-list cleanup aligns with the spikes. Measure the read and write effects of an index on a narrower field or a different operator class before moving the workload.
 
 ## Interview Use
 
-Reach for this when the predicate stops being a scalar comparison. What earns points is saying what the ordered index cannot do here, before naming anything else.
-
-| Question | A good answer | What a staff answer adds |
-|---|---|---|
-| How do you index a tags array? | Names GIN or an equivalent. | Explains that the query asks which rows contain an element, so you need element-to-row postings, and names the write cost of many entries per row. |
-| How do you make a job queue fast? | Indexes `(status, run_at)`. | Uses a partial index so its size tracks the backlog rather than the table, and notes that the query predicate must imply the index predicate. |
-| Case-insensitive email lookup is slow and the column is indexed. | Spots the function. | Explains sargability, builds an expression index on `lower(email)`, makes it unique to enforce the real constraint, and names the write-time computation cost. |
-| How do you index "bookings that overlap this window"? | Suggests a range or geometric index. | Explains why sorting by start time cannot answer overlap, uses GiST, and treats the lossy recheck as the contract rather than a problem. |
-| A billion-row events table needs time-range queries. | Indexes `created_at`. | Compares the per-row index against BRIN block summaries, states that BRIN depends on physical correlation, and names what breaks it. |
-
-Mistakes that cost points: naming an index type before naming the query shape; proposing a hash index for a paginated lookup; using GIN for scalar equality; assuming a partial index serves any query mentioning its column; and treating a search engine as an index rather than as a projection with a rebuild plan.
-
-## Quick Reference
-
-```text
-start here: what is the predicate actually asking?
-  where does this value sit in sorted order?   -> ordered B-tree / B+ tree (default)
-  equality and nothing else, in memory         -> hash (rarely worth it on disk)
-  only a tiny slice of rows is ever returned   -> partial index
-  the query compares a computed value          -> expression index
-  does this row CONTAIN an element?            -> GIN (element -> postings)
-  does this row OVERLAP / sit NEAR?            -> GiST / SP-GiST (lossy, recheck)
-  is the heap already in this order?           -> BRIN (block min/max summaries)
-  many weak filters, read-mostly               -> bitmap (warehouse, not OLTP)
-  human text / 2-D nearness                    -> a projection in another engine
-
-the rules that catch people
-  partial: the QUERY predicate must imply the INDEX predicate (IN (...) breaks it)
-  expression: the query must use the same expression, and it must be deterministic
-  GIN: one row with 40 tags writes 40 entries; read-heavy by nature
-  GiST: "might match" is the contract; the executor rechecks the real condition
-  BRIN: correlation is the whole bet; a random backfill destroys it silently
-  bitmap: PostgreSQL has no stored bitmap index, only a bitmap built per plan
-
-say it in this order
-  1. the query shape        "the row contains many searchable elements"
-  2. the structure needed   "so I need element-to-row postings"
-  3. the engine's name      "which in Postgres is GIN"
-```
+Describe what qualifies a row, which order the response needs, and what the index emits. Name any work left after lookup, such as visibility checks, exact distance, or a sort. Compare the expected read savings with the size and update cost on the chosen engine.
 
 ## Related Notes
 
-- [Index Fundamentals](07-index-fundamentals.md): selectivity and the planner, which decide whether any of these is used.
-- [Composite and Covering Indexes](08-composite-and-covering-indexes.md): column order and covering, for the ordered default.
-- [Operating Indexes](10-operating-indexes.md): building and auditing these in production, including local and global indexes on a sharded table.
-- [Inverted Index](../09-specialized-structures/03-inverted-index.md) and [Geospatial Indexing](../09-specialized-structures/02-geospatial-indexing.md): the two structures in section 8, in depth.
-- [Denormalization](06-denormalization.md): the projection contract any search or geo index needs.
+After choosing an index, validate the build, planner behavior, and maintenance while the table serves traffic. [Operating Indexes](10-operating-indexes.md)
+
+- [Index Fundamentals](07-index-fundamentals.md) explains row estimates, heap visits and bitmap plans.
+- [Inverted Index](../09-specialized-structures/03-inverted-index.md) develops text postings and scoring.
+- [Geospatial Indexing](../09-specialized-structures/02-geospatial-indexing.md) develops spatial coverage and candidate checks.

@@ -1,5 +1,5 @@
 <!-- title: Redis Internals -->
-<!-- source: markdown/system-design/04-storage/05-redis-internals.md -->
+<!-- source: markdown/system-design/13-redis/legacy/10-redis-internals.md -->
 <!-- paper: grid -->
 
 <!-- ═══════════════ OPENER ═══════════════ -->
@@ -53,7 +53,7 @@
 <!-- ═══════════════ THE STORY ═══════════════ -->
 <section class="page">
   <h2>Welcome back to Ledgerly</h2>
-  <p>Ledgerly just added Redis. Within a month, six teams use the same cluster for six different jobs: a profile cache, sessions, a rate limiter, a leaderboard, a job queue, and a lock. Every ticket in this chapter comes from that one cluster. This is the inside-out view of one shard; <a href="../../markdown/system-design/04-storage/06-redis-as-a-distributed-system.md">Redis As A Distributed System</a> is the HLD view.</p>
+  <p>Ledgerly just added Redis. Within a month, six teams use the same cluster for six different jobs: a profile cache, sessions, a rate limiter, a leaderboard, a job queue, and a lock. Every ticket in this chapter comes from that one cluster. This is the inside-out view of one shard; <a href="../../markdown/system-design/13-redis/legacy/11-redis-as-a-distributed-system.md">Redis As A Distributed System</a> is the HLD view.</p>
   <div class="hf-here" data-steps="Engine, Keyspace, Strings/Hashes/Lists, Zsets/Streams, Command cost, Expire/Evict, Persistence, Replication, Cluster, Contracts" data-at="0"></div>
   <div class="row">
     <div class="hf-say think" data-who="you" data-name="YOU, BEFORE THIS CHAPTER">Redis is an in-memory cache.</div>
@@ -913,8 +913,8 @@ Need ordered score? Sorted set.</pre>
   </div>
   <h3>Where to go next</h3>
   <ul>
-    <li><a href="../../markdown/system-design/04-storage/05-redis-internals.md">Redis Internals</a>: the reference note this chapter retells.</li>
-    <li><a href="../../markdown/system-design/04-storage/06-redis-as-a-distributed-system.md">Redis As A Distributed System</a>: the HLD view.</li>
+    <li><a href="../../markdown/system-design/13-redis/legacy/10-redis-internals.md">Redis Internals</a>: the reference note this chapter retells.</li>
+    <li><a href="../../markdown/system-design/13-redis/legacy/11-redis-as-a-distributed-system.md">Redis As A Distributed System</a>: the HLD view.</li>
     <li>Redis docs: <a href="https://redis.io/docs/latest/develop/data-types/">Data types</a>, <a href="https://redis.io/docs/latest/commands/object-encoding/">OBJECT ENCODING</a>, <a href="https://redis.io/docs/latest/develop/using-commands/pipelining/">Pipelining</a>, <a href="https://redis.io/docs/latest/develop/using-commands/transactions/">Transactions</a>, <a href="https://redis.io/docs/latest/develop/programmability/eval-intro/">Lua scripting</a>, <a href="https://redis.io/docs/latest/develop/data-types/streams/">Streams</a>.</li>
     <li>Redis operations docs: <a href="https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/">Persistence</a>, <a href="https://redis.io/docs/latest/operate/oss_and_stack/management/replication/">Replication</a>, <a href="https://redis.io/docs/latest/operate/oss_and_stack/management/sentinel/">Sentinel</a>, <a href="https://redis.io/docs/latest/operate/oss_and_stack/reference/cluster-spec/">Cluster specification</a>, <a href="https://redis.io/docs/latest/develop/reference/eviction/">Eviction</a>, <a href="https://redis.io/docs/latest/operate/oss_and_stack/management/optimization/latency/">Latency diagnosis</a>.</li>
     <li>Source map: <a href="https://github.com/redis/redis/blob/unstable/src/server.h"><code>src/server.h</code></a>, <a href="https://github.com/redis/redis/blob/unstable/src/ae.c"><code>src/ae.c</code></a>, <a href="https://github.com/redis/redis/blob/unstable/src/networking.c"><code>src/networking.c</code></a>, <a href="https://github.com/redis/redis/blob/unstable/src/dict.c"><code>src/dict.c</code></a>, <a href="https://github.com/redis/redis/blob/unstable/src/sds.c"><code>src/sds.c</code></a>, <a href="https://github.com/redis/redis/blob/unstable/src/listpack.c"><code>src/listpack.c</code></a>, <a href="https://github.com/redis/redis/blob/unstable/src/quicklist.c"><code>src/quicklist.c</code></a>, <a href="https://github.com/redis/redis/blob/unstable/src/t_hash.c"><code>src/t_hash.c</code></a>, <a href="https://github.com/redis/redis/blob/unstable/src/t_zset.c"><code>src/t_zset.c</code></a>, <a href="https://github.com/redis/redis/blob/unstable/src/t_stream.c"><code>src/t_stream.c</code></a>.</li>

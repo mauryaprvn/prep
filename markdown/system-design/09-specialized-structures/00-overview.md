@@ -49,7 +49,7 @@ Read them in any order. Within each family, they run roughly from simple to subt
 | 6 | [Bloom Filters](01-bloom-filters.md) | "have I *definitely not* seen this?" | false positives, no deletes |
 | 7 | [Cuckoo Filter](cuckoo-filter.md) | membership **with deletes** | deletes & better locality ↔ insert can fail |
 | 8 | [HyperLogLog](05-hyperloglog.md) | "how many *distinct*?" in ~12 KB | ~2% error, mergeable |
-| 9 | [Count-Min Sketch](count-min-sketch.md) | "how often did I see *x*?" | over-counts, never under |
+| 9 | [Count-Min Sketch](06-count-min-sketch.md) | "how often did I see *x*?" | over-counts, never under |
 | 10 | [MinHash](minhash.md) | "how *similar* are these two sets?" | estimate ↔ number of hashes |
 | 11 | [Skip Lists](skip-lists.md) | ordered access that's easy to make concurrent | randomized balance ↔ worst case |
 | 12 | [Merkle Trees](merkle-trees.md) | "are these replicas equal, and *where* do they differ?" | hashing cost ↔ cheap diff/proof |

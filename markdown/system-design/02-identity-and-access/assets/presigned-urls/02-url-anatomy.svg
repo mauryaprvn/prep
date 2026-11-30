@@ -12,41 +12,41 @@
   </defs>
   <rect width="1080" height="540" rx="16" fill="#f8fafc"/>
   <text x="540" y="34" text-anchor="middle" class="title">The parameters in a pre-signed URL</text>
-  <text x="540" y="56" text-anchor="middle" class="subtitle">Everything the store needs to verify the request lives in the URL. There is no lookup.</text>
+  <text x="540" y="56" text-anchor="middle" class="subtitle">The URL carries authentication fields; S3 also uses request fields, credential material, and policies.</text>
 
   <rect x="40" y="74" width="1000" height="64" rx="8" fill="#0f172a"/>
-  <text x="56" y="100" class="keyl">https://my-bucket.s3.us-east-1.amazonaws.com/reports/q2.pdf?X-Amz-Algorithm=AWS4-HMAC-SHA256</text>
-  <text x="56" y="122" class="keyl">&amp;X-Amz-Credential=...&amp;X-Amz-Date=...&amp;X-Amz-Expires=900&amp;X-Amz-SignedHeaders=host&amp;X-Amz-Signature=8f2c...e1</text>
+  <text x="56" y="100" class="keyl">https://uploads-prod.s3.us-east-1.amazonaws.com/incoming/user-42/video-7.mp4?X-Amz-Algorithm=AWS4-HMAC-SHA256</text>
+  <text x="56" y="122" class="keyl">&amp;X-Amz-Credential=...&amp;X-Amz-Date=...&amp;X-Amz-Expires=900&amp;X-Amz-SignedHeaders=content-type%3Bhost&amp;X-Amz-Signature=8f2c...e1</text>
 
   <g transform="translate(40,156)">
     <rect width="470" height="44" rx="7" fill="#eef2ff" stroke="#6366f1" stroke-width="1.5"/>
-    <text x="14" y="28" class="key">host + /reports/q2.pdf</text>
+    <text x="14" y="28" class="key">host + /incoming/user-42/video-7.mp4</text>
     <text x="500" y="20" class="lead">WHAT and WHERE</text>
     <text x="500" y="38" class="mean">which bucket and object key the request targets</text>
   </g>
   <g transform="translate(40,208)">
     <rect width="470" height="44" rx="7" fill="#eef6f6" stroke="#1f618d" stroke-width="1.5"/>
     <text x="14" y="28" class="key">X-Amz-Credential=AKIA.../date/region/s3/...</text>
-    <text x="500" y="20" class="lead">WHO signed + scope</text>
+    <text x="500" y="20" class="lead">SIGNING credential + scope</text>
     <text x="500" y="38" class="mean">access key id, and the date / region / service it is scoped to</text>
   </g>
   <g transform="translate(40,260)">
     <rect width="470" height="44" rx="7" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5"/>
     <text x="14" y="28" class="key">X-Amz-Date=20260615T140913Z</text>
     <text x="500" y="20" class="lead">WHEN it was signed</text>
-    <text x="500" y="38" class="mean">the anchor the expiry window is measured from</text>
+    <text x="500" y="38" class="mean">the start time used to calculate expiry</text>
   </g>
   <g transform="translate(40,312)">
     <rect width="470" height="44" rx="7" fill="#fff4d6" stroke="#b8860b" stroke-width="2"/>
     <text x="14" y="28" class="key">X-Amz-Expires=900</text>
-    <text x="500" y="20" class="lead">HOW LONG it is valid</text>
-    <text x="500" y="38" class="mean">seconds, max 604800 (7 days). Signed in, so a holder cannot extend it.</text>
+    <text x="500" y="20" class="lead">REQUESTED lifetime</text>
+    <text x="500" y="38" class="mean">900 seconds after signing; credential expiry can end access sooner.</text>
   </g>
   <g transform="translate(40,364)">
     <rect width="470" height="44" rx="7" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5"/>
-    <text x="14" y="28" class="key">X-Amz-SignedHeaders=host</text>
+    <text x="14" y="28" class="key">X-Amz-SignedHeaders=content-type;host</text>
     <text x="500" y="20" class="lead">WHICH headers are locked</text>
-    <text x="500" y="38" class="mean">headers folded into the signature; anything else stays mutable</text>
+    <text x="500" y="38" class="mean">names here; actual header values also enter the signature</text>
   </g>
   <g transform="translate(40,416)">
     <rect width="470" height="44" rx="7" fill="#dcefdc" stroke="#2e7d32" stroke-width="2"/>
@@ -55,5 +55,5 @@
     <text x="500" y="38" class="mean">the HMAC the store recomputes and compares against</text>
   </g>
 
-  <text x="40" y="498" class="foot">Change any signed part, such as the key, method, region or expiry, and the recomputed signature no longer matches.</text>
+  <text x="40" y="498" class="foot">Separate request inputs: method PUT, and header Content-Type: video/mp4. Both are signed in this example.</text>
 </svg>

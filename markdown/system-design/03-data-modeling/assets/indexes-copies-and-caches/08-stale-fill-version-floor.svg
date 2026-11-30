@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1000" height="347" viewBox="0 0 1000 347" role="img" aria-labelledby="title desc">
+  <title id="title">A delayed cache fill</title>
+  <desc id="desc">A delayed cache fill. User 7 starts at source version 7. Read the three events left to right.</desc>
+  <defs><marker id="arrow-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#617691"/></marker><marker id="arrow-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#4576C9"/></marker><marker id="arrow-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#348978"/></marker><marker id="arrow-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#BA782C"/></marker><marker id="arrow-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#C7607A"/></marker><marker id="arrow-violet" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#8C72C4"/></marker></defs>
+  <style>text{font-family:ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;white-space:pre}.mono{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace}</style>
+  <rect width="1000" height="347" fill="#ffffff"/>
+  <text x="34" y="32" font-size="22" font-weight="550" fill="#152439">A delayed cache fill</text>
+  <text x="35" y="56" font-size="16" fill="#425570">User 7 starts at source version 7. Read the three events left to right.</text>
+  <g transform="translate(0,-70)">
+  <text x="221" y="163" font-size="17" font-weight="450" fill="#152439" text-anchor="start">1 · Miss reads v7</text>
+  <line x1="221" y1="177" x2="221" y2="358" stroke="#CAD4E0" stroke-width="1" stroke-dasharray="4 5"/>
+  <text x="476" y="163" font-size="17" font-weight="450" fill="#152439" text-anchor="start">2 · Source commits v8</text>
+  <line x1="476" y1="177" x2="476" y2="358" stroke="#CAD4E0" stroke-width="1" stroke-dasharray="4 5"/>
+  <text x="730" y="163" font-size="17" font-weight="450" fill="#152439" text-anchor="start">3 · Miss tries to store v7</text>
+  <line x1="730" y1="177" x2="730" y2="358" stroke="#CAD4E0" stroke-width="1" stroke-dasharray="4 5"/>
+  <text x="36" y="209" font-size="17" font-weight="450" fill="#152439" text-anchor="start">Miss handler</text>
+  <rect x="221" y="190" width="124" height="29" rx="4" fill="#E5EFFF" stroke="none" stroke-width="1"/>
+  <text x="283.0" y="210" font-size="15" font-weight="450" fill="#164DA0" text-anchor="middle" class="mono">Read v7</text>
+  <path d="M352,204 L712,204" fill="none" stroke="#4576C9" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-blue)" stroke-dasharray="5 4"/>
+  <rect x="730" y="190" width="164" height="29" rx="4" fill="#E5EFFF" stroke="none" stroke-width="1"/>
+  <text x="812.0" y="210" font-size="15" font-weight="450" fill="#164DA0" text-anchor="middle" class="mono">Candidate v7</text>
+  <line x1="38" y1="235" x2="963" y2="235" stroke="#CAD4E0" stroke-width="1"/>
+  <text x="36" y="274" font-size="17" font-weight="450" fill="#152439" text-anchor="start">Delete only</text>
+  <rect x="476" y="255" width="164" height="29" rx="4" fill="#E6EDF5" stroke="none" stroke-width="1"/>
+  <text x="558.0" y="275" font-size="15" font-weight="450" fill="#152439" text-anchor="middle" class="mono">Key removed</text>
+  <path d="M648,269 L713,269" fill="none" stroke="#BA782C" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-amber)"/>
+  <rect x="730" y="255" width="173" height="29" rx="4" fill="#FFF0D9" stroke="none" stroke-width="1"/>
+  <text x="816.5" y="275" font-size="15" font-weight="450" fill="#8B4907" text-anchor="middle" class="mono">Stores old v7</text>
+  <line x1="38" y1="299" x2="963" y2="299" stroke="#CAD4E0" stroke-width="1"/>
+  <text x="36" y="337" font-size="17" font-weight="450" fill="#152439" text-anchor="start">Version floor</text>
+  <rect x="476" y="317" width="171" height="29" rx="4" fill="#E1F3EC" stroke="none" stroke-width="1"/>
+  <text x="561.5" y="337" font-size="15" font-weight="450" fill="#096657" text-anchor="middle" class="mono">Retain floor 8</text>
+  <path d="M653,331 L713,331" fill="none" stroke="#348978" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-teal)"/>
+  <rect x="730" y="317" width="170" height="29" rx="4" fill="#E1F3EC" stroke="none" stroke-width="1"/>
+  <text x="815.0" y="337" font-size="15" font-weight="450" fill="#096657" text-anchor="middle" class="mono">Reject v7 &lt; 8</text>
+  <text x="37" y="391" font-size="16" font-weight="400" fill="#425570" text-anchor="start">Atomically publish only if the candidate is at least as new as the retained floor and the cached value.</text>
+  </g>
+</svg>

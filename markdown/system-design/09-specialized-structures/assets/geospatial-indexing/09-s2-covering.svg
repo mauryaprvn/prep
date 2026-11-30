@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="332" viewBox="0 0 820 332" role="img" aria-labelledby="title desc" font-family="ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif">
+  <title id="title">An S2 covering at two levels</title>
+  <desc id="desc">Schematic plane view of a polygon. One coarse cell P is fully covered. Two finer cells Q and R cover the remaining boundary. The query scans the leaf ID range under each selected cell.</desc>
+  <rect x="1" y="1" width="818" height="330" rx="14" fill="#f8fafc" stroke="#cbd5e1"/>
+  <text x="28" y="32" font-size="18" font-weight="700" fill="#172554">An S2 covering at two levels</text>
+
+  <rect x="56" y="76" width="192" height="192" fill="#dbeafe" stroke="#2563eb" stroke-width="1.7"/>
+  <rect x="248" y="76" width="192" height="192" fill="white" stroke="#94a3b8" stroke-width="1.6"/>
+  <rect x="248" y="76" width="96" height="96" fill="#e0e7ff" stroke="#6366f1" stroke-width="1.7"/>
+  <rect x="248" y="172" width="96" height="96" fill="#e0e7ff" stroke="#6366f1" stroke-width="1.7"/>
+  <path d="M344 76V268 M344 172H440" stroke="#94a3b8" stroke-width="1.2"/>
+  <path d="M56 76H248L274 102L332 152L310 177L331 218L270 249L248 268H56Z" fill="#10b981" fill-opacity=".20" stroke="#047857" stroke-width="2.2"/>
+  <g font-size="18" font-weight="700" text-anchor="middle" fill="#172554">
+    <text x="151" y="176">P</text>
+    <text x="265" y="140">Q</text>
+    <text x="265" y="208">R</text>
+  </g>
+  <circle cx="322" cy="242" r="5" fill="#92400e" stroke="white" stroke-width="1.3"/>
+  <path d="M329 243H367V282H466" stroke="#92400e" stroke-width="1.5" fill="none"/>
+  <text x="477" y="287" font-size="14" fill="#92400e">A candidate in R outside the zone</text>
+  <g font-size="14" fill="#1e293b">
+    <text x="477" y="101" font-weight="650">Three descendant ranges</text>
+    <text x="477" y="126">P covers the main area at a coarse level.</text>
+    <text x="477" y="151">Q and R cover the coast at a finer level.</text>
+    <text x="477" y="190" font-weight="650">Exact polygon check</text>
+    <text x="477" y="215">The green outline is the zone boundary.</text>
+    <text x="477" y="239">A range can return records on either side.</text>
+  </g>
+  <text x="56" y="309" font-size="13" fill="#334155">The grid is shown schematically. S2 cell boundaries follow the sphere.</text>
+</svg>

@@ -1,61 +1,40 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 720" role="img" aria-labelledby="title desc">
-  <title id="title">Search and spatial indexes leave the normal ordered-index world</title>
-  <desc id="desc">Search uses term-to-document posting lists. Geospatial indexing maps two-dimensional locations into cells or tree regions so nearby search becomes bounded candidate retrieval.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="484" viewBox="0 0 960 484" role="img" aria-labelledby="title description">
+  <title id="title">A radius query with conservative cell selection</title>
+  <desc id="description">In a local planar grid, the query point is the center of a 2-kilometer circle. All nine cells touched by the circle are searched, including diagonals. Dock A is in a diagonal cell and inside the circle. Dock B is in an intersecting cell but outside the circle. Dock C is in a skipped cell.</desc>
   <style>
-    text { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #111827; }
-    .title { font-size: 25px; font-weight: 800; }
-    .subtitle { font-size: 16px; fill: #475569; }
-    .head { font-size: 18px; font-weight: 800; }
-    .label { font-size: 15px; font-weight: 800; }
-    .small { font-size: 14px; fill: #475569; }
-    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 14px; }
-    .search { fill: #fef2f2; stroke: #dc2626; stroke-width: 2; }
-    .geo { fill: #eff6ff; stroke: #2563eb; stroke-width: 2; }
-    .box { fill: #ffffff; stroke: #cbd5e1; }
-    .hot { fill: #fef3c7; stroke: #d97706; }
-    .cell { fill: #dbeafe; stroke: #2563eb; stroke-width: 1.5; }
-    .near { fill: #bbf7d0; stroke: #16a34a; stroke-width: 2; }
-    .dot { fill: #dc2626; }
+    text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1e293b; }
+    .title { font-size: 22px; font-weight: 650; }
+    .head { font-size: 16px; font-weight: 650; }
+    .body { font-size: 15px; }
+    .green { fill: #145644; }
   </style>
+  <rect width="960" height="484" fill="#fff"/>
+  <text x="24" y="35" class="title">A radius query with conservative cell selection</text>
+  <text x="24" y="60" class="body">Return bike docks within 2 km of the query point.</text>
 
-  <rect width="1200" height="720" fill="#ffffff"/>
-  <text x="600" y="42" text-anchor="middle" class="title">Two big exits from ordinary database indexing</text>
-  <text x="600" y="70" text-anchor="middle" class="subtitle">Search and geospatial queries reorganize the data around a different question.</text>
+  <rect x="48" y="92" width="360" height="360" fill="#f8fafc"/>
+  <rect x="120" y="164" width="216" height="216" fill="#e9f5ee"/>
+  <rect x="48" y="92" width="360" height="360" fill="none" stroke="#98aabd" stroke-width="1.3"/>
+  <path d="M120 92V452 M192 92V452 M264 92V452 M336 92V452 M48 164H408 M48 236H408 M48 308H408 M48 380H408" stroke="#98aabd" stroke-width="1.3"/>
+  <circle cx="228" cy="272" r="80" fill="#c4dff8" fill-opacity="0.37" stroke="#245ba3" stroke-width="2.3"/>
+  <line x1="228" y1="272" x2="308" y2="272" stroke="#245ba3" stroke-width="1.3" stroke-dasharray="5 4"/>
+  <text x="261" y="260" class="body">2 km</text>
+  <circle cx="228" cy="272" r="5" fill="#245ba3"/>
+  <circle cx="178" cy="227" r="5" fill="#145644"/>
+  <text x="153" y="224" class="head green">A</text>
+  <circle cx="311" cy="206" r="5" fill="#9f1239"/>
+  <text x="315" y="198" class="head">B</text>
+  <circle cx="370" cy="321" r="5" fill="#475569"/>
+  <text x="374" y="345" class="head">C</text>
 
-  <rect x="64" y="118" width="500" height="500" rx="14" class="search"/>
-  <text x="314" y="154" text-anchor="middle" class="head">Inverted search index</text>
-  <text x="314" y="184" text-anchor="middle" class="mono">query: "red laptop"</text>
-  <rect x="104" y="238" width="420" height="52" rx="8" class="hot"/>
-  <text x="314" y="270" text-anchor="middle" class="mono">red -> [doc42, doc91, doc103]</text>
-  <rect x="104" y="306" width="420" height="52" rx="8" class="hot"/>
-  <text x="314" y="338" text-anchor="middle" class="mono">laptop -> [doc42, doc88]</text>
-  <rect x="104" y="386" width="420" height="64" rx="8" class="box"/>
-  <text x="314" y="414" text-anchor="middle" class="label">intersect + rank</text>
-  <text x="314" y="438" text-anchor="middle" class="mono">result: doc42 first</text>
-  <text x="314" y="536" text-anchor="middle" class="small">Projection from OLTP data</text>
-  <text x="314" y="560" text-anchor="middle" class="small">often refreshed asynchronously</text>
+  <rect x="453" y="107" width="481" height="119" rx="8" fill="#f8fafc" stroke="#b5c3d3"/>
+  <text x="471" y="137" class="head">1. Read cells touched by the circle</text>
+  <text x="471" y="164" class="body">The nine shaded cells include the corners.</text>
+  <text x="471" y="189" class="body">Dock C is in a cell the circle never reaches.</text>
 
-  <rect x="636" y="118" width="500" height="500" rx="14" class="geo"/>
-  <text x="886" y="154" text-anchor="middle" class="head">Geospatial index</text>
-  <text x="886" y="184" text-anchor="middle" class="mono">query: drivers within 2 km</text>
-  <g>
-    <rect x="724" y="238" width="76" height="76" rx="8" class="cell"/>
-    <rect x="808" y="238" width="76" height="76" rx="8" class="near"/>
-    <rect x="892" y="238" width="76" height="76" rx="8" class="cell"/>
-    <rect x="724" y="322" width="76" height="76" rx="8" class="near"/>
-    <rect x="808" y="322" width="76" height="76" rx="8" class="near"/>
-    <rect x="892" y="322" width="76" height="76" rx="8" class="near"/>
-    <rect x="724" y="406" width="76" height="76" rx="8" class="cell"/>
-    <rect x="808" y="406" width="76" height="76" rx="8" class="near"/>
-    <rect x="892" y="406" width="76" height="76" rx="8" class="cell"/>
-    <circle cx="848" cy="360" r="9" class="dot"/>
-  </g>
-  <rect x="996" y="270" width="100" height="166" rx="8" class="box"/>
-  <text x="1046" y="302" text-anchor="middle" class="label">candidate</text>
-  <text x="1046" y="326" text-anchor="middle" class="label">cells</text>
-  <text x="1046" y="368" text-anchor="middle" class="small">fetch cells,</text>
-  <text x="1046" y="389" text-anchor="middle" class="small">then exact</text>
-  <text x="1046" y="410" text-anchor="middle" class="small">distance check</text>
-  <text x="886" y="536" text-anchor="middle" class="small">Grid, geohash, S2, H3, quadtree</text>
-  <text x="886" y="560" text-anchor="middle" class="small">bound space before exact filtering</text>
+  <rect x="453" y="247" width="481" height="155" rx="8" fill="#f8fafc" stroke="#b5c3d3"/>
+  <text x="471" y="277" class="head">2. Check the distance to each candidate</text>
+  <text x="471" y="306" class="body green">Return A. Its cell is diagonal and the dock is inside the radius.</text>
+  <text x="471" y="333" class="body">Reject B. Its cell intersects the circle, but the dock is outside.</text>
+  <text x="471" y="370" class="body">Exact distance removes false candidates from the cell search.</text>
 </svg>

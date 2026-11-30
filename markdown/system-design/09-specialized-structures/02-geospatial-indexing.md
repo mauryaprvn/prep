@@ -1,555 +1,414 @@
 # Geospatial Indexing
 
-> Part of [Data Structures for Scale](00-overview.md). This note covers the spatial-index family (Geohash, Quadtree, R-tree, S2, H3). All of them share one idea: the index does not answer the query. It generates a small candidate set, so that exact geometry is affordable.
+## 1. Cost of finding nearby drivers
 
-## 1. The problem that forces the trade
+A ride request asks for up to 20 available drivers within 800 m, ranked by distance over the Earth’s surface. The matching service stores each driver's latest latitude, longitude, availability, and update time. With a million driver records, a scan could compute a million distances per request. A top-20 heap tracks the nearest candidates as the scan proceeds and avoids a full sort.
 
-You're matching riders to drivers. A request lands and you have one job, a million times a minute:
+At 1,000 requests per second, a full scan of one million records would examine up to one billion records per second before accounting for eligibility or caching. The cost to reduce is the number of records examined per request. Keeping the best 20 values in memory only reduces the cost of ranking them.
 
-> *"Find the 20 nearest available drivers, in under 10 ms, while a million drivers move every second."*
+A B-tree on `(lat, lng)` orders records by latitude first and longitude within each latitude value. A latitude interval can narrow the scan. Even if the engine checks longitude in the index, entries for a whole rectangle usually occupy many separate stretches in that order. A spatial index gives the query a way to skip more of the map. [PostgreSQL multicolumn indexes](https://www.postgresql.org/docs/18/indexes-multicolumn.html)
 
-The direct approach is a SQL query over a drivers table, where every driver has a `(lat, lng)`:
+This request has a **radius** and a **result limit**. If there are only seven qualifying drivers within 800 m, return seven. An unrestricted nearest-20 query has a different stopping condition, which section 5 derives.
+
+## 2. Candidate coverage and distance filtering
+
+The index narrows the search by grouping objects by location. A grid groups points into cells. A tree can group objects under bounding boxes. For a radius query, the service reads every group that could contain a match and skips groups it can prove are outside the search region.
+
+A **candidate** is a record from one of those groups. A group that intersects the search circle can contain drivers outside it. The service computes each candidate's distance from the requested point, keeps available drivers within 800 m, and returns the closest 20. Use the same distance model for coverage and filtering. This note uses great-circle distance on a sphere, which measures the shorter surface arc between two points.
+
+Coverage is the condition that makes this work. Every indexed point within the query radius must be in a group you read. Reading extra groups costs time. Omitting a group that contains a match makes the result incomplete, since distance filtering only sees the candidates you fetched. For now, assume the index and driver records describe the same snapshot. Section 14 handles what changes when drivers move.
+
+## 3. Encoding a point as a Geohash
+
+A **Geohash** string names a latitude-longitude rectangle. To encode a point, start with longitude from −180° to 180° and latitude from −90° to 90°. Halve longitude first, then latitude, and keep alternating. Emit `0` for the lower half or `1` for the upper half. A coordinate equal to the midpoint goes in the upper half.
+
+For the rider at latitude 37.7749°, longitude −122.4194°, the first five steps are:
+
+| Step | Axis | Midpoint | Bit | Interval kept |
+| --- | --- | ---: | ---: | --- |
+| 1 | Longitude | 0° | 0 | −180° to 0° |
+| 2 | Latitude | 0° | 1 | 0° to 90° |
+| 3 | Longitude | −90° | 0 | −180° to −90° |
+| 4 | Latitude | 45° | 0 | 0° to 45° |
+| 5 | Longitude | −135° | 1 | −135° to −90° |
+
+Read the five bits `01001` as binary 9 and take the character at index 9 in `0123456789bcdefghjkmnpqrstuvwxyz`. The first character is `9`. To decode a Geohash, start from the original world bounds and read its characters left to right. Look up each character’s five bits in the same alphabet and replay the indicated halves, carrying both intervals and the next axis into the next character. The final intervals are the bounds of the encoded cell.
+
+### Continuing the encoding
+
+At the end of the first character the latitude interval is 0° to 45° and the longitude interval is −135° to −90°. The next latitude split is at 22.5°. The rider is north of it, so the first bit of the second character is `1`. Narrow longitude at −112.5°, then latitude at 33.75°, longitude at −123.75°, and latitude at 39.375°. The successive bits are `10110`, which is decimal 22 and selects `q`. The point now belongs to the smaller `9q` rectangle.
+
+The full code groups thirty alternating decisions into six characters:
+
+```text
+bits         01001  10110  01000  11110  11110  10010
+index            9     22      8     30     30     18
+character        9      q      8      y      y      k
+```
+
+Every point runs the same encoder from the original world bounds. The point at 37.7762°, −122.4205° also encodes to `9q8yyk`. A point near Oakland at 37.8044°, −122.2712° encodes to `9q9p1d`. Keep the original coordinates alongside the key. Two records in one cell can still be hundreds of meters apart.
+
+### Morton order and locality
+
+A **space-filling curve** gives each cell a place in a one-dimensional traversal of the grid. A row-by-row traversal keeps horizontal neighbors close in key order, but vertical neighbors can be a whole row apart. Geohash uses **Morton order**, also called Z-order. The bits group points first by a coarse rectangle, then by successively smaller rectangles. After the first two splits, sorting `00, 01, 10, 11` visits southwest, northwest, southeast, then northeast. The same order repeats inside each quadrant as you add bits.
+
+![A two-bit quadrant grid and a four-bit Morton traversal with the 7-to-8 jump marked.](assets/geospatial-indexing/08-morton-order.svg)
+
+In the four-bit grid, cells 4 through 7 share the two-bit prefix `01` and occupy one quadrant. Cells 7 and 8 have consecutive keys despite being far apart. Cells 1 and 4 share an edge despite differing in their first two bits. Use the ordering to read a known rectangle's descendants together. Use the geometry to decide which rectangles to read.
+
+## 4. Reading cell members from a sorted index
+
+At a fixed length, store the Geohash as a text column alongside each driver's coordinates. An equality lookup on `9q8yyk` reads the members of that cell. To read the larger ancestor cell `9q8yy`, fetch all keys that start with it. Those keys are consecutive in bytewise sort order because each suffix continues the subdivisions within the same rectangle.
+
+### The prefix hierarchy
+
+You can read the Geohash alphabet as a **trie**, a tree whose edges add one character. Each additional character divides its parent rectangle into 32 child rectangles. The trie describes the regions implied by the strings.
+
+```text
+9q8y
+└─ 9q8yy            parent rectangle
+   ├─ 9q8yyj        northwest of the rider's cell
+   ├─ 9q8yyk        rider's cell
+   │  └─ 9q8yyk3    one finer rectangle within the rider's cell
+   ├─ 9q8yym        north of the rider's cell
+   └─ 9q8yyz        the last six-character key under this parent
+```
+
+The stored B-tree has a different shape. Its internal keys direct a seek to the right leaf page. At a fixed precision, the leaf entries for a prefix appear in one ordered interval, even though the B-tree has no node for that prefix.
+
+In PostgreSQL, specify the same bytewise collation in the index and the query so both compare strings by their byte values.
 
 ```sql
-SELECT * FROM drivers
-ORDER BY distance(location, :me) ASC
-LIMIT 20;
+CREATE INDEX driver_cell_idx ON driver_locations (geohash COLLATE "C");
+
+SELECT driver_id, lat, lng, available, updated_at
+FROM driver_locations
+WHERE geohash COLLATE "C" >= '9q8yy'
+  AND geohash COLLATE "C" <  '9q8yz';
 ```
 
-This computes a great-circle distance against every driver on Earth and sorts them. The result is correct, but the query scans the whole table on the hottest path in the system.
+The interval includes keys such as `9q8yyz` that are still inside `9q8yy`. To find an exclusive end for a Geohash prefix, advance its rightmost character that can still increase, and discard any trailing `z` characters. For example, the end for `9q8yz` is `9q8z`. A prefix made entirely of `z` characters needs only a lower bound when the column contains valid Geohashes.
 
-The usual next step is "add an index." A normal B-tree index is one-dimensional: it orders rows along a single axis. Index `lat` and you can fetch everyone in a latitude band that crosses the whole planet, and you still have to scan that band for the right longitude. A composite `(lat, lng)` index is worse than it looks. It sorts by `lat` first, so once you have fixed a latitude band, the `lng` part cannot prune anything. "Near me" is a 2-D range query, and B-trees prune in one dimension only.
+When the planner chooses the index, it seeks to the lower bound and advances through matching index entries. For `N` indexed entries and `M` matching entries, the index work is conceptually `O(log N + M)`, plus any row fetches. The matching entries are consecutive in index order, while their table rows can live on different pages.
 
-The whole field of spatial indexing exists to solve this mismatch. Every solution (sortable strings, recursive trees, bounding boxes, hexagons on a sphere) makes the same core trade:
+For a table indexed at six characters, a seek to `9q8yy` can begin at the first present descendant, even if there is no row whose key is exactly `9q8yy`. The following excerpt shows the lookup boundary and two drivers that share the same six-character key. The store orders index entries by key and keeps a reference to each indexed row.
 
 ```text
-Give up      →   to win
-  a little exactness    a 1-D, prunable, shardable key
-  (a candidate set,         out of 2-D coordinates
-   not the final answer)
+leaf 17   … ('9q8yxz', 11)   ('9q8yy5', 23)   ('9q8yyk', 42)
+                             ↑ first stored key at or above '9q8yy'
+
+leaf 18     ('9q8yyk', 67)   ('9q8yym', 81)   ('9q8yyz', 55)   ('9q8yz0', 90) …
+                                                               ↑ stop here
 ```
 
-You stop asking the index for the answer and ask it for a short list instead. The exact distance math still runs, but now on a few dozen candidates instead of a million rows. The part you have to defend in an interview is where the approximation can be wrong.
+The scan starts partway through leaf 17 and follows the leaf links. It reads another entry with the key `9q8yyk` on leaf 18 and stops at `9q8yz0`, the first key at or beyond the exclusive bound in this excerpt. When only a few specific six-character cells are needed, use equality lookups for those cells. Scanning their common parent may be cheaper when the parent contains few rows. Compare the cost of extra seeks with the cost of reading the parent's other cells.
 
----
+### Cell reads in different stores
 
-## 2. The shared mental model: candidates, then geometry
+- With application-managed Redis sets, a key such as `drivers:9q8yyk` holds the cell's driver IDs. One `SMEMBERS` retrieves that set, with work proportional to its membership. Fetch the location records for those IDs before applying the distance test. [Redis SMEMBERS](https://redis.io/docs/latest/commands/smembers/)
+- Redis 6.2+ also offers a built-in spatial query over a geospatial key. For example, `GEOSEARCH drivers:sf FROMLONLAT -122.4194 37.7763094 BYRADIUS 800 M ASC WITHDIST` reads and ranks candidates within one key. If the application maintains one key per region, it must query every relevant region, merge results, and apply availability before the final limit. [Redis GEOSEARCH](https://redis.io/docs/latest/commands/geosearch/)
+- In DynamoDB, a partition key such as a coarse cell or service region routes the query. A sort key such as `9q8yyk#42` supports `begins_with` inside that partition. A search spanning owners queries each partition and paginates the results before filtering. [DynamoDB key conditions](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Query.KeyConditionExpressions.html)
 
-Every spatial index works in three stages:
+## 5. Covering a radius and finding the nearest K
 
-![Continuous coordinates become a discrete cell, the cell plus neighbors yield a candidate set, and exact geometry filters it to the answer](assets/geospatial-indexing/01-pipeline.svg)
+Nearby points need not share even the first character. At latitude 37.77°, the points at longitudes −0.00001° and +0.00001° are about 1.76 m apart. They encode to `eyxyzg` and `sn8nb5` because their first longitude bits differ. A search near the prime meridian must include cells on both sides, and it may contact two owners if the system routes by prefix.
 
-1. **Continuous → discrete.** Snap the infinitely precise `(lat, lng)` to a *cell*: a tile, a tree leaf, a bounding box, or a hexagon. This snap is the approximation. Every point in the same cell now shares an identifier.
-2. **Cell → candidate set.** Look up everything indexed under your cell and under its neighbors. This is a cheap key lookup or a short range scan, with no distance math yet.
-3. **Candidate set → answer.** Run the exact great-circle distance (or polygon containment) on the few dozen candidates, sort them, and take the top K.
+Suppose the rider moves to 20 m south of the north edge of `9q8yyk`, at the same longitude. A driver 30 m north of that edge is 50 m away in `9q8yym`. An equality lookup for the rider's cell misses that driver. Reading the adjacent row finds them.
 
-The consequence for a design:
+![Two drivers within 800 m of the rider. One is in the first cell north and the other is in the second cell north, outside the 3×3 neighborhood.](assets/geospatial-indexing/07-radius-coverage.svg)
 
-```text
-A spatial index is not the answer.
-It is a candidate-generation strategy.
-Exactness, freshness, and ownership live in the geometry around it.
-```
+The cells here are about 611 m tall. A second driver, 20 m inside the **second** cell north, is about `20 + 611 + 20 = 651 m` away. The 3×3 neighborhood misses that driver even though they qualify. Three rows of cells may span about 1.83 km in total, but the rider is near one edge of the middle row. Measure coverage from the rider's position.
 
-Every structure below is a different way to do stages 1 and 2. The structures differ in cell shape, neighbor rule, and key format, and they trade off boundary behavior, hierarchy, write cost, and how cleanly the key shards. Stage 3 never goes away. If a design says the index returns the answer directly, it has skipped stage 3.
+For a fixed radius, compute a rectangle that encloses the search circle. Enumerate every grid cell whose bounds intersect that rectangle, fetch its members, and filter by distance. A rectangle simplifies enumeration and can include extra cells near the corners. Split it into two longitude intervals if it crosses the antimeridian, the seam at ±180°. Use all longitudes if the circle reaches a pole. Section 12 implements this for valid coordinates on a sphere.
 
----
+### Running the 800 m lookup
 
-## 3. Space-filling curves: 2-D to 1-D
+At the rider's new position (37.7763094°, −122.4194°), the enclosing rectangle is approximately 37.769115° to 37.783504° latitude and −122.428502° to −122.410298° longitude. Decoding the home cell `9q8yyk` gives these grid lines.
 
-How do you get a single sortable key from two coordinates without losing the property you need, namely that points near each other in space stay near each other in the key?
-
-The answer is a **space-filling curve**: a single line that visits every cell of a grid, so each cell gets a position along the line (one number) instead of a `(row, col)` pair. The naive curve reads the grid left to right, top to bottom (row-major order). It is a poor choice. Two cells stacked vertically are one full row-width apart in the ordering, so locality is lost.
-
-The fix is a curve that recursively visits one quadrant fully before it moves on, so spatial neighbors usually stay close in the 1-D order. Geohash uses the **Z-order (Morton) curve**, and S2 uses the smoother **Hilbert curve**.
-
-![Three panels: bisecting the world into four quadrants labeled with 2-bit codes; sorting those codes and connecting them with numbered arrows to trace the Z-order curve (a reflected-Z N shape); and the same shape nesting recursively into a 4x4 grid](assets/geohash/01-z-order-bisection.svg)
-
-### Bisection steps
-
-The mechanism is **recursive bisection**. You carry two live intervals, `lngRange` for east/west and `latRange` for north/south, and halve one of them per bit, emitting a 0 or 1 each time:
-
-```text
-Start:
-  lngRange = [-180, 180]
-  latRange = [ -90,  90]
-
-Bit 0 (longitude):  mid = 0
-  Point east  (lng ≥ 0)? → emit 1, lngRange = [0, 180]
-  Point west  (lng < 0)? → emit 0, lngRange = [-180, 0]
-
-Bit 1 (latitude):   mid = 0
-  Point north (lat ≥ 0)? → emit 1, latRange = [0, 90]
-  Point south (lat < 0)? → emit 0, latRange = [-90, 0]
-
-Bit 2 (longitude):  mid = midpoint of surviving lngRange. Same rule. Narrow again.
-Bit 3 (latitude):   same.
-Bit 4 (longitude):  same.
-...
-```
-
-Every bit halves one axis. After `n` bits, the surviving rectangle is `360 / 2^⌈n/2⌉` degrees wide and `180 / 2^⌊n/2⌋` degrees tall, and that rectangle is the cell. At 30 bits (6 base32 characters), the cell is roughly 1.2 km wide and 0.6 km tall.
-
-**Why longitude is bit 0.** Geohash alternates `lng, lat, lng, lat, …` starting with longitude. Even-position bits (0, 2, 4, …) encode longitude, and odd-position bits (1, 3, 5, …) encode latitude. The standard could have started with latitude, and locality would be preserved equally well. The only requirement is that every encoder agrees, because swapping the order produces a different, incompatible hash for the same point. The Go code in section 12 hardcodes this as `evenBitIsLng = true` at the top of the loop.
-
-That alternation also sets the curve's shape. With four quadrants, a sorted store emits the 2-bit prefixes in the order `00 → 01 → 10 → 11`, which is SW → NW → SE → NE. On a north-up map, that path goes up the west column, crosses diagonally, and goes up the east column. The result looks like an N. A literal Z would need the horizontal axis as the low bit. Latitude is the low bit here, so each step moves vertically first. "Z-order" is the family name (Morton order). Consecutive keys are spatial neighbors whichever letter the curve draws. The diagram above traces this path: panel 2 shows the four-quadrant N with numbered steps, and panel 3 shows the same N nesting inside every quadrant as you recurse.
-
-### Concrete trace: San Francisco through 5 bits
-
-Walk San Francisco (lat 37.7749° N, lng −122.4194° W) through the first 5 bits. Five bits is exactly enough to emit one base32 character.
-
-| Bit | Axis | Range before | Mid | Point vs mid | Bit emitted | Range after |
-|-----|------|-------------|-----|-------------|-------------|-------------|
-| 0 | lng | [−180, 180] | 0 | −122.4 < 0 → west | **0** | [−180, 0] |
-| 1 | lat | [−90, 90] | 0 | 37.8 ≥ 0 → north | **1** | [0, 90] |
-| 2 | lng | [−180, 0] | −90 | −122.4 < −90 → west | **0** | [−180, −90] |
-| 3 | lat | [0, 90] | 45 | 37.8 < 45 → south | **0** | [0, 45] |
-| 4 | lng | [−180, −90] | −135 | −122.4 ≥ −135 → east | **1** | [−135, −90] |
-
-The 5-bit accumulator is `0 1 0 0 1`, which is 9 in decimal. `base32[9]` is `'9'`.
-
-```text
-World: lng[-180,180] × lat[-90,90]
-│
-├─ bit 0 (lng): −122 < 0    → 0  →  lng shrinks to [-180,   0]
-│  │
-│  └─ bit 1 (lat): 37.8 ≥ 0 → 1  →  lat shrinks to [   0,  90]
-│     │
-│     └─ bit 2 (lng): −122 < −90 → 0  →  lng shrinks to [-180, -90]
-│        │
-│        └─ bit 3 (lat): 37.8 < 45 → 0  →  lat shrinks to [   0,  45]
-│           │
-│           └─ bit 4 (lng): −122 ≥ −135 → 1  →  lng shrinks to [-135, -90]
-│
-└─ 5-bit group "01001" → decimal 9 → base32 character '9'
-   Surviving cell: lat[0,45] × lng[-135,-90]  (the western US + Pacific swath)
-```
-
-Carry the two surviving ranges (`latRange = [0, 45]`, `lngRange = [−135, −90]`) into the next group of 5 bits to get the second character, and so on. After 6 characters, San Francisco is `9q8yy6`.
-
-The character `'9'` identifies a 45° × 45° region. The cell shrinks to about 1 km only at 6 characters. Each additional character cuts the cell width by roughly √32 per axis.
-
-### Encoding each coordinate separately
-
-For a table of a million restaurants or live drivers, you run this recursion separately for every `(lat, lng)`. No state is shared between encodings. Each coordinate produces its own string through the same deterministic bisection:
-
-```text
-SF restaurant    (37.7749, -122.4194)  →  "9q8yy6"
-Driver 3 blocks  (37.7762, -122.4205)  →  "9q8yym"
-NYC restaurant   (40.7128,  -73.9856)  →  "dp3wjz"
-Oakland store    (37.8044, -122.2712)  →  "9q9jfr"
-```
-
-Store each result as a plain column, and index it:
-
-```sql
-CREATE TABLE places (
-  id      BIGINT PRIMARY KEY,
-  lat     DOUBLE PRECISION,
-  lng     DOUBLE PRECISION,
-  geohash VARCHAR(12)       -- e.g. '9q8yy6'
-);
-CREATE INDEX idx_geohash ON places (geohash);
-```
-
-The `CREATE INDEX` line is what makes the lookups fast. A B-tree on a string column sorts rows lexicographically, prefix first. All strings that begin with `9q8yy` end up in one contiguous run of the B-tree's leaf pages. The next sections depend on that contiguity.
-
-### How the B-tree stores geohash strings
-
-A B-tree index is a balanced tree whose leaf pages hold sorted `(key, rowid)` pairs. For geohash strings the sort order is alphabetical, so the SF neighborhood ends up adjacent on disk:
-
-```text
-B-tree leaf pages (excerpt, sorted left to right):
-  …  9q8yye  9q8yyg  9q8yyh  9q8yyj  9q8yyk  9q8yym  9q8yyn  9q8yyp  9q8yys  …
-                                          ↑                               ↑
-                                    your location                  driver 2 m away
-                                     ('9q8yyk')                   ('9q8yys') ← different cell!
-```
-
-Because `9q8yy*` sorts before `9q8yz*` and after `9q8yx*`, all hashes with the prefix `9q8yy` are physically contiguous in those leaf pages. This follows from the curve. The space-filling curve was chosen so that nearby points usually produce nearby strings.
-
-### Range scan: O(log N) seek, then O(K) sequential read
-
-To fetch every indexed point inside cell `9q8yy`, the database runs:
-
-```sql
-SELECT * FROM places
-WHERE geohash >= '9q8yy0'    -- first lexicographic string with this prefix
-  AND geohash <  '9q8yyz';   -- one past the last possible string
--- equivalently: WHERE geohash LIKE '9q8yy%'
-```
-
-The B-tree descends in O(log N) to the first leaf page that could hold `9q8yy0`. It then reads pages rightward in O(K) sequential steps until it passes `9q8yyz`. No full table scan happens, and no per-row distance math runs. The index steps through one contiguous slice of sorted strings.
-
-This works on any sorted store: Redis sorted sets, DynamoDB `begins_with`, PostgreSQL B-trees, Cassandra partition keys. None of them knows anything about geography. They only find sorted ranges. The space-filling curve does the geographic work upstream, by making the points you care about land close together in that order.
-
-### Geohash strings as a trie
-
-Visualise all geohash strings as leaves of a trie (a prefix tree). Each character is one level of the trie, and each level is exactly one round of 5-bit bisection:
-
-```text
-           (root)
-             │
-            "9"          ← 1 char: ~45°×45° swath  (western US + Pacific)
-           /   \
-        "9q"   ...       ← 2 chars: ~11°×5°
-         |
-       "9q8"             ← 3 chars: ~1.4°×1.4°  (~156 km)
-         |
-      "9q8y"             ← 4 chars: ~0.35°×0.17°  (~39 km)
-         |
-     "9q8yy"             ← 5 chars: ~0.044°  (~5 km cell)
-      /     \
- "9q8yyk"  "9q8yym"      ← 6 chars: ~1 km cells — individual drivers
-```
-
-Three properties follow from this structure:
-
-- **Deeper means smaller cell and more precision.** Each character cuts the cell area by about 32×.
-- **Prefix means containment.** Every point inside the `9q8yy` rectangle carries a hash that starts with `9q8yy`. Checking whether a point is inside region R becomes a string prefix check, with no geometry.
-- **The B-tree is a flattened trie.** Its sorted order is a depth-first, left-to-right walk of this trie. A range scan over `[9q8yy0, 9q8yyz)` visits exactly the `9q8yy` subtree. The trie and the B-tree describe the same object. The B-tree stores it without explicit pointers, so it fits on disk pages and supports O(log N) seeks.
-
-### Querying the 9-cell neighborhood via prefix
-
-The boundary fix in section 5 requires fetching your cell and its 8 neighbors. You compute the 8 neighboring cell strings (section 12 shows how) and query with 9 lookup targets:
-
-```sql
-SELECT * FROM places
-WHERE geohash IN (
-  '9q8yyk',            -- home cell
-  '9q8yyh', '9q8yyj',  -- N, NE  (in cell-grid space)
-  '9q8yye', '9q8yyg',  -- NW, W
-  '9q8yys', '9q8yyu',  -- S, SE
-  '9q8yyt', '9q8yym'   -- SW, E
-);
-```
-
-Each string in the `IN` list is one B-tree point lookup, O(log N). All nine cells share the ancestor prefix `9q8yy`, so their leaf entries sit close together in the B-tree. In practice, the nine lookups often touch only a handful of pages. Some query planners fold the nine targets into one wider range scan over `[9q8yy0, 9q8yyz)` and filter the result down to the exact nine strings. That plan costs less when the parent cell holds few rows.
-
-In Redis, the same query is nine `SMEMBERS geohash:9q8yyk` calls (one per cell), or a single `GEORADIUS` over a pre-encoded sorted set. In DynamoDB, it is a `begins_with` condition repeated for each neighbor. The storage layer changes the syntax only. Every lookup is a key range operation on a sorted structure, never a sequential scan.
-
-**The complete pipeline:**
-
-```text
-  (lat, lng)
-      │
-      │  Encode(precision=6)
-      ▼
-  "9q8yyk"  ──►  compute 8 neighbor strings
-                          │
-                          ▼
-           9 B-tree range/point scans  (O(log N) each, ~handful of pages)
-                          │
-                  ~100s candidate rows
-                          │
-               exact haversine distance filter
-                          │
-                      top-K answer
-```
-
-That is the full pipeline. The bisection recursion builds the key, the B-tree stores keys sorted, a range scan fetches the matching contiguous segment, and the exact filter picks the winners. Every structure in the rest of this note varies one part of this: the cell shape, the key format, or the neighbor rule. The steps stay the same.
-
----
-
-## 4. Geohash: bisect, interleave, base32
-
-Geohash is the simplest member of the family. It produces a plain string, so any key-value store, B-tree, or `LIKE 'prefix%'` query can range-scan it.
-
-Take the interleaved bit stream from the bisection and cut it into 5-bit groups. Each group indexes into a 32-character alphabet (`0-9` and most of `b-z`, leaving out the confusable letters). Each base32 character is 5 bits, which means five bisection steps.
-
-![Longitude and latitude bits interleaved into a 5-bit chunk, mapped to a single base32 character](assets/geohash/02-bit-interleave-base32.svg)
-
-Two properties follow directly from this construction:
-
-- **Prefixes are containment.** `9q8yy` is the cell containing `9q8yyk`, which contains `9q8yyk3`. A longer string names a smaller cell. So "is this point inside that region?" becomes a string prefix check, and "everything in this area" becomes a range scan such as `WHERE geohash >= '9q8yy' AND geohash < '9q8yz'`. No spatial extension is required, so this runs on Redis, DynamoDB, Postgres, or any sorted store.
-- **Nearby points usually share a prefix.** The curve preserves locality, so adjacent locations tend to agree on their leading characters. The word "usually" marks the limit, and section 5 covers it.
-
-That string property lets an ordinary sorted store do spatial work, which is why Geohash turns up in so many "design Uber, Yelp, or find-nearby" answers. The exception to "usually share a prefix" is a boundary problem, and it is where naive implementations go wrong.
-
----
-
-## 5. Cell boundaries and the 3×3 neighborhood
-
-> [!WARNING]
-> Two points 2 meters apart can land in cells with completely different prefixes. They straddle a cell boundary, and a boundary is where the high-order bits flip.
-
-![Two points a couple meters apart on opposite sides of a boundary get different hashes; querying the center cell plus its 8 neighbors recovers them](assets/geohash/03-boundary-9cell.svg)
-
-You stand just inside cell `9q8yyk`, and the nearest driver stands just across the line in `9q8yys`. If you fetch candidates only from your cell, you miss the closest driver. The result is a silent, wrong answer. It looks right in tests and fails in production, exactly at cell edges.
-
-The fix is to query the 3×3 neighborhood. Compute your cell and its 8 surrounding cells, union all their candidates, and then run the exact distance filter. This is why stage 2 of the pipeline says "cell plus neighbors." Every family needs the same neighborhood, and each one spells it differently:
-
-| Family | "Get the neighbors" is… |
-| --- | --- |
-| Geohash | compute the 8 adjacent cell strings (north, NE, E, …) |
-| Quadtree / R-tree | a range/box query that naturally spans the boundary |
-| S2 | expand to neighboring cell ids on the Hilbert curve |
-| H3 | `kRing(cell, 1)` → the 6 surrounding hexagons |
-
-A second boundary cost is subtler. A query radius may not fit one geohash precision. If the radius is bigger than a cell, you need more rings. If it is smaller than a cell, 9 cells fetch far too many candidates. Real systems pick the precision so that a cell is roughly the query radius, then expand by neighbor rings as needed.
-
----
-
-## 6. Geohash precision and cell size
-
-Each character adds 5 bits, which is about 2.5 bits per axis. The cell side therefore shrinks by roughly √(2⁵) ≈ 5.6× per axis with each character. Two anchor rows are enough to derive the rest:
-
-| Geohash length | Cell width (≈ at equator) | Good for |
+| Axis | Home cell bounds | Grid step |
 | --- | --- | --- |
-| 4 | ~39 km | city / metro region |
-| 5 | ~4.9 km | district, "neighborhoods near me" |
-| 6 | ~1.2 km | **ride-hail / food-delivery sweet spot** |
-| 7 | ~153 m | precise nearby search, store fronts |
-| 8 | ~38 m | building-level |
-| 9 | ~4.8 m | sub-building, lane-level |
+| Latitude | 37.770996° to 37.776489° | 0.005493° per row |
+| Longitude | −122.420654° to −122.409668° | 0.010986° per column |
 
-The anchor to remember is that length 6 is roughly a 1 km cell. That is the usual pick for proximity matching, because a 9-cell neighborhood then covers about 3 km. That radius suits "drivers near me" without pulling in thousands of candidates. The table assumes the equator. Cells are not equal-area as you move toward the poles, because longitude lines converge. That distortion is a real geohash weakness, and it is one reason S2 and H3 exist.
+Starting at the home cell, step by one grid interval in either direction until the cells cover both edges of the envelope. Its south edge lies in the first row south. Its north edge passes the first row north, which ends at about 37.781982°, and lies in the second row north. Its west edge lies one column west, and its east edge still lies in the home column. Encode the midpoint of each selected row and column intersection to get these eight keys. At the antimeridian, continue from the last column on one side to the first column on the other.
 
----
+| Grid row | Column west of rider | Rider's column |
+| --- | --- | --- |
+| Second north | `9q8yyn` | `9q8yyq` |
+| First north | `9q8yyj` | `9q8yym` |
+| Home row | `9q8yyh` | `9q8yyk` |
+| First south | `9q8yy5` | `9q8yy7` |
 
-## 7. Quadtree: subdivide where points are dense
+The cover has eight cells. A centered 3×3 lookup reads nine cells, including an east column the envelope never reaches, yet misses the second row north. With six-character keys in PostgreSQL, the eight cells become an equality list:
 
-Geohash, and any fixed grid, assumes points are spread out. Real points cluster heavily. Half the drivers in a metro can sit in 5% of its area, around downtown and the airport. A uniform grid then has near-empty cells in the suburbs and one overloaded cell downtown with 100,000 points. The data is indexed, but the hot query still scans that one cell.
+```sql
+SELECT driver_id, lat, lng, available, updated_at
+FROM driver_locations
+WHERE geohash COLLATE "C" IN (
+  '9q8yyn', '9q8yyq', '9q8yyj', '9q8yym',
+  '9q8yyh', '9q8yyk', '9q8yy5', '9q8yy7'
+);
+```
 
-A **quadtree** makes the subdivision adaptive. It starts with one cell for the whole region. When a cell exceeds a capacity threshold, it splits into four equal quadrants (NW, NE, SW, SE) and pushes its points down into them. Sparse regions stay one large cell. Dense regions keep subdividing until every leaf is small.
+Suppose the query finds the drivers in the figure plus a third at 37.7829°, −122.428°. The third driver's point is near a corner of the envelope, about 1,053 m from the rider. Assuming all three drivers are available, the distance filter returns the two at 50 m and 651 m. Apply the limit after filtering so it counts only eligible results.
 
-![A quadtree subdividing only where points are dense, leaving sparse regions as large cells, with the matching NW/NE/SW/SE tree](assets/geospatial-indexing/02-quadtree.svg)
+### Stopping an unrestricted search
 
-The payoffs and the costs:
+For unrestricted nearest-`K`, you can expand a fully covered radius and keep applying the same filter. Stop once at least `K` eligible records are within the covered radius. The distance to the `K`th result is then at most the covered radius, and every unsearched point is farther away. If you use an expanding set of cells instead, stop when the minimum possible distance to any unsearched cell exceeds the `K`th distance. Define what to return when there are fewer than `K` records in the search area, including any service boundary or maximum radius.
 
-- **Depth follows density.** A query in the empty suburbs prunes three-quarters of the world in one node comparison. A query downtown descends deeper, but each leaf still holds only a few points. The tree adjusts to wherever the points are.
-- **The tree changes on every write.** An insert may split a node. A driver who moves out of a cell must be deleted from one leaf and inserted into another. That is pointer-chasing mutation on a shared structure. It works well in one process's RAM. It is hard to shard across machines, because there is no sortable key to range-partition on, and concurrent writers contend on the tree under a heavy write rate.
+## 6. Choosing Geohash precision
 
-Quadtrees therefore work well as an in-memory index on one node, for clustered points that move. That fits live drivers in one city, held in the matching service's RAM. When you need to store the index in a database or shard it across a fleet, the sortable-key families (Geohash, S2, H3) work better, because a string or integer key range-partitions cleanly.
+For `p` characters, the first `5p` bits allocate `ceil(5p/2)` splits to longitude and `floor(5p/2)` to latitude. Divide the original span of each axis by two for each split on that axis. In degrees, longitude width is `360 / 2^ceil(5p/2)` and latitude height is `180 / 2^floor(5p/2)`.
 
----
+| Characters | Width at equator | Height | Width near latitude 38° |
+| ---: | ---: | ---: | ---: |
+| 4 | 39.1 km | 19.5 km | 30.8 km |
+| 5 | 4.89 km | 4.89 km | 3.85 km |
+| 6 | 1.22 km | 611 m | 963 m |
+| 7 | 153 m | 153 m | 120 m |
+| 8 | 38.2 m | 19.1 m | 30.1 m |
+| 9 | 4.77 m | 4.77 m | 3.76 m |
 
-## 8. R-tree: indexing extents
+These are approximate local distances on a sphere. A degree of latitude is about 111.2 km. A degree of longitude spans about `111.2 × cos(latitude)` km along a parallel, so east-west cells narrow at high latitudes. At 60° latitude, a six-character cell is about 611 m wide, half its equatorial width.
 
-Everything so far has assumed that your objects are points. But "which delivery zones contain me?", "which roads intersect this bounding box?", and "which counties does this storm cell cross?" all index extents: polygons, lines, and rectangles with real area. A point-cell scheme cannot represent a road that spans fifty cells.
+Finer cells reduce the extra area fetched at the query boundary. They also increase the number of cell lookups and may increase how often moving records cross a cell edge. Compare the cells per query, candidate counts, and update rates using real positions and radii. At a stadium, a finer grid may improve pruning, but a query that genuinely contains thousands of eligible drivers still has that work to do.
 
-The **R-tree** handles extents. It is the index that PostGIS, SQLite, and most other spatial databases use. Each object is wrapped in its **minimum bounding rectangle (MBR)**. Nearby MBRs are grouped into bigger MBRs, and the whole structure is balanced like a B-tree.
+For a concrete precision comparison, the same 800 m San Francisco envelope spans 4 rows by 2 columns at six characters. At seven characters it spans 12 rows by 14 columns, or 168 cell keys. The seven-character envelope fetches less excess area, but a store that sends one request per cell has more keys to read. Estimate how many rows each plan touches and check how many of those reads can be batched by partition.
 
-![Objects wrapped in minimum bounding rectangles R1 and R2, grouped into a balanced B-tree-like structure; a query box overlapping only R2 prunes R1's subtree](assets/geospatial-indexing/03-rtree.svg)
+## 7. Splitting dense areas with a quadtree
 
-To query, descend the tree and test box overlap. If the query rectangle does not intersect a node's MBR, skip that entire subtree. A point or window query visits only the boxes that could contain a hit.
+Fixed precision applies the same split schedule everywhere. A **point-region quadtree** stores points in leaf rectangles and subdivides dense regions. Start with a root rectangle and put points in its leaf. When a leaf exceeds its capacity, divide its rectangle into four quadrants and redistribute its points. The child rectangles are disjoint apart from their boundaries, and a consistent midpoint rule assigns each boundary point to one child. [Samet, quadtree variants](https://www.cs.umd.edu/~hjs/pubs/samettods04.pdf)
 
-Two properties set the R-tree apart:
+![A dense southeast quadrant is subdivided while sparse quadrants stay at the first level. The tree mirrors the subdivision.](assets/geospatial-indexing/02-quadtree.svg)
 
-- **It indexes real extents.** It is the only structure in this note that does, and that is the main reason to choose it.
-- **Its boxes can overlap, and overlap hurts pruning.** Two sibling MBRs can cover the same patch of space. A query then has to descend into several subtrees, and the pruning weakens. The R-tree variants (R\*-tree, R+-tree, bulk-loaded STR) differ mainly in how they reduce MBR overlap and dead space. The R-tree is also a balanced, disk-page-friendly tree, which is why databases can store it on disk. A quadtree built from pointers would thrash there.
+For a search near the airport, visit only nodes whose rectangles intersect the query envelope from section 5. At each matching leaf, fetch points and apply the distance filter. The figure uses a capacity of two. After the root splits, the five-point southeast region and its three-point southeast child split. A small query in dense space can skip neighboring leaves. Set a maximum depth or minimum cell size so repeated coordinates cannot trigger unbounded splitting. A leaf at that limit can hold more than the usual capacity.
 
-**Rule of thumb.** Points that need a shardable key: Geohash, S2, or H3. Points clustered in one node's RAM: quadtree. Real shapes and extents in a database: R-tree.
+Take a window wholly inside the southeast child's southeast region in the figure. At the root it visits SE and skips NW, NE, and SW. At the next node it again visits SE only. If the window covers the northwest leaf at the deepest level, the tree reads its one driver. If the window straddles that leaf's boundary with NE, it reads both leaves. Points in every other branch are ruled out by the bounding rectangles before the service evaluates individual distances.
 
----
+A moving driver may cross a leaf boundary and need a removal and an insertion. Splits and optional merges add work and can contend under concurrent updates. A city-local in-memory tree is a reasonable option when you control the writers. Across machines, route by stable coarse regions first and maintain a tree per region. Queries that cross a region boundary must read both owners.
 
-## 9. S2: cells on a sphere
+## 8. Pruning shape queries with an R-tree
 
-Geohash has two structural flaws. Its cells are not equal-area, and they stretch near the poles. Its lng/lat bisection also treats the Earth as a flat rectangle that wraps badly at ±180°. Google's **S2** avoids both problems by not treating the Earth as flat.
+A service may also ask which delivery zones cover the rider's location. Each zone is a polygon, so store a **minimum bounding rectangle** around the whole shape. A point outside that rectangle cannot be inside the polygon. A point inside the rectangle still needs a point-in-polygon test.
 
-![A sphere projected onto the six faces of a cube, each face threaded by a Hilbert curve, producing a sortable 64-bit cell id](assets/geospatial-indexing/04-s2-hilbert.svg)
+An **R-tree** stores object rectangles at its leaves and groups them into larger rectangles at internal nodes. Every parent box encloses all the boxes below it. The tree stays balanced, so a database can place nodes on disk pages.
 
-The construction has four steps:
+![The rider lies in R2 and in zone C's bounding box, but outside the zone itself.](assets/geospatial-indexing/03-rtree.svg)
 
-1. **Project the sphere onto a cube** (6 faces). This removes the polar singularity. No special "top of the map" exists where cells degenerate.
-2. **Thread each face with a Hilbert curve.** The Hilbert curve is smoother than Z-order. It never makes the long diagonal jumps that Z-order makes, so it preserves locality better.
-3. **Read out a 64-bit cell id.** Three bits select the face, and the rest encode the position along the Hilbert curve and the level.
-4. The id is a plain `uint64`. Parent and child cells share a prefix, so containment and hierarchy become integer prefix and range operations. This matches geohash strings, but on a proper sphere.
+The rider lies outside R1, so the lookup skips zones A and B. The R2 bounds include the rider, so the lookup tests its two boxes. The rider passes the box test for zone C and fails it for D. The point-in-polygon test then rejects C. If sibling rectangles overlap the query, visit both branches. Overlap increases the number of pages and objects checked, even when very few shapes actually match. A cell index can also serve shapes by covering them with cells and storing the same object ID under several keys. That approach adds storage, duplicate candidates, and update work for large or irregular shapes.
 
-S2 earns its place in two areas. The first is region covering. Given an arbitrary polygon, such as a city boundary, a search viewport, or a geofence, S2 computes a small set of cell ids at mixed levels that tile it. "Which indexed points fall inside this polygon?" then becomes a union of integer range scans. This is the main reason S2 powers geofencing and map queries. The second is a clean hierarchy with containment and no projection distortion, including at the poles.
+Long, thin shapes such as diagonal road corridors can have boxes that overlap a large part of the map. For workloads dominated by those shapes, measure how many candidates survive the box check and consider indexing smaller pieces under the same route ID.
 
-The cost is conceptual complexity and a heavier implementation, because you carry spherical geometry and a real library. Reach for S2 when hierarchy, containment, or polygon covering dominate. Do not reach for it just to find drivers near a point, where geohash is simpler.
+For a zone boundary that counts as inside, use a predicate with that boundary behavior. For example, PostGIS `ST_Covers(zone, rider)` can use a GiST spatial index for the box comparison and then test the actual geometry. [PostGIS ST_Covers](https://postgis.net/docs/ST_Covers.html)
 
----
+## 9. Covering regions with S2
 
-## 10. H3: hexagonal cells
+### Cell IDs and descendant ranges
 
-Uber's **H3** makes one more change, and it concerns neighbors. On a square grid, a cell has 8 neighbors at two different distances. The 4 edge neighbors are closer than the 4 diagonal corner neighbors. That asymmetry quietly corrupts any "expand the search outward" or "smooth this heatmap" operation. Hexagons fix it. A hexagon has exactly 6 neighbors, and all of them sit the same center-to-center distance away.
+**S2** divides a sphere into six cube-face regions. It recursively subdivides each face into four and projects the cells onto the sphere. The face is level 0 and the leaf is level 30. A Hilbert curve traverses each refined face by rotating or reflecting its traversal in each quadrant so consecutive cells share an edge. The curves on the six faces connect into one traversal. A pair of neighboring cells can still be separated in traversal order.
 
-![H3 hexagons with k-ring expansion: k=0 is the center cell, k=1 adds 6 equidistant neighbors, k=2 adds a clean 12-cell ring](assets/geospatial-indexing/05-hex-kring.svg)
+Each cell has a 64-bit unsigned ID. The first three bits identify the face. Each subdivision contributes two bits for a position in the local Hilbert traversal. A `1` bit after the path marks the level, and all remaining bits are zero. A child's path extends its parent's path, so all leaf IDs below a parent lie between two endpoints.
 
-That uniformity makes the proximity operation simple. **`kRing(cell, k)`** returns the cell plus all hexagons within `k` steps. These form concentric rings, about `1 + 3·k·(k+1)` cells in total. To widen the search, increase `k`. There is no 8-neighbor special case and no corner-versus-edge ambiguity, and each ring is a uniform distance band. Live proximity matching and demand heatmaps both suit this shape.
+```text
+[3 face bits][2 bits per level][1][remaining zero bits]
 
-H3 is hierarchical too. Each cell has a parent at the coarser resolution, and the cell id is a sortable 64-bit integer like S2's, so it shards and stores as cleanly.
+Face 2 at level 0:
+parent ID    0x5000000000000000
+first leaf   0x4000000000000001
+last leaf    0x5fffffffffffffff
+```
 
-> [!CAUTION]
-> Hexagons cannot tile a sphere perfectly. H3 needs 12 pentagon cells, placed over ocean to limit the damage. A child hexagon is not exactly contained by its parent, so the subdivision is approximate (≈, not =). H3's hierarchy is therefore slightly lossy, and S2's is not. If the requirement is exact nested containment, S2 is the better choice.
+The parent ID is the midpoint of the descendant range. If the level marker has numeric value `m`, subtract and add `m - 1` to get the first and last leaf IDs. For stored leaf IDs, a numeric scan between these inclusive endpoints reads the descendants. Use the library's range and neighbor operations in the application, and preserve unsigned order in the store if you depend on the raw order across faces. [S2 cell ID layout](https://s2geometry.io/devguide/s2cell_hierarchy.html)
 
-H3's sweet spot is uniform-radius proximity and analytics: ride demand, surge pricing, and supply-demand heatmaps. Equal-distance neighbors and clean ring expansion matter more there than perfect hierarchical containment.
+### Exterior region covering
 
----
+For a coastal delivery zone, suppose you store each driver's location as an S2 leaf ID. An **exterior covering** is a collection of cells whose union contains the whole zone. A covering may use a large cell P in the interior and two small cells Q and R along the coast. Read the leaf-ID interval from the first through the last descendant of P, then do the same for Q and R. That takes three range scans regardless of how many subdivisions separate P from the leaves. A driver in Q can still be offshore, so test the original polygon before returning a match. Using fewer, larger covering cells generally saves scans and admits more extra area.
 
-## 11. The comparison table
+![A simplified zone covered by one large cell P and two smaller boundary cells Q and R, each with a separate leaf-ID range.](assets/geospatial-indexing/09-s2-covering.svg)
 
-Each row answers one question: what query does this make cheap, and what does it cost?
+The figure shows what happens when you choose a coarser cover. The parent of Q and R includes two more cells outside the zone. Reading that parent trades one range lookup for more point checks. S2RegionCoverer lets you set a target cell count and constrain the levels it uses. A minimum level can force it to return more cells than the target. Read the entire cover, or use a different query plan if it exceeds the service budget. The query can also merge adjacent scan ranges when that reduces seeks without reading much extra data.
 
-| | Geohash | Quadtree | R-tree | S2 | H3 |
-| --- | --- | --- | --- | --- | --- |
-| **Cell shape** | rectangle (flat grid) | square, adaptive | bounding rectangles | sphere→cube quads | hexagons |
-| **Indexes** | points | points | **points + extents** | points + regions | points |
-| **Key / output** | base32 **string** | tree pointers | tree pointers | 64-bit int | 64-bit int |
-| **Sortable / shardable** | ✅ trivially (string) | ❌ tree, hard to shard | ❌ tree (on-disk in DB) | ✅ int | ✅ int |
-| **Hierarchy** | prefix = containment | parent/child quads | MBR nesting | prefix, **exact** | parent, **approximate** |
-| **Neighbors** | 8, must compute; **boundary trap** | box query | box query | curve-adjacent ids | **6, all equidistant** |
-| **Adapts to density** | ❌ fixed grid | ✅ subdivides | ✅ (groups objects) | ❌ fixed levels | ❌ fixed resolutions |
-| **Distortion** | bad near poles | flat-plane | flat-plane | **none (spherical)** | minor; 12 pentagons |
-| **Main strength** | dead simple, any KV store | clustered moving points in RAM | real shapes in a DB | **region/polygon covering** | **uniform k-ring proximity** |
-| **Lives in** | Redis geo, simple matching | in-memory game/match servers | PostGIS, SQLite, Oracle | Google Maps, geofencing | Uber, demand heatmaps |
+S2 gives nested spherical cells and handles regions that cross the antimeridian or reach a pole. Cell area still varies at the same level. A geographic neighbor can also be far away in ID order, so a numeric interval around the rider's ID alone cannot serve as a radius cover. [S2 cell hierarchy and region coverings](https://s2geometry.io/devguide/s2cell_hierarchy)
 
-One line per structure:
+## 10. Counting and comparing neighbors with H3
 
-- **Geohash.** The simplest option. It is just a sortable string, and you pay the boundary tax.
-- **Quadtree.** Adapts to clustering, but it is a mutable tree that is hard to shard.
-- **R-tree.** The only option for extents. Overlap between boxes is its main cost.
-- **S2.** Spherical geometry done correctly. Region covering is the reason to choose it.
-- **H3.** Hexagons, so every neighbor is equidistant. Its hierarchy is approximate.
+**H3** assigns a cell ID at a chosen resolution on a mostly hexagonal grid. On a regular hex grid, a cell shares an edge with six neighbors. That adjacency is useful for comparing pickup counts in neighboring cells or aggregating demand across several steps.
 
----
+### Counting steps on the grid
 
-## 12. Geohash in Go
+In a square grid, four neighbors share an edge. The four diagonal neighbors share a corner and their centers are `√2` times farther away in an ideal square grid. An ideal hexagonal grid gives six edge neighbors, all one step away and at the same center-to-center distance. The regular grid below counts shortest paths across edges.
 
-The Geohash encoder uses every idea above: the bisection, the bit interleave, the base32 chunking, and the neighbor query. The code below is idiomatic Go and uses only the standard library.
+![Nineteen cells in an ideal hex grid. The center is zero steps away, six cells are one step away, and twelve are two steps away.](assets/geospatial-indexing/10-h3-grid-steps.svg)
 
-First, encode, which interleaves longitude and latitude bisection bits into base32:
+In H3 4.x, `gridDisk(cell, k)` returns the cells up to `k` adjacency steps away, including the origin. The diagram shows the 19 cells in an ideal two-step disk. On the sphere, H3 has 12 pentagons at each resolution and cells vary in size. The step count measures crossings of cell edges. [H3 grid traversal](https://h3geo.org/docs/api/traversal/), [H3 cell statistics](https://h3geo.org/docs/core-library/restable/)
+
+The ring at step `k > 0` has six sides with `k` cells per side when each corner is counted once. So an ideal grid disk contains `1 + 6 × (1 + 2 + … + k) = 1 + 3k(k + 1)` cells. Use the actual returned cell IDs when aggregating on the sphere, especially near a pentagon. For pickup demand, a resolution-8 disk of one step uses the origin and neighboring cell IDs as lookup keys. Sum the pickups recorded in those cells during the time window, including the origin once.
+
+### Covering a search specified in meters
+
+For a local radius query against H3-indexed points, build a polygon that encloses the whole search circle, such as the latitude-longitude envelope in section 5. With H3 4.2 or later and a binding that exposes overlap mode, pass the polygon and the stored resolution to the experimental `polygonToCellsExperimental` operation with `CONTAINMENT_OVERLAPPING`. Read the returned cell keys and apply the exact distance test. The ordinary `polygonToCells` selects by cell center. A center outside the polygon can still belong to a cell containing a qualifying point. [H3 region functions](https://h3geo.org/docs/api/regions/), [H3 4.2 release](https://github.com/uber/h3/releases/tag/v4.2.0)
+
+If overlap mode is unavailable, use an index that can produce an exterior cover. For example, use the Geohash grid envelope or ask S2 to cover the spherical disk directly. Both require storing the corresponding keys. Replacing the overlap cover with a fixed number of H3 steps leaves the same coverage gap as a fixed Geohash neighborhood.
+
+### Rolling up counts across resolutions
+
+H3 also supports rolling up counts by logical parent ID. A child cell can cross its parent's geographic boundary. To count points by the actual boundary of a coarser H3 cell, assign each original point directly at that resolution. For density per square kilometer, divide each count by its cell's area. [H3 hierarchy and geographic containment](https://h3geo.org/docs/highlights/indexing/)
+
+## 11. Comparing the work each index does
+
+| Structure | Index lookup | Cost to check |
+| --- | --- | --- |
+| Geohash | Equality per covered cell or prefix range per ancestor | Cell lookups, candidate inflation, higher fan-out at fine precision |
+| Point-region quadtree | Traverse rectangles intersecting the search envelope | Tree mutation, maximum depth, queries spanning ownership regions |
+| R-tree | Traverse object bounding boxes that could match | Branch overlap, exact geometry checks |
+| S2 | Exterior covering followed by descendant ID ranges | Number of ranges versus excess coverage at the boundary |
+| H3 | Cell lookups, logical rollups, or grid traversal | Geographic coverage for metric queries, unequal areas for density comparisons |
+
+Compare these costs on one workload. For an 800 m search, measure candidate counts before and after the distance filter, the number of partitions read, and the write rate as objects move. A table of cell sizes alone cannot predict those numbers.
+
+## 12. Encoding and covering a radius in Go
+
+The encoder halves longitude and latitude in alternating order. The cover uses the same grid at the chosen precision. For a sphere of radius `R`, a search of `r` meters has angular radius `δ = r/R` radians. Latitude extends by `δ` in either direction, clipped at the poles. When the circle stays clear of both poles, its maximum longitude offset is `asin(sin(δ) / cos(φ))`, with the rider’s latitude `φ` in radians. Convert both angular offsets to degrees before applying them to the rider’s coordinates, then wrap cell columns at ±180°.
+
+This Go 1.21 example assumes validated inputs. Pass finite coordinates, latitude in `[-90, 90]`, longitude in `[-180, 180]`, precision from 1 to 9, a finite nonnegative radius, and a positive cell budget. The cover rejects a request whose rectangular envelope exceeds the caller's cell budget. That keeps a wide query from turning into an unbounded enumeration at a fine precision.
 
 ```go
 package geohash
 
-import "strings"
+import (
+	"fmt"
+	"math"
+	"strings"
+)
 
-// base32 alphabet (no a, i, l, o — visually ambiguous chars are omitted).
-const base32 = "0123456789bcdefghjkmnpqrstuvwxyz"
+const alphabet = "0123456789bcdefghjkmnpqrstuvwxyz"
+const earthRadiusM = 6_371_000.0
 
-// Encode turns a (lat, lng) into a geohash of the given character length.
-// Each character is 5 bits = 5 bisection steps, alternating lng/lat (Z-order).
 func Encode(lat, lng float64, chars int) string {
-	latRange := [2]float64{-90, 90}
-	lngRange := [2]float64{-180, 180}
+	// Use the same representation for the antimeridian on either side.
+	if lng == 180 {
+		lng = -180
+	}
+	lo := [2]float64{-180, -90}
+	hi := [2]float64{180, 90}
+	point := [2]float64{lng, lat}
 
-	var sb strings.Builder
-	bit, ch, evenBitIsLng := 0, 0, true
-
-	for sb.Len() < chars {
-		if evenBitIsLng { // even bits refine longitude
-			mid := (lngRange[0] + lngRange[1]) / 2
-			if lng >= mid {
-				ch |= 1 << (4 - bit) // east half → 1
-				lngRange[0] = mid
-			} else {
-				lngRange[1] = mid // west half → 0
-			}
-		} else { // odd bits refine latitude
-			mid := (latRange[0] + latRange[1]) / 2
-			if lat >= mid {
-				ch |= 1 << (4 - bit)
-				latRange[0] = mid
-			} else {
-				latRange[1] = mid
-			}
+	var hash strings.Builder
+	for i, digit := 0, 0; i < 5*chars; i++ {
+		axis := i % 2
+		mid := (lo[axis] + hi[axis]) / 2
+		digit <<= 1
+		if point[axis] >= mid {
+			lo[axis] = mid
+			digit |= 1
+		} else {
+			hi[axis] = mid
 		}
-		evenBitIsLng = !evenBitIsLng
-
-		if bit < 4 {
-			bit++
-		} else { // collected 5 bits → emit one base32 char
-			sb.WriteByte(base32[ch])
-			bit, ch = 0, 0
+		if i%5 == 4 {
+			hash.WriteByte(alphabet[digit])
+			digit = 0
 		}
 	}
-	return sb.String()
+	return hash.String()
+}
+
+func RadiusCells(lat, lng, radiusM float64, chars, maxCells int) ([]string, error) {
+	bits := 5 * chars
+	cols, rows := 1<<((bits+1)/2), 1<<(bits/2)
+	width, height := 360/float64(cols), 180/float64(rows)
+
+	angular := radiusM / earthRadiusM
+	latOffset := angular * 180 / math.Pi
+	south, north := math.Max(-90, lat-latOffset), math.Min(90, lat+latOffset)
+	// Pad the outside bounds slightly to keep numerically marginal cells.
+	const tolerance = 1e-10 // degrees
+
+	firstRow := max(0, int(math.Floor((south+90-tolerance)/height)))
+	lastRow := min(rows-1, int(math.Floor((north+90+tolerance)/height)))
+	firstCol, lastCol := 0, cols-1
+	if south > -90+tolerance && north < 90-tolerance {
+		ratio := math.Sin(angular) / math.Cos(lat*math.Pi/180)
+		lngOffset := math.Asin(math.Min(1, ratio)) * 180 / math.Pi
+		firstCol = int(math.Floor((lng + 180 - lngOffset - tolerance) / width))
+		lastCol = int(math.Floor((lng + 180 + lngOffset + tolerance) / width))
+		lastCol = min(lastCol, firstCol+cols-1)
+	}
+
+	count := int64(lastRow-firstRow+1) * int64(lastCol-firstCol+1)
+	if count > int64(maxCells) {
+		return nil, fmt.Errorf("radius needs %d cells, limit is %d", count, maxCells)
+	}
+
+	hashes := make([]string, 0, int(count))
+	for row := firstRow; row <= lastRow; row++ {
+		centerLat := -90 + (float64(row)+0.5)*height
+		for col := firstCol; col <= lastCol; col++ {
+			wrappedCol := (col%cols + cols) % cols
+			centerLng := -180 + (float64(wrappedCol)+0.5)*width
+			hashes = append(hashes, Encode(centerLat, centerLng, chars))
+		}
+	}
+	return hashes, nil
 }
 ```
 
-Each part of the code maps to a step above. The two `Range` pairs are the world being bisected, `evenBitIsLng` is the lng/lat interleave, and the 5-bit accumulator is the base32 chunking. Decode is the mirror image: replay the bits to recover the cell's bounding box, then return its center.
+Longitude columns are numbered from −180° eastward and latitude rows from −90° northward. At six characters the grid has 32,768 columns and 32,768 rows. The northern edge of the 800 m envelope is about 37.783504°. Its row is `floor((37.783504 + 90) / (180 / 32768)) = 23262`. The south edge falls in row 23259, giving the four rows in section 5. The function floors the envelope edges to get the first and last grid coordinates. It wraps any columns outside the normal range, then encodes each cell's midpoint to get its key. A query that touches a pole includes every longitude column in the affected rows because the pole can be stored with any longitude.
 
-Encoding alone still has the boundary problem from section 5. The query you actually run fetches your cell and its 8 neighbors, which is the 9-cell fix. It then passes those candidates to an exact distance filter:
+For the final filter, use the haversine formula with the same sphere radius. Use both latitudes (`φ₁` and `φ₂`), their difference (`Δφ`), and the longitude difference (`Δλ`) in radians. Then compute `a = sin²(Δφ/2) + cos(φ₁)·cos(φ₂)·sin²(Δλ/2)` and `distance = 2R·asin(sqrt(a))`. Clamp `a` to `[0, 1]` before the square root to account for rounding.
 
-```go
-// Neighbors returns the geohash cells immediately N, S, E, W, and diagonal
-// of the given cell — the 8 cells that, with the cell itself, form the 3x3
-// neighborhood you MUST scan so a boundary-straddling point isn't missed.
-func Neighbors(hash string) []string {
-	dirs := [8][2]int{
-		{0, 1}, {0, -1}, {1, 0}, {-1, 0}, // N, S, E, W
-		{1, 1}, {1, -1}, {-1, 1}, {-1, -1}, // NE, NW, SE, SW (in cell-space)
-	}
-	lat, lng, latErr, lngErr := decodeBox(hash) // cell center + half-heights
-	out := make([]string, 0, 8)
-	for _, d := range dirs {
-		nLat := lat + float64(d[1])*latErr*2 // step one full cell over
-		nLng := lng + float64(d[0])*lngErr*2
-		out = append(out, Encode(nLat, nLng, len(hash)))
-	}
-	return out
-}
+For the rider at 37.7763094°, −122.4194°, call `RadiusCells(lat, lng, 800, 6, 64)`. The result includes `9q8yyq`, the second cell north from section 5. Read the corresponding sets or index rows, deduplicate by driver ID where needed, and use great-circle distance for the final filter. If the budget is exceeded, route to an index that can cover the larger region within budget or reject it according to the query contract. Truncating the cell list would break coverage.
 
-// SearchArea is the candidate-generation step: the 3x3 neighborhood of cells.
-// The caller then runs exact haversine distance on the union of their members.
-func SearchArea(lat, lng float64, chars int) []string {
-	center := Encode(lat, lng, chars)
-	return append([]string{center}, Neighbors(center)...)
-}
-```
+## 13. Choosing an index for a workload
 
-The shape to remember is `SearchArea` (cheap and approximate, the index), then fetch the members of those 9 cells, then the exact `haversine` filter, then top-K. That is stages 2 and 3 of the pipeline in code. The index narrows the planet to nine cells, and the geometry picks the winners. Production systems store each driver under `geohash:<cell> → set of driver ids` in Redis (or in a `WHERE geohash IN (...)` range), so the 9-cell fetch is nine O(1) key reads.
+A ride service has two spatial reads. Dispatch asks for the closest available drivers within 800 m. Pricing asks for trip counts in a cell and its adjacent cells over the last 15 minutes. Both start from coordinates, but dispatch needs a complete metric search over moving points. Pricing needs stable group keys and a definition of adjacency.
 
----
+For dispatch, compare a Geohash cover over the existing key-value store with a point-region quadtree kept by each city's matcher. The application can enumerate Geohash cells and route them individually. The quadtree may inspect fewer candidates in dense areas, but moving drivers mutate the tree and cross-city searches still need both owners. Replay the same location stream against both designs. Compare p99 query time, the candidate count, and update lag near busy venues before choosing.
 
-## 13. HLD decision framework: which index for which workload
+For polygon workloads, first ask which objects the system stores. If it stores many delivery-zone polygons and asks which ones contain a rider, a database can prune the stored polygons by bounding box. If it stores many points and accepts an arbitrary viewport at query time, an S2 cover of the viewport can route range reads over the stored point IDs. Compare candidates per matching object and, for the distributed case, owners contacted per query.
 
-The spatial index is rarely the whole design, only one component of it. Narrow the choice to the cell shape the workload needs.
+For pricing, group completed pickups by H3 cell and sum the counts for the cells returned by `gridDisk`. This is a grid-based statistic whose boundary can be part of the product definition. If pricing instead needs a count within exactly 800 m, apply the same cover and distance filter to completed pickup events from the time window. You can reuse dispatch’s indexing code and search logic. Store the pickup events in their own index keyed by cell and time, since the live dispatch index contains each driver’s current location.
 
-![A decision tree mapping workloads to spatial index choice: extents to R-tree, in-memory points to quadtree, sortable-key points split between Geohash, S2, and H3](assets/geospatial-indexing/06-decision-map.svg)
+## 14. Location updates and production failures
 
-| Workload | Reach for | Why |
+The radius guarantee assumed a coherent snapshot. In a live service, the index can lag behind the record that owns the latest location. Suppose an update moves driver 42 from cell A into cell B. Removing A before B is visible creates a window in which neither cell can find the driver. Adding B first can leave both entries visible temporarily. A lookup can deduplicate duplicate IDs. A lookup over B alone cannot fill the gap while B's entry is missing.
+
+Use one transaction for the location record and cell key if they share a database. With separate membership sets, give each driver update a monotonically increasing version. An event moving the driver from A to B at version 8 tells the consumer to add B at version 8, then retire A at version 8. For each `(cell, driver ID)`, keep the latest version seen and whether the driver is present. The store compares the incoming version and writes the new state atomically. Ignore older versions and make repeat deliveries of the same version idempotent.
+
+A retirement writes a **tombstone**, an absent marker that retains the version. Start with A present at version 7. The move leaves A absent at version 8 and B present at version 8. If the old insertion of A at version 7 arrives again, A's tombstone rejects it. If the driver returns to A at version 9, the delayed retirement at version 8 also loses. Keep a tombstone until you can rule out replays at that version or earlier. Queries return only present memberships.
+
+Re-read the latest record's coordinates, availability, and age before offering the driver. This suppresses stale hits. Newly eligible drivers can still be absent until the index catches up, so measure update-to-query lag and define how stale the service can be. Reserve a driver with an authoritative conditional update at assignment time.
+
+| Symptom | What to check | Response |
 | --- | --- | --- |
-| **Uber/Lyft live driver matching** | Geohash or H3 | sortable cell key in Redis; H3 if you want clean k-ring radius growth |
-| **"Restaurants/stores near me" (Yelp)** | Geohash | precision-6/7 string, range scan, simplest possible thing that works |
-| **Delivery geofencing / "am I in this zone?"** | S2 or R-tree | region covering (S2) or polygon containment (R-tree) on real boundaries |
-| **Map / search viewport (polygon) queries** | S2 | region covering turns an arbitrary polygon into a few integer range scans |
-| **Ride-demand / surge / supply heatmaps** | H3 | equal-area-ish hexagons + uniform neighbors make per-cell aggregates comparable |
-| **Static region membership (which county?)** | R-tree | classic point-in-polygon over fixed extents, lives in PostGIS |
-| **Clustered moving points, one service's RAM** | Quadtree | adaptive to hotspots; no need for a shardable key |
+| Results disappear near an edge | Compare covered cells with a brute-force search over the same snapshot and metric | Fix the cover and keep tests for boundaries, wide radii, and the antimeridian |
+| One venue dominates p99 latency | Measure entries per cell and requests per shard separately | Finer cells can improve pruning. Splitting a busy cell across shards spreads load but still requires reading its buckets |
+| Recently moved drivers are absent | Compare the latest record version with index membership and consumer lag | Repair missing updates and enforce the stated freshness policy |
+| Results drop during a resolution change | Compare indexed versions and completeness under both resolutions | Backfill the new index from a snapshot, replay subsequent updates, and verify it has caught up through the cutover point |
+| A query spanning two owners returns only half its results | Compare the planned cell list with the shards that replied | Retry failed shards within the latency budget, or return an explicit partial-result status |
 
-State the **access pattern** first: point-radius candidate generation, polygon containment, or heatmap aggregation. The index choice then follows almost automatically.
+If a stadium cell concentrates writes on one owner, store its members across buckets such as `hash(driver_id) mod 8`. Include the bucket in the partition key, such as `(cell, bucket)`, and route buckets across distinct owners. Each driver update writes to one bucket within the cell. A query for that cell reads all eight buckets, so the number of owners contacted can increase even though the number of candidate drivers stays the same.
 
----
+For partial shard replies, decide whether the caller can act on an incomplete result. A missing shard can contain the closest driver even when every returned candidate has an exact distance. Track shard completeness alongside latency so the client can retry or handle a flagged partial result. During a resolution change, keep readers on the complete old index until the new index includes all writes up to the agreed cutover version.
 
-## 14. Failure modes in production
+## 15. Interview and design checks
 
-Spatial indexes fail in specific, nameable ways:
+Start by stating the distance model, radius or nearest-`K` requirement, result limit, and acceptable location age. Show how one write stores the location and how one read finds every cell that could contain a match. Explain which candidates get filtered, how cross-shard reads are handled, and what protects assignment if two requests select the same driver.
 
-- **The boundary miss.** Querying only the home cell silently drops neighbors across a cell edge. Mitigation: always query the 9-cell or `kRing(·,1)` neighborhood, then apply the exact distance. If a "nearest" result is occasionally off by a few meters, this is almost always the cause.
-- **Hot cells.** A fixed grid puts a stadium, an airport, or downtown at rush hour into one cell that holds a large share of all points. The candidate set explodes, and one shard overloads. Mitigation: use an adaptive structure (quadtree), finer precision in dense areas, or secondary sharding within a hot cell.
-- **Skipping the exact filter.** The index returns points that are in the cell, which is not the same as points within the radius. A cell is larger than the radius near its corners, so returning candidates as the answer ships points that are too far. The exact `haversine` or polygon filter is required.
-- **Projection and polar distortion.** Geohash and any flat grid have cells of unequal area. "All cells are about 1 km" is false near the poles and noticeably off at high latitudes. If equal area matters, for analytics or fair bucketing, use S2 or H3, and remember that H3 has 12 pentagons.
-- **Stale moving objects.** A driver who has moved may not have updated their cell yet, so they appear in the wrong candidate set or miss the right one. Mitigation: set a TTL on location entries, re-index on movement, and treat the index as a hint that the exact step re-validates.
-- **Re-indexing and precision changes.** Changing the geohash length or the H3 resolution invalidates every stored key. It needs a full backfill and rebuild, usually double-buffered: build the new index alongside the old one, then swap atomically. Pin the precision cluster-wide, as you pin Bloom filter `m` and `k`.
-- **Shard crossings.** A query radius that spans two shards' key ranges turns one lookup into a scatter-gather. Choose precision so that a typical neighborhood stays in one shard, and accept the fan-out for the rare wide query.
+<details><summary>1. A charger is 400 m away in a cell two columns east. Can a 3×3 search followed by an exact filter find it?</summary><p>No. The cell is outside the searched neighborhood. Cover the 400 m query region first, then compute distance from the original coordinates. A brute-force comparison over the same snapshot should include the charger in both results.</p></details>
 
-Every failure in this list comes from trusting the index's candidates as the final answer. Treat the index output as a hint, and let the exact step decide.
+<details><summary>2. A bike rental search needs the nearest five bikes with no initial radius. A fully covered 500 m search returns four bikes inside the circle and three extra candidates outside it. Can you stop?</summary><p>Expand the covered radius. The fifth candidate from the current cell set can be outside 500 m, and an unsearched cell may contain a closer bike. Stop when you have five qualifying bikes inside a fully covered radius or reach the service's search limit.</p></details>
 
----
+<details><summary>3. A zone lookup returns a rider outside the polygon but inside its bounding box. How do you fix it, and where does the boundary policy go?</summary><p>Keep the box check to select candidates, and run the point-in-polygon predicate before returning a zone. Choose whether the polygon's boundary qualifies and use a predicate with that convention.</p></details>
 
-## 15. Interview framing
+<details><summary>4. An index returns a stale driver but omits a driver whose location just moved into range. Which problem can a read of the latest records fix?</summary><p>Re-reading the latest records can reject the stale candidate. The omitted driver never entered the candidate list. Check the versioned location update and the index's measured freshness, then decide how the service handles lag.</p></details>
 
-**The four-part answer.** Practise until you can give it in this order:
+<details><summary>5. A prefix scan for 9q8yy uses 9q8yyz as its exclusive end. Which rows can disappear?</summary><p>Rows in cell 9q8yyz are still descendants of 9q8yy. Use 9q8yz as the exclusive end so the scan includes every valid descendant.</p></details>
 
-1. Cost: the index returns a candidate set, never the final answer. Its error is a few extra candidates, or a point across a cell boundary, and the exact geometry step recovers from both.
-2. Mechanism: a space-filling curve maps 2-D coordinates to one sortable key that preserves locality, so an ordinary sorted store can run range and prefix scans for "near me."
-3. Tuning: choose a precision so that a cell is about the query radius. Always scan the cell and its neighbors (9-cell or `kRing`). Choose the family by query shape: string key (Geohash), shapes (R-tree), region covering (S2), uniform proximity (H3), or in-RAM clustering (quadtree).
-4. Failure modes: boundary misses, hot cells, projection distortion, and stale moving points. Each one comes from trusting the index instead of the exact filter behind it.
+<details><summary>6. Your S2 cover returns nine cells when the system can read only eight ranges. What can you change?</summary><p>Try a coarser covering or merge ranges where the extra candidates fit the budget, then still apply the polygon check. Dropping a covering cell can miss qualifying points.</p></details>
 
-**Questions you'll get:**
+<details><summary>7. A driver moves from A to B at version 8. A retry tries to insert the driver into A at version 7. Which state rejects it?</summary><p>A keeps an absent marker at version 8 after the move. The store compares the incoming version with that marker and rejects version 7. If the retirement had erased the membership and its version, the stale retry could look like a new insertion.</p></details>
 
-- "Why not a B-tree on (lat, lng)?" It prunes only one dimension. "Near me" is a 2-D range query, so the second coordinate cannot prune. (section 1)
-- "How do you find nearby without missing anyone?" Query the cell plus its 8 neighbors, union the candidates, then apply exact distance. Raise the boundary problem before they ask. (section 5)
-- "Geohash vs. S2 vs. H3?" Geohash is the simplest sortable string. S2 is spherical, with region covering and exact hierarchy. H3 uses hexagons and uniform k-ring, with approximate hierarchy. Pick by query shape. (section 11)
-- "What about delivery zones and polygons?" These are extents, not points, so use an R-tree or S2 region covering. (sections 8 and 9)
-- "A million drivers move every second. How do you keep the index fresh?" Treat the index as a hint with a TTL. Re-index on movement, let the exact step re-validate, and handle hot cells with adaptive precision or sub-sharding. (section 14)
+## 16. Related designs
 
-**The trap to avoid:** the candidate set must never be the answer. The index exists to make the exact computation cheap, not to replace it. A design that returns "everything in the cell" as "the nearest" is wrong at every boundary and corner.
-
----
-
-> **Related:** the [Ride-Matching HLD](../10-problems/04-ride-matching.md) puts this to work end-to-end (location pipeline, sharding, hot cells), and [LSM Trees](../04-storage/04-lsm-trees.md) shows the same "cheap filter in front of expensive work" pattern with Bloom filters instead of cells.
+- [Ride Matching](../10-problems/04-ride-matching.md) follows the location index through updates, sharding, and assignment.
+- [Specialized data structures](00-overview.md) puts spatial lookup alongside other techniques for reducing query work.

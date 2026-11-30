@@ -60,5 +60,5 @@
 <text class="lm" x="1106.0" y="300.0" text-anchor="start" style="fill:#0a58b8">CDC, events</text>
 <path d="M1034,200 C944,320 362,320 332,242" fill="none" stroke="#0a58b8" stroke-width="1.3" stroke-dasharray="5 4" marker-end="url(#aa)"/>
 <text class="lm" x="502.0" y="330.0" text-anchor="middle" style="fill:#0a58b8">invalidations and purges go back out from the SoT</text>
-<text class="lm" x="32.0" y="410.0" text-anchor="start">Each layer is a derived copy that can be stale, evicted, or wrong. Latency grows toward the right, so most reads must stop in the first boxes.</text>
+<text class="lm" x="32.0" y="410.0" text-anchor="start">Each layer is a derived copy that can be stale, evicted, or wrong. The earlier a box answers a read, the less of your infrastructure the read uses.</text>
 </svg>

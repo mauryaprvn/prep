@@ -45,7 +45,7 @@
   <text x="692" y="114" text-anchor="middle" class="mb">350 s</text>
   <line x1="814" y1="98" x2="842" y2="98" stroke="#a9bcd2" stroke-width="2.5"/>
   <rect x="848" y="66" width="232" height="64" rx="10" fill="#ffffff" stroke="#dce4ee" stroke-width="1"/>
-  <text x="964" y="92" text-anchor="middle" class="l">order service</text>
+  <text x="964" y="92" text-anchor="middle" class="l">edge server</text>
   <text x="964" y="114" text-anchor="middle" class="mb">120 s</text>
   <text x="32" y="162" class="s">Each timer counts the same idle period. The connection ends when the first one expires.</text>
   <line x1="300" y1="192" x2="300" y2="452" stroke="#e8eef7"/>
@@ -67,7 +67,7 @@
   <rect x="300" y="270" width="147" height="38" rx="4" fill="url(#gInk)" stroke="#a9bcd2" stroke-width="1.5"/>
   <text x="373" y="295" text-anchor="middle" class="mb">60 s</text>
   <text x="463" y="295" class="s">stops offering it; the next call dials a fresh one</text>
-  <text x="32" y="358" class="l">order service</text>
+  <text x="32" y="358" class="l">edge server</text>
   <rect x="300" y="334" width="294" height="38" rx="4" fill="url(#gInk)" stroke="#a9bcd2" stroke-width="1.5"/>
   <text x="447" y="359" text-anchor="middle" class="mb">120 s</text>
   <text x="610" y="359" class="s">closes only after the client stopped using it</text>

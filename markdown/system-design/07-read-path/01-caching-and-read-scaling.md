@@ -1,60 +1,95 @@
 # Caching and Read Scaling
 
-Say your profile endpoint, `GET /users/{id}`, takes 200,000 reads a second. Each response is about 2 KB, so that's 400 MB/s, roughly 3.2 Gbit/s, and every read is a query on the primary database. You've already looked at the plan. It's a primary-key lookup, and there's nothing left to tune in the query itself. The database is answering the same small set of questions a few hundred thousand times a second and doing the full work every time.
+Say your profile endpoint, `GET /users/{id}`, takes 200,000 reads a second. Each response is about 2 KB, so that's 400 MB/s, roughly 3.2 Gbit/s, and every read is a primary-key lookup on the primary database. There's nothing left to tune in the query. The database answers the same small set of questions a few hundred thousand times a second and does the full work every time.
 
-So you put Redis in front of it. How much load that takes off the database depends on the hit rate:
+So you put Redis in front of it, and the database now sees only the misses.
 
-```text
-hit rate   reads that reach the DB (200,000/s total)
-99 %       2,000/s
-95 %       10,000/s     5x more than at 99 %
-90 %       20,000/s
-```
+<details><summary>Predict: the cache's hit rate drops from 99 % to 95 %. How many more reads reach the database?</summary>
+Five times as many. At 99 % the database gets 1 % of 200,000/s, which is 2,000/s. At 95 % it gets 10,000/s, and at 90 % it gets 20,000/s. On a hit-rate graph the drop from 99 to 95 looks small.
+</details>
 
-Dropping from 99 % to 95 % looks like a small wobble on a hit-rate graph, and it sends five times as many queries to the database. That wouldn't matter if the database still had its old capacity, but by then it usually doesn't. Once the cache ships, the database only sees miss traffic, so that's the load you size it for. A few points of hit rate can then push it over the edge while the hit-rate graph still looks fine.
+> [!IMPORTANT]
+> Once the cache ships, you size the database for miss traffic. A few points of hit rate can then overload it while the hit-rate graph still looks fine.
 
-The cache is also a second copy of the data, and a copy can be wrong in ways the database can't. It can hand out the value from before the last write, or another tenant's value if the key left out the tenant. When a hot key expires, ten thousand readers can miss at the same moment and all go to the database you just downsized.
-
-Redis isn't the only copy, either. Every layer between the client and the database can hold one:
+The cache is also a second copy of the data, and a copy can be wrong in ways the database can't. It can return the value from before the last write, or another tenant's value if the key left out the tenant. Every layer between the client and the database can hold such a copy:
 
 ![Layered read path from the client to the source of truth, with typical latency per layer](assets/caching-and-read-scaling/01-layered-read-path.svg)
 
-The store that accepts the write is the **source of truth** (SoT). It's correct by definition, since "correct" just means "agrees with the SoT". Every other box in the figure is a **derived copy**: a replica, a cache, a materialized view, a search index, a CDN object, or a copy on the user's device. Any derived copy can be stale, evicted, or missing, and sooner or later each of them will be.
+The store that accepts the write is the **source of truth** (SoT). It's correct by definition, since "correct" means "agrees with the SoT". Every other box is a **derived copy**: a replica, a cache, a materialized view, a search index, a CDN object, or a copy on the user's device. Any derived copy can be stale, evicted, or missing.
 
-So for each layer you add, you should be able to say what it stores, under which key, who writes it, who invalidates it, what happens on a miss, and what happens when the layer itself goes down.
+For each layer you add, answer six questions. Here are the answers for the Redis cache in front of `GET /users/{id}`:
 
-## 1. Fix the query before you add a tier
+| Question | Redis cache for `GET /users/{id}` |
+|---|---|
+| What does it store? | The serialized `User`, about 2 KB |
+| Under which key? | `user:v3:{id}` |
+| Who writes it? | The reader, after a miss |
+| Who invalidates it? | The writer, after the commit |
+| What happens on a miss? | Read the primary, then fill the key |
+| What happens when the layer is down? | Read the primary, with a concurrency cap |
 
-Before any of that, make sure the query isn't the problem.
+## 1. How fresh each read must be
 
-An **index** is a separate structure over one or more columns. It turns a scan into a lookup whose cost grows with the logarithm of the table size instead of with the table size. The database updates it in the same transaction as the row, so the index can never disagree with the table and you never have to think about it going stale. A cache gets no such guarantee.
+Give each read a freshness tier before you pick a layer. The tier rules layers out: a read that must be strong can't come from any derived copy.
 
-People mix up indexes and caches because both make reads faster, but they fix different problems. An index makes one query cheaper. A cache means fewer queries run at all. If the plan shows a sequential scan over ten million rows, add the index and you're done: there's no second copy and nothing to go stale. If 200,000 clients want the same forty rows, the index is already doing its job, and the database still runs 200,000 index lookups a second. No index helps with that. A cache can't fix the sequential scan either, because the scan runs again on the first miss after a restart.
+| Tier | Guarantee | Who can serve it | Example |
+|---|---|---|---|
+| Strong read-after-write | Once the write returns, every reader sees it | Only the SoT | Payment status, account balance |
+| Read-your-writes | The writer sees their own write at once; other readers may lag | The primary, or a replica that has replayed past the write (section 3) | "Did my profile edit save?" |
+| Bounded staleness | Readers lag by at most a stated limit | A cache or view whose bound you engineer | A feed 5 s old is fine; 5 min old is a bug |
+| Eventual | Readers converge, with no stated limit | Any derived copy | Follower counts, trending lists |
+| Approximate | An estimate by design | Counters and sketches | "2.1M views" |
 
-A **covering index** goes one step further. It includes every column the query selects, so the database answers from the index pages and never reads the row. You pay for it on every write, since each extra column is more index to update and more pages to keep in memory.
+Most caching sits in the bounded tier, and the bound is whatever your TTL and your invalidation add up to.
 
 > [!CAUTION]
-> Read the query plan before you add a cache. A missing index costs less to fix than a cache tier costs to run, and a cache in front of a bad query only hides it until the first miss storm. Then you have the bad query and a cold cache at the same time.
+> Strong consistency on every read costs too much, and most reads don't need it. Eventual consistency on every read is the worse mistake, because money and permissions can't be eventual.
 
-Once the plan is as good as it gets and the primary is still out of CPU, the next step is to run that same query on more machines.
+## 2. Indexes and query plans
 
-## 2. Read replicas, and the bug they introduce
+Before you add a copy, make sure the query itself isn't the problem.
 
-A **read replica** is an asynchronous copy of the primary that serves reads and doesn't accept writes from clients. The primary streams its changes to each replica, and the replica applies them in order. [Replication](../05-scaling-data/01-replication.md) covers how that stream works and how replicas get built.
+An **index** is a separate structure over one or more columns. It turns a scan into a lookup whose cost grows with the logarithm of the table size. The database updates it in the same transaction as the row, so it can't go stale. A **covering index** also includes every column the query selects, so the database answers from the index pages and never reads the row. Each extra column costs more work on every write.
 
-Replicas are the right tool when the primary is short on CPU or IO and the queries need the SQL engine: joins, range scans, ad hoc filters, any workload where you can't list the queries ahead of time. Read capacity grows almost linearly. Four replicas handle about four times the reads, and that holds even for one very popular row, because every replica has every row. A cache cluster can't do that, and section 9 shows why.
+<details><summary>Predict: 200,000 clients a second read the same forty rows, each by primary key. Does another index help?</summary>
+No. The index already makes each lookup cheap. The cost is the number of lookups, and only running fewer queries (a cache) or running them on more machines (replicas) reduces that.
+</details>
 
-Replicas have real limits, though. A replica can be a millisecond behind the primary, or thirty seconds behind under load or behind a long transaction. Each one stores the whole data set, so adding read capacity for one hot table means paying for an entire database. Rows that are hot for writes get no help, because the lock contention stays on the primary. And a replica read is still a network hop plus parse, plan and execute, typically 5 to 50 ms, so no number of replicas gets you to one millisecond.
+| | Index | Cache |
+|---|---|---|
+| Fixes | One expensive query, such as a scan over ten million rows | One cheap query run 200,000 times a second |
+| Kept current by | The database, in the same transaction as the row | Your code, plus a TTL |
+| Can be stale | No | Yes |
+| After a restart | Still there | Empty, so the first misses run the query again |
 
-The lag causes a bug you'll probably hit in the first week of sending reads to replicas. A user changes their display name and the write commits on the primary. Your handler redirects them to their profile, that `GET` lands on a replica forty milliseconds behind, and they see the old name. They refresh, hit a different replica, and see the old name again. As far as they can tell, the save didn't work. This is a **read-your-writes** violation, and plain replica routing produces it by default.
+> [!CAUTION]
+> Read the query plan before you add a cache. A cache in front of a slow query hides it until the first miss storm, and then you have the slow query and a cold cache at the same time.
 
-The simplest fix is to send any read that follows a write to the primary. That's correct for that request and costs primary CPU. A sticky session goes further and pins the user to the primary for N seconds after any write. It's correct for that user, but it complicates load balancing and connection pooling. Lag-aware routing reads each replica's reported lag and falls back to the primary above a threshold. It adapts to lag spikes, but the lag figure itself arrives late, so the threshold is a guess.
+Once the plan is as good as it gets and the primary is still out of CPU, run the same query on more machines.
 
-The first option only covers the request right after the write, and the other two are correct only while the lag stays under N seconds or under the threshold. A position check doesn't depend on timing. The write returns its log position, you keep that position in the user's session or a cookie, and a replica can serve that user only after it has replayed past it. This needs support from the database, such as `pg_last_wal_replay_lsn()` in PostgreSQL or `WAIT_FOR_EXECUTED_GTID_SET` in MySQL, and it's the most work of the four.
+## 3. Read replicas and read-your-writes
 
-Failover brings its own trouble, and you usually find it during an incident. After a failover the new primary is whichever replica got promoted, and the other replicas may be ahead of it or behind it, so reads can briefly go backwards in time. If your application cached the old primary's address, it also keeps writing to a machine that's no longer the primary until DNS or service discovery catches up.
+A **read replica** is an asynchronous copy of the primary that serves reads and doesn't accept writes from clients. The primary streams its changes to each replica, and the replica applies them in order. [Replication](../05-scaling-data/01-replication.md) covers how that stream works.
 
-When you're choosing between a replica and a cache, it usually splits like this:
+Replicas fit when the queries need the SQL engine: joins, range scans, ad hoc filters, any workload where you can't list the queries ahead of time. Four replicas handle about four times the reads, even for one very popular row, because every replica has every row. A cache cluster can't spread one key that way (section 10).
+
+| Limit | Why |
+|---|---|
+| Lag | A millisecond behind normally; thirty seconds under load or behind a long transaction |
+| Cost | Each replica stores the whole data set, even when only one table is hot |
+| Write-hot rows | Lock contention stays on the primary |
+| Latency floor | A network hop plus parse, plan and execute: 5 to 50 ms |
+
+The lag causes a bug you'll probably hit in the first week. A user changes their display name and the write commits on the primary. Your handler redirects them to their profile, that `GET` lands on a replica forty milliseconds behind, and they see the old name. They refresh, hit another replica, and see the old name again. This is a **read-your-writes** violation, and plain replica routing produces it by default.
+
+| Fix | How | Correct while | Cost |
+|---|---|---|---|
+| Primary after a write | Send the read that follows a write to the primary | That one request only | Primary CPU |
+| Sticky session | Pin the user to the primary for N seconds after any write | Lag stays under N seconds | Complicates load balancing and connection pooling |
+| Lag-aware routing | Skip replicas whose reported lag is over a threshold | Lag stays under the threshold, and the reported lag itself arrives late | The threshold is a guess |
+| Log-position check | The write returns its log position, which you keep in the session; a replica serves that user only after replaying past it | Always | Needs database support, such as `pg_last_wal_replay_lsn()` in PostgreSQL or `WAIT_FOR_EXECUTED_GTID_SET` in MySQL |
+
+Failover adds two more problems. The new primary is whichever replica got promoted, and the other replicas may be ahead of it or behind it, so reads can briefly go backwards in time. And an application that cached the old primary's address keeps writing to it until DNS or service discovery catches up.
 
 | Situation | Better choice |
 |---|---|
@@ -65,15 +100,24 @@ When you're choosing between a replica and a cache, it usually splits like this:
 | Sub-millisecond latency target | Cache, or a local in-process cache |
 | Read-after-write is non-negotiable | The primary, and neither of the other two |
 
-A replica is the same SQL engine on more hardware. It won't get below about five milliseconds, and serving one row 200,000 times a second costs it as much as serving 200,000 different rows. To get past that, you store the answer itself, keyed by what was asked, so most reads never reach SQL at all.
+A replica still runs SQL for every read. To get below about five milliseconds, you store the answer itself, keyed by what was asked.
 
-## 3. Cache-aside, and the race it leaves open
+## 4. Cache-aside
 
-**Cache-aside**, also called lazy loading, is where you start unless you have a specific reason not to. The application checks the cache first. On a miss it reads the database and writes the result back into the cache. The cache sits beside the read path and knows nothing about your database.
+**Cache-aside**, also called lazy loading, is where you start unless you have a reason not to. The application checks the cache first. On a miss it reads the database and writes the result into the cache. The cache sits beside the read path and knows nothing about the database.
 
 The usual first use is an **object cache**: a key-value map from an entity's ID to its serialized value, so `user:v3:123` holds the bytes for user 123.
 
 ![Cache-aside read and write paths](assets/caching-and-read-scaling/02-cache-aside.svg)
+
+The figure's cache steps are three Redis commands. The fourth checks a key by hand:
+
+| Command | Does | Reply |
+|---|---|---|
+| `GET user:v3:123` | Reads the cached bytes | The value, or nil on a miss |
+| `SET user:v3:123 <bytes> EX 600` | Stores the value with a 10-minute TTL | `OK` |
+| `DEL user:v3:123` | Drops the key after a write | `1`, or `0` if it was already gone |
+| `TTL user:v3:123` | Shows the seconds left | `-2` if the key is missing, `-1` if it has no TTL |
 
 ```go
 // Cache-aside object read with explicit serialization and a TTL as a safety net.
@@ -104,56 +148,58 @@ func UpdateUser(ctx context.Context, u *User) error {
 }
 ```
 
-A few choices in that code need explaining.
+> [!IMPORTANT]
+> On a write, commit to the database first, then delete the key. Delete it; don't set the new value.
 
-Start with the `v3` in the key. It's the schema version of the serialized struct, and you need it. Say you add a field to `User` and deploy. The new binary now reads bytes the old binary wrote, and most decoders accept that without complaint: they fill in the fields they recognize and leave the new one at its zero value. There's no error. You just get users whose `plan` is `""` and whose `created_at` is the zero time, for as long as the TTL allows. Decode errors won't catch this, so bump `user:v3` to `user:v4` whenever the struct changes, and the new code can no longer read an old value at all. You get one wave of misses after the deploy, but you know it's coming and can rate-limit it.
+<details><summary>Predict: why delete the key instead of setting the new value?</summary>
+A set stores whatever the writer has in hand. When two writers race, their sets can land in either order and leave the older value in the cache until the TTL. Two deletes can also land in either order, but the key ends up empty either way, and the next reader loads the current row.
+</details>
 
-The serialization format matters at this QPS too. JSON is easy to read in `redis-cli` and expensive to parse 200,000 times a second. `msgpack` keeps the field names, so a text-heavy value barely shrinks. Protobuf drops field names and comes out smaller. How much you save depends on the ratio of field names to field values in your payload, so measure with your own data before you switch.
+<details><summary>Predict: what goes wrong if you delete the key first and then commit?</summary>
+Between your delete and your commit, a reader misses, reads the old row (still the committed one), and puts it back in the cache. Then your write commits, nothing deletes the key again, and the old value stays for the full TTL.
+</details>
 
-On a write, the code deletes the key instead of setting the new value. A set stores whatever the writer has in hand, and when two writers race, their sets can land in either order and leave the older value in the cache for good. Deletes don't have that problem. Whichever one lands last, the key ends up empty and the next reader loads the current row.
+> [!WARNING]
+> Bump the version in the key, `user:v3` to `user:v4`, whenever the cached struct changes. Most decoders read old bytes without an error: they fill the fields they recognize and leave a new field at its zero value, so users get `plan = ""` until the TTL runs out. With a new version the new code can't read an old value at all. You get one wave of misses after the deploy, which you can plan for and throttle.
 
-It also writes the database first and deletes the cache second. If you do it the other way round, you'll see stale values regularly. Between your delete and your commit there's a gap in which a reader misses, reads the old row (still the committed one), and puts it back in the cache. Then your write commits, nothing deletes the key again, and the stale value stays for the full TTL.
+The serialization format matters at 200,000 reads a second. JSON is easy to read in `redis-cli` and expensive to parse. `msgpack` keeps the field names, so a text-heavy value barely shrinks, while Protobuf drops them and comes out smaller. Measure with your own payloads before you switch.
 
-Getting the order right still leaves a smaller race, and no ordering removes this one:
+### The stale-fill race
+
+Getting the order right still leaves a smaller race, and no ordering removes it:
 
 ![The stale-fill race in cache-aside: a slow reader writes an old value after the writer deletes the key](assets/caching-and-read-scaling/03-stale-fill-race.svg)
 
-1. Reader R misses and reads v1 from the database.
-2. Writer W commits v2 and deletes the key.
-3. R, which was slow, now sets the key to v1.
-4. Every subsequent reader gets v1 until the TTL expires.
+R has to read before W commits and write after W deletes, so the window is small. It widens when reads slow down, which happens under load. Once R's write lands, nothing in cache-aside removes it before the TTL.
 
-For this to happen, R has to read before W commits and write after W deletes, so the window is small. It gets wider when reads slow down, though, and reads slow down under load, which is when you can least afford stale data. Once R's write lands, nothing in cache-aside fixes it. The stale value stays until the TTL runs out.
+| Fix | How it works | Closes the race? |
+|---|---|---|
+| Lease | On a miss the cache gives the reader a token. A delete invalidates outstanding tokens, and the cache rejects a set that carries a dead token, so R's late write is dropped. Facebook's memcache works this way ([Nishtala et al., NSDI 2013](https://www.usenix.org/conference/nsdi13/technical-sessions/presentation/nishtala)) | Yes |
+| Versioned set | Store the row version with the value, and set through a Lua script that overwrites only a lower version, so R's v1 loses to W's v2 in either order | Yes |
+| Delayed second delete | Delete the key again after a delay longer than a typical read | No: a read slower than the delay still gets through |
+| Short TTL | Limits how long a stale value survives | No, but keep one with any fix |
 
-Two techniques close the race. The first is a **lease**. On a miss, the cache gives the reader a token. A delete invalidates any outstanding tokens, and the cache rejects a set that carries a dead token, so R's late write is dropped. Facebook's memcache works this way ([Nishtala et al., NSDI 2013](https://www.usenix.org/conference/nsdi13/technical-sessions/presentation/nishtala)). The second is a **versioned set**. You store the row version with the value and set through a Lua script that overwrites only if the incoming version is higher, so R's v1 loses to W's v2 whichever arrives first. The difference between them is where the ordering information lives: with a lease it's in the cache, and with a versioned set it's in your data.
-
-Two cheaper measures narrow the window without closing it. A delayed second delete deletes the key again after a delay longer than a typical read. It's easy to build, and a read slower than the delay still gets through. A short TTL limits how long a stale value can survive, and you keep one whichever fix you choose.
+A lease keeps the ordering information in the cache, and a versioned set keeps it in your data.
 
 > [!WARNING]
-> Don't fill the cache from a lagging replica right after a write. The replica returns the row from before the write, the cache stores it, and no writer is left to delete it, so it stays stale for the full TTL. A longer TTL makes this worse. For keys that were just written, fill from the primary or use a versioned set.
+> Don't fill the cache from a lagging replica right after a write. The replica returns the row from before the write, the cache stores it, and no writer is left to delete it, so it stays stale for the full TTL. For keys that were just written, fill from the primary or use a versioned set.
 
-## 4. Who loads the database, and where the write goes
+## 5. Cache patterns
 
-Cache-aside is one of several named patterns, and the names follow a scheme. Each pattern answers two questions. On a read miss, does your application load the database, or does the cache? And on a write, does the value go through the cache, around it, or only into the cache, to be written to the database later?
+Cache-aside is one of several named patterns. Each one answers two questions. On a read miss, does your application load the database, or does the cache? On a write, does the value go through the cache, around it, or only into it, to reach the database later? The suffix in each name gives the answer.
 
 ![Cache strategies: who loads the database on a miss, and where a write goes](assets/caching-and-read-scaling/04-cache-patterns.svg)
 
-The suffix in each name gives the answer:
+<details><summary>Predict: Redis goes down. What happens to reads and writes under cache-aside, and under write-through?</summary>
+Under cache-aside, reads miss and go to the database, so they get slower, and writes still commit. A <code>DEL</code> that failed during the outage leaves a stale key until its TTL if Redis kept its data. Under write-through, every write waits on the cache, so writes stop.
+</details>
 
-- `-aside`: the cache sits beside the path. Your application loads the database on a miss.
-- `-through`: the cache sits in the path. The cache loads the database on a read miss (read-through), or writes the database before returning (write-through).
-- `-around`: the write goes around the cache to the database. The cache fills on the next read.
-- `-behind` or `-back`: the cache acknowledges the write immediately and writes the database later.
+Write-through puts the cache on every write, so each write waits on two systems in a row. In return, reads see a write almost at once. That's worth it when writes are rare and reads must see them right away.
 
-Most of the differences are small. Three of them can decide a design.
+> [!CAUTION]
+> Write-behind acknowledges a write before it's durable. The cache says yes, a flusher writes the database later, and a crash in between loses a write the client saw succeed. Use it for data you can rebuild, such as view counts, or put a durable queue between the cache and the database.
 
-Write-through puts the cache on every write. Each write waits on two systems in a row, and a Redis outage stops writes, where with cache-aside it would only slow reads down. In return, reads see a write almost immediately. That trade is worth it when writes are rare and reads must see them right away.
-
-Write-behind acknowledges a write before it's durable. The cache says yes, a flusher writes the database some time later, and a crash in between loses the write while the client believes it succeeded. That's fine for view counts and not fine for anything you can't reconstruct. If you want write-behind for data that matters, put a durable queue between the cache and the database so pending writes survive a crash. At that point you've built a write-ahead log, and it's worth asking whether you wanted one.
-
-Stale-while-revalidate returns the old value straight away and refreshes it in the background. No reader waits on the origin, so your p99 stops following database latency. The cost is that everyone who reads during the refresh gets a value a few seconds old. For user-facing reads, where a few seconds of staleness goes unnoticed and slow pages don't, this is usually the right default. Section 8 builds it from a soft TTL.
-
-Refresh-ahead reloads hot keys on a timer before they expire. That helps for a key read constantly. For a key read rarely, you're spending origin queries on values nobody asked for.
+Stale-while-revalidate returns the old value at once and refreshes it in the background, so your p99 stops following database latency. For user-facing reads it's usually the right default. Section 9 builds it from a soft TTL.
 
 | Pattern | Read path | Write path | Stale window | Use when |
 |---|---|---|---|---|
@@ -165,48 +211,32 @@ Refresh-ahead reloads hot keys on a timer before they expire. That helps for a k
 | Refresh-ahead | Cache returns; a refresher reloads hot keys early | Same as the base pattern | Small | Hot keys with a predictable read rate |
 | Stale-while-revalidate | Return stale at once; refresh in the background | Same as the base pattern | The grace window | Latency matters more than seconds of freshness |
 
-Where the copy lives (in the process, in a distributed cache, at the edge) is a separate decision. These patterns decide who keeps the copy up to date. Settle the pattern first, then pick where the copy goes.
+## 6. Cache keys
 
-## 5. What belongs in the key
+The key is the only thing that keeps two different values apart, so it has to include everything the value depends on.
 
-The key is the only thing keeping two different values apart in the cache, so it has to include everything the value depends on. Each part of a good key prevents a specific bug:
+> [!IMPORTANT]
+> Build keys as `entity:vN:{tenant}:{variant}:{id}`. If the response changes with something, the key has to change with it.
 
-1. A namespace for the entity type, such as `user:`, `doc:`, `feed:`, `acl:`. Without it you can't invalidate a whole class of keys, and you can't tell what a key is when you find it in a memory dump.
-2. The schema version, as in section 3: `user:v3:123`.
-3. The tenant or region scope in any multi-tenant system: `tenant:acme:doc:v5:abc`.
-4. Every variant the value depends on: locale, device class, experiment arm, currency. If the response changes with it, the key has to change with it.
-5. No plaintext personal data, because keys show up in logs, slow-query output and monitoring dashboards.
-6. A stable serialization for any derived part. Sort parameters before you hash them, or the same logical query produces different keys.
+| Part | Example | Without it |
+|---|---|---|
+| Namespace | `user:`, `doc:`, `acl:` | You can't invalidate a class of keys, or tell what a key is in a memory dump |
+| Schema version | `user:v3:` | Old bytes decode silently into the new struct (section 4) |
+| Tenant or region | `tenant:acme:` | Two tenants share a key, and one sees the other's data |
+| Every variant | Locale, device class, experiment arm, currency | One user gets another user's variant |
+| No plaintext personal data | An ID or a hash, not an email address | The address shows up in logs, slow-query output and dashboards |
+| Stable serialization | Parameters sorted before hashing | One logical query produces many keys |
 
-```text
-# Object cache
-user:v3:{user_id}
-tenant:{tenant_id}:doc:v5:{doc_id}
-
-# List cache (paginated)
-feed:v2:user:{user_id}:page:{cursor}
-post:{post_id}:comments:v1:page:{cursor}
-
-# Query-result cache (deterministic hash)
-search:v7:{sha1(query_norm + filters_norm + sort_norm)}
-
-# Negative cache (the lookup returned not found)
-neg:user:{user_id}
-
-# Permission cache (one decision)
-acl:v4:{tenant_id}:{subject}:{relation}:{object}
-
-# Configuration or feature flag (small, read by every instance)
-flag:v9:{flag_name}:{user_segment_hash}
-
-# Regional or variant
-product:v2:region=us-east:locale=en-US:device=mobile:{product_id}
-
-# Generational invalidation (bump the generation to drop a whole class)
-user:v3:gen:{generation_id}:{user_id}
-```
-
-Put together, the shape is `entity:vN:{tenant}:{variant}:{id}`.
+| Cache | Key shape |
+|---|---|
+| Object | `user:v3:{user_id}`, `tenant:{tenant_id}:doc:v5:{doc_id}` |
+| Paginated list | `feed:v2:user:{user_id}:page:{cursor}` |
+| Query result | `search:v7:{sha1(query_norm + filters_norm + sort_norm)}` |
+| Absence | `neg:user:{user_id}` |
+| Permission decision | `acl:v4:{tenant_id}:{subject}:{relation}:{object}` |
+| Feature flag | `flag:v9:{flag_name}:{user_segment_hash}` |
+| Regional variant | `product:v2:region=us-east:locale=en-US:device=mobile:{product_id}` |
+| Generation | `user:v3:gen:{generation_id}:{user_id}`; bump the generation to drop a whole class |
 
 | Anti-pattern | Why it fails |
 |---|---|
@@ -218,11 +248,9 @@ Put together, the shape is `entity:vN:{tenant}:{variant}:{id}`.
 
 Write a test for the last row. A unit test that checks every key-building function emits a tenant segment catches in CI what a customer would otherwise report.
 
-## 6. Lists, query results, and the caches inside your process
+## 7. Lists, query results, and absence
 
-So far every read has been a point lookup by ID, which the object cache handles well. Plenty of endpoints aren't like that. `listOrdersByUser`, `search?q=`, `homeFeed(user, cursor)` and `viewCount(video)` each break the object cache in a different way.
-
-To pick a cache shape for one of them, start with the shape of the read: point, range, ranked, text search or aggregate. A `GET` is ideal for a point lookup and useless for "ranked top 100". Then look at reuse, meaning how many distinct keys exist and whether each is read often enough to earn its memory. A key read once is pure overhead. Ask how much of the cached value a single change forces you to rewrite. Finally, check risk and size, because a permission decision or a 50 MB value changes the answer whatever the latency looks like.
+So far every read has been a point lookup by ID. `listOrdersByUser`, `search?q=`, `homeFeed(user, cursor)` and `viewCount(video)` each break the object cache in a different way. Pick a cache shape from four things: the shape of the read (point, range, ranked, text search or aggregate), how often each distinct key is read again, how much of the value one change rewrites, and the risk and size of the value.
 
 | Access pattern | Cache shape | Bad fit, and why |
 |---|---|---|
@@ -237,40 +265,37 @@ To pick a cache shape for one of them, start with the shape of the read: point, 
 
 ### The list cache
 
-A list cache serves calls like `getCommentsForPost(post_id)` or `getFollowers(user_id)`. If you serialize the whole list under one key, every insert rewrites all of it, and that gets worse as the list grows. Store the list as IDs in a structure where you can change one element cheaply, and keep the bodies in the object cache. A new comment then touches one element, and many lists share one copy of each body.
+A list cache serves calls like `getCommentsForPost(post_id)`. If you serialize the whole list under one key, every insert rewrites all of it. Store the IDs in a structure where one element changes cheaply, and keep the bodies in the object cache:
 
-| Structure | Order | Page by | Cost of one write | Use when |
-|---|---|---|---|---|
-| Redis LIST (`LPUSH`/`LRANGE`) | Insertion | Index range | O(1) prepend | Append-only tail: chat, activity |
-| Redis ZSET (`ZADD`/`ZRANGE ... BYSCORE REV`) | A score: time or rank | Cursor = last score | O(log n) | Timelines, deduplication, cursor pages |
-| JSON array of IDs under one key | Any | In the client | O(n) rewrite | Small lists that rarely change |
+![Caching a list of comments: one blob rewritten on every insert, compared with a sorted set of IDs and bodies in the object cache](assets/caching-and-read-scaling/05-list-cache.svg)
 
-```text
-Anti-pattern (one blob; write cost grows with list length):
-  SET post:42:comments  <JSON of all 5,000 comments>
-  new comment ⇒ GET (decode 5,000) → append → SET (encode 5,000)
+A new comment `c_919` on post 42, and two page reads:
 
-Better (IDs in a ZSET, bodies in the object cache):
-  write a new comment c on post 42:
-    SET   comment:v1:{c.id}  <body>                       # body stored once
-    ZADD  post:42:comments:ids  {c.ts}  {c.id}            # O(log n): changes ONE element
-    ZREMRANGEBYRANK post:42:comments:ids 0 -(N+1)         # keep only the newest N
+| Command | Does | Reply |
+|---|---|---|
+| `SET comment:v1:c_919 <body>` | Stores the body once | `OK` |
+| `ZADD post:42:comments:ids 1700000007310 c_919` | Adds one ID, scored by time, in O(log n) | `1`, the number of new members |
+| `ZREMRANGEBYRANK post:42:comments:ids 0 -1001` | Keeps only the newest 1,000 | The number removed |
+| `ZRANGE post:42:comments:ids +inf -inf BYSCORE REV LIMIT 0 20` | Reads the first page, newest first | Up to 20 IDs |
+| `ZRANGE post:42:comments:ids <cursor> -inf BYSCORE REV LIMIT 0 20` | Reads the next page, from the last score returned downward | Up to 20 IDs, including any already returned at that score |
+| `MGET comment:v1:c_919 comment:v1:c_918 …` | Fetches the page's bodies in one round trip | The values, with nil for any evicted body |
 
-  read a page (newest first, cursor = last timestamp returned):
-    ids    = ZRANGE post:42:comments:ids  cursor  -inf  BYSCORE REV LIMIT 0 n
-    ids    = ids minus the IDs already returned at score == cursor
-    bodies = MGET comment:v1:{id1} comment:v1:{id2} ...   # one round trip for the page
-```
-
-The cursor is inclusive, and the reader drops any IDs it already returned at that exact score. An exclusive cursor, written `(cursor` in Redis, looks simpler, but it skips every comment that shares a timestamp with the last one on the previous page. Two comments posted in the same millisecond are enough to lose one, and you're unlikely to see that in local testing.
+> [!WARNING]
+> Page with an inclusive cursor and drop the IDs you already returned at that score. An exclusive cursor, `(1700000001044`, skips every comment that shares the last score on the previous page. In the figure, `c_917` and `c_916` share a score, and an exclusive cursor after `c_917` would never return `c_916`.
 
 `ZREVRANGE` and `ZREVRANGEBYSCORE` have been deprecated since Redis 6.2, though they still work. New code uses `ZRANGE` with `REV` and `BYSCORE` ([Redis `ZRANGE`](https://redis.io/docs/latest/commands/zrange/)). A sorted-set range read costs O(log n + k) for k returned elements.
 
-Cap the list with `ZREMRANGEBYRANK` or `LTRIM` so a hot thread can't grow a key without bound, and send deep pages to a database index scan. Nobody pages to comment 4,000 often enough to make caching it worthwhile. To invalidate a whole list at once, bump a generation key such as `post:42:comments:gen` instead of issuing thousands of deletes.
+| Structure | Order | Page by | Cost of one write | Use when |
+|---|---|---|---|---|
+| Redis LIST (`LPUSH`/`LRANGE`, `LTRIM` to cap) | Insertion | Index range | O(1) prepend | Append-only tail: chat, activity |
+| Redis ZSET (`ZADD`/`ZRANGE ... BYSCORE REV`) | A score: time or rank | Cursor = last score | O(log n) | Timelines, deduplication, cursor pages |
+| JSON array of IDs under one key | Any | In the client | O(n) rewrite | Small lists that rarely change |
+
+Send deep pages to a database index scan, since nobody pages to comment 4,000 often enough to make caching it worthwhile. To invalidate a whole list, bump a generation key such as `post:42:comments:gen` instead of issuing thousands of deletes.
 
 ### The query-result cache
 
-Here the key is a hash of the normalized query and its parameters. Store row IDs as the value and hydrate them from the object cache. Normalization decides the hit rate: two requests that mean the same thing have to produce the same key.
+Here the key is a hash of the normalized query and its parameters. Store row IDs as the value and hydrate them from the object cache. Normalization decides the hit rate, because two requests that mean the same thing have to produce the same key.
 
 ```go
 // Equivalent queries must produce ONE key, or the hit rate is near zero.
@@ -286,34 +311,42 @@ func queryKey(sql string, params map[string]any) string {
 //   "SELECT *  FROM p"          ==  "select * from p"
 ```
 
-Even with perfect normalization, the hit rate is `repeatedQueries / totalQueries`, and that ratio depends on your users, not your code. If `search?q=…&filters=…` is close to unique per user, the hit rate stays near zero, and you've built a cache tier that costs RAM and a network hop and gives almost nothing back. So cache only the popular queries. Count query frequency with a counter or a Count-Min sketch, cache the top-K with a short TTL of 30 to 60 seconds, and send the long tail to the search index or a replica.
+Even with perfect normalization, the hit rate is `repeated queries / total queries`, and that ratio depends on your users, not your code. If `search?q=…&filters=…` is close to unique per user, the hit rate stays near zero. Cache only the popular queries: count query frequency with a counter or a [Count-Min sketch](../09-specialized-structures/06-count-min-sketch.md), cache the top-K for 30 to 60 seconds, and send the long tail to the search index or a replica.
 
 > [!CAUTION]
-> A query cache that stores every query can end up with a hit rate around 2 %. You're then running a whole cache tier, with its own failure modes and on-call pages, to take 2 % of the load off the database.
+> A query cache that stores every query can end up with a hit rate around 2 %. You then run a whole cache tier, with its own failure modes and on-call pages, to take 2 % of the load off the database.
 
-### The local in-process cache
+### Caching absence
 
-A local cache is a bounded map on the application's own heap. The common eviction policy is LRU (least recently used), built from a hash map plus a doubly linked list. The map gives O(1) lookup, the list keeps keys in recency order so eviction pops the tail in O(1), and every hit moves its node to the head. In Go, `hashicorp/golang-lru` gives you this. On the JVM, Caffeine uses W-TinyLFU instead, which also weighs how often a key is read. Whichever you use, set a per-entry TTL as well as a size limit.
+A **negative cache** stores the fact that a key doesn't exist. Without one, a request for a deleted user, an enumeration probe walking `/user/1`, `/user/2`, or a password reset for an unknown address is always a miss and always a database query, so a scanner gets every request through to your primary. The read path checks `neg:user:123` before it goes to the database, and a miss writes one of two keys:
 
-A hit takes microseconds and never touches the network. The catch is that N instances hold N separate copies, which can return N different answers at the same moment, and no invalidation message reaches all of them at once. So keep a local cache for values that are identical on every instance (configuration, feature flags, decoded JWT public keys) and for values where a second or two of disagreement between instances doesn't matter. A one-second TTL works well here. It caps the disagreement at one second and still removes almost all the load, and section 9 uses it for hot keys.
+| The database lookup | Command |
+|---|---|
+| Found the row | `SET user:v3:123 <bytes> EX 300` |
+| Found nothing | `SET neg:user:123 1 EX 30` |
+
+The negative TTL is how long a newly created object can stay invisible. Keep it to 10 to 60 seconds, or delete the negative key when the object is created.
+
+> [!WARNING]
+> A scanner asking for ten million absent IDs fills the cache with negative keys and evicts the hot entries. Cap the negative keyspace, scope it per client, or put a [Bloom filter](../09-specialized-structures/01-bloom-filters.md) in front of it. Also make a 403 look the same whether or not the resource exists, or the cache tells a scanner which IDs exist.
 
 <details><summary>Check yourself: you cache <code>listOrdersByUser(user_id, page)</code> as a serialized JSON page with a 5-minute TTL. A user places an order and does not see it. What are the two separate problems?</summary>
-First, invalidation: a new order has to invalidate that user's cached pages, and with one key per page you don't know how many pages exist, so a targeted delete is unreliable. Bump a generation key for the user instead, or cache page 1 only. Second, shape: with a serialized page, the new order rewrites the whole page, and the same order body is copied into every cached page it appears on. Store order IDs in a ZSET scored by creation time and hydrate the bodies from the object cache, so the insert is one `ZADD`.
+First, invalidation: a new order has to invalidate that user's cached pages, and with one key per page you don't know how many pages exist, so a targeted delete is unreliable. Bump a generation key for the user instead, or cache page 1 only. Second, shape: with a serialized page, the new order rewrites the whole page, and the same order body is copied into every cached page it appears on. Store order IDs in a ZSET scored by creation time and hydrate the bodies from the object cache, so the insert is one <code>ZADD</code>.
 </details>
 
-## 7. Invalidation
+## 8. Invalidation
 
-Every pattern so far has put off one question: when a value changes, who removes the old copy, and how long does the old copy live until then? There are three basic ways to handle it.
+When a value changes, something has to remove the old copy, and the old copy lives until it does. There are three families of methods:
 
-The simplest is time. The entry expires on its own after N seconds. You configure nothing else and the cache never hears about writes, so a value can be stale for the whole TTL.
-
-The second is an event. Something that knows about the write removes the entry: the writer itself, or a consumer reading a change stream. Staleness is then bounded by how long the event takes to arrive. If the event is lost, you're back to waiting for the TTL.
-
-The third is identity. Nothing gets removed. The key changes instead, so readers stop asking for the old value and it ages out of memory with nothing pointing at it. The schema version from section 3 works this way, and so do generation keys. There's no message to lose, but the reader has to learn the current version before it can build the key.
+| Family | How the old copy goes away | Stale for |
+|---|---|---|
+| Time | The entry expires after N seconds; the cache never hears about writes | Up to the whole TTL |
+| Event | Something that knows about the write deletes the entry: the writer, or a consumer of a change stream | Until the event arrives; a lost event leaves it until the TTL |
+| Identity | The key changes, so readers stop asking for the old value and it ages out of memory | No message to lose, but readers must learn the current version to build the key |
 
 | Method | Family | Correctness risk | Read cost | Failure mode |
 |---|---|---|---|---|
-| TTL only | Time | Stale for up to the TTL | None | A hot key expires: stampede (section 8) |
+| TTL only | Time | Stale for up to the TTL | None | A hot key expires: stampede (section 9) |
 | Delete on write | Event | The stale-fill race | None | A lost delete: stale until the TTL |
 | Write-through update | Event | Stale if one of the two writes fails | None; writes slower | A cache outage stops writes |
 | Event-driven (CDC or app events) | Event | Correct if delivery is reliable | None | Consumer lag becomes your stale window |
@@ -322,62 +355,29 @@ The third is identity. Nothing gets removed. The key changes instead, so readers
 | Tag-based purge | Event | Only as good as tag coverage | None | A missing tag: silent staleness |
 | CDN purge | Event | Propagation takes seconds to minutes | None | A failed purge: the world serves old content |
 
-In practice, start with cache-aside, delete on write, and a TTL as the backstop. The delete keeps values fresh, and the TTL limits how long a value stays stale when a delete fails. Once many caches in many regions need the same invalidation, move from deletes issued by the writer to an event bus, so the writer doesn't need to know who's caching what. For a schema change, bump the version in the key; never flush the cache to deploy. For a shared list with many writers, bump a generation instead of doing targeted deletes, because you can't reliably list every key.
+> [!IMPORTANT]
+> Start with cache-aside, delete on write, and a TTL as the backstop. The delete keeps values fresh, and the TTL limits how long a failed delete leaves a value stale.
 
-Most invalidation incidents come from one of two mistakes. The first is a **lost delete**: the database commit succeeded and the `DEL` failed, so the value is stale for the full TTL and nothing is going to fix it. Deletes are idempotent, so retry them. For anything that matters, publish the invalidation on a bus with at-least-once delivery, because an in-process retry dies with the pod. The second is a **mass invalidation**: a deploy bumps a version or a script deletes a million keys, and a million misses reach the origin within a second. Stagger it, or bump a generation and let the old generation's TTLs expire on their own schedule.
+Move to an event bus once many caches in many regions need the same invalidation, so the writer doesn't need to know who caches what. For a schema change, bump the key version instead of flushing the cache. For a shared list with many writers, bump a generation, because you can't reliably list every key.
 
-### Caching absence
+| Mistake | What happens | Fix |
+|---|---|---|
+| Lost delete | The commit succeeded and the `DEL` failed, so the value stays stale for the full TTL | Retry, since deletes are idempotent. For data that matters, publish the invalidation on a bus with at-least-once delivery, because an in-process retry dies with the pod |
+| Mass invalidation | A deploy bumps a version or a script deletes a million keys, and a million misses reach the origin within a second | Stagger it, or bump a generation and let the old entries expire on their own TTLs |
 
-A **negative cache** stores the fact that a key doesn't exist, so repeated lookups for it stop at the cache. Without one, a request for a deleted user, an enumeration probe walking `/user/1`, `/user/2`, or a password reset for an unknown address is always a cache miss and always a database query. An attacker scanning IDs gets every request through to your primary.
+Every method here keeps a TTL as the backstop. For an ordinary key, expiry costs nothing. For a key that a hundred thousand clients want, expiry sends all of them to the database at once.
 
-```text
-on miss:
-  v = db.get(k)
-  if v is None:
-    cache.set("neg:" + k, "MISS", ttl=30s)
-    return None
-  cache.set(k, v, ttl=300s)
-  return v
-```
+## 9. Cache stampedes
 
-Negative caching sits in this section because its one real setting is an invalidation question: how long can a newly created object stay invisible? That's the negative TTL. Keep it short, 10 to 60 seconds, or delete the negative entry when the object is created.
+A **cache stampede**, or thundering herd, happens when one hot key expires or is deleted and every concurrent reader misses at once. Each reader goes to the origin and rebuilds the same value. The number of readers that pile up is the read rate times the refill time.
 
-Watch two more things. Don't let the negative cache leak existence through timing or headers. A 403 has to look the same whether the resource exists or not, or the cache becomes an enumeration oracle. And a scanner asking for ten million absent keys will fill the cache with junk and evict the hot entries, so cap the negative keyspace, scope it per client, or put a [Bloom filter](../09-specialized-structures/01-bloom-filters.md) in front of it.
+<details><summary>Predict: <code>product:v2:p_42</code> takes 50,000 reads a second and its refill takes 20 ms. How many queries reach the database when it expires?</summary>
+About 1,000: 50,000/s × 0.02 s. Those queries slow the database, and if a refill now takes 200 ms, the herd becomes 50,000/s × 0.2 s = 10,000.
+</details>
 
-All three approaches keep the TTL as a backstop, and so far expiry has looked free. For an ordinary key it is. For a key that a hundred thousand clients want, expiry sends all of them to the database at once.
+![Origin queries for one hot key with no protection, with per-process singleflight, and with a fleet-wide lock and soft TTL](assets/caching-and-read-scaling/06-stampede.svg)
 
-## 8. The herd that arrives when a hot key expires
-
-A **cache stampede**, or thundering herd, happens when one hot key expires or is deleted and every concurrent reader misses at once. Each of them goes to the origin on its own and rebuilds the same value.
-
-The number of readers that pile up is the read rate times the rebuild time:
-
-```text
-herd = read rate × refill time
-50,000 reads/s × 20 ms  = 1,000 concurrent origin queries
-50,000 reads/s × 200 ms = 10,000 concurrent origin queries
-```
-
-Both lines are the same key, and the second is where the first leads. The first thousand queries slow the database down. A slower database means a longer refill time, which means a bigger herd, which slows the database further. And you sized this database for the traffic it gets while the cache is working, so it has no spare capacity for miss traffic on this scale.
-
-![Origin queries for one hot key with no protection, with per-process singleflight, and with a fleet-wide lock and soft TTL](assets/caching-and-read-scaling/05-stampede.svg)
-
-Take `product:v2:p_42` at 50,000 reads a second. Here's one expiry with no protection, with singleflight, and with a fleet-wide lock plus a soft TTL (60 seconds soft, 300 seconds hard, as described under Soft TTL below):
-
-```text
-No protection (hard TTL expires):
-  every reader in the refill window misses → 1,000+ queries on the DB primary
-  DB CPU → 100 %, latency → seconds, app pools fill up, failure spreads
-
-Singleflight in each process:
-  one query per app server → 200 servers = 200 DB queries
-
-Fleet lock + soft TTL:
-  reader 1 takes lock:product:v2:p_42 (5 s lease) and rebuilds
-  every other reader gets the soft-expired value at once
-  reader 1 writes the cache and releases the lock
-  the DB gets 1 query
-```
+A slower database means a longer refill, which means a bigger herd, which slows the database further. And you sized this database for the miss traffic of a working cache, so it has no spare capacity for this. The figure's three panels are the three fixes below, in the order you'd add them.
 
 ### Singleflight, inside one process
 
@@ -393,7 +393,6 @@ func GetProduct(ctx context.Context, id string) (*Product, error) {
 	}
 	// Only one goroutine per key runs the loader; the others wait for it.
 	v, err, _ := g.Do(key, func() (any, error) {
-		// Do not use the first caller's ctx: if that caller cancels, every waiter fails.
 		lctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
 		defer cancel()
 		p, err := db.LoadProduct(lctx, id)
@@ -410,13 +409,19 @@ func GetProduct(ctx context.Context, id string) (*Product, error) {
 }
 ```
 
-Look at the `context.WithoutCancel` call. Without it, the loader runs on the first caller's context, so when that one client disconnects, its cancellation reaches the shared loader and every waiting request fails with it. The loader works on behalf of many requests, so it gets its own lifetime and its own timeout.
+> [!WARNING]
+> Don't run the shared loader on the first caller's context. If that client disconnects, its cancellation reaches the loader, and every request waiting on it fails too. `context.WithoutCancel` plus a timeout gives the loader a lifetime of its own.
 
-Singleflight only coalesces requests within one process. With 200 application servers you get 200 origin queries instead of 1,000. That's an improvement, and it's still 199 more than you need.
+Singleflight coalesces only within one process, so 200 application servers send 200 queries instead of 1,000.
 
 ### One rebuilder for the whole fleet
 
-To get down to a single query, you need a lock every process can see.
+To get down to one query, take a lock that every process can see:
+
+| Command | Does | Reply |
+|---|---|---|
+| `SET lock:product:v2:p_42 <token> NX PX 5000` | Takes the lock if no one holds it, with a 5-second lease | `OK`, or nil if it's taken |
+| `EVAL "if redis.call('GET', KEYS[1]) == ARGV[1] then return redis.call('DEL', KEYS[1]) end return 0" 1 lock:product:v2:p_42 <token>` | Releases the lock only if your token still holds it | `1` if released, `0` if not |
 
 ```go
 func rebuildOnce(ctx context.Context, key string, load func() ([]byte, error)) ([]byte, error) {
@@ -440,15 +445,13 @@ func rebuildOnce(ctx context.Context, key string, load func() ([]byte, error)) (
 }
 ```
 
-The `PX` on the `SetNX` gives the lock a **lease**, so a holder that crashes mid-rebuild doesn't block rebuilds of that key forever. The release is a compare-and-delete in Lua, not a plain `DEL`, because a holder whose lease already expired mustn't delete the lock the next holder has since taken.
-
-The lease has a gap. It expires on the Redis clock, and a holder paused by GC or a slow query can't tell that its lease ran out, so it carries on as if it still held the lock. That's the fencing problem covered in [Consensus, Leases, and Fencing](../06-consistency/05-consensus-leases-and-fencing.md). For a cache rebuild, two rebuilds at once only waste a query, so the lease is enough here. It wouldn't be enough for a write.
+The lease means a holder that crashes mid-rebuild doesn't block rebuilds of that key forever. The release compares the token because a holder whose lease already expired mustn't delete the lock the next holder has since taken. A holder paused by GC can't tell that its lease ran out, which is the fencing problem in [Consensus, Leases, and Fencing](../06-consistency/05-consensus-leases-and-fencing.md). For a cache rebuild, two rebuilders at once only waste a query, so the lease is enough. It wouldn't be enough for a write.
 
 ### Soft TTL
 
-The lock stops the herd, but one reader still waits for the whole rebuild, which hurts when the rebuild is slow. A **soft TTL** removes that wait. You store a logical deadline inside the value, shorter than the key's real TTL in Redis. After the soft deadline the value is still there and still returned right away; the read just also starts a refresh.
+The lock stops the herd, but the reader that holds it still waits for the whole rebuild. A **soft TTL** removes that wait. You store a logical deadline inside the value, shorter than the key's real TTL in Redis. Past the soft deadline the value is still returned at once, and the read also starts a refresh.
 
-![Soft TTL and hard TTL: fresh, stale with background refresh, and expired](assets/caching-and-read-scaling/06-soft-hard-ttl.svg)
+![Soft TTL and hard TTL: fresh, stale with background refresh, and expired](assets/caching-and-read-scaling/07-soft-hard-ttl.svg)
 
 ```go
 type Entry struct {
@@ -466,11 +469,12 @@ func Get(ctx context.Context, key string) []byte {
 }
 ```
 
-Redis only knows about the hard TTL. The soft deadline is a field in your value that only your code reads. A soft TTL without the lock inside `refreshAsync` makes the stampede worse: every reader past the soft deadline starts its own refresh, and you've swapped a herd of blocked readers for a herd of background goroutines. Always pair a soft TTL with a rebuild lock.
+> [!WARNING]
+> A soft TTL without the lock inside `refreshAsync` makes the stampede worse. Every reader past the soft deadline starts its own refresh, and you've swapped a herd of blocked readers for a herd of background goroutines.
 
 ### Probabilistic early refresh
 
-The lock waits for the herd to arrive and then picks one reader to do the work. **XFetch** refreshes before expiry instead. Each reader decides on its own to refresh early, with a probability that rises as expiry gets closer. Store `delta`, how long the last rebuild took, and the absolute `expiry`, then refresh when `now − delta·β·ln(rand) ≥ expiry` ([Vattani, Chierichetti and Lowenstein, VLDB 2015](https://www.vldb.org/pvldb/vol8/p886-vattani.pdf)).
+**XFetch** refreshes before expiry, so there's no herd to wait for. Each reader decides on its own to refresh early, with a probability that rises as expiry gets closer. Store `delta`, how long the last rebuild took, and the absolute `expiry`, then refresh when `now − delta·β·ln(rand) ≥ expiry` ([Vattani, Chierichetti and Lowenstein, VLDB 2015](https://www.vldb.org/pvldb/vol8/p886-vattani.pdf)).
 
 ```go
 func shouldRefresh(delta time.Duration, expiry time.Time, beta float64) bool {
@@ -481,13 +485,13 @@ func shouldRefresh(delta time.Duration, expiry time.Time, beta float64) bool {
 }
 ```
 
-The `delta` term means a key that's slow to rebuild gets refreshed earlier, which is what you want, since getting caught at expiry costs more for that key. Start with `β ≈ 1`. Raising it refreshes earlier and adds origin load. XFetch needs no locks or coordination, but it only makes concurrent rebuilds unlikely, so its bound on them is probabilistic.
+A key that's slow to rebuild gets refreshed earlier, and that's the key where a rebuild at expiry costs most. Start with `β ≈ 1`; raising it refreshes earlier and adds origin load. XFetch needs no lock, but it only makes concurrent rebuilds unlikely.
 
 ### TTL jitter
 
-All of that is about one key. You get a different herd when many keys expire together, and that happens whenever you write a lot of keys at once: a deploy that warms a million entries, a bulk import, the recovery after an outage. Keys written at the same moment with the same TTL expire at the same moment.
+Keys written at the same moment with the same TTL expire at the same moment. That happens whenever you write many keys at once: a deploy that warms a million entries, a bulk import, the recovery after an outage.
 
-![TTL jitter: keys written together expire at one instant without jitter, and across a window with jitter](assets/caching-and-read-scaling/07-ttl-jitter.svg)
+![TTL jitter: keys written together expire at one instant without jitter, and across a window with jitter](assets/caching-and-read-scaling/08-ttl-jitter.svg)
 
 ```go
 func ttlJitter(base time.Duration) time.Duration {
@@ -496,56 +500,68 @@ func ttlJitter(base time.Duration) time.Duration {
 }
 ```
 
-With ±10 % jitter, a 300-second TTL expires somewhere between 270 and 330 seconds, so a million misses that would have landed together spread over a minute. Put the jitter in your cache wrapper so that no call site can forget it.
+With ±10 % jitter, a 300-second TTL expires between 270 and 330 seconds, so a million misses spread over a minute. Put the jitter in your cache wrapper so that no call site can forget it.
 
 <details><summary>Check yourself: you add singleflight and the origin still sees a spike every five minutes, matching your TTL. What is missing?</summary>
 Jitter. Singleflight collapses concurrent misses on <em>one</em> key within <em>one</em> process. The five-minute spikes are many different keys expiring together because they were written together, and singleflight does nothing across keys. Add jitter to every TTL. If the spike persists, something is rewriting the keys together as well, such as a warmer or a batch job, so jitter the writes too.
 </details>
 
-## 9. One key lands on one shard
+## 10. Hot keys
 
-Section 8 assumed a key hot enough that its expiry hurts. That key causes trouble even while it's sitting in the cache. Read traffic isn't uniform: a few keys get a large share of the reads, and a long tail of keys get a few reads each.
+The key from section 9 causes trouble even while it sits in the cache. A few keys get a large share of the reads: a celebrity's profile, a video that just went viral, a popular short URL, a global feature flag, the one product in a launch. You usually can't predict which key it will be.
 
-![Read traffic by key: a few hot keys and a long tail. One hot key stays on one cache shard.](assets/caching-and-read-scaling/08-hot-keys.svg)
+<details><summary>Predict: one key takes 30 % of all reads, and its cache shard is at 100 % CPU. You double the number of shards. What happens to that shard?</summary>
+Nothing changes. The cluster hashes each key to exactly one shard, so every read of that key still lands on one shard while the new shards sit idle. Read replicas don't have this problem, because every replica holds every row.
+</details>
 
-Typical hot keys are a celebrity's profile, the metadata of a video that just went viral, a popular short URL, a global feature flag, the top of today's leaderboard, the one product in a launch, or the login route at 9 a.m. on Monday. Popularity comes in bursts, and you usually can't predict which key it'll hit.
+![Read traffic by key: a few hot keys and a long tail. One hot key stays on one cache shard.](assets/caching-and-read-scaling/09-hot-keys.svg)
 
-A cache cluster assigns each key to exactly one shard by hashing the key. Every read of a hot key goes to that shard, which spends all its CPU on one key while the other shards sit idle. Adding shards doesn't help, since the hash still sends the key to one of them. Replicas from section 2 don't have this problem: every replica holds every row, so reads of a hot row spread across all of them. That's the one case where replicas beat a cache. It's worth pointing out in an interview, because "add more cache shards" is the answer most people give, and it doesn't work.
+| Fix | How | Cost | Use when |
+|---|---|---|---|
+| Edge cache | The CDN answers before the request reaches you | Works for public responses only | The response is public, which the hottest keys often are |
+| Local cache, 1 s TTL | Each process keeps the key for one second | Up to 1 s stale; instances can disagree | The default: with 200 instances the shared cache sees at most 200 reads a second for the key |
+| Key copies | Write `k#0` to `k#N-1`; the suffix changes the hash, and each reader picks a copy at random | Invalidation must reach all N copies | Long TTL, rare changes |
+| Replica reads | Redis Cluster serves reads from replica shards after `READONLY` | Reads can lag the primary shard | Lag is acceptable |
+| Split a hot list | Store the list in parts, so one update touches one part | Every read merges the parts | One very large list |
+| Pre-warm | Load known-hot keys before a launch | You have to predict them | Planned launches |
+| Own instance | Move the key to a dedicated instance or service | One more thing to operate | Nothing else is enough |
 
-Three fixes cover most cases.
+### The local in-process cache
 
-If the response is public, move the reads up to a CDN or edge cache, which absorbs the hot key before it reaches your infrastructure. The hottest keys are very often public ones.
+A local cache is a bounded map on the application's heap, usually LRU (least recently used). A hash map gives O(1) lookup, and a doubly linked list keeps the keys in recency order, so a hit moves its node to the head and eviction pops the tail. In Go, `hashicorp/golang-lru` gives you this. On the JVM, Caffeine uses W-TinyLFU, which also weighs how often a key is read. Set a per-entry TTL as well as a size limit.
 
-Otherwise, give each process a local cache with a one-second TTL. With 200 instances, the shared cache sees at most 200 reads a second for that key however hot it gets, and no user sees a value more than a second stale. It's the cheapest fix that works, and it needs no coordination.
+A hit takes microseconds, but N instances hold N copies that can disagree, and no invalidation reaches all of them at once. Keep a local cache for values that are the same on every instance, such as configuration, feature flags and JWT public keys, and for values where a second of disagreement doesn't matter. A one-second TTL caps the disagreement at a second and still removes almost all the load.
 
-The third option is to replicate the key. Write the value to `k#0` through `k#N-1`; the suffix changes the hash, so the copies land on different shards. Each reader picks one at random, and the reads spread across N shards. Invalidation now has to hit all N copies, so this suits values with a long TTL that rarely change.
+### Splitting a value by how often it changes
 
-A few other options fit narrower cases. Redis Cluster can serve reads from replica shards after `READONLY`, but those reads can lag the primary shard. You can split a hot list into parts so one update doesn't invalidate the whole thing, at the cost of merging the parts on every read. You can pre-warm known-hot keys before a launch, if you can predict which ones they are. Or you can move the key to its own instance or service, which gives you one more thing to operate.
+![A single blob with a counter is rewritten on every view; split metadata and counter by how often they change](assets/caching-and-read-scaling/10-hot-key-decomposition.svg)
 
-### Splitting what changes often from what does not
+Say you cache a video as one blob holding its title, thumbnail and view count. Every view changes the count and invalidates the blob, so at 100 views a second you rewrite a title that hasn't changed since upload 100 times a second. A value is rewritten as often as its fastest-changing field. Split it: the metadata goes in the object cache for hours, the counter goes in a store built for counting, and the read endpoint combines them. Counters rarely need exact consistency, so you can pick a looser model for the counter:
 
-Some hot keys come from how the value was modelled, and remodelling it makes the problem go away.
+| Counter model | How | Cost |
+|---|---|---|
+| Sharded counter | Writers `INCR` one of N keys at random; readers sum them | N reads per lookup |
+| Periodic merge | Increment in process memory and flush to the central store every few seconds | A crash loses the unflushed delta, which is fine for a view count |
+| Approximate | [HyperLogLog](../09-specialized-structures/05-hyperloglog.md) for unique counts, [Count-Min sketch](../09-specialized-structures/06-count-min-sketch.md) for frequencies | Bounded error, in a small fixed amount of memory |
+| Periodic materialization | A job rebuilds the top-K on a schedule | Readers see a snapshot |
 
-![A single blob with a counter is rewritten on every view; split metadata and counter by how often they change](assets/caching-and-read-scaling/09-hot-key-decomposition.svg)
+## 11. Materialized views
 
-Say you cache a video as one blob holding its title, description, thumbnail URL and view count. Every view changes the count, so every view invalidates the blob. At 100 views a second you're rewriting the title 100 times a second, and the title hasn't changed since upload. A value has to be rewritten as often as its fastest-changing field changes.
+Everything so far assumes you can go to the database on a miss. Sometimes you can't. The rebuild may be so expensive that a cold cache amounts to an outage, or the SoT may be unable to answer the query at all, because the data isn't stored in the shape the read needs.
 
-So split the value by how often each part changes. The metadata goes in the object cache with a TTL of hours. The counter goes in a store built for counting, and the read endpoint combines the two. Counters rarely need exact consistency, and once the counter is on its own you can pick a looser model for it:
+A **materialized view** is a durable read model, computed ahead of time from the SoT and stored in the shape of the read.
 
-- A sharded counter spreads one logical counter over N keys. Writers increment a random shard and readers sum them, which removes the write contention on a single counter key at the cost of N reads.
-- A periodic merge increments in process memory and flushes to the central store every few seconds. It's the best choice at very high write rates. It loses the in-flight delta on a crash, which is acceptable for a view count.
-- Approximate structures, HyperLogLog for unique counts and Count-Min sketch for frequencies, give answers with bounded error in a small fixed amount of memory, where the exact version needs memory proportional to the data.
-- Periodic materialization suits a leaderboard or a trending list: a job rebuilds the top-K on a schedule and readers get a snapshot.
+| | Cache | Materialized view |
+|---|---|---|
+| Storage | Memory, evictable | Durable |
+| On a miss | Read the origin | There's no origin behind it; the view is the read path |
+| Rebuild | Refills on misses | Hours, from the log or a snapshot |
+| Freshness | TTL plus invalidation lag | Projection lag |
+| Comes with | A keyspace | A pipeline, idempotency rules and a schema-migration plan |
 
-## 10. Materialized views, when there is no origin to fall back to
+Common forms are a CQRS read model built from write-side events, a denormalized table fed by change data capture, a precomputed feed, a rollup table for dashboards, and a search index.
 
-Everything so far assumes that on a miss you can go ask the database. Sometimes you can't. The rebuild may be so expensive that a cold cache amounts to an outage, or the source of truth may be unable to answer the query at any cost, because the data isn't stored in the shape the read needs.
-
-A **materialized view** is a durable read model, computed ahead of time from the source of truth and stored in the shape of the read. Unlike a cache, it's persisted, and there's no origin behind it to fall back to: the view is the read path. A cache refills cheaply on misses, while rebuilding a view can take hours. A cache stays fresh through TTLs and invalidation, and a view is as fresh as its projection lag allows. A cache is a keyspace, and a view comes with a pipeline, idempotency rules and a plan for schema migrations.
-
-With no fallback, most of the work goes into building the view correctly and being able to rebuild it. Common forms are a CQRS read model built from write-side events, a denormalized table fed by change data capture, a precomputed feed, a rollup table for dashboards, and a search index.
-
-![Event-driven projections: writer, SoT, event bus, and durable read views](assets/caching-and-read-scaling/10-projection-pipeline.svg)
+![Event-driven projections: writer, SoT, event bus, and durable read views](assets/caching-and-read-scaling/11-projection-pipeline.svg)
 
 ### The projection consumer
 
@@ -566,11 +582,10 @@ func (p *TimelineProjection) Run(ctx context.Context) error {
 }
 ```
 
-The loop commits the offset after applying the batch, never before. If it committed first and the process died before applying, every event in that batch would be lost, and in a durable view a lost event stays lost: there's no TTL to clean up after you and no origin to re-read. Applying first means a crash reprocesses the last batch, so the apply step has to cope with seeing the same event twice.
+> [!IMPORTANT]
+> Commit the offset after applying the batch, never before. If the process dies between a commit and the apply, those events are lost, and a durable view has no TTL and no origin to repair it. Applying first means a crash replays the batch, so the apply step must handle seeing an event twice.
 
-That's why `apply` has to be idempotent and has to tolerate reordering. At-least-once delivery, partition rebalances and your own crash recovery all deliver events more than once. Give every event a monotonic `version`, such as a log offset, an `updated_at`, or a per-aggregate sequence number, and apply a write only if its version is higher than the one already stored on the row. A duplicate then does nothing, and an event that arrives out of order loses to the newer data already there.
-
-Here's a schema for a home timeline, where the read is "the newest N tweets for user U, paged by cursor":
+Give every event a monotonic `version`, such as a log offset, an `updated_at`, or a per-aggregate sequence number, and apply a write only if its version is higher than the one stored on the row. A duplicate then does nothing, and an event that arrives late loses to the newer data. Here's a home timeline, where the read is "the newest N tweets for user U, paged by cursor":
 
 ```sql
 CREATE TABLE timeline (
@@ -592,39 +607,47 @@ ON CONFLICT (user_id, tweet_id) DO UPDATE
   WHERE timeline.version < EXCLUDED.version;
 ```
 
-The `WHERE timeline.version < EXCLUDED.version` clause is the idempotency rule written in SQL, and it lets you replay the entire event log over a live view without corrupting it. Some other details in the schema are easy to get wrong. The primary key is `(user_id, tweet_id)` because `ON CONFLICT` needs a unique constraint on exactly those columns. The time ordering lives in a separate index because PostgreSQL doesn't accept `DESC` inside a `PRIMARY KEY`. And the cursor compares the row value `(ts, tweet_id)` instead of `ts` alone, so two tweets with the same timestamp don't cause a skipped row at the page boundary.
+| Detail | Why |
+|---|---|
+| `WHERE timeline.version < EXCLUDED.version` | Duplicates and older events do nothing, so you can replay the whole log over a live view |
+| `PRIMARY KEY (user_id, tweet_id)` | `ON CONFLICT` needs a unique constraint on exactly those columns |
+| A separate `timeline_by_time` index | PostgreSQL doesn't accept `DESC` inside a `PRIMARY KEY` |
+| The cursor compares `(ts, tweet_id)` | Two tweets with the same timestamp don't cause a skipped row at the page boundary |
 
-This design spends work on writes to save work on reads. One tweet-created event becomes thousands of row writes, one per follower, and in return every read is a single indexed range scan. The expensive part runs asynchronously on the write side.
+One tweet-created event becomes one row write per follower, and in return every read is a single indexed range scan.
 
-### Where the fanout stops working
+### Where fanout stops working
 
-![Twitter timeline: push for normal authors, pull for celebrities, merged at read](assets/caching-and-read-scaling/14-timeline-push-pull.svg)
+![Home timeline: push for normal authors, pull for celebrities, merged at read](assets/caching-and-read-scaling/12-timeline-push-pull.svg)
 
-Fanout-on-write breaks down for an account with 100 million followers. One tweet becomes 100 million row inserts, which takes minutes, so the fanout queue backs up and every ordinary user's timeline goes stale behind it. The fix is to stop pushing for those accounts. A small number of high-follower authors are left out of fanout, their tweets are fetched at read time from a per-author cache, and the reader merges the two sources. Those reads cost more, but there are few enough such authors that it's affordable. [Read-Heavy Feeds](../10-problems/02-read-heavy-feeds.md) works through the full design.
+An account with 100 million followers turns one tweet into 100 million inserts. That takes minutes and backs up the fanout queue, so every ordinary user's timeline goes stale behind it. High-follower authors are therefore left out of fanout. Their tweets are read from a per-author cache at read time and merged with the precomputed timeline. [Read-Heavy Feeds](../10-problems/02-read-heavy-feeds.md) works through the full design.
 
-### Backfill, rebuild, and schema changes
+### Rebuilds and schema changes
 
-A view is derived, so you have to be able to build one from nothing, and you'll need to: for a new view, after a projection bug, and on every schema change. If the log keeps full history, replay it: reset the consumer to offset 0 and apply everything again. Because the applies are idempotent, you can do this while the view serves live reads. If the log doesn't keep full history, take a consistent snapshot of the source of truth, record the log offset the snapshot corresponds to, and replay forward from there.
+You'll rebuild a view from nothing for a new view, after a projection bug, and on every schema change. If the log keeps full history, reset the consumer to offset 0 and replay; the idempotent apply makes this safe while the view serves reads. If it doesn't, take a consistent snapshot of the SoT, record the log offset it corresponds to, and replay forward from there. For a schema change, you build the new view beside the old one:
 
-You can't alter a live multi-terabyte view in place, so you build the new one beside the old one:
-
-```text
-1. Start timeline_v5 (new schema) as a second projection of the same event stream.
-2. Backfill it (replay, or snapshot and catch up) while timeline_v4 serves reads.
+1. Start `timeline_v5` (new schema) as a second projection of the same event stream.
+2. Backfill it while `timeline_v4` serves reads.
 3. Wait until the v5 consumer lag is about 0.
-4. Switch reads from v4 to v5: bump the version in the key or table name.
+4. Switch reads from v4 to v5 by changing the table name in configuration.
 5. Keep v4 for a rollback window, then drop it.
-```
 
-The version in the table name does the same job as the version in the cache key in section 3. Two read models can exist at once, so the cutover is a single configuration change and a rollback is the same change in reverse.
+The version in the table name does the same job as the version in the cache key in section 4: the cutover is one configuration change, and so is the rollback.
 
-The usual way a projection fails is by falling behind. Measure **consumer lag** in two units. In offsets, `latest offset − committed offset` tells you how much work is queued. In seconds, event time compared with now tells you how old the data a user sees is. Expose a per-view watermark so the interface can show "data as of 14:32", and alert when the lag passes that view's freshness target. When one partition can't keep up, repartition the consumer by `user_id`. [Derived Data Failure Modes](../08-async/03-derived-data-failure-modes.md) covers the other ways a projection fails.
+A projection usually fails by falling behind, so measure **consumer lag** in two units:
 
-Pick a durable view over a cache when the read path has to survive a cold cache, when the source of truth can't answer the query shape at all, or when rebuilding from zero takes too long to count as recovery. You can still put a cache in front of the view for sub-millisecond reads.
+| Lag in | Computed as | Tells you |
+|---|---|---|
+| Offsets | Latest offset − committed offset | How much work is queued |
+| Seconds | Now − event time of the last applied event | How old the data a user sees is |
 
-## 11. The edge, and the cache you cannot reach
+Alert on lag in seconds against the view's freshness target, and expose a per-view watermark so the interface can show "data as of 14:32". When one partition can't keep up, repartition the consumer by `user_id`. [Derived Data Failure Modes](../08-async/03-derived-data-failure-modes.md) covers the other ways a projection fails.
 
-Every cache so far runs inside your infrastructure, so every read still reaches your servers. A **CDN** answers the request from a point of presence near the user, and your origin never sees it. The cache key is the URL plus whichever request headers the response names in `Vary`, and you control all of it with HTTP headers ([RFC 9111](https://www.rfc-editor.org/rfc/rfc9111)).
+Pick a view over a cache when the read path has to survive a cold cache, when the SoT can't answer the query shape at all, or when rebuilding from zero takes too long to count as recovery. You can still put a cache in front of the view.
+
+## 12. CDN and client caches
+
+Every cache so far still sends each read to your servers. A **CDN** answers from a point of presence near the user, and your origin never sees the request. The cache key is the URL plus the request headers the response names in `Vary`, and HTTP headers control everything else ([RFC 9111](https://www.rfc-editor.org/rfc/rfc9111)).
 
 | Header | Meaning |
 |---|---|
@@ -638,27 +661,37 @@ Every cache so far runs inside your infrastructure, so every read still reaches 
 | `Vary: Accept-Language, Accept-Encoding` | Adds these request headers to the cache key |
 | `Surrogate-Key: doc-42 tenant-acme` | Tags for group purges (Fastly) |
 
-Give public responses that are the same for every user a long `max-age`. Personalized responses should be `private` or skip the edge entirely. You can partition the edge key by user, but it's almost never worth it. For authenticated requests, a shared cache won't reuse a response to a request carrying `Authorization` unless the response explicitly allows it with `public`, `s-maxage` or `must-revalidate` (RFC 9111, section 3.5). That's a sensible default, so don't override it without a good reason. Content that changes over time goes at a versioned URL with `immutable`: each change gets a new URL, so there's nothing to invalidate. And never let a shared cache store a response carrying `Set-Cookie`.
+Give public responses that are the same for every user a long `max-age`, and serve content that changes at a versioned URL with `immutable`, so each change gets a new URL and nothing needs invalidating. Mark personalized responses `private`, or keep them off the edge. A shared cache won't reuse a response to a request carrying `Authorization` unless the response allows it with `public`, `s-maxage` or `must-revalidate` (RFC 9111, section 3.5). Leave that default in place. Never let a shared cache store a response carrying `Set-Cookie`.
 
 > [!CAUTION]
 > The costly CDN mistake is a personalized response sent with `Cache-Control: public`. The edge caches the first user's account page and serves it to everyone else who requests that URL. Send `private` or `no-store` on every response whose content depends on who asked, and test it, because your staging environment won't show you the problem.
 
-When you do need to purge, the cheapest option is to publish a new versioned URL, which needs no purge at all. Next is purging a single URL, which propagates in seconds. A surrogate-key purge drops a related group such as everything tagged `tenant-acme`. A soft purge marks the object stale but keeps it, so `stale-if-error` can still serve it. Purges are best-effort, so rely on versioned URLs where you can.
+| Purge | Takes effect | Use when |
+|---|---|---|
+| Publish a new versioned URL | At once; nothing to purge | Wherever you can |
+| Purge one URL | Seconds | One object changed |
+| Purge a surrogate key | Seconds | A related group changed, such as everything tagged `tenant-acme` |
+| Soft purge | Seconds | You want `stale-if-error` to keep serving the old copy if the origin fails |
+
+Purges are best-effort, so rely on versioned URLs where you can.
 
 > [!WARNING]
 > A 301 is cacheable by default, so a browser that receives one with no `Cache-Control` may cache it for months. A CDN purge doesn't reach that browser, and neither does a deploy. If a deleted short URL has to stop working within minutes, send an explicit `max-age` with the 301, or use a 302 or 307 instead.
 
-The 301 is one case of a wider problem: you have no way to invalidate a client's cache. Whatever you let a client store, you've agreed to treat as correct for as long as you let the client keep it.
+The 301 is one case of a wider rule: you can't invalidate a client's cache. Whatever you let a client store, you've agreed to treat as correct for as long as you let the client keep it.
 
-## 12. Permission decisions, where stale means unsafe
+## 13. Permission caches
 
-Up to now a stale value meant a worse experience for the user. For authorization a stale value can be a security hole, and the direction of the staleness changes the cost a lot.
+For authorization, a stale value can be a security hole, and the direction of the staleness changes the cost:
 
-A **stale allow** is a cached "yes" that outlives a revoke, so someone keeps access you thought you'd removed. A **stale deny** is a cached "no" that outlives a grant, so someone waits thirty seconds for access they're entitled to. The first is an incident you may have to report. The second is a support ticket. So make the cache asymmetric: keep allows short and delete them on revoke, and let denies live longer where that takes load off the authorization service.
+| Stale value | What happens | Cost | TTL |
+|---|---|---|---|
+| Stale allow: a cached "yes" outlives a revoke | Someone keeps access you removed | An incident you may have to report | Short, 10 to 60 s, and deleted on revoke |
+| Stale deny: a cached "no" outlives a grant | Someone waits for access they're entitled to | A support ticket | Can be longer, to take load off the authorization service |
 
-![Permission cache: the ACL cache sits between the app and the authorization service; an invalidation bus sends revokes to every region](assets/caching-and-read-scaling/11-permission-cache.svg)
+![Permission cache: the ACL cache sits between the app and the authorization service; an invalidation bus sends revokes to every region](assets/caching-and-read-scaling/13-permission-cache.svg)
 
-The key is the decision, one entry per `(tenant, subject, relation, object)`, so a revoke can target exactly the decisions it invalidates:
+The key is one decision, `(tenant, subject, relation, object)`, so a revoke can target exactly the decisions it invalidates:
 
 ```text
 Read /doc/abc by user u_77 in tenant_acme:
@@ -675,53 +708,27 @@ For destructive actions (delete, share-with-public):
    skip the cache; always check the SoT.
 ```
 
-Several things in that flow matter more than the TTL value. Revokes go out on an invalidation bus to every region, because a revoke that clears only the local region leaves access open everywhere else. A policy version in the key lets you invalidate every decision at once when the rules change, as opposed to the data. Privileged actions skip the cache entirely. That costs one authorization call on a rare path and removes the stale-allow risk from the operations where it would do the most damage. And the tenant is always in the key, because a cached allow that crosses tenants shows one customer's documents to another.
+| Rule | Why |
+|---|---|
+| Revokes go out on a bus to every region | A revoke that clears only the local region leaves access open everywhere else |
+| A policy version in the key | Bumping it drops every decision at once when the rules change, as opposed to the data |
+| Privileged actions skip the cache | One authorization call on a rare path removes the stale-allow risk where it would do the most damage |
+| The tenant is always in the key | A cached allow that crosses tenants shows one customer's documents to another |
 
-Real incidents here usually come from a one-hour TTL on permission decisions, so a revoke takes an hour to apply; from a local in-process copy of the whole policy bundle with no push invalidation, so each instance expires on its own schedule and nothing can speed it up; or from a key without a tenant prefix.
-
-## 13. Freshness per read
-
-With the layers covered, the remaining question is about each endpoint: how fresh does this particular read need to be? Answer it for each access pattern before you choose a layer, because the answer decides the layer.
-
-Most reads fall into one of five tiers:
-
-**Strong read-after-write.** Once the write returns, every reader everywhere sees it. Only the source of truth gives you this. Payment status and account balance need it.
-
-**Read-your-writes.** The writer sees their own write immediately, and other readers may lag. You get it from primary routing or a position check for that user, as in section 2. Nothing else in this note provides it.
-
-**Bounded staleness.** Readers can be behind, but only by a stated limit. A feed five seconds old is correct; a feed five minutes old is a bug. Most caching lives here, and you have to engineer the bound yourself.
-
-**Eventual.** Readers converge, with no stated limit on how long it takes. Follower counts and trending lists are fine at this tier.
-
-**Approximate.** The number is an estimate by design and nobody expects otherwise, as with "2.1M views".
-
-Once a read has a tier, most of the design follows:
-
-| Read | Tier | What it forces |
-|---|---|---|
-| Payment status after checkout | Strong | Read the SoT. Cache terminal states only (succeeded, failed), never `pending` |
-| "Did my profile edit save" | Read-your-writes | Primary read after the write, or delete the key before the redirect |
-| Home feed | Bounded, seconds | Precomputed timeline in a materialized view |
-| Product price | Bounded, seconds | Short TTL plus a purge event on price change |
-| Permission revoke | Near-strong | Short-TTL ACL cache, revoke events, SoT check on privileged actions |
-| Feature flag change | Bounded, 10 to 60 s | Push or short poll into a local cache |
-| Video view count | Approximate | Counter store, eventual merge, no per-increment invalidation |
-
-> [!CAUTION]
-> Strong consistency on every read costs too much, and most reads in a product don't need it. Eventual consistency on every read is the worse mistake, though, because money and permissions can't be eventual, and good engineering elsewhere won't make up for getting those two wrong.
+Most incidents here come from a one-hour TTL on decisions, from a local copy of the whole policy bundle with no push invalidation, or from a key with no tenant prefix.
 
 ## 14. Incidents
 
-![Failure triage: wrong data, no data, and slow data, each with its own mitigations](assets/caching-and-read-scaling/12-failure-triage.svg)
+![Failure triage: wrong data, no data, and slow data, each with its own mitigations](assets/caching-and-read-scaling/14-failure-triage.svg)
 
-Work out which kind of failure you have first, because it decides who you wake up. Wrong data is a correctness incident, no data is an availability incident, and slow data is a latency incident. A fix for one kind doesn't help with the others.
+Wrong data is a correctness incident, no data is an availability incident, and slow data is a latency incident. Work out which one you have first, because it decides who you wake up, and a fix for one kind doesn't help the others.
 
 ### Database CPU hits 100 % while the hit rate looks normal
 
 Signal: origin QPS spikes by orders of magnitude for a few seconds; overall hit rate barely moves, because one key out of millions expired.
 
 <details><summary>Cause and fix</summary>
-A hot key expired and the herd arrived, as in section 8. The overall hit rate hides it: one key at 50,000 QPS missing for 200 ms barely registers against 200,000 QPS of hits. Add singleflight plus a fleet rebuild lock and a soft TTL for that key class, and alert on origin QPS directly instead of on hit rate. Track hit rate per key class so a single class can't hide inside the total.
+A hot key expired and the herd arrived, as in section 9. The overall hit rate hides it: one key at 50,000 QPS missing for 200 ms barely registers against 200,000 QPS of hits. Add singleflight plus a fleet rebuild lock and a soft TTL for that key class, and alert on origin QPS directly instead of on hit rate. Track hit rate per key class so a single class can't hide inside the total.
 </details>
 
 ### Origin QPS spikes in a regular sawtooth
@@ -729,7 +736,7 @@ A hot key expired and the herd arrived, as in section 8. The overall hit rate hi
 Signal: evenly spaced miss spikes at an interval exactly equal to a configured TTL.
 
 <details><summary>Cause and fix</summary>
-Many keys were written together and now expire together, as in section 8. Add jitter to every TTL in the cache wrapper. If the sawtooth survives jitter, something is rewriting the keys together, such as a warming job on a cron, so jitter the writes too.
+Many keys were written together and now expire together, as in section 9. Add jitter to every TTL in the cache wrapper. If the sawtooth survives jitter, something is rewriting the keys together, such as a warming job on a cron, so jitter the writes too.
 </details>
 
 ### A user says their edit did not save
@@ -737,7 +744,7 @@ Many keys were written together and now expire together, as in section 8. Add ji
 Signal: reproduces right after a write and resolves within the replica lag or the TTL.
 
 <details><summary>Cause and fix</summary>
-Either the read went to a lagging replica (section 2), or the cache was filled from that replica after the write, which keeps the stale value for the full TTL. Route post-write reads to the primary or use a log-position check, and never fill the cache from a replica for a key that was just written.
+Either the read went to a lagging replica (section 3), or the cache was filled from that replica after the write, which keeps the stale value for the full TTL. Route post-write reads to the primary or use a log-position check, and never fill the cache from a replica for a key that was just written.
 </details>
 
 ### One Redis shard is at 100 % CPU and the others are idle
@@ -745,7 +752,7 @@ Either the read went to a lagging replica (section 2), or the cache was filled f
 Signal: per-shard CPU is wildly skewed; the top key is a large fraction of total QPS.
 
 <details><summary>Cause and fix</summary>
-A hot key. More shards won't help, because hashing sends that key to one shard (section 9). Put a one-second local cache in front of it, replicate the key across N suffixed copies, or move the reads to the edge if the response is public.
+A hot key. More shards won't help, because hashing sends that key to one shard (section 10). Put a one-second local cache in front of it, replicate the key across N suffixed copies, or move the reads to the edge if the response is public.
 </details>
 
 ### Every endpoint slows down while the cache is up and healthy
@@ -756,12 +763,12 @@ Signal: cache p99 climbs to tens or hundreds of milliseconds; cache error rate s
 A slow cache is worse than a missing one, because every request waits for it and then still does the origin read. Set a hard client timeout of about 5 ms and treat a timeout as a miss, and add a circuit breaker that stops consulting the cache when timeouts pass a threshold. Alert on cache p99, not only on cache errors.
 </details>
 
-### Hit rate falls off a cliff right after a deploy
+### Hit rate drops to near zero right after a deploy
 
-Signal: hit rate drops to near zero at the deploy timestamp and recovers over minutes.
+Signal: hit rate drops at the deploy timestamp and recovers over minutes.
 
 <details><summary>Cause and fix</summary>
-This is expected if the deploy bumped a key version (section 3). That's the right way to ship a struct change, and it makes every old entry unreachable at once. The problem is refilling with no throttle. Roll the deploy out gradually, pre-warm the top-N keys, and confirm the origin can take the miss rate before you ship. If no version changed, the cache was flushed or restarted instead, and you're dealing with a cold-cache incident.
+This is expected if the deploy bumped a key version (section 4). That's the right way to ship a struct change, and it makes every old entry unreachable at once. The problem is refilling with no throttle. Roll the deploy out gradually, pre-warm the top-N keys, and confirm the origin can take the miss rate before you ship. If no version changed, the cache was flushed or restarted instead, and you're dealing with a cold-cache incident.
 </details>
 
 ### A user sees another tenant's data
@@ -769,7 +776,7 @@ This is expected if the deploy bumped a key version (section 3). That's the righ
 Signal: one report, unreproducible, with the wrong data belonging to a different customer.
 
 <details><summary>Cause and fix</summary>
-A key is missing its tenant segment, so two tenants collided on one key (section 5). Stop and treat it as a security incident. Add the tenant prefix, bump the key version so every existing entry is abandoned, and add a test that rejects any key-building function whose output lacks a tenant segment.
+A key is missing its tenant segment, so two tenants collided on one key (section 6). Stop and treat it as a security incident. Add the tenant prefix, bump the key version so every existing entry is abandoned, and add a test that rejects any key-building function whose output lacks a tenant segment.
 </details>
 
 ### A revoked user can still open the document
@@ -777,7 +784,7 @@ A key is missing its tenant segment, so two tenants collided on one key (section
 Signal: time between the revoke event and the first 403 matches the ACL cache TTL.
 
 <details><summary>Cause and fix</summary>
-The permission cache is doing what it was configured to do (section 12). Shorten the allow TTL to 10 to 60 seconds, publish revoke invalidations to every region, and route privileged actions around the cache. Track revoke-to-deletion time as its own metric.
+The permission cache is doing what it was configured to do (section 13). Shorten the allow TTL to 10 to 60 seconds, publish revoke invalidations to every region, and route privileged actions around the cache. Track revoke-to-deletion time as its own metric.
 </details>
 
 ### A deleted short URL still resolves for some users
@@ -785,7 +792,7 @@ The permission cache is doing what it was configured to do (section 12). Shorten
 Signal: it works for some clients and not others, and purging the CDN changes nothing for the affected ones.
 
 <details><summary>Cause and fix</summary>
-A 301 is cached in the browser, where no purge can reach it (section 11). Send an explicit `max-age` with every redirect you might later need to retract, or use 302 or 307.
+A 301 is cached in the browser, where no purge can reach it (section 12). Send an explicit <code>max-age</code> with every redirect you might later need to retract, or use 302 or 307.
 </details>
 
 ### The feed shows yesterday's posts
@@ -793,7 +800,7 @@ A 301 is cached in the browser, where no purge can reach it (section 11). Send a
 Signal: projection consumer lag, in seconds, exceeds the view's freshness target.
 
 <details><summary>Cause and fix</summary>
-The projection is behind (section 10). Add consumer parallelism or repartition by `user_id`, and expose the view's watermark so the interface can say how old the data is instead of implying it's current. Alert on lag in seconds against the freshness target, not on lag in offsets.
+The projection is behind (section 11). Add consumer parallelism or repartition by <code>user_id</code>, and expose the view's watermark so the interface can say how old the data is instead of implying it's current. Alert on lag in seconds against the freshness target, not on lag in offsets.
 </details>
 
 ### What to measure
@@ -813,19 +820,11 @@ The projection is behind (section 10). Add consumer parallelism or repartition b
 | CDN hit ratio | Edge effectiveness | A drop from baseline |
 | Revoke-to-deletion time | Security exposure window | Above the permission TTL |
 
-## 15. What this does not solve
-
-- A cache doesn't make a slow query fast. The slow query comes back on the first miss, now with a cold cache in front of it, so fix the index first.
-- Cache-aside with delete-on-write isn't strongly consistent. The stale-fill race in section 3 survives correct ordering, closing it takes a lease or a versioned set, and the TTL tail remains even then. Reads that must be strong go to the source of truth.
-- Replicas on their own break read-your-writes. You need the routing or the position check from section 2.
-- Adding cache shards won't fix one hot key, because the hash puts that key on a single shard however many there are.
-- A materialized view always trails the source of truth by the projection lag, so it can't give read-after-write.
-- Once a browser holds a cacheable response, nothing on the server side reaches it, CDN purge included.
-- A cache isn't a system of record. Sessions are the usual exception: Redis with AOF or replication holds them, the lookup is by token, and a miss sends the user back to sign in instead of losing data.
+### When a layer is down
 
 When a layer fails, you're choosing between serving something that might be wrong and serving nothing. Make that choice per endpoint, ahead of time:
 
-| Decision | Choice |
+| Failure | Choice |
 |---|---|
 | Cache down, public read | Fail open to the origin, with a hard concurrency cap so you shed load instead of killing the database |
 | Authorization service down, read-only action | Serve the cached decision until its TTL, then fail closed |
@@ -834,30 +833,25 @@ When a layer fails, you're choosing between serving something that might be wron
 | Payment status SoT down | Show "processing". Never synthesize a status |
 | Counter service down | Show an approximate or suppressed value |
 
-## 16. In an interview
+## 15. Interview use
 
-Bring up caching after you've listed the read patterns and given each one a freshness tier. Opening with "I'd add Redis" sounds like a reflex. The same sentence, said after you've named the access pattern, its QPS and its freshness budget, is a design decision.
+Bring up caching after you've listed the read patterns and given each one a QPS and a freshness tier. Opening with "I'd add Redis" sounds like a reflex. The same sentence, said after you've named the access pattern, its QPS and its freshness budget, is a design decision.
 
 > "This read is a point lookup at 200K QPS and a few seconds of staleness is fine. The SoT is the users table. Cache-aside on `user:v3:{id}` with a 10-minute TTL, the write path commits then deletes the key, and singleflight plus a soft TTL protect it when it expires. If Redis is down I fall back to the primary with a concurrency cap."
 
-![The 14-step read-scaling loop with exits at steps 5 and 6](assets/caching-and-read-scaling/13-read-scaling-loop.svg)
+![Designing a read path in 14 steps, with exits at steps 5 and 6](assets/caching-and-read-scaling/15-read-path-steps.svg)
 
-Work through the steps in this order. People tend to skip the exits at steps 5 and 6:
+Steps 5 and 6 are the ones people skip. Step 3 decides most of the rest:
 
-1. List the read access patterns by name: `getUserById`, `listOrdersByUser`, `searchProducts(q)`, `getFeed(user, cursor)`.
-2. Give each one QPS and a latency target, p50 and p99 separately.
-3. Give each one a freshness tier.
-4. Name the source of truth for each.
-5. **Exit:** is an index enough? If yes, stop.
-6. **Exit:** are read replicas enough? If yes, stop.
-7. Decide what to cache: object, list, query result, aggregate, or decision.
-8. Design the key: namespace, version, tenant, variant.
-9. Choose the invalidation: TTL, delete on write, events, versioned keys.
-10. Design the miss path: coalesce, cap, fall back, fail open or closed.
-11. Add stampede protection: singleflight, soft TTL, jitter.
-12. Handle hot keys: edge, local L1, replication, split by change rate.
-13. Define what "Redis is down" means for each endpoint.
-14. Name the metrics and the alert thresholds.
+| Read | Tier | What it forces |
+|---|---|---|
+| Payment status after checkout | Strong | Read the SoT. Cache terminal states only (succeeded, failed), never `pending` |
+| "Did my profile edit save" | Read-your-writes | Primary read after the write, or delete the key before the redirect |
+| Home feed | Bounded, seconds | Precomputed timeline in a materialized view |
+| Product price | Bounded, seconds | Short TTL plus a purge event on price change |
+| Permission revoke | Near-strong | Short-TTL ACL cache, revoke events, SoT check on privileged actions |
+| Feature flag change | Bounded, 10 to 60 s | Push or short poll into a local cache |
+| Video view count | Approximate | Counter store, eventual merge, no per-increment invalidation |
 
 | Question | A good answer | What a staff answer adds |
 |---|---|---|
@@ -871,15 +865,15 @@ Work through the steps in this order. People tend to skip the exits at steps 5 a
 | Does the cache scale with users or with data? | With traffic | With the hot key class; hot classes need the edge or replication, cold classes stay in the SoT |
 | Is the cache ever a system of record? | No | Sessions, with AOF or replication and re-auth on a miss |
 
-Three worked examples, each hinging on a different point:
+### Worked examples
 
-**A URL shortener redirect at 100K+ QPS.** The read is a point lookup on a short code, and a deleted code has to stop working within minutes. The CDN takes most of the reads, with a surrogate key per code. Behind it, Redis holds `short:v1:{code}` with a one-hour TTL, and `neg:short:v1:{code}` at 30 seconds stops ID scanners from reaching the database. Two details matter. A viral code is a textbook hot key, so the redirect service keeps a one-second local cache. And the 301 needs an explicit `max-age`, or deleting a code never takes effect in browsers.
+| Problem | It turns on | Design |
+|---|---|---|
+| URL shortener redirect at 100K+ QPS | A deleted code must stop working within minutes, and a viral code is a hot key | CDN with a surrogate key per code; `short:v1:{code}` in Redis for an hour; `neg:short:v1:{code}` for 30 s to stop ID scanners; a one-second local cache in the redirect service; an explicit `max-age` on the 301 |
+| Product detail page | One page has three freshness tiers | Three keys combined at render: `product:meta:v3:{id}` for an hour, `product:price:v2:{id}:{region}` for 30 s, `product:stock:v2:{id}:{region}` for 5 s. One entry for the page would need the shortest TTL and refetch the title every 5 s |
+| Payment status | It's in the strong tier | Don't cache it, and say so. Cache terminal states briefly, never `pending`. If clients poll hard, rate-limit on the server and push them toward webhooks |
 
-**A product detail page.** One page has three freshness tiers: name and images can be minutes old, price seconds, and stock close to real time. Cache them as three separate keys with three TTLs (`product:meta:v3:{id}` at an hour, `product:price:v2:{id}:{region}` at 30 seconds, `product:stock:v2:{id}:{region}` at 5 seconds) and combine them at render. A single cache entry for the whole page would need the shortest TTL of its parts, so you'd re-fetch the title every five seconds to keep the stock count accurate.
-
-**Payment status.** Don't cache it, and say so. Terminal states (succeeded, failed) never change and can be cached briefly. Never cache `pending`, because showing a cached `pending` after the payment succeeded is exactly the failure users escalate. If clients poll hard, rate-limit on the server and push them toward webhooks.
-
-### Drills
+### Design drills
 
 Five minutes each. Design only the read path.
 
@@ -892,35 +886,59 @@ Five minutes each. Design only the read path.
 | `GET /users/{id}/orders?cursor=`, fresh after checkout | Replica with lag-aware routing; cache page 1 only, TTL 30 s, deleted on order create; deep pages go to the index |
 | Top 100 players, near real time during contests | Redis ZSET updated by score events, read with `ZRANGE ... REV`; one globally hot key, so serve it from the CDN and local caches; snapshot for cold start |
 
-## 17. Quick reference
+## 16. Recall drill
 
-```text
-Read path:   client → client cache → CDN → gateway → local cache → distributed cache → replica → SoT
-Each layer:  what, key, writer, invalidator, miss path, failure behavior
+Write the answer before you open it.
 
-Default:     cache-aside + commit then delete + TTL as the backstop
-Race left:   slow reader fills the old value after the delete → lease, versioned set, short TTL
-Never:       fill the cache from a lagging replica right after a write
+<details><summary>1. Cache <code>user:v3:123</code> for 10 minutes, then drop it after a write.</summary>
+<code>SET user:v3:123 &lt;bytes&gt; EX 600</code>, then commit the write to the database and <code>DEL user:v3:123</code>, retrying the delete if it fails.
+</details>
 
-Key:         entity:vN:{tenant}:{variant}:{id}    bump vN to change the value shape
-Herd:        read rate × refill time               50,000/s × 20 ms = 1,000 queries
-Stampede:    singleflight (per process) → lock:{k} SET NX PX (fleet) → soft TTL → XFetch → jitter ±10 %
-Hot key:     edge, local L1 (1 s), key copies k#0..k#N-1, split by change rate
-Replicas:    spread hot-row reads; no read-your-writes; full data copy each
-Views:       durable, no fallback; apply idempotently with a version check; commit offset after apply
-CDN:         public + versioned URL + immutable; private on anything personal; 301 needs max-age
-Permissions: allows short (10–60 s), invalidate on revoke, privileged actions bypass the cache
-```
+<details><summary>2. How many queries does a hot key's expiry send to the database at 50,000 reads/s with a 20 ms refill?</summary>
+<code>read rate × refill time</code> = 1,000. If the refill slows to 200 ms, 10,000.
+</details>
 
-| Layer | Freshness | What it looks like when it is wrong |
-|---|---|---|
-| Source of truth | Correct by definition | Not applicable |
-| Read replica | Replication lag, ms to tens of seconds | Read-your-writes failures |
-| Distributed cache | TTL plus invalidation lag | Stale values, permission leaks, stampedes |
-| Local in-process cache | Its own TTL, per instance | N instances disagreeing at once |
-| Materialized view | Projection lag, seconds | Drift from the SoT, needing a rebuild |
-| CDN | `Cache-Control` plus purge propagation | Old content everywhere, with a long tail |
-| Client cache | Whatever headers allowed | Old data on clients that never ask again |
+<details><summary>3. Take a fleet-wide rebuild lock with a 5-second lease, and release it safely.</summary>
+<code>SET lock:product:v2:p_42 &lt;token&gt; NX PX 5000</code>. Release with a Lua script that runs <code>DEL</code> only if <code>GET</code> still returns your token.
+</details>
+
+<details><summary>4. A 300-second TTL with ±10 % jitter expires when?</summary>
+Between 270 and 330 seconds: <code>base + rand(0, base/5) − base/10</code>.
+</details>
+
+<details><summary>5. Read the newest 20 comments of post 42, then their bodies.</summary>
+<code>ZRANGE post:42:comments:ids +inf -inf BYSCORE REV LIMIT 0 20</code>, then <code>MGET comment:v1:&lt;id&gt; …</code>. For the next page, pass the last score as the start and drop the IDs already returned at that score.
+</details>
+
+<details><summary>6. Keep only the newest 1,000 IDs in <code>post:42:comments:ids</code>.</summary>
+<code>ZREMRANGEBYRANK post:42:comments:ids 0 -1001</code>
+</details>
+
+<details><summary>7. Write the general key shape.</summary>
+<code>entity:vN:{tenant}:{variant}:{id}</code>
+</details>
+
+<details><summary>8. Which <code>Cache-Control</code> for a personalized account page, and for a versioned JavaScript bundle?</summary>
+<code>private, max-age=60</code> or <code>no-store</code> for the account page. <code>public, max-age=31536000, immutable</code> for the bundle.
+</details>
+
+<details><summary>9. Which two <code>Cache-Control</code> directives let a CDN serve a stale copy during a refresh and during an origin failure?</summary>
+<code>stale-while-revalidate=60</code> and <code>stale-if-error=86400</code>.
+</details>
+
+<details><summary>10. Fix read-your-writes in a way that doesn't depend on timing.</summary>
+A log-position check: keep the write's log position in the session and read from a replica only after it has replayed past it, using <code>pg_last_wal_replay_lsn()</code> in PostgreSQL or <code>WAIT_FOR_EXECUTED_GTID_SET</code> in MySQL.
+</details>
+
+<details><summary>11. Write the XFetch refresh condition.</summary>
+Refresh when <code>now − delta·β·ln(rand) ≥ expiry</code>, with <code>β ≈ 1</code> and <code>delta</code> the last rebuild time.
+</details>
+
+<details><summary>12. What TTL and invalidation does a cached permission allow get?</summary>
+10 to 60 seconds, deleted in every region on revoke, and privileged actions skip the cache.
+</details>
+
+## 17. Settings
 
 | Setting | Typical value | Trade-off if you raise it |
 |---|---|---|
@@ -936,32 +954,14 @@ Permissions: allows short (10–60 s), invalidate on revoke, privileged actions 
 | Cache client timeout | ~5 ms | A slow cache slows every request; too short gives false misses |
 | CDN `max-age` / `stale-while-revalidate` | 30 s / 60 to 300 s | Less origin load, older content |
 
-| Latency | Typical |
-|---|---|
-| Local in-process cache read | Microseconds |
-| Distributed cache read, with the network hop | 1 to 5 ms |
-| CDN edge hit | 5 to 30 ms |
-| Read replica query | 5 to 50 ms |
-| Replica lag | Under 1 ms normally, tens of seconds under load |
-| Projection lag | Seconds |
-| CDN purge propagation | Seconds to minutes |
-
-| Anti-pattern | Fix |
-|---|---|
-| "Add Redis", with no key or invalidation plan | Work the 14-step loop; name the pattern, the key and the invalidator |
-| One `user:{id}` blob containing mutable counters | Split by change rate (section 9) |
-| A long TTL on permissions | 10 to 60 s plus revoke events |
-| Personalized content with `Cache-Control: public` | `private` or `no-store` |
-| A cache for every query | Cache the head of the distribution only |
-| No version segment in the key | `user:v3:` style keys |
-| Cache filled from a replica after a write | Fill from the primary, or use a versioned set |
-| Alerting on hit rate alone | Alert on origin QPS and on hit rate per key class |
-
-## 18. Related Notes
+## 18. Related notes
 
 - [Index Fundamentals](../03-data-modeling/07-index-fundamentals.md): the check that comes before any cache.
 - [Access Patterns and Keys](../03-data-modeling/01-access-patterns-and-keys.md): key shapes and partition skew.
-- [Redis Internals](../04-storage/05-redis-internals.md) and [Redis as a Distributed System](../04-storage/06-redis-as-a-distributed-system.md): data structures, eviction policies, cluster slots, replica reads.
+- [Redis Keys, Values, and Commands](../13-redis/01-keys-values-and-commands.md): the sorted-set, string and hash commands used here.
+- [Redis Expiry and Eviction](../13-redis/04-expiry-and-eviction.md): how Redis expires keys and which keys it evicts when memory is full.
+- [Redis Cluster](../13-redis/08-redis-cluster.md): hash slots, and why a cluster can't spread one hot key.
+- [Redis in a System Design](../13-redis/09-redis-in-a-system-design.md): locks, fencing tokens and Redis's other roles in a design.
 - [Replication](../05-scaling-data/01-replication.md): replica lag, read-your-writes, monotonic reads, failover.
 - [Partitioning and Sharding](../05-scaling-data/02-partitioning-and-sharding.md): why one hot key stays on one shard.
 - [Consensus, Leases, and Fencing](../06-consistency/05-consensus-leases-and-fencing.md): why a lock lease alone does not stop a slow holder.

@@ -1,37 +1,73 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="800" height="292" viewBox="0 0 800 292" role="img" aria-labelledby="t d" xml:space="preserve">
-<title id="t">Two read directions over the same memberships</title><desc id="d">Four membership edges join channels 42, 81 and 99 to users 7, 9 and 12. Ordering the same four facts by channel then user groups a channel's members; ordering by user then channel groups a user's channels.</desc>
-<style>text{font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;white-space:pre}.m{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace}.n{fill:#fffdf9;stroke:#78716c;stroke-width:1.5}.e{stroke:#a8a29e;stroke-width:1.5;fill:none}</style>
-<rect width="800" height="292" fill="#ffffff"/>
-<text x="24" y="26" font-size="19" fill="#44403c" font-weight="600">Two read directions over the same memberships</text>
-<text x="24" y="47" font-size="13" fill="#78716c">Four facts. The order you store them in decides which direction is one read.</text>
-
-<text x="24" y="80" font-size="12" fill="#a8a29e">channels</text>
-<text x="198" y="80" font-size="12" fill="#a8a29e">users</text>
-<path class="e" d="M88 112 L196 108 M88 112 L196 160 M88 166 L196 108 M88 220 L196 214"/>
-<circle class="n" cx="66" cy="112" r="19"/><text x="66" y="117" font-size="13" fill="#44403c" text-anchor="middle" class="m">42</text>
-<circle class="n" cx="66" cy="166" r="19"/><text x="66" y="171" font-size="13" fill="#44403c" text-anchor="middle" class="m">81</text>
-<circle class="n" cx="66" cy="220" r="19"/><text x="66" y="225" font-size="13" fill="#44403c" text-anchor="middle" class="m">99</text>
-<circle class="n" cx="218" cy="108" r="19"/><text x="218" y="113" font-size="13" fill="#44403c" text-anchor="middle" class="m">7</text>
-<circle class="n" cx="218" cy="160" r="19"/><text x="218" y="165" font-size="13" fill="#44403c" text-anchor="middle" class="m">9</text>
-<circle class="n" cx="218" cy="214" r="19"/><text x="218" y="219" font-size="13" fill="#44403c" text-anchor="middle" class="m">12</text>
-
-<text x="310" y="80" font-size="13" fill="#44403c" font-weight="600" class="m">(channel, user)</text>
-<rect x="302" y="92" width="170" height="52" rx="5" fill="#e8ede8" stroke="#6f8c75" stroke-width="1.5"/>
-<text x="314" y="112" font-size="12.5" fill="#44403c" class="m">42    7</text>
-<text x="314" y="134" font-size="12.5" fill="#44403c" class="m">42    9</text>
-<text x="314" y="166" font-size="12.5" fill="#78716c" class="m">81    7</text>
-<text x="314" y="188" font-size="12.5" fill="#78716c" class="m">99    12</text>
-<text x="302" y="222" font-size="12.5" fill="#44403c">members of channel 42:</text>
-<text x="302" y="240" font-size="12.5" fill="#6f8c75" font-weight="600">one contiguous run</text>
-
-<text x="560" y="80" font-size="13" fill="#44403c" font-weight="600" class="m">(user, channel)</text>
-<rect x="552" y="92" width="170" height="52" rx="5" fill="#e8ede8" stroke="#6f8c75" stroke-width="1.5"/>
-<text x="564" y="112" font-size="12.5" fill="#44403c" class="m">7     42</text>
-<text x="564" y="134" font-size="12.5" fill="#44403c" class="m">7     81</text>
-<text x="564" y="166" font-size="12.5" fill="#78716c" class="m">9     42</text>
-<text x="564" y="188" font-size="12.5" fill="#78716c" class="m">12    99</text>
-<text x="552" y="222" font-size="12.5" fill="#44403c">channels for user 7:</text>
-<text x="552" y="240" font-size="12.5" fill="#6f8c75" font-weight="600">one contiguous run</text>
-
-<text x="24" y="276" font-size="12.5" fill="#78716c">The same four edges either way. A relational table gets the second order from an index on (user_id, channel_id).</text>
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1000" height="449" viewBox="0 0 1000 449" role="img" aria-labelledby="title desc">
+  <title id="title">One membership table, two lookup orders</title>
+  <desc id="desc">The same four membership facts appear as a graph and two ordered layouts. Seeking channel 42 in channel-first order returns users 7 and 9. Seeking user 7 in user-first order returns channels 42 and 81.</desc>
+  <defs><marker id="arrow-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#617691"/></marker><marker id="arrow-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#4576C9"/></marker><marker id="arrow-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#348978"/></marker><marker id="arrow-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#BA782C"/></marker><marker id="arrow-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#C7607A"/></marker><marker id="arrow-violet" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#8C72C4"/></marker></defs>
+  <style>text{font-family:ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;white-space:pre}.mono{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace}</style>
+  <rect width="1000" height="449" fill="#ffffff"/>
+  <text x="34" y="32" font-size="22" font-weight="550" fill="#152439">One membership table, two lookup orders</text>
+  <text x="35" y="56" font-size="16" fill="#425570">Each row connects one channel to one user. The first key column groups the rows.</text>
+  <g transform="translate(0,-70)">
+  <line x1="35" y1="157" x2="271" y2="157" stroke="#CAD4E0" stroke-width="1"/>
+  <text x="50" y="184" font-size="19" font-weight="500" fill="#152439" text-anchor="start">Memberships</text>
+  <text x="61" y="220" font-size="17" font-weight="450" fill="#425570" text-anchor="start">Channel</text>
+  <text x="196" y="220" font-size="17" font-weight="450" fill="#425570" text-anchor="start">User</text>
+  <line x1="108" y1="253" x2="192" y2="253" stroke="#617691" stroke-width="2"/>
+  <line x1="108" y1="253" x2="192" y2="316" stroke="#617691" stroke-width="2"/>
+  <line x1="108" y1="316" x2="192" y2="253" stroke="#617691" stroke-width="2"/>
+  <line x1="108" y1="379" x2="192" y2="379" stroke="#617691" stroke-width="2"/>
+  <circle cx="84" cy="253" r="23" fill="#E6EDF5" stroke="#CAD4E0" stroke-width="1"/>
+  <text x="84" y="259" font-size="18" font-weight="500" fill="#152439" text-anchor="middle" class="mono">42</text>
+  <circle cx="84" cy="316" r="23" fill="#E6EDF5" stroke="#CAD4E0" stroke-width="1"/>
+  <text x="84" y="322" font-size="18" font-weight="500" fill="#152439" text-anchor="middle" class="mono">81</text>
+  <circle cx="84" cy="379" r="23" fill="#E6EDF5" stroke="#CAD4E0" stroke-width="1"/>
+  <text x="84" y="385" font-size="18" font-weight="500" fill="#152439" text-anchor="middle" class="mono">99</text>
+  <circle cx="216" cy="253" r="23" fill="#E6EDF5" stroke="#CAD4E0" stroke-width="1"/>
+  <text x="216" y="259" font-size="18" font-weight="500" fill="#152439" text-anchor="middle" class="mono">7</text>
+  <circle cx="216" cy="316" r="23" fill="#E6EDF5" stroke="#CAD4E0" stroke-width="1"/>
+  <text x="216" y="322" font-size="18" font-weight="500" fill="#152439" text-anchor="middle" class="mono">9</text>
+  <circle cx="216" cy="379" r="23" fill="#E6EDF5" stroke="#CAD4E0" stroke-width="1"/>
+  <text x="216" y="385" font-size="18" font-weight="500" fill="#152439" text-anchor="middle" class="mono">12</text>
+  <line x1="293" y1="157" x2="615" y2="157" stroke="#CAD4E0" stroke-width="1"/>
+  <text x="308" y="184" font-size="19" font-weight="500" fill="#164DA0" text-anchor="start">Members of channel 42</text>
+  <rect x="309" y="198" width="290" height="29" rx="4" fill="#E5EFFF" stroke="none" stroke-width="1"/>
+  <text x="454.0" y="218" font-size="15" font-weight="450" fill="#164DA0" text-anchor="middle" class="mono">channel_id = 42</text>
+  <text x="324" y="254" font-size="17" font-weight="400" fill="#152439" text-anchor="start" class="mono">channel_id</text>
+  <text x="458" y="254" font-size="17" font-weight="400" fill="#152439" text-anchor="start" class="mono">user_id</text>
+  <rect x="310" y="264" width="266" height="29" rx="5" fill="#E5EFFF" stroke="none" stroke-width="1"/>
+  <text x="324" y="284" font-size="17" font-weight="450" fill="#164DA0" text-anchor="start" class="mono">42</text>
+  <text x="458" y="284" font-size="17" font-weight="450" fill="#164DA0" text-anchor="start" class="mono">7</text>
+  <rect x="310" y="295" width="266" height="29" rx="5" fill="#E5EFFF" stroke="none" stroke-width="1"/>
+  <text x="324" y="315" font-size="17" font-weight="450" fill="#164DA0" text-anchor="start" class="mono">42</text>
+  <text x="458" y="315" font-size="17" font-weight="450" fill="#164DA0" text-anchor="start" class="mono">9</text>
+  <text x="324" y="346" font-size="17" font-weight="400" fill="#152439" text-anchor="start" class="mono">81</text>
+  <text x="458" y="346" font-size="17" font-weight="400" fill="#152439" text-anchor="start" class="mono">7</text>
+  <text x="324" y="377" font-size="17" font-weight="400" fill="#152439" text-anchor="start" class="mono">99</text>
+  <text x="458" y="377" font-size="17" font-weight="400" fill="#152439" text-anchor="start" class="mono">12</text>
+  <path d="M577,269 h8 v49 h-8" fill="none" stroke="#4576C9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M454,393 L454,407" fill="none" stroke="#4576C9" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-blue)"/>
+  <rect x="310" y="407" width="288" height="29" rx="4" fill="#E5EFFF" stroke="none" stroke-width="1"/>
+  <text x="454.0" y="427" font-size="15" font-weight="450" fill="#164DA0" text-anchor="middle" class="mono">users [7, 9]</text>
+  <line x1="643" y1="157" x2="965" y2="157" stroke="#CAD4E0" stroke-width="1"/>
+  <text x="658" y="184" font-size="19" font-weight="500" fill="#096657" text-anchor="start">Channels for user 7</text>
+  <rect x="659" y="198" width="290" height="29" rx="4" fill="#E1F3EC" stroke="none" stroke-width="1"/>
+  <text x="804.0" y="218" font-size="15" font-weight="450" fill="#096657" text-anchor="middle" class="mono">user_id = 7</text>
+  <text x="674" y="254" font-size="17" font-weight="400" fill="#152439" text-anchor="start" class="mono">user_id</text>
+  <text x="808" y="254" font-size="17" font-weight="400" fill="#152439" text-anchor="start" class="mono">channel_id</text>
+  <rect x="660" y="264" width="266" height="29" rx="5" fill="#E1F3EC" stroke="none" stroke-width="1"/>
+  <text x="674" y="284" font-size="17" font-weight="450" fill="#096657" text-anchor="start" class="mono">7</text>
+  <text x="808" y="284" font-size="17" font-weight="450" fill="#096657" text-anchor="start" class="mono">42</text>
+  <rect x="660" y="295" width="266" height="29" rx="5" fill="#E1F3EC" stroke="none" stroke-width="1"/>
+  <text x="674" y="315" font-size="17" font-weight="450" fill="#096657" text-anchor="start" class="mono">7</text>
+  <text x="808" y="315" font-size="17" font-weight="450" fill="#096657" text-anchor="start" class="mono">81</text>
+  <text x="674" y="346" font-size="17" font-weight="400" fill="#152439" text-anchor="start" class="mono">9</text>
+  <text x="808" y="346" font-size="17" font-weight="400" fill="#152439" text-anchor="start" class="mono">42</text>
+  <text x="674" y="377" font-size="17" font-weight="400" fill="#152439" text-anchor="start" class="mono">12</text>
+  <text x="808" y="377" font-size="17" font-weight="400" fill="#152439" text-anchor="start" class="mono">99</text>
+  <path d="M927,269 h8 v49 h-8" fill="none" stroke="#348978" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M804,393 L804,407" fill="none" stroke="#348978" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-teal)"/>
+  <rect x="660" y="407" width="288" height="29" rx="4" fill="#E1F3EC" stroke="none" stroke-width="1"/>
+  <text x="804.0" y="427" font-size="15" font-weight="450" fill="#096657" text-anchor="middle" class="mono">channels [42, 81]</text>
+  <line x1="34" y1="462" x2="966" y2="462" stroke="#CAD4E0" stroke-width="1"/>
+  <text x="35" y="487" font-size="16" font-weight="400" fill="#425570" text-anchor="start">The primary key is (channel_id, user_id). The secondary index leads with user_id for the reverse query.</text>
+  </g>
 </svg>

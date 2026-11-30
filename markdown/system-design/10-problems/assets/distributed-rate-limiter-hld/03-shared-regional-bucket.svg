@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="465" viewBox="0 0 1200 465" role="img" aria-labelledby="title description">
+  <title id="title">One upload budget across replicas</title>
+  <desc id="description">A load balancer sends the two uploads for user 42 to different API replicas in Europe. Both check the same Redis primary. A consumes the last token and goes to its handler, and B receives a 429. A replica asynchronously copies the primary's state.</desc>
+  <style>
+    text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #192536 }
+    .title { font-size: 30px; font-weight: 700 }
+    .head { font-size: 21px; font-weight: 650 }
+    .detail { font-size: 18px; fill: #47566a }
+    .label { font-size: 17px; fill: #47566a }
+    .mono { font: 17px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace }
+    .zone { font-size: 17px; font-weight: 650; fill: #47566a }
+    .node { fill: #fff; stroke: #bcc8d6; stroke-width: 1.5 }
+    .owner { fill: #fff; stroke: #5f8bc0; stroke-width: 1.7 }
+    .boundary { fill: #f7f9fc; stroke: #d3dce7; stroke-width: 1.5 }
+    .flow { fill: none; stroke: #203b59; stroke-width: 2.1; marker-end: url(#arrow) }
+    .replicate { fill: none; stroke: #788697; stroke-width: 1.8; stroke-dasharray: 6 5; marker-end: url(#copy) }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#203b59"/></marker>
+    <marker id="copy" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#788697"/></marker>
+  </defs>
+
+  <rect width="1200" height="465" fill="#fff"/>
+  <text x="32" y="48" class="title">One upload budget across replicas</text>
+  <text x="1168" y="47" class="mono" text-anchor="end">POST /photos   ·   user:42</text>
+  <path d="M32 70H1168" stroke="#d9e1eb"/>
+
+  <rect x="219" y="94" width="949" height="339" rx="12" class="boundary"/>
+  <text x="242" y="122" class="zone">Europe · eu</text>
+
+  <path d="M171 242H242" class="flow"/>
+  <path d="M420 231H449Q460 231 460 220V184Q460 173 471 173H500" class="flow"/>
+  <path d="M420 253H449Q460 253 460 264V301Q460 312 471 312H500" class="flow"/>
+  <path d="M704 173H770Q780 173 780 184V202Q780 213 791 213H846" class="flow"/>
+  <path d="M704 312H770Q780 312 780 301V282Q780 271 791 271H846" class="flow"/>
+  <path d="M994 303V352" class="replicate"/>
+
+  <rect x="32" y="204" width="139" height="76" rx="8" class="node"/>
+  <text x="101" y="235" class="head" text-anchor="middle">User 42</text>
+  <text x="101" y="260" class="detail" text-anchor="middle">Two uploads</text>
+
+  <rect x="242" y="204" width="178" height="76" rx="8" class="node"/>
+  <text x="331" y="235" class="head" text-anchor="middle">Load balancer</text>
+  <text x="331" y="260" class="detail" text-anchor="middle">Routes requests</text>
+
+  <rect x="500" y="135" width="204" height="76" rx="8" class="node"/>
+  <text x="521" y="166" class="head">API replica A</text>
+  <text x="521" y="191" class="detail" style="fill:#297258">Handler runs</text>
+  <rect x="500" y="274" width="204" height="76" rx="8" class="node"/>
+  <text x="521" y="305" class="head">API replica B</text>
+  <text x="521" y="330" class="detail" style="fill:#8c351f">Returns 429</text>
+  <text x="777" y="246" class="label" text-anchor="middle">Same key</text>
+
+  <rect x="846" y="181" width="298" height="122" rx="8" class="owner"/>
+  <text x="868" y="213" class="head">Redis primary</text>
+  <text x="868" y="248" class="mono">A spends 1 → 0 left</text>
+  <text x="868" y="276" class="mono">B sees 0 → denied</text>
+  <text x="1009" y="333" class="label">Async copy</text>
+  <rect x="846" y="352" width="298" height="58" rx="8" class="node"/>
+  <text x="868" y="389" class="head">Redis replica</text>
+
+  <text x="242" y="407" class="detail">A checks first and no token refills before B.</text>
+</svg>

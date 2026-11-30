@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="263" viewBox="0 0 1000 263"
+     role="img" aria-labelledby="title desc">
+  <title id="title">A join invents two room assignments</title>
+  <desc id="desc">The original tuples are Alice, Math, R101 and Carol, Math, R103.
+    One projection stores Alice and Carol with Math. The other stores Math in rooms R101
+    and R103. Joining on Math returns all four student-room combinations. Alice in R103
+    and Carol in R101 are extra tuples.</desc>
+  <defs>
+    <marker id="next" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6"
+            markerHeight="6" orient="auto">
+      <path d="M0 0L10 5L0 10Z" fill="#617691"/>
+    </marker>
+  </defs>
+  <style>
+    text { font: 16px ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #152439; }
+    .stage { font-size: 19px; font-weight: 550; }
+    .field, .row { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .field { font-size: 15px; fill: #425570; }
+    .status { font-size: 15px; fill: #425570; }
+    .extra { fill: #8b4907; }
+    .outline { fill: #fff; stroke: #cad4e0; }
+    .rule { fill: none; stroke: #cad4e0; }
+    .branch { fill: none; stroke: #617691; stroke-width: 1.6; }
+    .arrow { marker-end: url(#next); }
+  </style>
+
+  <rect width="1000" height="263" fill="#fff"/>
+  <text x="24" y="27" class="stage">Original rows</text>
+  <text x="354" y="27" class="stage">Project twice</text>
+  <text x="648" y="27" class="stage">Join on subject</text>
+
+  <rect x="24" y="47" width="233" height="96" rx="4" class="outline"/>
+  <path d="M24 79H257 M24 111H257" class="rule"/>
+  <g class="field">
+    <text x="36" y="68">student</text><text x="121" y="68">subject</text><text x="206" y="68">room</text>
+  </g>
+  <g class="row">
+    <text x="36" y="101">Alice</text><text x="121" y="101">Math</text><text x="206" y="101">R101</text>
+    <text x="36" y="133">Carol</text><text x="121" y="133">Math</text><text x="206" y="133">R103</text>
+  </g>
+
+  <path d="M257 95H350" class="branch arrow"/>
+  <path d="M293 95V206H350" class="branch arrow"/>
+
+  <rect x="354" y="47" width="190" height="96" rx="4" class="outline"/>
+  <rect x="354" y="158" width="190" height="96" rx="4" class="outline"/>
+  <path d="M354 79H544 M354 111H544 M354 190H544 M354 222H544" class="rule"/>
+  <g class="field">
+    <text x="366" y="68">student</text><text x="466" y="68">subject</text>
+    <text x="366" y="179">subject</text><text x="466" y="179">room</text>
+  </g>
+  <g class="row">
+    <text x="366" y="101">Alice</text><text x="466" y="101">Math</text>
+    <text x="366" y="133">Carol</text><text x="466" y="133">Math</text>
+    <text x="366" y="212">Math</text><text x="466" y="212">R101</text>
+    <text x="366" y="244">Math</text><text x="466" y="244">R103</text>
+  </g>
+
+  <path d="M544 95H591V206H544" class="branch"/>
+  <path d="M591 127H644" class="branch arrow"/>
+
+  <rect x="648" y="47" width="328" height="160" rx="4" class="outline"/>
+  <rect x="649" y="112" width="326" height="31" fill="#fff0d9"/>
+  <rect x="649" y="144" width="326" height="31" fill="#fff0d9"/>
+  <path d="M648 79H976 M648 111H976 M648 143H976 M648 175H976" class="rule"/>
+  <g class="field">
+    <text x="660" y="68">student</text><text x="743" y="68">subject</text><text x="825" y="68">room</text>
+  </g>
+  <g class="row">
+    <text x="660" y="101">Alice</text><text x="743" y="101">Math</text><text x="825" y="101">R101</text>
+    <text x="660" y="133">Alice</text><text x="743" y="133">Math</text><text x="825" y="133">R103</text>
+    <text x="660" y="165">Carol</text><text x="743" y="165">Math</text><text x="825" y="165">R101</text>
+    <text x="660" y="197">Carol</text><text x="743" y="197">Math</text><text x="825" y="197">R103</text>
+  </g>
+  <text x="888" y="101" class="status">Original</text>
+  <text x="888" y="133" class="status extra">Extra</text>
+  <text x="888" y="165" class="status extra">Extra</text>
+  <text x="888" y="197" class="status">Original</text>
+</svg>

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="900" height="398" viewBox="0 0 900 398" role="img" aria-labelledby="title description">
 <title id="title">A message edit through refresh and segment merge</title>
-<desc id="description">Initially segment A has live version 6. After the edit and refresh, version 7 is live in segment B and version 6 in segment A is marked deleted. After a merge, the result still contains version 7.</desc>
+<desc id="description">In a separate live-message example, source edit version 6 has Red shoes arrived. After search accepts Blue shoes arrived at version 7, the old published search view can remain until refresh. The figure shows the initial published view, the refreshed version 7 view, and the later merged version 7 view.</desc>
 <style>
 text { fill: #172334; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
 .heading { font-size: 22px; font-weight: 700; }
@@ -11,8 +11,8 @@ text { fill: #172334; font-family: ui-sans-serif, system-ui, -apple-system, Blin
 </style>
 <defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#536e91"/></marker></defs>
 <rect width="900" height="398" rx="16" fill="#f3f6fa"/>
-<text x="26" y="39" class="heading" text-anchor="start">An edit in an immutable search index</text>
-<text x="26" y="66" class="note" text-anchor="start">One Lucene-style shard · message m17 changes from version 6 to 7</text>
+<text x="26" y="39" class="heading" text-anchor="start">An edit in a segmented search index</text>
+<text x="26" y="66" class="note" text-anchor="start">One Lucene-style shard · m17 source edit 6 → 7 (separate live-message example)</text>
 <rect x="20" y="88" width="276" height="256" rx="10" fill="#fff" stroke="#cbd5e1"/>
 <text x="36" y="125" class="label" text-anchor="start">1. Initial search view</text>
 <text x="36" y="150" class="note" text-anchor="start">One indexed document</text>
@@ -23,16 +23,20 @@ text { fill: #172334; font-family: ui-sans-serif, system-ui, -apple-system, Blin
 <text x="620" y="125" class="label" text-anchor="start">3. View after a merge</text>
 <text x="620" y="150" class="note" text-anchor="start">The old version can be reclaimed</text>
 <rect x="38" y="177" width="239" height="53" rx="10" fill="#dbeafe" stroke="#2563eb"/>
-<text x="50" y="210" class="key" text-anchor="start">Segment A · m17 v6</text>
+<text x="50" y="199" class="key" text-anchor="start">Segment A · m17 v6</text>
 <rect x="330" y="177" width="239" height="53" rx="10" fill="#fef3c7" stroke="#b36c12"/>
-<text x="342" y="210" class="key" text-anchor="start">Segment A · m17 v6</text>
+<text x="342" y="199" class="key" text-anchor="start">Segment A · m17 v6</text>
 <rect x="330" y="240" width="239" height="53" rx="10" fill="#dbeafe" stroke="#2563eb"/>
-<text x="342" y="273" class="key" text-anchor="start">Segment B · m17 v7</text>
+<text x="342" y="262" class="key" text-anchor="start">Segment B · m17 v7</text>
 <rect x="622" y="177" width="239" height="53" rx="10" fill="#dbeafe" stroke="#2563eb"/>
-<text x="634" y="210" class="key" text-anchor="start">Segment C · m17 v7</text>
+<text x="634" y="199" class="key" text-anchor="start">Segment C · m17 v7</text>
 <text x="38" y="322" class="note" text-anchor="start">Search returns version 6.</text>
 <text x="330" y="322" class="note" text-anchor="start">Search returns version 7.</text>
 <text x="622" y="322" class="note" text-anchor="start">Search still returns version 7.</text>
 <rect x="28" y="366" width="19" height="15" rx="3" fill="#dbeafe" stroke="#2563eb"/><text x="55" y="379" class="note" text-anchor="start">Live document</text>
 <rect x="240" y="366" width="19" height="15" rx="3" fill="#fef3c7" stroke="#b36c12"/><text x="267" y="379" class="note" text-anchor="start">Marked deleted in the index</text>
+<text x="50" y="221" class="note">Red shoes arrived</text>
+<text x="342" y="221" class="note">Red shoes arrived</text>
+<text x="342" y="284" class="note">Blue shoes arrived</text>
+<text x="634" y="221" class="note">Blue shoes arrived</text>
 </svg>

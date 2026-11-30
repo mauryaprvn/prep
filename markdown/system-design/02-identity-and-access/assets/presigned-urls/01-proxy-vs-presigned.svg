@@ -22,39 +22,40 @@
   <text x="285" y="132" text-anchor="middle" class="panelSub">Every byte crosses your service, inbound and outbound.</text>
 
   <rect x="55" y="210" width="120" height="60" rx="8" fill="#dbeafe" stroke="#60a5fa"/>
-  <text x="115" y="246" text-anchor="middle" class="box">Client</text>
+  <text x="115" y="246" text-anchor="middle" class="box">Browser</text>
   <rect x="225" y="210" width="120" height="60" rx="8" fill="#fde68a" stroke="#d97706" stroke-width="2.5"/>
-  <text x="285" y="238" text-anchor="middle" class="box">Your API</text>
-  <text x="285" y="258" text-anchor="middle" class="warn">bottleneck</text>
+  <text x="285" y="238" text-anchor="middle" class="box">Backend</text>
+  <text x="285" y="258" text-anchor="middle" class="warn">relays file</text>
   <rect x="395" y="210" width="120" height="60" rx="8" fill="#bbf7d0" stroke="#16a34a"/>
   <text x="455" y="246" text-anchor="middle" class="box">S3 store</text>
 
   <line x1="175" y1="230" x2="223" y2="230" stroke="#334155" stroke-width="2" marker-end="url(#a)"/>
   <line x1="345" y1="230" x2="393" y2="230" stroke="#334155" stroke-width="2" marker-end="url(#a)"/>
-  <text x="199" y="222" text-anchor="middle" class="lbl">bytes</text>
-  <text x="369" y="222" text-anchor="middle" class="lbl">bytes</text>
-  <line x1="393" y1="252" x2="345" y2="252" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#a)"/>
-  <line x1="223" y1="252" x2="175" y2="252" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#a)"/>
+  <text x="199" y="222" text-anchor="middle" class="lbl">2 GB</text>
+  <text x="369" y="222" text-anchor="middle" class="lbl">2 GB</text>
 
-  <text x="285" y="340" text-anchor="middle" class="warn">Pays bandwidth twice, adds latency, caps throughput at your fleet size.</text>
+  <text x="285" y="340" text-anchor="middle" class="warn">The backend receives 2 GB and sends 2 GB onward.</text>
 
   <rect x="560" y="80" width="510" height="360" rx="12" fill="#ecfdf5" stroke="#6ee7b7" stroke-width="2"/>
   <text x="815" y="112" text-anchor="middle" class="panel">Hand out a pre-signed URL</text>
-  <text x="815" y="132" text-anchor="middle" class="panelSub">Your API only signs. Bytes flow straight between client and store.</text>
+  <text x="815" y="132" text-anchor="middle" class="panelSub">The backend checks access and signs; the browser sends the file.</text>
 
   <rect x="755" y="165" width="120" height="56" rx="8" fill="#fde68a" stroke="#d97706"/>
-  <text x="815" y="198" text-anchor="middle" class="box">Your API</text>
+  <text x="815" y="188" text-anchor="middle" class="box">Backend</text>
+  <text x="815" y="207" text-anchor="middle" class="lbl">check + sign</text>
   <rect x="585" y="320" width="120" height="60" rx="8" fill="#dbeafe" stroke="#60a5fa"/>
-  <text x="645" y="356" text-anchor="middle" class="box">Client</text>
+  <text x="645" y="356" text-anchor="middle" class="box">Browser</text>
   <rect x="925" y="320" width="120" height="60" rx="8" fill="#bbf7d0" stroke="#16a34a"/>
   <text x="985" y="356" text-anchor="middle" class="box">S3 store</text>
 
   <line x1="648" y1="320" x2="772" y2="222" stroke="#334155" stroke-width="1.5" marker-end="url(#a)"/>
-  <text x="648" y="278" class="lbl">1. ask</text>
+  <text x="648" y="278" class="lbl">1. upload request</text>
   <line x1="800" y1="222" x2="694" y2="318" stroke="#334155" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#a)"/>
-  <text x="742" y="300" class="lbl">2. pre-signed URL</text>
+  <text x="742" y="300" class="lbl">2. PUT URL + headers</text>
   <line x1="705" y1="350" x2="923" y2="350" stroke="#15803d" stroke-width="3" marker-end="url(#ag)"/>
-  <text x="815" y="342" text-anchor="middle" class="ok">3. bytes go direct</text>
+  <text x="815" y="342" text-anchor="middle" class="ok">3. PUT + 2 GB body</text>
 
-  <text x="815" y="412" text-anchor="middle" class="ok">Your API is out of the data path. It only signs.</text>
+  <line x1="923" y1="372" x2="707" y2="372" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#a)"/>
+  <text x="815" y="392" text-anchor="middle" class="lbl">4. upload response</text>
+  <text x="815" y="422" text-anchor="middle" class="ok">The backend handles access checks, not the file transfer.</text>
 </svg>

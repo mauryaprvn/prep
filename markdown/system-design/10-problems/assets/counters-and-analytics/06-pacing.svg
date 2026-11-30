@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 520" width="1200" height="520" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2430; white-space: pre; }
+  .t { font-size: 21px; font-weight: 600; }
+  .h { font-size: 18px; font-weight: 600; }
+  .l { font-size: 17px; }
+  .s { font-size: 15px; fill: #8b919c; }
+  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; }
+  .ms { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; fill: #8b919c; }
+</style>
+<rect width="1200" height="520" fill="#ffffff"/>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#1f2430"/></marker><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#c98a12"/></marker><marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#2c7a5b"/></marker></defs>
+<text class="t" x="40" y="50" text-anchor="start">A $1,000 budget at 50 clicks a second ($20 a second): pacing on a minute-old count against a counter seconds old</text>
+<line x1="120" y1="440" x2="1100" y2="440" stroke="#1f2430" stroke-width="1.5"/>
+<line x1="120" y1="440" x2="120" y2="90" stroke="#1f2430" stroke-width="1.5"/>
+<text class="ms" x="120.0" y="464" text-anchor="middle">0 s</text>
+<text class="ms" x="283.33333333333337" y="464" text-anchor="middle">20 s</text>
+<text class="ms" x="446.6666666666667" y="464" text-anchor="middle">40 s</text>
+<text class="ms" x="610.0" y="464" text-anchor="middle">60 s</text>
+<text class="ms" x="773.3333333333334" y="464" text-anchor="middle">80 s</text>
+<text class="ms" x="936.6666666666666" y="464" text-anchor="middle">100 s</text>
+<text class="ms" x="1100.0" y="464" text-anchor="middle">120 s</text>
+<text class="ms" x="110" y="445.0" text-anchor="end">$0</text>
+<text class="ms" x="110" y="357.5" text-anchor="end">$600</text>
+<text class="ms" x="110" y="270.0" text-anchor="end">$1,200</text>
+<text class="ms" x="110" y="182.5" text-anchor="end">$1,800</text>
+<text class="ms" x="110" y="95.0" text-anchor="end">$2,400</text>
+<line x1="120" y1="294.16666666666663" x2="1100" y2="294.16666666666663" stroke="#1f2430" stroke-width="1.5" stroke-dasharray="6 5"/>
+<text class="ms" x="1100" y="284.16666666666663" text-anchor="end">budget $1,000</text>
+<polyline points="120.0,440.0 1018.3333333333334,119.16666666666669 1100.0,119.16666666666669" fill="none" stroke="#c98a12" stroke-width="3"/>
+<text class="m" x="1008.3333333333334" y="105.16666666666669" text-anchor="end" style="fill:#c98a12">stops at 110 s: $2,200</text>
+<text class="ms" x="185.33333333333331" y="177.5" text-anchor="start" style="fill:#c98a12">pacing on stream ad minutes,</text>
+<text class="ms" x="185.33333333333331" y="197.5" text-anchor="start" style="fill:#c98a12">a minute late</text>
+<polyline points="120.0,440.0 520.1666666666667,297.08333333333337 1100.0,297.08333333333337" fill="none" stroke="#2c7a5b" stroke-width="3"/>
+<text class="m" x="544.6666666666667" y="323.08333333333337" text-anchor="start" style="fill:#2c7a5b">stops at 49 s: $980</text>
+<text class="ms" x="544.6666666666667" y="345.08333333333337" text-anchor="start" style="fill:#2c7a5b">pacing on a Redis counter, a few seconds old</text>
+</svg>

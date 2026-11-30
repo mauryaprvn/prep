@@ -1,68 +1,53 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 720" role="img" aria-labelledby="title desc">
-  <title id="title">Composite key routing in a B+ tree</title>
-  <desc id="desc">A composite index routes and stores entries by the full tuple, not just the first column.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 426" role="img" aria-labelledby="title desc">
+  <title id="title">Seeking customer 42’s paid orders from February 1</title>
+  <desc id="desc">Two separator tuples bound three child pages. The lower bound for customer 42 and paid status routes left. That leaf contains a qualifying March row and nonqualifying earlier entries.</desc>
+
+  <style>
+    text { font: 17px ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #172438; }
+    .heading { font-size: 23px; font-weight: 700; }
+    .label { font-size: 17px; font-weight: 700; }
+    .detail { font-size: 16px; fill: #34516e; }
+    .mono { font: 16px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .frame { fill: #f4f7fb; stroke: #b4c5d6; stroke-width: 2; }
+    .index { fill: #e5f0fc; stroke: #527fa8; stroke-width: 2; }
+    .row { fill: #e6f5ed; stroke: #488166; stroke-width: 2; }
+    .payload { fill: #f9ebdf; stroke: #aa6a45; stroke-width: 2; }
+    .arr { fill: none; stroke: #385874; stroke-width: 2.3; marker-end: url(#arrow); }
+    .active { stroke: #08774c; stroke-width: 3; }
+  </style>
   <defs>
-    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
-      <path d="M0,0 L10,5 L0,10 Z" fill="#334155"/>
-    </marker>
-    <marker id="link" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
-      <path d="M0,0 L10,5 L0,10 Z" fill="#059669"/>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0 0L10 5L0 10Z" fill="#385874"/>
     </marker>
   </defs>
-  <style>
-    text { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #111827; }
-    .title { font-size: 28px; font-weight: 800; }
-    .sub { font-size: 18px; fill: #475569; }
-    .head { font-size: 20px; font-weight: 800; }
-    .label { font-size: 17px; font-weight: 800; }
-    .small { font-size: 16px; fill: #475569; }
-    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 15px; }
-    .node { fill: #eff6ff; stroke: #2563eb; stroke-width: 2; }
-    .leaf { fill: #ecfdf5; stroke: #059669; stroke-width: 2; }
-    .hit { fill: #fef3c7; stroke: #d97706; stroke-width: 2; }
-    .slot { fill: #ffffff; stroke: #cbd5e1; stroke-width: 1.5; }
-    .note { fill: #fff7ed; stroke: #f97316; stroke-width: 2; }
-    .arrow { stroke: #334155; stroke-width: 2.5; fill: none; marker-end: url(#arrow); }
-    .chain { stroke: #059669; stroke-width: 2.5; fill: none; marker-end: url(#link); }
-  </style>
+  <rect width="1120" height="426" rx="12" fill="#fff"/>
+  <text x="26" y="41" class="heading">Seeking customer 42’s paid orders from February 1</text>
+<rect x="315" y="81" width="490" height="84" rx="9" class="index"/>
+  <text x="560" y="108" text-anchor="middle" class="label">Root separator keys</text>
+  <text x="445" y="138" text-anchor="middle" class="mono">(43, open, 01-09)</text>
+  <text x="679" y="138" text-anchor="middle" class="mono">(44, paid, 02-13)</text>
 
-  <rect width="1200" height="720" fill="#ffffff"/>
-  <text x="600" y="44" text-anchor="middle" class="title">Composite index: the key is the whole tuple</text>
-  <text x="600" y="76" text-anchor="middle" class="sub">Index on (customer_id, status, created_at) is one B+ tree, not three indexes.</text>
+  <path d="M385 166V185H193V219" class="arr active"/>
+  <path d="M560 166V219" class="arr"/>
+  <path d="M735 166V185H927V219" class="arr"/>
+  <text x="204" y="208" class="detail">Below first separator</text>
+  <text x="573" y="208" class="detail">Between</text>
+  <text x="938" y="208" class="detail">At or above second</text>
 
-  <rect x="410" y="120" width="380" height="86" rx="12" class="node"/>
-  <text x="600" y="152" text-anchor="middle" class="head">internal routing page</text>
-  <text x="600" y="184" text-anchor="middle" class="mono">separator: (42, paid, 2026-03-02)</text>
+  <rect x="25" y="222" width="336" height="146" rx="9" class="index"/>
+  <rect x="392" y="222" width="336" height="146" rx="9" class="frame"/>
+  <rect x="759" y="222" width="336" height="146" rx="9" class="frame"/>
+  <text x="43" y="254" class="mono">(42, cancelled, 01-03)</text>
+  <text x="43" y="281" class="mono">(42, open,      02-11)</text>
+  <text x="43" y="308" class="mono">(42, paid,      01-20)</text>
+  <rect x="36" y="315" width="310" height="33" rx="5" fill="#bce8d0"/>
+  <text x="43" y="338" class="mono">(42, paid,      03-02) → (19,4)</text>
+  <text x="410" y="254" class="mono">(43, open,      01-09)</text>
+  <text x="410" y="281" class="mono">(43, shipped,   02-28)</text>
+  <text x="410" y="308" class="mono">(44, open,      01-18)</text>
+  <text x="777" y="254" class="mono">(44, paid,      02-13)</text>
+  <text x="777" y="281" class="mono">(45, open,      01-11)</text>
+  <text x="777" y="308" class="mono">(45, paid,      01-25)</text>
 
-  <rect x="80" y="324" width="310" height="154" rx="12" class="leaf"/>
-  <text x="235" y="356" text-anchor="middle" class="label">leaf page</text>
-  <rect x="112" y="386" width="246" height="30" rx="6" class="slot"/>
-  <text x="235" y="407" text-anchor="middle" class="mono">(42, open, 02-11) -&gt; TID</text>
-  <rect x="112" y="424" width="246" height="30" rx="6" class="slot"/>
-  <text x="235" y="445" text-anchor="middle" class="mono">(42, paid, 01-20) -&gt; TID</text>
-
-  <rect x="445" y="324" width="310" height="154" rx="12" class="leaf"/>
-  <text x="600" y="356" text-anchor="middle" class="label">leaf page</text>
-  <rect x="477" y="386" width="246" height="30" rx="6" class="hit"/>
-  <text x="600" y="407" text-anchor="middle" class="mono">(42, paid, 03-02) -&gt; TID</text>
-  <rect x="477" y="424" width="246" height="30" rx="6" class="slot"/>
-  <text x="600" y="445" text-anchor="middle" class="mono">(42, shipped, 02-28) -&gt; TID</text>
-
-  <rect x="810" y="324" width="310" height="154" rx="12" class="leaf"/>
-  <text x="965" y="356" text-anchor="middle" class="label">leaf page</text>
-  <rect x="842" y="386" width="246" height="30" rx="6" class="slot"/>
-  <text x="965" y="407" text-anchor="middle" class="mono">(43, open, 01-09) -&gt; TID</text>
-  <rect x="842" y="424" width="246" height="30" rx="6" class="slot"/>
-  <text x="965" y="445" text-anchor="middle" class="mono">(43, shipped, 02-28) -&gt; TID</text>
-
-  <path class="arrow" d="M500 206 C390 250, 305 278, 235 324"/>
-  <path class="arrow" d="M600 206 L600 324"/>
-  <path class="arrow" d="M700 206 C810 250, 895 278, 965 324"/>
-  <path class="chain" d="M390 402 L445 402"/>
-  <path class="chain" d="M755 402 L810 402"/>
-
-  <rect x="150" y="552" width="900" height="98" rx="12" class="note"/>
-  <text x="600" y="582" text-anchor="middle" class="label">Prefix rule becomes visible</text>
-  <text x="600" y="612" text-anchor="middle" class="small">All comparisons start with customer_id, then status, then created_at.</text>
-  <text x="600" y="638" text-anchor="middle" class="small">Skip the first column, and the wanted rows scatter across the leaf chain.</text>
+  <text x="27" y="400" class="detail">Highlighted entry meets the date bound. The following leaf starts a different customer, ending the run.</text>
 </svg>

@@ -1,42 +1,46 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="800" height="366" viewBox="0 0 800 366" role="img" aria-labelledby="t d" xml:space="preserve">
-<title id="t">Three limits on one partition, and the remedy for each</title><desc id="d">One partition is under three separate pressures: retained bytes filling it, reads leaving it, and writes arriving. Narrower time buckets fix bytes, caching fixes read load, write shards fix simultaneous writes, and each of the other remedies leaves that limit untouched.</desc>
-<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#8d614a"/></marker></defs>
-<style>text{font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;white-space:pre}.m{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace}</style>
-<rect width="800" height="366" fill="#ffffff"/>
-<text x="24" y="26" font-size="19" fill="#44403c" font-weight="600">Three limits on one partition, and the remedy for each</text>
-<text x="24" y="47" font-size="13" fill="#78716c">Average load hides all three. A remedy that misses the constrained work changes nothing.</text>
-
-<rect x="320" y="70" width="160" height="54" rx="27" fill="#fffdf9" stroke="#78716c" stroke-width="1.5"/>
-<path d="M320 97 a27 27 0 0 0 27 27 h86 a27 27 0 0 0 27 -27 z" fill="#f3efe9"/>
-<rect x="320" y="70" width="160" height="54" rx="27" fill="none" stroke="#78716c" stroke-width="1.5"/>
-<text x="400" y="93" font-size="13" fill="#44403c" text-anchor="middle" font-weight="600">one partition</text>
-<text x="400" y="114" font-size="11.5" fill="#78716c" text-anchor="middle">bytes accumulate</text>
-<line x1="306" y1="97" x2="214" y2="97" stroke="#8d614a" stroke-width="2" marker-end="url(#a)"/>
-<text x="260" y="88" font-size="12.5" fill="#44403c" text-anchor="middle">reads leave</text>
-<line x1="586" y1="97" x2="494" y2="97" stroke="#8d614a" stroke-width="2" marker-end="url(#a)"/>
-<text x="540" y="88" font-size="12.5" fill="#44403c" text-anchor="middle">writes arrive</text>
-
-<path d="M24 168 h40 M24 176 h40 M24 184 h40" stroke="#78716c" stroke-width="3"/>
-<text x="24" y="212" font-size="15" fill="#44403c" font-weight="600">Retained bytes</text>
-<text x="24" y="234" font-size="12.5" fill="#78716c" class="m">351.6 MiB vs 256 MiB</text>
-<text x="24" y="264" font-size="13.5" fill="#6f8c75" font-weight="600">narrower time buckets</text>
-<text x="24" y="296" font-size="12.5" fill="#c96f4a">write shards do not help:</text>
-<text x="24" y="313" font-size="12.5" fill="#c96f4a">new events enter the</text>
-<text x="24" y="330" font-size="12.5" fill="#c96f4a">current bucket anyway</text>
-
-<path d="M288 176 l34 -12 M288 176 h36 M288 176 l34 12" stroke="#78716c" stroke-width="2" fill="none"/>
-<text x="288" y="212" font-size="15" fill="#44403c" font-weight="600">Reads on one value</text>
-<text x="288" y="234" font-size="12.5" fill="#78716c" class="m">3,000 RCU partition cap</text>
-<text x="288" y="264" font-size="13.5" fill="#6f8c75" font-weight="600">cache, or read copies</text>
-<text x="288" y="296" font-size="12.5" fill="#c96f4a">more cluster capacity does</text>
-<text x="288" y="313" font-size="12.5" fill="#c96f4a">not help: one key is still</text>
-<text x="288" y="330" font-size="12.5" fill="#c96f4a">one key</text>
-
-<path d="M552 164 l34 12 M588 176 h-36 M552 188 l34 -12" stroke="#78716c" stroke-width="2" fill="none"/>
-<text x="552" y="212" font-size="15" fill="#44403c" font-weight="600">Simultaneous writes</text>
-<text x="552" y="234" font-size="12.5" fill="#78716c" class="m">2,000/s vs a 500/s budget</text>
-<text x="552" y="264" font-size="13.5" fill="#6f8c75" font-weight="600">write shards, or buffering</text>
-<text x="552" y="296" font-size="12.5" fill="#c96f4a">shorter retention does not</text>
-<text x="552" y="313" font-size="12.5" fill="#c96f4a">help: it drops old buckets,</text>
-<text x="552" y="330" font-size="12.5" fill="#c96f4a">not current load</text>
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1000" height="321" viewBox="0 0 1000 321" role="img" aria-labelledby="title desc">
+  <title id="title">Three limits, three responses</title>
+  <desc id="desc">Compare each workload measure with its own example target. One hour of ordinary telemetry retains 351.6 MiB against a 256 MiB target. Fifteen-minute buckets retain 87.9 MiB. At 8000 reads per second, 70 percent cache hits leave 2400 reads per second at the source if each hit saves one lookup. An eight-way write split averages 250 writes per second per shard under a 2000 writes per second burst.</desc>
+  <defs><marker id="arrow-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#617691"/></marker><marker id="arrow-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#4576C9"/></marker><marker id="arrow-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#348978"/></marker><marker id="arrow-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#BA782C"/></marker><marker id="arrow-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#C7607A"/></marker><marker id="arrow-violet" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#8C72C4"/></marker></defs>
+  <style>text{font-family:ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;white-space:pre}.mono{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace}</style>
+  <rect width="1000" height="321" fill="#ffffff"/>
+  <text x="34" y="32" font-size="22" font-weight="550" fill="#152439">Three limits, three responses</text>
+  <text x="35" y="56" font-size="16" fill="#425570"></text>
+  <g transform="translate(0,-70)">
+  <text x="228" y="128" font-size="16" font-weight="450" fill="#425570" text-anchor="start">Observed load and example target</text>
+  <text x="572" y="128" font-size="16" font-weight="450" fill="#425570" text-anchor="start">Change and expected load</text>
+  <line x1="35" y1="144" x2="965" y2="144" stroke="#CAD4E0" stroke-width="1"/>
+  <text x="35" y="174" font-size="17" font-weight="450" fill="#152439" text-anchor="start">Retained bytes</text>
+  <text x="35" y="197" font-size="16" font-weight="400" fill="#425570" text-anchor="start">60-minute bucket</text>
+  <text x="511" y="166" font-size="16" font-weight="450" fill="#152439" text-anchor="end" class="mono">351.6 MiB</text>
+  <rect x="229" y="175" width="282" height="11" rx="2" fill="#E5EFFF" stroke="none" stroke-width="1"/>
+  <rect x="434" y="175" width="77" height="11" rx="2" fill="#FFF0D9" stroke="none" stroke-width="1"/>
+  <line x1="434" y1="171" x2="434" y2="193" stroke="#BA782C" stroke-width="1.5"/>
+  <text x="434" y="213" font-size="15" font-weight="450" fill="#8B4907" text-anchor="middle" class="mono">256 MiB</text>
+  <path d="M525,181 L554,181" fill="none" stroke="#617691" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-ink)"/>
+  <text x="572" y="176" font-size="17" font-weight="450" fill="#164DA0" text-anchor="start">15-minute buckets → 87.9 MiB</text>
+  <text x="572" y="200" font-size="16" font-weight="400" fill="#425570" text-anchor="start">Long reads cross more buckets.</text>
+  <line x1="35" y1="225" x2="965" y2="225" stroke="#CAD4E0" stroke-width="1"/>
+  <text x="35" y="255" font-size="17" font-weight="450" fill="#152439" text-anchor="start">Reads to one value</text>
+  <text x="35" y="278" font-size="16" font-weight="400" fill="#425570" text-anchor="start">Hot key</text>
+  <text x="511" y="247" font-size="16" font-weight="450" fill="#152439" text-anchor="end" class="mono">8,000 reads/s</text>
+  <rect x="229" y="256" width="282" height="11" rx="2" fill="#E5EFFF" stroke="none" stroke-width="1"/>
+  <rect x="335" y="256" width="176" height="11" rx="2" fill="#FFF0D9" stroke="none" stroke-width="1"/>
+  <line x1="335" y1="252" x2="335" y2="274" stroke="#BA782C" stroke-width="1.5"/>
+  <text x="335" y="294" font-size="15" font-weight="450" fill="#8B4907" text-anchor="middle" class="mono">3,000 reads/s</text>
+  <path d="M525,262 L554,262" fill="none" stroke="#617691" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-ink)"/>
+  <text x="572" y="257" font-size="17" font-weight="450" fill="#164DA0" text-anchor="start">70% cache hits → 2,400 reads/s at source</text>
+  <text x="572" y="281" font-size="16" font-weight="400" fill="#425570" text-anchor="start">Choose how stale a cached result can be.</text>
+  <line x1="35" y1="306" x2="965" y2="306" stroke="#CAD4E0" stroke-width="1"/>
+  <text x="35" y="336" font-size="17" font-weight="450" fill="#152439" text-anchor="start">Writes to active group</text>
+  <text x="35" y="359" font-size="16" font-weight="400" fill="#425570" text-anchor="start">Peak burst</text>
+  <text x="511" y="328" font-size="16" font-weight="450" fill="#152439" text-anchor="end" class="mono">2,000 writes/s</text>
+  <rect x="229" y="337" width="282" height="11" rx="2" fill="#E5EFFF" stroke="none" stroke-width="1"/>
+  <rect x="299" y="337" width="212" height="11" rx="2" fill="#FFF0D9" stroke="none" stroke-width="1"/>
+  <line x1="299" y1="333" x2="299" y2="355" stroke="#BA782C" stroke-width="1.5"/>
+  <text x="299" y="375" font-size="15" font-weight="450" fill="#8B4907" text-anchor="middle" class="mono">500 writes/s</text>
+  <path d="M525,343 L554,343" fill="none" stroke="#617691" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-ink)"/>
+  <text x="572" y="338" font-size="17" font-weight="450" fill="#164DA0" text-anchor="start">8 write shards → average 250 writes/s each</text>
+  <text x="572" y="362" font-size="16" font-weight="400" fill="#425570" text-anchor="start">History reads merge shards. Check for skew.</text>
+  </g>
 </svg>

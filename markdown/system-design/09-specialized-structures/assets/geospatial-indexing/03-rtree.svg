@@ -1,55 +1,45 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 420" width="760" height="420" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif">
-  <rect width="760" height="420" fill="#fafcfe" rx="10"/>
-  <title>R-tree: minimum bounding rectangles grouped into a balanced tree, indexing real extents not just points</title>
-  <text x="380" y="28" font-size="14" fill="#1f2937" text-anchor="middle" font-weight="700">R-tree: group real shapes into bounding boxes, prune by box overlap</text>
-
-  <!-- LEFT: MBRs over real extents -->
-  <text x="200" y="56" font-size="12" fill="#475569" text-anchor="middle" font-weight="700">objects + minimum bounding rectangles</text>
-  <g transform="translate(40,66)">
-    <rect x="0" y="0" width="320" height="320" fill="#ffffff" stroke="#cbd5e1"/>
-    <!-- R1 (top-left group) -->
-    <rect x="20" y="20" width="150" height="120" fill="#dbeafe" fill-opacity="0.45" stroke="#2563eb" stroke-dasharray="5 3"/>
-    <text x="26" y="34" font-size="11" fill="#1d4ed8" font-weight="700">R1</text>
-    <!-- shapes inside R1 -->
-    <rect x="40" y="45" width="40" height="28" fill="#93c5fd" stroke="#1d4ed8"/>
-    <circle cx="130" cy="95" r="22" fill="#93c5fd" stroke="#1d4ed8"/>
-    <path d="M55 100 L95 110 L75 132 Z" fill="#93c5fd" stroke="#1d4ed8"/>
-
-    <!-- R2 (bottom-right group) -->
-    <rect x="150" y="170" width="150" height="130" fill="#dcfce7" fill-opacity="0.5" stroke="#16a34a" stroke-dasharray="5 3"/>
-    <text x="156" y="184" font-size="11" fill="#15803d" font-weight="700">R2</text>
-    <rect x="170" y="200" width="50" height="34" fill="#86efac" stroke="#15803d"/>
-    <circle cx="260" cy="250" r="26" fill="#86efac" stroke="#15803d"/>
-    <path d="M180 255 L230 265 L200 290 Z" fill="#86efac" stroke="#15803d"/>
-
-    <!-- query rectangle overlapping only R2 -->
-    <rect x="210" y="215" width="80" height="70" fill="none" stroke="#b91c1c" stroke-width="2.5"/>
-    <text x="250" y="210" font-size="10.5" fill="#b91c1c" text-anchor="middle" font-weight="700">query box</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="331" viewBox="0 0 820 331" role="img" aria-labelledby="title desc" font-family="ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif">
+  <title id="title">R-tree lookup for a delivery zone</title>
+  <desc id="desc">The rider lies outside R1, so the query skips its subtree. The rider is inside R2 and inside the bounding box for zone C. The point lies outside the triangular zone C, so the final geometry check rejects it.</desc>
+  <rect x="1" y="1" width="818" height="329" rx="14" fill="#f8fafc" stroke="#cbd5e1"/>
+  <text x="28" y="32" font-size="18" font-weight="700" fill="#172554">R-tree lookup for a delivery zone</text>
+  <g fill="white" stroke="#94a3b8">
+    <rect x="32" y="54" width="356" height="225" rx="5"/>
   </g>
-  <text x="200" y="404" font-size="11" fill="#334155" text-anchor="middle">query overlaps R2 only → R1's whole subtree is skipped</text>
-
-  <!-- RIGHT: balanced tree of MBRs -->
-  <text x="590" y="56" font-size="12" fill="#475569" text-anchor="middle" font-weight="700">balanced tree of boxes (B-tree-like)</text>
-  <g font-size="11" text-anchor="middle">
-    <rect x="540" y="80" width="100" height="26" rx="5" fill="#e0e7ff" stroke="#6366f1"/>
-    <text x="590" y="97" fill="#3730a3">root: [R1 | R2]</text>
-
-    <line x1="565" y1="106" x2="510" y2="150" stroke="#94a3b8"/>
-    <line x1="615" y1="106" x2="665" y2="150" stroke="#94a3b8"/>
-
-    <rect x="455" y="150" width="110" height="26" rx="5" fill="#dbeafe" stroke="#2563eb"/>
-    <text x="510" y="167" fill="#1d4ed8" font-size="10.5">R1: rect,circ,tri</text>
-
-    <rect x="610" y="150" width="110" height="26" rx="5" fill="#dcfce7" stroke="#16a34a"/>
-    <text x="665" y="167" fill="#15803d" font-size="10.5">R2: rect,circ,tri</text>
+  <g stroke="#64748b" stroke-width="1.5">
+    <rect x="55" y="81" width="141" height="152" fill="#f1f5f9" stroke-dasharray="6 4"/>
+    <rect x="223" y="93" width="132" height="152" fill="#e0e7ff" stroke="#6366f1" stroke-dasharray="6 4"/>
+    <path d="M55 81H111V149H55Z" fill="#cbd5e1"/>
+    <rect x="117" y="169" width="79" height="64" fill="#cbd5e1" fill-opacity=".3"/>
+    <path d="M117 169L196 196L181 233Z" fill="#cbd5e1"/>
+    <rect x="223" y="93" width="132" height="88" fill="#c7d2fe" fill-opacity=".5"/>
+    <path d="M223 181L355 93V181Z" fill="#a5b4fc" stroke="#4338ca"/>
+    <rect x="260" y="208" width="72" height="37" fill="#a5b4fc"/>
   </g>
-  <g font-size="11" fill="#334155">
-    <text x="590" y="216" text-anchor="middle" font-weight="700">What makes it different from quad/geohash:</text>
-    <text x="430" y="244">• indexes <tspan fill="#1d4ed8" font-weight="700">extents</tspan> (polygons, roads), not just points</text>
-    <text x="430" y="266">• boxes <tspan fill="#b91c1c" font-weight="700">may overlap</tspan> — a point can sit in two</text>
-    <text x="430" y="288">• balanced like a B-tree → disk-friendly, the</text>
-    <text x="442" y="306">classic spatial index in PostGIS &amp; SQLite</text>
-    <text x="430" y="330" fill="#b91c1c" font-weight="700">• search may visit multiple subtrees when</text>
-    <text x="442" y="348" fill="#b91c1c" font-weight="700">  bounding boxes overlap — overlap = pruning loss</text>
+  <g font-size="14" fill="#334155" font-weight="650">
+    <text x="57" y="73">R1</text><text x="224" y="83">R2</text>
+    <text x="76" y="116">A</text><text x="157" y="202">B</text>
+    <text x="321" y="168">C</text><text x="290" y="233">D</text>
   </g>
+  <circle cx="252" cy="120" r="5" fill="#b45309" stroke="#fff" stroke-width="1.5"/>
+  <text x="263" y="124" font-size="13" fill="#78350f" font-weight="700">Rider</text>
+
+  <g fill="none" stroke="#64748b" stroke-width="1.5">
+    <path d="M608 89L491 119 M608 89L690 119" />
+    <path d="M690 152L641 181 M690 152L740 181"/>
+  </g>
+  <rect x="568" y="57" width="80" height="32" rx="5" fill="white" stroke="#94a3b8"/>
+  <rect x="413" y="119" width="156" height="33" rx="5" fill="#f1f5f9" stroke="#94a3b8"/>
+  <rect x="615" y="119" width="150" height="33" rx="5" fill="#e0e7ff" stroke="#6366f1"/>
+  <rect x="588" y="181" width="106" height="34" rx="5" fill="#fef3c7" stroke="#b45309"/>
+  <rect x="705" y="181" width="82" height="34" rx="5" fill="#f1f5f9" stroke="#94a3b8"/>
+  <g font-size="14" text-anchor="middle" fill="#172554">
+    <text x="608" y="78">Root</text>
+    <text x="491" y="140">R1 · skip A and B</text>
+    <text x="690" y="140">R2 · check boxes</text>
+    <text x="641" y="203">C · candidate</text>
+    <text x="746" y="203">D · skip</text>
+  </g>
+  <text x="588" y="248" font-size="14" fill="#78350f">The polygon test rejects C.</text>
+  <text x="32" y="307" font-size="14" fill="#334155">Dashed outlines show group bounds. Solid boxes enclose individual zones.</text>
 </svg>

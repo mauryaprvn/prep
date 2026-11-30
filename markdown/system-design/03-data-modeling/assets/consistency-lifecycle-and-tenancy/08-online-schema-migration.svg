@@ -1,143 +1,66 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 480" font-family="ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif" font-size="13">
-  <style>
-    .title    { font-size: 16px; font-weight: 700; fill: #111827; }
-    .sub      { font-size: 12px; fill: #6b7280; }
-    .panel    { font-size: 14px; font-weight: 700; fill: #111827; }
-    .step     { font-size: 13px; font-weight: 700; fill: #111827; }
-    .stepnum  { font-size: 14px; font-weight: 700; fill: #ffffff; }
-    .desc     { font-size: 11px; fill: #374151; }
-    .strong   { font-size: 13px; font-weight: 700; fill: #047857; }
-    .reverse  { font-size: 11px; font-weight: 700; fill: #b45309; }
-    .stepcircle-blue { fill: #1d4ed8; stroke: #1e3a8a; stroke-width: 2; }
-    .stepcircle-orange { fill: #b45309; stroke: #92400e; stroke-width: 2; }
-    .stepcircle-green { fill: #047857; stroke: #065f46; stroke-width: 2; }
-    .box      { fill: #ffffff; stroke: #1f2937; stroke-width: 1.5; }
-    .arr      { stroke: #1f2937; stroke-width: 2; fill: none; marker-end: url(#a); }
-    .arr-back { stroke: #b45309; stroke-width: 1.5; fill: none; marker-end: url(#aw); stroke-dasharray: 4 3; }
-    .codeblock { font-size: 11px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; fill: #111827; }
-    .tagold   { fill: #fee2e2; stroke: #b91c1c; stroke-width: 1.2; }
-    .tagnew   { fill: #dcfce7; stroke: #047857; stroke-width: 1.2; }
-    .tagdual  { fill: #fef3c7; stroke: #b45309; stroke-width: 1.2; }
-    .servingtxt { font-size: 11px; font-weight: 700; fill: #047857; }
-  </style>
-  <defs>
-    <marker id="a"  viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
-      <path d="M0,0 L10,5 L0,10 Z" fill="#1f2937"/>
-    </marker>
-    <marker id="aw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
-      <path d="M0,0 L10,5 L0,10 Z" fill="#b45309"/>
-    </marker>
-  </defs>
-
-  <text x="600" y="26" text-anchor="middle" class="title">Online schema migration: renaming a column without downtime</text>
-  <text x="600" y="46" text-anchor="middle" class="sub">Steps 1 to 5 can be rolled back. Step 6 is the only one-way step.</text>
-
-  <!-- 6 steps in a row -->
-  <g>
-    <!-- Step 1: Add -->
-    <circle cx="100" cy="120" r="28" class="stepcircle-blue"/>
-    <text x="100" y="126" text-anchor="middle" class="stepnum">1</text>
-    <text x="100" y="170" text-anchor="middle" class="step">Add</text>
-    <text x="100" y="186" text-anchor="middle" class="desc">new column or table</text>
-    <text x="100" y="202" text-anchor="middle" class="desc">alongside the old</text>
-    <rect x="20" y="220" width="160" height="80" rx="6" class="box"/>
-    <rect x="32" y="232" width="60" height="20" rx="3" class="tagold"/>
-    <text x="62" y="247" text-anchor="middle" class="codeblock">email</text>
-    <rect x="100" y="232" width="70" height="20" rx="3" class="tagnew"/>
-    <text x="135" y="247" text-anchor="middle" class="codeblock">email_addr</text>
-    <text x="100" y="275" text-anchor="middle" class="desc">writes: old only</text>
-    <text x="100" y="290" text-anchor="middle" class="desc">reads: old only</text>
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1000" height="352" viewBox="0 0 1000 352" role="img" aria-labelledby="title desc">
+  <title id="title">Move reads to display_title after validation</title>
+  <desc id="desc">Add display_title, make all writers keep both fields current, backfill, validate, then canary reads. Read rollback is immediate while both fields are current. The backfill cannot overwrite a live edit because the null guard is rechecked.</desc>
+  <defs><marker id="arrow-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#617691"/></marker><marker id="arrow-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#4576C9"/></marker><marker id="arrow-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#348978"/></marker><marker id="arrow-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#BA782C"/></marker><marker id="arrow-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#C7607A"/></marker><marker id="arrow-violet" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#8C72C4"/></marker></defs>
+  <style>text{font-family:ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;white-space:pre}.mono{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace}</style>
+  <rect width="1000" height="352" fill="#ffffff"/>
+  <text x="34" y="32" font-size="22" font-weight="550" fill="#152439">Move reads to display_title after validation</text>
+  <text x="35" y="56" font-size="16" fill="#425570"></text>
+  <g transform="translate(0,-70)">
+  <line x1="650" y1="123" x2="650" y2="240" stroke="#BA782C" stroke-width="1.2" stroke-dasharray="4 4"/>
+  <circle cx="96" cy="177" r="6" fill="#FFFFFF" stroke="#4576C9" stroke-width="1.6"/>
+  <text x="96" y="138" font-size="17" font-weight="450" fill="#152439" text-anchor="middle">Add nullable</text>
+  <text x="96" y="158" font-size="15" font-weight="400" fill="#425570" text-anchor="middle">display_title</text>
+  <path d="M107,177 L236,177" fill="none" stroke="#4576C9" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-blue)"/>
+  <circle cx="247" cy="177" r="6" fill="#FFFFFF" stroke="#4576C9" stroke-width="1.6"/>
+  <text x="247" y="138" font-size="17" font-weight="450" fill="#152439" text-anchor="middle">All writers</text>
+  <text x="247" y="158" font-size="15" font-weight="400" fill="#425570" text-anchor="middle">update both</text>
+  <path d="M258,177 L399,177" fill="none" stroke="#4576C9" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-blue)"/>
+  <circle cx="410" cy="177" r="6" fill="#FFFFFF" stroke="#4576C9" stroke-width="1.6"/>
+  <text x="410" y="138" font-size="17" font-weight="450" fill="#152439" text-anchor="middle">Backfill</text>
+  <text x="410" y="158" font-size="15" font-weight="400" fill="#425570" text-anchor="middle">verify parity</text>
+  <path d="M421,177 L557,177" fill="none" stroke="#4576C9" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-blue)"/>
+  <circle cx="568" cy="177" r="6" fill="#FFFFFF" stroke="#4576C9" stroke-width="1.6"/>
+  <text x="568" y="138" font-size="17" font-weight="450" fill="#152439" text-anchor="middle">Canary reads</text>
+  <text x="568" y="158" font-size="15" font-weight="400" fill="#425570" text-anchor="middle">on display_title</text>
+  <path d="M579,177 L718,177" fill="none" stroke="#BA782C" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-amber)"/>
+  <circle cx="729" cy="177" r="6" fill="#FFFFFF" stroke="#BA782C" stroke-width="1.6"/>
+  <text x="729" y="138" font-size="17" font-weight="450" fill="#152439" text-anchor="middle">Write only</text>
+  <text x="729" y="158" font-size="15" font-weight="400" fill="#425570" text-anchor="middle">display_title</text>
+  <path d="M740,177 L878,177" fill="none" stroke="#BA782C" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-amber)"/>
+  <circle cx="889" cy="177" r="6" fill="#FFFFFF" stroke="#BA782C" stroke-width="1.6"/>
+  <text x="889" y="138" font-size="17" font-weight="450" fill="#152439" text-anchor="middle">Drop title</text>
+  <text x="889" y="158" font-size="15" font-weight="400" fill="#425570" text-anchor="middle"></text>
+  <path d="M568,188 V221 H421" fill="none" stroke="#4576C9" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-blue)" stroke-dasharray="4 4"/>
+  <text x="410" y="226" font-size="17" font-weight="450" fill="#164DA0" text-anchor="end">Read rollback to title</text>
+  <text x="666" y="215" font-size="16" font-weight="450" fill="#8B4907" text-anchor="start">Before restoring old reads,</text>
+  <text x="666" y="235" font-size="16" font-weight="450" fill="#8B4907" text-anchor="start">rebuild or resync title.</text>
+  <line x1="35" y1="250" x2="966" y2="250" stroke="#CAD4E0" stroke-width="1"/>
+  <text x="35" y="281" font-size="18" font-weight="500" fill="#152439" text-anchor="start">Backfill race</text>
+  <text x="35" y="315" font-size="17" font-weight="450" fill="#425570" text-anchor="start" class="mono">title</text>
+  <text x="35" y="347" font-size="17" font-weight="450" fill="#425570" text-anchor="start" class="mono">display_title</text>
+  <text x="206" y="281" font-size="17" font-weight="450" fill="#152439" text-anchor="start">Backfill sees row</text>
+  <rect x="206" y="292" width="222" height="63" rx="3" fill="#FFFFFF" stroke="#CAD4E0" stroke-width="1"/>
+  <line x1="206" y1="323" x2="428" y2="323" stroke="#CAD4E0" stroke-width="1"/>
+  <rect x="207" y="324" width="220" height="30" rx="2" fill="#FFF0D9" stroke="none" stroke-width="1"/>
+  <text x="217" y="315" font-size="17" font-weight="450" fill="#152439" text-anchor="start" class="mono">Jazz Night</text>
+  <text x="217" y="347" font-size="17" font-weight="450" fill="#8B4907" text-anchor="start" class="mono">NULL</text>
+  <path d="M437,323 L459,323" fill="none" stroke="#617691" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-ink)"/>
+  <text x="468" y="281" font-size="17" font-weight="450" fill="#152439" text-anchor="start">Editor commits both</text>
+  <rect x="468" y="292" width="222" height="63" rx="3" fill="#FFFFFF" stroke="#CAD4E0" stroke-width="1"/>
+  <line x1="468" y1="323" x2="690" y2="323" stroke="#CAD4E0" stroke-width="1"/>
+  <rect x="469" y="293" width="220" height="29" rx="2" fill="#E5EFFF" stroke="none" stroke-width="1"/>
+  <rect x="469" y="324" width="220" height="30" rx="2" fill="#E5EFFF" stroke="none" stroke-width="1"/>
+  <text x="479" y="315" font-size="17" font-weight="450" fill="#152439" text-anchor="start" class="mono">Jazz at 8</text>
+  <text x="479" y="347" font-size="17" font-weight="450" fill="#152439" text-anchor="start" class="mono">Jazz at 8</text>
+  <path d="M699,323 L721,323" fill="none" stroke="#617691" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-ink)"/>
+  <text x="730" y="281" font-size="17" font-weight="450" fill="#152439" text-anchor="start">Backfill rechecks row</text>
+  <rect x="730" y="292" width="222" height="63" rx="3" fill="#FFFFFF" stroke="#CAD4E0" stroke-width="1"/>
+  <line x1="730" y1="323" x2="952" y2="323" stroke="#CAD4E0" stroke-width="1"/>
+  <text x="741" y="315" font-size="17" font-weight="450" fill="#152439" text-anchor="start" class="mono">Jazz at 8</text>
+  <text x="741" y="347" font-size="17" font-weight="450" fill="#152439" text-anchor="start" class="mono">Jazz at 8</text>
+  <text x="35" y="392" font-size="16" font-weight="450" fill="#164DA0" text-anchor="start" class="mono">WHERE display_title IS NULL</text>
+  <path d="M330,387 L365,387" fill="none" stroke="#4576C9" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-blue)"/>
+  <text x="380" y="392" font-size="17" font-weight="450" fill="#152439" text-anchor="start">Read Committed finds no match → 0 rows updated</text>
   </g>
-
-  <path class="arr" d="M180,260 L210,260"/>
-
-  <g>
-    <circle cx="290" cy="120" r="28" class="stepcircle-blue"/>
-    <text x="290" y="126" text-anchor="middle" class="stepnum">2</text>
-    <text x="290" y="170" text-anchor="middle" class="step">Dual-write</text>
-    <text x="290" y="186" text-anchor="middle" class="desc">app writes to BOTH</text>
-    <text x="290" y="202" text-anchor="middle" class="desc">columns from now on</text>
-    <rect x="210" y="220" width="160" height="80" rx="6" class="box"/>
-    <rect x="222" y="232" width="60" height="20" rx="3" class="tagdual"/>
-    <text x="252" y="247" text-anchor="middle" class="codeblock">email</text>
-    <rect x="290" y="232" width="70" height="20" rx="3" class="tagdual"/>
-    <text x="325" y="247" text-anchor="middle" class="codeblock">email_addr</text>
-    <text x="290" y="275" text-anchor="middle" class="desc">writes: both</text>
-    <text x="290" y="290" text-anchor="middle" class="desc">reads: old still</text>
-  </g>
-
-  <path class="arr" d="M370,260 L400,260"/>
-
-  <g>
-    <circle cx="480" cy="120" r="28" class="stepcircle-blue"/>
-    <text x="480" y="126" text-anchor="middle" class="stepnum">3</text>
-    <text x="480" y="170" text-anchor="middle" class="step">Backfill</text>
-    <text x="480" y="186" text-anchor="middle" class="desc">background job copies</text>
-    <text x="480" y="202" text-anchor="middle" class="desc">historical data over</text>
-    <rect x="400" y="220" width="160" height="80" rx="6" class="box"/>
-    <rect x="412" y="232" width="60" height="20" rx="3" class="tagdual"/>
-    <text x="442" y="247" text-anchor="middle" class="codeblock">email</text>
-    <rect x="480" y="232" width="70" height="20" rx="3" class="tagnew"/>
-    <text x="515" y="247" text-anchor="middle" class="codeblock">email_addr</text>
-    <text x="480" y="275" text-anchor="middle" class="desc">old &#8594; new copy</text>
-    <text x="480" y="290" text-anchor="middle" class="desc">running async</text>
-  </g>
-
-  <path class="arr" d="M560,260 L590,260"/>
-
-  <g>
-    <circle cx="670" cy="120" r="28" class="stepcircle-orange"/>
-    <text x="670" y="126" text-anchor="middle" class="stepnum">4</text>
-    <text x="670" y="170" text-anchor="middle" class="step">Switch reads</text>
-    <text x="670" y="186" text-anchor="middle" class="desc">app reads from NEW;</text>
-    <text x="670" y="202" text-anchor="middle" class="desc">still writes both</text>
-    <rect x="590" y="220" width="160" height="80" rx="6" class="box"/>
-    <rect x="602" y="232" width="60" height="20" rx="3" class="tagdual"/>
-    <text x="632" y="247" text-anchor="middle" class="codeblock">email</text>
-    <rect x="670" y="232" width="70" height="20" rx="3" class="tagnew"/>
-    <text x="705" y="247" text-anchor="middle" class="codeblock">email_addr</text>
-    <text x="670" y="275" text-anchor="middle" class="desc">writes: both (safety)</text>
-    <text x="670" y="290" text-anchor="middle" class="desc">reads: NEW only</text>
-  </g>
-
-  <path class="arr" d="M750,260 L780,260"/>
-
-  <g>
-    <circle cx="860" cy="120" r="28" class="stepcircle-orange"/>
-    <text x="860" y="126" text-anchor="middle" class="stepnum">5</text>
-    <text x="860" y="170" text-anchor="middle" class="step">Validate</text>
-    <text x="860" y="186" text-anchor="middle" class="desc">soak time; reconcile;</text>
-    <text x="860" y="202" text-anchor="middle" class="desc">both stores correct</text>
-    <rect x="780" y="220" width="160" height="80" rx="6" class="box"/>
-    <rect x="792" y="232" width="60" height="20" rx="3" class="tagdual"/>
-    <text x="822" y="247" text-anchor="middle" class="codeblock">email</text>
-    <rect x="860" y="232" width="70" height="20" rx="3" class="tagnew"/>
-    <text x="895" y="247" text-anchor="middle" class="codeblock">email_addr</text>
-    <text x="860" y="275" text-anchor="middle" class="desc">diff job: 0 mismatches</text>
-    <text x="860" y="290" text-anchor="middle" class="desc">over N days</text>
-  </g>
-
-  <path class="arr" d="M940,260 L970,260"/>
-
-  <g>
-    <circle cx="1050" cy="120" r="28" class="stepcircle-green"/>
-    <text x="1050" y="126" text-anchor="middle" class="stepnum">6</text>
-    <text x="1050" y="170" text-anchor="middle" class="step">Drop</text>
-    <text x="1050" y="186" text-anchor="middle" class="desc">remove the old column;</text>
-    <text x="1050" y="202" text-anchor="middle" class="desc">stop writing to it</text>
-    <rect x="970" y="220" width="160" height="80" rx="6" class="box"/>
-    <rect x="1015" y="232" width="70" height="20" rx="3" class="tagnew"/>
-    <text x="1050" y="247" text-anchor="middle" class="codeblock">email_addr</text>
-    <text x="1050" y="275" text-anchor="middle" class="desc">writes: NEW only</text>
-    <text x="1050" y="290" text-anchor="middle" class="desc">reads: NEW only</text>
-  </g>
-
-  <!-- Reversibility bracket -->
-  <path class="arr-back" d="M860,330 C700,360 400,360 100,330"/>
-  <text x="600" y="380" text-anchor="middle" class="reverse">Steps 1 to 5: pause, roll back, or extend the soak. Take a backup before step 6.</text>
-
-  <!-- Bottom banner -->
-  <rect x="120" y="405" width="960" height="50" rx="6" fill="#dcfce7" stroke="#047857"/>
-  <text x="600" y="425" text-anchor="middle" class="strong">Throughout all six steps, the application is serving traffic correctly.</text>
-  <text x="600" y="442" text-anchor="middle" class="desc">No maintenance window. Each step is its own deploy; old and new app versions must both work at every step.</text>
 </svg>

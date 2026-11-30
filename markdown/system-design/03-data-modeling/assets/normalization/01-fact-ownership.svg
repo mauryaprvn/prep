@@ -1,76 +1,69 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 560" role="img" aria-labelledby="t d">
-  <title id="t">Which key owns which fact in the order schema</title>
-  <desc id="d">Three tables. product_id determines current_name and current_price in products. order_id determines customer_id, created_at and order_status in orders. The pair order_id and product_id determines quantity, price_at_purchase and product_name_at_purchase in order_items. At checkout, current_price and current_name are copied once into order_items as snapshots; later catalog changes do not flow into them.</desc>
-  <defs>
-    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#334155"/></marker>
-    <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1d4ed8"/></marker>
-    <style>
-      text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #0f172a; }
-      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
-      .title { font-size: 20px; font-weight: 700; }
-      .sub { font-size: 13px; fill: #475569; }
-      .h { font-size: 15px; font-weight: 700; }
-      .note { font-size: 12px; fill: #475569; }
-      .key { font-weight: 700; fill: #1e3a8a; }
-      .blue { fill: #1d4ed8; font-size: 12px; font-weight: 700; }
-    </style>
-  </defs>
-  <rect width="1200" height="560" fill="#f8fafc"/>
-  <text x="40" y="40" class="title">Order schema: the key that determines each column</text>
-  <text x="40" y="62" class="sub">An arrow X → Y means: one value of X always gives exactly one value of Y. Each table holds the columns its key determines.</text>
-
-  <!-- products -->
-  <rect x="40" y="100" width="330" height="190" rx="10" fill="#ffffff" stroke="#94a3b8"/>
-  <rect x="40" y="100" width="330" height="36" rx="10" fill="#dbeafe" stroke="#94a3b8"/>
-  <text x="58" y="124" class="h">products</text>
-  <text x="250" y="124" class="note">live catalog facts</text>
-  <text x="58" y="166" class="mono key">product_id (PK)</text>
-  <text x="58" y="214" class="mono">current_price</text>
-  <text x="58" y="246" class="mono">current_name</text>
-  <path d="M200,172 C230,190 230,200 190,210" stroke="#334155" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
-  <path d="M200,172 C250,200 250,230 196,242" stroke="#334155" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
-  <text x="58" y="276" class="note">changes whenever the merchant edits the catalog</text>
-
-  <!-- orders -->
-  <rect x="435" y="100" width="330" height="190" rx="10" fill="#ffffff" stroke="#94a3b8"/>
-  <rect x="435" y="100" width="330" height="36" rx="10" fill="#dbeafe" stroke="#94a3b8"/>
-  <text x="453" y="124" class="h">orders</text>
-  <text x="600" y="124" class="note">one row per checkout</text>
-  <text x="453" y="166" class="mono key">order_id (PK)</text>
-  <text x="453" y="206" class="mono">customer_id</text>
-  <text x="453" y="232" class="mono">created_at</text>
-  <text x="453" y="258" class="mono">order_status</text>
-  <path d="M580,172 C610,185 610,195 560,202" stroke="#334155" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
-  <path d="M580,172 C625,195 625,220 548,228" stroke="#334155" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
-  <path d="M580,172 C640,205 640,245 572,254" stroke="#334155" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
-
-  <!-- order_items -->
-  <rect x="830" y="100" width="330" height="250" rx="10" fill="#ffffff" stroke="#94a3b8"/>
-  <rect x="830" y="100" width="330" height="36" rx="10" fill="#bfdbfe" stroke="#94a3b8"/>
-  <text x="848" y="124" class="h">order_items</text>
-  <text x="980" y="124" class="note">one row per product line</text>
-  <text x="848" y="166" class="mono key">(order_id, product_id) (PK)</text>
-  <text x="848" y="216" class="mono">quantity</text>
-  <text x="848" y="262" class="mono">price_at_purchase</text>
-  <text x="848" y="308" class="mono">product_name_at_purchase</text>
-  <path d="M1080,172 C1110,190 1100,205 935,212" stroke="#334155" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
-  <path d="M1080,172 C1125,205 1120,250 1000,258" stroke="#334155" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
-  <path d="M1080,172 C1140,215 1145,295 1060,304" stroke="#334155" stroke-width="1.6" fill="none" marker-end="url(#a)"/>
-  <text x="848" y="336" class="note">neither part of the key alone is enough</text>
-
-  <!-- foreign keys -->
-  <path d="M830,160 L765,160" stroke="#64748b" stroke-width="1.4" stroke-dasharray="5 4" fill="none" marker-end="url(#a)"/>
-  <text x="772" y="150" class="note">FK</text>
-  <text x="848" y="186" class="note">FKs to orders and products</text>
-
-  <!-- snapshot copy -->
-  <path d="M370,210 C400,210 400,316 470,318 L600,318 C760,318 790,258 838,258" stroke="#1d4ed8" stroke-width="2.2" fill="none" marker-end="url(#b)"/>
-  <path d="M370,242 C395,242 395,350 470,352 L600,352 C780,352 800,304 838,304" stroke="#1d4ed8" stroke-width="2.2" fill="none" marker-end="url(#b)"/>
-  <rect x="415" y="376" width="370" height="58" rx="8" fill="#eff6ff" stroke="#1d4ed8"/>
-  <text x="600" y="399" text-anchor="middle" class="blue">copied once, inside the checkout transaction</text>
-  <text x="600" y="420" text-anchor="middle" class="note">after that the copy is a separate historical fact</text>
-
-  <rect x="40" y="480" width="1120" height="56" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
-  <text x="58" y="503" class="mono">UPDATE products SET current_price = 25   →   products changes, order_items.price_at_purchase stays 20</text>
-  <text x="58" y="524" class="note">Live fact: the current state of a thing. Historical fact: what was true at one moment. Same-looking value, different owner and lifecycle.</text>
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1000" height="320" viewBox="0 0 1000 320" role="img" aria-labelledby="title desc">
+  <title id="title">Order, catalog, and purchase-line facts</title>
+  <desc id="desc">The order key O-1001 and product key P-1 identify separate order and catalog rows. The line key is the pair of order ID and line number. Line 1 records 20 dollars and line 2 records 18 dollars at checkout. Both refer to P-1. Its later catalog price changes from 20 to 25 dollars independently.</desc>
+  <defs><marker id="arrow-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#617691"/></marker><marker id="arrow-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#4576C9"/></marker><marker id="arrow-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#348978"/></marker><marker id="arrow-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#BA782C"/></marker><marker id="arrow-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#C7607A"/></marker><marker id="arrow-violet" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#8C72C4"/></marker></defs>
+  <style>text{font-family:ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;white-space:pre}.mono{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace}</style>
+  <rect width="1000" height="320" fill="#ffffff"/>
+  <g>
+  <text x="24" y="30" font-size="21" font-weight="550" fill="#152439" text-anchor="start" class="mono">order_items</text>
+  <text x="172" y="30" font-size="16" font-weight="450" fill="#152439" text-anchor="start" class="mono">PK (order_id, line_no)</text>
+  <text x="604" y="30" font-size="16" font-weight="450" fill="#164DA0" text-anchor="start">checkout records name and agreed price</text>
+  <path d="M922,34 L922,50" fill="none" stroke="#4576C9" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-blue)"/>
+  <rect x="24" y="52" width="952" height="101" rx="4" fill="#FFFFFF" stroke="#CAD4E0" stroke-width="1"/>
+  <rect x="25" y="53" width="221" height="31" rx="3" fill="#E6EDF5" stroke="none" stroke-width="1"/>
+  <rect x="536" y="53" width="439" height="99" rx="3" fill="#E5EFFF" stroke="none" stroke-width="1"/>
+  <line x1="24" y1="84" x2="976" y2="84" stroke="#CAD4E0" stroke-width="1"/>
+  <line x1="24" y1="118" x2="976" y2="118" stroke="#CAD4E0" stroke-width="1"/>
+  <line x1="155" y1="53" x2="155" y2="153" stroke="#CAD4E0" stroke-width="1"/>
+  <line x1="246" y1="53" x2="246" y2="153" stroke="#CAD4E0" stroke-width="1"/>
+  <line x1="407" y1="53" x2="407" y2="153" stroke="#CAD4E0" stroke-width="1"/>
+  <line x1="536" y1="53" x2="536" y2="153" stroke="#CAD4E0" stroke-width="1"/>
+  <line x1="765" y1="53" x2="765" y2="153" stroke="#CAD4E0" stroke-width="1"/>
+  <text x="38" y="73" font-size="14.5" font-weight="450" fill="#152439" text-anchor="start" class="mono">order_id</text>
+  <text x="166" y="73" font-size="14.5" font-weight="450" fill="#152439" text-anchor="start" class="mono">line_no</text>
+  <text x="285" y="73" font-size="14.5" font-weight="450" fill="#152439" text-anchor="start" class="mono">product_id</text>
+  <text x="421" y="73" font-size="14.5" font-weight="450" fill="#152439" text-anchor="start" class="mono">quantity</text>
+  <text x="549" y="73" font-size="14.5" font-weight="450" fill="#164DA0" text-anchor="start" class="mono">product_name_at_purchase</text>
+  <text x="778" y="73" font-size="14.5" font-weight="450" fill="#164DA0" text-anchor="start" class="mono">unit_price_at_purchase</text>
+  <path d="M252,69 L275,69" fill="none" stroke="#617691" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-ink)"/>
+  <text x="38" y="106" font-size="17" font-weight="450" fill="#152439" text-anchor="start" class="mono">O-1001</text>
+  <text x="166" y="106" font-size="17" font-weight="450" fill="#152439" text-anchor="start" class="mono">1</text>
+  <text x="285" y="106" font-size="17" font-weight="450" fill="#152439" text-anchor="start" class="mono">P-1</text>
+  <text x="421" y="106" font-size="17" font-weight="450" fill="#152439" text-anchor="start" class="mono">1</text>
+  <text x="549" y="106" font-size="17" font-weight="450" fill="#164DA0" text-anchor="start" class="mono">Trail shoes</text>
+  <text x="778" y="106" font-size="17" font-weight="450" fill="#164DA0" text-anchor="start" class="mono">$20</text>
+  <text x="38" y="141" font-size="17" font-weight="450" fill="#152439" text-anchor="start" class="mono">O-1001</text>
+  <text x="166" y="141" font-size="17" font-weight="450" fill="#152439" text-anchor="start" class="mono">2</text>
+  <text x="285" y="141" font-size="17" font-weight="450" fill="#152439" text-anchor="start" class="mono">P-1</text>
+  <text x="421" y="141" font-size="17" font-weight="450" fill="#152439" text-anchor="start" class="mono">1</text>
+  <text x="549" y="141" font-size="17" font-weight="450" fill="#164DA0" text-anchor="start" class="mono">Trail shoes</text>
+  <text x="778" y="141" font-size="17" font-weight="450" fill="#164DA0" text-anchor="start" class="mono">$18</text>
+  <path d="M119 154V225" fill="none" stroke="#617691" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-ink)" stroke-dasharray="5 4"/>
+  <text x="132" y="181" font-size="15" font-weight="400" fill="#425570" text-anchor="start">order FK</text>
+  <path d="M343 154V192H630V225" fill="none" stroke="#617691" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-ink)" stroke-dasharray="5 4"/>
+  <text x="376" y="184" font-size="15" font-weight="400" fill="#425570" text-anchor="start">product FK · both lines reference P-1</text>
+  <text x="24" y="217" font-size="19" font-weight="500" fill="#152439" text-anchor="start" class="mono">orders</text>
+  <text x="517" y="217" font-size="19" font-weight="500" fill="#152439" text-anchor="start" class="mono">products</text>
+  <text x="757" y="214" font-size="15" font-weight="450" fill="#8B4907" text-anchor="start">later catalog edit</text>
+  <path d="M911,216 L911,226" fill="none" stroke="#BA782C" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-amber)"/>
+  <rect x="24" y="229" width="365" height="66" rx="4" fill="#FFFFFF" stroke="#CAD4E0" stroke-width="1"/>
+  <line x1="24" y1="260" x2="389" y2="260" stroke="#CAD4E0" stroke-width="1"/>
+  <rect x="517" y="229" width="459" height="66" rx="4" fill="#FFFFFF" stroke="#CAD4E0" stroke-width="1"/>
+  <line x1="517" y1="260" x2="976" y2="260" stroke="#CAD4E0" stroke-width="1"/>
+  <rect x="25" y="230" width="140" height="29" rx="3" fill="#E6EDF5" stroke="none" stroke-width="1"/>
+  <rect x="518" y="230" width="145" height="29" rx="3" fill="#E6EDF5" stroke="none" stroke-width="1"/>
+  <rect x="808" y="261" width="167" height="33" rx="3" fill="#FFF0D9" stroke="none" stroke-width="1"/>
+  <text x="38" y="249" font-size="14.5" font-weight="450" fill="#152439" text-anchor="start" class="mono">order_id · PK</text>
+  <text x="210" y="249" font-size="14.5" font-weight="450" fill="#152439" text-anchor="start" class="mono">customer_id</text>
+  <text x="532" y="249" font-size="14.5" font-weight="450" fill="#152439" text-anchor="start" class="mono">product_id · PK</text>
+  <text x="698" y="249" font-size="14.5" font-weight="450" fill="#152439" text-anchor="start" class="mono">current_name</text>
+  <text x="820" y="249" font-size="14.5" font-weight="450" fill="#152439" text-anchor="start" class="mono">current_price</text>
+  <path d="M171,245 L200,245" fill="none" stroke="#617691" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-ink)"/>
+  <path d="M665,245 L691,245" fill="none" stroke="#617691" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-ink)"/>
+  <text x="38" y="283" font-size="16" font-weight="450" fill="#152439" text-anchor="start" class="mono">O-1001</text>
+  <text x="210" y="283" font-size="16" font-weight="450" fill="#152439" text-anchor="start" class="mono">C-9</text>
+  <text x="532" y="283" font-size="16" font-weight="450" fill="#152439" text-anchor="start" class="mono">P-1</text>
+  <text x="698" y="283" font-size="16" font-weight="450" fill="#152439" text-anchor="start" class="mono">Trail shoes</text>
+  <text x="820" y="283" font-size="16" font-weight="450" fill="#8B4907" text-anchor="start" class="mono">$20 → $25</text>
+  </g>
 </svg>

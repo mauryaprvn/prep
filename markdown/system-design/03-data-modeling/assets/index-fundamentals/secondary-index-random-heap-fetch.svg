@@ -1,72 +1,57 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 700" role="img" aria-labelledby="title desc">
-  <title id="title">Secondary index scan followed by random heap fetches</title>
-  <desc id="desc">A B+ tree index returns contiguous TIDs for a key, but those TIDs can point to heap pages scattered across the table.</desc>
-  <defs>
-    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
-      <path d="M0,0 L10,5 L0,10 Z" fill="#334155"/>
-    </marker>
-  </defs>
-  <style>
-    text { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #111827; }
-    .title { font-size: 28px; font-weight: 800; }
-    .sub { font-size: 18px; fill: #475569; }
-    .head { font-size: 20px; font-weight: 800; }
-    .label { font-size: 17px; font-weight: 800; }
-    .small { font-size: 16px; fill: #475569; }
-    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 16px; }
-    .panel { fill: #f8fafc; stroke: #64748b; stroke-width: 2; }
-    .index { fill: #ecfdf5; stroke: #059669; stroke-width: 2; }
-    .leaf { fill: #ffffff; stroke: #10b981; stroke-width: 2; }
-    .entry { fill: #fef3c7; stroke: #d97706; stroke-width: 2; }
-    .page { fill: #eff6ff; stroke: #2563eb; stroke-width: 2; }
-    .cold { fill: #ffffff; stroke: #94a3b8; stroke-width: 2; }
-    .note { fill: #fff7ed; stroke: #f97316; stroke-width: 2; }
-    .arrow { stroke: #334155; stroke-width: 2.5; fill: none; marker-end: url(#arrow); }
-    .jump { stroke: #dc2626; stroke-width: 3; fill: none; stroke-dasharray: 8 8; marker-end: url(#arrow); }
-  </style>
-
-  <rect width="1200" height="700" fill="#ffffff"/>
-  <text x="600" y="44" text-anchor="middle" class="title">Index scan is ordered. Heap fetches may be random.</text>
-  <text x="600" y="76" text-anchor="middle" class="sub">The B+ tree leaf is contiguous. The table pages it points to are not.</text>
-
-  <rect x="60" y="130" width="420" height="410" rx="12" class="index"/>
-  <text x="270" y="166" text-anchor="middle" class="head">B+ tree leaf scan</text>
-  <text x="270" y="196" text-anchor="middle" class="small">All entries for customer 42 sit together.</text>
-
-  <rect x="104" y="246" width="332" height="226" rx="10" class="leaf"/>
-  <text x="270" y="278" text-anchor="middle" class="label">leaf page</text>
-  <rect x="136" y="308" width="268" height="34" rx="6" class="entry"/>
-  <text x="270" y="331" text-anchor="middle" class="mono">cust=42 -&gt; page 0</text>
-  <rect x="136" y="350" width="268" height="34" rx="6" class="entry"/>
-  <text x="270" y="373" text-anchor="middle" class="mono">cust=42 -&gt; page 14</text>
-  <rect x="136" y="392" width="268" height="34" rx="6" class="entry"/>
-  <text x="270" y="415" text-anchor="middle" class="mono">cust=42 -&gt; page 1842</text>
-
-  <rect x="720" y="130" width="420" height="410" rx="12" class="panel"/>
-  <text x="930" y="166" text-anchor="middle" class="head">Heap table pages</text>
-  <text x="930" y="196" text-anchor="middle" class="small">The matching rows are scattered.</text>
-
-  <rect x="780" y="244" width="120" height="82" rx="9" class="page"/>
-  <text x="840" y="276" text-anchor="middle" class="label">page 0</text>
-  <text x="840" y="304" text-anchor="middle" class="mono">row</text>
-
-  <rect x="958" y="244" width="120" height="82" rx="9" class="page"/>
-  <text x="1018" y="276" text-anchor="middle" class="label">page 14</text>
-  <text x="1018" y="304" text-anchor="middle" class="mono">row</text>
-
-  <rect x="780" y="390" width="120" height="82" rx="9" class="cold"/>
-  <text x="840" y="422" text-anchor="middle" class="label">page 87</text>
-  <text x="840" y="450" text-anchor="middle" class="small">miss</text>
-
-  <rect x="958" y="390" width="120" height="82" rx="9" class="page"/>
-  <text x="1018" y="422" text-anchor="middle" class="label">page 1842</text>
-  <text x="1018" y="450" text-anchor="middle" class="mono">row</text>
-
-  <path class="jump" d="M404 325 C538 255, 646 245, 780 285"/>
-  <path class="jump" d="M404 367 C558 332, 760 326, 958 285"/>
-  <path class="jump" d="M404 409 C560 502, 754 500, 958 431"/>
-
-  <rect x="180" y="590" width="840" height="58" rx="10" class="note"/>
-  <text x="600" y="615" text-anchor="middle" class="label">Why the planner may refuse the index</text>
-  <text x="600" y="638" text-anchor="middle" class="small">Many matches mean many random page reads. A sequential scan can become cheaper.</text>
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1000" height="264" viewBox="0 0 1000 264" role="img" aria-labelledby="title desc">
+  <title id="title">A bitmap groups two selected slots on one heap block</title>
+  <desc id="desc">The index range selects four tuple identifiers. The exact bitmap groups both matches from block 14 into slots 1 and 3, so there are only three distinct heap blocks to visit. Block order does not preserve index-key order.</desc>
+  <defs><marker id="arrow-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#617691"/></marker><marker id="arrow-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#4576C9"/></marker><marker id="arrow-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#348978"/></marker><marker id="arrow-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#BA782C"/></marker><marker id="arrow-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#C7607A"/></marker><marker id="arrow-violet" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#8C72C4"/></marker></defs>
+  <style>text{font-family:ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;white-space:pre}.mono{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace}</style>
+  <rect width="1000" height="264" fill="#ffffff"/>
+  <g>
+  <text x="24" y="29" font-size="20" font-weight="450" fill="#152439" text-anchor="start" class="mono">WHERE customer_id BETWEEN 42 AND 43</text>
+  <text x="24" y="65" font-size="18" font-weight="450" fill="#152439" text-anchor="start">Index entries in key order</text>
+  <text x="360" y="65" font-size="18" font-weight="450" fill="#152439" text-anchor="start">Exact bitmap by block</text>
+  <text x="704" y="65" font-size="18" font-weight="450" fill="#152439" text-anchor="start">Heap visits in block order</text>
+  <rect x="24" y="78" width="258" height="160" rx="3" fill="#FFFFFF" stroke="#CAD4E0" stroke-width="1"/>
+  <rect x="25" y="111" width="256" height="30" rx="0" fill="#E5EFFF" stroke="none" stroke-width="1"/>
+  <rect x="25" y="207" width="256" height="30" rx="0" fill="#E5EFFF" stroke="none" stroke-width="1"/>
+  <line x1="24" y1="110" x2="282" y2="110" stroke="#CAD4E0" stroke-width="1"/>
+  <line x1="24" y1="142" x2="282" y2="142" stroke="#CAD4E0" stroke-width="1"/>
+  <line x1="24" y1="174" x2="282" y2="174" stroke="#CAD4E0" stroke-width="1"/>
+  <line x1="24" y1="206" x2="282" y2="206" stroke="#CAD4E0" stroke-width="1"/>
+  <text x="36" y="99" font-size="14" font-weight="400" fill="#425570" text-anchor="start" class="mono">customer_id</text>
+  <text x="175" y="99" font-size="14" font-weight="400" fill="#425570" text-anchor="start" class="mono">TID</text>
+  <text x="36" y="131" font-size="16" font-weight="400" fill="#164DA0" text-anchor="start" class="mono">42</text>
+  <text x="175" y="131" font-size="16" font-weight="400" fill="#164DA0" text-anchor="start" class="mono">(14, 1)</text>
+  <text x="36" y="163" font-size="16" font-weight="400" fill="#152439" text-anchor="start" class="mono">42</text>
+  <text x="175" y="163" font-size="16" font-weight="400" fill="#152439" text-anchor="start" class="mono">(87, 1)</text>
+  <text x="36" y="195" font-size="16" font-weight="400" fill="#152439" text-anchor="start" class="mono">42</text>
+  <text x="175" y="195" font-size="16" font-weight="400" fill="#152439" text-anchor="start" class="mono">(1842, 1)</text>
+  <text x="36" y="227" font-size="16" font-weight="400" fill="#164DA0" text-anchor="start" class="mono">43</text>
+  <text x="175" y="227" font-size="16" font-weight="400" fill="#164DA0" text-anchor="start" class="mono">(14, 3)</text>
+  <rect x="360" y="78" width="268" height="128" rx="3" fill="#FFFFFF" stroke="#CAD4E0" stroke-width="1"/>
+  <rect x="361" y="111" width="266" height="30" rx="0" fill="#E5EFFF" stroke="none" stroke-width="1"/>
+  <line x1="360" y1="110" x2="628" y2="110" stroke="#CAD4E0" stroke-width="1"/>
+  <line x1="360" y1="142" x2="628" y2="142" stroke="#CAD4E0" stroke-width="1"/>
+  <line x1="360" y1="174" x2="628" y2="174" stroke="#CAD4E0" stroke-width="1"/>
+  <text x="372" y="99" font-size="14" font-weight="400" fill="#425570" text-anchor="start" class="mono">heap block</text>
+  <text x="518" y="99" font-size="14" font-weight="400" fill="#425570" text-anchor="start" class="mono">slots</text>
+  <text x="372" y="131" font-size="16" font-weight="400" fill="#164DA0" text-anchor="start" class="mono">14</text>
+  <text x="518" y="131" font-size="16" font-weight="400" fill="#164DA0" text-anchor="start" class="mono">{1, 3}</text>
+  <text x="372" y="163" font-size="16" font-weight="400" fill="#152439" text-anchor="start" class="mono">87</text>
+  <text x="518" y="163" font-size="16" font-weight="400" fill="#152439" text-anchor="start" class="mono">{1}</text>
+  <text x="372" y="195" font-size="16" font-weight="400" fill="#152439" text-anchor="start" class="mono">1842</text>
+  <text x="518" y="195" font-size="16" font-weight="400" fill="#152439" text-anchor="start" class="mono">{1}</text>
+  <path d="M282,126 L355,126" fill="none" stroke="#4576C9" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-blue)"/>
+  <path d="M628,126 L697,126" fill="none" stroke="#348978" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-teal)"/>
+  <rect x="704" y="110" width="65" height="32" rx="4" fill="#E1F3EC" stroke="#348978" stroke-width="1"/>
+  <text x="736.5" y="132" font-size="17" font-weight="400" fill="#096657" text-anchor="middle" class="mono">14</text>
+  <rect x="793" y="110" width="65" height="32" rx="4" fill="#E1F3EC" stroke="#348978" stroke-width="1"/>
+  <text x="825.5" y="132" font-size="17" font-weight="400" fill="#096657" text-anchor="middle" class="mono">87</text>
+  <rect x="882" y="110" width="94" height="32" rx="4" fill="#E1F3EC" stroke="#348978" stroke-width="1"/>
+  <text x="929.0" y="132" font-size="17" font-weight="400" fill="#096657" text-anchor="middle" class="mono">1842</text>
+  <path d="M769,126 L790,126" fill="none" stroke="#348978" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-teal)"/>
+  <path d="M858,126 L879,126" fill="none" stroke="#348978" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-teal)"/>
+  <text x="704" y="171" font-size="16" font-weight="400" fill="#096657" text-anchor="start">One visit to block 14</text>
+  <text x="704" y="193" font-size="15" font-weight="400" fill="#425570" text-anchor="start">collects both selected slots.</text>
+  <text x="24" y="259" font-size="16" font-weight="450" fill="#152439" text-anchor="start">4 tuple references → 3 distinct heap blocks</text>
+  <text x="462" y="259" font-size="15" font-weight="400" fill="#425570" text-anchor="start">Block order has gaps and does not preserve index-key order.</text>
+  </g>
 </svg>

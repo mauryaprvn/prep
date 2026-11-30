@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 640" width="1200" height="640" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2430; white-space: pre; }
+  .t { font-size: 21px; font-weight: 600; }
+  .h { font-size: 18px; font-weight: 600; }
+  .l { font-size: 17px; }
+  .s { font-size: 15px; fill: #8b919c; }
+  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; }
+  .ms { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; fill: #8b919c; }
+</style>
+<rect width="1200" height="640" fill="#ffffff"/>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#1f2430"/></marker><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#c98a12"/></marker><marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#2c7a5b"/></marker></defs>
+<text class="t" x="40" y="50" text-anchor="start">Where a click can arrive twice, and what a replay does to an increment and to an overwrite</text>
+<rect x="40" y="80" width="200" height="60" rx="8" fill="#fafbfc" stroke="#d9dde3" stroke-width="1.5"/>
+<text class="h" x="56" y="110" text-anchor="start" style="fill:#1f2430">App</text>
+<rect x="270" y="80" width="200" height="60" rx="8" fill="#fafbfc" stroke="#d9dde3" stroke-width="1.5"/>
+<text class="h" x="286" y="110" text-anchor="start" style="fill:#1f2430">API</text>
+<rect x="500" y="80" width="200" height="60" rx="8" fill="#fafbfc" stroke="#d9dde3" stroke-width="1.5"/>
+<text class="h" x="516" y="110" text-anchor="start" style="fill:#1f2430">Kafka</text>
+<rect x="730" y="80" width="200" height="60" rx="8" fill="#fafbfc" stroke="#d9dde3" stroke-width="1.5"/>
+<text class="h" x="746" y="110" text-anchor="start" style="fill:#1f2430">Stream job</text>
+<rect x="960" y="80" width="200" height="60" rx="8" fill="#fafbfc" stroke="#d9dde3" stroke-width="1.5"/>
+<text class="h" x="976" y="110" text-anchor="start" style="fill:#1f2430">Store</text>
+<polyline points="240,110 266,110" fill="none" stroke="#1f2430" stroke-width="2" marker-end="url(#a)"/>
+<polyline points="470,110 496,110" fill="none" stroke="#1f2430" stroke-width="2" marker-end="url(#a)"/>
+<polyline points="700,110 726,110" fill="none" stroke="#1f2430" stroke-width="2" marker-end="url(#a)"/>
+<polyline points="930,110 956,110" fill="none" stroke="#1f2430" stroke-width="2" marker-end="url(#a)"/>
+<circle cx="235" cy="110" r="14" fill="#c98a12"/>
+<text class="h" x="235" y="116" text-anchor="middle" style="fill:#ffffff">1</text>
+<circle cx="465" cy="110" r="14" fill="#c98a12"/>
+<text class="h" x="465" y="116" text-anchor="middle" style="fill:#ffffff">2</text>
+<circle cx="925" cy="110" r="14" fill="#c98a12"/>
+<text class="h" x="925" y="116" text-anchor="middle" style="fill:#ffffff">3</text>
+<text class="l" x="40" y="182" text-anchor="start">1  response lost, the app retries</text>
+<text class="m" x="560" y="182" text-anchor="start" style="fill:#2c7a5b">fix: click_id made before the first try; stage 1 drops repeats</text>
+<text class="l" x="40" y="212" text-anchor="start">2  the producer retries a write that succeeded</text>
+<text class="m" x="560" y="212" text-anchor="start" style="fill:#2c7a5b">fix: Kafka's idempotent producer</text>
+<text class="l" x="40" y="242" text-anchor="start">3  the job restarts and re-emits closed windows</text>
+<text class="m" x="560" y="242" text-anchor="start" style="fill:#2c7a5b">fix: overwrite each window's row</text>
+<line x1="40" y1="290" x2="1160" y2="290" stroke="#d9dde3" stroke-width="1.5"/>
+<text class="h" x="40" y="330" text-anchor="start">Window (ad 7, 14:03) closes with 412 clicks; the job crashes after writing it and replays it</text>
+<text class="ms" x="620" y="368" text-anchor="middle">before</text>
+<text class="ms" x="820" y="368" text-anchor="middle">first write</text>
+<text class="ms" x="1020" y="368" text-anchor="middle">replayed write</text>
+<text class="h" x="40" y="417" text-anchor="start" style="fill:#c98a12">increment</text>
+<text class="m" x="40" y="445" text-anchor="start">clicks[ad 7] += 412</text>
+<rect x="560" y="391" width="120" height="52" rx="6" fill="#f2f4f7" stroke="none" stroke-width="2"/>
+<text class="h" x="620.0" y="423.0" text-anchor="middle" style="fill:#1f2430">0</text>
+<polyline points="680,417 756,417" fill="none" stroke="#1f2430" stroke-width="2" marker-end="url(#a)"/>
+<rect x="760" y="391" width="120" height="52" rx="6" fill="#f2f4f7" stroke="none" stroke-width="2"/>
+<text class="h" x="820.0" y="423.0" text-anchor="middle" style="fill:#1f2430">412</text>
+<polyline points="880,417 956,417" fill="none" stroke="#1f2430" stroke-width="2" marker-end="url(#a)"/>
+<rect x="960" y="391" width="120" height="52" rx="6" fill="#fbf0dc" stroke="#c98a12" stroke-width="2"/>
+<text class="h" x="1020.0" y="423.0" text-anchor="middle" style="fill:#c98a12">824</text>
+<text class="h" x="40" y="517" text-anchor="start" style="fill:#2c7a5b">overwrite</text>
+<text class="m" x="40" y="545" text-anchor="start">clicks[(ad 7, 14:03)] = 412</text>
+<rect x="560" y="491" width="120" height="52" rx="6" fill="#f2f4f7" stroke="none" stroke-width="2"/>
+<text class="h" x="620.0" y="523.0" text-anchor="middle" style="fill:#1f2430">0</text>
+<polyline points="680,517 756,517" fill="none" stroke="#1f2430" stroke-width="2" marker-end="url(#a)"/>
+<rect x="760" y="491" width="120" height="52" rx="6" fill="#f2f4f7" stroke="none" stroke-width="2"/>
+<text class="h" x="820.0" y="523.0" text-anchor="middle" style="fill:#1f2430">412</text>
+<polyline points="880,517 956,517" fill="none" stroke="#1f2430" stroke-width="2" marker-end="url(#a)"/>
+<rect x="960" y="491" width="120" height="52" rx="6" fill="#dcefe5" stroke="#2c7a5b" stroke-width="2"/>
+<text class="h" x="1020.0" y="523.0" text-anchor="middle" style="fill:#2c7a5b">412</text>
+<line x1="40" y1="595" x2="1160" y2="595" stroke="#d9dde3" stroke-width="1.5"/>
+<text class="s" x="40" y="625" text-anchor="start">An increment adds every time it runs. An overwrite sets the window's row to the window's count, so running it twice changes nothing.</text>
+</svg>

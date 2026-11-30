@@ -1,122 +1,52 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 600" font-family="ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif" font-size="13">
-  <style>
-    .title    { font-size: 16px; font-weight: 700; fill: #111827; }
-    .sub      { font-size: 12px; fill: #6b7280; }
-    .panel    { font-size: 14px; font-weight: 700; fill: #111827; }
-    .lbl      { font-size: 13px; font-weight: 700; fill: #111827; }
-    .desc     { font-size: 11px; fill: #374151; }
-    .quote    { font-size: 12px; font-style: italic; fill: #6b7280; }
-    .author   { fill: #fde68a; stroke: #b45309; stroke-width: 2; }
-    .celeb    { fill: #fee2e2; stroke: #b91c1c; stroke-width: 2.5; }
-    .follower { fill: #dbeafe; stroke: #1d4ed8; stroke-width: 2; }
-    .timeline { fill: #dcfce7; stroke: #047857; stroke-width: 2; }
-    .merge    { fill: #f3e8ff; stroke: #7c3aed; stroke-width: 2.5; }
-    .frame    { fill: none; stroke: #9ca3af; stroke-width: 1; stroke-dasharray: 4 3; }
-    .arr      { stroke: #1f2937; stroke-width: 1.5; fill: none; marker-end: url(#a); }
-    .arr-w    { stroke: #b45309; stroke-width: 1.8; fill: none; marker-end: url(#aw); }
-    .arr-r    { stroke: #047857; stroke-width: 1.8; fill: none; marker-end: url(#ar); stroke-dasharray: 5 3; }
-    .good     { font-size: 12px; font-weight: 700; fill: #047857; }
-    .bad      { font-size: 12px; font-weight: 700; fill: #b91c1c; }
-  </style>
-  <defs>
-    <marker id="a"  viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
-      <path d="M0,0 L10,5 L0,10 Z" fill="#1f2937"/>
-    </marker>
-    <marker id="aw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
-      <path d="M0,0 L10,5 L0,10 Z" fill="#b45309"/>
-    </marker>
-    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
-      <path d="M0,0 L10,5 L0,10 Z" fill="#047857"/>
-    </marker>
-  </defs>
-
-  <text x="600" y="26" text-anchor="middle" class="title">Fan-out on write and fan-out on read for a home timeline</text>
-  <text x="600" y="46" text-anchor="middle" class="sub">Write cost grows with follower count. Above a threshold, the read path merges the author&#8217;s posts instead.</text>
-
-  <!-- LEFT: Write fan-out -->
-  <rect x="20" y="70" width="540" height="500" rx="10" class="frame"/>
-  <text x="290" y="92" text-anchor="middle" class="panel">Fan-out on WRITE &#8226; for the median user</text>
-  <text x="290" y="110" text-anchor="middle" class="desc">Each new tweet copies into every follower's home timeline immediately.</text>
-
-  <circle cx="290" cy="160" r="32" class="author"/>
-  <text x="290" y="165" text-anchor="middle" class="lbl">author</text>
-  <text x="345" y="150" text-anchor="start" class="desc">~500 followers</text>
-
-  <!-- Followers -->
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1000" height="414" viewBox="0 0 1000 414" role="img" aria-labelledby="title desc">
+  <title id="title">Publishing and reading a home timeline</title>
+  <desc id="desc">Ava follows Jo and Mei. The write-time path stores p107 in 500 prepared feeds. The read-time path merges two timestamped author histories to return the same page. The last line compares 500 and 100 million recipients against the write budget.</desc>
+  <defs><marker id="arrow-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#617691"/></marker><marker id="arrow-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#4576C9"/></marker><marker id="arrow-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#348978"/></marker><marker id="arrow-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#BA782C"/></marker><marker id="arrow-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#C7607A"/></marker><marker id="arrow-violet" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#8C72C4"/></marker></defs>
+  <style>text{font-family:ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;white-space:pre}.mono{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace}</style>
+  <rect width="1000" height="414" fill="#ffffff"/>
   <g>
-    <rect x="60"  y="280" width="100" height="50" rx="6" class="timeline"/>
-    <text x="110" y="305" text-anchor="middle" class="lbl">timeline A</text>
-    <text x="110" y="320" text-anchor="middle" class="desc">contains tweet</text>
-
-    <rect x="180" y="280" width="100" height="50" rx="6" class="timeline"/>
-    <text x="230" y="305" text-anchor="middle" class="lbl">timeline B</text>
-    <text x="230" y="320" text-anchor="middle" class="desc">contains tweet</text>
-
-    <rect x="300" y="280" width="100" height="50" rx="6" class="timeline"/>
-    <text x="350" y="305" text-anchor="middle" class="lbl">timeline C</text>
-    <text x="350" y="320" text-anchor="middle" class="desc">contains tweet</text>
-
-    <rect x="420" y="280" width="100" height="50" rx="6" class="timeline"/>
-    <text x="470" y="305" text-anchor="middle" class="lbl">timeline D</text>
-    <text x="470" y="320" text-anchor="middle" class="desc">&#8230; (~500 of them)</text>
+  <text x="24" y="30" font-size="17" font-weight="400" fill="#425570" text-anchor="start">Ava follows Jo and Mei. Jo publishes p107 at 10:04, then Ava opens her feed.</text>
+  <text x="24" y="70" font-size="20" font-weight="500" fill="#152439" text-anchor="start">Fan-out on write</text>
+  <text x="96" y="106" font-size="15" font-weight="400" fill="#425570" text-anchor="start">on publish</text>
+  <text x="527" y="106" font-size="15" font-weight="400" fill="#425570" text-anchor="start">on read</text>
+  <line x1="24" y1="127" x2="975" y2="127" stroke="#CAD4E0" stroke-width="1.5"/>
+  <rect x="96" y="112" width="113" height="31" rx="4" fill="#E6EDF5" stroke="#617691" stroke-width="1"/>
+  <text x="152.5" y="133" font-size="16" font-weight="450" fill="#152439" text-anchor="middle">save p107</text>
+  <path d="M209,127 L231,127" fill="none" stroke="#617691" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-ink)"/>
+  <rect x="234" y="112" width="184" height="31" rx="4" fill="#E5EFFF" stroke="#4576C9" stroke-width="1"/>
+  <text x="326.0" y="133" font-size="16" font-weight="450" fill="#164DA0" text-anchor="middle">write 500 feed refs</text>
+  <rect x="527" y="112" width="177" height="31" rx="4" fill="#E6EDF5" stroke="#617691" stroke-width="1"/>
+  <text x="615.5" y="133" font-size="16" font-weight="450" fill="#152439" text-anchor="middle">lookup Ava’s feed</text>
+  <path d="M704,127 L733,127" fill="none" stroke="#4576C9" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-blue)"/>
+  <rect x="736" y="112" width="239" height="31" rx="4" fill="#E1F3EC" stroke="#348978" stroke-width="1"/>
+  <text x="855.5" y="133" font-size="16" font-weight="450" fill="#096657" text-anchor="middle" class="mono">p107 → p106 → p103</text>
+  <text x="326" y="165" font-size="15" font-weight="450" fill="#164DA0" text-anchor="middle">Ava’s feed gains p107</text>
+  <text x="855" y="165" font-size="15" font-weight="400" fill="#425570" text-anchor="middle">newest first</text>
+  <text x="24" y="203" font-size="20" font-weight="500" fill="#152439" text-anchor="start">Fan-out on read</text>
+  <text x="96" y="232" font-size="15" font-weight="400" fill="#425570" text-anchor="start">on publish</text>
+  <text x="234" y="232" font-size="15" font-weight="400" fill="#425570" text-anchor="start">on read</text>
+  <line x1="24" y1="255" x2="975" y2="255" stroke="#CAD4E0" stroke-width="1.5"/>
+  <rect x="96" y="240" width="113" height="31" rx="4" fill="#E6EDF5" stroke="#617691" stroke-width="1"/>
+  <text x="152.5" y="261" font-size="16" font-weight="450" fill="#152439" text-anchor="middle">save p107</text>
+  <rect x="234" y="240" width="176" height="31" rx="4" fill="#E6EDF5" stroke="#617691" stroke-width="1"/>
+  <text x="322.0" y="261" font-size="16" font-weight="450" fill="#152439" text-anchor="middle">Ava opens feed</text>
+  <path d="M410 255H428V231H441" fill="none" stroke="#4576C9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-blue)"/>
+  <path d="M410 255H428V280H441" fill="none" stroke="#4576C9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-blue)"/>
+  <rect x="444" y="215" width="264" height="31" rx="4" fill="#E5EFFF" stroke="#4576C9" stroke-width="1"/>
+  <text x="576.0" y="236" font-size="16" font-weight="450" fill="#164DA0" text-anchor="middle" class="mono">Jo 10:04 p107 · 10:01 p103</text>
+  <rect x="444" y="265" width="264" height="31" rx="4" fill="#E5EFFF" stroke="#4576C9" stroke-width="1"/>
+  <text x="576.0" y="286" font-size="16" font-weight="450" fill="#164DA0" text-anchor="middle" class="mono">Mei 10:03 p106</text>
+  <path d="M708 231H720V280H708" fill="none" stroke="#4576C9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M720,255 L733,255" fill="none" stroke="#4576C9" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-blue)"/>
+  <rect x="736" y="240" width="239" height="31" rx="4" fill="#E1F3EC" stroke="#348978" stroke-width="1"/>
+  <text x="855.5" y="261" font-size="16" font-weight="450" fill="#096657" text-anchor="middle" class="mono">p107 → p106 → p103</text>
+  <text x="855" y="294" font-size="15" font-weight="400" fill="#425570" text-anchor="middle">merge by post time</text>
+  <text x="96" y="284" font-size="15" font-weight="400" fill="#425570" text-anchor="start">author history only</text>
+  <line x1="24" y1="320" x2="975" y2="320" stroke="#CAD4E0" stroke-width="1"/>
+  <text x="24" y="348" font-size="18" font-weight="500" fill="#152439" text-anchor="start">Five-second delivery target · 20,000 follower-entry writes/s available</text>
+  <text x="24" y="378" font-size="16" font-weight="450" fill="#096657" text-anchor="start" class="mono">500 ÷ 5 s = 100 writes/s</text>
+  <text x="274" y="378" font-size="16" font-weight="450" fill="#096657" text-anchor="start">fits</text>
+  <text x="529" y="378" font-size="16" font-weight="450" fill="#8B4907" text-anchor="start" class="mono">100M ÷ 5 s = 20M writes/s</text>
+  <text x="812" y="378" font-size="16" font-weight="450" fill="#8B4907" text-anchor="start">exceeds budget</text>
   </g>
-
-  <path class="arr-w" d="M270,195 L115,278"/>
-  <path class="arr-w" d="M280,195 L230,278"/>
-  <path class="arr-w" d="M300,195 L350,278"/>
-  <path class="arr-w" d="M310,195 L465,278"/>
-
-  <text x="290" y="245" text-anchor="middle" class="desc">push into every follower's home timeline (one write per follower)</text>
-
-  <!-- Read side: single lookup -->
-  <rect x="200" y="400" width="180" height="60" rx="6" class="follower"/>
-  <text x="290" y="425" text-anchor="middle" class="lbl">Follower opens app</text>
-  <text x="290" y="442" text-anchor="middle" class="desc">read own timeline</text>
-
-  <path class="arr-r" d="M230,400 L130,335"/>
-  <text x="240" y="378" text-anchor="middle" class="good">1 key lookup</text>
-
-  <text x="290" y="495" text-anchor="middle" class="good">READ COST: cheap &#8226; one key lookup</text>
-  <text x="290" y="515" text-anchor="middle" class="bad">WRITE COST: O(followers) per tweet</text>
-  <text x="290" y="540" text-anchor="middle" class="quote">For 500 followers, that's fine.</text>
-
-  <!-- RIGHT: Read fan-out -->
-  <rect x="600" y="70" width="580" height="500" rx="10" class="frame"/>
-  <text x="890" y="92" text-anchor="middle" class="panel">Fan-out on READ &#8226; for the celebrity</text>
-  <text x="890" y="110" text-anchor="middle" class="desc">100M followers would mean 100M timeline writes per tweet. The tweet stays in the author timeline.</text>
-
-  <circle cx="890" cy="160" r="40" class="celeb"/>
-  <text x="890" y="160" text-anchor="middle" class="lbl">celebrity</text>
-  <text x="945" y="150" text-anchor="start" class="desc">100M followers</text>
-
-  <!-- Author's own timeline (kept) -->
-  <rect x="800" y="230" width="180" height="50" rx="6" class="author"/>
-  <text x="890" y="255" text-anchor="middle" class="lbl">author timeline</text>
-  <text x="890" y="270" text-anchor="middle" class="desc">tweet stays here only</text>
-
-  <path class="arr-w" d="M890,200 L890,228"/>
-  <text x="935" y="220" class="good">1 write</text>
-
-  <!-- Reader's merge step -->
-  <rect x="680" y="370" width="200" height="80" rx="6" class="merge"/>
-  <text x="780" y="395" text-anchor="middle" class="lbl">Timeline builder</text>
-  <text x="780" y="413" text-anchor="middle" class="desc">at read time, merge in</text>
-  <text x="780" y="429" text-anchor="middle" class="desc">recent tweets from any</text>
-  <text x="780" y="445" text-anchor="middle" class="desc">celebrity the viewer follows</text>
-
-  <!-- Reader -->
-  <rect x="930" y="385" width="180" height="60" rx="6" class="follower"/>
-  <text x="1020" y="410" text-anchor="middle" class="lbl">Follower opens app</text>
-  <text x="1020" y="427" text-anchor="middle" class="desc">read own timeline</text>
-
-  <path class="arr-r" d="M880,395 L935,410"/>
-  <path class="arr-r" d="M790,370 L820,290"/>
-
-  <text x="890" y="495" text-anchor="middle" class="good">WRITE COST: cheap &#8226; one write</text>
-  <text x="890" y="515" text-anchor="middle" class="bad">READ COST: extra merge step per page load</text>
-  <text x="890" y="540" text-anchor="middle" class="quote">Write cost no longer depends on follower count.</text>
-
-  <!-- Threshold callout -->
-  <rect x="200" y="585" width="800" height="12" rx="3" fill="#fef3c7"/>
-  <text x="600" y="595" text-anchor="middle" class="lbl" fill="#92400e">Hybrid: write-fan-out below threshold, read-fan-out above. Threshold (example: 10,000 followers) is a tuned setting.</text>
 </svg>

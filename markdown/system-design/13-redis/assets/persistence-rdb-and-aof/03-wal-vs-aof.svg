@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 380" width="1200" height="380" role="img" aria-label="A database writes and fsyncs its log before it replies; Redis applies the write, writes the AOF to the page cache, replies, and fsyncs about once a second in a background thread" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2933; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #5b6573; }
+  .okt { fill: #2f8a4a; }
+  .hlt { fill: #c8741f; }
+  .newt { fill: #3b6fd8; }
+  .band { font-size: 13px; font-weight: 600; letter-spacing: 1px; fill: #5b6573; }
+  .panel { fill: #f4f6fa; stroke: #d5dbe6; }
+  .box { fill: #ffffff; stroke: #c9ced6; stroke-width: 1.5; }
+  .box-ink { fill: #ffffff; stroke: #1f2933; stroke-width: 1.5; }
+  .box-new { fill: #ffffff; stroke: #3b6fd8; stroke-width: 2.5; }
+  .box-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
+  .box-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 2; }
+  .cell { fill: #eef0f3; stroke: #c9ced6; }
+  .cell-new { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .tag { fill: #e3ecfb; stroke: none; }
+  .tick { fill: #8c959f; }
+  .wedge { fill: #fdf3e7; stroke: #c8741f; stroke-width: 1.5; }
+  .ln { stroke: #1f2933; stroke-width: 2; fill: none; }
+  .ln-grey { stroke: #5b6573; stroke-width: 2; fill: none; }
+  .ln-hl { stroke: #c8741f; stroke-width: 2.5; fill: none; }
+  .ln-new { stroke: #3b6fd8; stroke-width: 2; fill: none; }
+  .ln-dash { stroke: #5b6573; stroke-width: 1.5; fill: none; stroke-dasharray: 6 5; }
+  .life { stroke: #c9ced6; stroke-width: 1.5; fill: none; stroke-dasharray: 4 5; }
+  .axis { stroke: #c9ced6; stroke-width: 1.5; fill: none; }
+  .head { fill: #1f2933; }
+  .head-mute { fill: #5b6573; }
+  .head-hl { fill: #c8741f; }
+  .head-new { fill: #3b6fd8; }
+  .dot { fill: #1f2933; }
+  .dot-t { fill: #ffffff; font-size: 13px; font-weight: 700; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-mute" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-hl" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-new" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+<rect width="1200" height="380" fill="#ffffff"/>
+<text class="band" font-size="15" x="40" y="40">DATABASE WITH A WRITE-AHEAD LOG</text>
+<rect class="box" x="40" y="56" width="240" height="58" rx="8"/>
+<text font-size="14" font-weight="600" text-anchor="middle" x="160.0" y="81">write log record</text>
+<text class="muted" font-size="12" text-anchor="middle" x="160.0" y="101">in memory</text>
+<path class="ln-grey" d="M282,85 H314" marker-end="url(#hm)"/>
+<rect class="box" x="320" y="56" width="240" height="58" rx="8"/>
+<text font-size="14" font-weight="600" text-anchor="middle" x="440.0" y="81">apply the change</text>
+<text class="muted" font-size="12" text-anchor="middle" x="440.0" y="101">to pages in memory</text>
+<path class="ln-grey" d="M562,85 H594" marker-end="url(#hm)"/>
+<rect class="box-ok" x="600" y="56" width="240" height="58" rx="8"/>
+<text class="okt" font-size="14" font-weight="600" text-anchor="middle" x="720.0" y="81">fsync the log</text>
+<text class="muted" font-size="12" text-anchor="middle" x="720.0" y="101">the commit is on disk</text>
+<path class="ln-grey" d="M842,85 H874" marker-end="url(#hm)"/>
+<rect class="box" x="880" y="56" width="240" height="58" rx="8"/>
+<text font-size="14" font-weight="600" text-anchor="middle" x="1000.0" y="81">reply COMMIT</text>
+<text class="muted" font-size="12" text-anchor="middle" x="1000.0" y="101">after the fsync</text>
+<text class="band" font-size="15" x="40" y="160">REDIS AOF, appendfsync everysec</text>
+<rect class="box" x="40" y="176" width="240" height="58" rx="8"/>
+<text font-size="14" font-weight="600" text-anchor="middle" x="160.0" y="201">apply the change</text>
+<text class="muted" font-size="12" text-anchor="middle" x="160.0" y="221">to the keyspace</text>
+<path class="ln-grey" d="M282,205 H314" marker-end="url(#hm)"/>
+<rect class="box" x="320" y="176" width="240" height="58" rx="8"/>
+<text font-size="14" font-weight="600" text-anchor="middle" x="440.0" y="201">write() the AOF buffer</text>
+<text class="muted" font-size="12" text-anchor="middle" x="440.0" y="221">into the page cache</text>
+<path class="ln-grey" d="M562,205 H594" marker-end="url(#hm)"/>
+<rect class="box" x="600" y="176" width="240" height="58" rx="8"/>
+<text font-size="14" font-weight="600" text-anchor="middle" x="720.0" y="201">send the reply</text>
+<text class="muted" font-size="12" text-anchor="middle" x="720.0" y="221">end of the loop turn</text>
+<path class="ln-dash" d="M842,205 H874" marker-end="url(#hm)"/>
+<rect class="box-hl" x="880" y="176" width="240" height="58" rx="8"/>
+<text class="hlt" font-size="14" font-weight="600" text-anchor="middle" x="1000.0" y="201">fsync</text>
+<text class="muted" font-size="12" text-anchor="middle" x="1000.0" y="221">background thread, ~1 s later</text>
+<rect class="box-ok" x="40" y="264" width="520" height="70" rx="8"/>
+<text class="okt" font-size="14" font-weight="600" x="60" y="292">Process crash after the reply</text>
+<text font-size="13" x="60" y="314">the page cache survives the process: nothing acknowledged is lost</text>
+<rect class="box-hl" x="600" y="264" width="520" height="70" rx="8"/>
+<text class="hlt" font-size="14" font-weight="600" x="620" y="292">Machine crash before the fsync</text>
+<text font-size="13" x="620" y="314">the page cache is gone: up to about 1 s of acknowledged writes lost</text>
+</svg>

@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="900" height="585" viewBox="0 0 900 585" role="img" aria-labelledby="title description">
-<title id="title">The Cassandra write path for one partition</title>
-<desc id="description">A coordinator sends the write to three replicas. Two replies meet the illustrated local quorum. Each replica records the mutation in a commit log and memtable, then flushes and compacts SSTables.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="625" viewBox="0 0 900 625" role="img" aria-labelledby="title description">
+<title id="title">Editing m17 across replicas and local files</title>
+<desc id="description">The coordinator sends the room 42 message m17 edit at timestamp 200 to three replicas. A and B have the new body and reply; C still has timestamp 100. A local-file view shows the mutation, memtable, and old/new SSTables. Reply timing depends separately on commit-log sync mode.</desc>
 <style>
 text { fill: #172334; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
 .heading { font-size: 22px; font-weight: 700; }
@@ -10,47 +10,48 @@ text { fill: #172334; font-family: ui-sans-serif, system-ui, -apple-system, Blin
 .key { font-size: 16px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
 </style>
 <defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#536e91"/></marker></defs>
-<rect width="900" height="585" rx="16" fill="#f3f6fa"/>
-<text x="26" y="39" class="heading" text-anchor="start">A write to the replica set and to disk</text>
-<text x="26" y="66" class="note" text-anchor="start">One data centre · replication factor 3 · LOCAL_QUORUM needs 2 acknowledgements</text>
+<rect width="900" height="625" rx="16" fill="#f3f6fa"/>
+<text x="26" y="39" class="heading" text-anchor="start">One edit across replicas and local files</text>
+<text x="26" y="66" class="note" text-anchor="start">Room 42 · m17 · one data centre · write all 3, wait for 2 replies</text>
 <rect x="24" y="89" width="200" height="57" rx="10" fill="#fff" stroke="#cbd5e1"/>
-<text x="124" y="123" class="label" text-anchor="middle">Client sends a write</text>
+<text x="124" y="123" class="label" text-anchor="middle">Client edits m17</text>
 <path d="M224 117H260" fill="none" stroke="#536e91" stroke-width="2" marker-end="url(#arrow)"/>
 <rect x="267" y="89" width="609" height="57" rx="10" fill="#fff" stroke="#cbd5e1"/>
-<text x="287" y="115" class="label" text-anchor="start">Coordinator hashes the partition key to a token</text>
-<text x="287" y="136" class="note" text-anchor="start">The token selects replicas A, B, and C.</text>
+<text x="287" y="115" class="label" text-anchor="start">Room 42 token selects replicas A, B, and C</text>
+<text x="287" y="136" class="note" text-anchor="start">Send body=Ready now, internal timestamp=200</text>
 <path d="M564 146V169H156V189" fill="none" stroke="#536e91" stroke-width="2" marker-end="url(#arrow)"/>
 <path d="M564 169H450V189" fill="none" stroke="#536e91" stroke-width="2" marker-end="url(#arrow)"/>
 <path d="M564 169H744V189" fill="none" stroke="#536e91" stroke-width="2" marker-end="url(#arrow)"/>
 <rect x="24" y="192" width="264" height="64" rx="10" fill="#dbeafe" stroke="#2563eb"/>
 <text x="42" y="220" class="label" text-anchor="start">Replica A</text>
-<text x="42" y="242" class="note" text-anchor="start">Acknowledged</text>
+<text x="42" y="242" class="note" text-anchor="start">Ready now · ts 200 · replied</text>
 <rect x="318" y="192" width="264" height="64" rx="10" fill="#dbeafe" stroke="#2563eb"/>
 <text x="336" y="220" class="label" text-anchor="start">Replica B</text>
-<text x="336" y="242" class="note" text-anchor="start">Acknowledged</text>
+<text x="336" y="242" class="note" text-anchor="start">Ready now · ts 200 · replied</text>
 <rect x="612" y="192" width="264" height="64" rx="10" fill="#eef2f7" stroke="#66778d"/>
 <text x="630" y="220" class="label" text-anchor="start">Replica C</text>
-<text x="630" y="242" class="note" text-anchor="start">Reply still pending</text>
+<text x="630" y="242" class="note" text-anchor="start">Ready · ts 100 · pending</text>
 <path d="M156 256V279" fill="none" stroke="#536e91" stroke-width="2" stroke-dasharray="5 5"/>
 <rect x="24" y="279" width="852" height="246" rx="10" fill="#fff" stroke="#cbd5e1"/>
 <text x="44" y="308" class="heading" text-anchor="start">Inside replica A</text>
-<text x="44" y="333" class="note" text-anchor="start">One mutation updates the log and the in-memory table.</text>
+<text x="44" y="333" class="note" text-anchor="start">The mutation at timestamp 200 updates the log and memtable.</text>
 <rect x="44" y="354" width="177" height="56" rx="10" fill="#fff" stroke="#cbd5e1"/>
-<text x="56" y="376" class="note" text-anchor="start">Commit log</text><text x="56" y="398" class="note" text-anchor="start">Supports recovery</text>
+<text x="56" y="376" class="note" text-anchor="start">Commit log</text><text x="56" y="398" class="note" text-anchor="start">Mutation at 200</text>
 <rect x="247" y="354" width="153" height="56" rx="10" fill="#fff" stroke="#cbd5e1"/>
-<text x="260" y="376" class="note" text-anchor="start">Memtable</text><text x="260" y="398" class="note" text-anchor="start">In memory</text>
+<text x="260" y="376" class="note" text-anchor="start">Memtable</text><text x="260" y="398" class="note" text-anchor="start">m17 at 200</text>
 <path d="M400 382H469" fill="none" stroke="#536e91" stroke-width="2" marker-end="url(#arrow)"/>
 <text x="432" y="371" class="note" text-anchor="middle">Flush</text>
 <rect x="476" y="354" width="141" height="56" rx="10" fill="#fff" stroke="#cbd5e1"/>
-<text x="491" y="376" class="note" text-anchor="start">New SSTable</text><text x="491" y="398" class="note" text-anchor="start">Sorted file</text>
+<text x="491" y="376" class="note" text-anchor="start">F1: m17 at 200</text><text x="491" y="398" class="note" text-anchor="start">Ready now</text>
 <rect x="476" y="433" width="141" height="56" rx="10" fill="#fff" stroke="#cbd5e1"/>
-<text x="491" y="455" class="note" text-anchor="start">Existing SSTable</text><text x="491" y="477" class="note" text-anchor="start">Sorted file</text>
+<text x="491" y="455" class="note" text-anchor="start">F0: m17 at 100</text><text x="491" y="477" class="note" text-anchor="start">Ready</text>
 <path d="M617 382H649V421H703" fill="none" stroke="#536e91" stroke-width="2" marker-end="url(#arrow)"/>
 <path d="M617 461H649V421" fill="none" stroke="#536e91" stroke-width="2"/>
 <text x="674" y="409" class="note" text-anchor="middle">Merge</text>
 <rect x="710" y="393" width="142" height="56" rx="10" fill="#fff" stroke="#cbd5e1"/>
-<text x="724" y="415" class="note" text-anchor="start">Merged file</text><text x="724" y="437" class="note" text-anchor="start">On disk</text>
-<text x="44" y="503" class="note" text-anchor="start">Compaction rewrites sorted files in the background.</text>
+<text x="724" y="415" class="note" text-anchor="start">F2: m17 at 200</text><text x="724" y="437" class="note" text-anchor="start">Ready now</text>
+<text x="44" y="503" class="note" text-anchor="start">Compaction reads F0 and F1, retaining the body at timestamp 200.</text>
 <rect x="29" y="549" width="19" height="15" rx="3" fill="#dbeafe" stroke="#2563eb"/><text x="56" y="562" class="note" text-anchor="start">Reply counted for this write</text>
 <rect x="296" y="549" width="19" height="15" rx="3" fill="#eef2f7" stroke="#66778d"/><text x="323" y="562" class="note" text-anchor="start">Reply still pending</text>
+<text x="29" y="598" class="note">Log sync mode determines whether a reply waits for forced durable storage.</text>
 </svg>

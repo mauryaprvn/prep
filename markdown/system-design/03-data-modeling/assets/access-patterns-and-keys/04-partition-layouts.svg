@@ -1,34 +1,49 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="800" height="316" viewBox="0 0 800 316" role="img" aria-labelledby="t d" xml:space="preserve">
-<title id="t">Where a channel-history request has to go, under three placements</title><desc id="d">Hashing the message id sends one channel's history to three destinations that must be merged. Hashing the channel id sends it to one. A range prefix keeps the keys contiguous but a split can still divide them across two.</desc>
-<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#8d614a"/></marker></defs>
-<style>text{font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;white-space:pre}.m{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace}.r{fill:#f3efe9;stroke:#78716c;stroke-width:1.5}.d{fill:#fffdf9;stroke:#d6d3d1;stroke-width:1.5}.g{fill:#e8ede8;stroke:#6f8c75;stroke-width:1.5}.ar{stroke:#8d614a;stroke-width:1.5;fill:none}</style>
-<rect width="800" height="316" fill="#ffffff"/>
-<text x="24" y="26" font-size="19" fill="#44403c" font-weight="600">Where a channel-history request has to go, under three placements</text>
-<text x="24" y="47" font-size="13" fill="#78716c" class="m">channel 42, newest three messages</text>
-
-<text x="150" y="78" font-size="13.5" fill="#44403c" text-anchor="middle" font-weight="600">hash message_id</text>
-<rect class="r" x="98" y="90" width="104" height="28" rx="14"/><text x="150" y="109" font-size="11.5" fill="#44403c" text-anchor="middle">request</text>
-<path class="ar" d="M150 118 L90 162" marker-end="url(#a)"/><path class="ar" d="M150 118 L150 162" marker-end="url(#a)"/><path class="ar" d="M150 118 L210 162" marker-end="url(#a)"/>
-<rect class="d" x="58" y="168" width="64" height="36" rx="6"/><text x="90" y="191" font-size="11.5" fill="#44403c" text-anchor="middle" class="m">m106</text>
-<rect class="d" x="118" y="168" width="64" height="36" rx="6"/><text x="150" y="191" font-size="11.5" fill="#44403c" text-anchor="middle" class="m">m105</text>
-<rect class="d" x="178" y="168" width="64" height="36" rx="6"/><text x="210" y="191" font-size="11.5" fill="#44403c" text-anchor="middle" class="m">m104</text>
-<text x="150" y="232" font-size="12.5" fill="#c96f4a" text-anchor="middle" font-weight="600">three destinations, then merge</text>
-<text x="150" y="252" font-size="12" fill="#78716c" text-anchor="middle">the request waits for the slowest</text>
-
-<text x="400" y="78" font-size="13.5" fill="#44403c" text-anchor="middle" font-weight="600">hash channel_id</text>
-<rect class="r" x="348" y="90" width="104" height="28" rx="14"/><text x="400" y="109" font-size="11.5" fill="#44403c" text-anchor="middle">request</text>
-<path class="ar" d="M400 118 L400 162" marker-end="url(#a)"/>
-<rect class="g" x="330" y="168" width="140" height="36" rx="6"/><text x="400" y="191" font-size="11.5" fill="#44403c" text-anchor="middle" class="m">m106 m105 m104</text>
-<text x="400" y="232" font-size="12.5" fill="#6f8c75" text-anchor="middle" font-weight="600">one destination</text>
-<text x="400" y="252" font-size="12" fill="#78716c" text-anchor="middle">one channel's traffic lands together</text>
-
-<text x="650" y="78" font-size="13.5" fill="#44403c" text-anchor="middle" font-weight="600">range by (channel, ...)</text>
-<rect class="r" x="598" y="90" width="104" height="28" rx="14"/><text x="650" y="109" font-size="11.5" fill="#44403c" text-anchor="middle">request</text>
-<path class="ar" d="M650 118 L604 162" marker-end="url(#a)"/><path class="ar" d="M650 118 L696 162" marker-end="url(#a)"/>
-<rect class="d" x="562" y="168" width="84" height="36" rx="6"/><text x="604" y="191" font-size="11.5" fill="#44403c" text-anchor="middle" class="m">m106 m105</text>
-<rect class="d" x="654" y="168" width="84" height="36" rx="6"/><text x="696" y="191" font-size="11.5" fill="#44403c" text-anchor="middle" class="m">m104</text>
-<text x="650" y="232" font-size="12.5" fill="#78716c" text-anchor="middle" font-weight="600">contiguous, but splittable</text>
-<text x="650" y="252" font-size="12" fill="#78716c" text-anchor="middle">a range boundary can divide a channel</text>
-
-<text x="24" y="296" font-size="12.5" fill="#78716c">One partition-key value is not always one physical partition: a DynamoDB item collection can span several.</text>
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1000" height="369" viewBox="0 0 1000 369" role="img" aria-labelledby="title desc">
+  <title id="title">Three ways to place channel history</title>
+  <desc id="desc">Three ways to place channel history. Channel 42 · newest 3 messages</desc>
+  <defs><marker id="arrow-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#617691"/></marker><marker id="arrow-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#4576C9"/></marker><marker id="arrow-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#348978"/></marker><marker id="arrow-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#BA782C"/></marker><marker id="arrow-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#C7607A"/></marker><marker id="arrow-violet" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#8C72C4"/></marker></defs>
+  <style>text{font-family:ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;white-space:pre}.mono{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace}</style>
+  <rect width="1000" height="369" fill="#ffffff"/>
+  <text x="34" y="32" font-size="22" font-weight="550" fill="#152439">Three ways to place channel history</text>
+  <text x="35" y="56" font-size="16" fill="#425570">Channel 42 · newest 3 messages</text>
+  <g transform="translate(0,-70)">
+  <line x1="35" y1="152" x2="329" y2="152" stroke="#CAD4E0" stroke-width="1"/>
+  <text x="50" y="179" font-size="19" font-weight="500" fill="#9A3451" text-anchor="start">Hash by message</text>
+  <rect x="52" y="190" width="230" height="29" rx="4" fill="#FBE8ED" stroke="none" stroke-width="1"/>
+  <text x="167.0" y="210" font-size="15" font-weight="450" fill="#9A3451" text-anchor="middle" class="mono">hash(message_id)</text>
+  <text x="52" y="243" font-size="15" font-weight="450" fill="#425570" text-anchor="start">Shard A</text>
+  <text x="161" y="243" font-size="14" font-weight="450" fill="#152439" text-anchor="start" class="mono">m106  m103  m101</text>
+  <text x="52" y="268" font-size="15" font-weight="450" fill="#425570" text-anchor="start">Shard B</text>
+  <text x="161" y="268" font-size="14" font-weight="450" fill="#152439" text-anchor="start" class="mono">m105  m104  m102</text>
+  <text x="52" y="293" font-size="15" font-weight="450" fill="#425570" text-anchor="start">Shard C</text>
+  <text x="161" y="293" font-size="14" font-weight="450" fill="#152439" text-anchor="start" class="mono">no channel 42 rows</text>
+  <text x="52" y="334" font-size="16" font-weight="450" fill="#9A3451" text-anchor="start">Ask all 3 shards.</text>
+  <text x="52" y="355" font-size="16" font-weight="450" fill="#9A3451" text-anchor="start">Merge their ordered replies.</text>
+  <line x1="353" y1="152" x2="647" y2="152" stroke="#CAD4E0" stroke-width="1"/>
+  <text x="368" y="179" font-size="19" font-weight="500" fill="#096657" text-anchor="start">Group by channel</text>
+  <rect x="370" y="190" width="230" height="29" rx="4" fill="#E1F3EC" stroke="none" stroke-width="1"/>
+  <text x="485.0" y="210" font-size="15" font-weight="450" fill="#096657" text-anchor="middle" class="mono">hash(channel_id)</text>
+  <text x="370" y="243" font-size="15" font-weight="450" fill="#425570" text-anchor="start">Group 42</text>
+  <text x="479" y="243" font-size="14" font-weight="450" fill="#152439" text-anchor="start" class="mono">m106  m105  m104</text>
+  <text x="370" y="268" font-size="15" font-weight="450" fill="#425570" text-anchor="start">Same group</text>
+  <text x="479" y="268" font-size="14" font-weight="450" fill="#152439" text-anchor="start" class="mono">m103  m102  m101</text>
+  <text x="370" y="293" font-size="15" font-weight="450" fill="#425570" text-anchor="start">Other groups</text>
+  <text x="479" y="293" font-size="14" font-weight="450" fill="#152439" text-anchor="start" class="mono">not needed</text>
+  <text x="370" y="334" font-size="16" font-weight="450" fill="#096657" text-anchor="start">Seek to channel 42.</text>
+  <text x="370" y="355" font-size="16" font-weight="450" fill="#096657" text-anchor="start">Read one logical group.</text>
+  <line x1="671" y1="152" x2="965" y2="152" stroke="#CAD4E0" stroke-width="1"/>
+  <text x="686" y="179" font-size="19" font-weight="500" fill="#164DA0" text-anchor="start">Range by full key</text>
+  <rect x="688" y="190" width="230" height="29" rx="4" fill="#E5EFFF" stroke="none" stroke-width="1"/>
+  <text x="803.0" y="210" font-size="15" font-weight="450" fill="#164DA0" text-anchor="middle" class="mono">(channel, time, id)</text>
+  <text x="688" y="243" font-size="15" font-weight="450" fill="#425570" text-anchor="start">Range R1</text>
+  <text x="797" y="243" font-size="14" font-weight="450" fill="#152439" text-anchor="start" class="mono">m106  m105</text>
+  <text x="688" y="268" font-size="15" font-weight="450" fill="#425570" text-anchor="start">Range R2</text>
+  <text x="797" y="268" font-size="14" font-weight="450" fill="#152439" text-anchor="start" class="mono">m104  m103  m102 …</text>
+  <text x="688" y="293" font-size="15" font-weight="450" fill="#425570" text-anchor="start">Other ranges</text>
+  <text x="797" y="293" font-size="14" font-weight="450" fill="#152439" text-anchor="start" class="mono">outside channel 42</text>
+  <text x="688" y="334" font-size="16" font-weight="450" fill="#164DA0" text-anchor="start">Follow a contiguous prefix.</text>
+  <text x="688" y="355" font-size="16" font-weight="450" fill="#164DA0" text-anchor="start">Its first page crosses R1 and R2.</text>
+  <line x1="34" y1="383" x2="966" y2="383" stroke="#CAD4E0" stroke-width="1"/>
+  <text x="35" y="408" font-size="16" font-weight="400" fill="#425570" text-anchor="start">m106  →  m105  →  m104   ·   A logical group may be hosted across physical partitions.</text>
+  </g>
 </svg>

@@ -368,7 +368,7 @@ writing only when idle_expires_at is more than 60 s stale
   -> about 130 writes per second
 ```
 
-Redis handles 24,000 small reads per second on one node without difficulty, and a relational database with a connection pool per application instance often does not. [Redis Internals](../04-storage/05-redis-internals.md) covers why, and the TTL-as-expiry behaviour that makes Redis the common answer here.
+Redis handles 24,000 small reads per second on one node without difficulty, and a relational database with a connection pool per application instance often does not. [How Redis Runs Commands](../13-redis/02-command-execution.md) covers why, and [Redis Expiry and Eviction](../13-redis/04-expiry-and-eviction.md) covers the TTL-as-expiry behaviour that makes Redis the common answer here.
 
 ### When the session store is unreachable
 
@@ -559,5 +559,5 @@ entropy      64 bits is the floor, 128 bits is the usual length
 - [API Keys and Request Signing](03-api-keys-and-request-signing.md): the same handle-and-verifier pattern for a program, and section 6 there for where a credential leaks after termination.
 - [JWTs](05-jwts.md): the credential that carries its own claims, for verifiers that cannot read this note's record.
 - [OAuth, OIDC, and SAML](06-oauth-oidc-and-saml.md): where the login event in section 1 comes from when another system performs it.
-- [Redis Internals](../04-storage/05-redis-internals.md): the store most of these sessions live in, and why its TTL implements the idle clock.
+- [Redis Expiry and Eviction](../13-redis/04-expiry-and-eviction.md): the store most of these sessions live in, and why its TTL implements the idle clock.
 - [Idempotency Tokens](../06-consistency/04-idempotency-tokens.md): the mechanism behind the last row of section 5's defence table.

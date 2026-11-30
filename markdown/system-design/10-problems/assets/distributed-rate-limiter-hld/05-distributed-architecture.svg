@@ -1,97 +1,113 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 520" font-family="monospace, sans-serif">
-  <rect width="860" height="520" fill="#f8fafc" rx="12"/>
-  <text x="430" y="30" text-anchor="middle" fill="#0f172a" font-size="15" font-weight="bold">Distributed Rate Limiter Architecture</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="650" viewBox="0 0 1200 650" role="img" aria-labelledby="title description">
+  <title id="title">Regional search admission</title>
+  <desc id="description">A search for Acme user 42 goes through the edge and gateway in Europe. One RPC checks three Redis primaries. The route and tenant spend 12 points each. The user's check denies the request and the gateway returns 429. Policy publication and decision logging are asynchronous.</desc>
+  <style>
+    text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #192536 }
+    .title { font-size: 30px; font-weight: 700 }
+    .head { font-size: 21px; font-weight: 650 }
+    .detail { font-size: 18px; fill: #47566a }
+    .label { font-size: 17px; fill: #47566a }
+    .mono { font: 17px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace }
+    .zone { font-size: 17px; font-weight: 650; fill: #47566a }
+    .step text { font-size: 16px; font-weight: 700; fill: #fff; text-anchor: middle }
+    .step circle { fill: #203b59 }
+    .node { fill: #fff; stroke: #bcc8d6; stroke-width: 1.5 }
+    .owner { fill: #fff; stroke: #5f8bc0; stroke-width: 1.7 }
+    .boundary { fill: #f7f9fc; stroke: #d3dce7; stroke-width: 1.5 }
+    .refusal { fill: #fff4ef; stroke: #c77056; stroke-width: 1.6 }
+    .offpath { fill: #fff; stroke: #c7bcab; stroke-width: 1.5 }
+    .flow { fill: none; stroke: #203b59; stroke-width: 2.1; marker-end: url(#arrow) }
+    .bus { fill: none; stroke: #203b59; stroke-width: 2.1 }
+    .return { fill: none; stroke: #a84630; stroke-width: 2.3; marker-end: url(#return) }
+    .background { fill: none; stroke: #8c6835; stroke-width: 1.8; stroke-dasharray: 6 5; marker-end: url(#background) }
+    .conditional { fill: none; stroke: #788697; stroke-width: 1.8; stroke-dasharray: 3 5; marker-end: url(#conditional) }
+    .deny-text { fill: #8c351f }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#203b59"/></marker>
+    <marker id="return" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#a84630"/></marker>
+    <marker id="background" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#8c6835"/></marker>
+    <marker id="conditional" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#788697"/></marker>
+  </defs>
 
-  <!-- Clients -->
-  <rect x="18" y="66" width="100" height="34" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1" rx="4"/>
-  <text x="68" y="88" text-anchor="middle" fill="#475569" font-size="11">Client A</text>
-  <rect x="18" y="114" width="100" height="34" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1" rx="4"/>
-  <text x="68" y="136" text-anchor="middle" fill="#475569" font-size="11">Client B</text>
-  <rect x="18" y="162" width="100" height="34" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1" rx="4"/>
-  <text x="68" y="184" text-anchor="middle" fill="#475569" font-size="11">Client C</text>
+  <rect width="1200" height="650" fill="#fff"/>
+  <text x="32" y="48" class="title">Regional search admission</text>
+  <text x="1168" y="47" class="mono" text-anchor="end">GET /search   ·   user:42   ·   tenant:acme</text>
+  <path d="M32 70H1168" stroke="#d9e1eb"/>
+  <rect x="316" y="93" width="852" height="498" rx="12" class="boundary"/>
+  <text x="338" y="118" class="zone">Europe · eu</text>
 
-  <!-- Load Balancer -->
-  <rect x="160" y="100" width="120" height="60" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5" rx="6"/>
-  <text x="220" y="124" text-anchor="middle" fill="#1d4ed8" font-size="11.5" font-weight="bold">Load</text>
-  <text x="220" y="142" text-anchor="middle" fill="#1d4ed8" font-size="11.5" font-weight="bold">Balancer</text>
+  <path d="M150 191H190" class="flow"/>
+  <path d="M302 191H344" class="flow"/>
+  <path d="M620 168H928" class="conditional"/>
+  <path d="M620 222H766Q776 222 776 232V244Q776 254 786 254H928" class="return"/>
+  <path d="M410 254V334" class="flow"/>
+  <path d="M554 334V254" class="flow"/>
+  <path d="M288 353H324V238H344" class="background"/>
+  <path d="M288 386H344" class="background"/>
+  <path d="M620 242H708V374H928" class="background"/>
+  <path d="M482 410V460H1018" class="bus"/>
+  <path d="M482 460H468V494" class="flow"/>
+  <path d="M735 460V494" class="flow"/>
+  <path d="M1018 460V494" class="flow"/>
+  <circle cx="735" cy="460" r="3.6" fill="#203b59"/>
 
-  <!-- Arrows clients → LB -->
-  <line x1="118" y1="83"  x2="160" y2="118" stroke="#cbd5e1" stroke-width="1.5"/>
-  <line x1="118" y1="131" x2="160" y2="131" stroke="#cbd5e1" stroke-width="1.5"/>
-  <line x1="118" y1="179" x2="160" y2="144" stroke="#cbd5e1" stroke-width="1.5"/>
+  <rect x="32" y="151" width="118" height="80" rx="8" class="node"/>
+  <text x="91" y="183" class="head" text-anchor="middle">Client</text>
+  <text x="91" y="208" class="mono" text-anchor="middle">user:42</text>
+  <g class="step"><circle cx="170" cy="168" r="13"/><text x="170" y="174">1</text></g>
+  <rect x="190" y="151" width="112" height="80" rx="8" class="node"/>
+  <text x="246" y="183" class="head" text-anchor="middle">Edge</text>
+  <text x="246" y="208" class="detail" text-anchor="middle">Route to eu</text>
 
-  <!-- API Servers -->
-  <rect x="334" y="62"  width="138" height="52" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5" rx="5"/>
-  <text x="403" y="82"  text-anchor="middle" fill="#15803d" font-size="11" font-weight="bold">API Server 1</text>
-  <text x="403" y="100" text-anchor="middle" fill="#15803d" font-size="10">Rate Limiter MW</text>
+  <rect x="344" y="134" width="276" height="120" rx="8" class="owner"/>
+  <g class="step"><circle cx="370" cy="163" r="13"/><text x="370" y="169">2</text></g>
+  <text x="392" y="170" class="head">Gateway fleet</text>
+  <text x="364" y="202" class="detail">Authenticate and prefilter</text>
+  <text x="364" y="229" class="detail">Build checks from cached rules</text>
 
-  <rect x="334" y="134" width="138" height="52" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5" rx="5"/>
-  <text x="403" y="154" text-anchor="middle" fill="#15803d" font-size="11" font-weight="bold">API Server 2</text>
-  <text x="403" y="172" text-anchor="middle" fill="#15803d" font-size="10">Rate Limiter MW</text>
+  <rect x="928" y="136" width="212" height="66" rx="8" class="node"/>
+  <text x="948" y="164" class="head">Search service</text>
+  <text x="948" y="187" class="detail">On allow</text>
+  <rect x="928" y="222" width="212" height="66" rx="8" class="refusal"/>
+  <text x="948" y="250" class="head deny-text">429 to client</text>
+  <text x="948" y="274" class="detail">Personal search limit</text>
+  <g class="step"><circle cx="854" cy="254" r="13"/><text x="854" y="260">6</text></g>
 
-  <rect x="334" y="206" width="138" height="52" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5" rx="5"/>
-  <text x="403" y="226" text-anchor="middle" fill="#15803d" font-size="11" font-weight="bold">API Server 3</text>
-  <text x="403" y="244" text-anchor="middle" fill="#15803d" font-size="10">Rate Limiter MW</text>
+  <g class="step"><circle cx="410" cy="294" r="13"/><text x="410" y="300">3</text></g>
+  <text x="432" y="300" class="label">Check RPC</text>
+  <g class="step"><circle cx="554" cy="294" r="13"/><text x="554" y="300">5</text></g>
+  <text x="574" y="300" class="label">Three results</text>
 
-  <!-- LB → API servers -->
-  <line x1="280" y1="128" x2="334" y2="88"  stroke="#16a34a" stroke-width="1.5"/>
-  <line x1="280" y1="130" x2="334" y2="160" stroke="#16a34a" stroke-width="1.5"/>
-  <line x1="280" y1="132" x2="334" y2="232" stroke="#16a34a" stroke-width="1.5"/>
+  <rect x="344" y="334" width="276" height="76" rx="8" class="owner"/>
+  <text x="364" y="366" class="head">Regional limiter service</text>
+  <text x="364" y="393" class="detail">Route checks, collect decisions</text>
 
-  <!-- Redis Cluster -->
-  <rect x="530" y="86" width="182" height="180" fill="#fff7ed" stroke="#ea580c" stroke-width="2" rx="8"/>
-  <text x="621" y="108" text-anchor="middle" fill="#c2410c" font-size="12.5" font-weight="bold">Redis Cluster</text>
-  <rect x="546" y="116" width="150" height="28" fill="#fed7aa" stroke="#ea580c" stroke-width="1" rx="3"/>
-  <text x="621" y="135" text-anchor="middle" fill="#9a3412" font-size="10.5">Shard 0  (slot 0–5460)</text>
-  <rect x="546" y="150" width="150" height="28" fill="#fed7aa" stroke="#ea580c" stroke-width="1" rx="3"/>
-  <text x="621" y="169" text-anchor="middle" fill="#9a3412" font-size="10.5">Shard 1  (slot 5461–10922)</text>
-  <rect x="546" y="184" width="150" height="28" fill="#fed7aa" stroke="#ea580c" stroke-width="1" rx="3"/>
-  <text x="621" y="203" text-anchor="middle" fill="#9a3412" font-size="10.5">Shard 2  (slot 10923–16383)</text>
-  <text x="621" y="254" text-anchor="middle" fill="#92400e" font-size="10">key hashed → correct shard</text>
+  <rect x="32" y="334" width="256" height="76" rx="8" class="offpath"/>
+  <text x="52" y="366" class="head">Policy store</text>
+  <text x="52" y="393" class="detail">Publishes version 42</text>
+  <rect x="928" y="334" width="212" height="76" rx="8" class="offpath"/>
+  <text x="948" y="366" class="head">Decision logs</text>
+  <text x="948" y="393" class="detail">Queued gateway event</text>
 
-  <!-- API servers → Redis (Lua, atomic) -->
-  <line x1="472" y1="88"  x2="530" y2="148" stroke="#ea580c" stroke-width="1.5" stroke-dasharray="5,3"/>
-  <line x1="472" y1="160" x2="530" y2="176" stroke="#ea580c" stroke-width="1.5" stroke-dasharray="5,3"/>
-  <line x1="472" y1="232" x2="530" y2="204" stroke="#ea580c" stroke-width="1.5" stroke-dasharray="5,3"/>
-  <text x="502" y="128" fill="#ea580c" font-size="9">EVALSHA</text>
-  <text x="502" y="140" fill="#ea580c" font-size="9">(atomic)</text>
+  <g class="step"><circle cx="507" cy="435" r="13"/><text x="507" y="441">4</text></g>
+  <text x="527" y="441" class="label">Parallel checks by hash slot</text>
+  <text x="1140" y="441" class="zone" text-anchor="end">Redis Cluster</text>
 
-  <!-- Upstream services -->
-  <rect x="748" y="110" width="96" height="40" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1" rx="4"/>
-  <text x="796" y="127" text-anchor="middle" fill="#475569" font-size="10.5">Upstream</text>
-  <text x="796" y="142" text-anchor="middle" fill="#475569" font-size="10.5">Services</text>
-  <line x1="472" y1="88"  x2="748" y2="126" stroke="#cbd5e1" stroke-width="1"/>
-  <line x1="472" y1="160" x2="748" y2="133" stroke="#cbd5e1" stroke-width="1"/>
-  <line x1="472" y1="232" x2="748" y2="140" stroke="#cbd5e1" stroke-width="1"/>
+  <rect x="344" y="494" width="248" height="73" rx="8" class="node"/>
+  <text x="364" y="523" class="head">Primary 1 · route</text>
+  <text x="364" y="550" class="mono">88 → 76 points</text>
+  <rect x="605" y="494" width="260" height="73" rx="8" class="node"/>
+  <text x="625" y="523" class="head">Primary 2 · tenant</text>
+  <text x="625" y="550" class="mono">20 → 8 points</text>
+  <rect x="878" y="494" width="262" height="73" rx="8" class="refusal"/>
+  <text x="898" y="523" class="head deny-text">Primary 3 · user</text>
+  <text x="898" y="550" class="mono">0.1 token · needs 1</text>
 
-  <!-- Local Fallback box -->
-  <rect x="530" y="292" width="182" height="80" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5" rx="6"/>
-  <text x="621" y="312" text-anchor="middle" fill="#15803d" font-size="11" font-weight="bold">Local Fallback</text>
-  <text x="621" y="330" text-anchor="middle" fill="#15803d" font-size="10">in-process token bucket</text>
-  <text x="621" y="348" text-anchor="middle" fill="#475569" font-size="10">used when Redis unreachable</text>
-  <text x="621" y="364" text-anchor="middle" fill="#ca8a04" font-size="10">fail-open: allow + emit metric</text>
-
-  <!-- Redis → fallback arrow -->
-  <line x1="621" y1="266" x2="621" y2="292" stroke="#16a34a" stroke-width="1.5" stroke-dasharray="4,3"/>
-  <polygon points="617,292 625,292 621,284" fill="#16a34a"/>
-  <text x="632" y="282" fill="#64748b" font-size="9">Redis down</text>
-
-  <!-- Headers legend -->
-  <rect x="18" y="302" width="494" height="196" fill="#fafafa" stroke="#e2e8f0" stroke-width="1.5" rx="6"/>
-  <text x="265" y="322" text-anchor="middle" fill="#0f172a" font-size="11.5" font-weight="bold">Rate-Limit Response Headers</text>
-  <line x1="23" y1="328" x2="507" y2="328" stroke="#e2e8f0" stroke-width="1"/>
-  <text x="36" y="348" fill="#15803d" font-size="10.5">X-RateLimit-Limit: 100</text>
-  <text x="280" y="348" fill="#64748b" font-size="10.5">← max requests per window</text>
-  <text x="36" y="366" fill="#15803d" font-size="10.5">X-RateLimit-Remaining: 23</text>
-  <text x="280" y="366" fill="#64748b" font-size="10.5">← tokens / slots left</text>
-  <text x="36" y="384" fill="#15803d" font-size="10.5">X-RateLimit-Reset: 1715000060</text>
-  <text x="280" y="384" fill="#64748b" font-size="10.5">← Unix ts of next window / refill</text>
-  <line x1="23" y1="394" x2="507" y2="394" stroke="#e2e8f0" stroke-width="1"/>
-  <text x="36" y="412" fill="#dc2626" font-size="10.5">HTTP 429 Too Many Requests</text>
-  <text x="36" y="430" fill="#dc2626" font-size="10.5">Retry-After: 12</text>
-  <text x="280" y="430" fill="#64748b" font-size="10.5">← seconds until retry is safe</text>
-  <line x1="23" y1="438" x2="507" y2="438" stroke="#e2e8f0" stroke-width="1"/>
-  <text x="36" y="456" fill="#64748b" font-size="10">IETF draft: RateLimit: limit=100, remaining=23, reset=12</text>
-  <text x="36" y="474" fill="#64748b" font-size="10">             RateLimit-Policy: 100;w=60</text>
-  <text x="36" y="490" fill="#94a3b8" font-size="9.5">Always set headers on every response — helps clients self-throttle before hitting 429.</text>
+  <path d="M32 620H61" class="flow"/>
+  <text x="74" y="626" class="label">Request path</text>
+  <path d="M257 620H286" class="background"/>
+  <text x="299" y="626" class="label">Policy and events</text>
+  <path d="M508 620H537" class="conditional"/>
+  <text x="550" y="626" class="label">Path on allow</text>
 </svg>

@@ -45,9 +45,11 @@ markdown/system-design/
   10-problems/                   B-nodes
   11-drills/                     D-nodes
   12-curriculum/                 this record, rubric, prompt index
+  13-redis/                      F5: the Redis series; legacy/ holds the two notes it replaced
+  14-kafka/                      F9: the Kafka series; read after 08-async/01 and before 08-async/04
 ```
 
-A two-digit prefix on a folder or file sets reading order in the reader and the file tree. Each folder keeps note-scoped assets in `<folder>/assets/<note-name>/`. Folders group foundations by the part of a system they cover; the F-node IDs stay fixed, so dependencies below do not change. A dependency that needs a series of notes, such as Redis, gets a subfolder inside the group of its main role (`04-storage/redis/`), with its own two-digit prefixes and `assets/` folder.
+A two-digit prefix on a folder or file sets reading order in the reader and the file tree. Each folder keeps note-scoped assets in `<folder>/assets/<note-name>/`. Folders group foundations by the part of a system they cover; the F-node IDs stay fixed, so dependencies below do not change. A technology that needs a series of notes gets its own numbered folder after `12-curriculum/`, with its own two-digit prefixes and `assets/` folder. Redis is in `13-redis/`, and the two notes the series replaced are in `13-redis/legacy/`. Kafka is in `14-kafka/`: it teaches log-broker internals, while `08-async/01` compares brokers and `08-async/04` covers running pipelines in production.
 
 ## Meta Nodes
 

@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1000" height="346" viewBox="0 0 1000 346" role="img" aria-labelledby="title desc">
+  <title id="title">Holding and selling seat 12A</title>
+  <desc id="desc">Holding and selling seat 12A. The seat starts AVAILABLE. All deadlines use the authoritative store’s clock.</desc>
+  <defs><marker id="arrow-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#617691"/></marker><marker id="arrow-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#4576C9"/></marker><marker id="arrow-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#348978"/></marker><marker id="arrow-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#BA782C"/></marker><marker id="arrow-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#C7607A"/></marker><marker id="arrow-violet" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#8C72C4"/></marker></defs>
+  <style>text{font-family:ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;white-space:pre}.mono{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace}</style>
+  <rect width="1000" height="346" fill="#ffffff"/>
+  <text x="34" y="32" font-size="22" font-weight="550" fill="#152439">Holding and selling seat 12A</text>
+  <text x="35" y="56" font-size="16" fill="#425570">The seat starts AVAILABLE. All deadlines use the authoritative store’s clock.</text>
+  <g transform="translate(0,-70)">
+  <line x1="40" y1="195" x2="959" y2="195" stroke="#CAD4E0" stroke-width="2"/>
+  <text x="122" y="175" font-size="18" font-weight="500" fill="#152439" text-anchor="middle" class="mono">10:00</text>
+  <circle cx="122" cy="195" r="6" fill="#4576C9" stroke="#FFFFFF" stroke-width="1.5"/>
+  <text x="122" y="226" font-size="16" font-weight="450" fill="#425570" text-anchor="middle">Priya claims</text>
+  <rect x="40" y="239" width="164" height="29" rx="4" fill="#E5EFFF" stroke="none" stroke-width="1"/>
+  <text x="122.0" y="259" font-size="15" font-weight="450" fill="#164DA0" text-anchor="middle" class="mono">H1 granted</text>
+  <text x="122" y="291" font-size="16" font-weight="400" fill="#425570" text-anchor="middle">Expires 10:05</text>
+  <text x="309" y="175" font-size="18" font-weight="500" fill="#152439" text-anchor="middle" class="mono">10:03</text>
+  <circle cx="309" cy="195" r="6" fill="#BA782C" stroke="#FFFFFF" stroke-width="1.5"/>
+  <text x="309" y="226" font-size="16" font-weight="450" fill="#425570" text-anchor="middle">Jules claims</text>
+  <rect x="227" y="239" width="164" height="29" rx="4" fill="#FFF0D9" stroke="none" stroke-width="1"/>
+  <text x="309.0" y="259" font-size="15" font-weight="450" fill="#8B4907" text-anchor="middle" class="mono">Rejected</text>
+  <text x="309" y="291" font-size="16" font-weight="400" fill="#425570" text-anchor="middle">H1 is active</text>
+  <text x="496" y="175" font-size="18" font-weight="500" fill="#152439" text-anchor="middle" class="mono">10:06</text>
+  <circle cx="496" cy="195" r="6" fill="#4576C9" stroke="#FFFFFF" stroke-width="1.5"/>
+  <text x="496" y="226" font-size="16" font-weight="450" fill="#425570" text-anchor="middle">Jules claims</text>
+  <rect x="414" y="239" width="164" height="29" rx="4" fill="#E5EFFF" stroke="none" stroke-width="1"/>
+  <text x="496.0" y="259" font-size="15" font-weight="450" fill="#164DA0" text-anchor="middle" class="mono">H2 replaces H1</text>
+  <text x="496" y="291" font-size="16" font-weight="400" fill="#425570" text-anchor="middle">Expires 10:11</text>
+  <text x="683" y="175" font-size="18" font-weight="500" fill="#152439" text-anchor="middle" class="mono">10:07</text>
+  <circle cx="683" cy="195" r="6" fill="#BA782C" stroke="#FFFFFF" stroke-width="1.5"/>
+  <text x="683" y="226" font-size="16" font-weight="450" fill="#425570" text-anchor="middle">Priya checks out</text>
+  <rect x="601" y="239" width="164" height="29" rx="4" fill="#FFF0D9" stroke="none" stroke-width="1"/>
+  <text x="683.0" y="259" font-size="15" font-weight="450" fill="#8B4907" text-anchor="middle" class="mono">Reject H1</text>
+  <text x="683" y="291" font-size="16" font-weight="400" fill="#425570" text-anchor="middle">Current hold is H2</text>
+  <text x="870" y="175" font-size="18" font-weight="500" fill="#152439" text-anchor="middle" class="mono">10:08</text>
+  <circle cx="870" cy="195" r="6" fill="#348978" stroke="#FFFFFF" stroke-width="1.5"/>
+  <text x="870" y="226" font-size="16" font-weight="450" fill="#425570" text-anchor="middle">Jules checks out</text>
+  <rect x="788" y="239" width="164" height="29" rx="4" fill="#E1F3EC" stroke="none" stroke-width="1"/>
+  <text x="870.0" y="259" font-size="15" font-weight="450" fill="#096657" text-anchor="middle" class="mono">SOLD</text>
+  <text x="870" y="291" font-size="16" font-weight="400" fill="#425570" text-anchor="middle">H2 is current</text>
+  <line x1="38" y1="315" x2="963" y2="315" stroke="#CAD4E0" stroke-width="1"/>
+  <text x="38" y="344" font-size="16" font-weight="450" fill="#152439" text-anchor="start">Claim</text>
+  <text x="129" y="344" font-size="16" font-weight="400" fill="#425570" text-anchor="start">Available or expired → install the new hold.</text>
+  <text x="38" y="373" font-size="16" font-weight="450" fill="#152439" text-anchor="start">Sell</text>
+  <text x="129" y="373" font-size="16" font-weight="400" fill="#425570" text-anchor="start">Matching holder and hold ID, before expiry → mark the seat sold.</text>
+  <text x="38" y="405" font-size="16" font-weight="450" fill="#164DA0" text-anchor="start">Evaluate each condition atomically with the corresponding state change.</text>
+  </g>
+</svg>

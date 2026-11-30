@@ -1,29 +1,47 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 319" role="img" aria-labelledby="title description">
-<title id="title">Allocating a global quota window</title>
-<desc id="description">The allocator owns a strict cap of 9,000 requests for one window. Expiry alone cannot tell the allocator how many rights a region already spent.</desc>
-<style>text{font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}.label{font-size:15px;font-weight:650}.body{font-size:17px}.heading{font-size:22px;font-weight:700}.main{font-size:30px;font-weight:750}.muted{font-size:17px}</style>
-<defs><marker id="arrow" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#6e8298"/></marker></defs>
-<rect x="1" y="1" width="1158" height="317" rx="20" fill="#fff" stroke="#d7e0eb"/>
-<text class="main" x="32" y="46" fill="#13283f">Allocating a global quota window</text>
-<text class="muted" x="32" y="76" fill="#465c73">The allocator owns a strict cap of 9,000 requests for one window.</text>
-<line x1="32" x2="1128" y1="94" y2="94" stroke="#d7e0eb"/>
-<rect x="32.0" y="110" width="348.0" height="153" rx="13" fill="#eef5ff" stroke="#2660a4" stroke-opacity=".45"/>
-<text class="label" x="48.0" y="137" fill="#2660a4">DURABLE GRANTS</text>
-<text class="heading" x="48.0" y="165" fill="#13283f">Reserve 4,500 rights</text>
-<text class="body" x="48.0" y="195" fill="#465c73">Region A receives 1,500.</text>
-<text class="body" x="48.0" y="216" fill="#465c73">Region B receives 1,500.</text>
-<text class="body" x="48.0" y="237" fill="#465c73">Region C receives 1,500.</text>
-<rect x="406.0" y="110" width="348.0" height="153" rx="13" fill="#edf8f2" stroke="#26724f" stroke-opacity=".45"/>
-<text class="label" x="422.0" y="137" fill="#26724f">REMAINING BUDGET</text>
-<text class="heading" x="422.0" y="165" fill="#13283f">4,500 still free</text>
-<text class="body" x="422.0" y="195" fill="#465c73">Issue at most the balance</text>
-<text class="body" x="422.0" y="216" fill="#465c73">until a grant can return</text>
-<text class="body" x="422.0" y="237" fill="#465c73">verified unused rights.</text>
-<rect x="780.0" y="110" width="348.0" height="153" rx="13" fill="#fff7e8" stroke="#9b5d19" stroke-opacity=".45"/>
-<text class="label" x="796.0" y="137" fill="#9b5d19">FAILOVER</text>
-<text class="heading" x="796.0" y="165" fill="#13283f">Count uncertain use</text>
-<text class="body" x="796.0" y="195" fill="#465c73">Recover committed grants.</text>
-<text class="body" x="796.0" y="216" fill="#465c73">Keep uncertain rights</text>
-<text class="body" x="796.0" y="237" fill="#465c73">reserved for this window.</text>
-<text class="muted" x="32" y="298" fill="#13283f">Expiry alone cannot tell the allocator how many rights a region already spent.</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="373" viewBox="0 0 1200 373" role="img" aria-labelledby="title description">
+  <title id="title">Returning unused quota rights</title>
+  <desc id="description">Three grants of 1,500 initially leave 4,500 counted and 4,500 free. While Region A is unreachable, the allocator still counts all 4,500. After A verifies 900 spent and closes the grant, the allocator reclaims 600. Then 3,900 count and 5,100 are free.</desc>
+  <style>
+    text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #192536 }
+    .title { font-size: 30px; font-weight: 700 }
+    .head { font-size: 21px; font-weight: 650 }
+    .detail { font-size: 18px; fill: #47566a }
+    .label { font-size: 17px; fill: #47566a }
+    .mono { font: 18px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace }
+    .counted { fill: #e1edf9; stroke: #5f8bc0 }
+    .available { fill: #eaf5ee; stroke: #7aa694 }
+  </style>
+
+  <rect width="1200" height="373" fill="#fff"/>
+  <text x="32" y="48" class="title">Returning unused quota rights</text>
+  <text x="1168" y="47" class="mono" text-anchor="end">9,000 rights per UTC hour</text>
+  <path d="M32 70H1168" stroke="#d9e1eb"/>
+
+  <rect x="514" y="96" width="16" height="16" rx="3" class="counted"/>
+  <text x="541" y="110" class="label">Counted against the hour</text>
+  <rect x="820" y="96" width="16" height="16" rx="3" class="available"/>
+  <text x="847" y="110" class="label">Free for new grants</text>
+
+  <text x="32" y="151" class="head">Three grants committed</text>
+  <text x="32" y="176" class="detail">A, B, and C each receive 1,500.</text>
+  <rect x="514" y="133" width="327" height="44" class="counted"/>
+  <rect x="841" y="133" width="327" height="44" class="available"/>
+  <text x="677" y="161" class="mono" text-anchor="middle">4,500</text>
+  <text x="1004" y="161" class="mono" text-anchor="middle">4,500</text>
+
+  <path d="M32 197H1168" stroke="#d9e1eb"/>
+  <text x="32" y="230" class="head">Region A unreachable</text>
+  <text x="32" y="255" class="detail">A spent 900. The other 600 are unverified.</text>
+  <rect x="514" y="212" width="327" height="44" class="counted"/>
+  <rect x="841" y="212" width="327" height="44" class="available"/>
+  <text x="677" y="240" class="mono" text-anchor="middle">4,500</text>
+  <text x="1004" y="240" class="mono" text-anchor="middle">4,500</text>
+
+  <path d="M32 276H1168" stroke="#d9e1eb"/>
+  <text x="32" y="309" class="head">A closes after verifying 900 spent</text>
+  <text x="32" y="334" class="detail">Return 600. A's 900 plus B and C's 3,000 still count.</text>
+  <rect x="514" y="291" width="283.4" height="44" class="counted"/>
+  <rect x="797.4" y="291" width="370.6" height="44" class="available"/>
+  <text x="656" y="319" class="mono" text-anchor="middle">3,900</text>
+  <text x="983" y="319" class="mono" text-anchor="middle">5,100</text>
 </svg>

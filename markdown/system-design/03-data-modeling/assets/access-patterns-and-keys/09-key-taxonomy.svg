@@ -1,37 +1,53 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="800" height="360" viewBox="0 0 800 360" role="img" aria-labelledby="t d" xml:space="preserve">
-<title id="t">Which question each kind of key answers</title><desc id="d">Superkeys contain candidate keys, which contain the primary key. The candidates outside it are alternate keys. A foreign key sits outside the nesting and points at another table. Partition and sort keys answer placement, not identity.</desc>
-<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#8d614a"/></marker></defs>
-<style>text{font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;white-space:pre}.m{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace}</style>
-<rect width="800" height="360" fill="#ffffff"/>
-<text x="24" y="28" font-size="19" fill="#44403c" font-weight="600">Which question each kind of key answers</text>
-<text x="24" y="50" font-size="13" fill="#78716c" class="m">employees(emp_id, national_id, email, dept_id, first_name)</text>
-
-<ellipse cx="176" cy="196" rx="152" ry="106" fill="#fffdf9" stroke="#d6d3d1" stroke-width="1.5"/>
-<ellipse cx="176" cy="212" rx="118" ry="82" fill="#f3efe9" stroke="#d6d3d1" stroke-width="1.5"/>
-<ellipse cx="176" cy="232" rx="74" ry="44" fill="#e8ede8" stroke="#6f8c75" stroke-width="2"/>
-<text x="176" y="110" font-size="14.5" fill="#44403c" text-anchor="middle" font-weight="600">Superkey</text>
-<text x="176" y="152" font-size="14.5" fill="#44403c" text-anchor="middle" font-weight="600">Candidate keys</text>
-<text x="176" y="228" font-size="14.5" fill="#44403c" text-anchor="middle" font-weight="600">Primary key</text>
-<text x="176" y="249" font-size="13.5" fill="#44403c" text-anchor="middle" class="m">emp_id</text>
-
-<line x1="300" y1="106" x2="364" y2="106" stroke="#d6d3d1" stroke-width="1.5"/>
-<text x="374" y="98" font-size="14" fill="#44403c">identifies a row, spare columns allowed</text>
-<text x="374" y="118" font-size="13" fill="#78716c" class="m">{emp_id, first_name}</text>
-
-<line x1="288" y1="166" x2="364" y2="166" stroke="#d6d3d1" stroke-width="1.5"/>
-<text x="374" y="158" font-size="14" fill="#44403c">minimal: drop one and it stops identifying</text>
-<text x="374" y="178" font-size="13" fill="#78716c" class="m">{emp_id}  {national_id}  {email}</text>
-
-<line x1="250" y1="232" x2="364" y2="232" stroke="#6f8c75" stroke-width="1.5"/>
-<text x="374" y="224" font-size="14" fill="#44403c">the candidate you commit to: referenced,</text>
-<text x="374" y="244" font-size="14" fill="#44403c">and never null. The rest are <tspan font-weight="600">alternate keys</tspan>.</text>
-
-<rect x="374" y="272" width="74" height="26" rx="13" fill="#fdf6f2" stroke="#c96f4a" stroke-width="1.5"/>
-<text x="411" y="290" font-size="13" fill="#44403c" text-anchor="middle" class="m">dept_id</text>
-<line x1="452" y1="285" x2="474" y2="285" stroke="#8d614a" stroke-width="2" marker-end="url(#a)"/>
-<text x="484" y="282" font-size="14" fill="#44403c"><tspan font-weight="600">Foreign key</tspan>: points at another table,</text>
-<text x="484" y="300" font-size="14" fill="#44403c">never at this row.</text>
-
-<line x1="24" y1="322" x2="776" y2="322" stroke="#d6d3d1" stroke-width="1.5"/>
-<text x="24" y="346" font-size="14" fill="#78716c">A different question: <tspan fill="#44403c" font-weight="600">partition key</tspan><tspan fill="#78716c"> routes the row, </tspan><tspan fill="#44403c" font-weight="600">sort key</tspan><tspan fill="#78716c"> orders it inside that group. Neither says which row.</tspan></text>
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1000" height="342" viewBox="0 0 1000 342" role="img" aria-labelledby="title desc">
+  <title id="title">Keys that identify rows and check references</title>
+  <desc id="desc">User ID and non-null handle are two candidate keys for users. User ID is primary and handle is alternate. Display name repeats, so adding it to user ID creates a superkey with an unnecessary column. In membership (42,7), channel ID and user ID together form the primary key and individually reference channels and users.</desc>
+  <defs><marker id="arrow-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#617691"/></marker><marker id="arrow-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#4576C9"/></marker><marker id="arrow-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#348978"/></marker><marker id="arrow-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#BA782C"/></marker><marker id="arrow-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#C7607A"/></marker><marker id="arrow-violet" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#8C72C4"/></marker></defs>
+  <style>text{font-family:ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;white-space:pre}.mono{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace}</style>
+  <rect width="1000" height="342" fill="#ffffff"/>
+  <text x="34" y="32" font-size="22" font-weight="550" fill="#152439">Keys that identify rows and check references</text>
+  <text x="35" y="56" font-size="16" fill="#425570"></text>
+  <g transform="translate(0,-70)">
+  <g transform="translate(0,14)">
+  <text x="35" y="117" font-size="19" font-weight="500" fill="#152439" text-anchor="start" class="mono">users</text>
+  <text x="531" y="117" font-size="18" font-weight="500" fill="#152439" text-anchor="start">Three ways to identify Ava</text>
+  <line x1="35" y1="129" x2="499" y2="129" stroke="#CAD4E0" stroke-width="1"/>
+  <line x1="531" y1="129" x2="966" y2="129" stroke="#CAD4E0" stroke-width="1"/>
+  <text x="47" y="154" font-size="17" font-weight="400" fill="#152439" text-anchor="start" class="mono">user_id</text>
+  <text x="186" y="154" font-size="17" font-weight="400" fill="#152439" text-anchor="start" class="mono">handle</text>
+  <text x="335" y="154" font-size="17" font-weight="400" fill="#152439" text-anchor="start" class="mono">display_name</text>
+  <rect x="35" y="166" width="464" height="29" rx="5" fill="#E5EFFF" stroke="none" stroke-width="1"/>
+  <text x="47" y="186" font-size="17" font-weight="450" fill="#164DA0" text-anchor="start" class="mono">7</text>
+  <text x="186" y="186" font-size="17" font-weight="450" fill="#164DA0" text-anchor="start" class="mono">ava</text>
+  <text x="335" y="186" font-size="17" font-weight="450" fill="#164DA0" text-anchor="start" class="mono">Ava</text>
+  <text x="47" y="217" font-size="17" font-weight="400" fill="#152439" text-anchor="start" class="mono">9</text>
+  <text x="186" y="217" font-size="17" font-weight="400" fill="#152439" text-anchor="start" class="mono">bea</text>
+  <text x="335" y="217" font-size="17" font-weight="400" fill="#152439" text-anchor="start" class="mono">Rowan</text>
+  <text x="47" y="248" font-size="17" font-weight="400" fill="#152439" text-anchor="start" class="mono">12</text>
+  <text x="186" y="248" font-size="17" font-weight="400" fill="#152439" text-anchor="start" class="mono">kai</text>
+  <text x="335" y="248" font-size="17" font-weight="400" fill="#152439" text-anchor="start" class="mono">Rowan</text>
+  <line x1="35" y1="258" x2="499" y2="258" stroke="#CAD4E0" stroke-width="1"/>
+  <text x="47" y="280" font-size="15" font-weight="450" fill="#164DA0" text-anchor="start">PRIMARY KEY</text>
+  <text x="186" y="280" font-size="15" font-weight="450" fill="#164DA0" text-anchor="start">UNIQUE NOT NULL</text>
+  <text x="335" y="280" font-size="15" font-weight="450" fill="#425570" text-anchor="start">Can repeat</text>
+  <text x="532" y="156" font-size="17" font-weight="450" fill="#152439" text-anchor="start" class="mono">user_id = 7</text>
+  <text x="708" y="156" font-size="17" font-weight="450" fill="#425570" text-anchor="start">Primary key</text>
+  <text x="532" y="194" font-size="17" font-weight="450" fill="#152439" text-anchor="start" class="mono">handle = &#x27;ava&#x27;</text>
+  <text x="708" y="194" font-size="17" font-weight="450" fill="#425570" text-anchor="start">Alternate key</text>
+  <text x="532" y="232" font-size="17" font-weight="450" fill="#152439" text-anchor="start" class="mono">(7, &#x27;Ava&#x27;)</text>
+  <text x="708" y="232" font-size="17" font-weight="450" fill="#425570" text-anchor="start">Superkey · can drop display_name</text>
+  <text x="532" y="280" font-size="16" font-weight="450" fill="#425570" text-anchor="start">Primary and alternate keys are both minimal.</text>
+  <text x="35" y="320" font-size="18" font-weight="500" fill="#152439" text-anchor="start" class="mono">channel_membership</text>
+  <text x="35" y="343" font-size="16" font-weight="400" fill="#425570" text-anchor="start">Both columns form its primary key.</text>
+  <rect x="334" y="302" width="323" height="33" rx="3" fill="#E5EFFF" stroke="#CAD4E0" stroke-width="1"/>
+  <rect x="657" y="302" width="309" height="33" rx="3" fill="#E5EFFF" stroke="#CAD4E0" stroke-width="1"/>
+  <text x="495" y="324" font-size="17" font-weight="450" fill="#164DA0" text-anchor="middle" class="mono">channel_id = 42</text>
+  <text x="812" y="324" font-size="17" font-weight="450" fill="#164DA0" text-anchor="middle" class="mono">user_id = 7</text>
+  <path d="M495,339 L495,364" fill="none" stroke="#4576C9" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-blue)"/>
+  <text x="507" y="355" font-size="14" font-weight="450" fill="#164DA0" text-anchor="start">FK</text>
+  <text x="495" y="391" font-size="16" font-weight="450" fill="#152439" text-anchor="middle" class="mono">channels(channel_id = 42)</text>
+  <path d="M812,339 L812,364" fill="none" stroke="#4576C9" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-blue)"/>
+  <text x="824" y="355" font-size="14" font-weight="450" fill="#164DA0" text-anchor="start">FK</text>
+  <text x="812" y="391" font-size="16" font-weight="450" fill="#152439" text-anchor="middle" class="mono">users(user_id = 7)</text>
+  </g>
+  </g>
 </svg>

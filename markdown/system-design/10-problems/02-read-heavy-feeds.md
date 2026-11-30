@@ -240,7 +240,7 @@ ZREMRANGEBYRANK timeline:maya 0 -801        # drop everything below the newest 8
 - The score is the creation time, not the post id. A sorted-set score is a double, which holds integers exactly only up to 2^53. Snowflake ids are near 2^60, where neighbouring doubles are 256 apart, so posts whose ids differ by less than 256 would get the same score. A millisecond timestamp, about 1.8 × 10^12, fits exactly.
 
 > [!CAUTION]
-> Redis stores a sorted set of up to 128 members as a compact listpack and converts it to a skiplist plus a hash table above that (`zset-max-listpack-entries`, see [How a key is stored in memory](../04-storage/redis/03-how-a-key-is-stored-in-memory.md)). An 800-entry timeline with the default setting costs about 120 bytes per entry instead of about 30, so 12 TB per copy becomes close to 50 TB. Raise the limit to 1,000 on the timeline cache instances. A listpack insert scans the set, which at 800 entries takes microseconds.
+> Redis stores a sorted set of up to 128 members as a compact listpack and converts it to a skiplist plus a hash table above that (`zset-max-listpack-entries`, see [How a key is stored in memory](../13-redis/03-how-a-key-is-stored-in-memory.md)). An 800-entry timeline with the default setting costs about 120 bytes per entry instead of about 30, so 12 TB per copy becomes close to 50 TB. Raise the limit to 1,000 on the timeline cache instances. A listpack insert scans the set, which at 800 entries takes microseconds.
 
 ### Social graph in both directions
 
@@ -613,8 +613,8 @@ The 90-second answer: posts and follow edges are the source of truth, and every 
 
 - [Access Patterns and Keys](../03-data-modeling/01-access-patterns-and-keys.md) and [Indexes, Copies and Caches](../03-data-modeling/02-indexes-copies-and-caches.md): the timeline as a precomputed copy keyed for one read.
 - [Caching and Read Scaling](../07-read-path/01-caching-and-read-scaling.md): hot keys on one shard and in-process caches.
-- [Redis in a System Design](../04-storage/redis/09-redis-in-a-system-design.md) and [Redis Cluster](../04-storage/redis/08-redis-cluster.md): sorted sets, sharding, and failover for the timeline cache.
-- [Messaging and Streams](../08-async/01-messaging-and-streams.md) and [Derived Data Failure Modes](../08-async/03-derived-data-failure-modes.md): partitions, consumer lag, the outbox and idempotent projectors.
+- [Redis in a System Design](../13-redis/09-redis-in-a-system-design.md) and [Redis Cluster](../13-redis/08-redis-cluster.md): sorted sets, sharding, and failover for the timeline cache.
+- [Messaging and Streams](../08-async/01-messaging-and-streams.md), [Messaging in Production](../08-async/04-messaging-in-production.md), and [Derived Data Failure Modes](../08-async/03-derived-data-failure-modes.md): partitions, consumer lag, the outbox and idempotent projectors.
 - [Multi-Region and Disaster Recovery](../05-scaling-data/03-multi-region-and-disaster-recovery.md): home regions and failover.
 - [Notification System](10-notification-system.md): writes into an inbox that is a small feed.
 - Raffi Krikorian, "Timelines at Scale" (Twitter, 2013), summarized in [The Architecture Twitter Uses to Deal with 150M Active Users](http://highscalability.com/blog/2013/7/8/the-architecture-twitter-uses-to-deal-with-150m-active-users.html): the 800-entry cap, 3 Redis copies, the 30-day active window, and Lady Gaga's 5-minute fanout.

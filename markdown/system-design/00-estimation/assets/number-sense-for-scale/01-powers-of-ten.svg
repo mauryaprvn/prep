@@ -1,75 +1,45 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 470" width="1280" height="470" xml:space="preserve">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 390" width="1200" height="390" xml:space="preserve">
 <style>
-  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif; fill: #1f2328; white-space: pre; }
-  .t { font-size: 22px; font-weight: 650; }
-  .s { font-size: 15px; fill: #59636e; }
-  .h { font-size: 16px; font-weight: 650; }
-  .l { font-size: 15px; fill: #59636e; }
-  .li { font-size: 15px; }
-  .k { font-size: 14px; font-weight: 650; fill: #59636e; letter-spacing: 0.6px; }
-  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; fill: #59636e; }
-  .mb { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; font-weight: 650; }
-  .big { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 26px; font-weight: 700; }
-  .halo { paint-order: stroke; stroke: #ffffff; stroke-width: 5px; stroke-linejoin: round; }
+text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2328; white-space: pre; }
+.title { font-size: 24px; font-weight: 650; }
+.note { font-size: 16px; fill: #59636e; }
+.label { font-size: 17px; font-weight: 650; }
+.value { font-size: 17px; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 18px; }
+.power { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 22px; font-weight: 650; }
 </style>
-<defs><marker id="ai" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1f2328"/></marker><marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#0a58b8"/></marker><marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#bc4c00"/></marker><marker id="af" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#8c959f"/></marker><marker id="ak" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9.5,5 L0,9.2 Z" fill="#1a7f37"/></marker></defs>
-<rect width="1280" height="470" fill="#ffffff"/>
-<text class="t" x="32.0" y="42.0" text-anchor="start">Powers of ten in Western and Indian names, and as a count of seconds</text>
-<text class="s" x="32.0" y="68.0" text-anchor="start">Each column is 10 times the one to its left. The highlighted column is the anchor: 1 lakh seconds is about one day.</text>
-<line x1="32.0" y1="86.0" x2="1248.0" y2="86.0" stroke="#d1d9e0" stroke-width="1"/>
-<rect x="405.0" y="104.0" width="102.0" height="200.0" rx="6" fill="#e7f0fb" stroke="#0a58b8" stroke-width="1.2"/>
-<text class="h" x="32.0" y="132.0" text-anchor="start">power of ten</text>
-<line x1="32.0" y1="150.0" x2="1248.0" y2="150.0" stroke="#d1d9e0" stroke-width="1"/>
-<text class="mb" x="240.0" y="132.0" text-anchor="middle">10³</text>
-<text class="mb" x="348.0" y="132.0" text-anchor="middle">10⁴</text>
-<text class="mb" x="456.0" y="132.0" text-anchor="middle" style="fill:#0a58b8">10⁵</text>
-<text class="mb" x="564.0" y="132.0" text-anchor="middle">10⁶</text>
-<text class="mb" x="672.0" y="132.0" text-anchor="middle">10⁷</text>
-<text class="mb" x="780.0" y="132.0" text-anchor="middle">10⁸</text>
-<text class="mb" x="888.0" y="132.0" text-anchor="middle">10⁹</text>
-<text class="mb" x="996.0" y="132.0" text-anchor="middle">10¹⁰</text>
-<text class="mb" x="1104.0" y="132.0" text-anchor="middle">10¹¹</text>
-<text class="mb" x="1212.0" y="132.0" text-anchor="middle">10¹²</text>
-<text class="h" x="32.0" y="182.0" text-anchor="start">Western name</text>
-<line x1="32.0" y1="200.0" x2="1248.0" y2="200.0" stroke="#d1d9e0" stroke-width="1"/>
-<text class="li" x="240.0" y="182.0" text-anchor="middle">thousand</text>
-<text class="li" x="348.0" y="182.0" text-anchor="middle">10 thousand</text>
-<text class="li" x="456.0" y="182.0" text-anchor="middle" style="fill:#0a58b8">100 thousand</text>
-<text class="li" x="564.0" y="182.0" text-anchor="middle">1 million</text>
-<text class="li" x="672.0" y="182.0" text-anchor="middle">10 million</text>
-<text class="li" x="780.0" y="182.0" text-anchor="middle">100 million</text>
-<text class="li" x="888.0" y="182.0" text-anchor="middle">1 billion</text>
-<text class="li" x="996.0" y="182.0" text-anchor="middle">10 billion</text>
-<text class="li" x="1104.0" y="182.0" text-anchor="middle">100 billion</text>
-<text class="li" x="1212.0" y="182.0" text-anchor="middle">1 trillion</text>
-<text class="h" x="32.0" y="232.0" text-anchor="start">Indian name</text>
-<line x1="32.0" y1="250.0" x2="1248.0" y2="250.0" stroke="#d1d9e0" stroke-width="1"/>
-<text class="li" x="240.0" y="232.0" text-anchor="middle">thousand</text>
-<text class="li" x="348.0" y="232.0" text-anchor="middle">10 thousand</text>
-<text class="h" x="456.0" y="232.0" text-anchor="middle" style="fill:#0a58b8">1 lakh</text>
-<text class="li" x="564.0" y="232.0" text-anchor="middle">10 lakh</text>
-<text class="li" x="672.0" y="232.0" text-anchor="middle">1 crore</text>
-<text class="li" x="780.0" y="232.0" text-anchor="middle">10 crore</text>
-<text class="li" x="888.0" y="232.0" text-anchor="middle">100 crore</text>
-<text class="li" x="996.0" y="232.0" text-anchor="middle">1,000 crore</text>
-<text class="li" x="1104.0" y="232.0" text-anchor="middle">10,000 crore</text>
-<text class="li" x="1212.0" y="232.0" text-anchor="middle">1 lakh crore</text>
-<text class="h" x="32.0" y="282.0" text-anchor="start">that many seconds</text>
-<line x1="32.0" y1="300.0" x2="1248.0" y2="300.0" stroke="#d1d9e0" stroke-width="1"/>
-<text class="li" x="240.0" y="282.0" text-anchor="middle">17 min</text>
-<text class="li" x="348.0" y="282.0" text-anchor="middle">2.8 hours</text>
-<text class="h" x="456.0" y="282.0" text-anchor="middle" style="fill:#0a58b8">1.2 days</text>
-<text class="li" x="564.0" y="282.0" text-anchor="middle">12 days</text>
-<text class="li" x="672.0" y="282.0" text-anchor="middle">4 months</text>
-<text class="li" x="780.0" y="282.0" text-anchor="middle">3.2 years</text>
-<text class="li" x="888.0" y="282.0" text-anchor="middle">32 years</text>
-<text class="li" x="996.0" y="282.0" text-anchor="middle">320 years</text>
-<text class="li" x="1104.0" y="282.0" text-anchor="middle">3,200 years</text>
-<text class="li" x="1212.0" y="282.0" text-anchor="middle">32,000 years</text>
-<text class="k" x="32.0" y="350.0" text-anchor="start">The same number, grouped two ways</text>
-<text class="l" x="32.0" y="382.0" text-anchor="start">Western groups digits in threes:</text>
-<text class="mb" x="380.0" y="382.0" text-anchor="start">1,000,000  = 1 million       10,000,000  = 10 million       1,000,000,000  = 1 billion</text>
-<text class="l" x="32.0" y="414.0" text-anchor="start">Indian groups in twos after the first three:</text>
-<text class="mb" x="380.0" y="414.0" text-anchor="start">10,00,000  = 10 lakh         1,00,00,000 = 1 crore          1,00,00,00,000 = 100 crore</text>
-<text class="l" x="32.0" y="448.0" text-anchor="start">Million to lakh: × 10.   Crore to million: × 10.   Billion to crore: × 100.   Trillion = 1 lakh crore.</text>
+<rect width="1200" height="390" fill="#ffffff"/>
+<text class="title" x="30" y="40">Powers of ten and number names</text>
+<text class="note" x="30" y="70">Read down a column: each name represents the same count.</text>
+<rect x="200" y="96" width="965" height="154" rx="8" fill="#f5f8fc" stroke="#d1d9e0"/>
+<line x1="30" y1="148" x2="1165" y2="148" stroke="#d1d9e0"/>
+<line x1="30" y1="199" x2="1165" y2="199" stroke="#d1d9e0"/>
+<text class="label" x="30" y="130">Power of ten</text>
+<text class="label" x="30" y="181">Western name</text>
+<text class="label" x="30" y="232">Indian name</text>
+<text class="power" x="280" y="130" text-anchor="middle">10³</text>
+<text class="value" x="280" y="181" text-anchor="middle">1 thousand</text>
+<text class="value" x="280" y="232" text-anchor="middle">1 thousand</text>
+<text class="power" x="440" y="130" text-anchor="middle">10⁵</text>
+<text class="value" x="440" y="181" text-anchor="middle">100 thousand</text>
+<text class="value" x="440" y="232" text-anchor="middle">1 lakh</text>
+<text class="power" x="600" y="130" text-anchor="middle">10⁶</text>
+<text class="value" x="600" y="181" text-anchor="middle">1 million</text>
+<text class="value" x="600" y="232" text-anchor="middle">10 lakh</text>
+<text class="power" x="760" y="130" text-anchor="middle">10⁷</text>
+<text class="value" x="760" y="181" text-anchor="middle">10 million</text>
+<text class="value" x="760" y="232" text-anchor="middle">1 crore</text>
+<text class="power" x="920" y="130" text-anchor="middle">10⁹</text>
+<text class="value" x="920" y="181" text-anchor="middle">1 billion</text>
+<text class="value" x="920" y="232" text-anchor="middle">100 crore</text>
+<text class="power" x="1080" y="130" text-anchor="middle">10¹²</text>
+<text class="value" x="1080" y="181" text-anchor="middle">1 trillion</text>
+<text class="value" x="1080" y="232" text-anchor="middle">1 lakh crore</text>
+<text class="label" x="30" y="290">Comma grouping for the same counts</text>
+<text class="note" x="30" y="330">Western</text>
+<text class="mono" x="210" y="330">1,000,000</text>
+<text class="mono" x="640" y="330">10,000,000</text>
+<text class="note" x="30" y="365">Indian</text>
+<text class="mono" x="210" y="365">10,00,000</text>
+<text class="mono" x="640" y="365">1,00,00,000</text>
 </svg>

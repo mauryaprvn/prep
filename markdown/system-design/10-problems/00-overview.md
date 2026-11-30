@@ -16,7 +16,7 @@ Each bucket note must use the 13 writing beats from [../adr.md](../12-curriculum
 - [B5] Search / autocomplete - depends: F2, F8, F12 - [Search Autocomplete / Typeahead HLD](06-search-autocomplete.md)
 - [B6] Scarce-resource reservation - depends: F2, F7, F10 - [Scarce-Resource Reservation HLD](07-scarce-resource-reservation.md)
 - [B7] Money / ledger - depends: F1, F2, F7, F10 - [Payments and Ledgers](14-payments-and-ledgers.md)
-- [B8] Counters / analytics - depends: F9, F11
+- [B8] Counters / analytics - depends: F9, F11 - [Counters, Top-K & Leaderboards HLD](13-counters-and-analytics.md)
 - [B9] File sync / cloud storage - depends: F2, F3, F10, F15
 - [B10] Collaborative editing - depends: F4, F9, F10, F14 - [Collaborative Editing HLD](09-collaborative-editing.md)
 - [B11] Distributed coordination - depends: F7, F16 - [Distributed Rate Limiter HLD](01-distributed-rate-limiter.md)

@@ -1,0 +1,126 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 430" width="1200" height="430" role="img" aria-label="Under everysec, each loop turn writes to the page cache and a background fsync reaches the disk once a second" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2933; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #5b6573; }
+  .okt { fill: #2f8a4a; }
+  .hlt { fill: #c8741f; }
+  .newt { fill: #3b6fd8; }
+  .band { font-size: 13px; font-weight: 600; letter-spacing: 1px; fill: #5b6573; }
+  .panel { fill: #f4f6fa; stroke: #d5dbe6; }
+  .box { fill: #ffffff; stroke: #c9ced6; stroke-width: 1.5; }
+  .box-ink { fill: #ffffff; stroke: #1f2933; stroke-width: 1.5; }
+  .box-new { fill: #ffffff; stroke: #3b6fd8; stroke-width: 2.5; }
+  .box-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
+  .box-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 2; }
+  .cell { fill: #eef0f3; stroke: #c9ced6; }
+  .cell-new { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .tag { fill: #e3ecfb; stroke: none; }
+  .tick { fill: #8c959f; }
+  .wedge { fill: #fdf3e7; stroke: #c8741f; stroke-width: 1.5; }
+  .ln { stroke: #1f2933; stroke-width: 2; fill: none; }
+  .ln-grey { stroke: #5b6573; stroke-width: 2; fill: none; }
+  .ln-hl { stroke: #c8741f; stroke-width: 2.5; fill: none; }
+  .ln-new { stroke: #3b6fd8; stroke-width: 2; fill: none; }
+  .ln-dash { stroke: #5b6573; stroke-width: 1.5; fill: none; stroke-dasharray: 6 5; }
+  .life { stroke: #c9ced6; stroke-width: 1.5; fill: none; stroke-dasharray: 4 5; }
+  .axis { stroke: #c9ced6; stroke-width: 1.5; fill: none; }
+  .head { fill: #1f2933; }
+  .head-mute { fill: #5b6573; }
+  .head-hl { fill: #c8741f; }
+  .head-new { fill: #3b6fd8; }
+  .dot { fill: #1f2933; }
+  .dot-t { fill: #ffffff; font-size: 13px; font-weight: 700; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-mute" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-hl" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-new" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+<rect width="1200" height="430" fill="#ffffff"/>
+<text font-size="15" font-weight="600" x="30" y="94">main thread</text>
+<text class="muted" font-size="12" x="30" y="112">write() each loop turn,</text>
+<text class="muted" font-size="12" x="30" y="128">then replies</text>
+<path class="axis" d="M220,90 H1156.0"/>
+<text font-size="15" font-weight="600" x="30" y="174">page cache</text>
+<text class="muted" font-size="12" x="30" y="192">survives a process crash</text>
+<path class="axis" d="M220,170 H1156.0"/>
+<text font-size="15" font-weight="600" x="30" y="254">disk</text>
+<text class="muted" font-size="12" x="30" y="272">fsync once a second</text>
+<text class="muted" font-size="12" x="30" y="288">by a background thread</text>
+<path class="axis" d="M220,250 H1156.0"/>
+<rect class="tick" x="220.0" y="76" width="3" height="28" rx="0"/>
+<rect class="tick" x="238.0" y="76" width="3" height="28" rx="0"/>
+<rect class="tick" x="256.0" y="76" width="3" height="28" rx="0"/>
+<rect class="tick" x="274.0" y="76" width="3" height="28" rx="0"/>
+<rect class="tick" x="292.0" y="76" width="3" height="28" rx="0"/>
+<rect class="tick" x="310.0" y="76" width="3" height="28" rx="0"/>
+<rect class="tick" x="328.0" y="76" width="3" height="28" rx="0"/>
+<rect class="tick" x="346.0" y="76" width="3" height="28" rx="0"/>
+<rect class="tick" x="364.0" y="76" width="3" height="28" rx="0"/>
+<rect class="tick" x="382.0" y="76" width="3" height="28" rx="0"/>
+<rect class="tick" x="400.0" y="76" width="3" height="28" rx="0"/>
+<rect class="tick" x="418.0" y="76" width="3" height="28" rx="0"/>
+<rect class="tick" x="436.0" y="76" width="3" height="28" rx="0"/>
+<rect class="tick" x="454.0" y="76" width="3" height="28" rx="0"/>
+<rect class="tick" x="472.0" y="76" width="3" height="28" rx="0"/>
+<rect class="tick" x="490.0" y="76" width="3" height="28" rx="0"/>
+<rect class="tick" x="508.0" y="76" width="3" height="28" rx="0"/>
+<rect class="tick" x="526.0" y="76" width="3" height="28" rx="0"/>
+<rect class="tick" x="544.0" y="76" width="3" height="28" rx="0"/>
+<rect class="tick" x="562.0" y="76" width="3" height="28" rx="0"/>
+<rect class="tick" x="580.0" y="76" width="3" height="28" rx="0"/>
+<rect class="tick" x="598.0" y="76" width="3" height="28" rx="0"/>
+<rect class="tick" x="616.0" y="76" width="3" height="28" rx="0"/>
+<rect class="tick" x="634.0" y="76" width="3" height="28" rx="0"/>
+<rect class="tick" x="652.0" y="76" width="3" height="28" rx="0"/>
+<rect class="tick" x="670.0" y="76" width="3" height="28" rx="0"/>
+<rect class="tick" x="688.0" y="76" width="3" height="28" rx="0"/>
+<rect class="tick" x="706.0" y="76" width="3" height="28" rx="0"/>
+<rect class="tick" x="724.0" y="76" width="3" height="28" rx="0"/>
+<rect class="tick" x="742.0000000000001" y="76" width="3" height="28" rx="0"/>
+<rect class="tick" x="760.0" y="76" width="3" height="28" rx="0"/>
+<rect class="tick" x="778.0" y="76" width="3" height="28" rx="0"/>
+<rect class="tick" x="796.0" y="76" width="3" height="28" rx="0"/>
+<rect class="tick" x="814.0" y="76" width="3" height="28" rx="0"/>
+<rect class="tick" x="832.0000000000001" y="76" width="3" height="28" rx="0"/>
+<rect class="tick" x="850.0" y="76" width="3" height="28" rx="0"/>
+<rect class="tick" x="868.0" y="76" width="3" height="28" rx="0"/>
+<rect class="tick" x="886.0" y="76" width="3" height="28" rx="0"/>
+<rect class="tick" x="904.0" y="76" width="3" height="28" rx="0"/>
+<rect class="tick" x="922.0000000000001" y="76" width="3" height="28" rx="0"/>
+<rect class="tick" x="940.0" y="76" width="3" height="28" rx="0"/>
+<rect class="tick" x="958.0000000000001" y="76" width="3" height="28" rx="0"/>
+<rect class="tick" x="976.0" y="76" width="3" height="28" rx="0"/>
+<rect class="tick" x="994.0" y="76" width="3" height="28" rx="0"/>
+<rect class="tick" x="1012.0000000000001" y="76" width="3" height="28" rx="0"/>
+<rect class="tick" x="1030.0" y="76" width="3" height="28" rx="0"/>
+<rect class="tick" x="1048.0" y="76" width="3" height="28" rx="0"/>
+<rect class="tick" x="1066.0" y="76" width="3" height="28" rx="0"/>
+<rect class="tick" x="1084.0" y="76" width="3" height="28" rx="0"/>
+<rect class="tick" x="1102.0" y="76" width="3" height="28" rx="0"/>
+<rect class="tick" x="1120.0" y="76" width="3" height="28" rx="0"/>
+<rect class="tick" x="1138.0" y="76" width="3" height="28" rx="0"/>
+<rect class="box-ok" x="220" y="158" width="360.0" height="24" rx="3"/>
+<text class="okt" font-size="13" font-weight="600" text-anchor="middle" x="400.0" y="175">flushed at 1.0 s</text>
+<rect class="box-hl" x="580.0" y="158" width="216.0" height="24" rx="3"/>
+<text class="hlt" font-size="13" font-weight="600" text-anchor="middle" x="688.0" y="175">not yet on disk</text>
+<path class="ln-grey" d="M580.0,186 V240" marker-end="url(#hm)"/>
+<rect class="cell-new" x="546.0" y="238" width="68" height="26" rx="4"/>
+<text class="mono newt" font-size="13" font-weight="600" text-anchor="middle" x="580.0" y="256">fsync</text>
+<path class="ln-grey" d="M940.0,186 V240" marker-end="url(#hm)"/>
+<rect class="cell-new" x="906.0" y="238" width="68" height="26" rx="4"/>
+<text class="mono newt" font-size="13" font-weight="600" text-anchor="middle" x="940.0" y="256">fsync</text>
+<text class="muted" font-size="13" text-anchor="middle" x="220" y="300">0 s</text>
+<text class="muted" font-size="13" text-anchor="middle" x="580" y="300">1 s</text>
+<text class="muted" font-size="13" text-anchor="middle" x="940" y="300">2 s</text>
+<path class="ln-dash" d="M796.0,64 V284"/>
+<text font-size="13" font-weight="600" x="804.0" y="60">crash at 1.6 s</text>
+<rect class="box-ok" x="40" y="322" width="540" height="76" rx="8"/>
+<text class="okt" font-size="15" font-weight="600" x="60" y="350">Process crash: the page cache survives.</text>
+<text class="okt" font-size="14" x="60" y="374">Nothing acknowledged is lost.</text>
+<rect class="box-hl" x="620" y="322" width="540" height="76" rx="8"/>
+<text class="hlt" font-size="15" font-weight="600" x="640" y="350">Machine crash: the page cache is gone.</text>
+<text class="hlt" font-size="14" x="640" y="374">Writes after the 1.0 s fsync are lost: about 0.6 s here.</text>
+</svg>

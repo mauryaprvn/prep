@@ -1,161 +1,63 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 620" font-family="ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, sans-serif" font-size="13">
-  <style>
-    .title    { font-size: 16px; font-weight: 700; fill: #111827; }
-    .sub      { font-size: 12px; fill: #6b7280; }
-    .panel    { font-size: 14px; font-weight: 700; fill: #111827; }
-    .lbl      { font-size: 13px; font-weight: 700; fill: #111827; }
-    .desc     { font-size: 11px; fill: #374151; }
-    .crash    { font-size: 12px; font-weight: 700; fill: #b91c1c; }
-    .good     { font-size: 12px; font-weight: 700; fill: #047857; }
-    .frame    { fill: none; stroke: #9ca3af; stroke-width: 1; stroke-dasharray: 4 3; }
-    .req      { fill: #dbeafe; stroke: #1d4ed8; stroke-width: 1.5; }
-    .cache    { fill: #fde68a; stroke: #b45309; stroke-width: 2.5; }
-    .cache-x  { fill: #fee2e2; stroke: #b91c1c; stroke-width: 2.5; }
-    .db       { fill: #f3e8ff; stroke: #7c3aed; stroke-width: 2.5; }
-    .db-hot   { fill: #fecaca; stroke: #b91c1c; stroke-width: 3; }
-    .gate     { fill: #dcfce7; stroke: #047857; stroke-width: 2; }
-    .arr      { stroke: #1f2937; stroke-width: 1.5; fill: none; marker-end: url(#a); }
-    .arr-bad  { stroke: #b91c1c; stroke-width: 2; fill: none; marker-end: url(#abd); }
-    .arr-good { stroke: #047857; stroke-width: 2; fill: none; marker-end: url(#ag); }
-    .timetxt  { font-size: 11px; font-weight: 700; fill: #b91c1c; }
-  </style>
-  <defs>
-    <marker id="a"   viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
-      <path d="M0,0 L10,5 L0,10 Z" fill="#1f2937"/>
-    </marker>
-    <marker id="abd" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
-      <path d="M0,0 L10,5 L0,10 Z" fill="#b91c1c"/>
-    </marker>
-    <marker id="ag"  viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
-      <path d="M0,0 L10,5 L0,10 Z" fill="#047857"/>
-    </marker>
-  </defs>
-
-  <text x="600" y="26" text-anchor="middle" class="title">Cache stampede on one hot key</text>
-  <text x="600" y="46" text-anchor="middle" class="sub">A hot key expires and every concurrent request misses at once. Three mitigations address different parts.</text>
-
-  <!-- LEFT: the failure -->
-  <rect x="20" y="70" width="540" height="525" rx="10" class="frame"/>
-  <text x="290" y="92" text-anchor="middle" class="panel">Without mitigation: plain TTL</text>
-
-  <!-- Hot key expires -->
-  <rect x="200" y="115" width="180" height="40" rx="6" class="cache-x"/>
-  <text x="290" y="138" text-anchor="middle" class="lbl">hot key expired</text>
-  <text x="290" y="170" text-anchor="middle" class="timetxt">t = 00:00:00.000 &#8226; TTL hit</text>
-
-  <!-- Concurrent requests piling up -->
-  <text x="290" y="200" text-anchor="middle" class="desc">10,000 concurrent requests miss simultaneously</text>
-
-  <rect x="40"  y="220" width="50" height="24" rx="3" class="req"/>
-  <text x="65"  y="237" text-anchor="middle" class="desc">req</text>
-  <rect x="100" y="220" width="50" height="24" rx="3" class="req"/>
-  <text x="125" y="237" text-anchor="middle" class="desc">req</text>
-  <rect x="160" y="220" width="50" height="24" rx="3" class="req"/>
-  <text x="185" y="237" text-anchor="middle" class="desc">req</text>
-  <rect x="220" y="220" width="50" height="24" rx="3" class="req"/>
-  <text x="245" y="237" text-anchor="middle" class="desc">req</text>
-  <rect x="280" y="220" width="50" height="24" rx="3" class="req"/>
-  <text x="305" y="237" text-anchor="middle" class="desc">req</text>
-  <rect x="340" y="220" width="50" height="24" rx="3" class="req"/>
-  <text x="365" y="237" text-anchor="middle" class="desc">req</text>
-  <rect x="400" y="220" width="50" height="24" rx="3" class="req"/>
-  <text x="425" y="237" text-anchor="middle" class="desc">req</text>
-  <rect x="460" y="220" width="80" height="24" rx="3" class="req"/>
-  <text x="500" y="237" text-anchor="middle" class="desc">&#8230; 10k</text>
-
-  <!-- Arrows all pointing to DB -->
-  <path class="arr-bad" d="M65,247  L260,380"/>
-  <path class="arr-bad" d="M125,247 L270,380"/>
-  <path class="arr-bad" d="M185,247 L280,380"/>
-  <path class="arr-bad" d="M245,247 L290,380"/>
-  <path class="arr-bad" d="M305,247 L300,380"/>
-  <path class="arr-bad" d="M365,247 L310,380"/>
-  <path class="arr-bad" d="M425,247 L320,380"/>
-  <path class="arr-bad" d="M500,247 L330,380"/>
-
-  <!-- DB on fire -->
-  <rect x="200" y="385" width="180" height="80" rx="10" class="db-hot"/>
-  <text x="290" y="415" text-anchor="middle" class="lbl">Database</text>
-  <text x="290" y="438" text-anchor="middle" class="crash">all 10k recompute</text>
-  <text x="290" y="456" text-anchor="middle" class="crash">the same value</text>
-
-  <text x="290" y="500" text-anchor="middle" class="crash">DB CPU pegged &#8226; latency spikes &#8226; cascading failure</text>
-  <text x="290" y="525" text-anchor="middle" class="desc">The database receives the full read load of the hot key for one rebuild period.</text>
-
-  <!-- RIGHT: the fix -->
-  <rect x="600" y="70" width="580" height="525" rx="10" class="frame"/>
-  <text x="890" y="92" text-anchor="middle" class="panel">Mitigations</text>
-
-  <!-- Mitigation 1: Singleflight -->
-  <rect x="620" y="115" width="280" height="135" rx="8" fill="#ffffff" stroke="#047857" stroke-width="1.5"/>
-  <text x="760" y="138" text-anchor="middle" class="lbl">1. Singleflight (request coalescing)</text>
-  <text x="760" y="155" text-anchor="middle" class="desc">Only one rebuild per key is in flight.</text>
-
-  <rect x="640" y="170" width="40" height="24" rx="3" class="req"/>
-  <text x="660" y="187" text-anchor="middle" class="desc">req</text>
-  <rect x="685" y="170" width="40" height="24" rx="3" class="req"/>
-  <rect x="730" y="170" width="40" height="24" rx="3" class="req"/>
-  <rect x="775" y="170" width="40" height="24" rx="3" class="req"/>
-  <rect x="820" y="170" width="40" height="24" rx="3" class="req"/>
-
-  <rect x="685" y="210" width="150" height="28" rx="4" class="gate"/>
-  <text x="760" y="229" text-anchor="middle" class="good">gate &#8226; one fetch only</text>
-
-  <path class="arr-good" d="M660,194 L730,210"/>
-  <path class="arr-good" d="M705,194 L745,210"/>
-  <path class="arr-good" d="M750,194 L760,210"/>
-  <path class="arr-good" d="M795,194 L775,210"/>
-  <path class="arr-good" d="M840,194 L790,210"/>
-
-  <!-- Mitigation 2: Soft TTL + background refresh -->
-  <rect x="910" y="115" width="260" height="135" rx="8" fill="#ffffff" stroke="#b45309" stroke-width="1.5"/>
-  <text x="1040" y="138" text-anchor="middle" class="lbl">2. Soft TTL + bg refresh</text>
-  <text x="1040" y="155" text-anchor="middle" class="desc">Refresh proactively before hard expiry.</text>
-
-  <rect x="930" y="175" width="220" height="14" rx="3" fill="#fde68a"/>
-  <rect x="930" y="175" width="170" height="14" rx="3" fill="#dcfce7"/>
-  <text x="945" y="186" class="desc" fill="#065f46">fresh</text>
-  <text x="1146" y="186" text-anchor="end" class="desc" fill="#92400e">refresh</text>
-
-  <text x="1040" y="215" text-anchor="middle" class="desc">Background refresh runs during soft window</text>
-  <text x="1040" y="232" text-anchor="middle" class="desc">while the live cache is still answering.</text>
-
-  <!-- Mitigation 3: TTL jitter -->
-  <rect x="620" y="270" width="560" height="135" rx="8" fill="#ffffff" stroke="#1d4ed8" stroke-width="1.5"/>
-  <text x="900" y="293" text-anchor="middle" class="lbl">3. TTL jitter</text>
-  <text x="900" y="310" text-anchor="middle" class="desc">Spread the expirations across a window so they don't all hit at once.</text>
-
-  <line x1="650" y1="345" x2="1150" y2="345" stroke="#9ca3af" stroke-width="1.5"/>
-  <text x="650" y="370" class="desc">00:00:00</text>
-  <text x="1150" y="370" text-anchor="end" class="desc">00:05:00</text>
-
-  <g fill="#1d4ed8">
-    <circle cx="670" cy="345" r="3"/>
-    <circle cx="695" cy="345" r="3"/>
-    <circle cx="735" cy="345" r="3"/>
-    <circle cx="770" cy="345" r="3"/>
-    <circle cx="810" cy="345" r="3"/>
-    <circle cx="850" cy="345" r="3"/>
-    <circle cx="880" cy="345" r="3"/>
-    <circle cx="920" cy="345" r="3"/>
-    <circle cx="955" cy="345" r="3"/>
-    <circle cx="990" cy="345" r="3"/>
-    <circle cx="1020" cy="345" r="3"/>
-    <circle cx="1055" cy="345" r="3"/>
-    <circle cx="1085" cy="345" r="3"/>
-    <circle cx="1120" cy="345" r="3"/>
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1000" height="459" viewBox="0 0 1000 459" role="img" aria-labelledby="title desc">
+  <title id="title">Handling an expired hot key and synchronized expiries</title>
+  <desc id="desc">Three simultaneous requests miss profile:42. Three independent fetches become one fetch in a coalescing group. A soft-to-hard timeline bounds stale serving. Uniform jitter spreads 10,000 different key expirations over 300 seconds.</desc>
+  <defs><marker id="arrow-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#617691"/></marker><marker id="arrow-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#4576C9"/></marker><marker id="arrow-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#348978"/></marker><marker id="arrow-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#BA782C"/></marker><marker id="arrow-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#C7607A"/></marker><marker id="arrow-violet" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#8C72C4"/></marker></defs>
+  <style>text{font-family:ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;white-space:pre}.mono{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace}</style>
+  <rect width="1000" height="459" fill="#ffffff"/>
+  <g>
+  <text x="24" y="30" font-size="20" font-weight="500" fill="#152439" text-anchor="start">One hot key expires</text>
+  <text x="215" y="30" font-size="17" font-weight="400" fill="#425570" text-anchor="start">Three requests miss profile:42 before any fill completes.</text>
+  <text x="24" y="71" font-size="17" font-weight="450" fill="#152439" text-anchor="start">Independent</text>
+  <text x="24" y="125" font-size="17" font-weight="450" fill="#152439" text-anchor="start">Coalesced</text>
+  <line x1="143" y1="65" x2="976" y2="65" stroke="#CAD4E0" stroke-width="1.5"/>
+  <rect x="157" y="50" width="107" height="31" rx="4" fill="#FFF0D9" stroke="#BA782C" stroke-width="1"/>
+  <text x="210.5" y="71" font-size="16" font-weight="450" fill="#8B4907" text-anchor="middle" class="mono">R1 fetch</text>
+  <rect x="291" y="50" width="107" height="31" rx="4" fill="#FFF0D9" stroke="#BA782C" stroke-width="1"/>
+  <text x="344.5" y="71" font-size="16" font-weight="450" fill="#8B4907" text-anchor="middle" class="mono">R2 fetch</text>
+  <rect x="425" y="50" width="107" height="31" rx="4" fill="#FFF0D9" stroke="#BA782C" stroke-width="1"/>
+  <text x="478.5" y="71" font-size="16" font-weight="450" fill="#8B4907" text-anchor="middle" class="mono">R3 fetch</text>
+  <text x="973" y="71" font-size="17" font-weight="450" fill="#8B4907" text-anchor="end">3 source reads</text>
+  <line x1="143" y1="119" x2="976" y2="119" stroke="#CAD4E0" stroke-width="1.5"/>
+  <rect x="157" y="104" width="107" height="31" rx="4" fill="#E1F3EC" stroke="#348978" stroke-width="1"/>
+  <text x="210.5" y="125" font-size="16" font-weight="450" fill="#096657" text-anchor="middle" class="mono">R1 fetch</text>
+  <rect x="291" y="104" width="107" height="31" rx="4" fill="#E6EDF5" stroke="#617691" stroke-width="1"/>
+  <text x="344.5" y="125" font-size="16" font-weight="450" fill="#152439" text-anchor="middle" class="mono">R2 waits</text>
+  <rect x="425" y="104" width="107" height="31" rx="4" fill="#E6EDF5" stroke="#617691" stroke-width="1"/>
+  <text x="478.5" y="125" font-size="16" font-weight="450" fill="#152439" text-anchor="middle" class="mono">R3 waits</text>
+  <text x="973" y="125" font-size="17" font-weight="450" fill="#096657" text-anchor="end">1 source read in this group</text>
+  <text x="156" y="163" font-size="15" font-weight="400" fill="#425570" text-anchor="start">With process-local coalescing, each process can still issue one fetch.</text>
+  <text x="24" y="209" font-size="20" font-weight="500" fill="#152439" text-anchor="start">Refresh window for the same key</text>
+  <line x1="156" y1="250" x2="973" y2="250" stroke="#CAD4E0" stroke-width="1.5"/>
+  <rect x="156" y="235" width="320" height="30" rx="4" fill="#E1F3EC" stroke="#348978" stroke-width="1"/>
+  <rect x="476" y="235" width="320" height="30" rx="4" fill="#FFF0D9" stroke="#BA782C" stroke-width="1"/>
+  <text x="316" y="256" font-size="16" font-weight="450" fill="#096657" text-anchor="middle">serve cached value</text>
+  <text x="636" y="256" font-size="16" font-weight="450" fill="#8B4907" text-anchor="middle">serve old value and trigger refresh</text>
+  <text x="813" y="240" font-size="16" font-weight="400" fill="#425570" text-anchor="start">miss if still stale</text>
+  <line x1="156" y1="266" x2="156" y2="275" stroke="#617691" stroke-width="1.5"/>
+  <line x1="476" y1="266" x2="476" y2="275" stroke="#617691" stroke-width="1.5"/>
+  <line x1="796" y1="266" x2="796" y2="275" stroke="#617691" stroke-width="1.5"/>
+  <text x="156" y="298" font-size="15" font-weight="400" fill="#425570" text-anchor="start">0 s · successful fill</text>
+  <text x="476" y="298" font-size="15" font-weight="450" fill="#425570" text-anchor="middle">30 s · soft TTL</text>
+  <text x="796" y="298" font-size="15" font-weight="450" fill="#425570" text-anchor="middle">60 s · hard TTL</text>
+  <text x="24" y="346" font-size="20" font-weight="500" fill="#152439" text-anchor="start">10,000 different keys loaded together</text>
+  <text x="24" y="385" font-size="17" font-weight="450" fill="#152439" text-anchor="start">Fixed TTL</text>
+  <text x="24" y="426" font-size="17" font-weight="450" fill="#152439" text-anchor="start">TTL + jitter</text>
+  <line x1="156" y1="379" x2="694" y2="379" stroke="#CAD4E0" stroke-width="1.5"/>
+  <line x1="156" y1="420" x2="694" y2="420" stroke="#CAD4E0" stroke-width="1.5"/>
+  <line x1="181" y1="363" x2="181" y2="387" stroke="#BA782C" stroke-width="4"/>
+  <circle cx="191" cy="420" r="4.5" fill="#4576C9" stroke="none" stroke-width="1"/>
+  <circle cx="220" cy="420" r="4.5" fill="#4576C9" stroke="none" stroke-width="1"/>
+  <circle cx="284" cy="420" r="4.5" fill="#4576C9" stroke="none" stroke-width="1"/>
+  <circle cx="317" cy="420" r="4.5" fill="#4576C9" stroke="none" stroke-width="1"/>
+  <circle cx="360" cy="420" r="4.5" fill="#4576C9" stroke="none" stroke-width="1"/>
+  <circle cx="469" cy="420" r="4.5" fill="#4576C9" stroke="none" stroke-width="1"/>
+  <circle cx="485" cy="420" r="4.5" fill="#4576C9" stroke="none" stroke-width="1"/>
+  <circle cx="549" cy="420" r="4.5" fill="#4576C9" stroke="none" stroke-width="1"/>
+  <circle cx="637" cy="420" r="4.5" fill="#4576C9" stroke="none" stroke-width="1"/>
+  <circle cx="678" cy="420" r="4.5" fill="#4576C9" stroke="none" stroke-width="1"/>
+  <text x="726" y="385" font-size="17" font-weight="450" fill="#8B4907" text-anchor="start">10,000 expiries at once</text>
+  <text x="726" y="426" font-size="17" font-weight="450" fill="#096657" text-anchor="start">≈33 expiries/s on average</text>
+  <text x="181" y="445" font-size="15" font-weight="400" fill="#425570" text-anchor="start">base expiry</text>
+  <text x="694" y="445" font-size="15" font-weight="400" fill="#425570" text-anchor="end">+300 s</text>
   </g>
-  <text x="900" y="390" text-anchor="middle" class="desc">10,000 keys over 300 s: about 33 expiries per second instead of 10,000 at once.</text>
-
-  <!-- Bonus: negative caching -->
-  <rect x="620" y="425" width="560" height="120" rx="8" fill="#ffffff" stroke="#6b7280" stroke-width="1.5"/>
-  <text x="900" y="448" text-anchor="middle" class="lbl">4. Negative caching</text>
-  <text x="900" y="466" text-anchor="middle" class="desc">Cache the not-found answer briefly so scrapers and broken clients</text>
-  <text x="900" y="482" text-anchor="middle" class="desc">do not turn every miss into a database query.</text>
-
-  <rect x="710" y="498" width="380" height="32" rx="4" fill="#f9fafb" stroke="#6b7280"/>
-  <text x="900" y="520" text-anchor="middle" class="desc" font-family="ui-monospace, monospace">neg:user:99999 &#8594; "not found" (TTL = 30 s)</text>
-
-  <!-- Final punchline -->
-  <text x="890" y="575" text-anchor="middle" class="good">Singleflight caps rebuilds per key; jitter spreads expiries; soft TTL hides rebuild latency.</text>
 </svg>

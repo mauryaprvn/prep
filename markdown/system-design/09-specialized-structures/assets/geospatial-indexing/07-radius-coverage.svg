@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="442" viewBox="0 0 820 442" role="img" aria-labelledby="title desc" font-family="ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif">
+  <title id="title">An 800 m search crosses a second cell boundary</title>
+  <desc id="desc">The rider is 20 meters south of the home cell's north edge. One driver in the first cell north is 50 meters away, and another in the second cell north is 651 meters away. The shaded three-by-three neighborhood omits the second driver.</desc>
+  <rect x="1" y="1" width="818" height="440" rx="14" fill="#f8fafc" stroke="#cbd5e1"/>
+  <text x="28" y="32" font-size="18" font-weight="700" fill="#172554">An 800 m search crosses a second cell boundary</text>
+  <rect x="65" y="146" width="450" height="276" fill="#e0e7ff"/>
+  <rect x="215" y="54" width="150" height="92" fill="#fef3c7"/>
+  <g fill="none" stroke="#94a3b8">
+    <rect x="65" y="54" width="450" height="368"/>
+    <path d="M215 54V422 M365 54V422 M65 146H515 M65 238H515 M65 330H515"/>
+  </g>
+  <rect x="65" y="146" width="450" height="276" fill="none" stroke="#6366f1" stroke-width="2"/>
+  <circle cx="232" cy="241" r="120.5" fill="none" stroke="#047857" stroke-width="2" stroke-dasharray="6 4"/>
+  <g font-size="14" fill="#1e293b" font-family="ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace">
+    <text x="276" y="80">9q8yyq</text>
+    <text x="276" y="171">9q8yym</text>
+    <text x="276" y="263">9q8yyk</text>
+  </g>
+  <g fill="none" stroke="#475569" stroke-width="1.4">
+    <path d="M235 143H388L416 117H530"/>
+    <path d="M236 233.5H392L420 208H530"/>
+    <path d="M235 243L265 288H530"/>
+  </g>
+  <circle cx="232" cy="143" r="4" fill="#92400e" stroke="#fff" stroke-width="1.3"/>
+  <circle cx="232" cy="233.5" r="4" fill="#1d4ed8" stroke="#fff" stroke-width="1.3"/>
+  <circle cx="232" cy="241" r="4" fill="#111827" stroke="#fff" stroke-width="1.3"/>
+  <g font-size="15" fill="#0f172a">
+    <text x="542" y="114" font-weight="700">Second driver · 651 m</text>
+    <text x="542" y="135">Outside the 3×3 cell area</text>
+    <text x="542" y="205" font-weight="700">First driver · 50 m</text>
+    <text x="542" y="226">One cell north</text>
+    <text x="542" y="286" font-weight="700">Rider · home cell</text>
+    <text x="542" y="307">20 m south of the north edge</text>
+  </g>
+  <rect x="546" y="345" width="18" height="15" fill="#e0e7ff" stroke="#6366f1" stroke-width="1.5"/>
+  <text x="575" y="358" font-size="14" fill="#1e293b">Cells in the 3×3 lookup</text>
+  <path d="M546 388h22" stroke="#047857" stroke-width="2" stroke-dasharray="6 4"/>
+  <text x="575" y="393" font-size="14" fill="#1e293b">800 m search circle</text>
+</svg>

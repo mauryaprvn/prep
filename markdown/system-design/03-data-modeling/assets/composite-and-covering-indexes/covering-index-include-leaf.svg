@@ -1,66 +1,45 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 720" role="img" aria-labelledby="title desc">
-  <title id="title">Covering index leaf with INCLUDE payload columns</title>
-  <desc id="desc">Key columns appear in internal and leaf pages. INCLUDE payload columns appear only in the leaf, beside the row locator, so the query can return them without fetching the table row.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 376" role="img" aria-labelledby="title desc">
+  <title id="title">B-tree routing keys and included leaf values</title>
+  <desc id="desc">A normal tree descent routes by key values. A leaf entry offers the ordered key, total cents stored as included payload, and the heap tuple identifier. Payload can be returned or checked against a filter without serving as an index range bound.</desc>
+
+  <style>
+    text { font: 17px ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #172438; }
+    .heading { font-size: 23px; font-weight: 700; }
+    .label { font-size: 17px; font-weight: 700; }
+    .detail { font-size: 16px; fill: #34516e; }
+    .mono { font: 16px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .frame { fill: #f4f7fb; stroke: #b4c5d6; stroke-width: 2; }
+    .index { fill: #e5f0fc; stroke: #527fa8; stroke-width: 2; }
+    .row { fill: #e6f5ed; stroke: #488166; stroke-width: 2; }
+    .payload { fill: #f9ebdf; stroke: #aa6a45; stroke-width: 2; }
+    .arr { fill: none; stroke: #385874; stroke-width: 2.3; marker-end: url(#arrow); }
+    .active { stroke: #08774c; stroke-width: 3; }
+  </style>
   <defs>
-    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
-      <path d="M0,0 L10,5 L0,10 Z" fill="#334155"/>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0 0L10 5L0 10Z" fill="#385874"/>
     </marker>
   </defs>
-  <style>
-    text { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #111827; }
-    .title { font-size: 28px; font-weight: 800; }
-    .sub { font-size: 18px; fill: #475569; }
-    .head { font-size: 20px; font-weight: 800; }
-    .label { font-size: 17px; font-weight: 800; }
-    .small { font-size: 16px; fill: #475569; }
-    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 15px; }
-    .tree { fill: #eff6ff; stroke: #2563eb; stroke-width: 2; }
-    .leaf { fill: #ecfdf5; stroke: #059669; stroke-width: 2; }
-    .key { fill: #dbeafe; stroke: #2563eb; stroke-width: 2; }
-    .payload { fill: #fef3c7; stroke: #d97706; stroke-width: 2; }
-    .locator { fill: #f8fafc; stroke: #64748b; stroke-width: 2; }
-    .note { fill: #fff7ed; stroke: #f97316; stroke-width: 2; }
-    .arrow { stroke: #334155; stroke-width: 2.5; fill: none; marker-end: url(#arrow); }
-    .x { stroke: #dc2626; stroke-width: 4; }
-  </style>
+  <rect width="1120" height="376" rx="12" fill="#fff"/>
+  <text x="26" y="41" class="heading">B-tree routing keys and included leaf values</text>
+<rect x="26" y="71" width="510" height="101" rx="9" class="index"/>
+  <text x="47" y="104" class="label">Internal routing page</text>
+  <text x="47" y="133" class="detail">Separator derived from key columns. No total_cents here.</text>
 
-  <rect width="1200" height="720" fill="#ffffff"/>
-  <text x="600" y="44" text-anchor="middle" class="title">INCLUDE columns live only in the B+ tree leaf</text>
-  <text x="600" y="76" text-anchor="middle" class="sub">They can be returned by the query, but they do not make rows findable.</text>
+  <path class="arr" d="M181 173V209H235V240"/>
+  <text x="249" y="224" class="detail">descend to matching leaf</text>
+  <text x="23" y="264" class="label">Leaf</text>
 
-  <rect x="120" y="138" width="380" height="170" rx="12" class="tree"/>
-  <text x="310" y="174" text-anchor="middle" class="head">Internal pages</text>
-  <rect x="166" y="216" width="288" height="48" rx="8" class="key"/>
-  <text x="310" y="247" text-anchor="middle" class="mono">key: (customer_id, status)</text>
+  <rect x="94" y="243" width="490" height="80" rx="8" class="index"/>
+  <rect x="606" y="243" width="233" height="80" rx="8" class="payload"/>
+  <rect x="860" y="243" width="233" height="80" rx="8" class="row"/>
+  <text x="114" y="273" class="label">Key (customer_id, status, created_at, order_id)</text>
+  <text x="114" y="301" class="mono">(42, paid, 2026-03-02, 88)</text>
+  <text x="625" y="273" class="label">Included payload</text>
+  <text x="625" y="301" class="mono">total_cents = 6800</text>
+  <text x="879" y="273" class="label">Heap tuple locator</text>
+  <text x="879" y="301" class="mono">TID (19,4)</text>
 
-  <rect x="700" y="138" width="380" height="170" rx="12" class="leaf"/>
-  <text x="890" y="174" text-anchor="middle" class="head">Leaf page</text>
-  <rect x="738" y="214" width="304" height="72" rx="8" class="key"/>
-  <text x="890" y="244" text-anchor="middle" class="mono">key: (customer_id, status)</text>
-  <text x="890" y="268" text-anchor="middle" class="small">seekable and sorted</text>
-
-  <path class="arrow" d="M500 224 C570 200, 630 200, 700 224"/>
-
-  <rect x="188" y="408" width="824" height="122" rx="12" class="leaf"/>
-  <text x="600" y="442" text-anchor="middle" class="head">One covering leaf entry</text>
-  <rect x="224" y="474" width="250" height="38" rx="8" class="key"/>
-  <text x="349" y="499" text-anchor="middle" class="mono">key columns</text>
-  <rect x="492" y="474" width="250" height="38" rx="8" class="payload"/>
-  <text x="617" y="499" text-anchor="middle" class="mono">INCLUDE payload</text>
-  <rect x="760" y="474" width="216" height="38" rx="8" class="locator"/>
-  <text x="868" y="499" text-anchor="middle" class="mono">row locator</text>
-
-  <rect x="226" y="566" width="270" height="52" rx="9" class="key"/>
-  <text x="361" y="598" text-anchor="middle" class="small">WHERE / ORDER BY</text>
-  <rect x="520" y="566" width="270" height="52" rx="9" class="payload"/>
-  <text x="655" y="598" text-anchor="middle" class="small">SELECT list only</text>
-  <rect x="814" y="566" width="160" height="52" rx="9" class="locator"/>
-  <text x="894" y="598" text-anchor="middle" class="small">fallback fetch</text>
-
-  <line x1="552" y1="176" x2="648" y2="272" class="x"/>
-  <line x1="648" y1="176" x2="552" y2="272" class="x"/>
-  <text x="600" y="338" text-anchor="middle" class="small">Payload is not copied into internal routing pages.</text>
-
-  <rect x="170" y="648" width="860" height="44" rx="10" class="note"/>
-  <text x="600" y="676" text-anchor="middle" class="small">If an INCLUDE value changes, the leaf copy changes too. Covering is a read win with a write bill.</text>
+  <text x="94" y="352" class="detail">Key bounds the scan and supplies order.</text>
+  <text x="606" y="352" class="detail">Payload passes the 5000 filter.</text>
 </svg>

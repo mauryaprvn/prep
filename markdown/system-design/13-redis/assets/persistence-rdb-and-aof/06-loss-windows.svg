@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 420" width="1200" height="420" role="img" aria-label="What a machine crash at 10:00:58 loses under each mode: everything without persistence, 58 seconds with RDB, about one second with AOF everysec, nothing acknowledged with AOF always" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2933; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #5b6573; }
+  .okt { fill: #2f8a4a; }
+  .hlt { fill: #c8741f; }
+  .newt { fill: #3b6fd8; }
+  .band { font-size: 13px; font-weight: 600; letter-spacing: 1px; fill: #5b6573; }
+  .panel { fill: #f4f6fa; stroke: #d5dbe6; }
+  .box { fill: #ffffff; stroke: #c9ced6; stroke-width: 1.5; }
+  .box-ink { fill: #ffffff; stroke: #1f2933; stroke-width: 1.5; }
+  .box-new { fill: #ffffff; stroke: #3b6fd8; stroke-width: 2.5; }
+  .box-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
+  .box-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 2; }
+  .cell { fill: #eef0f3; stroke: #c9ced6; }
+  .cell-new { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .tag { fill: #e3ecfb; stroke: none; }
+  .tick { fill: #8c959f; }
+  .wedge { fill: #fdf3e7; stroke: #c8741f; stroke-width: 1.5; }
+  .ln { stroke: #1f2933; stroke-width: 2; fill: none; }
+  .ln-grey { stroke: #5b6573; stroke-width: 2; fill: none; }
+  .ln-hl { stroke: #c8741f; stroke-width: 2.5; fill: none; }
+  .ln-new { stroke: #3b6fd8; stroke-width: 2; fill: none; }
+  .ln-dash { stroke: #5b6573; stroke-width: 1.5; fill: none; stroke-dasharray: 6 5; }
+  .life { stroke: #c9ced6; stroke-width: 1.5; fill: none; stroke-dasharray: 4 5; }
+  .axis { stroke: #c9ced6; stroke-width: 1.5; fill: none; }
+  .head { fill: #1f2933; }
+  .head-mute { fill: #5b6573; }
+  .head-hl { fill: #c8741f; }
+  .head-new { fill: #3b6fd8; }
+  .dot { fill: #1f2933; }
+  .dot-t { fill: #ffffff; font-size: 13px; font-weight: 700; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-mute" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-hl" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-new" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+<rect width="1200" height="420" fill="#ffffff"/>
+<path class="axis" d="M190.0,330 H1100.0"/>
+<path class="axis" d="M190.0,330 V336"/>
+<text class="mono muted" font-size="12" text-anchor="middle" x="190.0" y="354">09:59:50</text>
+<path class="axis" d="M320.0,330 V336"/>
+<text class="mono muted" font-size="12" text-anchor="middle" x="320.0" y="354">10:00:00</text>
+<path class="axis" d="M710.0,330 V336"/>
+<text class="mono muted" font-size="12" text-anchor="middle" x="710.0" y="354">10:00:30</text>
+<path class="axis" d="M1074.0,330 V336"/>
+<text class="mono muted" font-size="12" text-anchor="middle" x="1074.0" y="354">10:00:58</text>
+<path class="ln-dash" d="M1074.0,40 V330"/>
+<text font-size="13" font-weight="600" text-anchor="end" x="1068.0" y="34">machine crash</text>
+<path class="life" d="M320.0,60 V330"/>
+<text class="muted" font-size="12" x="326.0" y="74">last snapshot started</text>
+<text font-size="13" font-weight="600" x="30" y="124">no persistence</text>
+<path class="axis" d="M190,118 H1100.0"/>
+<rect class="box-hl" x="190.0" y="104" width="884.0" height="28" rx="3"/>
+<text class="hlt" font-size="13" font-weight="600" text-anchor="middle" x="632.0" y="123">the whole dataset</text>
+<text font-size="13" font-weight="600" x="30" y="180">RDB, default rules</text>
+<path class="axis" d="M190,174 H1100.0"/>
+<rect class="box-hl" x="320.0" y="160" width="754.0" height="28" rx="3"/>
+<text class="hlt" font-size="13" font-weight="600" text-anchor="middle" x="697.0" y="179">58 s of writes since the snapshot started</text>
+<text font-size="13" font-weight="600" x="30" y="236">AOF everysec</text>
+<path class="axis" d="M190,230 H1100.0"/>
+<rect class="box-hl" x="1061.0" y="216" width="13.0" height="28" rx="3"/>
+<text class="hlt" font-size="13" font-weight="600" text-anchor="end" x="1051.0" y="235">about 1 s since the last fsync</text>
+<text font-size="13" font-weight="600" x="30" y="292">AOF always</text>
+<path class="axis" d="M190,286 H1100.0"/>
+<text class="okt" font-size="13" font-weight="600" text-anchor="end" x="1064.0" y="291">nothing acknowledged</text>
+<text class="muted" font-size="13" x="30" y="396">A process crash loses nothing acknowledged under either AOF policy, because the page cache survives the process.</text>
+</svg>

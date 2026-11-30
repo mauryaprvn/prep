@@ -1,45 +1,49 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="800" height="382" viewBox="0 0 800 382" role="img" aria-labelledby="t d" xml:space="preserve">
-<title id="t">The same four columns as a key in three databases</title><desc id="d">Four columns tenant_id, resource_id, created_at, event_id. PostgreSQL makes all four one identity. DynamoDB routes on the first and orders on the second, leaving the rest outside the key. Cassandra with double parentheses routes on the first pair. With one pair fewer, only the first column routes.</desc>
-<style>text{font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;white-space:pre}.m{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace}.b{fill:none;stroke-width:1.5}</style>
-<rect width="800" height="382" fill="#ffffff"/>
-<text x="24" y="26" font-size="19" fill="#44403c" font-weight="600">The same four columns as a key in three databases</text>
-<text x="24" y="47" font-size="13" fill="#78716c">The bracket shows which columns route. The column list never changes.</text>
-
-<rect x="230" y="60" width="130" height="26" rx="13" fill="#f3efe9" stroke="#d6d3d1" stroke-width="1.5"/>
-<text x="295" y="78" font-size="12" fill="#44403c" text-anchor="middle" class="m">tenant_id</text>
-<rect x="370" y="60" width="130" height="26" rx="13" fill="#f3efe9" stroke="#d6d3d1" stroke-width="1.5"/>
-<text x="435" y="78" font-size="12" fill="#44403c" text-anchor="middle" class="m">resource_id</text>
-<rect x="510" y="60" width="130" height="26" rx="13" fill="#f3efe9" stroke="#d6d3d1" stroke-width="1.5"/>
-<text x="575" y="78" font-size="12" fill="#44403c" text-anchor="middle" class="m">created_at</text>
-<rect x="650" y="60" width="130" height="26" rx="13" fill="#f3efe9" stroke="#d6d3d1" stroke-width="1.5"/>
-<text x="715" y="78" font-size="12" fill="#44403c" text-anchor="middle" class="m">event_id</text>
-
-<text x="24" y="118" font-size="14" fill="#44403c" font-weight="600">PostgreSQL</text>
-<path class="b" stroke="#78716c" d="M230 104 v6 M230 104 h550 M780 104 v6"/>
-<text x="505" y="128" font-size="12.5" fill="#78716c" text-anchor="middle">identity only; nothing routes on one node</text>
-<text x="230" y="148" font-size="11.5" fill="#78716c" class="m">PRIMARY KEY (tenant_id, resource_id, created_at, event_id)</text>
-
-<text x="24" y="190" font-size="14" fill="#44403c" font-weight="600">DynamoDB</text>
-<path class="b" stroke="#6f8c75" stroke-width="2" d="M230 176 v6 M230 176 h130 M360 176 v6"/>
-<text x="295" y="200" font-size="12.5" fill="#6f8c75" text-anchor="middle" font-weight="600">routes</text>
-<path class="b" stroke="#78716c" d="M370 176 v6 M370 176 h130 M500 176 v6"/>
-<text x="435" y="200" font-size="12.5" fill="#78716c" text-anchor="middle">orders</text>
-<path class="b" stroke="#d6d3d1" stroke-dasharray="4 4" d="M510 176 h270"/>
-<text x="645" y="200" font-size="12.5" fill="#a8a29e" text-anchor="middle">not in the key at all</text>
-<text x="230" y="220" font-size="11.5" fill="#78716c" class="m">partition key tenant_id, sort key resource_id</text>
-
-<text x="24" y="262" font-size="14" fill="#44403c" font-weight="600">Cassandra</text>
-<path class="b" stroke="#6f8c75" stroke-width="2" d="M230 248 v6 M230 248 h270 M500 248 v6"/>
-<text x="365" y="272" font-size="12.5" fill="#6f8c75" text-anchor="middle" font-weight="600">routes</text>
-<path class="b" stroke="#78716c" d="M510 248 v6 M510 248 h270 M780 248 v6"/>
-<text x="645" y="272" font-size="12.5" fill="#78716c" text-anchor="middle">orders inside the partition</text>
-<text x="230" y="292" font-size="11.5" fill="#78716c" class="m">PRIMARY KEY ((tenant_id, resource_id), created_at, event_id)</text>
-
-<text x="24" y="334" font-size="14" fill="#c96f4a" font-weight="600">Cassandra</text>
-<text x="24" y="350" font-size="11.5" fill="#c96f4a">single parens</text>
-<path class="b" stroke="#6f8c75" stroke-width="2" d="M230 320 v6 M230 320 h130 M360 320 v6"/>
-<text x="295" y="344" font-size="12.5" fill="#6f8c75" text-anchor="middle" font-weight="600">routes</text>
-<path class="b" stroke="#c96f4a" d="M370 320 v6 M370 320 h410 M780 320 v6"/>
-<text x="575" y="344" font-size="12.5" fill="#c96f4a" text-anchor="middle">all three now only order</text>
-<text x="230" y="364" font-size="11.5" fill="#78716c" class="m">PRIMARY KEY (tenant_id, resource_id, created_at, event_id)</text>
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1000" height="325" viewBox="0 0 1000 325" role="img" aria-labelledby="title desc">
+  <title id="title">The same two event keys in three engines</title>
+  <desc id="desc">Both events are for tenant t07 and resource r42 at 2026-05-16T10:00:02.000Z. PostgreSQL finds a contiguous primary-key index range. DynamoDB encodes the first pair as a partition attribute and the second as a sort attribute. Cassandra stores the first pair as a partition tuple and the second pair as clustering columns.</desc>
+  <defs><marker id="arrow-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#617691"/></marker><marker id="arrow-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#4576C9"/></marker><marker id="arrow-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#348978"/></marker><marker id="arrow-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#BA782C"/></marker><marker id="arrow-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#C7607A"/></marker><marker id="arrow-violet" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#8C72C4"/></marker></defs>
+  <style>text{font-family:ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;white-space:pre}.mono{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace}</style>
+  <rect width="1000" height="325" fill="#ffffff"/>
+  <text x="34" y="32" font-size="22" font-weight="550" fill="#152439">The same two event keys in three engines</text>
+  <text x="35" y="56" font-size="16" fill="#425570"></text>
+  <g transform="translate(0,-70)">
+  <text x="35" y="124" font-size="17" font-weight="450" fill="#425570" text-anchor="start">Both events</text>
+  <text x="226" y="124" font-size="17" font-weight="450" fill="#152439" text-anchor="start" class="mono">tenant t07 · resource r42</text>
+  <text x="581" y="124" font-size="17" font-weight="450" fill="#152439" text-anchor="start" class="mono">t = 2026-05-16T10:00:02.000Z</text>
+  <line x1="35" y1="149" x2="966" y2="149" stroke="#CAD4E0" stroke-width="1"/>
+  <text x="35" y="184" font-size="21" font-weight="550" fill="#152439" text-anchor="start">PostgreSQL</text>
+  <text x="35" y="208" font-size="15" font-weight="400" fill="#425570" text-anchor="start">Primary-key index</text>
+  <text x="226" y="173" font-size="16" font-weight="450" fill="#425570" text-anchor="start">Leading columns</text>
+  <rect x="225" y="183" width="173" height="33" rx="3" fill="#FFFFFF" stroke="#CAD4E0" stroke-width="1"/>
+  <text x="312" y="205" font-size="18" font-weight="450" fill="#152439" text-anchor="middle" class="mono">(t07, r42)</text>
+  <path d="M414,200 L453,200" fill="none" stroke="#4576C9" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-blue)"/>
+  <text x="472" y="173" font-size="16" font-weight="450" fill="#425570" text-anchor="start">Stored tuples in that index range</text>
+  <rect x="472" y="183" width="237" height="33" rx="3" fill="#E5EFFF" stroke="none" stroke-width="1"/>
+  <text x="590" y="205" font-size="15" font-weight="450" fill="#164DA0" text-anchor="middle" class="mono">(t07, r42, t, e104)</text>
+  <rect x="718" y="183" width="237" height="33" rx="3" fill="#E5EFFF" stroke="none" stroke-width="1"/>
+  <text x="836" y="205" font-size="15" font-weight="450" fill="#164DA0" text-anchor="middle" class="mono">(t07, r42, t, e105)</text>
+  <line x1="35" y1="233" x2="966" y2="233" stroke="#CAD4E0" stroke-width="1"/>
+  <text x="35" y="268" font-size="21" font-weight="550" fill="#152439" text-anchor="start">DynamoDB</text>
+  <text x="35" y="292" font-size="15" font-weight="400" fill="#425570" text-anchor="start">Two key attributes</text>
+  <text x="226" y="257" font-size="16" font-weight="450" fill="#425570" text-anchor="start">Partition attribute</text>
+  <rect x="225" y="267" width="173" height="33" rx="3" fill="#FFFFFF" stroke="#CAD4E0" stroke-width="1"/>
+  <text x="312" y="289" font-size="18" font-weight="450" fill="#152439" text-anchor="middle" class="mono">t07|r42</text>
+  <path d="M414,284 L453,284" fill="none" stroke="#4576C9" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-blue)"/>
+  <text x="472" y="257" font-size="16" font-weight="450" fill="#425570" text-anchor="start">Sort attribute values</text>
+  <rect x="472" y="264" width="483" height="45" rx="3" fill="#E5EFFF" stroke="none" stroke-width="1"/>
+  <text x="484" y="282" font-size="15" font-weight="450" fill="#164DA0" text-anchor="start" class="mono">2026-05-16T10:00:02.000Z|e104</text>
+  <text x="484" y="300" font-size="15" font-weight="450" fill="#164DA0" text-anchor="start" class="mono">2026-05-16T10:00:02.000Z|e105</text>
+  <line x1="35" y1="317" x2="966" y2="317" stroke="#CAD4E0" stroke-width="1"/>
+  <text x="35" y="352" font-size="21" font-weight="550" fill="#152439" text-anchor="start">Cassandra</text>
+  <text x="35" y="376" font-size="15" font-weight="400" fill="#425570" text-anchor="start">Composite primary key</text>
+  <text x="226" y="341" font-size="16" font-weight="450" fill="#425570" text-anchor="start">Partition tuple</text>
+  <rect x="225" y="351" width="173" height="33" rx="3" fill="#FFFFFF" stroke="#CAD4E0" stroke-width="1"/>
+  <text x="312" y="373" font-size="18" font-weight="450" fill="#152439" text-anchor="middle" class="mono">(t07, r42)</text>
+  <path d="M414,368 L453,368" fill="none" stroke="#4576C9" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-blue)"/>
+  <text x="472" y="341" font-size="16" font-weight="450" fill="#425570" text-anchor="start">Clustering tuples</text>
+  <rect x="472" y="351" width="237" height="33" rx="3" fill="#E5EFFF" stroke="none" stroke-width="1"/>
+  <text x="590" y="373" font-size="15" font-weight="450" fill="#164DA0" text-anchor="middle" class="mono">(t, e104)</text>
+  <rect x="718" y="351" width="237" height="33" rx="3" fill="#E5EFFF" stroke="none" stroke-width="1"/>
+  <text x="836" y="373" font-size="15" font-weight="450" fill="#164DA0" text-anchor="middle" class="mono">(t, e105)</text>
+  </g>
 </svg>

@@ -1,0 +1,401 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2300 1570" width="2300" height="1570" role="img" aria-label="Redis data types on a ring in five groups, each with its commands fanning outward; commands for any key in the centre" xml:space="preserve" font-family='ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'>
+<style>text { white-space: pre }</style>
+<rect width="2300" height="1570" fill="#ffffff"/>
+<ellipse cx="1150" cy="720" rx="420" ry="320" fill="none" stroke="#c9ced6" stroke-width="2"/>
+<path d="M1058.6,407.7 L1069.7,405.9 L1080.8,404.4 L1092.0,403.1 L1103.2,402.0 L1114.4,401.1 L1125.7,400.5 L1137.0,400.2 L1148.3,400.0 L1159.6,400.1 L1170.9,400.4 L1182.2,400.9 L1193.5,401.7 L1204.7,402.7 L1215.9,404.0 L1227.1,405.4 L1238.1,407.1 L1249.2,409.0 L1260.1,411.2 L1271.0,413.6 L1281.8,416.2 L1292.5,419.0 L1303.1,422.0 L1313.5,425.3 L1323.9,428.7 L1334.1,432.4 L1344.2,436.3 L1354.2,440.4 L1364.0,444.6 L1373.6,449.1 L1383.1,453.8 L1392.4,458.7 L1401.6,463.8 L1410.6,469.0 L1419.3,474.5 L1427.9,480.1 L1436.3,485.9 L1444.5,491.8 L1452.4,497.9 L1460.2,504.2 L1467.7,510.7" fill="none" stroke="#8a96a3" stroke-width="7" stroke-linecap="round"/>
+<text x="1248.8" y="497.1" text-anchor="middle" font-size="13" font-weight="700" letter-spacing="1.5" fill="#5b6573">VALUES AS BYTES</text>
+<path d="M1526.0,577.4 L1529.3,582.6 L1532.5,587.8 L1535.5,593.1 L1538.5,598.4 L1541.3,603.7 L1543.9,609.1 L1546.5,614.5 L1548.9,619.9 L1551.2,625.4 L1553.4,630.9 L1555.4,636.4 L1557.3,642.0 L1559.1,647.5 L1560.7,653.2 L1562.2,658.8 L1563.6,664.4 L1564.9,670.1 L1566.0,675.8 L1566.9,681.5 L1567.8,687.2 L1568.5,692.9 L1569.1,698.6 L1569.5,704.4 L1569.8,710.1 L1570.0,715.9 L1570.0,721.6 L1569.9,727.3 L1569.6,733.1 L1569.3,738.8 L1568.8,744.6 L1568.1,750.3 L1567.3,756.0 L1566.4,761.7 L1565.4,767.4 L1564.2,773.1 L1562.9,778.7 L1561.4,784.3 L1559.8,790.0 L1558.1,795.6 L1556.3,801.1" fill="none" stroke="#8a96a3" stroke-width="7" stroke-linecap="round"/>
+<text x="1463.3" y="700.4" text-anchor="middle" font-size="13" font-weight="700" letter-spacing="1.5" fill="#5b6573">RECORDS</text>
+<path d="M1517.0,875.6 L1509.5,885.5 L1501.4,895.2 L1493.0,904.7 L1484.0,914.0 L1474.7,923.0 L1464.9,931.7 L1454.7,940.2 L1444.2,948.4 L1433.2,956.3 L1421.9,963.9 L1410.2,971.2 L1398.2,978.1 L1385.9,984.8 L1373.3,991.0 L1360.4,997.0 L1347.2,1002.5 L1333.7,1007.8 L1320.1,1012.6 L1306.2,1017.1 L1292.1,1021.1 L1277.8,1024.8 L1263.3,1028.1 L1248.8,1031.0 L1234.0,1033.5 L1219.2,1035.6 L1204.3,1037.3 L1189.3,1038.6 L1174.3,1039.5 L1159.2,1039.9 L1144.1,1040.0 L1129.1,1039.6 L1114.0,1038.8 L1099.0,1037.6 L1084.1,1036.0 L1069.2,1034.0 L1054.5,1031.6 L1039.9,1028.8 L1025.4,1025.6 L1011.1,1022.0 L996.9,1018.0" fill="none" stroke="#8a96a3" stroke-width="7" stroke-linecap="round"/>
+<text x="1256.6" y="950.9" text-anchor="middle" font-size="13" font-weight="700" letter-spacing="1.5" fill="#5b6573">SEQUENCES</text>
+<path d="M904.5,979.6 L898.4,976.2 L892.4,972.8 L886.5,969.2 L880.7,965.5 L874.9,961.8 L869.3,958.0 L863.7,954.1 L858.2,950.2 L852.9,946.2 L847.6,942.1 L842.4,937.9 L837.3,933.6 L832.3,929.3 L827.5,925.0 L822.7,920.5 L818.0,916.0 L813.4,911.4 L809.0,906.8 L804.6,902.1 L800.4,897.4 L796.3,892.5 L792.3,887.7 L788.4,882.8 L784.6,877.8 L780.9,872.8 L777.4,867.7 L774.0,862.6 L770.7,857.4 L767.5,852.2 L764.5,846.9 L761.5,841.6 L758.7,836.3 L756.1,830.9 L753.5,825.5 L751.1,820.1 L748.8,814.6 L746.6,809.1 L744.6,803.6 L742.7,798.0 L740.9,792.5" fill="none" stroke="#8a96a3" stroke-width="7" stroke-linecap="round"/>
+<text x="887.8" y="858.0" text-anchor="middle" font-size="13" font-weight="700" letter-spacing="1.5" fill="#5b6573">MEMBERSHIP</text>
+<path d="M730.1,712.7 L730.5,704.0 L731.2,695.4 L732.3,686.9 L733.6,678.3 L735.2,669.8 L737.1,661.3 L739.4,652.8 L741.9,644.4 L744.7,636.1 L747.8,627.8 L751.2,619.6 L754.9,611.5 L758.9,603.4 L763.1,595.4 L767.7,587.5 L772.5,579.7 L777.6,572.0 L783.0,564.4 L788.6,557.0 L794.5,549.6 L800.6,542.4 L807.0,535.3 L813.7,528.3 L820.6,521.5 L827.7,514.8 L835.1,508.3 L842.7,501.9 L850.5,495.7 L858.5,489.6 L866.8,483.7 L875.2,478.0 L883.9,472.4 L892.7,467.1 L901.8,461.9 L911.0,456.9 L920.4,452.1 L929.9,447.4 L939.6,443.0 L949.5,438.8 L959.5,434.8" fill="none" stroke="#8a96a3" stroke-width="7" stroke-linecap="round"/>
+<text x="883.4" y="597.2" text-anchor="middle" font-size="13" font-weight="700" letter-spacing="1.5" fill="#5b6573">RANKED</text>
+<rect x="960.0" y="605.0" width="380" height="230" rx="14" fill="#f4f6fa" stroke="#c9ced6"/>
+<text x="1150" y="637.0" text-anchor="middle" font-size="15" font-weight="700" letter-spacing="1.5" fill="#1f2933">ANY KEY</text>
+<text x="980.0" y="669.0" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#1f2933">TYPE</tspan><tspan fill="#5b6573"> k</tspan></text>
+<text x="1322.0" y="669.0" text-anchor="end" font-size="12.5" fill="#5b6573">which type</text>
+<text x="980.0" y="696.0" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#1f2933">EXISTS</tspan><tspan fill="#5b6573"> k</tspan></text>
+<text x="1322.0" y="696.0" text-anchor="end" font-size="12.5" fill="#5b6573">1 or 0</text>
+<text x="980.0" y="723.0" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#1f2933">DEL</tspan><tspan fill="#5b6573"> k</tspan></text>
+<text x="1322.0" y="723.0" text-anchor="end" font-size="12.5" fill="#5b6573">remove (UNLINK: in background)</text>
+<text x="980.0" y="750.0" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#1f2933">EXPIRE</tspan><tspan fill="#5b6573"> k 60</tspan></text>
+<text x="1322.0" y="750.0" text-anchor="end" font-size="12.5" fill="#5b6573">TTL in seconds</text>
+<text x="980.0" y="777.0" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#1f2933">TTL</tspan><tspan fill="#5b6573"> k</tspan></text>
+<text x="1322.0" y="777.0" text-anchor="end" font-size="12.5" fill="#5b6573">-1 none, -2 missing</text>
+<text x="980.0" y="804.0" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#1f2933">SCAN</tspan><tspan fill="#5b6573"> 0 MATCH user:* COUNT 100</tspan></text>
+<text x="1322.0" y="804.0" text-anchor="end" font-size="12.5" fill="#5b6573">iterate keys</text>
+<path d="M1132.0,344.3 C1128.4,254.3 1195.7,53.3 1125.7,53.3" fill="none" stroke="#9aa5b1" stroke-width="1.3" opacity="0.75"/>
+<circle cx="1125.7" cy="53.3" r="2.6" fill="#9aa5b1"/>
+<path d="M1131.9,344.3 C1128.3,254.3 1195.7,80.3 1125.7,80.3" fill="none" stroke="#9aa5b1" stroke-width="1.3" opacity="0.75"/>
+<circle cx="1125.7" cy="80.3" r="2.6" fill="#9aa5b1"/>
+<path d="M1131.8,344.3 C1128.2,254.3 1195.7,107.3 1125.7,107.3" fill="none" stroke="#9aa5b1" stroke-width="1.3" opacity="0.75"/>
+<circle cx="1125.7" cy="107.3" r="2.6" fill="#9aa5b1"/>
+<path d="M1131.7,344.3 C1128.1,254.3 1195.7,134.3 1125.7,134.3" fill="none" stroke="#9aa5b1" stroke-width="1.3" opacity="0.75"/>
+<circle cx="1125.7" cy="134.3" r="2.6" fill="#9aa5b1"/>
+<path d="M1292.4,361.2 C1320.7,275.7 1271.4,108.1 1341.4,108.1" fill="none" stroke="#9aa5b1" stroke-width="1.3" opacity="0.75"/>
+<circle cx="1341.4" cy="108.1" r="2.6" fill="#9aa5b1"/>
+<path d="M1293.4,361.4 C1321.6,275.9 1271.4,135.1 1341.4,135.1" fill="none" stroke="#9aa5b1" stroke-width="1.3" opacity="0.75"/>
+<circle cx="1341.4" cy="135.1" r="2.6" fill="#9aa5b1"/>
+<path d="M1294.6,361.6 C1322.8,276.2 1271.4,162.1 1341.4,162.1" fill="none" stroke="#9aa5b1" stroke-width="1.3" opacity="0.75"/>
+<circle cx="1341.4" cy="162.1" r="2.6" fill="#9aa5b1"/>
+<path d="M1296.0,362.0 C1324.2,276.5 1271.4,189.1 1341.4,189.1" fill="none" stroke="#9aa5b1" stroke-width="1.3" opacity="0.75"/>
+<circle cx="1341.4" cy="189.1" r="2.6" fill="#9aa5b1"/>
+<path d="M1297.8,362.5 C1326.0,277.0 1271.4,216.1 1341.4,216.1" fill="none" stroke="#9aa5b1" stroke-width="1.3" opacity="0.75"/>
+<circle cx="1341.4" cy="216.1" r="2.6" fill="#9aa5b1"/>
+<path d="M1443.1,423.3 C1499.5,353.2 1462.7,279.1 1532.7,279.1" fill="none" stroke="#9aa5b1" stroke-width="1.3" opacity="0.75"/>
+<circle cx="1532.7" cy="279.1" r="2.6" fill="#9aa5b1"/>
+<path d="M1446.3,425.4 C1502.8,355.4 1462.7,306.1 1532.7,306.1" fill="none" stroke="#9aa5b1" stroke-width="1.3" opacity="0.75"/>
+<circle cx="1532.7" cy="306.1" r="2.6" fill="#9aa5b1"/>
+<path d="M1450.1,428.5 C1506.6,358.4 1462.7,333.1 1532.7,333.1" fill="none" stroke="#9aa5b1" stroke-width="1.3" opacity="0.75"/>
+<circle cx="1532.7" cy="333.1" r="2.6" fill="#9aa5b1"/>
+<path d="M1595.6,594.0 C1682.0,569.0 1665.9,471.5 1735.9,471.5" fill="none" stroke="#9aa5b1" stroke-width="1.3" opacity="0.75"/>
+<circle cx="1735.9" cy="471.5" r="2.6" fill="#9aa5b1"/>
+<path d="M1598.7,598.0 C1685.1,572.9 1665.9,498.5 1735.9,498.5" fill="none" stroke="#9aa5b1" stroke-width="1.3" opacity="0.75"/>
+<circle cx="1735.9" cy="498.5" r="2.6" fill="#9aa5b1"/>
+<path d="M1601.9,602.9 C1688.3,577.8 1665.9,525.5 1735.9,525.5" fill="none" stroke="#9aa5b1" stroke-width="1.3" opacity="0.75"/>
+<circle cx="1735.9" cy="525.5" r="2.6" fill="#9aa5b1"/>
+<path d="M1604.8,608.8 C1691.3,583.7 1665.9,552.5 1735.9,552.5" fill="none" stroke="#9aa5b1" stroke-width="1.3" opacity="0.75"/>
+<circle cx="1735.9" cy="552.5" r="2.6" fill="#9aa5b1"/>
+<path d="M1607.3,615.7 C1693.7,590.6 1665.9,579.5 1735.9,579.5" fill="none" stroke="#9aa5b1" stroke-width="1.3" opacity="0.75"/>
+<circle cx="1735.9" cy="579.5" r="2.6" fill="#9aa5b1"/>
+<path d="M1608.9,623.5 C1695.3,598.4 1665.9,606.5 1735.9,606.5" fill="none" stroke="#9aa5b1" stroke-width="1.3" opacity="0.75"/>
+<circle cx="1735.9" cy="606.5" r="2.6" fill="#9aa5b1"/>
+<path d="M1609.4,631.7 C1695.8,606.6 1665.9,633.5 1735.9,633.5" fill="none" stroke="#9aa5b1" stroke-width="1.3" opacity="0.75"/>
+<circle cx="1735.9" cy="633.5" r="2.6" fill="#9aa5b1"/>
+<path d="M1623.9,734.5 C1713.6,741.4 1688.2,710.1 1758.2,710.1" fill="none" stroke="#3b6fd8" stroke-width="1.3" opacity="0.75"/>
+<circle cx="1758.2" cy="710.1" r="2.6" fill="#3b6fd8"/>
+<path d="M1624.7,742.3 C1714.5,749.2 1688.2,737.1 1758.2,737.1" fill="none" stroke="#3b6fd8" stroke-width="1.3" opacity="0.75"/>
+<circle cx="1758.2" cy="737.1" r="2.6" fill="#3b6fd8"/>
+<path d="M1624.5,750.3 C1714.2,757.2 1688.2,764.1 1758.2,764.1" fill="none" stroke="#3b6fd8" stroke-width="1.3" opacity="0.75"/>
+<circle cx="1758.2" cy="764.1" r="2.6" fill="#3b6fd8"/>
+<path d="M1623.1,757.9 C1712.9,764.8 1688.2,791.1 1758.2,791.1" fill="none" stroke="#3b6fd8" stroke-width="1.3" opacity="0.75"/>
+<circle cx="1758.2" cy="791.1" r="2.6" fill="#3b6fd8"/>
+<path d="M1621.0,764.8 C1710.7,771.7 1688.2,818.1 1758.2,818.1" fill="none" stroke="#3b6fd8" stroke-width="1.3" opacity="0.75"/>
+<circle cx="1758.2" cy="818.1" r="2.6" fill="#3b6fd8"/>
+<path d="M1530.2,929.9 C1599.8,987.0 1551.6,941.4 1621.6,941.4" fill="none" stroke="#9aa5b1" stroke-width="1.3" opacity="0.75"/>
+<circle cx="1621.6" cy="941.4" r="2.6" fill="#9aa5b1"/>
+<path d="M1528.2,939.5 C1597.8,996.6 1551.6,968.4 1621.6,968.4" fill="none" stroke="#9aa5b1" stroke-width="1.3" opacity="0.75"/>
+<circle cx="1621.6" cy="968.4" r="2.6" fill="#9aa5b1"/>
+<path d="M1524.9,947.7 C1594.5,1004.8 1551.6,995.4 1621.6,995.4" fill="none" stroke="#9aa5b1" stroke-width="1.3" opacity="0.75"/>
+<circle cx="1621.6" cy="995.4" r="2.6" fill="#9aa5b1"/>
+<path d="M1521.1,954.4 C1590.6,1011.5 1551.6,1022.4 1621.6,1022.4" fill="none" stroke="#9aa5b1" stroke-width="1.3" opacity="0.75"/>
+<circle cx="1621.6" cy="1022.4" r="2.6" fill="#9aa5b1"/>
+<path d="M1517.1,959.5 C1586.7,1016.6 1551.6,1049.4 1621.6,1049.4" fill="none" stroke="#9aa5b1" stroke-width="1.3" opacity="0.75"/>
+<circle cx="1621.6" cy="1049.4" r="2.6" fill="#9aa5b1"/>
+<path d="M1513.4,963.4 C1583.0,1020.5 1551.6,1076.4 1621.6,1076.4" fill="none" stroke="#9aa5b1" stroke-width="1.3" opacity="0.75"/>
+<circle cx="1621.6" cy="1076.4" r="2.6" fill="#9aa5b1"/>
+<path d="M1510.0,966.4 C1579.6,1023.5 1551.6,1103.4 1621.6,1103.4" fill="none" stroke="#9aa5b1" stroke-width="1.3" opacity="0.75"/>
+<circle cx="1621.6" cy="1103.4" r="2.6" fill="#9aa5b1"/>
+<path d="M1387.8,1045.8 C1432.9,1123.7 1385.5,1166.4 1455.5,1166.4" fill="none" stroke="#3b6fd8" stroke-width="1.3" opacity="0.75"/>
+<circle cx="1455.5" cy="1166.4" r="2.6" fill="#3b6fd8"/>
+<path d="M1384.8,1047.4 C1429.9,1125.3 1385.5,1193.4 1455.5,1193.4" fill="none" stroke="#3b6fd8" stroke-width="1.3" opacity="0.75"/>
+<circle cx="1455.5" cy="1193.4" r="2.6" fill="#3b6fd8"/>
+<path d="M1382.3,1048.5 C1427.4,1126.4 1385.5,1220.4 1455.5,1220.4" fill="none" stroke="#3b6fd8" stroke-width="1.3" opacity="0.75"/>
+<circle cx="1455.5" cy="1220.4" r="2.6" fill="#3b6fd8"/>
+<path d="M1380.3,1049.3 C1425.3,1127.2 1385.5,1247.4 1455.5,1247.4" fill="none" stroke="#3b6fd8" stroke-width="1.3" opacity="0.75"/>
+<circle cx="1455.5" cy="1247.4" r="2.6" fill="#3b6fd8"/>
+<path d="M1225.6,1091.3 C1240.4,1180.0 1180.5,1310.4 1250.5,1310.4" fill="none" stroke="#9aa5b1" stroke-width="1.3" opacity="0.75"/>
+<circle cx="1250.5" cy="1310.4" r="2.6" fill="#9aa5b1"/>
+<path d="M1225.0,1091.3 C1239.8,1180.1 1180.5,1337.4 1250.5,1337.4" fill="none" stroke="#9aa5b1" stroke-width="1.3" opacity="0.75"/>
+<circle cx="1250.5" cy="1337.4" r="2.6" fill="#9aa5b1"/>
+<path d="M1224.5,1091.4 C1239.4,1180.1 1180.5,1364.4 1250.5,1364.4" fill="none" stroke="#9aa5b1" stroke-width="1.3" opacity="0.75"/>
+<circle cx="1250.5" cy="1364.4" r="2.6" fill="#9aa5b1"/>
+<path d="M1224.1,1091.4 C1239.0,1180.2 1180.5,1391.4 1250.5,1391.4" fill="none" stroke="#9aa5b1" stroke-width="1.3" opacity="0.75"/>
+<circle cx="1250.5" cy="1391.4" r="2.6" fill="#9aa5b1"/>
+<path d="M1223.8,1091.4 C1238.6,1180.2 1180.5,1418.4 1250.5,1418.4" fill="none" stroke="#9aa5b1" stroke-width="1.3" opacity="0.75"/>
+<circle cx="1250.5" cy="1418.4" r="2.6" fill="#9aa5b1"/>
+<path d="M1223.5,1091.5 C1238.3,1180.2 1180.5,1445.4 1250.5,1445.4" fill="none" stroke="#9aa5b1" stroke-width="1.3" opacity="0.75"/>
+<circle cx="1250.5" cy="1445.4" r="2.6" fill="#9aa5b1"/>
+<path d="M1060.2,1089.3 C1042.9,1177.6 1102.7,1256.7 1032.7,1256.7" fill="none" stroke="#3b6fd8" stroke-width="1.3" opacity="0.75"/>
+<circle cx="1032.7" cy="1256.7" r="2.6" fill="#3b6fd8"/>
+<path d="M1061.1,1089.4 C1043.8,1177.8 1102.7,1283.7 1032.7,1283.7" fill="none" stroke="#3b6fd8" stroke-width="1.3" opacity="0.75"/>
+<circle cx="1032.7" cy="1283.7" r="2.6" fill="#3b6fd8"/>
+<path d="M1061.9,1089.5 C1044.6,1177.9 1102.7,1310.7 1032.7,1310.7" fill="none" stroke="#3b6fd8" stroke-width="1.3" opacity="0.75"/>
+<circle cx="1032.7" cy="1310.7" r="2.6" fill="#3b6fd8"/>
+<path d="M1062.6,1089.6 C1045.2,1177.9 1102.7,1337.7 1032.7,1337.7" fill="none" stroke="#3b6fd8" stroke-width="1.3" opacity="0.75"/>
+<circle cx="1032.7" cy="1337.7" r="2.6" fill="#3b6fd8"/>
+<path d="M1063.1,1089.7 C1045.8,1178.0 1102.7,1364.7 1032.7,1364.7" fill="none" stroke="#3b6fd8" stroke-width="1.3" opacity="0.75"/>
+<circle cx="1032.7" cy="1364.7" r="2.6" fill="#3b6fd8"/>
+<path d="M805.0,978.4 C740.2,1040.8 780.8,1058.7 710.8,1058.7" fill="none" stroke="#9aa5b1" stroke-width="1.3" opacity="0.75"/>
+<circle cx="710.8" cy="1058.7" r="2.6" fill="#9aa5b1"/>
+<path d="M809.0,982.6 C744.2,1045.1 780.8,1085.7 710.8,1085.7" fill="none" stroke="#9aa5b1" stroke-width="1.3" opacity="0.75"/>
+<circle cx="710.8" cy="1085.7" r="2.6" fill="#9aa5b1"/>
+<path d="M812.6,985.8 C747.8,1048.2 780.8,1112.7 710.8,1112.7" fill="none" stroke="#9aa5b1" stroke-width="1.3" opacity="0.75"/>
+<circle cx="710.8" cy="1112.7" r="2.6" fill="#9aa5b1"/>
+<path d="M815.7,988.1 C750.9,1050.6 780.8,1139.7 710.8,1139.7" fill="none" stroke="#9aa5b1" stroke-width="1.3" opacity="0.75"/>
+<circle cx="710.8" cy="1139.7" r="2.6" fill="#9aa5b1"/>
+<path d="M818.5,989.9 C753.7,1052.3 780.8,1166.7 710.8,1166.7" fill="none" stroke="#9aa5b1" stroke-width="1.3" opacity="0.75"/>
+<circle cx="710.8" cy="1166.7" r="2.6" fill="#9aa5b1"/>
+<path d="M820.8,991.3 C756.0,1053.7 780.8,1193.7 710.8,1193.7" fill="none" stroke="#9aa5b1" stroke-width="1.3" opacity="0.75"/>
+<circle cx="710.8" cy="1193.7" r="2.6" fill="#9aa5b1"/>
+<path d="M708.6,851.3 C626.0,887.0 660.0,860.7 590.0,860.7" fill="none" stroke="#3b6fd8" stroke-width="1.3" opacity="0.75"/>
+<circle cx="590.0" cy="860.7" r="2.6" fill="#3b6fd8"/>
+<path d="M709.9,859.7 C627.3,895.4 660.0,887.7 590.0,887.7" fill="none" stroke="#3b6fd8" stroke-width="1.3" opacity="0.75"/>
+<circle cx="590.0" cy="887.7" r="2.6" fill="#3b6fd8"/>
+<path d="M712.3,867.2 C629.6,902.9 660.0,914.7 590.0,914.7" fill="none" stroke="#3b6fd8" stroke-width="1.3" opacity="0.75"/>
+<circle cx="590.0" cy="914.7" r="2.6" fill="#3b6fd8"/>
+<path d="M715.3,873.7 C632.6,909.4 660.0,941.7 590.0,941.7" fill="none" stroke="#3b6fd8" stroke-width="1.3" opacity="0.75"/>
+<circle cx="590.0" cy="941.7" r="2.6" fill="#3b6fd8"/>
+<path d="M718.5,879.0 C635.9,914.7 660.0,968.7 590.0,968.7" fill="none" stroke="#3b6fd8" stroke-width="1.3" opacity="0.75"/>
+<circle cx="590.0" cy="968.7" r="2.6" fill="#3b6fd8"/>
+<path d="M721.9,883.3 C639.2,919.0 660.0,995.7 590.0,995.7" fill="none" stroke="#3b6fd8" stroke-width="1.3" opacity="0.75"/>
+<circle cx="590.0" cy="995.7" r="2.6" fill="#3b6fd8"/>
+<path d="M688.1,631.4 C599.9,613.3 622.5,566.3 552.5,566.3" fill="none" stroke="#9aa5b1" stroke-width="1.3" opacity="0.75"/>
+<circle cx="552.5" cy="566.3" r="2.6" fill="#9aa5b1"/>
+<path d="M685.5,637.9 C597.3,619.8 622.5,593.3 552.5,593.3" fill="none" stroke="#9aa5b1" stroke-width="1.3" opacity="0.75"/>
+<circle cx="552.5" cy="593.3" r="2.6" fill="#9aa5b1"/>
+<path d="M683.6,645.2 C595.4,627.1 622.5,620.3 552.5,620.3" fill="none" stroke="#9aa5b1" stroke-width="1.3" opacity="0.75"/>
+<circle cx="552.5" cy="620.3" r="2.6" fill="#9aa5b1"/>
+<path d="M682.6,653.1 C594.5,635.0 622.5,647.3 552.5,647.3" fill="none" stroke="#9aa5b1" stroke-width="1.3" opacity="0.75"/>
+<circle cx="552.5" cy="647.3" r="2.6" fill="#9aa5b1"/>
+<path d="M682.9,661.2 C594.7,643.1 622.5,674.3 552.5,674.3" fill="none" stroke="#9aa5b1" stroke-width="1.3" opacity="0.75"/>
+<circle cx="552.5" cy="674.3" r="2.6" fill="#9aa5b1"/>
+<path d="M684.2,669.0 C596.0,650.9 622.5,701.3 552.5,701.3" fill="none" stroke="#9aa5b1" stroke-width="1.3" opacity="0.75"/>
+<circle cx="552.5" cy="701.3" r="2.6" fill="#9aa5b1"/>
+<path d="M686.4,676.0 C598.2,657.9 622.5,728.3 552.5,728.3" fill="none" stroke="#9aa5b1" stroke-width="1.3" opacity="0.75"/>
+<circle cx="552.5" cy="728.3" r="2.6" fill="#9aa5b1"/>
+<path d="M757.3,507.7 C681.1,459.8 703.7,368.3 633.7,368.3" fill="none" stroke="#9aa5b1" stroke-width="1.3" opacity="0.75"/>
+<circle cx="633.7" cy="368.3" r="2.6" fill="#9aa5b1"/>
+<path d="M754.1,510.8 C677.9,462.9 703.7,395.3 633.7,395.3" fill="none" stroke="#9aa5b1" stroke-width="1.3" opacity="0.75"/>
+<circle cx="633.7" cy="395.3" r="2.6" fill="#9aa5b1"/>
+<path d="M750.6,514.9 C674.4,466.9 703.7,422.3 633.7,422.3" fill="none" stroke="#9aa5b1" stroke-width="1.3" opacity="0.75"/>
+<circle cx="633.7" cy="422.3" r="2.6" fill="#9aa5b1"/>
+<path d="M747.0,520.0 C670.8,472.1 703.7,449.3 633.7,449.3" fill="none" stroke="#9aa5b1" stroke-width="1.3" opacity="0.75"/>
+<circle cx="633.7" cy="449.3" r="2.6" fill="#9aa5b1"/>
+<path d="M743.5,526.4 C667.4,478.5 703.7,476.3 633.7,476.3" fill="none" stroke="#9aa5b1" stroke-width="1.3" opacity="0.75"/>
+<circle cx="633.7" cy="476.3" r="2.6" fill="#9aa5b1"/>
+<path d="M740.7,534.1 C664.5,486.2 703.7,503.3 633.7,503.3" fill="none" stroke="#9aa5b1" stroke-width="1.3" opacity="0.75"/>
+<circle cx="633.7" cy="503.3" r="2.6" fill="#9aa5b1"/>
+<path d="M873.6,413.8 C819.2,342.2 850.7,197.3 780.7,197.3" fill="none" stroke="#3b6fd8" stroke-width="1.3" opacity="0.75"/>
+<circle cx="780.7" cy="197.3" r="2.6" fill="#3b6fd8"/>
+<path d="M871.6,414.8 C817.1,343.1 850.7,224.3 780.7,224.3" fill="none" stroke="#3b6fd8" stroke-width="1.3" opacity="0.75"/>
+<circle cx="780.7" cy="224.3" r="2.6" fill="#3b6fd8"/>
+<path d="M869.2,416.0 C814.7,344.3 850.7,251.3 780.7,251.3" fill="none" stroke="#3b6fd8" stroke-width="1.3" opacity="0.75"/>
+<circle cx="780.7" cy="251.3" r="2.6" fill="#3b6fd8"/>
+<path d="M866.4,417.6 C811.9,346.0 850.7,278.3 780.7,278.3" fill="none" stroke="#3b6fd8" stroke-width="1.3" opacity="0.75"/>
+<circle cx="780.7" cy="278.3" r="2.6" fill="#3b6fd8"/>
+<path d="M863.0,419.8 C808.6,348.2 850.7,305.3 780.7,305.3" fill="none" stroke="#3b6fd8" stroke-width="1.3" opacity="0.75"/>
+<circle cx="780.7" cy="305.3" r="2.6" fill="#3b6fd8"/>
+<rect x="767.8" y="32.8" width="357.8" height="122.0" rx="10" fill="#f4f6fa" stroke="#c9ced6" stroke-width="1"/>
+<text x="783.8" y="58.3" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#1f2933">SET</tspan><tspan fill="#5b6573"> k v EX 60 NX</tspan></text>
+<text x="940.7" y="58.3" font-size="12.5" fill="#5b6573">write; TTL; only if absent</text>
+<text x="783.8" y="85.3" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#1f2933">GET</tspan><tspan fill="#5b6573"> k</tspan></text>
+<text x="940.7" y="85.3" font-size="12.5" fill="#5b6573">read</text>
+<text x="783.8" y="112.3" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#1f2933">MGET</tspan><tspan fill="#5b6573"> k1 k2</tspan></text>
+<text x="940.7" y="112.3" font-size="12.5" fill="#5b6573">read many</text>
+<text x="783.8" y="139.3" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#1f2933">INCRBY</tspan><tspan fill="#5b6573"> k 5</tspan></text>
+<text x="940.7" y="139.3" font-size="12.5" fill="#5b6573">atomic add, new value</text>
+<rect x="1341.4" y="87.6" width="414.2" height="149.0" rx="10" fill="#f4f6fa" stroke="#c9ced6" stroke-width="1"/>
+<text x="1357.4" y="113.1" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#1f2933">SETBIT</tspan><tspan fill="#5b6573"> k 7 1</tspan></text>
+<text x="1590.1" y="113.1" font-size="12.5" fill="#5b6573">set bit 7, old bit back</text>
+<text x="1357.4" y="140.1" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#1f2933">GETBIT</tspan><tspan fill="#5b6573"> k 7</tspan></text>
+<text x="1590.1" y="140.1" font-size="12.5" fill="#5b6573">read one bit</text>
+<text x="1357.4" y="167.1" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#1f2933">BITCOUNT</tspan><tspan fill="#5b6573"> k</tspan></text>
+<text x="1590.1" y="167.1" font-size="12.5" fill="#5b6573">count 1 bits</text>
+<text x="1357.4" y="194.1" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#1f2933">BITOP</tspan><tspan fill="#5b6573"> AND dst k1 k2</tspan></text>
+<text x="1590.1" y="194.1" font-size="12.5" fill="#5b6573">combine bitmaps</text>
+<text x="1357.4" y="221.1" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#1f2933">BITFIELD</tspan><tspan fill="#5b6573"> k INCRBY u8 #0 1</tspan></text>
+<text x="1590.1" y="221.1" font-size="12.5" fill="#5b6573">packed small counters</text>
+<rect x="1532.7" y="258.6" width="372.8" height="95.0" rx="10" fill="#f4f6fa" stroke="#c9ced6" stroke-width="1"/>
+<text x="1548.7" y="284.1" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#1f2933">PFADD</tspan><tspan fill="#5b6573"> k a b</tspan></text>
+<text x="1714.0" y="284.1" font-size="12.5" fill="#5b6573">add; 1 if estimate moved</text>
+<text x="1548.7" y="311.1" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#1f2933">PFCOUNT</tspan><tspan fill="#5b6573"> k1 k2</tspan></text>
+<text x="1714.0" y="311.1" font-size="12.5" fill="#5b6573">distinct count, 0.81% error</text>
+<text x="1548.7" y="338.1" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#1f2933">PFMERGE</tspan><tspan fill="#5b6573"> dst k1 k2</tspan></text>
+<text x="1714.0" y="338.1" font-size="12.5" fill="#5b6573">union</text>
+<rect x="1735.9" y="451.0" width="384.3" height="203.0" rx="10" fill="#f4f6fa" stroke="#c9ced6" stroke-width="1"/>
+<text x="1751.9" y="476.5" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#1f2933">HSET</tspan><tspan fill="#5b6573"> k f v f2 v2</tspan></text>
+<text x="1967.7" y="476.5" font-size="12.5" fill="#5b6573">set fields, count new</text>
+<text x="1751.9" y="503.5" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#1f2933">HGET</tspan><tspan fill="#5b6573"> k f</tspan></text>
+<text x="1967.7" y="503.5" font-size="12.5" fill="#5b6573">one field</text>
+<text x="1751.9" y="530.5" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#1f2933">HMGET</tspan><tspan fill="#5b6573"> k f1 f2</tspan></text>
+<text x="1967.7" y="530.5" font-size="12.5" fill="#5b6573">some fields</text>
+<text x="1751.9" y="557.5" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#1f2933">HINCRBY</tspan><tspan fill="#5b6573"> k f 1</tspan></text>
+<text x="1967.7" y="557.5" font-size="12.5" fill="#5b6573">field, then n</text>
+<text x="1751.9" y="584.5" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#1f2933">HDEL</tspan><tspan fill="#5b6573"> k f</tspan></text>
+<text x="1967.7" y="584.5" font-size="12.5" fill="#5b6573">remove field</text>
+<text x="1751.9" y="611.5" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#1f2933">HEXPIRE</tspan><tspan fill="#5b6573"> k 60 FIELDS 1 f</tspan></text>
+<text x="1967.7" y="611.5" font-size="12.5" fill="#5b6573">TTL per field, 7.4+</text>
+<text x="1751.9" y="638.5" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#c8741f">HGETALL</tspan><tspan fill="#5b6573"> k</tspan></text>
+<text x="1967.7" y="638.5" font-size="12.5" fill="#c8741f">every field, O(N)</text>
+<rect x="1758.2" y="689.6" width="415.4" height="149.0" rx="10" fill="#f4f6fa" stroke="#3b6fd8" stroke-width="1"/>
+<text x="1774.2" y="715.1" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#3b6fd8">JSON.SET</tspan><tspan fill="#5b6573"> k $ &#x27;{&quot;n&quot;:1}&#x27;</tspan></text>
+<text x="2040.6" y="715.1" font-size="12.5" fill="#5b6573">write at a path</text>
+<text x="1774.2" y="742.1" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#3b6fd8">JSON.GET</tspan><tspan fill="#5b6573"> k $.n</tspan></text>
+<text x="2040.6" y="742.1" font-size="12.5" fill="#5b6573">read a path</text>
+<text x="1774.2" y="769.1" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#3b6fd8">JSON.NUMINCRBY</tspan><tspan fill="#5b6573"> k $.n 1</tspan></text>
+<text x="2040.6" y="769.1" font-size="12.5" fill="#5b6573">add to a number</text>
+<text x="1774.2" y="796.1" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#3b6fd8">JSON.ARRAPPEND</tspan><tspan fill="#5b6573"> k $.tags &#x27;&quot;x&quot;&#x27;</tspan></text>
+<text x="2040.6" y="796.1" font-size="12.5" fill="#5b6573">push into an array</text>
+<text x="1774.2" y="823.1" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#3b6fd8">JSON.DEL</tspan><tspan fill="#5b6573"> k $.n</tspan></text>
+<text x="2040.6" y="823.1" font-size="12.5" fill="#5b6573">remove a path</text>
+<rect x="1621.6" y="920.9" width="399.3" height="203.0" rx="10" fill="#f4f6fa" stroke="#c9ced6" stroke-width="1"/>
+<text x="1637.6" y="946.4" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#1f2933">LPUSH</tspan><tspan fill="#5b6573"> k v</tspan></text>
+<text x="1861.8" y="946.4" font-size="12.5" fill="#5b6573">push left, new length</text>
+<text x="1637.6" y="973.4" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#1f2933">RPOP</tspan><tspan fill="#5b6573"> k</tspan></text>
+<text x="1861.8" y="973.4" font-size="12.5" fill="#5b6573">pop right (FIFO)</text>
+<text x="1637.6" y="1000.4" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#1f2933">BRPOP</tspan><tspan fill="#5b6573"> k 0</tspan></text>
+<text x="1861.8" y="1000.4" font-size="12.5" fill="#5b6573">wait for an item</text>
+<text x="1637.6" y="1027.4" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#1f2933">LMOVE</tspan><tspan fill="#5b6573"> src dst RIGHT LEFT</tspan></text>
+<text x="1861.8" y="1027.4" font-size="12.5" fill="#5b6573">pop + push in one step</text>
+<text x="1637.6" y="1054.4" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#1f2933">LTRIM</tspan><tspan fill="#5b6573"> k 0 99</tspan></text>
+<text x="1861.8" y="1054.4" font-size="12.5" fill="#5b6573">keep first 100</text>
+<text x="1637.6" y="1081.4" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#1f2933">LLEN</tspan><tspan fill="#5b6573"> k</tspan></text>
+<text x="1861.8" y="1081.4" font-size="12.5" fill="#5b6573">length</text>
+<text x="1637.6" y="1108.4" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#c8741f">LRANGE</tspan><tspan fill="#5b6573"> k 0 -1</tspan></text>
+<text x="1861.8" y="1108.4" font-size="12.5" fill="#c8741f">whole list, O(N)</text>
+<rect x="1455.5" y="1145.9" width="355.2" height="122.0" rx="10" fill="#f4f6fa" stroke="#3b6fd8" stroke-width="1"/>
+<text x="1471.5" y="1171.4" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#3b6fd8">ARSET</tspan><tspan fill="#5b6573"> k 0 a b</tspan></text>
+<text x="1645.2" y="1171.4" font-size="12.5" fill="#5b6573">set from index 0 on</text>
+<text x="1471.5" y="1198.4" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#3b6fd8">ARGET</tspan><tspan fill="#5b6573"> k 5</tspan></text>
+<text x="1645.2" y="1198.4" font-size="12.5" fill="#5b6573">one index; nil if unset</text>
+<text x="1471.5" y="1225.4" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#3b6fd8">ARMSET</tspan><tspan fill="#5b6573"> k 0 a 900 b</tspan></text>
+<text x="1645.2" y="1225.4" font-size="12.5" fill="#5b6573">scattered indexes</text>
+<text x="1471.5" y="1252.4" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#3b6fd8">ARINSERT</tspan><tspan fill="#5b6573"> k a b</tspan></text>
+<text x="1645.2" y="1252.4" font-size="12.5" fill="#5b6573">write at the cursor</text>
+<rect x="1250.5" y="1289.9" width="486.2" height="176.0" rx="10" fill="#f4f6fa" stroke="#c9ced6" stroke-width="1"/>
+<text x="1266.5" y="1315.4" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#1f2933">XADD</tspan><tspan fill="#5b6573"> k * f v</tspan></text>
+<text x="1558.2" y="1315.4" font-size="12.5" fill="#5b6573">append, server assigns ID</text>
+<text x="1266.5" y="1342.4" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#1f2933">XRANGE</tspan><tspan fill="#5b6573"> k - + COUNT 10</tspan></text>
+<text x="1558.2" y="1342.4" font-size="12.5" fill="#5b6573">read by ID range</text>
+<text x="1266.5" y="1369.4" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#1f2933">XREAD</tspan><tspan fill="#5b6573"> BLOCK 0 STREAMS k $</tspan></text>
+<text x="1558.2" y="1369.4" font-size="12.5" fill="#5b6573">wait for new entries</text>
+<text x="1266.5" y="1396.4" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#1f2933">XGROUP</tspan><tspan fill="#5b6573"> CREATE k g $ MKSTREAM</tspan></text>
+<text x="1558.2" y="1396.4" font-size="12.5" fill="#5b6573">make consumer group</text>
+<text x="1266.5" y="1423.4" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#c8741f">XREADGROUP</tspan><tspan fill="#5b6573"> GROUP g c STREAMS k &gt;</tspan></text>
+<text x="1558.2" y="1423.4" font-size="12.5" fill="#c8741f">&gt; = never delivered</text>
+<text x="1266.5" y="1450.4" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#1f2933">XACK</tspan><tspan fill="#5b6573"> k g id</tspan></text>
+<text x="1558.2" y="1450.4" font-size="12.5" fill="#5b6573">done; leaves pending list</text>
+<rect x="545.3" y="1236.2" width="487.4" height="149.0" rx="10" fill="#f4f6fa" stroke="#3b6fd8" stroke-width="1"/>
+<text x="561.3" y="1261.7" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#3b6fd8">TS.CREATE</tspan><tspan fill="#5b6573"> k RETENTION 86400000</tspan></text>
+<text x="886.7" y="1261.7" font-size="12.5" fill="#5b6573">keep 1 day (ms)</text>
+<text x="561.3" y="1288.7" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#3b6fd8">TS.ADD</tspan><tspan fill="#5b6573"> k * 21.5</tspan></text>
+<text x="886.7" y="1288.7" font-size="12.5" fill="#5b6573">sample at now</text>
+<text x="561.3" y="1315.7" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#3b6fd8">TS.GET</tspan><tspan fill="#5b6573"> k</tspan></text>
+<text x="886.7" y="1315.7" font-size="12.5" fill="#5b6573">latest sample</text>
+<text x="561.3" y="1342.7" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#3b6fd8">TS.RANGE</tspan><tspan fill="#5b6573"> k - + AGGREGATION avg 60000</tspan></text>
+<text x="886.7" y="1342.7" font-size="12.5" fill="#5b6573">1-minute averages</text>
+<text x="561.3" y="1369.7" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#3b6fd8">TS.MRANGE</tspan><tspan fill="#5b6573"> - + FILTER room=a</tspan></text>
+<text x="886.7" y="1369.7" font-size="12.5" fill="#5b6573">many series by label</text>
+<rect x="417.2" y="1038.2" width="293.6" height="176.0" rx="10" fill="#f4f6fa" stroke="#c9ced6" stroke-width="1"/>
+<text x="433.2" y="1063.7" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#1f2933">SADD</tspan><tspan fill="#5b6573"> k m</tspan></text>
+<text x="564.8" y="1063.7" font-size="12.5" fill="#5b6573">add, 1 if new</text>
+<text x="433.2" y="1090.7" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#1f2933">SREM</tspan><tspan fill="#5b6573"> k m</tspan></text>
+<text x="564.8" y="1090.7" font-size="12.5" fill="#5b6573">remove</text>
+<text x="433.2" y="1117.7" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#1f2933">SISMEMBER</tspan><tspan fill="#5b6573"> k m</tspan></text>
+<text x="564.8" y="1117.7" font-size="12.5" fill="#5b6573">test, 1 or 0</text>
+<text x="433.2" y="1144.7" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#1f2933">SCARD</tspan><tspan fill="#5b6573"> k</tspan></text>
+<text x="564.8" y="1144.7" font-size="12.5" fill="#5b6573">size (CARD, not LEN)</text>
+<text x="433.2" y="1171.7" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#1f2933">SINTER</tspan><tspan fill="#5b6573"> k1 k2</tspan></text>
+<text x="564.8" y="1171.7" font-size="12.5" fill="#5b6573">common members</text>
+<text x="433.2" y="1198.7" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#c8741f">SMEMBERS</tspan><tspan fill="#5b6573"> k</tspan></text>
+<text x="564.8" y="1198.7" font-size="12.5" fill="#c8741f">every member, O(N)</text>
+<rect x="169.3" y="840.2" width="420.7" height="176.0" rx="10" fill="#f4f6fa" stroke="#3b6fd8" stroke-width="1"/>
+<text x="185.3" y="865.7" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#3b6fd8">BF.RESERVE</tspan><tspan fill="#5b6573"> k 0.01 1000000</tspan></text>
+<text x="418.0" y="865.7" font-size="12.5" fill="#5b6573">error rate, capacity</text>
+<text x="185.3" y="892.7" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#3b6fd8">BF.ADD</tspan><tspan fill="#5b6573"> k x</tspan></text>
+<text x="418.0" y="892.7" font-size="12.5" fill="#5b6573">Bloom filter add</text>
+<text x="185.3" y="919.7" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#3b6fd8">BF.EXISTS</tspan><tspan fill="#5b6573"> k x</tspan></text>
+<text x="418.0" y="919.7" font-size="12.5" fill="#5b6573">maybe yes, surely no</text>
+<text x="185.3" y="946.7" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#3b6fd8">CF.DEL</tspan><tspan fill="#5b6573"> k x</tspan></text>
+<text x="418.0" y="946.7" font-size="12.5" fill="#5b6573">cuckoo filter can delete</text>
+<text x="185.3" y="973.7" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#3b6fd8">CMS.INCRBY</tspan><tspan fill="#5b6573"> k x 1</tspan></text>
+<text x="418.0" y="973.7" font-size="12.5" fill="#5b6573">frequency estimate</text>
+<text x="185.3" y="1000.7" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#3b6fd8">TOPK.ADD</tspan><tspan fill="#5b6573"> k x</tspan></text>
+<text x="418.0" y="1000.7" font-size="12.5" fill="#5b6573">track heavy hitters</text>
+<rect x="160.4" y="545.8" width="392.1" height="203.0" rx="10" fill="#f4f6fa" stroke="#c9ced6" stroke-width="1"/>
+<text x="176.4" y="571.3" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#c8741f">ZADD</tspan><tspan fill="#5b6573"> k 100 m</tspan></text>
+<text x="426.0" y="571.3" font-size="12.5" fill="#c8741f">score first</text>
+<text x="176.4" y="598.3" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#1f2933">ZINCRBY</tspan><tspan fill="#5b6573"> k 5 m</tspan></text>
+<text x="426.0" y="598.3" font-size="12.5" fill="#5b6573">n, then member</text>
+<text x="176.4" y="625.3" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#1f2933">ZSCORE</tspan><tspan fill="#5b6573"> k m</tspan></text>
+<text x="426.0" y="625.3" font-size="12.5" fill="#5b6573">read score</text>
+<text x="176.4" y="652.3" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#1f2933">ZREVRANK</tspan><tspan fill="#5b6573"> k m</tspan></text>
+<text x="426.0" y="652.3" font-size="12.5" fill="#5b6573">rank from the top</text>
+<text x="176.4" y="679.3" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#1f2933">ZRANGE</tspan><tspan fill="#5b6573"> k 0 9 REV WITHSCORES</tspan></text>
+<text x="426.0" y="679.3" font-size="12.5" fill="#5b6573">top 10</text>
+<text x="176.4" y="706.3" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#1f2933">ZRANGE</tspan><tspan fill="#5b6573"> k 100 200 BYSCORE</tspan></text>
+<text x="426.0" y="706.3" font-size="12.5" fill="#5b6573">by score range</text>
+<text x="176.4" y="733.3" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#1f2933">ZREM</tspan><tspan fill="#5b6573"> k m</tspan></text>
+<text x="426.0" y="733.3" font-size="12.5" fill="#5b6573">remove</text>
+<rect x="80.8" y="347.8" width="552.9" height="176.0" rx="10" fill="#f4f6fa" stroke="#c9ced6" stroke-width="1"/>
+<text x="96.8" y="373.3" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#c8741f">GEOADD</tspan><tspan fill="#5b6573"> k lon lat m</tspan></text>
+<text x="481.2" y="373.3" font-size="12.5" fill="#c8741f">longitude first</text>
+<text x="96.8" y="400.3" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#1f2933">GEOSEARCH</tspan><tspan fill="#5b6573"> k FROMMEMBER m BYRADIUS 5 km ASC</tspan></text>
+<text x="481.2" y="400.3" font-size="12.5" fill="#5b6573">nearby, closest first</text>
+<text x="96.8" y="427.3" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#1f2933">GEOSEARCH</tspan><tspan fill="#5b6573"> k FROMLONLAT lon lat BYBOX 4 2 km</tspan></text>
+<text x="481.2" y="427.3" font-size="12.5" fill="#5b6573">inside a box</text>
+<text x="96.8" y="454.3" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#1f2933">GEODIST</tspan><tspan fill="#5b6573"> k m1 m2 km</tspan></text>
+<text x="481.2" y="454.3" font-size="12.5" fill="#5b6573">distance</text>
+<text x="96.8" y="481.3" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#1f2933">GEOPOS</tspan><tspan fill="#5b6573"> k m</tspan></text>
+<text x="481.2" y="481.3" font-size="12.5" fill="#5b6573">coordinates back</text>
+<text x="96.8" y="508.3" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#1f2933">GEOHASH</tspan><tspan fill="#5b6573"> k m</tspan></text>
+<text x="481.2" y="508.3" font-size="12.5" fill="#5b6573">geohash string</text>
+<rect x="276.4" y="176.8" width="504.3" height="149.0" rx="10" fill="#f4f6fa" stroke="#3b6fd8" stroke-width="1"/>
+<text x="292.4" y="202.3" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#3b6fd8">VADD</tspan><tspan fill="#5b6573"> k VALUES 3 0.1 0.2 0.3 m</tspan></text>
+<text x="634.7" y="202.3" font-size="12.5" fill="#5b6573">add embedding</text>
+<text x="292.4" y="229.3" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#3b6fd8">VSIM</tspan><tspan fill="#5b6573"> k ELE m COUNT 10</tspan></text>
+<text x="634.7" y="229.3" font-size="12.5" fill="#5b6573">10 most similar to m</text>
+<text x="292.4" y="256.3" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#3b6fd8">VSIM</tspan><tspan fill="#5b6573"> k VALUES 3 0.1 0.2 0.3 WITHSCORES</tspan></text>
+<text x="634.7" y="256.3" font-size="12.5" fill="#5b6573">similar to a vector</text>
+<text x="292.4" y="283.3" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#3b6fd8">VREM</tspan><tspan fill="#5b6573"> k m</tspan></text>
+<text x="634.7" y="283.3" font-size="12.5" fill="#5b6573">remove</text>
+<text x="292.4" y="310.3" font-family='ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' font-size="14"><tspan font-weight="700" fill="#3b6fd8">VCARD</tspan><tspan fill="#5b6573"> k</tspan></text>
+<text x="634.7" y="310.3" font-size="12.5" fill="#5b6573">size</text>
+<circle cx="1133.2" cy="400.3" r="56" fill="#ffffff" stroke="#1f2933" stroke-width="2.5"/>
+<text x="1133.2" y="396.3" text-anchor="middle" font-size="16" font-weight="700" fill="#1f2933">string</text>
+<text x="1133.2" y="420.3" text-anchor="middle" font-size="11" fill="#5b6573">core</text>
+<circle cx="1281.8" cy="416.2" r="56" fill="#ffffff" stroke="#1f2933" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="1281.8" y="412.2" text-anchor="middle" font-size="16" font-weight="700" fill="#1f2933">bitmap</text>
+<text x="1281.8" y="436.2" text-anchor="middle" font-size="11" fill="#5b6573">inside a</text>
+<text x="1281.8" y="449.2" text-anchor="middle" font-size="11" fill="#5b6573">string</text>
+<circle cx="1413.5" cy="470.8" r="56" fill="#ffffff" stroke="#1f2933" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="1413.5" y="457.8" text-anchor="middle" font-size="16" font-weight="700" fill="#1f2933">Hyper</text>
+<text x="1413.5" y="475.8" text-anchor="middle" font-size="16" font-weight="700" fill="#1f2933">LogLog</text>
+<text x="1413.5" y="499.8" text-anchor="middle" font-size="11" fill="#5b6573">inside a</text>
+<text x="1413.5" y="512.8" text-anchor="middle" font-size="11" fill="#5b6573">string</text>
+<circle cx="1553.4" cy="630.9" r="56" fill="#ffffff" stroke="#1f2933" stroke-width="2.5"/>
+<text x="1553.4" y="626.9" text-anchor="middle" font-size="16" font-weight="700" fill="#1f2933">hash</text>
+<text x="1553.4" y="650.9" text-anchor="middle" font-size="11" fill="#5b6573">core</text>
+<circle cx="1568.8" cy="744.6" r="56" fill="#e3ecfb" stroke="#3b6fd8" stroke-width="2.5"/>
+<text x="1568.8" y="740.6" text-anchor="middle" font-size="16" font-weight="700" fill="#1f2933">JSON</text>
+<text x="1568.8" y="764.6" text-anchor="middle" font-size="11" fill="#3b6fd8">Redis 8.0</text>
+<circle cx="1474.7" cy="923.0" r="56" fill="#ffffff" stroke="#1f2933" stroke-width="2.5"/>
+<text x="1474.7" y="919.0" text-anchor="middle" font-size="16" font-weight="700" fill="#1f2933">list</text>
+<text x="1474.7" y="943.0" text-anchor="middle" font-size="11" fill="#5b6573">core</text>
+<circle cx="1360.4" cy="997.0" r="56" fill="#e3ecfb" stroke="#3b6fd8" stroke-width="2.5"/>
+<text x="1360.4" y="993.0" text-anchor="middle" font-size="16" font-weight="700" fill="#1f2933">array</text>
+<text x="1360.4" y="1017.0" text-anchor="middle" font-size="11" fill="#3b6fd8">Redis 8.8</text>
+<circle cx="1219.2" cy="1035.6" r="56" fill="#ffffff" stroke="#1f2933" stroke-width="2.5"/>
+<text x="1219.2" y="1031.6" text-anchor="middle" font-size="16" font-weight="700" fill="#1f2933">stream</text>
+<text x="1219.2" y="1055.6" text-anchor="middle" font-size="11" fill="#5b6573">core, 5.0</text>
+<circle cx="1069.2" cy="1034.0" r="56" fill="#e3ecfb" stroke="#3b6fd8" stroke-width="2.5"/>
+<text x="1069.2" y="1030.0" text-anchor="middle" font-size="16" font-weight="700" fill="#1f2933">time series</text>
+<text x="1069.2" y="1054.0" text-anchor="middle" font-size="11" fill="#3b6fd8">Redis 8.0</text>
+<circle cx="847.6" cy="942.1" r="56" fill="#ffffff" stroke="#1f2933" stroke-width="2.5"/>
+<text x="847.6" y="938.1" text-anchor="middle" font-size="16" font-weight="700" fill="#1f2933">set</text>
+<text x="847.6" y="962.1" text-anchor="middle" font-size="11" fill="#5b6573">core</text>
+<circle cx="764.5" cy="846.9" r="56" fill="#e3ecfb" stroke="#3b6fd8" stroke-width="2.5"/>
+<text x="764.5" y="842.9" text-anchor="middle" font-size="16" font-weight="700" fill="#1f2933">probabilistic</text>
+<text x="764.5" y="866.9" text-anchor="middle" font-size="11" fill="#3b6fd8">Redis 8.0</text>
+<circle cx="738.6" cy="655.7" r="56" fill="#ffffff" stroke="#1f2933" stroke-width="2.5"/>
+<text x="738.6" y="651.7" text-anchor="middle" font-size="16" font-weight="700" fill="#1f2933">sorted set</text>
+<text x="738.6" y="675.7" text-anchor="middle" font-size="11" fill="#5b6573">core</text>
+<circle cx="794.5" cy="549.6" r="56" fill="#ffffff" stroke="#1f2933" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="794.5" y="545.6" text-anchor="middle" font-size="16" font-weight="700" fill="#1f2933">geo</text>
+<text x="794.5" y="569.6" text-anchor="middle" font-size="11" fill="#5b6573">inside a</text>
+<text x="794.5" y="582.6" text-anchor="middle" font-size="11" fill="#5b6573">sorted set</text>
+<circle cx="895.7" cy="465.3" r="56" fill="#e3ecfb" stroke="#3b6fd8" stroke-width="2.5"/>
+<text x="895.7" y="461.3" text-anchor="middle" font-size="16" font-weight="700" fill="#1f2933">vector set</text>
+<text x="895.7" y="485.3" text-anchor="middle" font-size="11" fill="#3b6fd8">Redis 8.0</text>
+<circle cx="74" cy="1475" r="13" fill="#fff" stroke="#1f2933" stroke-width="2.5"/>
+<text x="98" y="1480" font-size="15" fill="#1f2933">built-in type</text>
+<circle cx="634" cy="1475" r="13" fill="#fff" stroke="#1f2933" stroke-width="2" stroke-dasharray="5 3"/>
+<text x="658" y="1480" font-size="15" fill="#1f2933">stored inside another type (TYPE says string / zset)</text>
+<circle cx="1194" cy="1475" r="13" fill="#e3ecfb" stroke="#3b6fd8" stroke-width="2.5"/>
+<text x="1218" y="1480" font-size="15" fill="#1f2933">added to Redis Open Source in 8.0 or later; the tag gives the version</text>
+<text x="60" y="1521" font-size="15" fill="#c8741f" font-weight="700">orange</text>
+<text x="124" y="1521" font-size="15" fill="#1f2933">= the trap to remember: argument order, a read that grows with size, or a special ID</text>
+</svg>

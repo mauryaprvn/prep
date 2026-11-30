@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 520" width="1200" height="520" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2430; white-space: pre; }
+  .t { font-size: 21px; font-weight: 600; }
+  .l { font-size: 17px; }
+  .s { font-size: 15px; fill: #8b919c; }
+  .m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 17px; }
+  .mb { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 22px; }
+  .ms { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14px; fill: #8b919c; }
+</style>
+<rect width="1200" height="520" fill="#ffffff"/>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#1f2430"/></marker></defs>
+<text class="t" x="40" y="50" text-anchor="start">Trending queries for the last hour: per-minute sketches on 20 servers, merged by one aggregator</text>
+<rect x="40" y="90" width="280" height="170" rx="8" fill="#fafbfc" stroke="#d9dde3" stroke-width="1.5"/>
+<text class="l" x="58" y="122" text-anchor="start" style="fill:#1f2430;font-weight:600">20 API servers</text>
+<text class="m" x="58" y="152" text-anchor="start" style="fill:#1f2430">per minute, each keeps:</text>
+<text class="m" x="58" y="176" text-anchor="start" style="fill:#1f2430">sketch 5 × 27,183</text>
+<text class="ms" x="58" y="200" text-anchor="start">  544 KB</text>
+<text class="m" x="58" y="224" text-anchor="start" style="fill:#1f2430">candidates above φ·N_i</text>
+<line x1="320" y1="175" x2="478" y2="175" stroke="#1f2430" stroke-width="2" marker-end="url(#a)"/>
+<text class="ms" x="399" y="160" text-anchor="middle">every minute</text>
+<text class="ms" x="399" y="200" text-anchor="middle">(server, minute)</text>
+<text class="ms" x="399" y="220" text-anchor="middle">10.9 MB in all</text>
+<rect x="480" y="90" width="340" height="230" rx="8" fill="#dcefe5" stroke="#2c7a5b" stroke-width="1.5"/>
+<text class="l" x="498" y="122" text-anchor="start" style="fill:#2c7a5b;font-weight:600">Aggregator</text>
+<text class="m" x="498" y="152" text-anchor="start" style="fill:#1f2430">store shipments by ID</text>
+<text class="m" x="498" y="176" text-anchor="start" style="fill:#1f2430">minute = sum of 20 sketches</text>
+<text class="m" x="498" y="200" text-anchor="start" style="fill:#1f2430">hour = hour + new − old</text>
+<text class="m" x="498" y="224" text-anchor="start" style="fill:#1f2430">rank 60 minutes' candidates</text>
+<text class="ms" x="498" y="248" text-anchor="start">  by the hour sketch</text>
+<line x1="820" y1="150" x2="898" y2="150" stroke="#1f2430" stroke-width="2" marker-end="url(#a)"/>
+<text class="ms" x="859" y="135" text-anchor="middle">top 100</text>
+<rect x="900" y="90" width="260" height="110" rx="8" fill="#fafbfc" stroke="#d9dde3" stroke-width="1.5"/>
+<text class="l" x="918" y="122" text-anchor="start" style="fill:#1f2430;font-weight:600">Trending store</text>
+<text class="m" x="918" y="152" text-anchor="start" style="fill:#1f2430">top 100 + estimates</text>
+<line x1="1030" y1="200" x2="1030" y2="248" stroke="#1f2430" stroke-width="2" marker-end="url(#a)"/>
+<text class="ms" x="1045" y="230" text-anchor="start">read</text>
+<rect x="900" y="250" width="260" height="70" rx="8" fill="#fafbfc" stroke="#d9dde3" stroke-width="1.5"/>
+<text class="l" x="918" y="282" text-anchor="start" style="fill:#1f2430;font-weight:600">Trending panel</text>
+<line x1="898" y1="400" x2="822" y2="300" stroke="#1f2430" stroke-width="2" marker-end="url(#a)"/>
+<text class="ms" x="872" y="350" text-anchor="middle">estimate(q)</text>
+<rect x="900" y="360" width="260" height="80" rx="8" fill="#fafbfc" stroke="#d9dde3" stroke-width="1.5"/>
+<text class="l" x="918" y="392" text-anchor="start" style="fill:#1f2430;font-weight:600">Ranking service</text>
+<text class="ms" x="918" y="422" text-anchor="start">  point lookups</text>
+<line x1="150" y1="260" x2="150" y2="358" stroke="#1f2430" stroke-width="2" marker-end="url(#a)"/>
+<text class="ms" x="165" y="315" text-anchor="start">raw query log</text>
+<rect x="40" y="360" width="780" height="80" rx="8" fill="#ffffff" stroke="#d9dde3" stroke-width="1.5"/>
+<text class="l" x="58" y="392" text-anchor="start" style="fill:#1f2430;font-weight:600">Batch job</text>
+<text class="m" x="58" y="422" text-anchor="start" style="fill:#1f2430">exact recount for reports that need exact numbers</text>
+<text class="s" x="40" y="490" text-anchor="start">A retried shipment replaces the stored copy with the same ID, so it can't be added twice. A restart rebuilds the hour from stored shipments.</text>
+</svg>
