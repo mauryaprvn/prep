@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="233" viewBox="0 0 1120 233" role="img" aria-labelledby="title desc">
+  <title id="title">The service-owned workflow nanny</title>
+  <desc id="desc">A nanny claims a durable outbox row, uses the same start key on retries and saves the engine receipt under its claim generation.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#597085"/></marker>
+  </defs>
+  <style>
+    text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #172d41; }
+    .heading { font-size: 17px; font-weight: 700; }
+    .label { font-size: 15px; fill: #334d62; }
+    .small { font-size: 13px; fill: #40586d; }
+    .key, .value { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .key { font-size: 14px; fill: #40586d; }
+    .value { font-size: 15px; }
+    .number { font-size: 13px; font-weight: 700; fill: #23577e; }
+    .circle { fill: #edf5fb; stroke: #8baac2; }
+    .line { fill: none; stroke: #597085; stroke-width: 1.5; }
+    .grid { fill: none; stroke: #a4b4c1; stroke-width: 1; }
+    .dash { fill: none; stroke: #597085; stroke-width: 1.5; stroke-dasharray: 5 4; }
+    .box { fill: #fff; stroke: #a4b4c1; stroke-width: 1.15; }
+    .blue { fill: #edf5fc; }
+    .green { fill: #edf6f0; stroke: #8fb5a0; }
+    .amber { fill: #fff7eb; stroke: #c9ae84; }
+  </style>
+  <rect width="1120" height="233" fill="#fff"/>
+  <path d="M232 79H311" class="line" marker-end="url(#arrow)"/><text x="271.5" y="70" class="small" text-anchor="middle">Due row</text>
+  <path d="M532 79H611" class="line" marker-end="url(#arrow)"/><text x="571.5" y="70" class="small" text-anchor="middle">Start key</text>
+  <path d="M833 79H912" class="line" marker-end="url(#arrow)"/><text x="872.5" y="70" class="small" text-anchor="middle">Run r123</text>
+  <rect x="20" y="37" width="212" height="102" rx="7" class="box blue"/>
+  <circle cx="38" cy="58" r="11" class="circle"/><text x="38" y="62" class="number" text-anchor="middle">1</text>
+  <text x="56" y="64" class="heading" text-anchor="start">Local outbox</text>
+  <text x="34" y="88" class="label" text-anchor="start">c123 · PENDING</text>
+  <text x="34" y="107" class="label" text-anchor="start">Start key + payload</text>
+  <rect x="311" y="37" width="221" height="102" rx="7" class="box "/>
+  <circle cx="329" cy="58" r="11" class="circle"/><text x="329" y="62" class="number" text-anchor="middle">2</text>
+  <text x="347" y="64" class="heading" text-anchor="start">Nanny claims row</text>
+  <text x="325" y="88" class="label" text-anchor="start">Claim deadline</text>
+  <text x="325" y="107" class="label" text-anchor="start">Generation 1</text>
+  <rect x="611" y="37" width="222" height="102" rx="7" class="box blue"/>
+  
+  <text x="625" y="64" class="heading" text-anchor="start">Run shard</text>
+  <text x="625" y="88" class="label" text-anchor="start">StartWorkflow</text>
+  <text x="625" y="107" class="label" text-anchor="start">Stored start receipt</text>
+  <rect x="912" y="37" width="188" height="102" rx="7" class="box green"/>
+  <circle cx="930" cy="58" r="11" class="circle"/><text x="930" y="62" class="number" text-anchor="middle">3</text>
+  <text x="948" y="64" class="heading" text-anchor="start">Save receipt</text>
+  <text x="926" y="88" class="label" text-anchor="start">Claim still current</text>
+  <text x="926" y="107" class="label" text-anchor="start">Mark delivered</text>
+  <path d="M720 140V179H427V143" class="dash" marker-end="url(#arrow)"/>
+  <text x="575" y="206" class="small" text-anchor="middle">On timeout or claim expiry, retry the same start key</text>
+</svg>

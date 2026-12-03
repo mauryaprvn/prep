@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 400" width="1200" height="400" role="img" aria-label="booking-h7 is cancelled before p7 is approved, so the approval is cancelled and Dan keeps the seat" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2933; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #5b6573; }
+  .okt { fill: #2f8a4a; }
+  .hlt { fill: #c8741f; }
+  .newt { fill: #3b6fd8; }
+  .band { font-size: 13px; font-weight: 600; letter-spacing: 1px; fill: #5b6573; }
+  .panel { fill: #f4f6fa; stroke: #d5dbe6; }
+  .box { fill: #ffffff; stroke: #c9ced6; stroke-width: 1.5; }
+  .box-ink { fill: #ffffff; stroke: #1f2933; stroke-width: 1.5; }
+  .box-new { fill: #ffffff; stroke: #3b6fd8; stroke-width: 2.5; }
+  .box-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
+  .box-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 2; }
+  .cell { fill: #eef0f3; stroke: #c9ced6; }
+  .cell-new { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .cell-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 1.5; }
+  .cell-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 1.5; }
+  .bar { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .bar-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
+  .ln { stroke: #1f2933; stroke-width: 2; fill: none; }
+  .ln-grey { stroke: #5b6573; stroke-width: 2; fill: none; }
+  .ln-hl { stroke: #c8741f; stroke-width: 2.5; fill: none; }
+  .ln-new { stroke: #3b6fd8; stroke-width: 2; fill: none; }
+  .ln-ok { stroke: #2f8a4a; stroke-width: 2; fill: none; }
+  .ln-dash { stroke: #5b6573; stroke-width: 1.5; fill: none; stroke-dasharray: 6 5; }
+  .axis { stroke: #c9ced6; stroke-width: 1.5; fill: none; }
+  .head { fill: #1f2933; }
+  .head-mute { fill: #5b6573; }
+  .head-hl { fill: #c8741f; }
+  .head-new { fill: #3b6fd8; }
+  .head-ok { fill: #2f8a4a; }
+  .dot { fill: #1f2933; }
+  .dot-t { fill: #ffffff; font-size: 13px; font-weight: 700; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-mute" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-hl" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-new" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-ok" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+<rect width="1200" height="400" fill="#ffffff"/>
+<text class="muted" font-size="13" text-anchor="middle" x="210.0" y="44">12:10</text>
+<text class="muted" font-size="13" text-anchor="middle" x="410.0" y="44">12:15</text>
+<text class="muted" font-size="13" text-anchor="middle" x="610.0" y="44">12:20</text>
+<text class="hlt" font-size="13" font-weight="600" text-anchor="middle" x="810.0" y="44">12:25</text>
+<text class="muted" font-size="13" text-anchor="middle" x="890.0" y="44">12:27</text>
+<text class="muted" font-size="13" text-anchor="middle" x="970.0" y="44">12:29</text>
+<text class="hlt" font-size="13" font-weight="600" text-anchor="middle" x="1050.0" y="44">12:31</text>
+<rect class="panel" x="20" y="60" width="1160" height="88" rx="12"/>
+<text class="mono" font-size="15" font-weight="600" x="40" y="110">seat 14C</text>
+<rect class="panel" x="20" y="160" width="1160" height="88" rx="12"/>
+<text class="mono" font-size="15" font-weight="600" x="40" y="210">booking-h7</text>
+<rect class="panel" x="20" y="260" width="1160" height="88" rx="12"/>
+<text class="mono" font-size="15" font-weight="600" x="40" y="310">payment p7</text>
+<rect class="cell-new" x="210.0" y="76" width="596.0" height="56" rx="5"/>
+<text font-size="14" font-weight="600" text-anchor="middle" x="508.0" y="109">confirming for h7</text>
+<rect class="cell-ok" x="810.0" y="76" width="76.0" height="56" rx="5"/>
+<text font-size="14" font-weight="600" text-anchor="middle" x="848.0" y="109">available</text>
+<rect class="cell-new" x="890.0" y="76" width="76.0" height="56" rx="5"/>
+<text font-size="14" font-weight="600" text-anchor="middle" x="928.0" y="100">Dan</text>
+<text class="muted" font-size="12" text-anchor="middle" x="928.0" y="120">h8</text>
+<rect class="cell-ok" x="970.0" y="76" width="196.0" height="56" rx="5"/>
+<text font-size="14" font-weight="600" text-anchor="middle" x="1068.0" y="109">sold to Dan, booking-h8</text>
+<rect class="cell-new" x="210.0" y="176" width="596.0" height="56" rx="5"/>
+<text font-size="14" font-weight="600" text-anchor="middle" x="508.0" y="200">authorizing</text>
+<text class="muted" font-size="12" text-anchor="middle" x="508.0" y="220">confirm_by is 12:25</text>
+<rect class="cell" x="810.0" y="176" width="356.0" height="56" rx="5"/>
+<text font-size="14" font-weight="600" text-anchor="middle" x="988.0" y="200">cancelled</text>
+<text class="muted" font-size="12" text-anchor="middle" x="988.0" y="220">it can't change back</text>
+<rect class="cell-hl" x="210.0" y="276" width="596.0" height="56" rx="5"/>
+<text font-size="14" font-weight="600" text-anchor="middle" x="508.0" y="309">no result yet</text>
+<rect class="cell-hl" x="810.0" y="276" width="236.0" height="56" rx="5"/>
+<text font-size="14" font-weight="600" text-anchor="middle" x="928.0" y="300">still no result</text>
+<text class="muted" font-size="12" text-anchor="middle" x="928.0" y="320">cancel-h7 has been sent</text>
+<rect class="cell-hl" x="1050.0" y="276" width="116.0" height="56" rx="5"/>
+<text font-size="14" font-weight="600" text-anchor="middle" x="1108.0" y="300">approved</text>
+<text class="muted" font-size="12" text-anchor="middle" x="1108.0" y="320">then cancelled</text>
+<path class="ln-dash" d="M810.0,52 V356"/>
+<text class="okt" font-size="15" font-weight="600" text-anchor="middle" x="600" y="384">The approval doesn't change the seat. Dan keeps 14C, and Cara's money is never collected.</text>
+</svg>

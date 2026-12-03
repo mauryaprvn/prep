@@ -1,0 +1,170 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 566" width="1180" height="566" role="img" aria-label="Strict global exports use quorum-backed relational SQL for both the global allocator ledger and each regional spender" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2933; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #5b6573; }
+  .okt { fill: #2f8a4a; }
+  .hlt { fill: #c8741f; }
+  .newt { fill: #3b6fd8; }
+  .band { font-size: 13px; font-weight: 700; letter-spacing: 0.8px; fill: #5b6573; }
+  .panel { fill: #f4f6fa; stroke: #d5dbe6; stroke-width: 1.5; }
+  .panel-hl { fill: #fef9f3; stroke: #e6bf92; stroke-width: 1.5; }
+  .panel-new { fill: #f2f6fe; stroke: #b8cef6; stroke-width: 1.5; }
+  .panel-ok { fill: #f2fbf4; stroke: #a8dab6; stroke-width: 1.5; }
+  .box { fill: #ffffff; stroke: #c9ced6; stroke-width: 1.5; }
+  .box-ink { fill: #ffffff; stroke: #1f2933; stroke-width: 1.5; }
+  .box-new { fill: #ffffff; stroke: #3b6fd8; stroke-width: 2.2; }
+  .box-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
+  .box-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 2; }
+  .cell { fill: #eef0f3; stroke: #c9ced6; stroke-width: 1; }
+  .cell-new { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .cell-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 1.5; }
+  .cell-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 1.5; }
+  .pill { fill: #eef2f8; stroke: #c5d0e0; stroke-width: 1.2; }
+  .pill-new { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.2; }
+  .pill-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 1.2; }
+  .pill-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 1.2; }
+  .ln { stroke: #1f2933; stroke-width: 2; fill: none; }
+  .ln-grey { stroke: #5b6573; stroke-width: 2; fill: none; }
+  .ln-hl { stroke: #c8741f; stroke-width: 2.2; fill: none; }
+  .ln-new { stroke: #3b6fd8; stroke-width: 2; fill: none; }
+  .ln-ok { stroke: #2f8a4a; stroke-width: 2; fill: none; }
+  .ln-dash { stroke: #5b6573; stroke-width: 1.5; fill: none; stroke-dasharray: 6 5; }
+  .ln-dash-hl { stroke: #c8741f; stroke-width: 1.8; fill: none; stroke-dasharray: 6 5; }
+  .ln-dash-new { stroke: #3b6fd8; stroke-width: 1.8; fill: none; stroke-dasharray: 6 5; }
+  .ln-dash-ok { stroke: #2f8a4a; stroke-width: 1.8; fill: none; stroke-dasharray: 6 5; }
+  .head { fill: #1f2933; }
+  .head-mute { fill: #5b6573; }
+  .head-hl { fill: #c8741f; }
+  .head-new { fill: #3b6fd8; }
+  .head-ok { fill: #2f8a4a; }
+  .dot { fill: #1f2933; }
+  .dot-t { fill: #ffffff; font-size: 13px; font-weight: 700; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-mute" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-hl" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-new" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-ok" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+<rect width="1180" height="566" fill="#ffffff"/>
+<text font-size="22" font-weight="650" x="24" y="34">Source of truth (2/2): strict global export ledger</text>
+<text class="muted" font-size="14.5" x="24" y="56">Quorum-backed relational SQL keeps Acme's 10,000/UTC-hour cap exact across crashes and retries</text>
+<rect class="panel-new" x="24" y="72" width="1132" height="212" rx="8"/>
+<circle class="dot" cx="46" cy="98" r="11.5"/>
+<text class="dot-t" font-size="13" text-anchor="middle" x="46" y="102.5">1</text>
+<text font-size="17" font-weight="650" x="68" y="103">Global Allocator Ledger</text>
+<rect class="pill-new" x="278" y="84" width="240" height="26" rx="13.0"/>
+<text class="newt" font-size="11.5" font-weight="700" text-anchor="middle" x="398.0" y="101.0">QUORUM SQL · RAFT / SYNC</text>
+<text class="muted" font-size="13.5" text-anchor="end" x="1136" y="102">Commits grants before sending · called only on refill</text>
+<text class="mono muted" font-size="13.5" font-weight="600" x="42" y="132">partner_hour_budget</text>
+<rect class="panel" x="42" y="142" width="635" height="30" rx="0"/>
+<rect class="box" x="42" y="172" width="635" height="36" rx="0"/>
+<text class="mono muted" font-size="13" font-weight="600" x="52" y="162">PK · partner_id</text>
+<text class="mono" font-size="14" x="52" y="195">acme</text>
+<path class="ln-dash" d="M197,142 V208"/>
+<text class="mono muted" font-size="13" font-weight="600" x="207" y="162">PK · hour_utc</text>
+<text class="mono" font-size="14" x="207" y="195">2026-12-04T12</text>
+<rect class="cell-new" x="342" y="172" width="95" height="36" rx="0"/>
+<path class="ln-dash" d="M342,142 V208"/>
+<text class="mono muted" font-size="13" font-weight="600" x="352" y="162">cap</text>
+<text class="mono" font-size="14" x="352" y="195">10,000</text>
+<path class="ln-dash" d="M437,142 V208"/>
+<text class="mono muted" font-size="13" font-weight="600" x="447" y="162">allocated</text>
+<text class="mono" font-size="14" x="447" y="195">8,000</text>
+<rect class="cell-ok" x="552" y="172" width="125" height="36" rx="0"/>
+<path class="ln-dash" d="M552,142 V208"/>
+<text class="mono muted" font-size="13" font-weight="600" x="562" y="162">unallocated</text>
+<text class="mono" font-size="14" x="562" y="195">2,000</text>
+<text class="mono muted" font-size="13.5" font-weight="600" x="684" y="132">quota_grants</text>
+<rect class="panel" x="684" y="142" width="454" height="30" rx="0"/>
+<rect class="box" x="684" y="172" width="454" height="36" rx="0"/>
+<rect class="box" x="684" y="208" width="454" height="36" rx="0"/>
+<rect class="cell-new" x="684" y="172" width="132" height="36" rx="0"/>
+<rect class="cell-new" x="684" y="208" width="132" height="36" rx="0"/>
+<text class="mono muted" font-size="13" font-weight="600" x="694" y="162">PK · grant_id</text>
+<text class="mono" font-size="14" x="694" y="195">G-eu-1</text>
+<text class="mono" font-size="14" x="694" y="231">G-us-1</text>
+<path class="ln-dash" d="M816,142 V244"/>
+<text class="mono muted" font-size="13" font-weight="600" x="826" y="162">region</text>
+<text class="mono" font-size="14" x="826" y="195">eu</text>
+<text class="mono" font-size="14" x="826" y="231">us</text>
+<path class="ln-dash" d="M888,142 V244"/>
+<text class="mono muted" font-size="13" font-weight="600" x="898" y="162">size</text>
+<text class="mono" font-size="14" x="898" y="195">4,000</text>
+<text class="mono" font-size="14" x="898" y="231">4,000</text>
+<path class="ln-dash" d="M968,142 V244"/>
+<text class="mono muted" font-size="13" font-weight="600" x="978" y="162">final_spent</text>
+<text class="mono" font-size="14" x="978" y="195">NULL</text>
+<text class="mono" font-size="14" x="978" y="231">NULL</text>
+<rect class="cell-ok" x="1072" y="172" width="66" height="36" rx="0"/>
+<rect class="cell-ok" x="1072" y="208" width="66" height="36" rx="0"/>
+<path class="ln-dash" d="M1072,142 V244"/>
+<text class="mono muted" font-size="13" font-weight="600" x="1082" y="162">status</text>
+<text class="mono" font-size="14" x="1082" y="195">OPEN</text>
+<text class="mono" font-size="14" x="1082" y="231">OPEN</text>
+<text class="newt" font-size="14" font-weight="650" x="42" y="266">Invariant:  SUM(OPEN grants.size) + SUM(CLOSED grants.final_spent)  &lt;=  10,000</text>
+<path class="ln-dash-new" d="M752,248 V308" marker-end="url(#hb)"/>
+<text class="newt" font-size="13" x="766" y="297">idempotent grant delivery (G-eu-1 = 4,000)</text>
+<rect class="panel-ok" x="24" y="308" width="1132" height="240" rx="8"/>
+<circle class="dot" cx="46" cy="334" r="11.5"/>
+<text class="dot-t" font-size="13" text-anchor="middle" x="46" y="338.5">2</text>
+<text font-size="17" font-weight="650" x="68" y="339">Regional Spender Store (EU)</text>
+<rect class="pill-ok" x="318" y="320" width="240" height="26" rx="13.0"/>
+<text class="okt" font-size="11.5" font-weight="700" text-anchor="middle" x="438.0" y="337.0">QUORUM SQL · RAFT / SYNC</text>
+<text class="muted" font-size="13.5" text-anchor="end" x="1136" y="338">1 local ACID tx spends 1 right + saves approval &amp; job</text>
+<text class="mono muted" font-size="13.5" font-weight="600" x="42" y="368">local_grants</text>
+<rect class="panel" x="42" y="378" width="560" height="30" rx="0"/>
+<rect class="box" x="42" y="408" width="560" height="36" rx="0"/>
+<text class="mono muted" font-size="13" font-weight="600" x="52" y="398">PK · grant_id</text>
+<text class="mono" font-size="14" x="52" y="431">G-eu-1</text>
+<path class="ln-dash" d="M167,378 V444"/>
+<text class="mono muted" font-size="13" font-weight="600" x="177" y="398">hour_utc</text>
+<text class="mono" font-size="14" x="177" y="431">12:00 UTC</text>
+<rect class="cell-ok" x="302" y="408" width="115" height="36" rx="0"/>
+<path class="ln-dash" d="M302,378 V444"/>
+<text class="mono muted" font-size="13" font-weight="600" x="312" y="398">remaining</text>
+<text class="mono" font-size="14" x="312" y="431">3,999</text>
+<path class="ln-dash" d="M417,378 V444"/>
+<text class="mono muted" font-size="13" font-weight="600" x="427" y="398">spent</text>
+<text class="mono" font-size="14" x="427" y="431">1</text>
+<rect class="cell-ok" x="512" y="408" width="90" height="36" rx="0"/>
+<path class="ln-dash" d="M512,378 V444"/>
+<text class="mono muted" font-size="13" font-weight="600" x="522" y="398">status</text>
+<text class="mono" font-size="14" x="522" y="431">OPEN</text>
+<text class="mono muted" font-size="13.5" font-weight="600" x="42" y="464">export_approvals   (UNIQUE (partner_id, idempotency_key) · kept &gt;= 24 h)</text>
+<rect class="panel" x="42" y="474" width="870" height="30" rx="0"/>
+<rect class="box" x="42" y="504" width="870" height="36" rx="0"/>
+<text class="mono muted" font-size="13" font-weight="600" x="52" y="494">PK · partner_id</text>
+<text class="mono" font-size="14" x="52" y="527">acme</text>
+<rect class="cell-new" x="182" y="504" width="145" height="36" rx="0"/>
+<path class="ln-dash" d="M182,474 V540"/>
+<text class="mono muted" font-size="13" font-weight="600" x="192" y="494">PK · idemp_key</text>
+<text class="mono" font-size="14" x="192" y="527">eu:E42</text>
+<path class="ln-dash" d="M327,474 V540"/>
+<text class="mono muted" font-size="13" font-weight="600" x="337" y="494">req_hash</text>
+<text class="mono" font-size="14" x="337" y="527">sha:9f2a</text>
+<path class="ln-dash" d="M442,474 V540"/>
+<text class="mono muted" font-size="13" font-weight="600" x="452" y="494">grant_id</text>
+<text class="mono" font-size="14" x="452" y="527">G-eu-1</text>
+<path class="ln-dash" d="M547,474 V540"/>
+<text class="mono muted" font-size="13" font-weight="600" x="557" y="494">hour_utc</text>
+<text class="mono" font-size="14" x="557" y="527">12:00</text>
+<rect class="cell-ok" x="667" y="504" width="110" height="36" rx="0"/>
+<path class="ln-dash" d="M667,474 V540"/>
+<text class="mono muted" font-size="13" font-weight="600" x="677" y="494">job_id</text>
+<text class="mono" font-size="14" x="677" y="527">J-901</text>
+<path class="ln-dash" d="M777,474 V540"/>
+<text class="mono muted" font-size="13" font-weight="600" x="787" y="494">created_at</text>
+<text class="mono" font-size="14" x="787" y="527">12:59:10</text>
+<rect class="box-ok" x="936" y="378" width="200" height="162" rx="8"/>
+<circle class="dot" cx="952" cy="394" r="11.5"/>
+<text class="dot-t" font-size="13" text-anchor="middle" x="952" y="398.5">3</text>
+<text class="okt" font-size="15" font-weight="700" text-anchor="middle" x="1036" y="412">One ACID tx</text>
+<text class="mono" font-size="12.5" x="950" y="442">1. Check eu:E42</text>
+<text class="mono okt" font-size="12.5" font-weight="600" x="950" y="464">2. remaining -= 1</text>
+<text class="mono okt" font-size="12.5" font-weight="600" x="950" y="486">3. INSERT J-901</text>
+<text class="mono muted" font-size="11.5" x="950" y="514">WHERE remaining&gt;0</text>
+<text class="mono muted" font-size="11.5" x="950" y="530">  AND status=OPEN</text>
+</svg>

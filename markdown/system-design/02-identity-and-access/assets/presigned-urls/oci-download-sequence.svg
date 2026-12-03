@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="421" viewBox="0 0 860 421" role="img" xml:space="preserve">
+<title>Downloading the approved object with curl</title><desc>The backend creates an ObjectRead PAR for the approved copy of video 7. It returns JSON instructions to curl on the laptop. The client sends GET to OCI, which checks the PAR and creator permissions before returning file bytes in the response body.</desc>
+<defs>
+<marker id="blue" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 8 4 0 8z" fill="#34658a"/></marker>
+<marker id="green" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 8 4 0 8z" fill="#39745a"/></marker>
+<marker id="gray" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 8 4 0 8z" fill="#69737c"/></marker>
+</defs><style>
+text { white-space: pre; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; fill: #26323b }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px }
+.title { font-size: 14px; font-weight: 600 }
+.small { font-size: 11.5px; fill: #65717a }
+.actor { font-size: 13px; font-weight: 600 }
+</style>
+<rect x=".5" y=".5" width="859" height="420" rx="6" fill="white" stroke="#dce1e5"/>
+<text x="24" y="27" class="title" text-anchor="start">Downloading the approved object with curl</text>
+<rect x="18" y="48" width="124" height="30" rx="4" fill="#f8f9fa" stroke="#dce1e5"/>
+<text x="80" y="68" class="actor" text-anchor="middle">Laptop curl</text>
+<path d="M80 79 L80 384" fill="none" stroke="#c8ced3" stroke-width="1" stroke-dasharray="3 5"/>
+<rect x="368" y="48" width="124" height="30" rx="4" fill="#f8f9fa" stroke="#dce1e5"/>
+<text x="430" y="68" class="actor" text-anchor="middle">App backend</text>
+<path d="M430 79 L430 384" fill="none" stroke="#c8ced3" stroke-width="1" stroke-dasharray="3 5"/>
+<rect x="718" y="48" width="124" height="30" rx="4" fill="#f8f9fa" stroke="#dce1e5"/>
+<text x="780" y="68" class="actor" text-anchor="middle">OCI Object Storage</text>
+<path d="M780 79 L780 384" fill="none" stroke="#c8ced3" stroke-width="1" stroke-dasharray="3 5"/>
+<path d="M80 111 H430" fill="none" stroke="#34658a" stroke-width="1.5" marker-end="url(#blue)"/>
+<text x="255.0" y="102" class="" text-anchor="middle" style="fill:#34658a">1  POST /api/videos/7/download-url</text>
+<path d="M430 159 H780" fill="none" stroke="#34658a" stroke-width="1.5" marker-end="url(#blue)"/>
+<text x="605.0" y="150" class="" text-anchor="middle" style="fill:#34658a">2  Signed create PAR · ObjectRead</text>
+<path d="M780 204 H430" fill="none" stroke="#34658a" stroke-width="1.5" marker-end="url(#blue)" stroke-dasharray="5 4"/>
+<text x="605.0" y="195" class="" text-anchor="middle" style="fill:#34658a">3  200 · accessUri + id</text>
+<path d="M430 249 H80" fill="none" stroke="#34658a" stroke-width="1.5" marker-end="url(#blue)" stroke-dasharray="5 4"/>
+<text x="255.0" y="240" class="" text-anchor="middle" style="fill:#34658a">4  200 · JSON {url, method: GET}</text>
+<path d="M80 294 H780" fill="none" stroke="#34658a" stroke-width="1.5" marker-end="url(#blue)"/>
+<text x="430.0" y="285" class="" text-anchor="middle" style="fill:#34658a">5  GET returned URL</text>
+<rect x="624" y="311" width="212" height="32" rx="4" fill="#f8f9fa" stroke="#dce1e5"/>
+<text x="730" y="332" class="small" text-anchor="middle">Check PAR + creator IAM</text>
+<path d="M780 379 H80" fill="none" stroke="#39745a" stroke-width="1.5" marker-end="url(#green)" stroke-dasharray="5 4"/>
+<text x="430.0" y="370" class="" text-anchor="middle" style="fill:#39745a">6  200 · Content-Type: video/mp4 · body = file bytes</text>
+<path d="M25 402 H53" fill="none" stroke="#34658a" stroke-width="1.5" marker-end="url(#blue)"/>
+<text x="39.0" y="393" class="" text-anchor="middle" style="fill:#34658a"></text>
+<text x="63" y="406" class="small" text-anchor="start">request / metadata</text>
+<path d="M225 402 H253" fill="none" stroke="#34658a" stroke-width="1.5" marker-end="url(#blue)" stroke-dasharray="5 4"/>
+<text x="239.0" y="393" class="" text-anchor="middle" style="fill:#34658a"></text>
+<text x="263" y="406" class="small" text-anchor="start">response</text>
+<path d="M370 402 H398" fill="none" stroke="#39745a" stroke-width="1.5" marker-end="url(#green)"/>
+<text x="384.0" y="393" class="" text-anchor="middle" style="fill:#39745a"></text>
+<text x="408" y="406" class="small" text-anchor="start">file bytes</text>
+</svg>

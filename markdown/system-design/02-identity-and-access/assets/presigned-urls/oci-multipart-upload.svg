@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="596" viewBox="0 0 860 596" role="img" xml:space="preserve">
+<title>Multipart upload through an OCI PAR</title><desc>The curl client gets a write PAR from the app using the already-taught creation flow. It initiates a multipart upload directly at OCI, registers the returned upload ID with the app, uploads numbered parts directly, retries a failed part, commits, and notifies the app to verify completion. Part bytes bypass the application backend.</desc>
+<defs>
+<marker id="blue" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 8 4 0 8z" fill="#34658a"/></marker>
+<marker id="green" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 8 4 0 8z" fill="#39745a"/></marker>
+<marker id="gray" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 8 4 0 8z" fill="#69737c"/></marker>
+</defs><style>
+text { white-space: pre; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; fill: #26323b }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px }
+.title { font-size: 14px; font-weight: 600 }
+.small { font-size: 11.5px; fill: #65717a }
+.actor { font-size: 13px; font-weight: 600 }
+</style>
+<rect x=".5" y=".5" width="859" height="595" rx="6" fill="white" stroke="#dce1e5"/>
+<text x="24" y="27" class="title" text-anchor="start">Multipart upload through an OCI PAR</text>
+<rect x="18" y="48" width="124" height="30" rx="4" fill="#f8f9fa" stroke="#dce1e5"/>
+<text x="80" y="68" class="actor" text-anchor="middle">Laptop curl</text>
+<path d="M80 79 L80 557" fill="none" stroke="#c8ced3" stroke-width="1" stroke-dasharray="3 5"/>
+<rect x="368" y="48" width="124" height="30" rx="4" fill="#f8f9fa" stroke="#dce1e5"/>
+<text x="430" y="68" class="actor" text-anchor="middle">App backend</text>
+<path d="M430 79 L430 557" fill="none" stroke="#c8ced3" stroke-width="1" stroke-dasharray="3 5"/>
+<rect x="718" y="48" width="124" height="30" rx="4" fill="#f8f9fa" stroke="#dce1e5"/>
+<text x="780" y="68" class="actor" text-anchor="middle">OCI Object Storage</text>
+<path d="M780 79 L780 557" fill="none" stroke="#c8ced3" stroke-width="1" stroke-dasharray="3 5"/>
+<path d="M80 113 H430" fill="none" stroke="#34658a" stroke-width="1.5" marker-end="url(#blue)"/>
+<text x="255.0" y="104" class="" text-anchor="middle" style="fill:#34658a">1  POST /api/videos/8/upload-url</text>
+<rect x="332" y="130" width="196" height="31" rx="4" fill="#f8f9fa" stroke="#dce1e5"/>
+<text x="430" y="150" class="small" text-anchor="middle">Create write PAR via OCI</text>
+<path d="M430 190 H80" fill="none" stroke="#34658a" stroke-width="1.5" marker-end="url(#blue)" stroke-dasharray="5 4"/>
+<text x="255.0" y="181" class="" text-anchor="middle" style="fill:#34658a">2  Write PAR URL + instructions</text>
+<path d="M80 235 H780" fill="none" stroke="#34658a" stroke-width="1.5" marker-end="url(#blue)"/>
+<text x="430.0" y="226" class="" text-anchor="middle" style="fill:#34658a">3  PUT object PAR URL · opc-multipart: true</text>
+<path d="M780 278 H80" fill="none" stroke="#34658a" stroke-width="1.5" marker-end="url(#blue)" stroke-dasharray="5 4"/>
+<text x="430.0" y="269" class="" text-anchor="middle" style="fill:#34658a">4  JSON {uploadId, accessUri}</text>
+<path d="M80 323 H430" fill="none" stroke="#34658a" stroke-width="1.5" marker-end="url(#blue)"/>
+<text x="255.0" y="314" class="" text-anchor="middle" style="fill:#34658a">5  Register uploadId with the app</text>
+<path d="M80 369 H780" fill="none" stroke="#39745a" stroke-width="1.5" marker-end="url(#green)"/>
+<text x="430.0" y="360" class="" text-anchor="middle" style="fill:#39745a">6  PUT multipart URI + part number · part bytes</text>
+<path d="M80 413 H780" fill="none" stroke="#39745a" stroke-width="1.5" marker-end="url(#green)"/>
+<text x="430.0" y="404" class="" text-anchor="middle" style="fill:#39745a">7  Retry PUT /2 · same bytes for part 2</text>
+<path d="M80 457 H780" fill="none" stroke="#34658a" stroke-width="1.5" marker-end="url(#blue)"/>
+<text x="430.0" y="448" class="" text-anchor="middle" style="fill:#34658a">8  POST multipart URI · commit</text>
+<path d="M780 500 H80" fill="none" stroke="#34658a" stroke-width="1.5" marker-end="url(#blue)" stroke-dasharray="5 4"/>
+<text x="430.0" y="491" class="" text-anchor="middle" style="fill:#34658a">9  Commit succeeds · assembled object</text>
+<path d="M80 543 H430" fill="none" stroke="#34658a" stroke-width="1.5" marker-end="url(#blue)"/>
+<text x="255.0" y="534" class="" text-anchor="middle" style="fill:#34658a">10  POST app completion · verify storage</text>
+<path d="M25 577 H53" fill="none" stroke="#34658a" stroke-width="1.5" marker-end="url(#blue)"/>
+<text x="39.0" y="568" class="" text-anchor="middle" style="fill:#34658a"></text>
+<text x="63" y="581" class="small" text-anchor="start">request / metadata</text>
+<path d="M225 577 H253" fill="none" stroke="#34658a" stroke-width="1.5" marker-end="url(#blue)" stroke-dasharray="5 4"/>
+<text x="239.0" y="568" class="" text-anchor="middle" style="fill:#34658a"></text>
+<text x="263" y="581" class="small" text-anchor="start">response</text>
+<path d="M370 577 H398" fill="none" stroke="#39745a" stroke-width="1.5" marker-end="url(#green)"/>
+<text x="384.0" y="568" class="" text-anchor="middle" style="fill:#39745a"></text>
+<text x="408" y="581" class="small" text-anchor="start">file bytes</text>
+</svg>

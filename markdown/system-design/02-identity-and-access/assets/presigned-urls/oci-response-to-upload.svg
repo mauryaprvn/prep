@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="320" viewBox="0 0 860 320" role="img" xml:space="preserve">
+<title>Using the app response to build the upload request</title><desc>The app response headers describe its JSON body. The body contains a URL, PUT method, and Content-Type instruction. The curl client extracts those values and sends the local file directly to Object Storage.</desc>
+<defs>
+<marker id="blue" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 8 4 0 8z" fill="#34658a"/></marker>
+<marker id="green" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 8 4 0 8z" fill="#39745a"/></marker>
+<marker id="gray" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 8 4 0 8z" fill="#69737c"/></marker>
+</defs><style>
+text { white-space: pre; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; fill: #26323b }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px }
+.title { font-size: 14px; font-weight: 600 }
+.small { font-size: 11.5px; fill: #65717a }
+.actor { font-size: 13px; font-weight: 600 }
+</style>
+<rect x=".5" y=".5" width="859" height="319" rx="6" fill="white" stroke="#dce1e5"/>
+<text x="24" y="27" class="title" text-anchor="start">Using the app response to build the upload request</text>
+<rect x="24" y="50" width="378" height="244" rx="4" fill="#f8f9fa" stroke="#dce1e5"/>
+<rect x="458" y="50" width="378" height="244" rx="4" fill="#f8f9fa" stroke="#dce1e5"/>
+<text x="42" y="76" class="actor" text-anchor="start">App → curl</text>
+<text x="476" y="76" class="actor" text-anchor="start">curl → OCI</text>
+<text x="42" y="106" class="mono" text-anchor="start">HTTP/1.1 200 OK</text>
+<text x="42" y="129" class="mono" text-anchor="start">Content-Type: application/json</text>
+<text x="42" y="152" class="mono" text-anchor="start">Cache-Control: no-store</text>
+<text x="42" y="175" class="mono" text-anchor="start"></text>
+<text x="42" y="198" class="mono" text-anchor="start">{&quot;url&quot;: &quot;https://…/p/TOKEN/…&quot;,</text>
+<text x="42" y="221" class="mono" text-anchor="start"> &quot;method&quot;: &quot;PUT&quot;,</text>
+<text x="42" y="244" class="mono" text-anchor="start"> &quot;headers&quot;: {&quot;Content-Type&quot;: &quot;video/mp4&quot;}}</text>
+<text x="476" y="106" class="mono" text-anchor="start">PUT /p/TOKEN/… HTTP/1.1</text>
+<text x="476" y="129" class="mono" text-anchor="start">Host: objectstorage.…oraclecloud.com</text>
+<text x="476" y="152" class="mono" text-anchor="start">Content-Type: video/mp4</text>
+<text x="476" y="175" class="mono" text-anchor="start"></text>
+<text x="476" y="198" class="mono" text-anchor="start" style="fill:#39745a">&lt;raw video-7.mp4 bytes&gt;</text>
+<path d="M408 189 H451" fill="none" stroke="#34658a" stroke-width="1.5" marker-end="url(#blue)"/>
+<text x="429.5" y="180" class="" text-anchor="middle" style="fill:#34658a"></text>
+<text x="476" y="270" class="small" text-anchor="start">200 response · ETag header · empty body</text>
+</svg>

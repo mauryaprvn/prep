@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="237" viewBox="0 0 920 237" role="img" aria-labelledby="title">
+<title id="title">Failover requires the acknowledged log and exclusive write authority</title>
+<style>
+text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+</style>
+<defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto"><path d="M1 1L7 4L1 7" fill="none" stroke="#53615f"/></marker></defs>
+<rect x=".5" y=".5" width="919" height="236" rx="3" fill="#fbfcfa" stroke="#d5ded9"/>
+<text class="mono" x="30" y="30" text-anchor="start" fill="#53615f" font-size="12" letter-spacing=".65">BOOKING LOG</text>
+<text class="mono" x="328" y="31" text-anchor="middle" fill="#53615f" font-size="13" font-weight="500">1840</text>
+<text class="mono" x="462" y="31" text-anchor="middle" fill="#53615f" font-size="13" font-weight="500">1841</text>
+<text class="mono" x="596" y="31" text-anchor="middle" fill="#53615f" font-size="13" font-weight="500">1842</text>
+<rect x="534" y="42" width="122" height="135" rx="2" fill="#e7f0eb" stroke="none"/>
+<path d="M287 58H655 M287 110H655 M287 160H655" fill="none" stroke="#d5ded9" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="30" y="63" text-anchor="start" fill="#263333" font-size="14" font-weight="550">Old writer · epoch 7</text>
+<circle cx="328" cy="58" r="3.5" fill="#53615f" stroke="#53615f" stroke-width="1.2"/>
+<circle cx="462" cy="58" r="3.5" fill="#53615f" stroke="#53615f" stroke-width="1.2"/>
+<circle cx="596" cy="58" r="3.5" fill="#28675e" stroke="#28675e" stroke-width="1.2"/>
+<text x="30" y="115" text-anchor="start" fill="#263333" font-size="14" font-weight="550">Async standby</text>
+<circle cx="328" cy="110" r="3.5" fill="#53615f" stroke="#53615f" stroke-width="1.2"/>
+<circle cx="462" cy="110" r="3.5" fill="#53615f" stroke="#53615f" stroke-width="1.2"/>
+<text x="30" y="165" text-anchor="start" fill="#263333" font-size="14" font-weight="550">Recovered replica</text>
+<circle cx="328" cy="160" r="3.5" fill="#53615f" stroke="#53615f" stroke-width="1.2"/>
+<circle cx="462" cy="160" r="3.5" fill="#53615f" stroke="#53615f" stroke-width="1.2"/>
+<circle cx="596" cy="160" r="3.5" fill="#28675e" stroke="#28675e" stroke-width="1.2"/>
+<circle cx="596" cy="110" r="4" fill="#fbfcfa" stroke="#885c49" stroke-width="1.2"/>
+<text class="mono" x="616" y="63" text-anchor="start" fill="#28675e" font-size="13" font-weight="600">O91</text>
+<text x="678" y="63" text-anchor="start" fill="#28675e" font-size="13" font-weight="550">Acknowledged</text>
+<text x="678" y="115" text-anchor="start" fill="#885c49" font-size="13" font-weight="550">O91 missing · pause writes</text>
+<text x="678" y="165" text-anchor="start" fill="#28675e" font-size="13" font-weight="550">Acknowledged log recovered</text>
+<path d="M28 185H892" fill="none" stroke="#d5ded9" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="30" y="213" text-anchor="start" fill="#28675e" font-size="14" font-weight="600">Fence epoch 7 → enable epoch 8 → handle D7’s retry by O91.</text>
+</svg>

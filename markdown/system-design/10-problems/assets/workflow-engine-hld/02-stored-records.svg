@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="220" viewBox="0 0 1120 220" role="img" aria-labelledby="title desc">
+  <title id="title">Stored records for the cluster and its run</title>
+  <desc id="desc">The definition registry and cluster database have their own metadata. Current state, history, and pending transfer records share the execution shard.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0 0L8 4L0 8Z" fill="#597085"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #172d41; }
+    .heading { font-size: 18px; font-weight: 700; }
+    .label { font-size: 15px; fill: #354c60; }
+    .small { font-size: 13px; fill: #3b546a; }
+    .value { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; fill: #30495f; }
+    .number { font-size: 13px; font-weight: 700; fill: #24587f; }
+    .groupLabel { font-size: 14px; font-weight: 700; fill: #415c74; }
+    .line { fill: none; stroke: #597085; stroke-width: 1.5; }
+    .rule { fill: none; stroke: #aebfcb; stroke-width: 1; }
+    .box { fill: #fff; stroke: #9cafc0; stroke-width: 1.15; }
+    .group { fill: #f4f8fc; stroke: #a5bacd; stroke-width: 1.15; }
+    .badge { fill: #edf5fb; stroke: #88acc7; stroke-width: 1; }
+    .blue { fill: #edf5fc; }
+    .green { fill: #edf6f0; stroke: #8cb29d; }
+    .amber { fill: #fff7eb; stroke: #c6ae85; }
+  </style>
+  <rect width="1120" height="220" fill="#fff"/>
+  <rect x="18" y="31" width="306" height="137" rx="8" class="box"/>
+  <circle cx="37" cy="53" r="12" class="badge"/><text x="37" y="57" class="number" text-anchor="middle">1</text>
+  <text x="56" y="59" class="heading" text-anchor="start">Control plane database</text>
+  <text x="34" y="85" class="value" text-anchor="start">Definition   create_cluster:v17</text>
+  <text x="34" y="106" class="value" text-anchor="start">Alias        prod = v17</text>
+  <text x="34" y="127" class="value" text-anchor="start">Namespace    cluster-vending-prod</text>
+  <rect x="345" y="31" width="467" height="157" rx="8" class="box blue"/>
+  <circle cx="364" cy="53" r="12" class="badge"/><text x="364" y="57" class="number" text-anchor="middle">2</text>
+  <text x="383" y="59" class="heading" text-anchor="start">Execution shard</text>
+  <path d="M361 69H796 M361 103H796 M361 135H796" class="rule"/>
+  <text x="363" y="92" class="label" text-anchor="start">Run row</text>
+  <text x="498" y="92" class="value" text-anchor="start">r123 · pinned v17</text>
+  <text x="363" y="124" class="label" text-anchor="start">History event</text>
+  <text x="498" y="124" class="value" text-anchor="start">WorkflowStarted</text>
+  <text x="363" y="156" class="label" text-anchor="start">Pending work</text>
+  <text x="498" y="156" class="value" text-anchor="start">ReserveCapacity transfer</text>
+  <rect x="835" y="31" width="266" height="137" rx="8" class="box"/>
+  <circle cx="854" cy="53" r="12" class="badge"/><text x="854" y="57" class="number" text-anchor="middle">3</text>
+  <text x="873" y="59" class="heading" text-anchor="start">Cluster database</text>
+  <text x="851" y="85" class="value" text-anchor="start">Cluster ID   c123</text>
+  <text x="851" y="106" class="value" text-anchor="start">Status       CREATING</text>
+  <text x="851" y="127" class="value" text-anchor="start">Run ID       r123</text>
+</svg>

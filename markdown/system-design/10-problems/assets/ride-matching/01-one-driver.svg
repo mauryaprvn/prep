@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="235" viewBox="0 0 920 235" role="img" aria-labelledby="title">
+<title id="title">Two reservation races starting from offer O91</title>
+<style>
+text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+</style>
+<defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto"><path d="M1 1L7 4L1 7" fill="none" stroke="#53615f"/></marker></defs>
+<rect x=".5" y=".5" width="919" height="234" rx="3" fill="#fbfcfa" stroke="#d5ded9"/>
+<text class="mono" x="30" y="29" text-anchor="start" fill="#53615f" font-size="12" letter-spacing=".65">PROPOSAL</text>
+<text class="mono" x="328" y="29" text-anchor="start" fill="#53615f" font-size="12" letter-spacing=".65">AUTHORITATIVE BOOKING CHECKS</text>
+<text class="mono" x="680" y="29" text-anchor="start" fill="#53615f" font-size="12" letter-spacing=".65">RESULT</text>
+<path d="M28 42H892" fill="none" stroke="#d5ded9" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text class="mono" x="30" y="73" text-anchor="start" fill="#263333" font-size="15" font-weight="450">R42 → D7</text>
+<path d="M234 68H298" fill="none" stroke="#53615f" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a)"/>
+<text x="328" y="73" text-anchor="start" fill="#263333" font-size="14" font-weight="450">R42 searching  ·  D7 free</text>
+<path d="M594 68H651" fill="none" stroke="#53615f" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a)"/>
+<rect x="668" y="51" width="224" height="30" rx="2" fill="#e7f0eb" stroke="none"/>
+<text x="682" y="73" text-anchor="start" fill="#28675e" font-size="14" font-weight="600">O91 commits</text>
+<text class="mono" x="30" y="120" text-anchor="start" fill="#263333" font-size="15" font-weight="450">R43 → D7</text>
+<path d="M234 115H298" fill="none" stroke="#53615f" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a)"/>
+<text x="328" y="120" text-anchor="start" fill="#263333" font-size="14" font-weight="450">R43 searching  ·  D7 held by O91</text>
+<path d="M594 115H651" fill="none" stroke="#53615f" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a)"/>
+<rect x="668" y="98" width="224" height="30" rx="2" fill="#f4ede7" stroke="none"/>
+<text x="682" y="120" text-anchor="start" fill="#885c49" font-size="14" font-weight="600">R43 keeps searching</text>
+<text class="mono" x="30" y="167" text-anchor="start" fill="#263333" font-size="15" font-weight="450">Retry R42 → D8</text>
+<path d="M234 162H298" fill="none" stroke="#53615f" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a)"/>
+<text x="328" y="167" text-anchor="start" fill="#263333" font-size="14" font-weight="450">R42 held by O91  ·  D8 free</text>
+<path d="M594 162H651" fill="none" stroke="#53615f" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a)"/>
+<rect x="668" y="145" width="224" height="30" rx="2" fill="#f4ede7" stroke="none"/>
+<text x="682" y="167" text-anchor="start" fill="#885c49" font-size="14" font-weight="600">D8 stays free</text>
+<path d="M28 187H892" fill="none" stroke="#d5ded9" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="30" y="213" text-anchor="start" fill="#28675e" font-size="14" font-weight="600">O91 holds both R42 and D7.</text>
+</svg>

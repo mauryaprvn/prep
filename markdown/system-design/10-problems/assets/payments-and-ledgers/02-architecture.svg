@@ -1,0 +1,132 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 690" width="1200" height="690" role="img" aria-label="Clients, the API, the card vault, the payments service, the ledger shards, provider connectors and reconciliation" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2933; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #5b6573; }
+  .okt { fill: #2f8a4a; }
+  .hlt { fill: #c8741f; }
+  .newt { fill: #3b6fd8; }
+  .band { font-size: 13px; font-weight: 600; letter-spacing: 1px; fill: #5b6573; }
+  .panel { fill: #f4f6fa; stroke: #d5dbe6; }
+  .box { fill: #ffffff; stroke: #c9ced6; stroke-width: 1.5; }
+  .box-ink { fill: #ffffff; stroke: #1f2933; stroke-width: 1.5; }
+  .box-new { fill: #ffffff; stroke: #3b6fd8; stroke-width: 2.5; }
+  .box-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
+  .box-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 2; }
+  .cell { fill: #eef0f3; stroke: #c9ced6; }
+  .cell-new { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .cell-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 1.5; }
+  .cell-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 1.5; }
+  .bar { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .bar-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
+  .ln { stroke: #1f2933; stroke-width: 2; fill: none; }
+  .ln-grey { stroke: #5b6573; stroke-width: 2; fill: none; }
+  .ln-hl { stroke: #c8741f; stroke-width: 2.5; fill: none; }
+  .ln-new { stroke: #3b6fd8; stroke-width: 2; fill: none; }
+  .ln-ok { stroke: #2f8a4a; stroke-width: 2; fill: none; }
+  .ln-dash { stroke: #5b6573; stroke-width: 1.5; fill: none; stroke-dasharray: 6 5; }
+  .axis { stroke: #c9ced6; stroke-width: 1.5; fill: none; }
+  .head { fill: #1f2933; }
+  .head-mute { fill: #5b6573; }
+  .head-hl { fill: #c8741f; }
+  .head-new { fill: #3b6fd8; }
+  .head-ok { fill: #2f8a4a; }
+  .dot { fill: #1f2933; }
+  .dot-t { fill: #ffffff; font-size: 13px; font-weight: 700; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-mute" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-hl" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-new" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-ok" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+<rect width="1200" height="690" fill="#ffffff"/>
+<rect class="box" x="20" y="40" width="160" height="66" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="100.0" y="68.0">Cara's browser</text>
+<text class="muted" font-size="13" text-anchor="middle" x="100.0" y="88.0">card form</text>
+<rect class="box" x="20" y="180" width="160" height="66" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="100.0" y="208.0">theatre m9</text>
+<text class="muted" font-size="13" text-anchor="middle" x="100.0" y="228.0">its server</text>
+<rect class="box" x="20" y="290" width="160" height="66" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="100.0" y="318.0">Alice's app</text>
+<text class="muted" font-size="13" text-anchor="middle" x="100.0" y="338.0">wallet</text>
+<rect class="box-ink" x="250" y="40" width="180" height="66" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="340.0" y="68.0">card vault</text>
+<text class="muted" font-size="13" text-anchor="middle" x="340.0" y="88.0">card number to token</text>
+<path class="ln" d="M182,73 H246" marker-end="url(#h)"/>
+<text class="muted" font-size="12" text-anchor="middle" x="214" y="62">card</text>
+<rect class="box" x="250" y="180" width="120" height="176" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="310" y="262">API</text>
+<text class="muted" font-size="12" text-anchor="middle" x="310" y="284">identity, limits</text>
+<path class="ln-new" d="M182,213 H246" marker-end="url(#hb)"/>
+<path class="ln-new" d="M182,323 H246" marker-end="url(#hb)"/>
+<rect class="box-new" x="450" y="130" width="260" height="170" rx="8"/>
+<text font-size="16" font-weight="700" text-anchor="middle" x="580" y="160">payments service</text>
+<text class="muted" font-size="13" text-anchor="middle" x="580" y="182">attempts, calls, refunds, payouts</text>
+<rect class="cell-new" x="470" y="196" width="220" height="88" rx="6"/>
+<text font-size="14" font-weight="600" text-anchor="middle" x="580" y="220">payments database</text>
+<text class="mono" font-size="13" text-anchor="middle" x="580" y="244">p7, auth-7, capture-7</text>
+<text class="muted" font-size="13" text-anchor="middle" x="580" y="268">saved before each call</text>
+<rect class="box-new" x="450" y="372" width="260" height="170" rx="8"/>
+<text font-size="16" font-weight="700" text-anchor="middle" x="580" y="402">ledger service</text>
+<text class="muted" font-size="13" text-anchor="middle" x="580" y="424">balances checked in the posting</text>
+<rect class="cell-new" x="470" y="438" width="220" height="88" rx="6"/>
+<text font-size="14" font-weight="600" text-anchor="middle" x="580" y="462">ledger shards L1 to L16</text>
+<text class="muted" font-size="13" text-anchor="middle" x="580" y="486">postings, entries,</text>
+<text class="muted" font-size="13" text-anchor="middle" x="580" y="506">balances, holds</text>
+<path class="ln-new" d="M372,226 H446" marker-end="url(#hb)"/>
+<path class="ln-new" d="M372,330 C410,340 410,430 446,440" marker-end="url(#hb)"/>
+<text class="muted" font-size="12" text-anchor="end" x="394" y="404">transfers</text>
+<path class="ln-new" d="M580,302 V368" marker-end="url(#hb)"/>
+<text class="newt" font-size="13" font-weight="600" x="590" y="340">post, by posting key</text>
+<rect class="box" x="790" y="130" width="170" height="76" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="875.0" y="163.0">connectors</text>
+<text class="muted" font-size="13" text-anchor="middle" x="875.0" y="183.0">one per provider</text>
+<rect class="box" x="790" y="232" width="170" height="68" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="875.0" y="261.0">webhook intake</text>
+<text class="muted" font-size="13" text-anchor="middle" x="875.0" y="281.0">verify, save, reply</text>
+<path class="ln-new" d="M712,168 H786" marker-end="url(#hb)"/>
+<text class="muted" font-size="12" text-anchor="middle" x="749" y="158">calls</text>
+<path class="ln-grey" d="M788,266 H714" marker-end="url(#hm)"/>
+<text class="muted" font-size="12" text-anchor="middle" x="751" y="256">results</text>
+<path class="ln-dash" d="M432,60 H875 V126" marker-end="url(#hm)"/>
+<text class="muted" font-size="13" text-anchor="middle" x="640" y="50">the vault adds the card number on the way out</text>
+<rect class="panel" x="1020" y="100" width="166" height="218" rx="10"/>
+<rect class="box" x="1030" y="110" width="146" height="60" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="1103.0" y="135.0">provider A</text>
+<text class="muted" font-size="13" text-anchor="middle" x="1103.0" y="155.0">cards</text>
+<rect class="box" x="1030" y="178" width="146" height="60" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="1103.0" y="203.0">provider B</text>
+<text class="muted" font-size="13" text-anchor="middle" x="1103.0" y="223.0">cards</text>
+<rect class="box" x="1030" y="246" width="146" height="60" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="1103.0" y="271.0">banks</text>
+<text class="muted" font-size="13" text-anchor="middle" x="1103.0" y="291.0">payouts, deposits</text>
+<path class="ln-new" d="M962,168 H1016" marker-end="url(#hb)"/>
+<path class="ln-grey" d="M1018,266 H964" marker-end="url(#hm)"/>
+<rect class="box" x="790" y="372" width="170" height="170" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="875" y="404">reconciliation</text>
+<text class="muted" font-size="13" text-anchor="middle" x="875" y="432">compares every</text>
+<text class="muted" font-size="13" text-anchor="middle" x="875" y="454">operation, report line</text>
+<text class="muted" font-size="13" text-anchor="middle" x="875" y="476">and bank deposit,</text>
+<text class="muted" font-size="13" text-anchor="middle" x="875" y="498">and opens cases</text>
+<path class="ln-grey" d="M1103,320 V456 H964" marker-end="url(#hm)"/>
+<text class="muted" font-size="12" text-anchor="middle" x="1034" y="446">reports and</text>
+<text class="muted" font-size="12" text-anchor="middle" x="1034" y="474">statements</text>
+<path class="ln-new" d="M788,456 H714" marker-end="url(#hb)"/>
+<text class="muted" font-size="12" text-anchor="middle" x="751" y="446">postings</text>
+<path class="ln-grey" d="M830,370 C820,330 770,300 716,288" marker-end="url(#hm)"/>
+<text class="muted" font-size="12" text-anchor="end" x="790" y="346">evidence</text>
+<rect class="box" x="450" y="594" width="260" height="64" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="580.0" y="621.0">event log (Kafka)</text>
+<text class="muted" font-size="13" text-anchor="middle" x="580.0" y="641.0">fed by both services' outboxes</text>
+<path class="ln-grey" d="M580,544 V590" marker-end="url(#hm)"/>
+<rect class="box" x="160" y="594" width="200" height="64" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="260.0" y="621.0">merchant webhooks</text>
+<text class="muted" font-size="13" text-anchor="middle" x="260.0" y="641.0">sent again until accepted</text>
+<path class="ln-grey" d="M446,626 H364" marker-end="url(#hm)"/>
+<rect class="box" x="790" y="594" width="370" height="64" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="975.0" y="621.0">dashboards, statements, search, warehouse</text>
+<text class="muted" font-size="13" text-anchor="middle" x="975.0" y="641.0">can be rebuilt</text>
+<path class="ln-grey" d="M712,626 H786" marker-end="url(#hm)"/>
+</svg>

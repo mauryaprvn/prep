@@ -1,0 +1,187 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 440" width="1200" height="440" role="img" aria-label="Drag previews are sent 10 times a second and never saved; only the drop is saved" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2933; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #5b6573; }
+  .okt { fill: #2f8a4a; }
+  .hlt { fill: #c8741f; }
+  .newt { fill: #3b6fd8; }
+  .band { font-size: 13px; font-weight: 600; letter-spacing: 1px; fill: #5b6573; }
+  .panel { fill: #f4f6fa; stroke: #d5dbe6; }
+  .box { fill: #ffffff; stroke: #c9ced6; stroke-width: 1.5; }
+  .box-ink { fill: #ffffff; stroke: #1f2933; stroke-width: 1.5; }
+  .box-new { fill: #ffffff; stroke: #3b6fd8; stroke-width: 2.5; }
+  .box-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
+  .box-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 2; }
+  .cell { fill: #eef0f3; stroke: #c9ced6; }
+  .cell-new { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .cell-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 1.5; }
+  .cell-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 1.5; }
+  .bar { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .bar-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
+  .ln { stroke: #1f2933; stroke-width: 2; fill: none; }
+  .ln-grey { stroke: #5b6573; stroke-width: 2; fill: none; }
+  .ln-hl { stroke: #c8741f; stroke-width: 2.5; fill: none; }
+  .ln-new { stroke: #3b6fd8; stroke-width: 2; fill: none; }
+  .ln-ok { stroke: #2f8a4a; stroke-width: 2; fill: none; }
+  .ln-dash { stroke: #5b6573; stroke-width: 1.5; fill: none; stroke-dasharray: 6 5; }
+  .axis { stroke: #c9ced6; stroke-width: 1.5; fill: none; }
+  .head { fill: #1f2933; }
+  .head-mute { fill: #5b6573; }
+  .head-hl { fill: #c8741f; }
+  .head-new { fill: #3b6fd8; }
+  .head-ok { fill: #2f8a4a; }
+  .dot { fill: #1f2933; }
+  .dot-t { fill: #ffffff; font-size: 13px; font-weight: 700; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-mute" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-hl" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-new" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-ok" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+<rect width="1200" height="440" fill="#ffffff"/>
+<rect class="panel" x="20" y="20" width="570" height="400" rx="12"/>
+<text class="band" font-size="15" x="40" y="52">ALICE DROPS N5</text>
+<rect class="panel" x="610" y="20" width="570" height="400" rx="12"/>
+<text class="band" font-size="15" x="630" y="52">ALICE'S CLIENT DISCONNECTS</text>
+<text font-size="14" font-weight="600" x="40" y="100">pointer</text>
+<text class="muted" font-size="12" x="40" y="118">up to 60/s</text>
+<circle cx="170.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="175.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="180.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="185.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="190.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="195.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="200.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="205.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="210.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="215.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="220.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="225.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="230.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="235.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="240.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="245.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="250.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="255.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="260.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="265.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="270.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="275.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="280.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="285.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="290.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="295.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="300.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="305.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="310.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="315.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="320.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="325.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="330.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="335.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="340.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="345.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="350.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="355.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="360.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="365.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="370.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="375.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="380.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="385.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="390.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="395.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="400.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="405.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="410.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="415.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="420.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="425.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="430.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="435.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="440.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="445.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="450.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="455.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="460.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="465.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="470.0" cy="98" r="2.2" fill="#5b6573"/>
+<text font-size="14" font-weight="600" x="40" y="178">previews</text>
+<text class="muted" font-size="12" x="40" y="196">10/s, not saved</text>
+<circle cx="170.0" cy="176" r="6" fill="#e3ecfb" stroke="#3b6fd8" stroke-width="1.5" stroke-dasharray="3 2"/>
+<circle cx="200.0" cy="176" r="6" fill="#e3ecfb" stroke="#3b6fd8" stroke-width="1.5" stroke-dasharray="3 2"/>
+<circle cx="230.0" cy="176" r="6" fill="#e3ecfb" stroke="#3b6fd8" stroke-width="1.5" stroke-dasharray="3 2"/>
+<circle cx="260.0" cy="176" r="6" fill="#e3ecfb" stroke="#3b6fd8" stroke-width="1.5" stroke-dasharray="3 2"/>
+<circle cx="290.0" cy="176" r="6" fill="#e3ecfb" stroke="#3b6fd8" stroke-width="1.5" stroke-dasharray="3 2"/>
+<circle cx="320.0" cy="176" r="6" fill="#e3ecfb" stroke="#3b6fd8" stroke-width="1.5" stroke-dasharray="3 2"/>
+<circle cx="350.0" cy="176" r="6" fill="#e3ecfb" stroke="#3b6fd8" stroke-width="1.5" stroke-dasharray="3 2"/>
+<circle cx="380.0" cy="176" r="6" fill="#e3ecfb" stroke="#3b6fd8" stroke-width="1.5" stroke-dasharray="3 2"/>
+<circle cx="410.0" cy="176" r="6" fill="#e3ecfb" stroke="#3b6fd8" stroke-width="1.5" stroke-dasharray="3 2"/>
+<circle cx="440.0" cy="176" r="6" fill="#e3ecfb" stroke="#3b6fd8" stroke-width="1.5" stroke-dasharray="3 2"/>
+<circle cx="470.0" cy="176" r="6" fill="#e3ecfb" stroke="#3b6fd8" stroke-width="1.5" stroke-dasharray="3 2"/>
+<text font-size="14" font-weight="600" x="40" y="256">revision log</text>
+<path class="axis" d="M170,254 H560"/>
+<text font-size="14" font-weight="600" x="630" y="100">pointer</text>
+<text class="muted" font-size="12" x="630" y="118">up to 60/s</text>
+<circle cx="760.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="765.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="770.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="775.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="780.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="785.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="790.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="795.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="800.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="805.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="810.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="815.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="820.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="825.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="830.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="835.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="840.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="845.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="850.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="855.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="860.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="865.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="870.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="875.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="880.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="885.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="890.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="895.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="900.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="905.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="910.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="915.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="920.0" cy="98" r="2.2" fill="#5b6573"/>
+<circle cx="925.0" cy="98" r="2.2" fill="#5b6573"/>
+<text font-size="14" font-weight="600" x="630" y="178">previews</text>
+<text class="muted" font-size="12" x="630" y="196">10/s, not saved</text>
+<circle cx="760.0" cy="176" r="6" fill="#e3ecfb" stroke="#3b6fd8" stroke-width="1.5" stroke-dasharray="3 2"/>
+<circle cx="793.0" cy="176" r="6" fill="#e3ecfb" stroke="#3b6fd8" stroke-width="1.5" stroke-dasharray="3 2"/>
+<circle cx="826.0" cy="176" r="6" fill="#e3ecfb" stroke="#3b6fd8" stroke-width="1.5" stroke-dasharray="3 2"/>
+<circle cx="859.0" cy="176" r="6" fill="#e3ecfb" stroke="#3b6fd8" stroke-width="1.5" stroke-dasharray="3 2"/>
+<circle cx="892.0" cy="176" r="6" fill="#e3ecfb" stroke="#3b6fd8" stroke-width="1.5" stroke-dasharray="3 2"/>
+<circle cx="925.0" cy="176" r="6" fill="#e3ecfb" stroke="#3b6fd8" stroke-width="1.5" stroke-dasharray="3 2"/>
+<text font-size="14" font-weight="600" x="630" y="256">revision log</text>
+<path class="axis" d="M760,254 H1150"/>
+<path class="ln-ok" d="M470,104 V222" marker-end="url(#hg)"/>
+<rect class="cell-ok" x="322" y="226" width="256" height="56" rx="6"/>
+<text font-size="14" font-weight="600" text-anchor="middle" x="450" y="248">one revision</text>
+<text class="mono" font-size="13" text-anchor="middle" x="450" y="270">set(N5, pos = (400, 120))</text>
+<text font-size="14" text-anchor="middle" x="305" y="336">Clients show the previews while Alice drags.</text>
+<text font-size="14" text-anchor="middle" x="305" y="360">When Alice drops N5, they show the saved position.</text>
+<text class="okt" font-size="14" font-weight="600" text-anchor="middle" x="305" y="396">60 positions, 1 revision for a 1-second drag</text>
+<path class="ln-hl" d="M925,86 V196"/>
+<text class="hlt" font-size="13" font-weight="600" x="935" y="104">connection lost</text>
+<text class="muted" font-size="13" x="935" y="180">no more previews</text>
+<text class="muted" font-size="13" text-anchor="middle" x="950" y="246">nothing is saved</text>
+<text font-size="14" text-anchor="middle" x="895" y="336">Other clients remove the preview when it expires,</text>
+<text font-size="14" text-anchor="middle" x="895" y="360">then show the last saved position.</text>
+<text class="hlt" font-size="14" font-weight="600" text-anchor="middle" x="895" y="396">N5 is back at (100, 80)</text>
+</svg>

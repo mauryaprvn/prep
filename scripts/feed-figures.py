@@ -4,13 +4,13 @@ Uses the classes and colours of scripts/redis-figures.py: grey for parts the
 reader already knows, blue for the part a figure adds or the active path,
 orange for a cost or a dropped item, green for a good outcome.
 
-The running example: Maya reads her home timeline. ben (400 followers) and
-priya (2,000 followers) are normal authors; nova (40M followers) is a celebrity.
+The running example: at 10:45 Maya follows ben (400 followers), priya (2,000)
+and nova (40M). She blocked lee at 10:35. p914 is ben's repost of lee's p903.
+Figure 4 uses p930 and p931 at 11:10. Figure 8 uses a new reader, Sam.
 
 Usage: python3 scripts/feed-figures.py markdown/system-design/10-problems/assets/read-heavy-feeds
 """
 import html
-import math
 import os
 import sys
 
@@ -125,351 +125,360 @@ class Fig:
 
 
 # ---------------------------------------------------------------- figure 1
-f = Fig("01-home-timeline.svg", 1200, 430,
-        "Maya's home timeline is the posts of ben, priya and nova merged newest first")
-f.text(40, 40, "POSTS BY AUTHOR (post store)", "band")
+f = Fig("01-home-feed.svg", 1200, 430,
+        "Posts by nova, ben and priya merged newest first; p914 is dropped because it reposts lee, whom Maya blocked")
+f.text(40, 40, "RECENT POSTS BY AUTHOR", "band")
 authors = [
-    ("ben", "400 followers", [("p912", "10:41"), ("p899", "10:22"), ("p870", "09:31")]),
-    ("priya", "2,000 followers", [("p907", "10:38"), ("p890", "10:05"), ("p861", "09:12")]),
-    ("nova", "40M followers", [("p915", "10:43"), ("p881", "09:50"), ("p852", "08:40")]),
+    ("nova", "40M followers", [("p915", "10:44", "cell"), ("p907", "10:36", "cell")]),
+    ("ben", "400 followers", [("p914", "10:43", "cell-hl"), ("p912", "10:41", "cell")]),
+    ("priya", "2,000 followers", [("p909", "10:38", "cell"), ("p901", "10:28", "cell")]),
 ]
 for i, (name, fol, posts) in enumerate(authors):
     y = 60 + i * 105
-    f.rect(40, y, 560, 86, "box")
+    f.rect(40, y, 440, 86, "box")
     f.text(60, y + 38, name, "", 17, 600)
     f.text(60, y + 60, fol, "muted", 13)
-    for j, (pid, t) in enumerate(posts):
-        x = 210 + j * 128
-        f.rect(x, y + 18, 116, 50, "cell", 5)
+    for j, (pid, t, cls) in enumerate(posts):
+        x = 215 + j * 128
+        f.rect(x, y + 18, 116, 50, cls, 5)
         f.mono(x + 58, y + 39, pid, "", 14, 600, "middle")
         f.mono(x + 58, y + 58, t, "muted", 13, anchor="middle")
-    f.path(f"M602,{y + 43} C640,{y + 43} 640,218 668,218", "ln-grey")
-f.node(672, 180, 150, 76, "merge", "newest first", "box-new")
-f.path("M824,218 H862", "ln-new")
-f.text(870, 40, "MAYA'S HOME TIMELINE (page 1)", "band")
-page = [("p915", "nova", "10:43"), ("p912", "ben", "10:41"), ("p907", "priya", "10:38"),
-        ("p899", "ben", "10:22"), ("p890", "priya", "10:05"), ("p881", "nova", "09:50")]
-for i, (pid, who, t) in enumerate(page):
-    f.post(870, 60 + i * 46, 290, pid, who, t, "cell-new")
-f.text(600, 405, "Maya follows 300 accounts. The figure shows 3 of them.", "muted", 14, anchor="middle")
+    f.path(f"M482,{y + 43} C520,{y + 43} 516,208 548,208", "ln-grey")
+f.node(552, 160, 160, 96, "merge and check", "newest first", "box-new", "then who can see it")
+f.path("M714,208 H766", "ln-new")
+f.text(774, 40, "ORDER CHECKED AT 10:45", "band")
+rows = [("p915", "nova", "10:44", "cell-ok", "shown", "okt"),
+        ("p914", "ben reposts lee", "10:43", "cell-hl", "hidden", "hlt"),
+        ("p912", "ben", "10:41", "cell-ok", "shown", "okt"),
+        ("p909", "priya", "10:38", "cell-ok", "shown", "okt"),
+        ("p907", "nova", "10:36", "cell-ok", "shown", "okt"),
+        ("p901", "priya", "10:28", "cell", "next page", "muted")]
+for i, (pid, who, t, cls, note, nc) in enumerate(rows):
+    f.post(774, 58 + i * 52, 300, pid, who, t, cls, 40, note, nc)
+f.text(40, 404, "Maya follows 300 accounts. The figure shows 3 of them and uses pages of 4 posts. p914 is ben's repost of lee's p903.",
+       "muted", 14)
 f.save()
 
 # ---------------------------------------------------------------- figure 2
-f = Fig("02-pull-vs-push.svg", 1200, 520,
-        "Fanout on read does one append per post and 300 log reads per page; fanout on write does 400 inserts per post and one range read per page")
-f.rect(20, 20, 570, 480, "panel", 12)
-f.rect(610, 20, 570, 480, "panel", 12)
-f.text(40, 52, "FANOUT ON READ (PULL)", "band")
-f.text(630, 52, "FANOUT ON WRITE (PUSH)", "band")
+f = Fig("02-architecture.svg", 1200, 690,
+        "Publishing path through the post database, change data capture and Kafka to the index replicas, and the read path through the feed service")
+f.rect(20, 20, 1160, 160, "panel", 12)
+f.text(40, 48, "PUBLISHING A POST", "band")
+f.node(40, 76, 120, 72, "app", "post + media ids")
+f.path("M162,112 H216", "ln")
+f.step(189, 94, 1)
+f.node(220, 76, 140, 72, "post service", "creates the id")
+f.path("M362,112 H416", "ln")
+f.step(389, 94, 2)
+f.node(420, 70, 230, 84, "post database", "author's shard, one transaction:", "box-ink", "request + post + outbox")
+f.path("M652,112 H716", "ln")
+f.step(684, 94, 3)
+f.node(720, 76, 140, 72, "CDC", "reads the log")
+f.path("M862,112 H926", "ln")
+f.node(930, 76, 230, 72, "Kafka", "256 partitions, one per post shard")
+f.path("M1045,150 V222", "ln")
+f.step(1069, 200, 4)
+f.node(890, 226, 270, 92, "index replicas", "each holds all 7 days of entries", "box-new", "grouped by author, in memory")
 
-# pull: write
-f.text(40, 92, "when ben posts", "muted", 13)
-f.node(40, 104, 160, 56, "ben posts p912")
-f.path("M202,132 H262", "ln-grey")
-f.node(266, 104, 180, 56, "ben's posts", "append p912")
-# pull: read
-f.text(40, 214, "when Maya opens the app", "muted", 13)
-f.node(40, 226, 140, 56, "Maya", "GET /home")
-f.path("M182,254 H222", "ln-grey")
-f.node(226, 226, 140, 56, "feed service", None, "box-new")
-logs = [("ben's posts", 196), ("priya's posts", 254), ("298 more", 312)]
-for lab, y in logs:
-    f.rect(420, y, 150, 40, "cell-hl" if lab == "298 more" else "cell", 5)
-    f.text(495, y + 25, lab, "", 14, anchor="middle")
-    f.path(f"M368,254 C394,254 394,{y + 20} 418,{y + 20}", "ln-grey")
-f.text(296, 380, "300 reads, then a merge, on every page load", "hlt", 14, 600, "middle")
-f.path("M40,416 H570", "axis", False)
-f.text(40, 446, "write cost", "muted", 14)
-f.text(170, 446, "1 append", "okt", 15, 600)
-f.text(40, 474, "read cost", "muted", 14)
-f.text(170, 474, "300 log reads + merge, each page", "hlt", 15, 600)
-
-# push: write
-f.text(630, 92, "when ben posts", "muted", 13)
-f.node(630, 104, 150, 56, "ben posts p912")
-f.path("M782,132 H818", "ln-grey")
-f.node(822, 104, 140, 56, "fanout worker", None, "box-new")
-tls = [("timeline:maya", 82), ("timeline:ana", 128), ("398 more", 174)]
-for lab, y in tls:
-    f.rect(1004, y, 160, 36, "cell-hl" if lab == "398 more" else "cell", 5)
-    f.mono(1084, y + 23, lab, "", 13, anchor="middle")
-    f.path(f"M964,132 C984,132 984,{y + 18} 1002,{y + 18}", "ln-grey")
-f.text(1084, 236, "400 inserts", "hlt", 14, 600, "middle")
-# push: read
-f.text(630, 274, "when Maya opens the app", "muted", 13)
-f.node(630, 286, 120, 56, "Maya", "GET /home")
-f.path("M752,314 H788", "ln-grey")
-f.node(792, 286, 140, 56, "feed service")
-f.path("M934,314 H1000", "ln-ok")
-f.rect(1004, 296, 160, 36, "cell-ok", 5)
-f.mono(1084, 319, "timeline:maya", "", 13, anchor="middle")
-f.text(967, 380, "1 range read", "okt", 14, 600, "middle")
-f.path("M630,416 H1160", "axis", False)
-f.text(630, 446, "write cost", "muted", 14)
-f.text(760, 446, "400 inserts, one per follower", "hlt", 15, 600)
-f.text(630, 474, "read cost", "muted", 14)
-f.text(760, 474, "1 range read, each page", "okt", 15, 600)
+f.rect(20, 350, 1160, 320, "panel", 12)
+f.text(40, 378, "READING A FEED", "band")
+f.node(40, 490, 120, 72, "app", "feed + cursor")
+f.path("M162,526 H236", "ln")
+f.node(240, 400, 170, 252, "feed service", "merges, filters", "box-new", "and checks posts")
+# dependencies
+deps = [
+    (400, "viewer cache", "follows, blocks, mutes", 1, "graph database"),
+    (466, "recommendations", "Home only", 2, None),
+    (532, "ranking service", "Home only", 3, None),
+    (598, "post and account caches", "content, state and version", 4, "post and account data"),
+]
+for y, t, s, n, db in deps:
+    f.node(560, y, 230, 54, t, s)
+    f.path(f"M412,{y + 27} H556", "ln-grey")
+    f.step(486, y + 27, n)
+    if db:
+        f.path(f"M792,{y + 27} H886", "ln-dash")
+        f.text(839, y + 18, "on a miss", "muted", 12, anchor="middle")
+        f.node(890, y, 230, 54, db, None, "box-ink")
+# feed service to the index
+f.path("M325,398 V272 H886", "ln-new")
+f.step(325, 374, 2)
+f.text(615, 258, "followed account ids, cursor and limit", "newt", 14, anchor="middle")
+f.text(615, 296, "returns up to 200 entries for Following or 500 for Home", "muted", 14, anchor="middle")
 f.save()
 
 # ---------------------------------------------------------------- figure 3
-f = Fig("05-fanout-cost.svg", 1200, 420,
-        "Inserts per post on a log scale: ben 400, priya 2,000, sam 30K, nova 40M, with the time each takes on a 1.2M inserts per second fanout tier")
-X0, PX = 300, 120  # x of 10^2, pixels per decade
+f = Fig("03-index-merge.svg", 1200, 480,
+        "The map points to each author's list; the heap takes p915, p914, p912, p909, p907 and p901 in order")
+f.text(40, 40, "INDEX IN ONE REPLICA", "band")
+f.text(40, 70, "author map", "muted", 13)
+f.text(236, 70, "entries, oldest to newest", "muted", 13)
+lists = [("nova", ["p907", "p915"]), ("ben", ["p912", "p914"]), ("priya", ["p901", "p909"])]
+for i, (name, ps) in enumerate(lists):
+    y = 84 + i * 84
+    f.rect(40, y, 140, 56, "cell", 5)
+    f.text(110, y + 34, name, "", 15, 600, "middle")
+    f.path(f"M182,{y + 28} H232", "ln-grey")
+    for j, p in enumerate(ps):
+        x = 236 + j * 124
+        f.rect(x, y, 112, 56, "cell-new" if j == 1 else "cell", 5)
+        f.mono(x + 56, y + 34, p, "", 15, 600, "middle")
+f.text(40, 366, "An account with no recent posts isn't in the map.", "muted", 14)
+f.text(40, 390, "Blue entries start in the heap. Each entry is 32 bytes: the post id,", "muted", 14)
+f.text(40, 412, "the original post and author ids for a repost, and flags.", "muted", 14)
 
-
-def lx(v):
-    return X0 + (math.log10(v) - 2) * PX
-
-
-f.text(40, 40, "AUTHOR", "band")
-f.text(X0, 40, "INSERTS FOR ONE POST (log scale)", "band")
-f.text(1080, 40, "TIER TIME", "band")
-rows = [("ben", 400, "400", "0.3 ms"), ("priya", 2_000, "2,000", "1.7 ms"), ("sam", 30_000, "30K", "25 ms"),
-        ("nova", 40_000_000, "40M", "33 s")]
-for i, (who, n, short, t) in enumerate(rows):
-    y = 70 + i * 66
-    hl = who == "nova"
-    f.text(40, y + 24, who, "", 16, 600)
-    f.text(130, y + 24, f"{short} followers", "muted", 13)
-    f.rect(X0, y, lx(n) - X0, 36, "bar-hl" if hl else "bar", 4)
-    f.mono(lx(n) + 10, y + 24, short, "hlt" if hl else "newt", 14, 600)
-    f.mono(1080, y + 24, t, "hlt" if hl else "", 15, 600)
-ty = 70 + 4 * 66 + 10
-f.path(f"M{X0},{ty} H{lx(10**8)}", "axis", False)
-for k, lab in enumerate(["100", "1K", "10K", "100K", "1M", "10M", "100M"]):
-    x = X0 + k * PX
-    f.path(f"M{x},{ty} V{ty + 8}", "axis", False)
-    f.text(x, ty + 26, lab, "muted", 13, anchor="middle")
-cx = lx(100_000)
-f.path(f"M{cx},56 V{ty}", "ln-dash", False)
-f.text(cx + 8, 60, "threshold, e.g. 100K", "muted", 13)
-f.text(600, ty + 62, "Tier time = inserts / 1.2M inserts per second, the whole fanout tier's average rate.",
-       "muted", 14, anchor="middle")
+f.text(570, 40, "MERGE WITH A MAX-HEAP", "band")
+f.text(570, 70, "step", "muted", 13)
+f.text(640, 70, "heap, newest first", "muted", 13)
+f.text(920, 70, "take", "muted", 13)
+f.text(1020, 70, "then add", "muted", 13)
+steps = [
+    (["p915", "p914", "p909"], "p915", "nova's p907"),
+    (["p914", "p909", "p907"], "p914", "ben's p912"),
+    (["p912", "p909", "p907"], "p912", "ben has no more"),
+    (["p909", "p907"], "p909", "priya's p901"),
+    (["p907", "p901"], "p907", "nova has no more"),
+    (["p901"], "p901", "priya has no more"),
+]
+for i, (heap, take, add) in enumerate(steps):
+    y = 84 + i * 58
+    f.step(584, y + 22, i + 1)
+    for j, p in enumerate(heap):
+        x = 640 + j * 86
+        f.rect(x, y, 78, 44, "cell-new" if j == 0 else "cell", 5)
+        f.mono(x + 39, y + 27, p, "", 14, 600, "middle")
+    f.mono(936, y + 27, take, "newt", 15, 600, "middle")
+    f.text(1020, y + 27, add, "muted", 14)
+f.text(570, 456, "Order returned: p915, p914, p912, p909, p907, p901", "", 15, 600)
 f.save()
 
 # ---------------------------------------------------------------- figure 4
-f = Fig("03-truth-and-derived.svg", 1200, 450,
-        "The post store and social graph are the source of truth; the timeline cache, celebrity cache, post cache and feature store are derived from them")
-f.rect(20, 20, 1160, 160, "panel", 12)
-f.text(40, 50, "SOURCE OF TRUTH", "band")
-f.text(210, 50, "durable, replicated, backed up", "muted", 13)
-f.node(140, 76, 360, 80, "post store", "posts by author_id, deletes as tombstones", "box-ink")
-f.node(700, 76, 360, 80, "social graph", "follows, blocks, private accounts", "box-ink")
-f.rect(20, 270, 1160, 160, "panel", 12)
-f.text(40, 300, "DERIVED VIEWS", "band")
-f.text(180, 300, "can be dropped and rebuilt from the truth, allowed to lag", "muted", 13)
-dv = [("timeline cache", "timeline:{user}, 800 ids", "built by fanout", 40),
-      ("celebrity cache", "recent posts per celebrity", "built from new posts", 330),
-      ("post cache", "post bodies for hydration", "filled on read misses", 620),
-      ("feature store", "inputs for ranking", "built from post events", 910)]
-for title, sub, src, x in dv:
-    f.node(x, 320, 250, 92, title, sub, "box-new", src)
-f.path("M600,186 V264", "ln")
-f.text(616, 222, "derived from posts and edges", "", 14, 600)
-f.text(616, 244, "rebuilt from them after a loss", "muted", 13)
+f = Fig("04-late-post.svg", 1200, 500,
+        "p930 gets its id before p931 but commits later; a refresh must read 60 seconds below p931 to find it")
+f.text(40, 40, "CREATING AND COMMITTING TWO POSTS", "band")
+X0, PX = 190, 46   # x at 11:10:00 and pixels per second
+
+
+def tx(s):
+    return X0 + s * PX
+
+
+f.path(f"M{tx(0)},232 H{tx(20.6)}", "axis", False)
+for s in (0, 2, 5, 9, 15, 20):
+    f.path(f"M{tx(s)},226 V238", "axis", False)
+    f.mono(tx(s), 258, f"11:10:{s:02d}", "muted", 13, anchor="middle")
+f.text(40, 94, "priya's p930", "", 15, 600)
+f.rect(tx(0), 72, 9 * PX, 34, "cell-hl", 5)
+f.text(tx(4.5), 94, "id created at :00, commits at :09", "", 14, anchor="middle")
+f.text(40, 150, "nova's p931", "", 15, 600)
+f.rect(tx(2), 128, 1 * PX, 34, "cell-new", 5)
+f.text(tx(3) + 12, 150, "id created at :02, commits at :03", "", 14)
+f.path(f"M{tx(5)},182 V224", "ln-new")
+f.text(tx(5) + 10, 200, "app's newest post is p931", "newt", 14)
+f.path(f"M{tx(20)},182 V224", "ln-new")
+f.text(tx(20) - 10, 200, "refresh", "newt", 14, anchor="end")
+
+f.rect(40, 292, 545, 176, "panel", 12)
+f.text(60, 322, "ASK ONLY FOR IDS ABOVE p931", "band")
+f.text(60, 352, "p930 is below p931, so this never returns it.", "", 15)
+f.rect(60, 376, 120, 44, "cell-new", 5)
+f.mono(120, 404, "p931", "", 15, 600, "middle")
+f.rect(196, 376, 120, 44, "cell-hl", 5)
+f.mono(256, 404, "p930", "", 15, 600, "middle")
+f.text(332, 404, "missed", "hlt", 15, 600)
+f.text(60, 450, "The app already has p931, and the request never looks below it.", "muted", 14)
+
+f.rect(615, 292, 545, 176, "panel", 12)
+f.text(635, 322, "READ DOWN TO 60 SECONDS BEFORE p931", "band")
+f.text(635, 352, "The app adds p930 and skips posts it already has.", "", 15)
+f.rect(635, 376, 120, 44, "cell-new", 5)
+f.mono(695, 404, "p931", "", 15, 600, "middle")
+f.rect(771, 376, 120, 44, "cell-ok", 5)
+f.mono(831, 404, "p930", "", 15, 600, "middle")
+f.text(907, 404, "found", "okt", 15, 600)
+f.text(635, 450, "Read every id created at 11:09:02 or later.", "muted", 14)
 f.save()
 
 # ---------------------------------------------------------------- figure 5
-f = Fig("06-write-path.svg", 1200, 520,
-        "Write path: ben's post is pushed to 230 active follower timelines; nova's post is appended to recent:nova and pushed nowhere")
-f.node(30, 60, 170, 60, "author app", "POST /posts")
-f.path("M202,90 H246", "ln-grey")
-f.node(250, 60, 170, 60, "post service")
-f.path("M422,90 H486", "ln")
-f.step(454, 72, 1)
-f.node(490, 60, 220, 60, "post store", "insert, then ack the author", "box-ink")
-f.path("M335,122 V186", "ln")
-f.step(350, 154, 2)
-f.node(250, 190, 170, 60, "fanout queue", "PostCreated(p912)")
-f.path("M422,220 H486", "ln-grey")
-f.node(490, 190, 220, 60, "fanout worker", None, "box-new")
-f.path("M712,220 H756", "ln-grey")
-f.step(734, 202, 3)
-f.node(760, 190, 200, 60, "author's followers", "≥ 100K?", "box-new")
-# yes branch: celebrity
-f.path("M962,220 H1006", "ln-hl")
-f.text(984, 210, "yes", "hlt", 13, 600, "middle")
-f.node(1010, 182, 170, 76, "celebrity cache", "LPUSH recent:nova", "box-hl", "push nothing")
-# no branch
-f.path("M860,252 V296 H140 V330", "ln-new")
-f.text(872, 284, "no", "newt", 13, 600)
-f.step(116, 312, 4)
-f.node(40, 334, 220, 72, "social graph", "followers:ben, 400 ids")
-f.path("M262,370 H326", "ln-new")
-f.step(294, 352, 5)
-f.node(330, 334, 260, 72, "keep followers active", "in the last 30 days: 230")
-f.path("M592,370 H656", "ln-new")
-f.step(624, 352, 6)
-f.node(660, 334, 300, 72, "timeline cache", "ZADD timeline:{f} <time> p912", "box-new", "then trim to 800")
-f.text(40, 450, "ben's post", "", 14, 600)
-f.text(150, 450, "400 followers, 230 active, 230 inserts. Followers see it a few seconds later.", "muted", 14)
-f.text(40, 480, "nova's post", "", 14, 600)
-f.text(150, 480, "40M followers, 0 inserts. Readers pull it from recent:nova when they load a page.", "muted", 14)
+f = Fig("05-block.svg", 1200, 470,
+        "Maya blocks lee with one transaction on each person's shard, then both viewer caches are cleared")
+f.node(30, 152, 130, 72, "Maya's app", "blocks lee")
+f.path("M162,188 H206", "ln")
+f.node(210, 152, 130, 72, "graph service")
+f.rect(390, 36, 350, 304, "panel", 12)
+f.text(410, 66, "MAYA'S SHARD", "band")
+f.step(708, 61, 1)
+f.text(410, 94, "one transaction, locks Maya's row first", "muted", 14)
+f.rect(410, 110, 310, 48, "cell-new", 5)
+f.mono(426, 139, "blocks(maya, lee)", "", 14, 600)
+f.mono(704, 139, "v5", "newt", 14, 600, "end")
+f.rect(410, 174, 310, 48, "cell-hl", 5)
+f.mono(426, 203, "following(maya, lee)", "", 14)
+f.text(704, 203, "removed", "hlt", 14, 600, "end")
+f.rect(410, 238, 310, 48, "cell-new", 5)
+f.text(426, 267, "outbox: update lee's shard", "", 14)
+f.mono(704, 267, "v5", "newt", 14, 600, "end")
+f.text(410, 320, "After this commits, Maya's block is saved.", "muted", 14)
+f.rect(820, 36, 350, 304, "panel", 12)
+f.text(840, 66, "LEE'S SHARD", "band")
+f.step(1138, 61, 2)
+f.text(840, 94, "one transaction, locks lee's row first", "muted", 14)
+f.rect(840, 110, 310, 48, "cell-new", 5)
+f.mono(856, 139, "blocked_by(lee, maya)", "", 14, 600)
+f.mono(1134, 139, "v5", "newt", 14, 600, "end")
+f.rect(840, 174, 310, 48, "cell-hl", 5)
+f.mono(856, 203, "following(lee, maya)", "", 14)
+f.text(1134, 203, "removed", "hlt", 14, 600, "end")
+f.text(840, 258, "Apply only if v5 is newer than the saved version.", "muted", 14)
+f.text(840, 320, "lee's follow request locks the same row.", "muted", 14)
+f.path("M342,188 H386", "ln")
+f.path("M742,188 H816", "ln")
+f.text(779, 176, "v5", "muted", 14, anchor="middle")
+f.rect(390, 366, 780, 76, "box-ok")
+f.step(418, 404, 3)
+f.text(444, 398, "Clear Maya's and lee's viewer caches, then return 200.", "", 15, 600)
+f.text(444, 422, "If step 2 or 3 isn't finished, return 202 and keep retrying. lee may still see Maya's posts.", "muted", 14)
+f.path("M995,342 V362", "ln-ok")
 f.save()
 
 # ---------------------------------------------------------------- figure 6
-f = Fig("07-read-path.svg", 1200, 560,
-        "Read path for Maya: pushed ids and pulled celebrity posts are merged, two are dropped by the visibility check, and a page of four is hydrated")
-f.step(42, 34, 1)
-f.text(62, 39, "timeline:maya (pushed)", "", 15, 600)
-push = [("p912", "ben", "10:41"), ("p907", "priya", "10:38"), ("p903", "lee", "10:30"), ("p899", "ben", "10:22")]
-for i, (pid, who, t) in enumerate(push):
-    f.post(30, 56 + i * 44, 270, pid, who, t, "cell")
-f.step(42, 264, 2)
-f.text(62, 269, "celebrities Maya follows (pulled)", "", 15, 600)
-f.text(30, 294, "following:maya has 300 ids; 2 are celebrities", "muted", 13)
-pull = [("p915", "nova", "10:43"), ("p905", "kai", "10:35")]
-for i, (pid, who, t) in enumerate(pull):
-    f.post(30, 310 + i * 44, 270, pid, who, t, "cell")
-f.path("M306,58 V226", "ln-grey", False)
-f.path("M306,142 C330,142 330,180 352,180", "ln-grey")
-f.path("M306,312 V388", "ln-grey", False)
-f.path("M306,350 C330,350 330,214 352,214", "ln-grey")
+f = Fig("06-delete-and-cache.svg", 1200, 560,
+        "Without a lease, an old cache write restores deleted p912; with a lease, the cache refuses that write")
 
-f.step(372, 34, 3)
-f.text(392, 39, "merge, dedupe by post_id", "", 15, 600)
-merged = [("p915", "nova", "10:43"), ("p912", "ben", "10:41"), ("p907", "priya", "10:38"),
-          ("p905", "kai", "10:35"), ("p903", "lee", "10:30"), ("p899", "ben", "10:22")]
-for i, (pid, who, t) in enumerate(merged):
-    f.post(360, 56 + i * 44, 270, pid, who, t, "cell")
 
-f.step(672, 34, 4)
-f.text(692, 39, "visibility and delete check", "", 15, 600)
-checks = [("visible", "cell-ok", "okt"), ("visible", "cell-ok", "okt"), ("visible", "cell-ok", "okt"),
-          ("visible", "cell-ok", "okt"), ("drop: Maya blocked lee", "cell-hl", "hlt"),
-          ("drop: p899 deleted", "cell-hl", "hlt")]
-for i, (lab, cls, tcls) in enumerate(checks):
-    y = 56 + i * 44
-    f.path(f"M632,{y + 18} H656", "ln-grey", False)
-    f.rect(660, y, 230, 36, cls, 5)
-    f.text(676, y + 23, lab, tcls, 14, 600)
+def lanes(x, title, lease):
+    f.rect(x, 20, 570, 520, "panel", 12)
+    f.text(x + 20, 50, title, "band")
+    cols = [x + 90, x + 285, x + 480]
+    for cx, lab in zip(cols, ("feed server", "cache", "post database")):
+        f.rect(cx - 70, 68, 140, 36, "box")
+        f.text(cx, 91, lab, "", 14, 600, "middle")
+        f.path(f"M{cx},106 V440", "axis", False)
+    a, c, d = cols
+    y = 142
+    f.step(a - 52, y, 1)
+    f.path(f"M{a},{y} H{c - 4}", "ln-grey")
+    f.text((a + c) / 2, y - 10, "p912 isn't cached", "", 13, anchor="middle")
+    if lease:
+        f.text((a + c) / 2, y + 20, "cache gives token t1", "newt", 13, anchor="middle")
+    y = 206
+    f.step(a - 52, y, 2)
+    f.path(f"M{d},{y} H{a + 4}", "ln-grey")
+    f.text((c + d) / 2, y - 10, "reads p912: live", "", 13, anchor="middle")
+    y = 268
+    f.step(a - 52, y, 3)
+    f.rect(d - 72, y - 18, 144, 36, "cell-hl", 5)
+    f.text(d, y + 5, "p912: deleted", "hlt", 14, 600, "middle")
+    f.text(c - 10, y + 5, "ben's delete commits", "", 13, anchor="end")
+    y = 330
+    f.step(a - 52, y, 4)
+    f.rect(c - 92, y - 18, 184, 36, "cell", 5)
+    f.text(c, y + 5, "p912 and t1 removed" if lease else "p912 removed", "", 14, anchor="middle")
+    y = 400
+    f.step(a - 52, y, 5)
+    f.path(f"M{a},{y} H{c - 4}", "ln-ok" if lease else "ln-hl")
+    f.text((a + c) / 2, y - 10, "save live p912 (t1)" if lease else "save live p912", "", 13, anchor="middle")
+    f.rect(x + 20, 462, 530, 58, "box-ok" if lease else "box-hl")
+    f.text(x + 285, 497, "The cache refuses the old copy because t1 was cancelled." if lease
+           else "The deleted post is back in the cache.", "okt" if lease else "hlt", 15, 600, "middle")
 
-f.step(942, 34, 5)
-f.text(962, 39, "sort or rank, take 4", "", 15, 600)
-for i, (pid, who, t) in enumerate(merged[:4]):
-    f.post(930, 56 + i * 44, 240, pid, who, t, "cell-new")
-f.path("M892,150 H926", "ln-new")
-f.mono(930, 256, "cursor = (10:35, p905)", "newt", 14, 600)
 
-f.step(942, 306, 6)
-f.text(962, 311, "hydrate the 4", "", 15, 600)
-f.rect(930, 326, 240, 92, "box-ok")
-f.text(946, 352, "post cache: text, media URLs", "", 14)
-f.text(946, 376, "counters: likes, replies", "", 14)
-f.text(946, 400, "4 lookups, not 6", "okt", 14, 600)
-
-f.path("M30,460 H1170", "axis", False)
-f.text(30, 492, "Steps 1 to 5 move only ids, authors and times. Text and media are fetched in step 6, for the page alone.",
-       "muted", 14)
-f.text(30, 520, "p903 and p899 were pushed before the block and the delete. The check in step 4 removes them on this read.",
-       "muted", 14)
+lanes(20, "WITHOUT A LEASE", False)
+lanes(610, "WITH A LEASE", True)
 f.save()
 
 # ---------------------------------------------------------------- figure 7
-f = Fig("08-cursor-pagination.svg", 1200, 440,
-        "Offset pagination returns p18 twice after p21 arrives; cursor pagination continues at p17")
-LX, CX, CW, GAP = 30, 330, 104, 10
+f = Fig("07-ranked-home.svg", 1200, 440,
+        "Home gathers followed and recommended posts, filters and ranks them, saves the top 200 and checks each page")
+f.text(30, 40, "ONCE FOR EACH NEW LIST", "band")
+f.node(30, 64, 190, 64, "recent-post index", "up to 500 followed posts")
+f.node(30, 152, 190, 64, "recommendations", "up to 500 posts")
+f.path("M222,96 C250,96 250,130 270,130", "ln-grey")
+f.path("M222,184 C250,184 250,150 270,150", "ln-grey")
+f.node(274, 92, 200, 96, "remove posts that are", "older than 48 hours, seen,", "box", "duplicate or hidden")
+f.path("M476,140 H506", "ln-grey")
+f.node(510, 92, 170, 96, "fast score", "choose up to 500")
+f.path("M682,140 H712", "ln-grey")
+f.node(716, 92, 190, 96, "ranking model", "then limits on", "box-new", "repeated authors")
+f.path("M908,140 H938", "ln-grey")
+f.node(942, 92, 228, 96, "ranked list", "up to 200, saved for 10 min", "box-ink", "ids and source")
+f.path("M1056,190 V286", "ln-new")
+f.text(1044, 244, "25 ids at a time", "newt", 14, anchor="end")
 
-
-def row(y, label, sub, ids, styles, notes=None):
-    f.text(LX, y + 18, label, "", 15, 600)
-    f.text(LX, y + 38, sub, "muted", 13)
-    for i, (pid, cls) in enumerate(zip(ids, styles)):
-        x = CX + i * (CW + GAP)
-        f.rect(x, y, CW, 40, cls, 5)
-        f.mono(x + CW / 2, y + 26, pid, "", 15, 600, "middle")
-    if notes:
-        for i, (txt, cls) in notes.items():
-            f.text(CX + i * (CW + GAP) + CW / 2, y + 62, txt, cls, 13, 600, "middle")
-
-
-ids6 = ["p20", "p19", "p18", "p17", "p16", "p15"]
-row(40, "page 1 at 10:44", "page size 3", ids6, ["cell-new"] * 3 + ["cell"] * 3)
-ids7 = ["p21", "p20", "p19", "p18", "p17", "p16", "p15"]
-row(140, "p21 arrives at 10:45", "new post at the top", ids7, ["cell-ok"] + ["cell"] * 6, {0: ("new", "okt")})
-row(240, "page 2 by offset", "skip 3, take 3", ids7,
-    ["cell"] * 3 + ["cell-hl", "cell-new", "cell-new"] + ["cell"], {3: ("seen on page 1", "hlt")})
-row(340, "page 2 by cursor", "older than (10:41, p18)", ids7,
-    ["cell"] * 4 + ["cell-ok"] * 3, {4: ("next unseen", "okt")})
+f.text(30, 262, "ON EVERY PAGE", "band")
+f.node(860, 290, 310, 72, "read the next ids", "cursor: list id and position")
+f.path("M856,326 H766", "ln-grey")
+f.node(452, 290, 310, 72, "load the posts and authors", "a few extra in case a check fails")
+f.path("M448,326 H358", "ln-grey")
+f.node(30, 290, 324, 72, "check who can see them", "then return the page", "box-ok")
+f.text(30, 412, "If Maya blocks lee after the first page, the check on the next page removes lee's posts. The saved order stays the same.",
+       "muted", 14)
 f.save()
 
-# ---------------------------------------------------------------- figure 4
-f = Fig("04-baseline-architecture.svg", 1200, 580,
-        "Baseline architecture: the write path pushes post ids into the timeline cache; the read path reads the timeline, the social graph and the post cache")
-f.text(30, 40, "WRITE PATH", "band")
-f.node(30, 70, 150, 60, "author app")
-f.path("M182,100 H236", "ln-grey")
-f.text(209, 90, "POST", "muted", 12, anchor="middle")
-f.node(240, 70, 170, 60, "post service")
-f.path("M412,100 H476", "ln-grey")
-f.text(444, 90, "outbox", "muted", 12, anchor="middle")
-f.node(480, 70, 190, 60, "fanout queue", "Kafka, PostCreated")
-f.path("M672,100 H736", "ln-grey")
-f.node(740, 70, 190, 60, "fanout workers", None, "box-new")
+# ---------------------------------------------------------------- figure 8
+f = Fig("08-follow-race.svg", 1200, 500,
+        "Copying ben's posts before saving Sam's follower row can miss p912; saving the row first cannot")
 
-f.text(30, 236, "STORES", "band")
-f.node(240, 262, 170, 64, "post store", "posts, posts_by_author", "box-ink")
-f.node(480, 262, 190, 64, "post cache", "bodies by post id", "box-new")
-f.node(740, 262, 190, 64, "social graph", "following, followers", "box-ink")
-f.node(980, 262, 190, 64, "timeline cache", "timeline:{user}", "box-new")
 
-f.path("M325,132 V258", "ln")
-f.text(335, 200, "insert, then ack", "", 13)
-f.path("M800,132 V258", "ln-new")
-f.text(810, 186, "followers:{author}", "newt", 13)
-f.path("M932,100 H1075 V258", "ln-new")
-f.text(1085, 186, "ZADD + trim", "newt", 13)
-f.path("M478,294 H414", "ln-dash")
-f.text(446, 284, "miss", "muted", 12, anchor="middle")
+def race(x, title, rows, result, ok):
+    f.rect(x, 20, 570, 460, "panel", 12)
+    f.text(x + 20, 50, title, "band")
+    f.text(x + 60, 80, "Sam's follow", "muted", 14)
+    f.text(x + 322, 80, "ben's post and fanout", "muted", 14)
+    for i, (lane, l1, l2, cls) in enumerate(rows):
+        y = 94 + i * 74
+        f.step(x + 32, y + 29, i + 1)
+        bx = x + 60 if lane == 0 else x + 322
+        f.rect(bx, y, 228, 58, cls, 5)
+        f.text(bx + 14, y + 25, l1, "", 14, 600)
+        f.text(bx + 14, y + 46, l2, "muted", 13)
+    f.rect(x + 20, 402, 530, 58, "box-ok" if ok else "box-hl")
+    f.text(x + 285, 437, result, "okt" if ok else "hlt", 15, 600, "middle")
 
-f.text(30, 430, "READ PATH", "band")
-f.node(30, 460, 150, 60, "reader app")
-f.path("M182,490 H476", "ln-grey")
-f.text(329, 480, "GET /home", "muted", 12, anchor="middle")
-f.node(480, 460, 190, 60, "feed service", None, "box-new")
-f.path("M575,458 V330", "ln")
-f.text(585, 400, "multi-get one page", "", 13)
-f.path("M672,476 H860 V330", "ln")
-f.text(870, 400, "following, mutes", "", 13)
-f.path("M672,504 H1075 V330", "ln")
-f.text(1085, 400, "ZRANGE", "", 13)
-f.text(1085, 418, "timeline:{me}", "", 13)
-f.text(600, 562, "Fanout workers write the timeline cache and the feed service reads it. The two paths share only the stores.",
-       "muted", 14, anchor="middle")
+
+race(20, "COPY, THEN SAVE THE ROW",
+     [(0, "copy ben's posts", "p912 isn't there yet", "cell-hl"),
+      (1, "p912 commits", "in the post database", "cell"),
+      (1, "fanout reads followers", "Sam isn't listed yet", "cell-hl"),
+      (0, "save Sam's follower row", "after both reads", "cell")],
+     "Neither one adds p912 to Sam's timeline.", False)
+race(610, "SAVE THE ROW, THEN COPY",
+     [(1, "p912 commits", "in the post database", "cell"),
+      (1, "fanout reads followers", "Sam isn't listed yet", "cell"),
+      (0, "save Sam's follower row", "before copying posts", "cell-new"),
+      (0, "copy ben's posts", "this includes p912", "cell-ok")],
+     "Fanout missed Sam, so the copy includes p912.", True)
 f.save()
 
 # ---------------------------------------------------------------- figure 9
-f = Fig("09-regions.svg", 1200, 540,
-        "Two regions: ben's post replicates from us-east to ap-northeast, and each region's fanout writes timelines of followers homed there")
-for x0, title in ((20, "US-EAST: BEN'S HOME REGION"), (610, "AP-NORTHEAST: MAYA'S HOME REGION")):
-    f.rect(x0, 20, 570, 460, "panel", 12)
-    f.text(x0 + 20, 52, title, "band")
-f.node(40, 80, 160, 56, "post service", "ben posts p912")
-f.path("M202,108 H236", "ln-grey")
-f.node(240, 80, 170, 56, "post store", None, "box-ink")
-f.path("M325,138 V176", "ln-grey")
-f.text(335, 162, "change capture", "muted", 12)
-f.node(240, 180, 170, 56, "PostCreated")
-f.path("M325,238 V276", "ln-grey")
-f.node(240, 280, 170, 64, "fanout workers", "followers:ben:us", "box-new")
-f.path("M325,346 V384", "ln-new")
-f.node(240, 388, 170, 64, "timeline cache", "US users", "box-new")
-f.node(40, 392, 160, 56, "feed service", "US readers")
-f.path("M202,420 H236", "ln-grey")
-f.path("M412,108 H826", "ln-dash")
-f.text(600, 98, "async replication, 100s of ms", "muted", 13, anchor="middle")
-f.node(830, 80, 170, 56, "post store", None, "box-ink")
-f.path("M915,138 V176", "ln-grey")
-f.text(925, 162, "change capture", "muted", 12)
-f.node(830, 180, 170, 56, "PostCreated")
-f.path("M915,238 V276", "ln-grey")
-f.node(830, 280, 170, 64, "fanout workers", "followers:ben:ap", "box-new")
-f.path("M915,346 V384", "ln-new")
-f.node(830, 388, 170, 64, "timeline cache", "AP users, Maya", "box-new")
-f.node(630, 280, 170, 64, "Maya's graph rows", "leader, blocks", "box-ink")
-f.node(630, 392, 170, 56, "feed service", "Maya's reads")
-f.path("M802,420 H826", "ln-grey")
-f.path("M715,390 V348", "ln")
-f.text(600, 512, "Each region's fanout writes only the timelines of followers homed there. Maya's block and her reads stay in ap-northeast.",
-       "muted", 14, anchor="middle")
+f = Fig("09-regions.svg", 1200, 600,
+        "Each region's local post replica and change capture update a full index; Maya's graph data has a synchronous copy")
+cols = [(20, "US-EAST", "ben's home region"), (415, "AP-NORTHEAST", "Maya's home region"),
+        (810, "AP-SOUTHEAST", "synchronous copy of Maya's graph data")]
+for x, name, sub in cols:
+    f.rect(x, 20, 370, 500, "panel", 12)
+    f.text(x + 20, 48, name, "band")
+    f.text(x + 20, 70, sub, "muted", 13)
+for i, (x, *_rest) in enumerate(cols):
+    f.node(x + 30, 130, 310, 62, "post database", "leader for ben's posts" if i == 0 else "replica of ben's posts",
+           "box-ink" if i == 0 else "box")
+    f.path(f"M{x + 185},194 V232", "ln-grey")
+    f.node(x + 30, 236, 310, 52, "local CDC and Kafka")
+    f.path(f"M{x + 185},290 V318", "ln-grey")
+    f.node(x + 30, 322, 310, 62, "full recent-post index", "7 days of posts from every region", "box-new")
+# asynchronous copies, drawn above the boxes
+f.path("M185,128 V104 H600 V126", "ln-dash")
+f.path("M600,104 H995 V126", "ln-dash")
+f.text(500, 96, "asynchronous", "muted", 13, anchor="middle")
+f.text(900, 96, "asynchronous", "muted", 13, anchor="middle")
+f.node(50, 426, 310, 72, "feed service", "serves viewers whose home is here")
+f.path("M205,424 V388", "ln-grey")
+f.node(430, 426, 146, 72, "feed service", "serves Maya")
+f.path("M510,424 V388", "ln-grey")
+f.node(626, 426, 146, 72, "Maya's graph", "leader", "box-ink")
+f.path("M578,462 H622", "ln-grey")
+f.path("M774,462 H866", "ln-new")
+f.text(20, 558, "Blue arrow: each change to Maya's graph data waits for both copies.", "newt", 14, 600)
+f.node(870, 426, 280, 72, "copy of Maya's graph", "can take over with every confirmed block", "box-ok")
+f.text(20, 582, "Each region's CDC follows its own database, so a post reaches the local database before the local index.", "muted", 14)
 f.save()

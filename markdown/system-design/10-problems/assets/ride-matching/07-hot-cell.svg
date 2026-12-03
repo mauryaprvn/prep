@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="218" viewBox="0 0 920 218" role="img" aria-labelledby="title">
+<title id="title">Write load and lookup fan-out after splitting a hot cell</title>
+<style>
+text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+</style>
+<defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto"><path d="M1 1L7 4L1 7" fill="none" stroke="#53615f"/></marker></defs>
+<rect x=".5" y=".5" width="919" height="217" rx="3" fill="#fbfcfa" stroke="#d5ded9"/>
+<text class="mono" x="30" y="29" text-anchor="start" fill="#53615f" font-size="12" letter-spacing=".65">ONE OWNER</text>
+<text class="mono" x="522" y="29" text-anchor="start" fill="#53615f" font-size="12" letter-spacing=".65">FOUR OWNERS · HASH(DRIVER ID)</text>
+<text x="30" y="79" text-anchor="start" fill="#263333" font-size="15" font-weight="600">Airport cell</text>
+<text x="30" y="101" text-anchor="start" fill="#53615f" font-size="13" font-weight="450">8,000 drivers · 2,000 pings/s</text>
+<path d="M30 119H292" fill="none" stroke="#885c49" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="30" y="148" text-anchor="start" fill="#885c49" font-size="13" font-weight="550">1 owner read</text>
+<path d="M316 117H478" fill="none" stroke="#53615f" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a)"/>
+<text x="397" y="104" text-anchor="middle" fill="#53615f" font-size="12" font-weight="500">Split</text>
+<text x="523" y="79" text-anchor="start" fill="#263333" font-size="13" font-weight="550">Bucket 0</text>
+<text class="mono" x="523" y="101" text-anchor="start" fill="#53615f" font-size="13" font-weight="450">≈500/s</text>
+<path d="M523 119h65" fill="none" stroke="#28675e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M555 130V144" fill="none" stroke="#53615f" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="611" y="79" text-anchor="start" fill="#263333" font-size="13" font-weight="550">Bucket 1</text>
+<text class="mono" x="611" y="101" text-anchor="start" fill="#53615f" font-size="13" font-weight="450">≈500/s</text>
+<path d="M611 119h65" fill="none" stroke="#28675e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M643 130V144" fill="none" stroke="#53615f" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="699" y="79" text-anchor="start" fill="#263333" font-size="13" font-weight="550">Bucket 2</text>
+<text class="mono" x="699" y="101" text-anchor="start" fill="#53615f" font-size="13" font-weight="450">≈500/s</text>
+<path d="M699 119h65" fill="none" stroke="#28675e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M731 130V144" fill="none" stroke="#53615f" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="787" y="79" text-anchor="start" fill="#263333" font-size="13" font-weight="550">Bucket 3</text>
+<text class="mono" x="787" y="101" text-anchor="start" fill="#53615f" font-size="13" font-weight="450">≈500/s</text>
+<path d="M787 119h65" fill="none" stroke="#28675e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M819 130V144" fill="none" stroke="#53615f" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M555 144H819M687 144V157" fill="none" stroke="#53615f" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="687" y="177" text-anchor="middle" fill="#28675e" font-size="13" font-weight="550">4 owner reads → merge</text>
+<text x="30" y="194" text-anchor="start" fill="#53615f" font-size="13" font-weight="450">One report per driver every four seconds.</text>
+</svg>

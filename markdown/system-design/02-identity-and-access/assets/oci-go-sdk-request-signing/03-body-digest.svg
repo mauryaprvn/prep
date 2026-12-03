@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="302" viewBox="0 0 1120 302" role="img" aria-labelledby="title description">
+<title id="title">The original signed digest and the received body</title>
+<desc id="description">Both bodies are 23 bytes. Hashing api-2 produces a digest beginning F92m. Hashing api-3 produces one beginning OUVz. The signed header still verifies, but the body comparison fails.</desc>
+<style>
+text {font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:#1f2933}
+.mono {font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace}
+.head {font-size:22px;font-weight:700}
+.body {font-size:19px}
+.code {font-size:18px}
+.small {font-size:16px}
+.band {font-size:15px;font-weight:650;letter-spacing:1px;fill:#526174}
+.muted {fill:#526174}
+.blue {fill:#285bc3}
+.orange {fill:#974c15}
+.green {fill:#267746}
+.panel {fill:#f4f6fa;stroke:#d5dce7;stroke-width:1.3}
+.white {fill:#fff;stroke:#c9d2df;stroke-width:1.3}
+.active {fill:#e9f0ff;stroke:#5b83d5;stroke-width:1.6}
+.problem {fill:#fff2e3;stroke:#cb8649;stroke-width:1.5}
+.ok {fill:#e7f5eb;stroke:#73aa82;stroke-width:1.5}
+.line,.blue-line,.green-line,.axis,.dash {fill:none;stroke-width:2}
+.line {stroke:#536477;marker-end:url(#tip)}
+.blue-line {stroke:#3b6fd8;marker-end:url(#blue-tip)}
+.green-line {stroke:#348351;marker-end:url(#green-tip)}
+.axis {stroke:#9cabbc}
+.dash {stroke:#8798af;stroke-dasharray:6 6}
+</style>
+<defs>
+ <marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#536477"/></marker>
+ <marker id="blue-tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#3b6fd8"/></marker>
+ <marker id="green-tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#348351"/></marker>
+</defs>
+<rect width="1120" height="302" fill="#fff"/>
+<text class="band" x="34" y="32">ORIGINAL BODY</text>
+<text class="band" x="686" y="32">BODY OCI RECEIVES</text>
+<rect class="panel" x="34" y="49" width="400" height="141" rx="10"/>
+<rect class="panel" x="686" y="49" width="400" height="141" rx="10"/>
+<text class="mono head" x="54" y="87">{"displayName":"api-2"}</text>
+<text class="mono head orange" x="706" y="87">{"displayName":"api-3"}</text>
+<text class="small muted" x="54" y="113">23 bytes</text>
+<text class="small muted" x="706" y="113">23 bytes</text>
+<path class="line" d="M437 82H681"/>
+<text class="small orange" x="559" y="68" text-anchor="middle">Body changed after signing</text>
+<path class="blue-line" d="M66 124V145"/>
+<path class="blue-line" d="M718 124V145"/>
+<text class="small muted" x="84" y="141">SHA-256, then Base64</text>
+<text class="small muted" x="736" y="141">SHA-256, then Base64</text>
+<text class="mono code blue" x="54" y="172">X-Content-SHA256: F92m…</text>
+<text class="mono code orange" x="706" y="172">Computed digest: OUVz…</text>
+<path class="blue-line" d="M235 192V220"/>
+<path class="line" d="M886 192V220"/>
+<rect class="ok" x="34" y="224" width="504" height="50" rx="7"/>
+<rect class="problem" x="582" y="224" width="504" height="50" rx="7"/>
+<text class="body green" x="286" y="255" text-anchor="middle">Signature over the original header verifies</text>
+<text class="body orange" x="834" y="255" text-anchor="middle">Body rejected  ·  <tspan class="mono">F92m… ≠ OUVz…</tspan></text>
+</svg>

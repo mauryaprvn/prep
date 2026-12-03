@@ -25,19 +25,19 @@ This page aggregates every bucket's **Canonical Prompts** (Beat 12 in [adr.md](0
 | **[B1] Read-heavy feeds** | Twitter, Twitter timeline, Instagram, Facebook newsfeed, Reddit, Gmail | Fan-out on write vs. fan-in on read; the timeline is a derived view over a firehose | ✅ [HLD](../10-problems/02-read-heavy-feeds.md) |
 | **[B2] Realtime messaging / presence** | WhatsApp, Discord, Facebook Messenger, Twitch chat | Ordered low-latency delivery to live connections; presence and room fan-out | ✅ [HLD](../10-problems/03-realtime-messaging.md) |
 | **[B3] Geo-spatial / proximity** | Uber, Lyft, Yelp, Nearby Friends | "What is near here, right now" over moving points; cell index then exact geometry | ✅ [HLD](../10-problems/04-ride-matching.md) |
-| **[B4] Media storage / streaming** | YouTube, Netflix | Bytes dominate compute; transcode pipeline, adaptive bitrate, CDN tiering | ✅ [HLD](../10-problems/05-video-streaming.md) |
+| **[B4] Media storage / streaming** | YouTube, Netflix | Delivery is the largest cost; immutable packages, adaptive bitrate, shared edge caches, and access rules kept separate from encoding | ✅ [HLD](../10-problems/05-video-streaming.md) |
 | **[B5] Search / autocomplete** | Twitter search, Google Search, typeahead, autocomplete | Inverted index / trie with near-real-time indexing under a tight latency budget | ✅ [HLD](../10-problems/06-search-autocomplete.md) |
-| **[B6] Scarce-resource reservation** | Ticketmaster, Airbnb booking, flash sale / limited drop, airline seat booking, OpenTable / appointments, parking / EV-charging / GPU-quota reservation | One unit, many claimants; hold then commit under contention without overselling | ✅ [HLD](../10-problems/07-scarce-resource-reservation.md) |
-| **[B7 Money / ledger](../10-problems/14-payments-and-ledgers.md)** | Payment system, Stripe, Amazon shopping cart | Balanced postings, idempotency and provider reconciliation | 🟢 written |
+| **[B6] Scarce-resource reservation** | Ticketmaster, Airbnb booking, flash sale / limited drop, airline seat booking, OpenTable / appointments, parking / EV-charging / GPU-quota reservation | One unit, many claimants; a hold, a separate payment state and late results can't sell it twice | ✅ [HLD](../10-problems/07-scarce-resource-reservation.md) |
+| **[B7 Money / ledger](../10-problems/14-payments-and-ledgers.md)** | Payment system, Stripe, Amazon shopping cart | Balanced postings, funds checks, saved provider operations and reconciliation | 🟢 written |
 | **[B8] Counters / analytics** | YouTube likes counter, ad click aggregator | Each event counted once in the number its reader trusts; hot keys pre-aggregated in the stream; exact batch recount for billing | ✅ [HLD](../10-problems/13-counters-and-analytics.md) |
 | **[B9] File sync / cloud storage** | Dropbox | Chunk, dedup, conflict-resolve; Merkle diff of client vs. server state | 🟡 defined |
 | **[B10] Collaborative editing** | Google Docs, collaborative whiteboard (Miro) | Concurrent mutations must converge; OT / CRDT under low latency | ✅ [HLD](../10-problems/09-collaborative-editing.md) |
 | **[B11] Distributed coordination** | Distributed lock manager (Chubby), distributed rate limiter | Agreement on shared state; leases and fencing over consensus | ✅ [HLD](../10-problems/01-distributed-rate-limiter.md) |
 | **[B12] Authorization / multi-tenancy** | Zanzibar-style IAM (repo drill D13; not in the article list) | Relation-based access checks at scale; tenant isolation | 🟡 defined |
-| **[B13] Web crawler / batch pipeline** | Web crawler, Google News aggregator | Frontier management and politeness; stream/batch dedup and clustering | 🟡 defined |
+| **[B13] Web crawler / batch pipeline** | Web crawler, Google News aggregator | Frontier management and politeness; stream/batch dedup and clustering | ✅ [HLD](../10-problems/18-web-crawler.md) |
 | **[B14] Notification / scheduler** | Distributed cron, reminder system, notification system | **Two invariants:** *when* (fire N jobs at T, exactly once, timing wheels) and *how/where* (multi-channel delivery semantics per push/email/SMS/in-app) | ✅ [Scheduler HLD](../10-problems/11-workflow-engine-as-a-service.md) · [Notification Delivery HLD](../10-problems/10-notification-system.md) |
 | **[B15] Observability platforms** | Metrics & monitoring (Datadog) | Time-series ingest and rollups; cardinality control | 🟡 defined |
-| **[B16] Recommendations / ML serving** | Netflix recommendation, Facebook newsfeed ranking, Google Ads | Offline features plus online serving; ranking at request time | 🟡 defined |
+| **[B16] Recommendations / ML serving** | Netflix recommendation, Facebook newsfeed ranking, Google Ads | Matching releases for each request, training on the values used for ranking, and visibility checks kept separate from ranking | ✅ [HLD](../10-problems/15-recommendation-system.md) |
 
 ### Composite prompts (more than one invariant)
 

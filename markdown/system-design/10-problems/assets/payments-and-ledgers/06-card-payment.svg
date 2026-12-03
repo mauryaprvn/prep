@@ -1,0 +1,126 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 720" width="1200" height="720" role="img" aria-label="Each operation is committed before provider A is called, and each result is committed before it is reported" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2933; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #5b6573; }
+  .okt { fill: #2f8a4a; }
+  .hlt { fill: #c8741f; }
+  .newt { fill: #3b6fd8; }
+  .band { font-size: 13px; font-weight: 600; letter-spacing: 1px; fill: #5b6573; }
+  .panel { fill: #f4f6fa; stroke: #d5dbe6; }
+  .box { fill: #ffffff; stroke: #c9ced6; stroke-width: 1.5; }
+  .box-ink { fill: #ffffff; stroke: #1f2933; stroke-width: 1.5; }
+  .box-new { fill: #ffffff; stroke: #3b6fd8; stroke-width: 2.5; }
+  .box-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
+  .box-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 2; }
+  .cell { fill: #eef0f3; stroke: #c9ced6; }
+  .cell-new { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .cell-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 1.5; }
+  .cell-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 1.5; }
+  .bar { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .bar-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
+  .ln { stroke: #1f2933; stroke-width: 2; fill: none; }
+  .ln-grey { stroke: #5b6573; stroke-width: 2; fill: none; }
+  .ln-hl { stroke: #c8741f; stroke-width: 2.5; fill: none; }
+  .ln-new { stroke: #3b6fd8; stroke-width: 2; fill: none; }
+  .ln-ok { stroke: #2f8a4a; stroke-width: 2; fill: none; }
+  .ln-dash { stroke: #5b6573; stroke-width: 1.5; fill: none; stroke-dasharray: 6 5; }
+  .axis { stroke: #c9ced6; stroke-width: 1.5; fill: none; }
+  .head { fill: #1f2933; }
+  .head-mute { fill: #5b6573; }
+  .head-hl { fill: #c8741f; }
+  .head-new { fill: #3b6fd8; }
+  .head-ok { fill: #2f8a4a; }
+  .dot { fill: #1f2933; }
+  .dot-t { fill: #ffffff; font-size: 13px; font-weight: 700; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-mute" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-hl" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-new" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-ok" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+<rect width="1200" height="720" fill="#ffffff"/>
+<rect class="box" x="22" y="20" width="176" height="40" rx="8"/>
+<text font-size="14" font-weight="600" text-anchor="middle" x="110" y="45">theatre's server</text>
+<path class="ln-dash" d="M110,62 V664"/>
+<rect class="box-new" x="282" y="20" width="176" height="40" rx="8"/>
+<text font-size="14" font-weight="600" text-anchor="middle" x="370" y="45">payments service</text>
+<path class="ln-dash" d="M370,62 V664"/>
+<rect class="box" x="532" y="20" width="176" height="40" rx="8"/>
+<text font-size="14" font-weight="600" text-anchor="middle" x="620" y="45">payments database</text>
+<path class="ln-dash" d="M620,62 V664"/>
+<rect class="box" x="782" y="20" width="176" height="40" rx="8"/>
+<text font-size="14" font-weight="600" text-anchor="middle" x="870" y="45">provider A</text>
+<path class="ln-dash" d="M870,62 V664"/>
+<rect class="box" x="1002" y="20" width="176" height="40" rx="8"/>
+<text font-size="14" font-weight="600" text-anchor="middle" x="1090" y="45">ledger</text>
+<path class="ln-dash" d="M1090,62 V664"/>
+<rect x="18" y="78" width="104" height="20" fill="#ffffff"/>
+<text class="band" font-size="15" x="22" y="92">AUTHORIZE</text>
+<path class="ln-new" d="M116,116 H364" marker-end="url(#hb)"/>
+<rect x="141.85" y="92" width="196.3" height="18" fill="#ffffff"/>
+<text class="newt" font-size="13" font-weight="600" text-anchor="middle" x="240" y="106">pay $30.00, key checkout-h7</text>
+<circle class="dot" cx="22" cy="112" r="11"/>
+<text class="dot-t" font-size="13" text-anchor="middle" x="22" y="116.5">1</text>
+<path class="ln-new" d="M376,152 H614" marker-end="url(#hb)"/>
+<rect x="421.0" y="128" width="148.0" height="18" fill="#ffffff"/>
+<text class="newt" font-size="13" font-weight="600" text-anchor="middle" x="495.0" y="142">commit p7 and auth-7</text>
+<circle class="dot" cx="22" cy="148" r="11"/>
+<text class="dot-t" font-size="13" text-anchor="middle" x="22" y="152.5">2</text>
+<text class="muted" font-size="13" x="632" y="157">auth-7 is pending</text>
+<path class="ln-new" d="M376,204 H864" marker-end="url(#hb)"/>
+<rect x="417.55" y="180" width="154.9" height="18" fill="#ffffff"/>
+<text class="newt" font-size="13" font-weight="600" text-anchor="middle" x="495" y="194">authorize, key auth-7</text>
+<circle class="dot" cx="22" cy="200" r="11"/>
+<text class="dot-t" font-size="13" text-anchor="middle" x="22" y="204.5">3</text>
+<rect class="cell-new" x="886" y="182" width="180" height="44" rx="6"/>
+<text font-size="12" font-weight="600" text-anchor="middle" x="976" y="200">no database transaction</text>
+<text font-size="12" font-weight="600" text-anchor="middle" x="976" y="217">is open during the call</text>
+<path class="ln-ok" d="M864,250 H376" marker-end="url(#hg)"/>
+<rect x="400.3" y="226" width="189.4" height="18" fill="#ffffff"/>
+<text class="okt" font-size="13" font-weight="600" text-anchor="middle" x="495" y="240">approved, reference A-8841</text>
+<path class="ln-new" d="M376,292 H614" marker-end="url(#hb)"/>
+<rect x="431.35" y="268" width="127.30000000000001" height="18" fill="#ffffff"/>
+<text class="newt" font-size="13" font-weight="600" text-anchor="middle" x="495.0" y="282">commit the result</text>
+<circle class="dot" cx="22" cy="288" r="11"/>
+<text class="dot-t" font-size="13" text-anchor="middle" x="22" y="292.5">4</text>
+<path class="ln-ok" d="M364,328 H116" marker-end="url(#hg)"/>
+<rect x="200.5" y="304" width="79.0" height="18" fill="#ffffff"/>
+<text class="okt" font-size="13" font-weight="600" text-anchor="middle" x="240" y="318">authorized</text>
+<path class="axis" d="M20,356 H1180"/>
+<rect x="18" y="370" width="330" height="20" fill="#ffffff"/>
+<text class="band" font-size="15" x="22" y="384">CAPTURE, AFTER THE SEAT IS CONFIRMED</text>
+<path class="ln-new" d="M116,416 H364" marker-end="url(#hb)"/>
+<rect x="186.7" y="392" width="106.60000000000001" height="18" fill="#ffffff"/>
+<text class="newt" font-size="13" font-weight="600" text-anchor="middle" x="240" y="406">capture $30.00</text>
+<circle class="dot" cx="22" cy="412" r="11"/>
+<text class="dot-t" font-size="13" text-anchor="middle" x="22" y="416.5">5</text>
+<path class="ln-new" d="M376,452 H614" marker-end="url(#hb)"/>
+<rect x="434.8" y="428" width="120.4" height="18" fill="#ffffff"/>
+<text class="newt" font-size="13" font-weight="600" text-anchor="middle" x="495.0" y="442">commit capture-7</text>
+<text class="muted" font-size="13" x="632" y="457">capture-7 is pending</text>
+<path class="ln-new" d="M376,500 H864" marker-end="url(#hb)"/>
+<rect x="414.1" y="476" width="161.8" height="18" fill="#ffffff"/>
+<text class="newt" font-size="13" font-weight="600" text-anchor="middle" x="495" y="490">capture, key capture-7</text>
+<circle class="dot" cx="22" cy="496" r="11"/>
+<text class="dot-t" font-size="13" text-anchor="middle" x="22" y="500.5">6</text>
+<path class="ln-ok" d="M864,544 H376" marker-end="url(#hg)"/>
+<rect x="462.4" y="520" width="65.2" height="18" fill="#ffffff"/>
+<text class="okt" font-size="13" font-weight="600" text-anchor="middle" x="495" y="534">captured</text>
+<path class="ln-new" d="M376,588 H614" marker-end="url(#hb)"/>
+<rect x="417.55" y="564" width="154.9" height="18" fill="#ffffff"/>
+<text class="newt" font-size="13" font-weight="600" text-anchor="middle" x="495.0" y="578">commit result, outbox</text>
+<circle class="dot" cx="22" cy="584" r="11"/>
+<text class="dot-t" font-size="13" text-anchor="middle" x="22" y="588.5">7</text>
+<path class="ln-new" d="M626,624 H1084" marker-end="url(#hb)"/>
+<rect x="620.8" y="600" width="258.4" height="18" fill="#ffffff"/>
+<text class="newt" font-size="13" font-weight="600" text-anchor="middle" x="750" y="614">post capture-7: 30.00 = 28.83 + 1.17</text>
+<circle class="dot" cx="22" cy="620" r="11"/>
+<text class="dot-t" font-size="13" text-anchor="middle" x="22" y="624.5">8</text>
+<path class="ln-ok" d="M614,650 H116" marker-end="url(#hg)"/>
+<rect x="166.0" y="626" width="148.0" height="18" fill="#ffffff"/>
+<text class="okt" font-size="13" font-weight="600" text-anchor="middle" x="240" y="640">captured, by webhook</text>
+<text class="muted" font-size="14" text-anchor="middle" x="600" y="700">If any reply is lost, the operation stays pending and keeps its key.</text>
+</svg>

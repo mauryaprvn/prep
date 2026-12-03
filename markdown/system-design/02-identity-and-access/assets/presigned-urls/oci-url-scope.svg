@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="231" viewBox="0 0 860 231" role="img" xml:space="preserve">
+<title>OCI URL and PAR metadata</title><desc>A PAR URL contains an opaque secret after /p/, then the namespace, bucket and object name. The access type, expiry, creator and management ID belong to PAR metadata and are not visible URL query parameters.</desc>
+<defs>
+<marker id="blue" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 8 4 0 8z" fill="#34658a"/></marker>
+<marker id="green" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 8 4 0 8z" fill="#39745a"/></marker>
+<marker id="gray" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 8 4 0 8z" fill="#69737c"/></marker>
+</defs><style>
+text { white-space: pre; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; fill: #26323b }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px }
+.title { font-size: 14px; font-weight: 600 }
+.small { font-size: 11.5px; fill: #65717a }
+.actor { font-size: 13px; font-weight: 600 }
+</style>
+<rect x=".5" y=".5" width="859" height="230" rx="6" fill="white" stroke="#dce1e5"/>
+<text x="24" y="27" class="title" text-anchor="start">OCI URL and PAR metadata</text>
+<text x="24" y="60" class="mono" text-anchor="start">https://objectstorage.us-phoenix-1.oraclecloud.com</text>
+<rect x="24" y="76" width="144" height="34" rx="4" fill="#eef4f8" stroke="#dce1e5"/>
+<text x="33" y="98" class="mono" text-anchor="start" style="fill:#34658a">/p/TOKEN</text>
+<text x="96.0" y="129" class="small" text-anchor="middle">secret</text>
+<rect x="168" y="76" width="165" height="34" rx="4" fill="#f8f9fa" stroke="#dce1e5"/>
+<text x="177" y="98" class="mono" text-anchor="start">/n/acmeprod</text>
+<text x="250.5" y="129" class="small" text-anchor="middle">tenancy namespace</text>
+<rect x="333" y="76" width="174" height="34" rx="4" fill="#f8f9fa" stroke="#dce1e5"/>
+<text x="342" y="98" class="mono" text-anchor="start">/b/uploads-prod</text>
+<text x="420.0" y="129" class="small" text-anchor="middle">app&#x27;s bucket</text>
+<rect x="507" y="76" width="329" height="34" rx="4" fill="#f8f9fa" stroke="#dce1e5"/>
+<text x="516" y="98" class="mono" text-anchor="start">/o/incoming/user-42/video-7.mp4</text>
+<text x="671.5" y="129" class="small" text-anchor="middle">object name</text>
+<rect x="24" y="150" width="812" height="58" rx="4" fill="#f8f9fa" stroke="#dce1e5"/>
+<text x="40" y="173" class="" text-anchor="start">PAR metadata:  accessType = ObjectWrite   ·   expires = 14:15 UTC   ·   creator = backend IAM user</text>
+<text x="40" y="195" class="mono" text-anchor="start">id = PAR_ID is retained by the backend to delete the PAR.</text>
+</svg>

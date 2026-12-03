@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 450" width="1200" height="450" role="img" aria-label="The server ranked p941 with 40 likes; event time gives 41 and the current count is 2,310, but only 40 matches what the model used" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2933; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #5b6573; }
+  .okt { fill: #2f8a4a; }
+  .hlt { fill: #c8741f; }
+  .newt { fill: #3b6fd8; }
+  .band { font-size: 13px; font-weight: 600; letter-spacing: 1px; fill: #5b6573; }
+  .panel { fill: #f4f6fa; stroke: #d5dbe6; }
+  .box { fill: #ffffff; stroke: #c9ced6; stroke-width: 1.5; }
+  .box-ink { fill: #ffffff; stroke: #1f2933; stroke-width: 1.5; }
+  .box-new { fill: #ffffff; stroke: #3b6fd8; stroke-width: 2.5; }
+  .box-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
+  .box-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 2; }
+  .cell { fill: #eef0f3; stroke: #c9ced6; }
+  .cell-new { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .cell-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 1.5; }
+  .cell-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 1.5; }
+  .bar { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .bar-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
+  .ln { stroke: #1f2933; stroke-width: 2; fill: none; }
+  .ln-grey { stroke: #5b6573; stroke-width: 2; fill: none; }
+  .ln-hl { stroke: #c8741f; stroke-width: 2.5; fill: none; }
+  .ln-new { stroke: #3b6fd8; stroke-width: 2; fill: none; }
+  .ln-ok { stroke: #2f8a4a; stroke-width: 2; fill: none; }
+  .ln-dash { stroke: #5b6573; stroke-width: 1.5; fill: none; stroke-dasharray: 6 5; }
+  .axis { stroke: #c9ced6; stroke-width: 1.5; fill: none; }
+  .head { fill: #1f2933; }
+  .head-mute { fill: #5b6573; }
+  .head-hl { fill: #c8741f; }
+  .head-new { fill: #3b6fd8; }
+  .head-ok { fill: #2f8a4a; }
+  .dot { fill: #1f2933; }
+  .dot-t { fill: #ffffff; font-size: 13px; font-weight: 700; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-mute" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-hl" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-new" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-ok" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+<rect width="1200" height="450" fill="#ffffff"/>
+<text class="band" font-size="15" x="40" y="40">LIKES ON p941 (spacing isn't to scale)</text>
+<path class="axis" d="M60,150 H1150"/>
+<path class="axis" d="M130,142 V158"/>
+<text class="mono muted" font-size="14" text-anchor="middle" x="130" y="180">12:00:05</text>
+<text font-size="15" font-weight="600" text-anchor="middle" x="130" y="88">someone likes p941</text>
+<text class="muted" font-size="14" text-anchor="middle" x="130" y="110">server hasn't got it yet</text>
+<path class="axis" d="M370,142 V158"/>
+<text class="mono muted" font-size="14" text-anchor="middle" x="370" y="180">12:00:20</text>
+<text class="newt" font-size="15" font-weight="600" text-anchor="middle" x="370" y="88">Pixie ranks L77</text>
+<text class="newt" font-size="14" text-anchor="middle" x="370" y="110">server has 40</text>
+<path class="axis" d="M610,142 V158"/>
+<text class="mono muted" font-size="14" text-anchor="middle" x="610" y="180">12:00:35</text>
+<text font-size="15" font-weight="600" text-anchor="middle" x="610" y="88">server gets</text>
+<text class="muted" font-size="14" text-anchor="middle" x="610" y="110">the 12:00:05 like</text>
+<path class="axis" d="M840,142 V158"/>
+<text class="mono muted" font-size="14" text-anchor="middle" x="840" y="180">12:01:10</text>
+<text font-size="15" font-weight="600" text-anchor="middle" x="840" y="88">Maya likes p941</text>
+<text class="muted" font-size="14" text-anchor="middle" x="840" y="110">this is the outcome</text>
+<path class="axis" d="M1060,142 V158"/>
+<text class="mono muted" font-size="14" text-anchor="middle" x="1060" y="180">02:00</text>
+<text class="hlt" font-size="15" font-weight="600" text-anchor="middle" x="1060" y="88">training job runs</text>
+<text class="hlt" font-size="14" text-anchor="middle" x="1060" y="110">2,310 likes now</text>
+<path class="ln-new" d="M370,120 V140" marker-end="url(#hb)"/>
+<text class="muted" font-size="13" text-anchor="middle" x="1060" y="202">next day</text>
+<rect class="box-ok" x="40" y="244" width="360" height="176" rx="8"/>
+<text class="band" font-size="15" x="62" y="276">SAVED WHILE RANKING</text>
+<text class="okt" font-size="40" font-weight="700" x="62" y="336">40</text>
+<text font-size="15" x="62" y="388">The model used this value.</text>
+<rect class="box-hl" x="420" y="244" width="360" height="176" rx="8"/>
+<text class="band" font-size="15" x="442" y="276">EVENTS UP TO 12:00:20</text>
+<text class="hlt" font-size="40" font-weight="700" x="442" y="336">41</text>
+<text font-size="15" x="442" y="388">One like hadn't reached the server.</text>
+<rect class="box-hl" x="800" y="244" width="360" height="176" rx="8"/>
+<text class="band" font-size="15" x="822" y="276">CURRENT COUNT</text>
+<text class="hlt" font-size="40" font-weight="700" x="822" y="336">2,310</text>
+<text font-size="15" x="822" y="388">It includes Maya's like and later ones.</text>
+</svg>

@@ -1,0 +1,153 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1378" height="647" viewBox="0 0 1378 647" role="img" aria-labelledby="title desc">
+  <title id="title">Stored layout of surf-video</title>
+  <desc id="desc">The metadata database shows three separate tables with one example row each. The Video row points to the current HD Package row. The Package row holds the key for main.m3u8 and references its media by key. Its 720p Media row holds the keys for the MP4 and JSON index. In object storage the package and renditions occupy sibling key prefixes. The main playlist links to 720p.m3u8, which names a byte range in the MP4. Packaging reads the JSON index to generate the media playlist.</desc>
+  <style>
+    text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2933; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .title { font-size: 25px; font-weight: 700; }
+    .section { font-size: 18px; font-weight: 700; }
+    .label { font-size: 15px; font-weight: 650; }
+    .small { font-size: 13px; fill: #495565; }
+    .prefix { font-size: 15px; fill: #374151; }
+    .file { font-size: 17px; font-weight: 650; }
+    .dbpanel { fill: #f5f6f8; stroke: #d5dbe4; }
+    .storepanel { fill: #f8faff; stroke: #d5dbe4; }
+    .playlistgroup { fill: #eef3ff; stroke: #bdcdef; }
+    .renditiongroup { fill: #ecf6f3; stroke: #bcd9d0; }
+    .card { fill: #ffffff; stroke: #aebbc9; stroke-width: 1.5; }
+    .tablehead { fill: #e7ebf2; }
+    .rule { fill: none; stroke: #aebbc9; stroke-width: 1; }
+    .col { font-size: 13px; font-weight: 650; fill: #39465a; }
+    .value { font-size: 14px; }
+    .playlist { stroke: #829dd5; }
+    .rendition { stroke: #8cb7a9; }
+    .dbline, .uriline, .indexline { fill: none; stroke-width: 2.2; stroke-linejoin: round; }
+    .dbline { stroke: #4b5563; }
+    .uriline { stroke: #305db7; }
+    .indexline { stroke: #a45416; stroke-dasharray: 6 5; }
+    .uritext { fill: #214b9b; }
+    .indextext { fill: #914415; }
+    .badge { fill: #243249; }
+    .number { fill: #fff; font-size: 13px; font-weight: 700; }
+  </style>
+  <defs>
+    <marker id="db-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#4b5563"/></marker>
+    <marker id="uri-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#305db7"/></marker>
+    <marker id="index-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#a45416"/></marker>
+  </defs>
+
+  <rect width="1378" height="647" fill="#fff"/>
+  <text class="title" x="32" y="41">Stored layout of surf-video</text>
+  <rect class="dbpanel" x="32" y="65" width="500" height="550" rx="12"/>
+  <circle class="badge" cx="59" cy="91" r="12"/>
+  <text class="number" x="59" y="95.5" text-anchor="middle">1</text>
+  <text class="section" x="79" y="97">Metadata database · sharded SQL</text>
+
+  <g transform="translate(178 0)">
+  <rect class="storepanel" x="385" y="65" width="783" height="550" rx="12"/>
+  <text class="section" x="407" y="97">Object storage</text>
+  <text class="mono prefix" x="407" y="122">media/surf-video/source-1/</text>
+
+  <rect class="playlistgroup" x="406" y="140" width="741" height="202" rx="10"/>
+  <circle class="badge" cx="431" cy="166" r="12"/>
+  <text class="number" x="431" y="170.5" text-anchor="middle">2</text>
+  <text class="mono label" x="452" y="171">hd-package-&lt;unique-id&gt;/</text>
+  <text class="small" x="1108" y="169" text-anchor="end">Packaging output</text>
+  <rect class="renditiongroup" x="406" y="395" width="741" height="180" rx="10"/>
+  <circle class="badge" cx="431" cy="420" r="12"/>
+  <text class="number" x="431" y="424.5" text-anchor="middle">3</text>
+  <text class="mono label" x="452" y="425">renditions/</text>
+  <text class="small" x="1108" y="423" text-anchor="end">Assembly output</text>
+
+  <rect class="card playlist" x="430" y="198" width="210" height="80" rx="8"/>
+  <rect class="card playlist" x="750" y="198" width="372" height="119" rx="8"/>
+  <rect class="card rendition" x="430" y="448" width="326" height="105" rx="8"/>
+  <rect class="card rendition" x="789" y="448" width="333" height="105" rx="8"/>
+
+  <path class="uriline" d="M640 238H748" marker-end="url(#uri-arrow)"/>
+  <path class="uriline" d="M776 317V365H599V446" marker-end="url(#uri-arrow)"/>
+  <path class="indexline" d="M958 448V319" marker-end="url(#index-arrow)"/>
+
+  <text class="mono file" x="447" y="228">main.m3u8</text>
+  <text class="small" x="447" y="255">HLS master playlist</text>
+  <text class="small uritext" x="695" y="226" text-anchor="middle">720p.m3u8</text>
+
+  <text class="mono file" x="769" y="227">720p.m3u8</text>
+  <text class="small" x="769" y="249">HLS media playlist · segment 40 shown</text>
+  <text class="mono" font-size="13" x="769" y="270">#EXTINF:6.000,</text>
+  <text class="mono" font-size="13" x="769" y="290">#EXT-X-BYTERANGE:1902000@74310000</text>
+  <text class="mono" font-size="13" x="769" y="310">../renditions/720p-&lt;unique-id&gt;.mp4</text>
+  <text class="small uritext" x="687" y="355" text-anchor="middle">MP4 URI + byte range</text>
+  <text class="small indextext" x="974" y="374">Packaging reads index</text>
+
+  <text class="mono file" x="448" y="477">720p-&lt;unique-id&gt;.mp4</text>
+  <text class="small" x="448" y="500">Decoder setup data + encoded media</text>
+  <text class="mono small" x="448" y="527">Bytes 74,310,000–76,211,999</text>
+
+  <text class="mono file" x="807" y="477">720p-&lt;unique-id&gt;.json</text>
+  <text class="small" x="807" y="500">Internal index · all 100 segments</text>
+  <text class="mono small" x="807" y="521">Segment 40 · 4:00 · 6 s</text>
+  <text class="mono small" x="807" y="540">Offset 74,310,000 · length 1,902,000</text>
+
+  </g>
+
+  <!-- Video table, one row -->
+  <text class="label" x="58" y="130">Video table</text>
+  <text class="small" x="497" y="130" text-anchor="end">One video row</text>
+  <rect class="card" x="58" y="140" width="440" height="67" rx="5"/>
+  <path class="tablehead" d="M63 141H493Q497 141 497 145V167H59V145Q59 141 63 141Z"/>
+  <path class="rule" d="M58 167H498M263 140V207"/>
+  <text class="mono col" x="72" y="158">video_id</text>
+  <text class="mono col" x="278" y="158">package_id</text>
+  <text class="mono value" x="72" y="191">surf-video</text>
+  <text class="mono value" x="278" y="191" font-weight="650">hd-package</text>
+
+  <!-- Package table, one row -->
+  <text class="label" x="58" y="244">Package table</text>
+  <text class="small" x="497" y="244" text-anchor="end">One HD package row</text>
+  <rect class="card" x="58" y="256" width="440" height="96" rx="5"/>
+  <path class="tablehead" d="M63 257H493Q497 257 497 261V283H59V261Q59 257 63 257Z"/>
+  <path class="rule" d="M58 283H498M188 256V352M353 256V352"/>
+  <text class="mono col" x="72" y="274">package_id</text>
+  <text class="mono col" x="202" y="274">playlist_key</text>
+  <text class="mono col" x="366" y="274">media_keys</text>
+  <text class="mono value" x="72" y="307" font-weight="650">hd-package</text>
+  <text class="mono small" x="202" y="307">hd-package/</text>
+  <text class="mono small" x="202" y="325">main.m3u8</text>
+  <text class="value" x="366" y="307" font-weight="650">720p MP4 key</text>
+  <text class="small" x="366" y="330">+ other media keys</text>
+
+  <!-- Media table, one row containing both keys -->
+  <text class="label" x="58" y="420">Media table</text>
+  <text class="small" x="497" y="420" text-anchor="end">One 720p rendition row</text>
+  <rect class="card" x="58" y="438" width="440" height="93" rx="5"/>
+  <path class="tablehead" d="M63 439H493Q497 439 497 443V465H59V443Q59 439 63 439Z"/>
+  <path class="rule" d="M58 465H498M273 438V531"/>
+  <text class="mono col" x="72" y="456">media_key</text>
+  <text class="mono col" x="287" y="456">index_key</text>
+  <text class="value" x="72" y="490" font-weight="650">720p MP4 key</text>
+  <text class="mono small" x="72" y="508">renditions/</text>
+  <text class="mono small" x="72" y="525">720p-&lt;unique-id&gt;.mp4</text>
+  <text class="value" x="287" y="490">720p JSON index key</text>
+  <text class="mono small" x="287" y="508">renditions/</text>
+  <text class="mono small" x="287" y="525">720p-&lt;unique-id&gt;.json</text>
+
+  <!-- References between rows and from fields to objects -->
+  <path class="dbline" d="M379 207V223H46V303H56" marker-end="url(#db-arrow)"/>
+  <text class="small" x="269" y="220">Same package ID</text>
+  <path class="dbline" d="M330 256V250H548V238H606" marker-end="url(#db-arrow)"/>
+  <path class="dbline" d="M425 352V384H46V484H56" marker-end="url(#db-arrow)"/>
+  <text class="small" x="192" y="376">Same MP4 key</text>
+  <path class="dbline" d="M258 438V429H548V501H606" marker-end="url(#db-arrow)"/>
+  <path class="dbline" d="M382 531V594H1128V555" marker-end="url(#db-arrow)"/>
+  <text class="small" x="58" y="563">Package ID shortened.</text>
+  <text class="small" x="58" y="581">Media keys use the prefix shown at right.</text>
+
+  <path class="dbline" d="M42 631H71" marker-end="url(#db-arrow)"/>
+  <text class="small" x="81" y="636">Database reference</text>
+  <path class="uriline" d="M289 631H318" marker-end="url(#uri-arrow)"/>
+  <text class="small uritext" x="328" y="636">HLS playlist link</text>
+  <path class="indexline" d="M520 631H549" marker-end="url(#index-arrow)"/>
+  <text class="small indextext" x="559" y="636">Internal packaging input</text>
+  <text class="small" x="1335" y="636" text-anchor="end">720p shown</text>
+</svg>

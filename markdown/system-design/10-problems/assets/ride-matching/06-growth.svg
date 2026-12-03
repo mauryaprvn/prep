@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="223" viewBox="0 0 920 223" role="img" aria-labelledby="title">
+<title id="title">Growth from the Lagos pilot to a multi-market fleet</title>
+<style>
+text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+</style>
+<defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto"><path d="M1 1L7 4L1 7" fill="none" stroke="#53615f"/></marker></defs>
+<rect x=".5" y=".5" width="919" height="222" rx="3" fill="#fbfcfa" stroke="#d5ded9"/>
+<path d="M31 76H889" fill="none" stroke="#d5ded9" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<text class="mono" x="30" y="35" text-anchor="start" fill="#53615f" font-size="12" letter-spacing=".65">PILOT</text>
+<circle cx="32" cy="76" r="3.5" fill="#28675e" stroke="#28675e" stroke-width="1.2"/>
+<text x="30" y="111" text-anchor="start" fill="#263333" font-size="14" font-weight="600">250 pings/s</text>
+<text x="30" y="137" text-anchor="start" fill="#53615f" font-size="13" font-weight="450">PostGIS + immediate dispatch</text>
+<text class="mono" x="252" y="35" text-anchor="start" fill="#53615f" font-size="12" letter-spacing=".65">SEPARATE WRITES</text>
+<circle cx="254" cy="76" r="3.5" fill="#28675e" stroke="#28675e" stroke-width="1.2"/>
+<text x="252" y="111" text-anchor="start" fill="#263333" font-size="14" font-weight="600">25K pings/s in one market</text>
+<text x="252" y="137" text-anchor="start" fill="#53615f" font-size="13" font-weight="450">Redis GEO or dedicated Supply</text>
+<text class="mono" x="473" y="35" text-anchor="start" fill="#53615f" font-size="12" letter-spacing=".65">PARTITION SUPPLY</text>
+<circle cx="475" cy="76" r="3.5" fill="#28675e" stroke="#28675e" stroke-width="1.2"/>
+<text x="473" y="111" text-anchor="start" fill="#263333" font-size="14" font-weight="600">One venue saturates an owner</text>
+<text x="473" y="137" text-anchor="start" fill="#53615f" font-size="13" font-weight="450">H3 cells + driver buckets</text>
+<text class="mono" x="696" y="35" text-anchor="start" fill="#53615f" font-size="12" letter-spacing=".65">ISOLATE MARKETS</text>
+<circle cx="698" cy="76" r="3.5" fill="#28675e" stroke="#28675e" stroke-width="1.2"/>
+<text x="696" y="111" text-anchor="start" fill="#263333" font-size="14" font-weight="600">1.25M pings/s fleetwide</text>
+<text x="696" y="137" text-anchor="start" fill="#53615f" font-size="13" font-weight="450">Per-market admission and recovery</text>
+<path d="M28 156H892" fill="none" stroke="#d5ded9" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="30" y="184" text-anchor="start" fill="#53615f" font-size="13" font-weight="450">The fleet test adds a 100K requests/s intake burst.</text>
+<text x="30" y="205" text-anchor="start" fill="#28675e" font-size="13" font-weight="550">Every stage keeps one transaction for the request and driver.</text>
+</svg>

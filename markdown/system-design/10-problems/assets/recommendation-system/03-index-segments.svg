@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 440" width="1200" height="440" role="img" aria-label="Nine segments are searched: one live and eight sealed six-hour segments; a segment older than 48 hours is dropped" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2933; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #5b6573; }
+  .okt { fill: #2f8a4a; }
+  .hlt { fill: #c8741f; }
+  .newt { fill: #3b6fd8; }
+  .band { font-size: 13px; font-weight: 600; letter-spacing: 1px; fill: #5b6573; }
+  .panel { fill: #f4f6fa; stroke: #d5dbe6; }
+  .box { fill: #ffffff; stroke: #c9ced6; stroke-width: 1.5; }
+  .box-ink { fill: #ffffff; stroke: #1f2933; stroke-width: 1.5; }
+  .box-new { fill: #ffffff; stroke: #3b6fd8; stroke-width: 2.5; }
+  .box-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
+  .box-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 2; }
+  .cell { fill: #eef0f3; stroke: #c9ced6; }
+  .cell-new { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .cell-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 1.5; }
+  .cell-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 1.5; }
+  .bar { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .bar-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
+  .ln { stroke: #1f2933; stroke-width: 2; fill: none; }
+  .ln-grey { stroke: #5b6573; stroke-width: 2; fill: none; }
+  .ln-hl { stroke: #c8741f; stroke-width: 2.5; fill: none; }
+  .ln-new { stroke: #3b6fd8; stroke-width: 2; fill: none; }
+  .ln-ok { stroke: #2f8a4a; stroke-width: 2; fill: none; }
+  .ln-dash { stroke: #5b6573; stroke-width: 1.5; fill: none; stroke-dasharray: 6 5; }
+  .axis { stroke: #c9ced6; stroke-width: 1.5; fill: none; }
+  .head { fill: #1f2933; }
+  .head-mute { fill: #5b6573; }
+  .head-hl { fill: #c8741f; }
+  .head-new { fill: #3b6fd8; }
+  .head-ok { fill: #2f8a4a; }
+  .dot { fill: #1f2933; }
+  .dot-t { fill: #ffffff; font-size: 13px; font-weight: 700; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-mute" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-hl" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-new" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-ok" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+<rect width="1200" height="440" fill="#ffffff"/>
+<text class="band" font-size="15" x="40" y="40">ONE INDEX REPLICA, BY HOURS SINCE POSTS WERE APPROVED</text>
+<rect class="box-hl" x="40" y="130" width="104" height="96" rx="8"/>
+<text class="hlt" font-size="15" font-weight="600" text-anchor="middle" x="92" y="166">dropped</text>
+<text class="mono muted" font-size="13" text-anchor="middle" x="92" y="190">51-57 h</text>
+<rect class="box" x="152" y="130" width="104" height="96" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="204" y="166">sealed</text>
+<text class="mono muted" font-size="13" text-anchor="middle" x="204" y="190">45-51 h</text>
+<text class="muted" font-size="12" text-anchor="middle" x="204" y="212">25M posts</text>
+<rect class="box" x="264" y="130" width="104" height="96" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="316" y="166">sealed</text>
+<text class="mono muted" font-size="13" text-anchor="middle" x="316" y="190">39-45 h</text>
+<rect class="box" x="376" y="130" width="104" height="96" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="428" y="166">sealed</text>
+<text class="mono muted" font-size="13" text-anchor="middle" x="428" y="190">33-39 h</text>
+<rect class="box" x="488" y="130" width="104" height="96" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="540" y="166">sealed</text>
+<text class="mono muted" font-size="13" text-anchor="middle" x="540" y="190">27-33 h</text>
+<rect class="box" x="600" y="130" width="104" height="96" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="652" y="166">sealed</text>
+<text class="mono muted" font-size="13" text-anchor="middle" x="652" y="190">21-27 h</text>
+<text class="muted" font-size="12" text-anchor="middle" x="652" y="212">25M posts</text>
+<rect class="box" x="712" y="130" width="104" height="96" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="764" y="166">sealed</text>
+<text class="mono muted" font-size="13" text-anchor="middle" x="764" y="190">15-21 h</text>
+<rect class="box" x="824" y="130" width="104" height="96" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="876" y="166">sealed</text>
+<text class="mono muted" font-size="13" text-anchor="middle" x="876" y="190">9-15 h</text>
+<rect class="box" x="936" y="130" width="104" height="96" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="988" y="166">sealed</text>
+<text class="mono muted" font-size="13" text-anchor="middle" x="988" y="190">3-9 h</text>
+<text class="muted" font-size="12" text-anchor="middle" x="988" y="212">25M posts</text>
+<rect class="box-new" x="1048" y="130" width="104" height="96" rx="8"/>
+<text class="newt" font-size="15" font-weight="600" text-anchor="middle" x="1100" y="166">live</text>
+<text class="mono muted" font-size="13" text-anchor="middle" x="1100" y="190">0-3 h</text>
+<path class="ln-new" d="M1100,78 V126" marker-end="url(#hb)"/>
+<text class="newt" font-size="14" text-anchor="end" x="1088" y="96">newly approved posts</text>
+<text class="hlt" font-size="14" x="40" y="96">All its posts are over 48 hours old.</text>
+<path class="ln-hl" d="M92,104 V126" marker-end="url(#ho)"/>
+<path class="ln-grey" d="M152,250 V264 H1152 V250"/>
+<path class="ln-grey" d="M652,264 V296" marker-end="url(#hm)"/>
+<rect class="box" x="482" y="300" width="340" height="72" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="652.0" y="331.0">search these nine segments</text>
+<text class="muted" font-size="13" text-anchor="middle" x="652.0" y="351.0">combine the results and keep the 1,000 closest</text>
+<rect class="box" x="862" y="300" width="298" height="72" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="1011.0" y="331.0">deleted and blocked ids</text>
+<text class="muted" font-size="13" text-anchor="middle" x="1011.0" y="351.0">checked during every search</text>
+<path class="ln-grey" d="M858,336 H826" marker-end="url(#hm)"/>
+<text class="muted" font-size="14" x="40" y="412">The 45-51 hour segment stays because some posts are still under 48 hours old. Searches skip the older ones.</text>
+</svg>

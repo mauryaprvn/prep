@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 620" width="1200" height="620" role="img" aria-label="Clients, edge servers, rooms on document servers, the revision log, object storage and the placement service" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2933; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #5b6573; }
+  .okt { fill: #2f8a4a; }
+  .hlt { fill: #c8741f; }
+  .newt { fill: #3b6fd8; }
+  .band { font-size: 13px; font-weight: 600; letter-spacing: 1px; fill: #5b6573; }
+  .panel { fill: #f4f6fa; stroke: #d5dbe6; }
+  .box { fill: #ffffff; stroke: #c9ced6; stroke-width: 1.5; }
+  .box-ink { fill: #ffffff; stroke: #1f2933; stroke-width: 1.5; }
+  .box-new { fill: #ffffff; stroke: #3b6fd8; stroke-width: 2.5; }
+  .box-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
+  .box-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 2; }
+  .cell { fill: #eef0f3; stroke: #c9ced6; }
+  .cell-new { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .cell-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 1.5; }
+  .cell-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 1.5; }
+  .bar { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .bar-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
+  .ln { stroke: #1f2933; stroke-width: 2; fill: none; }
+  .ln-grey { stroke: #5b6573; stroke-width: 2; fill: none; }
+  .ln-hl { stroke: #c8741f; stroke-width: 2.5; fill: none; }
+  .ln-new { stroke: #3b6fd8; stroke-width: 2; fill: none; }
+  .ln-ok { stroke: #2f8a4a; stroke-width: 2; fill: none; }
+  .ln-dash { stroke: #5b6573; stroke-width: 1.5; fill: none; stroke-dasharray: 6 5; }
+  .axis { stroke: #c9ced6; stroke-width: 1.5; fill: none; }
+  .head { fill: #1f2933; }
+  .head-mute { fill: #5b6573; }
+  .head-hl { fill: #c8741f; }
+  .head-new { fill: #3b6fd8; }
+  .head-ok { fill: #2f8a4a; }
+  .dot { fill: #1f2933; }
+  .dot-t { fill: #ffffff; font-size: 13px; font-weight: 700; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-mute" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-hl" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-new" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-ok" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+<rect width="1200" height="620" fill="#ffffff"/>
+<rect class="box" x="30" y="190" width="150" height="68" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="105.0" y="219.0">Alice</text>
+<text class="muted" font-size="13" text-anchor="middle" x="105.0" y="239.0">client A7</text>
+<rect class="box" x="30" y="282" width="150" height="68" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="105.0" y="311.0">Bob</text>
+<text class="muted" font-size="13" text-anchor="middle" x="105.0" y="331.0">client B3</text>
+<rect class="box" x="30" y="374" width="150" height="68" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="105.0" y="403.0">viewers</text>
+<text class="muted" font-size="13" text-anchor="middle" x="105.0" y="423.0">read only</text>
+<rect class="box" x="290" y="214" width="160" height="76" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="370.0" y="247.0">edge 1</text>
+<text class="muted" font-size="13" text-anchor="middle" x="370.0" y="267.0">WebSockets, queues</text>
+<rect class="box" x="290" y="336" width="160" height="76" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="370.0" y="369.0">edge 2</text>
+<text class="muted" font-size="13" text-anchor="middle" x="370.0" y="389.0">WebSockets, queues</text>
+<path class="ln-new" d="M182,224 C230,224 240,246 286,246" marker-end="url(#hb)"/>
+<path class="ln-new" d="M182,316 C230,316 240,366 286,366" marker-end="url(#hb)"/>
+<path class="ln-grey" d="M182,408 C230,408 240,384 286,384" marker-end="url(#hm)"/>
+<text class="muted" font-size="12" text-anchor="middle" x="234" y="210">edits, updates</text>
+<rect class="panel" x="540" y="170" width="260" height="290" rx="12"/>
+<text class="band" font-size="15" x="556" y="196">DOCUMENT SERVERS</text>
+<rect class="box-new" x="556" y="210" width="228" height="132" rx="8"/>
+<text font-size="16" font-weight="700" x="572" y="236">S4</text>
+<text class="muted" font-size="13" x="604" y="236">slot 812, epoch 307</text>
+<rect class="cell-new" x="572" y="248" width="196" height="44" rx="6"/>
+<text font-size="14" font-weight="600" text-anchor="middle" x="670" y="275">room for d42</text>
+<rect class="cell" x="572" y="298" width="196" height="32" rx="6"/>
+<text class="muted" font-size="13" text-anchor="middle" x="670" y="319">up to 20,000 rooms</text>
+<rect class="box" x="556" y="360" width="228" height="80" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="670.0" y="395.0">S9</text>
+<text class="muted" font-size="13" text-anchor="middle" x="670.0" y="415.0">other slots and rooms</text>
+<path class="ln-new" d="M452,246 C500,246 510,262 568,266" marker-end="url(#hb)"/>
+<path class="ln-new" d="M452,372 C510,372 516,286 568,280" marker-end="url(#hb)"/>
+<rect class="box" x="556" y="40" width="228" height="76" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="670.0" y="73.0">placement service</text>
+<text class="muted" font-size="13" text-anchor="middle" x="670.0" y="93.0">slot to server and epoch</text>
+<path class="ln-grey" d="M670,168 V120" marker-end="url(#hm)"/>
+<text class="muted" font-size="12" x="680" y="150">S4 renews its lease</text>
+<path class="ln-dash" d="M554,78 H400 C372,78 370,120 370,210" marker-end="url(#hm)"/>
+<text class="muted" font-size="12" text-anchor="middle" x="462" y="66">copy of the table</text>
+<rect class="box" x="910" y="40" width="250" height="76" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="1035.0" y="73.0">permission service</text>
+<text class="muted" font-size="13" text-anchor="middle" x="1035.0" y="93.0">roles and changes</text>
+<path class="ln-grey" d="M908,96 C860,110 830,150 802,188" marker-end="url(#hm)"/>
+<rect class="box-ink" x="910" y="186" width="250" height="112" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="1035" y="214">revision log</text>
+<text class="muted" font-size="13" text-anchor="middle" x="1035" y="236">sharded database, 3 zones</text>
+<text class="muted" font-size="12" text-anchor="middle" x="1035" y="262">append only if</text>
+<text class="mono newt" font-size="12" font-weight="600" text-anchor="middle" x="1035" y="282">epoch and head_rev match</text>
+<path class="ln-new" d="M786,262 C840,262 850,242 906,242" marker-end="url(#hb)"/>
+<text class="newt" font-size="13" font-weight="600" text-anchor="middle" x="848" y="228">append</text>
+<rect class="box" x="910" y="344" width="250" height="76" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="1035.0" y="377.0">change events (Kafka)</text>
+<text class="muted" font-size="13" text-anchor="middle" x="1035.0" y="397.0">search, activity, mentions</text>
+<path class="ln-grey" d="M1035,300 V340" marker-end="url(#hm)"/>
+<rect class="box" x="910" y="466" width="250" height="76" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="1035.0" y="499.0">object storage</text>
+<text class="muted" font-size="13" text-anchor="middle" x="1035.0" y="519.0">snapshots, versions, images</text>
+<path class="ln-grey" d="M786,314 C880,322 850,492 906,498" marker-end="url(#hm)"/>
+<text class="muted" font-size="12" text-anchor="end" x="842" y="478">snapshots</text>
+<path class="ln-dash" d="M28,316 H14 V582 H1035 V546" marker-end="url(#hm)"/>
+<text class="muted" font-size="13" text-anchor="middle" x="500" y="572">images upload directly, using presigned URLs</text>
+</svg>

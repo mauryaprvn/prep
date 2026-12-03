@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="282" viewBox="0 0 1120 282" role="img" aria-labelledby="title desc">
+  <title id="title">Worker process states and the health signals</title>
+  <desc id="desc">A worker starts, serves while it has capacity, drains assignments, and stops. Process health differs from available polling capacity and heartbeat health.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#597085"/></marker>
+  </defs>
+  <style>
+    text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #172d41; }
+    .heading { font-size: 17px; font-weight: 700; }
+    .label { font-size: 15px; fill: #334d62; }
+    .small { font-size: 13px; fill: #40586d; }
+    .key, .value { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .key { font-size: 14px; fill: #40586d; }
+    .value { font-size: 15px; }
+    .number { font-size: 13px; font-weight: 700; fill: #23577e; }
+    .circle { fill: #edf5fb; stroke: #8baac2; }
+    .line { fill: none; stroke: #597085; stroke-width: 1.5; }
+    .grid { fill: none; stroke: #a4b4c1; stroke-width: 1; }
+    .dash { fill: none; stroke: #597085; stroke-width: 1.5; stroke-dasharray: 5 4; }
+    .box { fill: #fff; stroke: #a4b4c1; stroke-width: 1.15; }
+    .blue { fill: #edf5fc; }
+    .green { fill: #edf6f0; stroke: #8fb5a0; }
+    .amber { fill: #fff7eb; stroke: #c9ae84; }
+  </style>
+  <rect width="1120" height="282" fill="#fff"/>
+  <path d="M226 62H311" class="line" marker-end="url(#arrow)"/>
+  <path d="M524 62H609" class="line" marker-end="url(#arrow)"/>
+  <path d="M822 62H907" class="line" marker-end="url(#arrow)"/>
+  <rect x="20" y="25" width="206" height="76" rx="7" class="box "/>
+  
+  <text x="34" y="52" class="heading" text-anchor="start">STARTING</text>
+  <text x="34" y="76" class="label" text-anchor="start">Load handlers and auth</text>
+  <rect x="311" y="25" width="213" height="76" rx="7" class="box blue"/>
+  
+  <text x="325" y="52" class="heading" text-anchor="start">SERVING</text>
+  <text x="325" y="76" class="label" text-anchor="start">Poll when a slot is free</text>
+  <rect x="609" y="25" width="213" height="76" rx="7" class="box amber"/>
+  
+  <text x="623" y="52" class="heading" text-anchor="start">DRAINING</text>
+  <text x="623" y="76" class="label" text-anchor="start">Finish held assignments</text>
+  <rect x="907" y="25" width="193" height="76" rx="7" class="box "/>
+  
+  <text x="921" y="52" class="heading" text-anchor="start">STOPPED</text>
+  <text x="921" y="76" class="label" text-anchor="start">Lease recovery if needed</text>
+  <text x="20" y="143" class="heading" text-anchor="start">Health signals</text>
+  <path d="M20 156H1100 M20 188H1100 M20 221H1100 M20 254H1100" class="grid"/>
+  <text x="34" y="178" class="label" text-anchor="start">Process</text>
+  <text x="244" y="178" class="label" text-anchor="start">Readiness and liveness probes</text>
+  <text x="34" y="211" class="label" text-anchor="start">Queue</text>
+  <text x="244" y="211" class="label" text-anchor="start">Compatible pollers, free slots, oldest eligible task</text>
+  <text x="34" y="244" class="label" text-anchor="start">Assignment</text>
+  <text x="244" y="244" class="label" text-anchor="start">Progress checkpoint, last heartbeat, lease deadline</text>
+</svg>

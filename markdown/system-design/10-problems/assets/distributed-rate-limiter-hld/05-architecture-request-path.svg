@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 500" width="1180" height="500" role="img" aria-label="Control plane publishes policy snapshots; data plane checks Redis via the regional limiter before forwarding" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2933; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #5b6573; }
+  .okt { fill: #2f8a4a; }
+  .hlt { fill: #c8741f; }
+  .newt { fill: #3b6fd8; }
+  .band { font-size: 13px; font-weight: 700; letter-spacing: 0.8px; fill: #5b6573; }
+  .panel { fill: #f4f6fa; stroke: #d5dbe6; stroke-width: 1.5; }
+  .panel-hl { fill: #fef9f3; stroke: #e6bf92; stroke-width: 1.5; }
+  .panel-new { fill: #f2f6fe; stroke: #b8cef6; stroke-width: 1.5; }
+  .panel-ok { fill: #f2fbf4; stroke: #a8dab6; stroke-width: 1.5; }
+  .box { fill: #ffffff; stroke: #c9ced6; stroke-width: 1.5; }
+  .box-ink { fill: #ffffff; stroke: #1f2933; stroke-width: 1.5; }
+  .box-new { fill: #ffffff; stroke: #3b6fd8; stroke-width: 2.2; }
+  .box-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
+  .box-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 2; }
+  .cell { fill: #eef0f3; stroke: #c9ced6; stroke-width: 1; }
+  .cell-new { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .cell-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 1.5; }
+  .cell-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 1.5; }
+  .pill { fill: #eef2f8; stroke: #c5d0e0; stroke-width: 1.2; }
+  .pill-new { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.2; }
+  .pill-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 1.2; }
+  .pill-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 1.2; }
+  .ln { stroke: #1f2933; stroke-width: 2; fill: none; }
+  .ln-grey { stroke: #5b6573; stroke-width: 2; fill: none; }
+  .ln-hl { stroke: #c8741f; stroke-width: 2.2; fill: none; }
+  .ln-new { stroke: #3b6fd8; stroke-width: 2; fill: none; }
+  .ln-ok { stroke: #2f8a4a; stroke-width: 2; fill: none; }
+  .ln-dash { stroke: #5b6573; stroke-width: 1.5; fill: none; stroke-dasharray: 6 5; }
+  .ln-dash-hl { stroke: #c8741f; stroke-width: 1.8; fill: none; stroke-dasharray: 6 5; }
+  .ln-dash-new { stroke: #3b6fd8; stroke-width: 1.8; fill: none; stroke-dasharray: 6 5; }
+  .ln-dash-ok { stroke: #2f8a4a; stroke-width: 1.8; fill: none; stroke-dasharray: 6 5; }
+  .head { fill: #1f2933; }
+  .head-mute { fill: #5b6573; }
+  .head-hl { fill: #c8741f; }
+  .head-new { fill: #3b6fd8; }
+  .head-ok { fill: #2f8a4a; }
+  .dot { fill: #1f2933; }
+  .dot-t { fill: #ffffff; font-size: 13px; font-weight: 700; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-mute" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-hl" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-new" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-ok" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+<rect width="1180" height="500" fill="#ffffff"/>
+<text font-size="22" font-weight="650" x="24" y="34">Baseline regional architecture (EU)</text>
+<text class="muted" font-size="14.5" x="24" y="56">Policy snapshots flow asynchronously; request path stays inside one region</text>
+<rect class="panel" x="24" y="72" width="1132" height="92" rx="8"/>
+<text class="band" font-size="15" x="42" y="95">CONTROL PLANE</text>
+<circle class="dot" cx="1134" cy="92" r="11.5"/>
+<text class="dot-t" font-size="13" text-anchor="middle" x="1134" y="96.5">1</text>
+<rect class="box" x="42" y="108" width="236" height="42" rx="8"/>
+<text font-size="15" font-weight="650" text-anchor="middle" x="160.0" y="124.0">Policy API</text>
+<text class="muted" font-size="13" text-anchor="middle" x="160.0" y="144.0">PublishPolicy(rev=42)</text>
+<rect class="box-new" x="424" y="108" width="286" height="42" rx="8"/>
+<text font-size="15" font-weight="650" text-anchor="middle" x="567.0" y="124.0">SQL Policy Store</text>
+<text class="muted" font-size="13" text-anchor="middle" x="567.0" y="144.0">Validated rule snapshots</text>
+<rect class="box" x="846" y="108" width="290" height="42" rx="8"/>
+<text font-size="15" font-weight="650" text-anchor="middle" x="991.0" y="124.0">Snapshot Distributor</text>
+<text class="muted" font-size="13" text-anchor="middle" x="991.0" y="144.0">Async push / poll to fleet</text>
+<path class="ln-new" d="M278,129 H424" marker-end="url(#hb)"/>
+<text class="newt" font-size="13.5" text-anchor="middle" x="351" y="120">CAS rev 41-&gt;42</text>
+<path class="ln-grey" d="M710,129 H846" marker-end="url(#hm)"/>
+<rect class="panel-new" x="24" y="200" width="1132" height="280" rx="8"/>
+<text class="band newt" font-size="15" x="42" y="224">DATA PLANE · EU</text>
+<path class="ln-dash" d="M990,150 V184 H316 V240" marker-end="url(#hm)"/>
+<path class="ln-dash" d="M316,184 H214 V387 H244" marker-end="url(#hm)"/>
+<text class="muted" font-size="13.5" text-anchor="middle" x="650" y="176">policy snapshot rev=42 (cached locally on gateways &amp; limiters)</text>
+<rect class="box" x="42" y="240" width="140" height="68" rx="8"/>
+<text font-size="15" font-weight="650" text-anchor="middle" x="112.0" y="269.0">Client</text>
+<text class="muted" font-size="13" text-anchor="middle" x="112.0" y="289.0">POST /photos</text>
+<rect class="box-new" x="244" y="240" width="226" height="68" rx="8"/>
+<text font-size="15" font-weight="650" text-anchor="middle" x="357.0" y="269.0">API Gateway</text>
+<text class="muted" font-size="13" text-anchor="middle" x="357.0" y="289.0">Auth · match · prefilter</text>
+<rect class="box-ok" x="604" y="240" width="210" height="68" rx="8"/>
+<text font-size="15" font-weight="650" text-anchor="middle" x="709.0" y="269.0">Photo / Search</text>
+<text class="muted" font-size="13" text-anchor="middle" x="709.0" y="289.0">Application backend</text>
+<rect class="box-hl" x="922" y="240" width="214" height="68" rx="8"/>
+<text class="hlt" font-size="15" font-weight="650" text-anchor="middle" x="1029.0" y="269.0">Client Error</text>
+<text class="muted" font-size="13" text-anchor="middle" x="1029.0" y="289.0">429 Deny · 503 Outage</text>
+<circle class="dot" cx="258" cy="240" r="11.5"/>
+<text class="dot-t" font-size="13" text-anchor="middle" x="258" y="244.5">2</text>
+<path class="ln-new" d="M182,274 H244" marker-end="url(#hb)"/>
+<path class="ln-ok" d="M470,274 H604" marker-end="url(#hg)"/>
+<text class="okt" font-size="13" font-weight="700" text-anchor="middle" x="537" y="263">ALLOW</text>
+<path class="ln-hl" d="M392,240 V222 H1029 V240" marker-end="url(#ho)"/>
+<text class="hlt" font-size="13" text-anchor="middle" x="710" y="214">DENY (429 Retry-After)  or  UNAVAILABLE (503 / fallback)</text>
+<rect class="box-new" x="244" y="352" width="226" height="70" rx="8"/>
+<text font-size="15" font-weight="650" text-anchor="middle" x="357.0" y="382.0">Regional Limiter</text>
+<text class="muted" font-size="13" text-anchor="middle" x="357.0" y="402.0">Batch RPC · route by key</text>
+<path d="M604,353 V413 A105.0,9 0 0,0 814,413 V353 Z" fill="#e4f4e8" stroke="#2f8a4a" stroke-width="2"/>
+<ellipse cx="709.0" cy="353" rx="105.0" ry="9" fill="#e4f4e8" stroke="#2f8a4a" stroke-width="2"/>
+<text class="okt" font-size="15" font-weight="650" text-anchor="middle" x="709.0" y="385.0">Redis Primary</text>
+<text class="muted" font-size="12.5" text-anchor="middle" x="709.0" y="404.0">Lua refill + debit (RAM)</text>
+<rect class="box" x="922" y="352" width="214" height="70" rx="8"/>
+<text font-size="15" font-weight="650" text-anchor="middle" x="1029.0" y="382.0">Async Telemetry</text>
+<text class="muted" font-size="13" text-anchor="middle" x="1029.0" y="402.0">Sampled decisions · metrics</text>
+<circle class="dot" cx="258" cy="352" r="11.5"/>
+<text class="dot-t" font-size="13" text-anchor="middle" x="258" y="356.5">3</text>
+<circle class="dot" cx="618" cy="352" r="11.5"/>
+<text class="dot-t" font-size="13" text-anchor="middle" x="618" y="356.5">4</text>
+<path class="ln-new" d="M357,308 V352" marker-end="url(#hb)"/>
+<text class="newt" font-size="13" x="368" y="336">CheckAndConsume (8 ms)</text>
+<path class="ln-ok" d="M470,387 H604" marker-end="url(#hg)"/>
+<text class="okt" font-size="13" text-anchor="middle" x="537" y="376">Lua (5 ms)</text>
+<path class="ln-dash" d="M357,422 V456 H1029 V422" marker-end="url(#hm)"/>
+<text class="muted" font-size="13.5" text-anchor="middle" x="700" y="448">async decision events &amp; metrics (off request path)</text>
+</svg>

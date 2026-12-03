@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 378" width="1180" height="378" role="img" aria-label="Redis primary acknowledges A and crashes before async replication; promoted replica still holds 1 token and admits B" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2933; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #5b6573; }
+  .okt { fill: #2f8a4a; }
+  .hlt { fill: #c8741f; }
+  .newt { fill: #3b6fd8; }
+  .band { font-size: 13px; font-weight: 700; letter-spacing: 0.8px; fill: #5b6573; }
+  .panel { fill: #f4f6fa; stroke: #d5dbe6; stroke-width: 1.5; }
+  .panel-hl { fill: #fef9f3; stroke: #e6bf92; stroke-width: 1.5; }
+  .panel-new { fill: #f2f6fe; stroke: #b8cef6; stroke-width: 1.5; }
+  .panel-ok { fill: #f2fbf4; stroke: #a8dab6; stroke-width: 1.5; }
+  .box { fill: #ffffff; stroke: #c9ced6; stroke-width: 1.5; }
+  .box-ink { fill: #ffffff; stroke: #1f2933; stroke-width: 1.5; }
+  .box-new { fill: #ffffff; stroke: #3b6fd8; stroke-width: 2.2; }
+  .box-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
+  .box-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 2; }
+  .cell { fill: #eef0f3; stroke: #c9ced6; stroke-width: 1; }
+  .cell-new { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .cell-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 1.5; }
+  .cell-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 1.5; }
+  .pill { fill: #eef2f8; stroke: #c5d0e0; stroke-width: 1.2; }
+  .pill-new { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.2; }
+  .pill-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 1.2; }
+  .pill-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 1.2; }
+  .ln { stroke: #1f2933; stroke-width: 2; fill: none; }
+  .ln-grey { stroke: #5b6573; stroke-width: 2; fill: none; }
+  .ln-hl { stroke: #c8741f; stroke-width: 2.2; fill: none; }
+  .ln-new { stroke: #3b6fd8; stroke-width: 2; fill: none; }
+  .ln-ok { stroke: #2f8a4a; stroke-width: 2; fill: none; }
+  .ln-dash { stroke: #5b6573; stroke-width: 1.5; fill: none; stroke-dasharray: 6 5; }
+  .ln-dash-hl { stroke: #c8741f; stroke-width: 1.8; fill: none; stroke-dasharray: 6 5; }
+  .ln-dash-new { stroke: #3b6fd8; stroke-width: 1.8; fill: none; stroke-dasharray: 6 5; }
+  .ln-dash-ok { stroke: #2f8a4a; stroke-width: 1.8; fill: none; stroke-dasharray: 6 5; }
+  .head { fill: #1f2933; }
+  .head-mute { fill: #5b6573; }
+  .head-hl { fill: #c8741f; }
+  .head-new { fill: #3b6fd8; }
+  .head-ok { fill: #2f8a4a; }
+  .dot { fill: #1f2933; }
+  .dot-t { fill: #ffffff; font-size: 13px; font-weight: 700; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-mute" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-hl" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-new" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-ok" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+<rect width="1180" height="378" fill="#ffffff"/>
+<text font-size="22" font-weight="650" x="24" y="34">Why async Redis failover can restore a spent token</text>
+<text class="muted" font-size="14.5" x="24" y="56">Acceptable bounded overshoot for uploads; unacceptable for paid global exports</text>
+<rect class="box" x="50" y="72" width="220" height="40" rx="8"/>
+<text font-size="15" font-weight="650" text-anchor="middle" x="160.0" y="97.0">Gateway</text>
+<path class="ln-dash" d="M160,112 V314"/>
+<rect class="box" x="410" y="72" width="220" height="40" rx="8"/>
+<text font-size="15" font-weight="650" text-anchor="middle" x="520.0" y="97.0">Redis Primary</text>
+<path class="ln-dash" d="M520,112 V314"/>
+<rect class="box" x="810" y="72" width="220" height="40" rx="8"/>
+<text font-size="15" font-weight="650" text-anchor="middle" x="920.0" y="97.0">Redis Replica</text>
+<path class="ln-dash" d="M920,112 V314"/>
+<path class="ln-new" d="M160,144 H520" marker-end="url(#hb)"/>
+<text class="newt" font-size="13.5" text-anchor="middle" x="340" y="134">Req A: spend 1 token</text>
+<circle class="dot" cx="134" cy="144" r="11.5"/>
+<text class="dot-t" font-size="13" text-anchor="middle" x="134" y="148.5">1</text>
+<rect class="box-ok" x="412" y="154" width="216" height="32" rx="5"/>
+<text class="mono okt" font-size="13" font-weight="600" text-anchor="middle" x="520" y="175">tokens: 1 -&gt; 0 (RAM)</text>
+<path class="ln-ok" d="M520,198 H160" marker-end="url(#hg)"/>
+<text class="okt" font-size="13.5" font-weight="700" text-anchor="middle" x="340" y="189">ALLOW A</text>
+<path class="ln-dash-hl" d="M520,218 H760" marker-end="url(#ho)"/>
+<text class="hlt" font-size="13.5" font-weight="700" x="770" y="223">× primary crashes before sync</text>
+<circle class="dot" cx="648" cy="198" r="11.5"/>
+<text class="dot-t" font-size="13" text-anchor="middle" x="648" y="202.5">2</text>
+<rect class="box-hl" x="790" y="236" width="260" height="36" rx="5"/>
+<text class="mono hlt" font-size="13" font-weight="700" text-anchor="middle" x="920" y="259">PROMOTED · still holds 1</text>
+<circle class="dot" cx="774" cy="254" r="11.5"/>
+<text class="dot-t" font-size="13" text-anchor="middle" x="774" y="258.5">3</text>
+<path class="ln-hl" d="M160,294 H920" marker-end="url(#ho)"/>
+<rect class="box-hl" x="388" y="278" width="300" height="26" rx="4"/>
+<text class="hlt" font-size="13.5" font-weight="700" text-anchor="middle" x="538" y="296">Req B: sees restored 1 -&gt; ALLOW B!</text>
+<rect class="panel" x="24" y="328" width="1132" height="36" rx="6"/>
+<text class="muted" font-size="13.5" x="42" y="351">Uploads (Redis): tolerates up to 1 bucket capacity on failover.   Exports (Quorum SQL): acks only after quorum commit -&gt; zero lost debits.</text>
+</svg>

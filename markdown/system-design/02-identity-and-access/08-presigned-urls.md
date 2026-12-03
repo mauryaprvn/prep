@@ -1,370 +1,448 @@
-# Pre-Signed URLs
+# Presigned URLs
 
-A browser user wants to upload a 2 GB video to a private Amazon S3 bucket. A **bucket** is a named container of objects; an **object key** identifies one object inside it, such as `incoming/user-42/video-7.mp4`. The application backend must check that this user may upload to that destination.
-
-If the browser sends the file through the backend, the backend receives 2 GB and sends 2 GB onward to S3. That consumes network capacity and keeps an upload connection open for the transfer. The bill depends on where the components run and their transfer pricing. The API must also support the upload's body size and duration.
-
-A **pre-signed URL** lets the backend authorize the transfer while the browser sends the bytes directly to S3. The backend authenticates the application user, checks the destination, and uses its own AWS signing credentials to prepare a specific request with an expiry. It returns a URL containing the request's signature. The browser sends the request to that URL without receiving the backend's secret access key. [AWS presigned request overview](https://docs.aws.amazon.com/prescriptive-guidance/latest/presigned-url-best-practices/overview.html)
-
-AWS Signature Version 4, or **SigV4**, uses a shared-secret calculation called **HMAC**: the same secret and the same message produce the same authentication code, while knowing the code does not reveal the secret needed to sign another message. The authenticated message is derived from a **canonical request**, an agreed representation of selected HTTP request fields. S3's authentication system verifies the keyed calculation against the request it receives. OCI API signing uses a different mechanism: a private key signs and a public key verifies. Both mechanisms depend on agreement about the exact signed fields; the secret material and verification steps differ.
-
-The URL is a **bearer credential**: anyone holding it can attempt its signed operation. S3 checks the signature, validity window, and applicable permissions. The signature can fix the method, destination, expiry, and selected headers. Upload size and content need additional constraints, and a basic S3 pre-signed URL has no individual grant record to delete. Those choices follow after the basic request flow. This is an access-control mechanism; deciding which committed object version a read returns is a separate consistency question.
-
-## 1. The alternatives to signing a URL
-
-For the same private video upload, compare what authority reaches the browser and what the browser must do with it.
-
-Public write access would let anyone upload to the permitted location without proving application identity. Public read access can suit a logo, but exposes a private video. Access logs can record requests; they do not make anonymous access identify the application user.
-
-An AWS **access key ID** identifies a credential. Its **secret access key** produces HMACs. Sharing the backend's reusable credential pair lets the browser sign further requests allowed by that credential's policies, potentially beyond this video. The ID alone does not grant that ability. Policies can restrict credentials to an operation and object, but the backend's own credential is usually shared across more work and should stay there.
-
-**Temporary credentials** are a valid choice when a client needs to sign multiple requests. One way to issue them is AWS Security Token Service (**STS**) `AssumeRole`:
-
-1. An AWS Identity and Access Management (**IAM**) role defines permissions and who may obtain a session using them. A permitted backend asks STS for a role session, optionally adding a **session policy** that further restricts that session, for example to `s3:PutObject` on `incoming/user-42/video-7.mp4`.
-2. STS returns an access key ID, secret access key, session token, and expiration. The session policy restricts the role's permissions; it cannot expand them.
-3. The backend returns those temporary credentials to the client. A capable client uses its SDK to sign each upload request and sends the session token with it. This particular API accepts a session duration of at least 15 minutes. [STS AssumeRole](https://docs.aws.amazon.com/STS/latest/APIReference/API_AssumeRole.html)
-
-A native backup client syncing many files can benefit from that session. For one browser upload, a pre-signed request supplies an already-computed signature, so the browser does not need AWS signing code or a signing secret. Uploads can still require specified HTTP headers, as the following sections explain.
-
-## 2. Moving the signature into the URL
-
-The backend signs the request; the browser sends it. SigV4 authentication information can travel in HTTP headers or in URL query parameters. Putting it in the URL lets the backend return a request the browser can send without computing a signature.
-
-![A backend relays a 2 GB upload, compared with a backend that checks access and returns upload instructions while the browser sends the 2 GB directly to S3](assets/presigned-urls/01-proxy-vs-presigned.svg)
-
-In the right-hand flow, the browser first makes a small authenticated application request asking to upload the video. The backend checks ownership of the destination, chooses `incoming/user-42/video-7.mp4`, and signs a `PUT` to that key. The response contains the URL, the method `PUT`, and any required headers, for example `Content-Type: video/mp4`.
-
-Given those returned `instructions` and the selected `file`, the browser sends:
-
-```javascript
-const result = await fetch(instructions.url, {
-  method: instructions.method,  // PUT, as signed by the backend
-  headers: instructions.headers,
-  body: file
-});
-if (!result.ok) throw new Error(`Upload failed: ${result.status}`);
-```
-
-The body contains the file bytes. Required headers must match what was signed. Pasting this upload URL into an address bar sends a `GET`, so it does not perform the signed `PUT`. A pre-signed download URL can use `GET` and work as a normal browser link.
-
-For a browser upload from `https://app.example.com` to S3, configure bucket **cross-origin resource sharing (CORS)** to allow that application origin, `PUT`, and the requested headers. The browser checks those rules before this cross-origin request; S3 still separately evaluates the signed request's permissions. [S3 CORS](https://docs.aws.amazon.com/AmazonS3/latest/userguide/cors.html)
-
-Signing this request requires no API call to register the URL with S3. The signature calculation is local once the backend has valid AWS credentials; obtaining or refreshing those credentials can require network calls. The browser receives a bearer URL, while the signing secret stays on the backend. Your application fleet handles authorization requests instead of relaying each file's bytes. The next section identifies the URL fields that S3 uses to verify the delegated request.
-
-## 3. What travels in the query string
-
-The upload URL targets the `uploads-prod` bucket and key `incoming/user-42/video-7.mp4`. Its `X-Amz-*` query parameters identify the signing credential, describe signature inputs, and carry the signature. The HTTP method and required request headers travel with the browser's request, as section 2 showed.
-
-![A video upload URL with the credential scope, signing time, expiry, signed header names and signature; the PUT method and Content-Type header are separate request inputs](assets/presigned-urls/02-url-anatomy.svg)
-
-`X-Amz-Credential` includes the access key ID and a scope: date, AWS region, and service. It does not include the secret access key. `X-Amz-Date=20260615T140913Z` means 15 June 2026 at 14:09:13 UTC. With `X-Amz-Expires=900`, the requested deadline is 14:24:13 UTC, 15 minutes after signing. Other limits can end access sooner; section 7 works through them.
-
-`X-Amz-SignedHeaders=content-type;host` lists header names. Their actual values, such as `Content-Type: video/mp4` and the S3 host, are inputs to the signature too. The browser must send those values with the signed `PUT`. This example lists decoded values for reading; URL encoding represents characters such as `/` and `;` in the actual query string.
-
-Changing a signed input changes the signature S3 calculates. The holder cannot turn the `PUT` into a `DELETE`, choose another key, or extend `X-Amz-Expires` while keeping the signature valid. Unlisted headers are outside that protection, subject to S3's request rules. They can still change behavior: on a download, an unsigned `Range` header can request only part of the object.
-
-Temporary credentials add `X-Amz-Security-Token`, the session token from section 1. Include it when generating the URL; it is part of the signed query. The recipient still receives no signing secret. [SigV4 query authentication](https://docs.aws.amazon.com/AmazonS3/latest/developerguide/sigv4-query-string-auth.html)
-
-A signed key fixes an object location. Reusing a `PUT` URL can replace the object at that key. Later, a `GET` URL for the key reads its current object; if the download must select a particular stored version, include that object's `versionId` when signing and grant the required version-read permission. Changing the version parameter would then invalidate the signature. The distinction matters for an approved video or export whose bytes must remain fixed. [S3 GetObject](https://docs.aws.amazon.com/AmazonS3/latest/API/API_GetObject.html), [S3 PutObject](https://docs.aws.amazon.com/AmazonS3/latest/API/API_PutObject.html)
-
-## 4. Computing the signature
-
-The backend must turn the request fields from section 3 into one reproducible authentication code. SigV4 does this in three stages. An SDK performs these steps; tracing them helps diagnose mismatches without implementing a signer yourself.
-
-### Represent the request consistently
-
-A **SHA-256 hash** maps input bytes to a fixed 32-byte digest. Changes to the input normally change the digest; deliberately finding a matching SHA-256 digest for different data is computationally infeasible. **HEX** writes bytes as hexadecimal characters; it is an encoding, not encryption. SigV4 hashes a canonical request so all its signed fields contribute to the final signature.
-
-For the video upload, the canonical request has the following structure. `CanonicalQuery` below stands for the complete canonical query line, not literal text to send:
-
-```text
-PUT
-/incoming/user-42/video-7.mp4
-CanonicalQuery
-content-type:video/mp4
-host:uploads-prod.s3.us-east-1.amazonaws.com
-
-content-type;host
-UNSIGNED-PAYLOAD
-```
-
-The blank line terminates the header block. `CanonicalQuery` contains all query parameters except `X-Amz-Signature`, including the security token when temporary credentials are used. SigV4 encodes names and values, then sorts the encoded pairs by name and value. For example, `/` in the credential scope becomes `%2F`. Reordering the URL's parameters produces the same sorted representation; changing `X-Amz-Expires=900` to `1800` changes its value and therefore the canonical request. Use the SDK's encoding rules rather than decoding and reconstructing an issued URL. The OCI SDK example signs the encoded request target in its URL parameter order and uses a lowercase method there. SigV4 sorts the query pairs and uses an uppercase method. Apply the canonicalization rules of the service you are calling.
-
-`UNSIGNED-PAYLOAD` means this canonical request does not include the file's hash. It lets the backend authorize the destination without reading 2 GB first. The browser may already know its chosen file, and a signed checksum can constrain its bytes, as section 8 explains. Payload protection depends on the chosen signing inputs: S3 header-signed requests can also use an unsigned payload. [S3 payload signing options](https://docs.aws.amazon.com/AmazonS3/latest/developerguide/sigv4-auth-using-authorization-header.html)
-
-### Derive the scoped key
-
-![Four HMAC steps derive a date-region-service signing key; that key and the string to sign enter one final HMAC whose output becomes the URL signature](assets/presigned-urls/04-signing-key-derivation.svg)
-
-Each `HMAC(key, message)` uses the first argument as its secret key and the second as the message. The intermediate results below remain raw bytes:
-
-```text
-kDate    = HMAC("AWS4" + secretAccessKey, "20260615")
-kRegion  = HMAC(kDate,    "us-east-1")
-kService = HMAC(kRegion,  "s3")
-kSigning = HMAC(kService, "aws4_request")
-```
-
-The literal `aws4_request` is a protocol constant for this derivation. The labels scope the derived key to the stated date, region, and service. Possession of that scoped key can still sign other requests in the same scope, so it must remain secret too. These calculations are local with credentials already available; credential retrieval or refresh is separate.
-
-### Authenticate the request digest
-
-SigV4 builds a **string to sign** containing the algorithm, signing timestamp, scope, and the canonical-request digest. It authenticates that string with the derived key:
-
-```text
-StringToSign = "AWS4-HMAC-SHA256" + "\n" +
-               "20260615T140913Z" + "\n" +
-               "20260615/us-east-1/s3/aws4_request" + "\n" +
-               HEX(SHA256(CanonicalRequest))
-
-Signature = HEX(HMAC(kSigning, StringToSign))
-```
-
-The final hexadecimal value becomes `X-Amz-Signature`. A change to a signed request value changes the request digest, which changes the string authenticated by the final HMAC. [SigV4 signature calculation](https://docs.aws.amazon.com/AmazonS3/latest/developerguide/sigv4-query-string-auth.html)
-
-## 5. Verification and permission checks
-
-S3's authentication system reconstructs the canonical request and verifies the HMAC for the credential named by `X-Amz-Credential`. A match authenticates the signed request fields. It does not establish the application identity of whoever copied the URL, or by itself grant permission to store the video.
-
-![Backend signs a video PUT and hands it to the browser; S3 verifies the received request, checks validity and permissions, and returns an upload response](assets/presigned-urls/03-sign-verify-flow.svg)
-
-For the request to succeed, all of these conditions must hold. This is a logical checklist, not a promised internal evaluation order:
-
-- The calculated signature matches the supplied signature for the received request.
-- S3's clock is inside the accepted signing window, including any applicable signature-age restriction.
-- The named credentials are still valid, including the temporary session if one was used.
-- Applicable policies permit that exact operation on that resource. These include the signer's permissions and any bucket policy, which contains access rules for the bucket's resources.
-
-There is no per-URL registration to retrieve: signing did not create a grant record in S3. Credential status and policy state still matter at request time. Removing permission can therefore stop matching requests without changing their signatures. The affected operations and resources depend on the policy change; unrelated permissions can continue to work.
-
-Permission changes need time to reach the systems that enforce them. IAM describes this as **eventual consistency**: after a change, different enforcement locations may temporarily use different policy versions. A successful policy update is therefore insufficient evidence that every subsequent request will already be denied. Test propagation before depending on it, and choose a different access path if the product requires a stricter revocation guarantee. [IAM change propagation](https://docs.aws.amazon.com/IAM/latest/UserGuide/troubleshoot.html#troubleshoot_general_eventual-consistency)
-
-An HTTP status alone is a weak diagnosis. Retain the error code, message, and request ID while redacting the bearer URL. `SignatureDoesNotMatch` points toward signed-input or credential mismatches; `ExpiredToken` points toward expired temporary credentials; `AccessDenied` calls for checking permissions and restrictions. Errors are not all HTTP `403`. [S3 error responses](https://docs.aws.amazon.com/AmazonS3/latest/developerguide/ErrorResponses.html)
-
-<details><summary>Check: the holder changes X-Amz-Expires from 900 to 1800. Why does that fail?</summary>The expiry value contributes to the canonical query. S3 calculates a different request digest and signature, so the original signature no longer authenticates the modified request. Changing the URL's parameter order alone is different: SigV4 sorts the encoded parameters first.</details>
-
-<details><summary>Check: the only Allow for downloading the video is removed after a GET URL was issued. Must the very next request fail everywhere?</summary>After the policy change propagates, that missing permission prevents the download even while the signature and requested lifetime remain valid. During propagation, enforcement may still use the earlier policy. Other operations or resources allowed by separate statements can remain accessible. Per-request authorization and immediate global revocation are different guarantees.</details>
-
-## 6. Scoping the request and the signer
-
-A successful use must satisfy both the signed request's constraints and the applicable permission policies. A `GET` URL for the video cannot write it, even if the signing role has both read and write permissions: changing the method breaks the signature. Likewise, a signed video key cannot be replaced with another user's key.
-
-A leaked URL and a compromised signing backend expose different authority. The leaked URL permits reuse of that signed request within its remaining validity. A backend holding a broadly permitted signing secret can create new URLs for other requests. Restricting the backend's role reduces the damage a bug or compromise can cause; it does not replace the exact method, key, expiry, and header constraints in each URL.
-
-For the upload service, a role permission statement might be:
-
-```json
-{
-  "Version": "2012-10-17",
-  "Statement": [{
-    "Effect": "Allow",
-    "Action": "s3:PutObject",
-    "Resource": "arn:aws:s3:::uploads-prod/incoming/*"
-  }]
-}
-```
-
-`Version` selects the policy language format; it is not an access expiry. `Action` permits object uploads. `Resource` uses an AWS resource identifier, or **ARN**, to name objects in `uploads-prod` whose keys start with `incoming/`; `*` matches the remaining key characters. This statement alone permits no reads or deletes. Other applicable statements and explicit denies still affect the final decision. [IAM policy elements](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements.html)
-
-That prefix spans many users. The application must authenticate user 42, verify the requested album belongs to that user, and choose the exact `incoming/user-42/video-7.mp4` key before signing. Having separate roles for raw uploads and finished-video downloads can isolate those responsibilities when the application needs it.
-
-A session policy from section 1 can narrow a role session further, for example to a server-validated user prefix or object. Derive that restriction from trusted ownership data. Building both the session restriction and the signed key from the same unchecked input repeats the same bug in two places. Scoped credentials help limit what can be issued; they do not create a revocation record for an individual URL. The next section determines how long an issued request can remain usable.
-
-## 7. Expiry and request timing
-
-For S3 SigV4 query authentication, `X-Amz-Expires` accepts 1 to 604800 seconds, or seven days. This is a service-enforced acceptance limit. The HMAC calculation remains reproducible after time passes; S3 rejects requests outside their accepted time window.
-
-With permissions otherwise unchanged, the latest start of a new request is constrained by the earliest applicable deadline:
-
-| Deadline for a URL signed at 14:09:13 UTC | Example |
-| --- | --- |
-| Signing time plus requested expiry | `900` seconds gives 14:24:13 |
-| Expiration of the credentials used to sign | An existing temporary session expires at 14:16:13 |
-| Signing time plus a policy's maximum signature age, if configured | A 15-minute cap gives 14:24:13 |
-
-In this example, new requests stop being accepted by 14:16:13, only seven minutes after signing. The session had seven minutes left when the backend issued the URL. The presence of `X-Amz-Security-Token` identifies temporary credentials, but it does not reveal their expiration; track that in the backend's credential metadata. Refreshing the backend's credentials lets it issue a new URL. It does not extend URLs tied to the old credentials. [S3 URL lifetime](https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-presigned-url.html)
-
-Do not infer a fixed lifetime from an EC2 or Lambda execution environment. Inspect the credentials actually used. Long-lived IAM credentials avoid the session-expiration deadline, but the URL still has its own expiry and permission or credential revocation can end access sooner. For a share link that must last days, an application endpoint can recheck access and issue a fresh short-lived URL when clicked; section 10 develops that design.
-
-For the later video-download path, a bucket-policy statement can enforce a maximum signature age centrally:
-
-```json
-{
-  "Effect": "Deny",
-  "Principal": "*",
-  "Action": "s3:GetObject",
-  "Resource": "arn:aws:s3:::uploads-prod/incoming/*",
-  "Condition": {
-    "NumericGreaterThan": {"s3:signatureAge": 900000}
-  }
-}
-```
-
-`Principal: "*"` makes this denial apply to every requesting identity that matches the statement. `900000` milliseconds is 900 seconds, or 15 minutes. The statement denies matching downloads with older signatures; it grants no access and does not impose the same condition on `PutObject`. A shorter requested expiry or earlier credential expiry still wins. [Signature-age guardrail](https://docs.aws.amazon.com/prescriptive-guidance/latest/presigned-url-best-practices/additional-guardrails.html)
-
-Choose enough time for the user to begin, plus clock and retry margin appropriate to the client. There is no universal two-minute protocol minimum. Synchronize the backend clock because the signing timestamp is compared with S3's clock.
-
-S3 checks expiry when a request starts. A download that starts just before expiry can continue after it; a disconnected client starting a new request after expiry is rejected. A five-minute URL is therefore not a five-minute limit on an active transfer. For the 2 GB video, design upload retries around fresh authorization or fresh part URLs rather than assuming a long transfer can always restart with the original URL. Multipart uploads in section 8 make that retry cost smaller.
-
-## 8. Constraining uploads and retrying large files
-
-The video example signs `Content-Type: video/mp4`, so the browser must send that declared type. The file bytes remain outside the canonical payload hash. A simpler `PUT` signed with only `host` would omit even that type constraint. S3's own request limits still apply, but neither shape by itself expresses the application's maximum upload size.
-
-### Fix exact values with signed headers
-
-Sign `Content-Type` to require its exact declared value. That does not prove the bytes contain a video. A signed `x-amz-checksum-sha256` can require a particular SHA-256 digest: S3 hashes the received bytes and rejects a mismatch. If the digest comes from a trusted source, it constrains the upload to the expected content. If an untrusted client chooses both the bytes and checksum, the checksum verifies transfer integrity; the server must still decide whether the content is acceptable. [S3 checksum validation](https://docs.aws.amazon.com/AmazonS3/latest/userguide/checking-object-integrity-upload.html)
-
-A signed `Content-Length` can fix an exact byte count when the SDK and sending client support that request shape. A browser can read a selected file's `File.size`, but JavaScript cannot directly set the `Content-Length` header; the browser controls it. Test the actual client/SDK combination rather than treating the client's reported size as an enforced bound. A size range needs a different condition. [Browser Content-Length](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Length)
-
-### Enforce a size range with a POST policy
-
-For an avatar variant, require one chosen key and a size from 1 KiB to 5 MiB. A **pre-signed POST** signs a policy of conditions instead of one canonical PUT. The application-specific part of its policy can be:
-
-```json
-{
-  "expiration": "2026-06-15T14:24:13Z",
-  "conditions": [
-    {"bucket": "uploads-prod"},
-    {"key": "incoming/user-42/avatar-9"},
-    ["starts-with", "$Content-Type", "image/"],
-    ["content-length-range", 1024, 5242880]
-  ]
-}
-```
-
-The SDK adds the required SigV4 credential fields and their conditions. The backend returns a form endpoint and signed form fields, including the encoded policy and signature. The browser appends those fields and the file to a `FormData` body, then sends `POST` to that endpoint. FormData encodes the fields and file in one HTTP request. The browser generates the boundary separating those fields; do not set its `Content-Type` header manually.
-
-S3 accepts the upload only if the policy conditions pass. The exact `key` condition fixes one destination; a `starts-with` key condition would authorize a prefix instead. `1024` to `5242880` bytes means 1 KiB to 5 MiB. The `image/` condition checks the declared form value, so a malicious file labeled `image/png` still needs content validation. This example omits ACL fields and assumes a private bucket using policies for access. [S3 POST policies](https://docs.aws.amazon.com/AmazonS3/latest/developerguide/sigv4-HTTPPOSTConstructPolicy.html)
-
-### Retry individual parts of the video
-
-For the 2 GB video, split the transfer into independently retryable parts. **Multipart upload** creates a temporary upload identified by an `uploadId`; the final object appears after completion. AWS recommends multipart upload for objects of 100 MB or more. The upload lifecycle is:
-
-1. The backend checks user ownership and quota, chooses the private destination key, and calls `CreateMultipartUpload`. It records the returned `uploadId` with the owner, key, and allowed total size.
-2. The client divides the file into numbered parts, for example 32 MiB parts and a smaller last part. The backend signs `UploadPart` requests bound to that key, `uploadId`, and part number. The client uploads parts directly, retries failed parts, and records each successful part's returned `ETag`, an identifier used in the completion list.
-3. Before completing, the backend authenticates the caller again, verifies ownership of the recorded upload, and inspects the uploaded parts to enforce the aggregate size and expected part list. It sends the chosen part numbers and ETags to `CompleteMultipartUpload`. Client-reported sizes alone are insufficient.
-
-Completion assembles the object at its private destination. Validate its actual size and content before publishing it to other users, for example by changing the application's status from `pending` to `ready` only after validation. Keep failed content inaccessible and remove it according to the upload policy. For browser clients, CORS must allow the part requests and expose the `ETag` response header the client needs to read.
-
-A size check before completion can reject the final object after part bytes have already been stored. Budget temporary part storage separately from accepted-object quotas. Abort abandoned multipart uploads through cleanup jobs or a bucket lifecycle rule. Their uploaded parts consume storage until completion or abort; URL expiry does not clean them up. These API calls manage the upload's state, while the file bytes continue to bypass the application backend. [S3 multipart lifecycle](https://docs.aws.amazon.com/AmazonS3/latest/userguide/mpuoverview.html)
-
-## 9. Managing a revocable grant
-
-S3's basic pre-signed URL has no individual issued-grant record to delete. A service can instead expose a managed grant with its own identifier. That changes how the application creates and revokes access.
-
-### OCI pre-authenticated requests
-
-An OCI **pre-authenticated request (PAR)** is an API-managed grant. For a partner downloading the completed video, its observable lifecycle is:
-
-1. The backend calls Object Storage to create a PAR with the target object, read access, and an expiry. Other PAR access types can cover writes, prefixes, or a bucket, so choose the required scope explicitly.
-2. OCI returns a management `id` and a secret `accessUri` used to construct the bearer URL. Store the management ID with the application share record; return the URL only to the intended recipient.
-3. The recipient uses the URL without their own OCI signing credentials. OCI checks the PAR's scope and the creator's required permissions.
-4. To withdraw that grant, the backend deletes the PAR by its management ID. Other PARs remain separate grants.
-
-![S3 has no issued-URL grant record; OCI exposes a managed PAR ID whose deletion revokes that grant](assets/presigned-urls/05-stateless-vs-stateful.svg)
-
-You can list PAR metadata and management IDs, but the secret URL is returned only at creation. An existing PAR cannot be edited; replace it when its scope or expiry must change. Losing the URL therefore differs from losing the management ID. The API contract provides an individual revocation handle; the diagram does not prescribe OCI's internal token format, database, or verification implementation. [OCI PAR lifecycle](https://docs.oracle.com/en-us/iaas/Content/Object/Tasks/usingpreauthenticatedrequests.htm)
-
-The creator must retain the required permissions: deleting the creator or removing that access can also stop the PAR. Use deletion of the particular PAR for per-grant control rather than relying on an IAM permission change propagating everywhere immediately. Revoking access cannot remove bytes the recipient already downloaded or guarantee cancellation of a transfer already accepted.
-
-### Azure shared access signatures
-
-An Azure **shared access signature (SAS)** also delegates constrained access in a URL. For Blob Storage, a **blob** is an object and a **container** groups blobs. The SAS signs the target resource, allowed operations, and time constraints, so a read SAS does not inherit every permission of a broadly privileged account key.
-
-A **service SAS** can be signed with a storage account key. It may refer to a **stored access policy** on the container: a named policy holding permissions and timing constraints. The token still identifies its resource and the policy it references. Updating or removing the policy affects all SAS tokens associated with that policy. This provides group revocation rather than one record per URL. A container supports at most five stored access policies; policy creation or updates can take up to 30 seconds to take effect. [Azure stored access policies](https://learn.microsoft.com/en-us/rest/api/storageservices/define-stored-access-policy)
-
-A **user delegation SAS** is signed with a temporary delegation key obtained through Microsoft Entra ID, Azure's identity service. It does not support a stored access policy. Its validity is bounded by the delegation key and a maximum seven-day interval. Revoking delegation keys can invalidate associated tokens, with caching delays to consider. Signature calculation is local after key acquisition; obtaining the key can require a service call. [Azure user delegation SAS](https://learn.microsoft.com/en-us/rest/api/storageservices/create-user-delegation-sas)
-
-## 10. Choosing a revocation path
-
-Choose within the storage service and client you already use. Specify which grant must stop, how quickly new requests must be rejected, and whether the caller needs one operation or a session.
-
-| Requirement | Candidate | Remaining limit |
+| Example | Where the file starts | Access provided by the PAR |
 | --- | --- | --- |
-| A browser is ready to upload or download one S3 object | Short-lived pre-signed request, with the upload constraints from section 8 | No native individual issued-URL record to revoke |
-| Separate revocation for a partner grant on OCI | PAR with a recorded management ID | Creation is an API call; revocation does not recall received bytes |
-| A few groups of Azure Blob links share revocation rules | Service SAS associated with stored access policies | At most five policies per container; policy propagation affects timing |
-| A stable application share link needs access checks on each click | Application share record followed by a short-lived object URL | Already-issued object URLs have a residual validity window |
+| Upload a video from a laptop | A local file | Write access to one object in a private bucket. |
+| Download a private invoice | A PDF already in Object Storage | Read access to that PDF until the grant expires. |
+| Upload a backup from a server | A backup archive on the server | Write access without giving the backup process an OCI API key. |
 
-### Keep a share record before issuing an object URL
+Oracle Cloud Infrastructure (OCI) calls this mechanism a **pre-authenticated request (PAR)**. An authorized backend creates the PAR through OCI and gives the client its access URL. The client presents that URL when reading or writing the permitted object. [OCI PAR overview](https://docs.oracle.com/en-us/iaas/Content/Object/Tasks/usingpreauthenticatedrequests.htm)
 
-For a stable video share, store an unguessable share ID, the exact target and operation, an application expiry, and active/revoked state. Decide whether possession of this ID is sufficient or whether the user must also log in and match an audience rule. A bearer share ID is itself sensitive even though it is not an S3 URL.
+## 1. Uploading a local file to a private bucket
 
-The recipient visits `https://api.example.com/d/<share-id>`. The handler checks the share record and any audience rule, then creates a short-lived `GET` URL and returns a temporary redirect, such as HTTP `302`, to S3. The subsequent video bytes go directly from S3 to the client. Return `Cache-Control: no-store` on the authorization redirect when every click must repeat the check; a cached redirect could bypass it.
+Acme operates an OCI tenancy with Object Storage namespace `acmeprod` and private bucket `uploads-prod`. The namespace belongs to the tenancy. IAM policies control which OCI identities may access its resources. [OCI namespaces](https://docs.oracle.com/en-us/iaas/Content/Object/Tasks/understandingnamespaces.htm)
 
-If the share store is unavailable, reject new authorization attempts. An object URL issued earlier can still work until its own deadline. The application share expiry must also cap the object URL's expiry.
+User 42 signs in to Acme's application and wants to upload the 20 MiB file `video-7.mp4` from a laptop. The app's database has metadata `id = 7`, `owner_id = 42`, and `status = uploading`. The file bytes are on the laptop; the destination object has not been created yet. The commands use `curl` on this laptop.
 
-### Bound the interval after revocation
+![The laptop requests an upload URL from the backend, then sends the local file directly to OCI. OCI authorizes the PUT before allowing the object write.](assets/presigned-urls/oci-upload-sequence.svg)
 
-A stale replica returning `active` after revocation can keep issuing fresh URLs. Even an authoritative check can race: a worker checks `active`, stalls, then signs a fresh 60-second URL much later. A 60-second URL lifetime alone therefore does not establish a 60-second bound after revocation.
+At step 1, the client requests upload instructions. The backend checks the app login token, the video record's `owner_id`, and the upload state. It selects the object name `incoming/user-42/video-7.mp4`. An object name identifies a file within a bucket; `/` characters are part of that name.
 
-One sufficient design orders the access check and URL creation with revocation. For example, both operations can use the same authoritative database row and an exclusive row lock. The issuance handler checks the active row and constructs the URL while holding that lock; the revocation update must wait for the same lock. Return the URL only after that authorization operation succeeds. Keep credential refresh outside this short critical section so a network refresh does not delay revocation.
+At steps 2 and 3, the backend uses its OCI identity to make a signed API call and create a write-only PAR for that object with a 15-minute expiry. That identity is the PAR creator. OCI returns an access URI and a management ID. At step 4, the backend returns the full upload URL and instructions to the laptop.
 
-| Time | Ordered operation |
-| --- | --- |
-| 14:00:04 | An active-share check creates a URL expiring at 14:01:04, then releases the row |
-| 14:00:05 | Revocation marks the share revoked and commits |
-| 14:00:06 | A new share check sees revoked and creates no URL |
-| 14:01:04 | The earlier URL can no longer start a new S3 request |
+At step 5, `curl` sends the video directly to Object Storage. OCI checks the PAR and its creator's current permissions, then permits the write. Step 6 acknowledges successful storage. The backend handles access decisions and URL issuance; the file transfer runs from the laptop to OCI.
 
-With this ordering, every issued URL was constructed before the revocation committed, so a 60-second lifetime bounds new-request access to at most 60 seconds after that commit, plus clock margin. A delayed response still carries the original deadline. Another design could calculate the absolute expiry from the authoritative check time and discard stalled decisions; it needs the same explicit timing argument. A stale cache or replica needs a proven additional lag bound before it can participate in such a guarantee.
+## 2. Signing the PAR creation request
 
-This controls new requests. Accepted transfers can continue, and clients or caches can retain bytes already received. A product that requires every new byte-serving request to pass a current access check needs an enforcing gateway on that path with a corresponding state-ordering guarantee. Clients must not also have a raw object URL or public route that bypasses that check. The short-URL redirect design deliberately leaves S3 serving bytes independently until the issued URL expires.
+![The creation body produces digest D and byte length L. Date, method and path, host, length, content type, and D form the signing string used to compute the signature.](assets/presigned-urls/oci-create-signature.svg)
 
-### Withdraw a raw URL already in circulation
+The signed request in step 2 is `CreatePreauthenticatedRequest`. Its body is JSON describing the grant: `name`, `objectName`, `accessType`, and `timeExpires`. The video bytes are sent later using the returned PAR URL.
 
-<details><summary>Check: a customer wants an existing seven-day S3 URL withdrawn. What can change now?</summary>Retiring or disabling the old signing credential affects URLs made with it; merely creating a new key does not retire the old one. A matching policy denial can stop the operation after enforcement sees the change, affecting the resources and requests it matches. Removing the requested object or version can also break other references and has its own data consequences. Adding a share-record endpoint does not invalidate the old raw S3 URL; a recipient can still bypass the new endpoint with that URL. None of these actions recalls downloaded bytes. Design the required revocation path before issuing the next share.</details>
+The SDK computes `D = Base64(SHA-256(body bytes))` and `L = byte length(body bytes)`. It substitutes those values into the six-line **signing string** in the figure. `(request-target)` contains the lowercase method and escaped path, plus the query string when present. The other lines contain the request's host, date, content length, content type, and body digest. [OCI signing fields](https://docs.oracle.com/en-us/iaas/Content/API/Concepts/signingrequests.htm)
 
-## 11. Diagnosing access failures
+For this example, the backend holds an IAM user's RSA private key, and OCI has the matching public key registered to that user. RSA-SHA256 hashes the complete signing string and signs the result with the private key. The SDK Base64-encodes the signature bytes for the request's `Authorization` header. The body digest and the signature are separate values. [API signing keys](https://docs.oracle.com/en-us/iaas/Content/API/Concepts/apisigningkey.htm), [SDK signer](https://github.com/oracle/oci-python-sdk/blob/master/src/oci/signer.py)
 
-Use the response and the credential metadata to distinguish failures. Log request IDs and safe scope information; redact URL signatures, session tokens, and bearer share IDs.
+The following header is schematic and wrapped for reading. The SDK sends one header value. The fingerprint selects the public key; `headers` specifies the signing-string order.
 
-| Observed symptom | Distinguishing evidence | What to check |
+```text
+Authorization: Signature version="1",
+  keyId="<tenancy_ocid>/<user_ocid>/<public_key_fingerprint>",
+  algorithm="rsa-sha256",
+  headers="date (request-target) host content-length content-type x-content-sha256",
+  signature="<Base64 RSA signature>"
+```
+
+OCI reconstructs the signing string, verifies the signature, checks the body digest and date, and evaluates IAM policy. Creating this write grant requires `PAR_MANAGE`, `OBJECT_CREATE`, and `OBJECT_OVERWRITE`. [Signing rules](https://docs.oracle.com/en-us/iaas/Content/API/Concepts/signingrequests.htm), [PAR permissions](https://docs.oracle.com/en-us/iaas/Content/Object/Tasks/usingpreauthenticatedrequests.htm)
+
+> [!NOTE]
+> OCI-hosted backends can use instance or resource principal signers. [OCI Request Signing in Go](09-oci-go-sdk-request-signing.md) explains those identities and signing-string construction.
+
+### Including an additional input
+
+A supported body field is already covered by the digest. Changing the authorized `objectName`, for example, changes the JSON, its digest, and the signature. The backend must validate user input and check permission before signing it.
+
+For an API you control, custom application fields can be placed in its signed body. Additional signed headers require sender and receiver agreement on the covered fields and their encoding. OCI's standard Python signer has a fixed header list, and PAR creation accepts its documented schema. Application-only values such as `owner_id` remain app metadata; signing or storing them does not add conditions to the PAR. [SDK header list](https://github.com/oracle/oci-python-sdk/blob/master/src/oci/signer.py), [PAR schema](https://docs.oracle.com/en-us/iaas/tools/python/latest/api/object_storage/models/oci.object_storage.models.CreatePreauthenticatedRequestDetails.html)
+
+## 3. Creating the PAR and reading OCI's response
+
+### Backend request to OCI
+
+This example uses the Phoenix Object Storage endpoint. Timestamps below are illustrative UTC values. The SDK supplies the signature, digest, and serialized body length.
+
+```http
+POST /n/acmeprod/b/uploads-prod/p HTTP/1.1
+Host: objectstorage.us-phoenix-1.oraclecloud.com
+Content-Type: application/json
+Date: Tue, 01 Dec 2026 14:00:00 GMT
+Authorization: Signature <parameters from section 2>
+Content-Length: <serialized body length>
+x-content-sha256: <Base64 SHA-256 of the body>
+
+{
+  "name": "video-7-upload",
+  "objectName": "incoming/user-42/video-7.mp4",
+  "accessType": "ObjectWrite",
+  "timeExpires": "2026-12-01T14:15:00Z"
+}
+```
+
+`ObjectWrite` grants writes to the named object. `ObjectRead` grants reads, and `ObjectReadWrite` grants both. Broader bucket and prefix grants use the appropriate `AnyObject*` access type. [Creation fields](https://docs.oracle.com/en-us/iaas/tools/python/latest/api/object_storage/models/oci.object_storage.models.CreatePreauthenticatedRequestDetails.html)
+
+### OCI response to the backend
+
+```http
+HTTP/1.1 200 OK
+Content-Type: application/json
+opc-request-id: <OCI request ID>
+
+{
+  "id": "<PAR_ID>",
+  "name": "video-7-upload",
+  "accessUri": "/p/<PAR_SECRET>/n/acmeprod/b/uploads-prod/o/incoming/user-42/video-7.mp4",
+  "objectName": "incoming/user-42/video-7.mp4",
+  "accessType": "ObjectWrite",
+  "timeCreated": "2026-12-01T14:00:00Z",
+  "timeExpires": "2026-12-01T14:15:00Z"
+}
+```
+
+> [!NOTE]
+> `<PAR_SECRET>` is the opaque secret OCI returns after `/p/`. Presenting it in the URL lets the laptop use this grant without an OCI API key. Anyone holding the URL can perform its permitted operation while the grant remains valid. The backend's RSA private key stays on the backend. [PAR access](https://docs.oracle.com/en-us/iaas/Content/Object/Tasks/usingpreauthenticatedrequests.htm)
+
+The backend prepends the regional HTTPS endpoint to `accessUri` to form the full URL. It saves `id` for authenticated PAR management; `opc-request-id` identifies the creation call for troubleshooting. [Response fields](https://docs.oracle.com/en-us/iaas/tools/python/latest/api/object_storage/models/oci.object_storage.models.PreauthenticatedRequest.html)
+
+The secret URI is returned only at creation. Retain it securely if it must be reused. [URL availability](https://docs.oracle.com/en-us/iaas/Content/Object/Tasks/usingpreauthenticatedrequests_topic-To_create_a_preauthenticated_request_for_all_objects_in_a_bucket.htm)
+
+## 4. Uploading with curl
+
+![The app returns JSON instructions. The curl client uses their URL, method, and headers for a separate PUT whose body contains the file bytes.](assets/presigned-urls/oci-response-to-upload.svg)
+
+The app response's `Content-Type: application/json` describes its response body. The `headers` object inside that JSON describes headers for the later upload request. The app chooses this response format.
+
+### Requesting the upload URL
+
+Run the commands in Bash on the laptop with `curl`, `jq`, and the local file available. `APP_TOKEN` is an application login token. The sample `/api/...` routes belong to Acme's application.
+
+```bash
+set -euo pipefail
+APP=https://app.example.com
+
+issued=$(curl -fsS -X POST \
+  -H "Authorization: Bearer $APP_TOKEN" \
+  "$APP/api/videos/7/upload-url")
+```
+
+The app responds with headers and a JSON body:
+
+```http
+HTTP/1.1 200 OK
+Content-Type: application/json
+Cache-Control: no-store
+
+{
+  "url": "https://objectstorage.us-phoenix-1.oraclecloud.com/p/<PAR_SECRET>/n/acmeprod/b/uploads-prod/o/incoming/user-42/video-7.mp4",
+  "method": "PUT",
+  "headers": {"Content-Type": "video/mp4"},
+  "expiresAt": "2026-12-01T14:15:00Z"
+}
+```
+
+`issued` captures the JSON body. `Cache-Control: no-store` asks HTTP caches to avoid retaining this response containing the secret URL.
+
+### Sending the local file
+
+```bash
+PUT_URL=$(jq -er '.url' <<<"$issued")
+content_type=$(jq -er '.headers["Content-Type"]' <<<"$issued")
+curl -fsS --include --upload-file video-7.mp4 \
+  -H "Content-Type: $content_type" "$PUT_URL"
+```
+
+`--upload-file` sends `PUT` with the local file as its raw body. The URL supplies the destination host and path. The client sends the app token only to the app endpoint; the storage request presents the PAR URL. [PAR PUT examples](https://docs.oracle.com/en-us/iaas/Content/Object/Tasks/usingpreauthenticatedrequests_topic-Working_with_PreAuthenticated_Requests.htm)
+
+### OCI authorization during this PUT
+
+![OCI checks the PAR and the creator's current IAM permissions before allowing the object operation.](assets/presigned-urls/oci-par-validation.svg)
+
+OCI authorizes the incoming request before allowing the object write. The diagram groups these logical checks:
+
+1. The PAR still exists, has not expired, permits `PUT`, and covers the requested object.
+2. The creator still holds the permissions required for that access.
+
+Here the creator is the backend's OCI IAM user. A PAR created at 14:00 with expiry 14:15 can stop working sooner: if the creator loses required write permission at 14:05, uploads fail once that change takes effect. The laptop needs only the URL for this check. [Creator permissions are checked on each use](https://docs.oracle.com/en-us/iaas/Content/Object/Tasks/usingpreauthenticatedrequests.htm)
+
+### Successful upload response
+
+```http
+HTTP/1.1 200 OK
+ETag: "<object etag>"
+opc-request-id: <OCI upload request ID>
+Content-Length: 0
+```
+
+The response has an empty body. `--include` displays its headers; the client checks the status rather than trying to parse another JSON object. An ETag identifies an object representation and supports conditional operations. [PutObject response](https://docs.oracle.com/en-us/iaas/tools/python/latest/api/object_storage/client/oci.object_storage.ObjectStorageClient.html#oci.object_storage.ObjectStorageClient.put_object)
+
+Storage success lets the app start any required content validation. Authorization of the PUT has already happened; deciding whether to publish the uploaded video is a later application operation.
+
+## 5. Scope, expiry, and uploaded content
+
+![The URL contains a secret, tenancy namespace, bucket, and object name. PAR metadata holds access type, expiry, creator, and the separate management ID.](assets/presigned-urls/oci-url-scope.svg)
+
+The URL carries the PAR secret alongside the namespace, bucket, and object name. Changing this single-object PAR's path to `video-8.mp4` cannot expand the grant. [PAR scope](https://docs.oracle.com/en-us/iaas/Content/Object/Tasks/usingpreauthenticatedrequests.htm)
+
+### Expiry and retries
+
+OCI enforces `timeExpires`. The app's `expiresAt` field helps the client decide when to ask for fresh instructions; editing that field cannot extend the PAR. After expiry, the app rechecks access before creating another grant. The 15-minute lifetime is an application choice. [Expiry field](https://docs.oracle.com/en-us/iaas/tools/python/latest/api/object_storage/models/oci.object_storage.models.CreatePreauthenticatedRequestDetails.html#oci.object_storage.models.CreatePreauthenticatedRequestDetails.time_expires)
+
+A valid PAR can be reused. Retrying a single-object PUT resends the whole file and can replace the current object. `If-None-Match: *` can make a particular PUT create-only, but a native PAR does not require its holder to send that header. [Conditional PUT](https://docs.oracle.com/en-us/iaas/tools/python/latest/api/object_storage/client/oci.object_storage.ObjectStorageClient.html#oci.object_storage.ObjectStorageClient.put_object)
+
+### Content checks and publication
+
+The PAR creation schema has no field binding an upload to a media type, size limit, or expected checksum. The app's `Content-Type: video/mp4` instruction sets a label. Applications must inspect uploaded bytes to establish their format and acceptability. OCI can check a supplied `Content-MD5` for transfer corruption, but a client choosing both bytes and checksum can make them agree. [PAR schema](https://docs.oracle.com/en-us/iaas/tools/python/latest/api/object_storage/models/oci.object_storage.models.CreatePreauthenticatedRequestDetails.html), [Upload checksums](https://docs.oracle.com/en-us/iaas/tools/oci-cli/latest/oci_cli_docs/cmdref/os/object/put.html)
+
+For this app, a worker reads the incoming video, validates it, and writes the accepted bytes to `approved/user-42/video-7.mp4`. The app records that approved object name and marks video `7` as `ready`. The upload PAR covers only the incoming name, so reusing it cannot modify the approved copy. A single upload attempt should produce one approved copy; later attempts use new object names.
+
+The client can trigger that processing through an app completion route. The backend verifies the stored object before accepting the active upload attempt's transition to `validating`. Repeated completion requests reuse that attempt's result instead of republishing a ready record.
+
+```bash
+curl -fsS -X POST -H "Authorization: Bearer $APP_TOKEN" \
+  "$APP/api/videos/7/complete"
+# App response: {"status":"validating"}
+```
+
+## 6. Multipart uploads and the request path
+
+For a second upload, user 42 selects the 2 GiB file `video-8.mp4`. The app allocates record `8` and object name `incoming/user-42/video-8.mp4` in the same bucket, with a one-hour PAR lifetime. Dividing the file into 64 MiB parts produces 32 independently retryable transfers. OCI recommends multipart uploads above 100 MiB. [Multipart overview](https://docs.oracle.com/en-us/iaas/Content/Object/Tasks/usingmultipartuploads.htm)
+
+![The backend issues a write PAR. The laptop initiates a multipart upload with OCI, sends numbered parts directly, retries a failed part, commits, and notifies the app.](assets/presigned-urls/oci-multipart-upload.svg)
+
+The first two arrows summarize the existing PAR issuance flow, including its signed call to OCI. Multipart adds a storage-side upload ID and requests for initiation, parts, and commit. The backend still handles small authorization and tracking requests; part bytes move directly from the laptop to OCI.
+
+> [!NOTE]
+> The initial PAR response can be the same for single and multipart uploads. The client starts multipart mode by sending `opc-multipart: true` on the PUT. OCI then returns JSON containing `uploadId` and a multipart `accessUri`; a successful single-file PUT returns an empty body.
+
+### Initiating the upload
+
+Request a write PAR for video `8`, then initiate against that URL. This PUT creates upload state; it does not contain the video bytes.
+
+```bash
+multipart_issued=$(curl -fsS -X POST \
+  -H "Authorization: Bearer $APP_TOKEN" \
+  "$APP/api/videos/8/upload-url")
+MPU_PUT_URL=$(jq -er '.url' <<<"$multipart_issued")
+started=$(curl -fsS -X PUT -H 'opc-multipart: true' \
+  -H 'Content-Type: video/mp4' "$MPU_PUT_URL")
+```
+
+The JSON response includes these fields:
+
+```json
+{
+  "uploadId": "<UPLOAD_ID>",
+  "accessUri": "/p/<MULTIPART_SECRET>/n/acmeprod/b/uploads-prod/u/incoming/user-42/video-8.mp4/id/<UPLOAD_ID>/"
+}
+```
+
+Combine the original endpoint with this returned URI. Preserve its secret path and trailing slash; part numbers are appended to it. The multipart URI can differ from the original object PAR URI. [PAR multipart initiation](https://docs.oracle.com/en-us/iaas/Content/Object/Tasks/usingpreauthenticatedrequests_topic-Working_with_PreAuthenticated_Requests.htm)
+
+```bash
+STORAGE_ENDPOINT=${MPU_PUT_URL%%/p/*}
+MPU_URL="$STORAGE_ENDPOINT$(jq -er '.accessUri' <<<"$started")"
+UPLOAD_ID=$(jq -er '.uploadId' <<<"$started")
+```
+
+At step 5, register this upload ID with the app so it can track the attempt and clean it up if the laptop disappears. This is an app-defined endpoint. Before saving the association, the backend verifies the upload ID against the object name already assigned to record `8`, using authenticated multipart inspection.
+
+```bash
+curl -fsS -H "Authorization: Bearer $APP_TOKEN" \
+  --json "$(jq -nc --arg id "$UPLOAD_ID" \
+    '{uploadId: $id, partSize: 67108864}')" \
+  "$APP/api/videos/8/multipart"
+```
+
+### Uploading and retrying parts
+
+```bash
+mkdir video-8-parts
+split -b 67108864 video-8.mp4 video-8-parts/part-
+
+part_number=1
+for part_file in video-8-parts/part-*; do
+  curl -fsS --upload-file "$part_file" "${MPU_URL}${part_number}"
+  part_number=$((part_number + 1))
+done
+```
+
+Run the loop with the earlier `set -e` setting so a failed transfer stops execution before commit. The local split files duplicate the source bytes on disk; a production client can read byte ranges instead. Independent part requests can run concurrently with a bounded worker count. [Part ordering and parallel uploads](https://docs.oracle.com/en-us/iaas/Content/Object/Tasks/usingmultipartuploads_topic-Using_the_Multipart_Upload_API.htm)
+
+If part 2 fails before commit, retry its same bytes at the same part number:
+
+```bash
+curl -fsS --include --upload-file video-8-parts/part-ab "${MPU_URL}2"
+```
+
+Previously uploaded parts remain associated with `UPLOAD_ID`. Uploading the same part number again replaces that part for completion; keep one attempt per part in flight. The client must retain the source file and its part-number mapping to resume reliably. [Part retries and replacement](https://docs.oracle.com/en-us/iaas/Content/Object/Tasks/usingmultipartuploads_topic-Using_the_Multipart_Upload_API.htm)
+
+### Committing or aborting
+
+After all 32 parts have succeeded, commit through the multipart access URI:
+
+```bash
+curl -fsS --include -X POST "$MPU_URL"
+```
+
+OCI's documented PAR completion request is a POST to this URI without a commit JSON body. After successful completion, the assembled object is available at the assigned object name. This PAR convenience flow differs from the authenticated `CommitMultipartUpload` SDK call, which accepts part-number and ETag pairs. [PAR completion](https://docs.oracle.com/en-us/iaas/Content/Object/Tasks/usingpreauthenticatedrequests_topic-Working_with_PreAuthenticated_Requests.htm), [SDK commit model](https://docs.oracle.com/en-us/iaas/tools/python/latest/api/object_storage/models/oci.object_storage.models.CommitMultipartUploadDetails.html)
+
+The client then notifies the app. The backend checks the caller and stored object before starting validation; a client report alone does not establish successful storage.
+
+```bash
+curl -fsS -X POST -H "Authorization: Bearer $APP_TOKEN" \
+  "$APP/api/videos/8/complete"
+```
+
+To cancel an uncommitted upload instead, stop its part requests and abort it:
+
+```bash
+curl -fsS --include -X DELETE "$MPU_URL"
+```
+
+This removes unfinished upload parts. It is separate from deleting the PAR grant or deleting a completed object. Configure a lifecycle rule to remove abandoned multipart uploads; unfinished parts incur storage charges until cleanup. [Abort through a PAR](https://docs.oracle.com/en-us/iaas/Content/Object/Tasks/usingpreauthenticatedrequests_topic-Working_with_PreAuthenticated_Requests.htm), [Multipart cleanup](https://docs.oracle.com/en-us/iaas/Content/Object/Tasks/usinglifecyclepolicies.htm)
+
+### Changes to application state
+
+| Concern | Single PUT | Multipart |
 | --- | --- | --- |
-| A URL stops working before its requested deadline | `ExpiredToken`, or failure time matching the signing session's expiry | Inspect the credential expiration recorded at issuance. Refresh credentials and issue a new URL; the old URL is unchanged. |
-| Existing links fail after key rotation | Failures correlate with the credential ID whose old key was disabled | Creating a new key did not migrate old signatures. For planned rotation, account for outstanding URLs or reissue them; retiring the old credential invalidates its remaining uses. |
-| `SignatureDoesNotMatch` appears only in production | Received method, host, signed header values, or encoded path differ from issuance inputs | Check proxy rewrites and the actual client request. Compare SigV4 canonical forms; parameter reordering alone is not sufficient evidence of a mismatch. |
-| An upload works outside the browser but fails in the web app | A failed CORS preflight, or an unreadable response despite a completed S3 request | Inspect the browser network panel. Allow the application origin, operation, and requested headers; expose response headers such as multipart `ETag` when needed. Separately inspect any actual S3 error. |
-| Avatar storage grows beyond the intended quota | Successful uploads lack the expected size policy, or unfinished multipart parts accumulate | Inspect the issued request's enforced constraints and multipart lifecycle. A client-side size check does not enforce a storage bound. Reject invalid completed objects and clean abandoned parts. |
-| A valid share is used from an unexpected client | Requests authenticate correctly, with a still-valid bearer grant | Investigate link distribution, previews, and full-URL logs. Apply the existing grant's revocation path; a different IP alone does not prove a different human. |
+| Transfer requests | One PUT sends the whole file. | Initiation, numbered PUTs, then commit. |
+| Retry | Resend the whole file. | Resend the failed part using the same upload ID and part number. |
+| Client state | Object URL and local file. | Upload URI, upload ID, source-file identity, part size, and completed-part mapping. |
+| Backend tracking | Owner, object name, PAR ID, expiry, upload status. | Also retain the upload ID and attempt identity for inspection and cleanup. |
+| Completion | Successful PUT creates the object. | Parts remain incomplete until commit succeeds. |
+| Abandonment | A failed request needs retry or a new attempt. | Uploaded parts remain until commit, abort, or configured cleanup. |
 
-Clock drift, permission changes, signature-age restrictions, endpoint selection, and upload constraints can also distinguish production from staging. Follow the error evidence instead of assuming every failure has the same status or one of two causes.
+Keep metadata `uploading` until storage completion and the expected object size are verified, then move through `validating` to `ready`. If access expires during a long upload, the client returns to the app for recovery using the recorded upload ID. A newly issued object PAR is not a substitute for retaining multipart state.
 
-## 12. Defining and testing the access contract
+This native PAR flow lets the client commit directly to OCI. The app completion endpoint controls application state and publication. A design requiring the backend to enforce the exact committed part list needs an access mechanism that separates permission to upload parts from permission to commit.
 
-### Protect credentials and interpret access records
+## 7. Downloading the approved object
 
-HTTPS uses TLS to protect the request in transit. Encryption at rest protects stored objects separately. Neither prevents an authorized bearer from receiving the object. Treat issued URLs and application share IDs as credentials: avoid full-URL application logs, restrict sensitive log access, and redact them before sharing diagnostics.
+![The backend creates an ObjectRead PAR for the approved video. The curl client requests its URL and receives file bytes in the response body.](assets/presigned-urls/oci-download-sequence.svg)
 
-Browser history, copied links, and link-preview services can expose or use bearer URLs. Referrer leakage depends on the browser policy and request context; the usual cross-origin default sends only the origin, while permissive policies or same-origin requests can include more. A bucket-policy condition such as `aws:SourceIp` can restrict S3 access by network address; it is a server policy condition, not an extra signed field in the URL. Address changes can then reject legitimate mobile clients. [Referrer behavior](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Referrer-Policy)
+The backend checks app access and the `ready` state, then creates an `ObjectRead` PAR for the approved object name saved in section 5. Its OCI identity needs read permission for that object. The app returns `{"method":"GET","url":"<complete read PAR URL>"}`.
 
-S3 access records can identify query authentication and the signing credential. They do not establish which human held a copied URL, and equivalent issued URLs need not have distinct audit identities. A broker can record who requested a share or redeemed it; those events are different from every subsequent S3 request. Define which event the audit needs, then collect evidence at that point. [S3 access logging for pre-signed requests](https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-presigned-url.html)
+```bash
+download=$(curl -fsS -X POST \
+  -H "Authorization: Bearer $APP_TOKEN" \
+  "$APP/api/videos/7/download-url")
+GET_URL=$(jq -er '.url' <<<"$download")
+curl -fsS --dump-header download-headers.txt \
+  --output downloaded-video-7.mp4 "$GET_URL"
+```
 
-### Define a use before counting it
+The GET undergoes the same PAR and creator-permission checks. Its successful response carries the video bytes in the body. `--output` saves those bytes, while `--dump-header` writes the headers separately. [PAR reads](https://docs.oracle.com/en-us/iaas/Content/Object/Tasks/usingpreauthenticatedrequests_topic-Working_with_PreAuthenticated_Requests.htm)
 
-A basic pre-signed URL can be reused. A managed grant with a deletion handle also does not automatically implement a one-use counter. Marking a broker share consumed atomically prevents a second broker redemption, but the first returned S3 URL can still be reused until expiry.
+```http
+HTTP/1.1 200 OK
+Content-Type: video/mp4
+Content-Length: 20971520
+ETag: "<approved object etag>"
 
-A single user download can involve multiple HTTP range requests and retries. If the product requires a strict count, define whether it counts share redemptions, logical downloads, or byte-serving requests. Enforce the chosen count atomically on a path every counted operation must traverse. A gateway serving the bytes can apply that rule, with an explicit policy for retries. A share store that cannot validate state should reject new grants; a long validity window is excessive permitted access, rather than a fail-open state-store failure.
+<20 MiB of video bytes>
+```
 
-### Apply the mechanisms to a video product
+## 8. Revoking access
 
-Design private video uploads and partner downloads with these requirements:
+![The backend deletes the PAR using its management ID. A later request through the copied URL is denied.](assets/presigned-urls/oci-revoke-sequence.svg)
 
-- Videos are 2 GB, uploads must resume after a connection loss, and content must be validated before publication.
-- Partners receive stable application links. A revoked link must stop starting new S3 requests within 60 seconds after confirmed revocation, allowing a stated clock margin.
-- An audit must identify the application account that redeemed each partner link. It must not claim that this proves who used every copied object URL.
+The backend deletes a PAR through an authenticated OCI call using its saved ID. The deleted grant can no longer authorize requests. Deletion cannot remove downloaded copies or undo an object already uploaded. [Deleting a PAR](https://docs.oracle.com/en-us/iaas/Content/Object/Tasks/usingpreauthenticatedrequests_topic-To_delete_a_preauthenticated_request.htm)
 
-Explain the byte path, the stored state, the failure behavior, and the exact revocation timing. Then state how the design changes if every byte-serving request needs immediate authorization after revocation.
+Coordinate issuance and revocation so a concurrent creation cannot return an untracked grant after access is revoked. Stop issuing new URLs and delete outstanding PARs when the app withdraws access. Logging out of the application alone does not delete its issued grants. [PAR validity](https://docs.oracle.com/en-us/iaas/Content/Object/Tasks/usingpreauthenticatedrequests.htm)
 
-<details><summary>Worked design</summary><p>The backend checks upload ownership and quota, records the S3 uploadId, and issues signed part requests. The client uploads parts directly and retries only failed parts. The backend verifies ownership and the selected parts before completing to a private key, then validates the assembled object's actual size and content before marking it ready. Abandoned parts need cleanup.</p><p>For partners, require login at an unguessable application share link and record the account's redemption. Read the authoritative share state and order check-plus-URL-creation with revocation as in section 10. Issue a GET URL capped by the share expiry and 60 seconds from the ordered decision, return a no-store redirect, and keep its original deadline if the response is delayed. After revocation commits, no later ordered decision creates a URL; earlier ones expire within the promised interval plus clock margin. If the share store is unavailable, reject new redemptions. Accepted transfers and copies already received remain outside this revocation guarantee.</p><p>For a current access check on every new byte-serving request, route those requests through an enforcing gateway with ordered share-state checks and explicit range/retry semantics. This brings the bytes back through that service and requires capacity for the transfer volume. Broker redemption logs alone cannot audit those later requests or identify the human holding a copied raw URL.</p></details>
+For multipart uploads, grant revocation and part cleanup are separate operations. Track and abort abandoned upload IDs rather than treating URL expiry as cleanup. Revocation also cannot erase cached or saved copies of downloaded content.
 
-The next tutorial, [Number Sense for Scale](../00-estimation/02-number-sense-for-scale.md), estimates the two workloads separately: small authorization and upload-control requests, and the file bytes transferred directly to storage. Those rates and sizes then inform the storage choices in the last tutorial of this reading sequence.
+## 9. Diagnosing failures
 
-## Related Notes
+| Observed failure | Check and reason |
+| --- | --- |
+| The app refuses to issue a URL | Check the login token, record owner, and upload state. |
+| OCI rejects creation authentication | Check signing credentials, registered public key, clock, and signed fields. |
+| An issued URL is denied | Check target, method, expiry, grant deletion, and creator permissions. |
+| JSON parsing fails after a successful upload | PUT normally returns an empty body. PAR creation and multipart initiation return JSON. |
+| Multipart data is missing after part uploads | Check whether commit succeeded for the intended upload ID and all intended parts completed. |
+| The stored bytes are unexpected | Check that PUT used raw file bytes and that the app validated the object. |
 
-These links add depth; the mechanisms needed for this tutorial's examples are defined above.
+Log app user ID, video ID, PAR ID, expiry, and OCI request IDs; include upload ID and part number for multipart failures. Redact secret URLs, including the multipart access URI. Storage logs expose object names, request IDs, status codes, and an `isPar` flag. [Object Storage logging](https://docs.oracle.com/en-us/iaas/Content/Logging/Reference/details_for_object_storage.htm)
 
-- [API Keys and Request Signing](03-api-keys-and-request-signing.md): additional SigV4 request construction details.
-- [Public-Key Cryptography](01-public-key-cryptography.md): cryptographic primitives and their different verification models.
-- [JWTs](05-jwts.md): signed identity assertions and their revocation choices.
-- [OCI Go SDK Request Signing](09-oci-go-sdk-request-signing.md): the previous tutorial's RSA and principal mechanisms.
+## 10. Appendix: the equivalent AWS S3 flow
+
+The backend performs the same app access check and presigns an S3 `PutObject`. With AWS credentials available, the SDK computes the URL locally; no individual grant is created through an S3 API call. [Boto3 presigning](https://docs.aws.amazon.com/boto3/latest/guide/s3-presigned-urls.html)
+
+```python
+import boto3
+from botocore.config import Config
+
+s3 = boto3.client(
+    "s3", region_name="us-west-2",
+    config=Config(signature_version="s3v4"),
+)
+url = s3.generate_presigned_url(
+    "put_object",
+    Params={
+        "Bucket": "uploads-prod",
+        "Key": "incoming/user-42/video-7.mp4",
+        "ContentType": "video/mp4",
+    },
+    ExpiresIn=900,
+)
+instructions = {
+    "url": url,
+    "method": "PUT",
+    "headers": {"Content-Type": "video/mp4"},
+}
+```
+
+The app returns the same instruction shape as in section 4. The laptop can use the same `curl --upload-file` command. The URL carries signed query parameters; this abbreviated example is one continuous URL when used:
+
+```text
+https://uploads-prod.s3.us-west-2.amazonaws.com/incoming/user-42/video-7.mp4
+?X-Amz-Algorithm=AWS4-HMAC-SHA256
+&X-Amz-Credential=<access-key-id>/<date>/us-west-2/s3/aws4_request
+&X-Amz-Date=<UTC-timestamp>
+&X-Amz-Expires=900
+&X-Amz-SignedHeaders=content-type;host
+&X-Amz-Signature=<hex-signature>
+```
+
+SigV4 derives a signing key from the AWS secret access key using date, region, and service, then computes HMAC-SHA256 over a string containing the canonical request's hash. The canonical request covers the method, path, query, and signed headers. Temporary credentials add `X-Amz-Security-Token`. [S3 query-string authentication](https://docs.aws.amazon.com/AmazonS3/latest/developerguide/sigv4-query-string-auth.html)
+
+This S3 example binds `Content-Type: video/mp4` into the signature. Its usual `UNSIGNED-PAYLOAD` setting still allows different file bytes with that label. Signed checksums or POST policies can impose further constraints. [Canonical request](https://docs.aws.amazon.com/AmazonS3/latest/developerguide/sigv4-query-string-auth.html), [POST policies](https://docs.aws.amazon.com/AmazonS3/latest/API/sigv4-HTTPPOSTConstructPolicy.html)
+
+| Question | OCI native PAR | AWS S3 SigV4 presigned URL |
+| --- | --- | --- |
+| What does the backend sign? | The OCI call creating the PAR. | The future storage request. |
+| Who produces the URL? | OCI returns `accessUri`; the app adds the endpoint. | SDK returns the complete signed URL. |
+| Where is authorization carried? | Opaque secret in the `/p/` path. | Signed query parameters. |
+| Is this upload's media type bound? | An app instruction outside the PAR grant. | A signed header in this example. |
+| How is one URL revoked? | Delete its PAR ID. | Local presigning returns no individually deletable S3 grant. |
+
+[OCI creation schema](https://docs.oracle.com/en-us/iaas/tools/python/latest/api/object_storage/models/oci.object_storage.models.CreatePreauthenticatedRequestDetails.html), [S3 URL behavior](https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-presigned-url.html)
+
+For temporary AWS credentials, the earlier of URL expiry and credential expiry bounds validity; policies can impose additional limits. Stopping app issuance leaves existing S3 URLs usable until their authorization expires or relevant credentials or policies change. [S3 expiry and revocation](https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-presigned-url.html)
+
+### How OCI, Google Cloud and Azure differ
+
+In all four flows below, the video goes straight to object storage. S3, OCI and Google Cloud create the upload ID or session URL. The API or the app can ask for it, depending on the flow. Azure's block uploads don't have an upload ID.
+
+|                                          | S3 flow above                                                | OCI with a PAR                                               | Google Cloud resumable upload                           | Azure block blob with a SAS                          |
+| ---------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------ | ------------------------------------------------------- | ---------------------------------------------------- |
+| What the app gets from the API           | a presigned URL for each part                                | one **pre-authenticated request (PAR)** URL                  | one session URL                                         | one **shared access signature (SAS)** URL            |
+| Who starts the upload                    | the API calls `CreateMultipartUpload`                        | the app sends `PUT` to the PAR URL with `opc-multipart: true` | usually the API                                         | no start request                                     |
+| What object storage returns at the start | an upload ID, to the API                                     | `uploadId` and `accessUri`, to the app                       | a session URL in the `Location` header, to the API      | nothing; the app chooses a block ID for each block   |
+| How the app sends data                   | a `PUT` to each part's URL                                   | a `PUT` to `accessUri` followed by the part number           | a `PUT` to the session URL, in one request or in chunks | `Put Block` with each block ID                       |
+| How it finishes                          | the API calls `CompleteMultipartUpload` with part numbers and ETags | the app sends `POST` to `accessUri`; Oracle's example has no body | the upload finishes when all the data has arrived       | the app or API calls `Put Block List` with block IDs |
+
+**S3:** the AWS SDK signs URLs [without calling S3](https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-presigned-url.html), but starting the upload requires [a request to S3](https://docs.aws.amazon.com/AmazonS3/latest/API/API_CreateMultipartUpload.html).
+
+**OCI:** the API calls Object Storage to [create the PAR](https://docs.oracle.com/en-us/iaas/tools/python/latest/api/object_storage/client/oci.object_storage.ObjectStorageClient.html). It then gives the PAR URL to the app, which [starts the multipart upload, sends its parts and commits it](https://docs.oracle.com/en-us/iaas/Content/Object/Tasks/usingpreauthenticatedrequests_topic-Working_with_PreAuthenticated_Requests.htm). The first response goes to the app, so the API doesn't know `uploadId` unless the app sends it. OCI's authenticated API works more like S3. `CreateMultipartUpload` returns an upload ID, and `CommitMultipartUpload` needs [each part number and ETag](https://docs.oracle.com/en-us/iaas/Content/Object/Tasks/usingmultipartuploads_topic-Using_the_Multipart_Upload_API.htm). The [presigned URLs note](../02-identity-and-access/08-presigned-urls.md#6-multipart-uploads-and-the-request-path) follows the PAR flow step by step.
+
+**Google Cloud:** in most cases, Google suggests that [the server starts the upload](https://docs.cloud.google.com/storage/docs/access-control/signed-urls) and gives the session URL to the client. Anyone with [that URL](https://docs.cloud.google.com/storage/docs/resumable-uploads) can upload to the session without a signed request, so keep it private. It expires after a week. After an interruption, the client asks [how much data was saved](https://docs.cloud.google.com/storage/docs/performing-resumable-uploads) and continues from there. Google Cloud also has an XML multipart API that's [compatible with S3's](https://docs.cloud.google.com/storage/docs/multipart-uploads).
+
+**Azure:** a SAS with write permission can allow both [`Put Block`](https://learn.microsoft.com/en-us/rest/api/storageservices/put-block) and [`Put Block List`](https://learn.microsoft.com/en-us/rest/api/storageservices/put-block-list). The list uses block IDs and doesn't need ETags. A user delegation SAS is signed with a key the API first [requests from Azure Storage](https://learn.microsoft.com/en-us/rest/api/storageservices/create-user-delegation-sas). Uncommitted blocks are removed if a week passes after the last successful `Put Block` without another successful `Put Block` or `Put Block List`.
+
+To use the OCI flow, Vireo would change these steps:
+
+1. After saving `surf-video` and `vireo-upload-1`, the API creates a PAR that can write only to `originals/surf-video/vireo-upload-1`. It returns the PAR URL to the app.
+2. The app uses that URL to start the multipart upload. OCI returns `uploadId` and `accessUri` to the app, which sends `uploadId` to the API. Before saving it in `vireo-upload-1`, the API uses its own OCI credentials to check that the upload is for the right object.
+3. The app sends the parts to OCI, then uses `accessUri` to commit the upload. It doesn't need to ask the API for each part's URL.
+4. The app calls `POST /uploads/vireo-upload-1/complete`. The API checks the object's name and size in OCI. Then it saves source 1, job 1 and an outbox event in one transaction. If the app stops after the commit but before this call, a background job can find the object and finish this step.
+
+In all four flows, Vireo checks the object in storage before it saves the source and job. A message from the app saying the upload finished isn't enough.

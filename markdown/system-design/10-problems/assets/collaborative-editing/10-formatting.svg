@@ -1,0 +1,410 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 596" width="1200" height="596" role="img" aria-label="Three rules for an insert inside a phrase being made bold; only the rule used in both directions makes all copies bold and equal" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2933; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #5b6573; }
+  .okt { fill: #2f8a4a; }
+  .hlt { fill: #c8741f; }
+  .newt { fill: #3b6fd8; }
+  .band { font-size: 13px; font-weight: 600; letter-spacing: 1px; fill: #5b6573; }
+  .panel { fill: #f4f6fa; stroke: #d5dbe6; }
+  .box { fill: #ffffff; stroke: #c9ced6; stroke-width: 1.5; }
+  .box-ink { fill: #ffffff; stroke: #1f2933; stroke-width: 1.5; }
+  .box-new { fill: #ffffff; stroke: #3b6fd8; stroke-width: 2.5; }
+  .box-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
+  .box-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 2; }
+  .cell { fill: #eef0f3; stroke: #c9ced6; }
+  .cell-new { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .cell-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 1.5; }
+  .cell-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 1.5; }
+  .bar { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .bar-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
+  .ln { stroke: #1f2933; stroke-width: 2; fill: none; }
+  .ln-grey { stroke: #5b6573; stroke-width: 2; fill: none; }
+  .ln-hl { stroke: #c8741f; stroke-width: 2.5; fill: none; }
+  .ln-new { stroke: #3b6fd8; stroke-width: 2; fill: none; }
+  .ln-ok { stroke: #2f8a4a; stroke-width: 2; fill: none; }
+  .ln-dash { stroke: #5b6573; stroke-width: 1.5; fill: none; stroke-dasharray: 6 5; }
+  .axis { stroke: #c9ced6; stroke-width: 1.5; fill: none; }
+  .head { fill: #1f2933; }
+  .head-mute { fill: #5b6573; }
+  .head-hl { fill: #c8741f; }
+  .head-new { fill: #3b6fd8; }
+  .head-ok { fill: #2f8a4a; }
+  .dot { fill: #1f2933; }
+  .dot-t { fill: #ffffff; font-size: 13px; font-weight: 700; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-mute" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-hl" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-new" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-ok" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+<rect width="1200" height="596" fill="#ffffff"/>
+<text class="band" font-size="15" x="40" y="42">REVISION 1015</text>
+<rect class="cell" x="200" y="58" width="34" height="38" rx="3"/>
+<text class="mono" font-size="15" text-anchor="middle" x="217.0" y="82.0">S</text>
+<text class="mono muted" font-size="11" text-anchor="middle" x="217.0" y="111">0</text>
+<rect class="cell" x="234" y="58" width="34" height="38" rx="3"/>
+<text class="mono" font-size="15" text-anchor="middle" x="251.0" y="82.0">h</text>
+<text class="mono muted" font-size="11" text-anchor="middle" x="251.0" y="111">1</text>
+<rect class="cell" x="268" y="58" width="34" height="38" rx="3"/>
+<text class="mono" font-size="15" text-anchor="middle" x="285.0" y="82.0">i</text>
+<text class="mono muted" font-size="11" text-anchor="middle" x="285.0" y="111">2</text>
+<rect class="cell" x="302" y="58" width="34" height="38" rx="3"/>
+<text class="mono" font-size="15" text-anchor="middle" x="319.0" y="82.0">p</text>
+<text class="mono muted" font-size="11" text-anchor="middle" x="319.0" y="111">3</text>
+<rect class="cell" x="336" y="58" width="34" height="38" rx="3"/>
+<text class="mono muted" font-size="15" text-anchor="middle" x="353.0" y="82.0">␣</text>
+<text class="mono muted" font-size="11" text-anchor="middle" x="353.0" y="111">4</text>
+<rect class="cell-new" x="370" y="58" width="34" height="38" rx="3"/>
+<text class="mono" font-size="15" font-weight="700" text-anchor="middle" x="387.0" y="82.0">o</text>
+<text class="mono muted" font-size="11" text-anchor="middle" x="387.0" y="111">5</text>
+<rect class="cell-new" x="404" y="58" width="34" height="38" rx="3"/>
+<text class="mono" font-size="15" font-weight="700" text-anchor="middle" x="421.0" y="82.0">n</text>
+<text class="mono muted" font-size="11" text-anchor="middle" x="421.0" y="111">6</text>
+<rect class="cell-new" x="438" y="58" width="34" height="38" rx="3"/>
+<text class="mono muted" font-size="15" font-weight="700" text-anchor="middle" x="455.0" y="82.0">␣</text>
+<text class="mono muted" font-size="11" text-anchor="middle" x="455.0" y="111">7</text>
+<rect class="cell-new" x="472" y="58" width="34" height="38" rx="3"/>
+<text class="mono" font-size="15" font-weight="700" text-anchor="middle" x="489.0" y="82.0">F</text>
+<text class="mono muted" font-size="11" text-anchor="middle" x="489.0" y="111">8</text>
+<rect class="cell-new" x="506" y="58" width="34" height="38" rx="3"/>
+<text class="mono" font-size="15" font-weight="700" text-anchor="middle" x="523.0" y="82.0">r</text>
+<text class="mono muted" font-size="11" text-anchor="middle" x="523.0" y="111">9</text>
+<rect class="cell-new" x="540" y="58" width="34" height="38" rx="3"/>
+<text class="mono" font-size="15" font-weight="700" text-anchor="middle" x="557.0" y="82.0">i</text>
+<text class="mono muted" font-size="11" text-anchor="middle" x="557.0" y="111">10</text>
+<rect class="cell-new" x="574" y="58" width="34" height="38" rx="3"/>
+<text class="mono" font-size="15" font-weight="700" text-anchor="middle" x="591.0" y="82.0">d</text>
+<text class="mono muted" font-size="11" text-anchor="middle" x="591.0" y="111">11</text>
+<rect class="cell-new" x="608" y="58" width="34" height="38" rx="3"/>
+<text class="mono" font-size="15" font-weight="700" text-anchor="middle" x="625.0" y="82.0">a</text>
+<text class="mono muted" font-size="11" text-anchor="middle" x="625.0" y="111">12</text>
+<rect class="cell-new" x="642" y="58" width="34" height="38" rx="3"/>
+<text class="mono" font-size="15" font-weight="700" text-anchor="middle" x="659.0" y="82.0">y</text>
+<text class="mono muted" font-size="11" text-anchor="middle" x="659.0" y="111">13</text>
+<rect class="cell" x="676" y="58" width="34" height="38" rx="3"/>
+<text class="mono muted" font-size="15" text-anchor="middle" x="693.0" y="82.0">␣</text>
+<text class="mono muted" font-size="11" text-anchor="middle" x="693.0" y="111">14</text>
+<rect class="cell" x="710" y="58" width="34" height="38" rx="3"/>
+<text class="mono" font-size="15" text-anchor="middle" x="727.0" y="82.0">5</text>
+<text class="mono muted" font-size="11" text-anchor="middle" x="727.0" y="111">15</text>
+<rect class="cell" x="744" y="58" width="34" height="38" rx="3"/>
+<text class="mono" font-size="15" text-anchor="middle" x="761.0" y="82.0">p</text>
+<text class="mono muted" font-size="11" text-anchor="middle" x="761.0" y="111">16</text>
+<rect class="cell" x="778" y="58" width="34" height="38" rx="3"/>
+<text class="mono" font-size="15" text-anchor="middle" x="795.0" y="82.0">m</text>
+<text class="mono muted" font-size="11" text-anchor="middle" x="795.0" y="111">17</text>
+<rect class="cell" x="812" y="58" width="34" height="38" rx="3"/>
+<text class="mono" font-size="15" text-anchor="middle" x="829.0" y="82.0">!</text>
+<text class="mono muted" font-size="11" text-anchor="middle" x="829.0" y="111">18</text>
+<path class="ln-new" d="M370,126 H676"/>
+<text class="newt" font-size="14" font-weight="600" text-anchor="middle" x="614.8" y="148">Alice: format(5, 14, bold)</text>
+<path class="ln-hl" d="M472,24 V56" marker-end="url(#ho)"/>
+<text class="hlt" font-size="14" font-weight="600" x="488" y="38">Bob: insert(8, "next "), stored first as 1016</text>
+<text class="band" font-size="13" text-anchor="middle" x="312" y="190">SERVER</text>
+<text class="band" font-size="13" text-anchor="middle" x="892" y="190">ALICE'S CLIENT</text>
+<rect class="panel" x="20" y="204" width="1160" height="106" rx="10"/>
+<text font-size="15" font-weight="600" x="36" y="233">No rule</text>
+<text class="muted" font-size="13" x="107.39999999999999" y="233">formatting doesn't apply to the insert</text>
+<text class="hlt" font-size="14" font-weight="600" text-anchor="end" x="1164" y="233">The copies match, but "next " isn't bold.</text>
+<rect class="cell" x="36" y="254" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" text-anchor="middle" x="47.5" y="278.0">S</text>
+<rect class="cell" x="59" y="254" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" text-anchor="middle" x="70.5" y="278.0">h</text>
+<rect class="cell" x="82" y="254" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" text-anchor="middle" x="93.5" y="278.0">i</text>
+<rect class="cell" x="105" y="254" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" text-anchor="middle" x="116.5" y="278.0">p</text>
+<rect class="cell" x="128" y="254" width="23" height="38" rx="3"/>
+<text class="mono muted" font-size="14" text-anchor="middle" x="139.5" y="278.0">␣</text>
+<rect class="cell-new" x="151" y="254" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="162.5" y="278.0">o</text>
+<rect class="cell-new" x="174" y="254" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="185.5" y="278.0">n</text>
+<rect class="cell-new" x="197" y="254" width="23" height="38" rx="3"/>
+<text class="mono muted" font-size="14" font-weight="700" text-anchor="middle" x="208.5" y="278.0">␣</text>
+<rect class="cell-hl" x="220" y="254" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="231.5" y="278.0">n</text>
+<rect class="cell-hl" x="243" y="254" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="254.5" y="278.0">e</text>
+<rect class="cell-hl" x="266" y="254" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="277.5" y="278.0">x</text>
+<rect class="cell-hl" x="289" y="254" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="300.5" y="278.0">t</text>
+<rect class="cell-hl" x="312" y="254" width="23" height="38" rx="3"/>
+<text class="mono muted" font-size="14" font-weight="700" text-anchor="middle" x="323.5" y="278.0">␣</text>
+<rect class="cell-new" x="335" y="254" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="346.5" y="278.0">F</text>
+<rect class="cell-new" x="358" y="254" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="369.5" y="278.0">r</text>
+<rect class="cell-new" x="381" y="254" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="392.5" y="278.0">i</text>
+<rect class="cell-new" x="404" y="254" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="415.5" y="278.0">d</text>
+<rect class="cell-new" x="427" y="254" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="438.5" y="278.0">a</text>
+<rect class="cell-new" x="450" y="254" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="461.5" y="278.0">y</text>
+<rect class="cell" x="473" y="254" width="23" height="38" rx="3"/>
+<text class="mono muted" font-size="14" text-anchor="middle" x="484.5" y="278.0">␣</text>
+<rect class="cell" x="496" y="254" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" text-anchor="middle" x="507.5" y="278.0">5</text>
+<rect class="cell" x="519" y="254" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" text-anchor="middle" x="530.5" y="278.0">p</text>
+<rect class="cell" x="542" y="254" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" text-anchor="middle" x="553.5" y="278.0">m</text>
+<rect class="cell" x="565" y="254" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" text-anchor="middle" x="576.5" y="278.0">!</text>
+<rect class="cell" x="616" y="254" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" text-anchor="middle" x="627.5" y="278.0">S</text>
+<rect class="cell" x="639" y="254" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" text-anchor="middle" x="650.5" y="278.0">h</text>
+<rect class="cell" x="662" y="254" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" text-anchor="middle" x="673.5" y="278.0">i</text>
+<rect class="cell" x="685" y="254" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" text-anchor="middle" x="696.5" y="278.0">p</text>
+<rect class="cell" x="708" y="254" width="23" height="38" rx="3"/>
+<text class="mono muted" font-size="14" text-anchor="middle" x="719.5" y="278.0">␣</text>
+<rect class="cell-new" x="731" y="254" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="742.5" y="278.0">o</text>
+<rect class="cell-new" x="754" y="254" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="765.5" y="278.0">n</text>
+<rect class="cell-new" x="777" y="254" width="23" height="38" rx="3"/>
+<text class="mono muted" font-size="14" font-weight="700" text-anchor="middle" x="788.5" y="278.0">␣</text>
+<rect class="cell-hl" x="800" y="254" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="811.5" y="278.0">n</text>
+<rect class="cell-hl" x="823" y="254" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="834.5" y="278.0">e</text>
+<rect class="cell-hl" x="846" y="254" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="857.5" y="278.0">x</text>
+<rect class="cell-hl" x="869" y="254" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="880.5" y="278.0">t</text>
+<rect class="cell-hl" x="892" y="254" width="23" height="38" rx="3"/>
+<text class="mono muted" font-size="14" font-weight="700" text-anchor="middle" x="903.5" y="278.0">␣</text>
+<rect class="cell-new" x="915" y="254" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="926.5" y="278.0">F</text>
+<rect class="cell-new" x="938" y="254" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="949.5" y="278.0">r</text>
+<rect class="cell-new" x="961" y="254" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="972.5" y="278.0">i</text>
+<rect class="cell-new" x="984" y="254" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="995.5" y="278.0">d</text>
+<rect class="cell-new" x="1007" y="254" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="1018.5" y="278.0">a</text>
+<rect class="cell-new" x="1030" y="254" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="1041.5" y="278.0">y</text>
+<rect class="cell" x="1053" y="254" width="23" height="38" rx="3"/>
+<text class="mono muted" font-size="14" text-anchor="middle" x="1064.5" y="278.0">␣</text>
+<rect class="cell" x="1076" y="254" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" text-anchor="middle" x="1087.5" y="278.0">5</text>
+<rect class="cell" x="1099" y="254" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" text-anchor="middle" x="1110.5" y="278.0">p</text>
+<rect class="cell" x="1122" y="254" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" text-anchor="middle" x="1133.5" y="278.0">m</text>
+<rect class="cell" x="1145" y="254" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" text-anchor="middle" x="1156.5" y="278.0">!</text>
+<rect class="panel" x="20" y="322" width="1160" height="106" rx="10"/>
+<text font-size="15" font-weight="600" x="36" y="351">Only the range grows</text>
+<text class="muted" font-size="13" x="214.0" y="351">the insert doesn't get its formatting</text>
+<text class="hlt" font-size="14" font-weight="600" text-anchor="end" x="1164" y="351">The copies differ: "next " is bold only on the server.</text>
+<rect class="cell" x="36" y="372" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" text-anchor="middle" x="47.5" y="396.0">S</text>
+<rect class="cell" x="59" y="372" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" text-anchor="middle" x="70.5" y="396.0">h</text>
+<rect class="cell" x="82" y="372" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" text-anchor="middle" x="93.5" y="396.0">i</text>
+<rect class="cell" x="105" y="372" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" text-anchor="middle" x="116.5" y="396.0">p</text>
+<rect class="cell" x="128" y="372" width="23" height="38" rx="3"/>
+<text class="mono muted" font-size="14" text-anchor="middle" x="139.5" y="396.0">␣</text>
+<rect class="cell-new" x="151" y="372" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="162.5" y="396.0">o</text>
+<rect class="cell-new" x="174" y="372" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="185.5" y="396.0">n</text>
+<rect class="cell-new" x="197" y="372" width="23" height="38" rx="3"/>
+<text class="mono muted" font-size="14" font-weight="700" text-anchor="middle" x="208.5" y="396.0">␣</text>
+<rect class="cell-new" x="220" y="372" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="231.5" y="396.0">n</text>
+<rect class="cell-new" x="243" y="372" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="254.5" y="396.0">e</text>
+<rect class="cell-new" x="266" y="372" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="277.5" y="396.0">x</text>
+<rect class="cell-new" x="289" y="372" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="300.5" y="396.0">t</text>
+<rect class="cell-new" x="312" y="372" width="23" height="38" rx="3"/>
+<text class="mono muted" font-size="14" font-weight="700" text-anchor="middle" x="323.5" y="396.0">␣</text>
+<rect class="cell-new" x="335" y="372" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="346.5" y="396.0">F</text>
+<rect class="cell-new" x="358" y="372" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="369.5" y="396.0">r</text>
+<rect class="cell-new" x="381" y="372" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="392.5" y="396.0">i</text>
+<rect class="cell-new" x="404" y="372" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="415.5" y="396.0">d</text>
+<rect class="cell-new" x="427" y="372" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="438.5" y="396.0">a</text>
+<rect class="cell-new" x="450" y="372" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="461.5" y="396.0">y</text>
+<rect class="cell" x="473" y="372" width="23" height="38" rx="3"/>
+<text class="mono muted" font-size="14" text-anchor="middle" x="484.5" y="396.0">␣</text>
+<rect class="cell" x="496" y="372" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" text-anchor="middle" x="507.5" y="396.0">5</text>
+<rect class="cell" x="519" y="372" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" text-anchor="middle" x="530.5" y="396.0">p</text>
+<rect class="cell" x="542" y="372" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" text-anchor="middle" x="553.5" y="396.0">m</text>
+<rect class="cell" x="565" y="372" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" text-anchor="middle" x="576.5" y="396.0">!</text>
+<rect class="cell" x="616" y="372" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" text-anchor="middle" x="627.5" y="396.0">S</text>
+<rect class="cell" x="639" y="372" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" text-anchor="middle" x="650.5" y="396.0">h</text>
+<rect class="cell" x="662" y="372" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" text-anchor="middle" x="673.5" y="396.0">i</text>
+<rect class="cell" x="685" y="372" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" text-anchor="middle" x="696.5" y="396.0">p</text>
+<rect class="cell" x="708" y="372" width="23" height="38" rx="3"/>
+<text class="mono muted" font-size="14" text-anchor="middle" x="719.5" y="396.0">␣</text>
+<rect class="cell-new" x="731" y="372" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="742.5" y="396.0">o</text>
+<rect class="cell-new" x="754" y="372" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="765.5" y="396.0">n</text>
+<rect class="cell-new" x="777" y="372" width="23" height="38" rx="3"/>
+<text class="mono muted" font-size="14" font-weight="700" text-anchor="middle" x="788.5" y="396.0">␣</text>
+<rect class="cell-hl" x="800" y="372" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="811.5" y="396.0">n</text>
+<rect class="cell-hl" x="823" y="372" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="834.5" y="396.0">e</text>
+<rect class="cell-hl" x="846" y="372" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="857.5" y="396.0">x</text>
+<rect class="cell-hl" x="869" y="372" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="880.5" y="396.0">t</text>
+<rect class="cell-hl" x="892" y="372" width="23" height="38" rx="3"/>
+<text class="mono muted" font-size="14" font-weight="700" text-anchor="middle" x="903.5" y="396.0">␣</text>
+<rect class="cell-new" x="915" y="372" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="926.5" y="396.0">F</text>
+<rect class="cell-new" x="938" y="372" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="949.5" y="396.0">r</text>
+<rect class="cell-new" x="961" y="372" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="972.5" y="396.0">i</text>
+<rect class="cell-new" x="984" y="372" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="995.5" y="396.0">d</text>
+<rect class="cell-new" x="1007" y="372" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="1018.5" y="396.0">a</text>
+<rect class="cell-new" x="1030" y="372" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="1041.5" y="396.0">y</text>
+<rect class="cell" x="1053" y="372" width="23" height="38" rx="3"/>
+<text class="mono muted" font-size="14" text-anchor="middle" x="1064.5" y="396.0">␣</text>
+<rect class="cell" x="1076" y="372" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" text-anchor="middle" x="1087.5" y="396.0">5</text>
+<rect class="cell" x="1099" y="372" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" text-anchor="middle" x="1110.5" y="396.0">p</text>
+<rect class="cell" x="1122" y="372" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" text-anchor="middle" x="1133.5" y="396.0">m</text>
+<rect class="cell" x="1145" y="372" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" text-anchor="middle" x="1156.5" y="396.0">!</text>
+<rect class="panel" x="20" y="440" width="1160" height="106" rx="10"/>
+<text font-size="15" font-weight="600" x="36" y="469">Both directions</text>
+<text class="muted" font-size="13" x="173.0" y="469">the range grows, and the insert gets its formatting</text>
+<text class="okt" font-size="14" font-weight="600" text-anchor="end" x="1164" y="469">The copies match, and the whole phrase is bold.</text>
+<rect class="cell" x="36" y="490" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" text-anchor="middle" x="47.5" y="514.0">S</text>
+<rect class="cell" x="59" y="490" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" text-anchor="middle" x="70.5" y="514.0">h</text>
+<rect class="cell" x="82" y="490" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" text-anchor="middle" x="93.5" y="514.0">i</text>
+<rect class="cell" x="105" y="490" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" text-anchor="middle" x="116.5" y="514.0">p</text>
+<rect class="cell" x="128" y="490" width="23" height="38" rx="3"/>
+<text class="mono muted" font-size="14" text-anchor="middle" x="139.5" y="514.0">␣</text>
+<rect class="cell-new" x="151" y="490" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="162.5" y="514.0">o</text>
+<rect class="cell-new" x="174" y="490" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="185.5" y="514.0">n</text>
+<rect class="cell-new" x="197" y="490" width="23" height="38" rx="3"/>
+<text class="mono muted" font-size="14" font-weight="700" text-anchor="middle" x="208.5" y="514.0">␣</text>
+<rect class="cell-new" x="220" y="490" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="231.5" y="514.0">n</text>
+<rect class="cell-new" x="243" y="490" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="254.5" y="514.0">e</text>
+<rect class="cell-new" x="266" y="490" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="277.5" y="514.0">x</text>
+<rect class="cell-new" x="289" y="490" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="300.5" y="514.0">t</text>
+<rect class="cell-new" x="312" y="490" width="23" height="38" rx="3"/>
+<text class="mono muted" font-size="14" font-weight="700" text-anchor="middle" x="323.5" y="514.0">␣</text>
+<rect class="cell-new" x="335" y="490" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="346.5" y="514.0">F</text>
+<rect class="cell-new" x="358" y="490" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="369.5" y="514.0">r</text>
+<rect class="cell-new" x="381" y="490" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="392.5" y="514.0">i</text>
+<rect class="cell-new" x="404" y="490" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="415.5" y="514.0">d</text>
+<rect class="cell-new" x="427" y="490" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="438.5" y="514.0">a</text>
+<rect class="cell-new" x="450" y="490" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="461.5" y="514.0">y</text>
+<rect class="cell" x="473" y="490" width="23" height="38" rx="3"/>
+<text class="mono muted" font-size="14" text-anchor="middle" x="484.5" y="514.0">␣</text>
+<rect class="cell" x="496" y="490" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" text-anchor="middle" x="507.5" y="514.0">5</text>
+<rect class="cell" x="519" y="490" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" text-anchor="middle" x="530.5" y="514.0">p</text>
+<rect class="cell" x="542" y="490" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" text-anchor="middle" x="553.5" y="514.0">m</text>
+<rect class="cell" x="565" y="490" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" text-anchor="middle" x="576.5" y="514.0">!</text>
+<rect class="cell" x="616" y="490" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" text-anchor="middle" x="627.5" y="514.0">S</text>
+<rect class="cell" x="639" y="490" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" text-anchor="middle" x="650.5" y="514.0">h</text>
+<rect class="cell" x="662" y="490" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" text-anchor="middle" x="673.5" y="514.0">i</text>
+<rect class="cell" x="685" y="490" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" text-anchor="middle" x="696.5" y="514.0">p</text>
+<rect class="cell" x="708" y="490" width="23" height="38" rx="3"/>
+<text class="mono muted" font-size="14" text-anchor="middle" x="719.5" y="514.0">␣</text>
+<rect class="cell-new" x="731" y="490" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="742.5" y="514.0">o</text>
+<rect class="cell-new" x="754" y="490" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="765.5" y="514.0">n</text>
+<rect class="cell-new" x="777" y="490" width="23" height="38" rx="3"/>
+<text class="mono muted" font-size="14" font-weight="700" text-anchor="middle" x="788.5" y="514.0">␣</text>
+<rect class="cell-new" x="800" y="490" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="811.5" y="514.0">n</text>
+<rect class="cell-new" x="823" y="490" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="834.5" y="514.0">e</text>
+<rect class="cell-new" x="846" y="490" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="857.5" y="514.0">x</text>
+<rect class="cell-new" x="869" y="490" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="880.5" y="514.0">t</text>
+<rect class="cell-new" x="892" y="490" width="23" height="38" rx="3"/>
+<text class="mono muted" font-size="14" font-weight="700" text-anchor="middle" x="903.5" y="514.0">␣</text>
+<rect class="cell-new" x="915" y="490" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="926.5" y="514.0">F</text>
+<rect class="cell-new" x="938" y="490" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="949.5" y="514.0">r</text>
+<rect class="cell-new" x="961" y="490" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="972.5" y="514.0">i</text>
+<rect class="cell-new" x="984" y="490" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="995.5" y="514.0">d</text>
+<rect class="cell-new" x="1007" y="490" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="1018.5" y="514.0">a</text>
+<rect class="cell-new" x="1030" y="490" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" font-weight="700" text-anchor="middle" x="1041.5" y="514.0">y</text>
+<rect class="cell" x="1053" y="490" width="23" height="38" rx="3"/>
+<text class="mono muted" font-size="14" text-anchor="middle" x="1064.5" y="514.0">␣</text>
+<rect class="cell" x="1076" y="490" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" text-anchor="middle" x="1087.5" y="514.0">5</text>
+<rect class="cell" x="1099" y="490" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" text-anchor="middle" x="1110.5" y="514.0">p</text>
+<rect class="cell" x="1122" y="490" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" text-anchor="middle" x="1133.5" y="514.0">m</text>
+<rect class="cell" x="1145" y="490" width="23" height="38" rx="3"/>
+<text class="mono" font-size="14" text-anchor="middle" x="1156.5" y="514.0">!</text>
+<text class="muted" font-size="13" x="36" y="578">Blue cells are bold. Orange cells are inside the phrase but aren't bold.</text>
+</svg>

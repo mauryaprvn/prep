@@ -1,18 +1,12 @@
 # Object Storage (S3)
 
-Pixie, a photo-sharing app, uploads a 2 MB photo with `PUT /pixie-photos/u42/sunset.jpg`. The bucket is `pixie-photos` and the key is `u42/sunset.jpg`. This note designs the service that answers that request. It runs in one region with three **availability zones**, called zones below. Each zone has its own buildings, power and network.
+Pixie, a photo-sharing app, uploads a 2 MB photo with `PUT /pixie-photos/u42/sunset.jpg`. The bucket is `pixie-photos` and the key is `u42/sunset.jpg`. The store runs in one region with three **availability zones**, each with its own buildings, power and network.
 
-![The index row for u42/sunset.jpg points to extent x7031 at offset 412 MB. The extent map lists nine fragments of x7031 on nine drives, three in each zone. Offset 412 MB is 12 MB into fragment D3 in zone c.](assets/object-storage/01-one-photo.svg)
+1. On `PUT`, the store saves a copy of the photo in each of the three healthy zones. The bytes stay the same for the lifetime of this version.
+2. Once the copies are durable, the store commits a row in the **index** that tells it where to find the photo. The commit makes the photo visible under its key. The store then returns success.
+3. On `GET`, the store looks up the key in the index and reads the photo from an available copy. If Pixie later replaces the photo, another PUT saves new bytes and publishes a new version under the same key.
 
-The store uses three kinds of data to find the photo:
-
-1. The **index** has a row for each version of an object. The row holds its size, checksum and location: extent `x7031`, offset 412 MB, length 2 MB.
-2. An **extent** is a 1 GB append-only file that holds the bytes of many objects. Once it's full, the store **seals** it, and its contents never change again.
-3. The **extent map** lists the drives that hold each extent.
-
-After sealing x7031, the store splits it into five 200 MB pieces and calculates four more (section 10). These nine **fragments** sit on nine racks, three in each zone, and any five of them can rebuild the extent. Offset 412 MB falls in the third piece, D3, so a normal read of the photo takes one read from one drive.
-
-When that drive fails, the store rebuilds D3 on another drive and updates the extent map entry for x7031. About 1,000 objects share the extent, and none of their index rows change.
+If the store crashes after saving the bytes and before committing the row, the photo stays invisible. Once the row is committed, a GET can find the photo even if Pixie never receives the PUT response.
 
 ---
 
@@ -20,23 +14,17 @@ When that drive fails, the store rebuilds D3 on another drive and updates the ex
 
 ### The trap
 
-A common first answer saves each object as a file on three servers and keeps the servers' addresses in a database row. It has five problems:
+Suppose the index row for `sunset.jpg` lists the three drives that hold its copies. When one drive fails, the store rebuilds its data on a replacement drive. Then it has to change every index row that lists the failed drive. A 16 TB drive holding 1 MB objects could need about 16 million row updates for a single drive replacement.
 
-- A file per object makes small reads expensive. Before Haystack, Facebook's photo store typically needed three disk operations per photo, because the file system read its own metadata first. Haystack packed photos into large files and needed at most one.
-- Drive addresses in object rows make repair expensive. A drive holds about 16 TB, or 16 million objects of 1 MB, so one failed drive means 16 million row updates.
-- Three full copies need 3 EB of drives for 1 EB of data. The code in this design needs 1.8 EB.
-- "Three copies" doesn't give you a durability figure. With a one-day repair window, the model in section 11 gives three copies 9.7 nines, short of the target of eleven.
-- A trillion rows don't fit in one database. Because users list keys in order, the index also has to be split by key range, which creates hot ranges (section 13).
+Pack photos into large files called **extents**. The object index records which extent contains a photo and where its bytes start. The **extent map** records which drives hold copies of each extent.
+
+If 1,000 photos share extent `x7031` and one copy moves to a replacement drive, the store updates the map entry for `x7031` once. All 1,000 object rows still point to the same extent and offsets. A drive replacement now needs one map update per extent it rebuilds. [Packing objects into extents](#packing-objects-into-extents)
 
 ### The invariant
 
-When a PUT returns success, the bytes are on drives in three zones, and a majority of the index replicas hold the row that points to them. Every later read returns that version or a newer state of the key. Background jobs never delete bytes that a row points to now or could point to later. During a zone outage, new bytes may use three racks in the two remaining zones, as section 18 explains.
+**Whenever the index exposes an object version for reads, it points to the complete, durable bytes of that version.**
 
-The design follows three rules:
-
-1. A PUT stores the bytes first, then makes them visible with one index commit (section 9).
-2. Committed bytes never change. Overwrites, repair, compaction and moves between storage classes write new bytes, then update one record to point to them.
-3. Only the index can say whether a key exists. A cache or filter that falls behind could report a new object as missing (section 7).
+The store verifies the required copies before it commits the index row. Before reclaiming bytes, garbage collection checks whether a live version still points to them. [PUT path](#following-a-put) · [Garbage collection](#13-deletes-and-garbage-collection)
 
 ### The recognition signal
 
@@ -46,7 +34,7 @@ The prompt is about storing large numbers of files under keys, with very high du
 | --- | --- |
 | Transcoding and streaming video to viewers | [Video streaming](05-video-streaming.md), which keeps its files in this store |
 | Syncing folders across devices and handling conflicting edits | File sync, B9 in the [prompt index](../12-curriculum/03-prompt-index.md), which keeps its blocks in this store |
-| Large files in directories with append and rename | A distributed file system such as GFS or HDFS (section 21) |
+| Large files in directories with append and rename | A distributed file system such as GFS or HDFS (section 20) |
 | Volumes that a server mounts and writes at random offsets | Block storage, such as EBS |
 
 ---
@@ -77,10 +65,10 @@ The prompt is about storing large numbers of files under keys, with very high du
 ### What not to build (S4)
 
 - File system operations such as atomic directory rename, append and changes to part of an object. Renaming a prefix would mean changing every key below it.
-- A CDN. The store is the origin for one (section 13).
+- A CDN. The store is the origin for one (section 12).
 - Block storage, with small writes to the middle of a volume.
 - Transactions across keys. Each commit covers one key, so it stays in one index partition. Customers who need to publish several objects together can write them first, then publish a manifest with one conditional PUT.
-- Writes that wait for another region. Cross-region replication is asynchronous (section 17).
+- Writes that wait for another region. Cross-region replication is asynchronous (section 16).
 - The identity service, key management service (KMS) and billing system. This design calls them.
 - Search inside objects. An indexing service can use change events.
 
@@ -92,55 +80,63 @@ Ask three or four, then commit to a design.
 
 | Question | What the answer changes |
 | --- | --- |
-| What's the average object size, and how varied are the sizes? | The fleet size can depend on capacity or on reads per second. With this note's traffic, reads decide below an average of about 270 KB (section 4). |
-| Must data survive the loss of a zone? Of a region? | Surviving a zone plus one more drive needs 5+4 or a similar code. Surviving a region needs a copy in another region. |
-| Must reads and lists be strongly consistent? | If so, every lookup goes through the index leader, and caches can't decide whether a key exists. |
+| What's the average object size, and how varied are the sizes? | Large objects can fill the drives first. With small objects and the same request rate, you may need more drives to handle the reads. |
+| Must data survive the loss of a zone? Of a region? | Count how many copies can disappear in one failure. Surviving a region needs a copy in another region. |
+| Must reads and lists be strongly consistent? | If so, each lookup needs a current view of the index. A stale cache can miss a key that was just written. |
 | How do clients name and list keys? | Ordered lists need range partitions. Keys that start with a time send all new writes to one range. |
 | How often are objects read after their first month? | This decides the storage classes, and whether retrieval fees cancel out the savings. |
 | Do any objects have legal retention rules? | Object Lock needs checks on every version delete, and even administrators can't bypass its strictest mode. |
 | How much recent data can we lose if a region fails? | Asynchronous replication can lose whatever hasn't been copied yet. Losing nothing means waiting for a second region on every write. |
 
-This note assumes 1 trillion objects averaging 1 MB, three zones, strong consistency, versioning as an option for each bucket, and asynchronous replication to a second region.
+This design targets 1 trillion live objects in three zones, strong consistency, optional bucket versioning, and asynchronous replication to a second region.
 
 ---
 
 ## 4. Sizing
 
+### From live objects to steady-state traffic
+
+Start with **1 trillion live objects**. Assume each stays live for about `500 days`. At steady state, new objects replace the ones that expire. Divide the live count by retention to get new objects per day. Use `100,000 seconds` for a day in the mental calculation. Assume one PUT per new object, ten full-object GETs per PUT, and a peak of three times average. Size overwrites, retries and multipart requests separately when they matter.
+
 ```text
-Objects   1 trillion × 1 MB               = 1 EB of customer data
-Writes    20K PUT/s average, 60K/s peak   = 20 GB/s average, 60 GB/s peak
-Reads     200K GET/s average, 600K/s peak = 200 GB/s average, 600 GB/s peak
-Drives    20 TB hard drives, 80% full     = 16 TB used, about 100 random reads/s each
+New objects    1 trillion / 500 days ≈ 2 billion/day
+Average PUTs   2 billion / 100,000 s  ≈ 20K/s
+Average GETs   20K PUT/s × 10         ≈ 200K/s
+Peak rates     3 × average           ≈ 60K PUT/s and 600K GET/s
 ```
 
-Writes add about 1.7 billion objects and 1.7 PB a day before deletes. All sizes are decimal. In 2023, an S3 engineer put a hard drive's limit at [about 120 random operations a second](https://www.allthingsdistributed.com/2023/07/building-and-operating-a-pretty-big-storage-system.html), so 100 leaves some room.
+Assume 1 MB per object and use decimal units. Multiply inventory by mean object size for capacity. Multiply requests per second by bytes per request for bandwidth. For a workload with range reads, use the average bytes actually returned per GET.
+
+```text
+Logical capacity   1 trillion × 1 MB    = 1 EB
+Daily ingest       2 billion × 1 MB    ≈ 2 PB/day before deletes
+Peak ingress       60K PUT/s × 1 MB     = 60 GB/s
+Peak egress        600K GET/s × 1 MB    = 600 GB/s
+```
+
+At the same target inventory, halving the average lifetime doubles the new-object rate. The live object count and its storage capacity stay fixed. If the interviewer gives you daily active users instead, derive daily writes from uploads per user and multiply by retention to get the inventory. [Pilot sizing example](16-object-storage-design-review.md#4-access-patterns-and-pilot-sizing)
 
 ### Bytes and drives
 
-```text
-3 copies   3.0 × 1 EB = 3.0 EB   / 16 TB = 187,500 drives
-5+4 code   1.8 × 1 EB = 1.8 EB   / 16 TB = 112,500 drives
-```
-
-The code saves 75,000 drives. New data is kept as three copies for up to a day before it's encoded. That's 1.7 PB × 3 = 5.2 PB, or about 0.3% of the raw storage.
+Three copies of 1 EB need 3 EB of physical storage. A 20 TB drive with 20% left free holds 16 TB of payload. Divide `3 EB / 16 TB` to get roughly **200,000 drives**.
 
 ### Reads per drive
 
-Assume each GET needs one drive read when all fragments are available. If a zone is down, about a third of reads need a missing fragment. Each of those reads five other fragments instead (section 10):
+Use 100 random reads/s per drive as a planning assumption. A drive that completes one read at a time in about 10 ms can serve about `1 / 0.010 = 100 reads/s`. An S3 engineer reported a limit of about 120 random operations per second in 2023. [S3 storage fleet talk](https://www.allthingsdistributed.com/2023/07/building-and-operating-a-pretty-big-storage-system.html)
 
-```text
-All zones up    600K reads/s / 112,500 drives              = 5.3 reads/s per drive
-One zone down   600K × (2/3 × 1 + 1/3 × 5)                 = 1.4M reads/s
-                1.4M reads/s / 75,000 drives               = 18.7 reads/s per drive
-```
+With one disk read per GET and a budget of 70 customer reads/s per drive, `600K / 70` needs fewer than 10,000 drives available. Roughly 15,000 drives across three zones would meet that read target with one zone down. Disk space sets the fleet size in this three-copy estimate. The read estimate assumes traffic spreads across the surviving copies, so check skew and background I/O before ordering drives.
 
-To keep drives at 70% of their limit with a zone down, the store needs 1.4M / 70 = 20,000 surviving drives, or 30,000 in total. It already needs 112,500 for capacity, so capacity decides the fleet size.
+### Packing objects into extents
 
-Smaller objects can change that. With the same number of objects and requests but an average size of 64 KB, customer data is 64 PB. Its 115 PB of raw storage fits on 7,200 drives, but reads still need 30,000. Both limits need the same number of drives at about 270 KB. Below that, packing objects doesn't help with reads, because each read still uses a drive. You'd need more drives, a cache or an NVMe tier.
+A small file can take a disk read for its file-system metadata before the store can read the payload. Pack objects into an **extent**, a large file that receives new records at the end. Each version's index row stores an extent ID, offset and length, so the store can read the payload at that offset. This design uses 1 GB extents. The store **seals** an extent when it's full and stops adding records to it.
 
-These are averages. Popular objects can overload a few drives while the rest are mostly idle (section 13). Measure real traffic too, since large reads and background work also take drive time.
+Facebook's earlier photo store typically needed three disk operations per photo. Haystack brought the usual cost down to one by packing photos into large files and keeping compact metadata in memory. [Haystack paper](https://www.usenix.org/legacy/event/osdi10/tech/full_papers/Beaver.pdf)
+
+The **extent map** records the drives that hold each extent. A 16 TB drive can hold about 16 million objects of 1 MB each. If every index row held a drive address, a drive replacement could require millions of row updates. With an extent map, the store updates one entry per extent that moves. Every object keeps the same extent ID and offset. Three copies still take 3 EB, which motivates [erasure coding](#10-scaling-bottleneck-storage-cost-and-erasure-coding) for sealed extents.
 
 ### The index
+
+Estimate metadata from the object count. Use 500 bytes per live object as a starting row size, a 10 GB logical target per partition, and 5 TB of usable index storage per node. Size the extent map from the number of 1 GB extents the payload fills.
 
 ```text
 Row          about 500 bytes: key, version, checksums, metadata, encrypted data key, location
@@ -148,6 +144,7 @@ One copy     1 trillion × 500 bytes     = 500 TB
 3 replicas   500 TB × 3                 = 1.5 PB of NVMe
 Partitions   500 TB / 10 GB             = 50,000
 Nodes        1.5 PB / 5 TB per node     = 300
+Extents      1 EB / 1 GB                = 1 billion
 Extent map   1 billion extents × 300 B  = 300 GB per copy
 ```
 
@@ -157,7 +154,7 @@ The peak of 60,000 commits a second averages just over one per partition. Storag
 
 ### Front-end bandwidth
 
-Peak traffic between clients and front ends is 600 + 60 = 660 GB/s. At 6 GB/s per server, about half of a 100 Gb/s link in each direction, that takes 110 servers. To handle the same load without one zone, run 165. Also measure CPU use for TLS, checksums and encryption.
+The **front ends** are the servers that handle client requests. Peak customer traffic is `600 GB/s` out and `60 GB/s` in. Use a planning budget of `6 GB/s` of combined customer traffic per front end after reserving resources for requests to the storage fleet. That needs `660 / 6 = 110` available front ends. Each surviving zone must provide `55`, so install `3 × 55 = 165`. Verify the per-server budget with traffic in both directions and measure CPU usage for TLS, checksums and encryption.
 
 ---
 
@@ -182,7 +179,7 @@ A PUT returns an ETag, an identifier clients use in conditional requests, plus a
 | Operation | Average rate | Path | Cost |
 | --- | --- | --- | --- |
 | GET | 200K/s | index leader → cached extent map → one storage node | one index read, and usually one drive read |
-| PUT, including parts | 20K/s | three storage nodes → index leader | three durable appends, then one commit |
+| PUT, single-request baseline | 20K/s | three storage nodes → index leader | three durable appends, then one commit |
 | HEAD | 50K/s (assumed) | index leader | one index read |
 | DELETE | 10K/s (assumed) | index leader | one commit; the space is reclaimed later |
 | LIST | 2K/s (assumed) | one or more index partitions | rows scanned can greatly exceed keys returned |
@@ -195,46 +192,65 @@ GETs set most of the latency and bandwidth needs. Capacity sets the number of dr
 
 ## 6. Source of truth
 
-The store can't rebuild these from another live system:
+Object storage splits its metadata across **three separate stores** instead of one database, because each layer has a different scale, update rate, and job:
 
-```text
-IndexRow      bucket_id, key, seq → version_id, kind, size, checksum, etag, metadata,
-                                    storage_class, wrapped_data_key, retention, locations[]
-Upload, Part  bucket_id, key, upload_id[, part] → state, or location + size + checksum
-Bucket        name → bucket_id, owner, policy, versioning, default encryption, lifecycle rules
-ExtentEntry   extent_id → state, length, code, replica or fragment locations, epoch
-Extent bytes  object, part and manifest records stored as replicas or fragments
-```
+| Store | Scale | Key | Why it's separate |
+| --- | --- | --- | --- |
+| **Bucket database** | millions of rows | `name` | Tiny and rarely changes, so front ends cache it heavily. |
+| **Object index** | trillions of rows | `(bucket_id, key, seq)` | Massive ordered key-value store; must support prefix `LIST` and atomic single-key commits. |
+| **Extent map** | billions of rows | `extent_id` | Decouples physical drive locations from object keys, so drive repairs never rewrite the object index. |
 
-Each one answers a different question:
+The storage nodes hold the object bytes in append-only extent files. Each metadata store maps a key to a serialized value rather than acting as a relational SQL table. The figure traces `GET /pixie-photos/u42/sunset.jpg` across all four layers.
 
-| Data | What it decides | If it's lost |
-| --- | --- | --- |
-| Object rows | which versions exist, which is current, and where their bytes are | Those objects can't be found by key. Restore the partition from backup (section 11). |
-| Upload and part rows | which uploaded parts still exist | Unfinished uploads can't be completed. |
-| Bucket records | who owns the bucket and which rules apply | Access must stop until the rules are restored. |
-| Extent map entries | which replicas or fragments are current | Storage nodes can report what they hold, and their recorded epochs help the placement service rebuild the entry. Rebuilding a whole cell's map is slow, so it also needs replicas and backups. |
-| Extent bytes | the object's contents | Data is lost if neither a copy nor enough fragments remain in any region. |
+![Lookup chain for GET /pixie-photos/u42/sunset.jpg. Step 1 looks up pixie-photos in the bucket database to get bucket_id b42. Step 2 shows the ordered object index containing both multipart rows for u42/concert.mp4 (upload up9 and part 7 in x7032) and the active row (b42, u42/sunset.jpg, seq=41) pointing to x7031 at offset 412 MB, 2 MB. Step 3 looks up x7031 in the extent map to find Drive A, Drive B and Drive C. Step 4 reads the 2 MB photo at offset 412 MB in extent file x7031 on Drive A.](assets/object-storage/17-storage-layout.svg)
 
-Every record in an extent starts with a header holding its bucket, key, version or part, length and checksum. Compaction uses it to find the matching index row (section 14). Headers can help recover bytes, but they can't rebuild the full index because they don't record later deletes, the order of commits or changes to metadata. They also contain customer key names, so the store encrypts them with its own key.
+**(1) Bucket database.** One entry per bucket, keyed by `name`. It translates the human-readable bucket name `pixie-photos` into an internal `bucket_id` (`b42`) and stores bucket-wide settings such as owner, access policy, versioning, and default encryption. A `settings_version` counter lets front ends confirm they hold current settings (section 15).
+
+**(2) Object index.** An ordered key-value store backed by LSM trees and Raft (section 8). Its sort key is `(bucket_id, key, seq)`, with the newest `seq` sorted first so a lookup finds the current version immediately. The serialized value holds `version_id`, `etag`, `checksum`, `storage_class`, and a list of logical `locations` (`extent_id`, byte offset, and length), plus fields used by later features such as `size`, `tags`, `wrapped_data_key` (section 15), and `retention` or `legal_hold` (section 13).
+
+**(3) Extent map.** One entry per 1 GB extent, keyed by `extent_id`. The placement service owns it and increments `epoch` whenever an extent's drives or encoding change. For an unencoded extent, the value lists the three replica drives (`Drive A, Drive B, Drive C`); after erasure coding, it lists the nine fragment locations (section 10).
+
+**(4) Extent file.** An append-only 1 GB file on a storage node. On Drive A, the 2 MB range starting at offset 412 MB in `x7031` holds `sunset.jpg`. Each record on disk starts with an encrypted header containing its bucket, key, version or part number, length, and checksum so background workers can verify and compact extents without guessing what a byte range belongs to.
+
+### Multipart uploads (large objects)
+
+Large objects such as Pixie's 5 GB video `u42/concert.mp4` (50 parts of 100 MB) reuse the exact same object index and extent files so clients can upload parts in parallel and retry only failed parts:
+
+![Multipart upload lifecycle for u42/concert.mp4 showing the same Object Index key-value rows from above transforming in one local Raft transaction from open upload up9 and 50 part rows (including part 7 in x7032) into the visible object row (b42, u42/concert.mp4, seq=88) and completed upload row.](assets/object-storage/11-multipart.svg)
+
+In-progress uploads do not need a separate database. Upload `up9` and its 50 parts share the `(b42, u42/concert.mp4)` sort-key prefix with `upload` and `part` tags, so they always land in the same Raft partition. Each uploaded part stores bytes in an extent (`x7032` for part 7) and writes an invisible part row; re-uploading part 7 replaces its row and leaves the old bytes for garbage collection. On `CompleteMultipartUpload`, the leader validates `up9` and all 50 part rows, writes the visible object row (`seq=88`), marks `up9` complete (caching `completion_result` for seven days so retried completions stay idempotent), and removes the part rows in **one local Raft transaction**. Because references transfer atomically from part rows to the object row, garbage collection never sees live part bytes as unreferenced (section 13).
+
+For very large objects (S3 supports [10,000 parts of 5 MiB to 5 GiB each](https://docs.aws.amazon.com/AmazonS3/latest/userguide/qfacts.html), up to [50 TB](https://aws.amazon.com/about-aws/whats-new/2025/12/amazon-s3-maximum-object-size-50-tb), recommended above 100 MB), 10,000 part locations (~400 KB) are too large for one index row, so the store writes them to an immutable **manifest record** in an extent before committing and stores its pointer in the object row. App servers can hand clients [presigned URLs](../02-identity-and-access/08-presigned-urls.md) to upload parts straight to the store's **front ends** (never directly to storage nodes), and buckets should set a lifecycle abort rule for stale uploads because unfinished parts are invisible to `LIST` and leak storage.
+
+> [!NOTE]
+> If two multipart uploads target the same key, this design makes whichever commits last current. With versioning enabled, S3 instead uses [whichever upload started last](https://docs.aws.amazon.com/AmazonS3/latest/userguide/mpuoverview.html); use a conditional completion when concurrent uploads must not overwrite each other.
+
+### Recovering lost metadata
+
+If an index partition fails, the store restores its backup and replays its committed log to recover object versions, deletes, and metadata changes. The placement service can rebuild a lost extent map from storage node reports, and keeps replicas and backups of the map so recovery is fast.
 
 ---
 
 ## 7. Derived views
 
-These can be rebuilt from the index and the extents:
+Strong consistency rules out stale derived views on the core metadata path: `GET`, `HEAD`, and `LIST` cannot rely on an asynchronous copy of the object index to decide whether a key exists or which version is current.
 
-- The **data cache** stores blocks by version ID and block number. A version's contents never change, so a cached block can't become outdated. Each GET still reads the current row and checks access before using the cache.
-- **Live-byte counts** show how much of each extent is still in use. The daily index scan calculates them, and compaction uses them only to choose which extents to check.
-- **Inventory and usage reports** come from the same scan. Billing also uses request logs.
-- **Change events** drive notifications and replication. Each index partition saves an event in the same transaction as the object change. Delivery can repeat an event, so consumers use the version ID or the key's `seq` to remove duplicates and handle changes in order.
+Object storage uses derived views in three places, each safe for a different reason:
 
-The replica in another region is copied by that event stream. It can be rebuilt while the source is healthy, but once the source region is gone, the replica may be the only remaining copy (section 17).
+| Category | Examples | Why staleness is safe |
+| --- | --- | --- |
+| **Front-end caches (read path)** | Data blocks keyed by `(version_id, block_no)`, extent-map entries, and bucket settings | Data blocks and sealed extents are immutable. Every GET still checks the current index row and access rules first; if a cached extent moved, the storage node rejects it and the front end refreshes. Bucket settings are bounded by `settings_version` (section 15). |
+| **Offline scans (background)** | Per-extent live-byte counts, daily inventory reports, and billing usage | Live-byte counts are advisory hints only: compaction verifies every record against the index leader before reclaiming space (section 13). Inventory and billing are explicitly periodic snapshots. |
+| **Transactional change log (async)** | Bucket event notifications and cross-region replicas | Explicitly asynchronous. Each index partition writes an event in the same Raft transaction as the object commit so no change is missed; consumers deduplicate by `version_id` or `seq`. |
+
+A cross-region replica is derived from that change log and can be rebuilt while the source region is healthy. Once the source region is lost, though, the replica becomes the only surviving copy (section 16).
+
+### What interviewers test here: caches that break strong consistency
 
 > [!CAUTION]
-> Don't put an asynchronously updated Bloom filter or a "not found" cache in front of the index. Suppose a GET for a new key arrives just after its PUT succeeds. If the filter doesn't have the key yet, it says the key is absent, and the store incorrectly returns 404. A [Bloom filter](../09-specialized-structures/01-bloom-filters.md) has no false negatives only for keys that have already been added to it. Keep the filters inside the [LSM tree](../04-storage/04-lsm-trees.md#5-skipping-files-with-bloom-filters). Each one covers an SSTable that never changes, so it can't be out of date, and reads also check the memtable.
+> Don't put an asynchronously updated Bloom filter or a "not found" cache in front of the index. Suppose a GET for a new key arrives just after its PUT succeeds. If the filter doesn't have the key yet, it says the key is absent, and the store incorrectly returns 404. A [Bloom filter](../09-specialized-structures/01-bloom-filters.md) has no false negatives only for keys that have already been added to it. Keep the filters inside the [LSM tree](../04-storage/04-lsm-trees.md#5-skipping-files-with-bloom-filters). Each one covers an immutable SSTable, so it can't be out of date, and reads also check the memtable.
 
-S3 had a similar problem. Before December 2020, writes could update one part of its metadata cache while reads used another. It kept the cache but changed how metadata updates are replicated, so it can determine the order of changes to each object. It also added a **witness**, which is notified of every change, so a read can [check whether its cached entry is out of date](https://www.allthingsdistributed.com/2021/04/s3-strong-consistency.html). If it is, S3 reads the entry from the persistence layer. This design reads from the index leader, which keeps popular rows in memory.
+An uncoordinated metadata cache causes the same bug. Before December 2020, S3 writes could update one part of its metadata cache while reads hit another. S3 kept the cache for latency, changed how metadata updates replicate so each object's changes have a clear order, and added a **witness** notified of every change so a read can [check whether its cached entry is out of date](https://www.allthingsdistributed.com/2021/04/s3-strong-consistency.html). If it is, S3 falls back to the persistence layer. This design avoids a separate metadata cache and reads directly from the index leader, which keeps hot rows in memory.
 
 ---
 
@@ -242,84 +258,82 @@ S3 had a similar problem. Before December 2020, writes could update one part of 
 
 ### Object rows and versions
 
-The primary key is `(bucket_id, key, seq)`. Within each key, `seq` is sorted from highest to lowest, so the newest row comes first. `bucket_id` is random so that new buckets don't all end up in the same part of the index.
+Each object version has the sort key `(bucket_id, key, seq)`:
 
-Each partition has a counter. Its leader gives every new version the next number when it commits, so for any one key, a higher `seq` was committed later. When a partition splits, both halves continue from the old counter. If two partitions merge, the new one continues from the higher counter. A key's numbers therefore keep increasing even if all its versions are deleted, and the store doesn't need to keep a counter for each key. Clients see a random version ID instead.
+- `bucket_id` is random so newly created buckets do not all land in the same part of the index.
+- `seq` is a **monotonic sequence number** sorted from highest to lowest within each key, so the newest version always sits first.
 
-In a versioned bucket, two PUTs and a DELETE of `u42/sunset.jpg` leave three rows:
+The Raft leader assigns `seq` from **one monotonic counter per partition** in memory, rather than one counter per object key (or wall-clock timestamps, which can skew or collide). A per-key counter would force every `PUT` to read the key's previous row from disk just to learn `n + 1`, require storing 1 trillion counters, and reset to `1` if all versions of a key were deleted and recreated. One partition counter avoids all three and doubles as the commit order for the partition's change log (section 7).
 
-![A PUT creates v1, a second PUT creates v2, and a DELETE adds delete marker v3. GET then returns 404. Deleting v3 by its version ID removes the marker, so GET returns v2.](assets/object-storage/02-versions.svg)
+Other keys in the partition take the numbers in between (so `u42/sunset.jpg` jumps from `seq 41` to `seq 57`), and a higher `seq` still guarantees a later commit for that key. On a partition split at `100`, both halves continue from `100`; on a merge of `100` and `250`, the merged partition continues from `250`, so `seq` never moves backwards. Clients see an opaque random `version_id` instead of `seq`.
 
-The DELETE adds a **delete marker**, v3. A GET finds it first and returns 404, but `?versionId=v2` still returns the second photo. Deleting v3 by its version ID makes v2 current again. Deleting v2 by its ID permanently removes that row, and its bytes are reclaimed later. [S3 works the same way](https://docs.aws.amazon.com/AmazonS3/latest/userguide/DeleteMarker.html).
+In a versioned bucket, two PUTs and two DELETEs of `u42/sunset.jpg` produce this sequence:
 
-In a bucket without versioning, a PUT adds the new row and removes the old one in the same transaction. A DELETE removes the row. Since the current version is always the first row, there's no separate pointer to update.
+![Compact four-step progression: PUT v1, PUT v2, DELETE adds delete marker v3 so GET returns 404, and DELETE ?versionId=v3 removes the marker so GET returns v2.](assets/object-storage/02-versions.svg)
 
-### Range partitions
+A plain `DELETE` inserts a **delete marker** (`v3`) ahead of `v2`, so `GET` returns 404 while `?versionId=v2` still returns `v2`. Deleting `v3` by its ID removes the marker and restores `v2`, while deleting `v2` permanently removes that row so garbage collection reclaims its bytes later ([S3 works the same way](https://docs.aws.amazon.com/AmazonS3/latest/userguide/DeleteMarker.html)). In an unversioned bucket, `PUT` replaces the old row in one transaction and `DELETE` removes it directly; neither mode needs a separate "current version" pointer because the newest row always sits first.
 
-The index is split into 50,000 ranges of `(bucket_id, key)`. Each range is about 10 GB and has three replicas, one per zone, which use [Raft](../06-consistency/05-consensus-leases-and-fencing.md#7-raft) to agree on the order of changes. Each replica stores its data in an LSM tree on NVMe.
+> [!NOTE]
+> **Delete markers vs. LSM tombstones vs. MVCC (`xmin`/`xmax`).** An S3 delete marker is an ordinary, customer-visible row in the index (`kind=delete_marker`), not a storage-engine delete. By contrast, an **LSM tombstone** is an internal marker written when a row is *permanently* deleted (such as `DELETE ?versionId=v2` or a delete in a non-versioned bucket); LSM compaction eventually drops both the tombstone and the shadowed row. **MVCC** (`xmin`/`xmax` in B-tree databases like Postgres) handles short-lived transaction isolation so concurrent readers don't see uncommitted writes, and vacuum reclaims old tuples quickly. Object versioning cannot rely on MVCC because old versions and delete markers must remain durable and queryable for years.
 
-Keeping keys in order lets a LIST read nearby rows. Hashing the full key would spread a prefix across all partitions, so each page would have to query them all and merge the results. It would spread writes more evenly, though. S3 directory buckets, used by S3 Express One Zone, [return LIST results in no particular order](https://docs.aws.amazon.com/AmazonS3/latest/userguide/directory-buckets-overview.html).
+### Range partitions and storage engine
 
-Front ends cache a map from key ranges to partitions. Each partition checks that a key belongs to it and that the request uses the current range version. If not, it rejects the request, and the front end refreshes its map. A partition can split only between keys, so all rows for one key stay together. That also means one key with millions of versions can't be split. S3 recommends [fewer than 100,000 versions per object](https://docs.aws.amazon.com/AmazonS3/latest/userguide/troubleshooting-versioning.html).
+The object index is split into 50,000 **range partitions** of `(bucket_id, key)`, each about 10 GB and replicated across three zones with [Raft](../06-consistency/05-consensus-leases-and-fencing.md#7-raft).
+
+![The ordered key space is split into 10 GB range partitions, each backed by 3 Raft replicas and an LSM tree on NVMe. After P2 splits between keys into P2a and P2b at epoch 4, a front end with a stale epoch 3 map sends PUT u42/sunset.jpg to P2a (1), P2a rejects the stale epoch so the front end refreshes its map (2), and the retry commits on P2b at epoch 4 (3).](assets/object-storage/18-range-partitions.svg)
+
+Keeping keys in order lets `LIST` scan contiguous rows. Hashing the full key would scatter a prefix across all 50,000 partitions and force every page to fan out and merge, though it spreads writes more evenly; S3 directory buckets (S3 Express One Zone) make that trade and [return LIST results in no particular order](https://docs.aws.amazon.com/AmazonS3/latest/userguide/directory-buckets-overview.html).
+
+Front ends cache the range-to-partition map. When a partition splits (always between keys, never inside one key's versions), both new halves increment their **range epoch**. In the figure, a front end with a stale map sends `PUT u42/sunset.jpg` at `epoch 3` **(1)**, `P2a` rejects the stale epoch so the front end refreshes **(2)**, and the retry commits on `P2b` at `epoch 4` **(3)**. Because splits cannot break up a single key, S3 recommends [fewer than 100,000 versions per object](https://docs.aws.amazon.com/AmazonS3/latest/userguide/troubleshooting-versioning.html).
+
+Both **LSM trees** and **B-trees** support ordered range scans for `LIST` and fast point lookups for `GET`, so either can back a partition:
+
+| Storage engine | Strength | Trade-off |
+| --- | --- | --- |
+| **LSM tree (this design)** | Turns heavy random metadata writes (PUTs, multipart commits, deletes) into sequential NVMe appends with lower space amplification. | Tombstones from permanent deletes accumulate until compaction and can slow `LIST` scans. |
+| **B-tree (e.g., FoundationDB Redwood)** | Predictable read latency with lower read amplification. | Higher random write amplification under heavy ingest. |
 
 ### Listing with a delimiter
 
-Keys don't have real folders. A slash is just another character. Pixie can still show the contents of `u42/` like a folder:
+Object keys have no real directories; `/` is just another byte in the key. Pixie can still list `u42/` like a folder:
 
 ```http
 GET /pixie-photos?list-type=2&prefix=u42/&delimiter=/
 ```
 
-![A list of u42/ returns avatar.png, concert.mp4 and sunset.jpg. At the first key under u42/trips/, it records that prefix and seeks to u42/trips0, which skips the remaining keys under u42/trips/. The next key starts with u43/, so the scan stops.](assets/object-storage/03-list-delimiter.svg)
+![Compact diagram of LIST with prefix u42/ and delimiter /. Step 1 seeks to u42/ and emits 3 direct keys. Step 2 hits an extra / at u42/trips/2025/beach.jpg and records u42/trips/ in CommonPrefixes. Step 3 seeks to u42/trips0 (ASCII 48 right after / at 47) to skip the entire nested group in one seek. Step 4 stops at u43/avatar.png.](assets/object-storage/03-list-delimiter.svg)
 
-1. The scan seeks to `u42/` and returns `avatar.png`, `concert.mp4` and `sunset.jpg`.
-2. `u42/trips/2025/beach.jpg` has another slash after the requested prefix. The scan adds `u42/trips/` to `CommonPrefixes`, then skips everything else in that group.
-3. To skip it, the scan seeks to `u42/trips0`, because `0` comes right after `/` in ASCII. Even if the group had a million photos, one seek could skip them all. It may take more if the group crosses partitions.
-4. The next key starts with `u43/`, so the scan stops.
+If a prefix contains many delete markers or uncompacted LSM tombstones, `LIST` still has to scan past them even when it returns few live keys (section 17).
 
-For each key, the scan checks the newest row and leaves out the key if that row is a delete marker. It then seeks past the key's older versions. If many keys have delete markers, a LIST still has to check each one, even when it returns few results (section 18).
+Each page returns up to 1,000 results (counting both keys and common prefixes) plus a **continuation token** holding the last returned key or prefix. If a page spans partitions, the front end walks them in order and checks their range epochs so splits cannot leave a gap. Each page reflects every key committed before that page request began, but different pages read at different times, so a multi-page `LIST` is not a point-in-time snapshot. At 50 ms per page, scanning 1 billion keys sequentially takes about 14 hours, so full-bucket jobs either list prefixes in parallel or read the daily inventory report.
 
-Each page can have up to 1,000 results, counting both keys and common prefixes. A **continuation token** stores the last key or common prefix returned so the next page knows where to resume. If a page crosses partitions, the front end reads them in order and checks that their ranges haven't changed or left a gap. Every key committed before a page request began is included if it belongs on that page. Different pages can show different points in time, so the full list isn't a snapshot. A new key that sorts before the token won't appear on later pages.
+### System layout, cells, and technology choices
 
-At 50 ms per page, listing 1 billion keys one page at a time takes about 14 hours. Clients can list different prefixes in parallel, or use a daily inventory report for jobs that don't need current results.
+![System layout and physical containment. (1) Stateless region-wide front ends with local NVMe block cache parse Cell 7 from x7031. (2) Region-wide Raft-replicated metadata DBs: Object Index (50K LSM/NVMe ranges plus Kafka change log) and Bucket DB. (3) Per-cell Raft Placement and Extent Map translates 1 GB file x7031 to physical nodes and drives and enforces open-extent epoch fencing. (4) Storage nodes (HDD plus NVMe journal) replicate per extent across AZ a, b, and c. (5) Nested physical containment inside Cell 7 from storage node to 16 TB drive to 1 GB extent x7031 to 2 MB sunset.jpg.](assets/object-storage/19-cells-and-extents.svg)
 
-### Upload and part rows
+The system splits a **region-wide control and metadata layer** from **20 independent storage cells**, each spanning all three availability zones:
 
-Multipart uploads use these keys:
+| Component | Scope | Storage & replication | Choice & why | Alternative |
+| --- | --- | --- | --- | --- |
+| **Front ends & data cache (1)** | Region-wide | Stateless; local memory/NVMe cache | Caches immutable blocks by version ID plus bucket and cell maps; parses `Cell 7` directly from `x7031`. | Shared cache service |
+| **Object index & events (2)** | Region-wide | 1.5 PB NVMe · 50K Raft groups (3 AZs) | Range-partitioned LSM KV store for ordered `LIST` and atomic single-key commits; transactional outbox copied to [Kafka](../14-kafka/01-topics-partitions-and-the-log.md). | B-tree KV (e.g., FoundationDB Redwood) or Spanner |
+| **Bucket DB (2)** | Region-wide | Small Raft-replicated DB (3 AZs) | Holds unique bucket names (`pixie-photos → b42`) and policies; heavily cached on front ends. | Separate deployment of index engine |
+| **Placement & extent map (3)** | Per cell (×20) | 300 GB total · 20 independent Raft DBs | Maps logical 1 GB extent IDs to physical `(node, drive)` locations; limits placement blast radius to 1 cell. | Single global extent map (larger blast radius) |
+| **Storage nodes & extents (4)** | Per cell (×20) | ~10K HDDs/cell (~5.6K after 5+4) + NVMe journal | Cheap sequential capacity on HDDs with NVMe WAL for low-latency appends; replicated per extent across 3 AZs. | All-SSD tier for random-IOPS-bound workloads |
 
-```text
-Upload   (bucket_id, key, upload_id)
-Part     (bucket_id, key, upload_id, part_number)
-```
+#### Why region-wide metadata and cellular storage
 
-Both tables use the same `(bucket_id, key)` ranges as object rows. The object, upload and part rows for a key are therefore always in the same partition, so completing an upload needs one local transaction (section 12).
+Keeping the object index **(2)** region-wide lets any bucket place new extents across the whole fleet without manual bucket-to-cell sharding. Splitting the storage fleet into 20 independent cells bounds the blast radius of a placement bug or bad rollout to 5% of capacity. Encoding the cell number inside `extent_id` (`x7031` → Cell 7) removes the need for a global directory: front ends **(1)** route straight to Cell 7's extent map **(3)** on reads, and spill new `PUT`s to healthy cells (`Cell 8..20`) if Cell 7 degrades.
 
-### Extent IDs and the extent map
+#### Per-extent replication and open-extent fencing
 
-Extents are grouped into **cells**. With 20 cells, each has about 5,600 drives across all three zones and its own **placement service**, which manages its part of the extent map. An extent ID includes its cell number. Having separate services and deployments limits how much a placement bug can affect. Front ends can write to another cell if one isn't healthy, but existing extents still depend on their own cell.
+As **(4)** and **(5)** show, an extent (`x7031`) is a 1 GB file inside a 16 TB drive (~16,000 files per drive, ~36 drives per server). Storage nodes are never mirrored 1-to-1; instead, replication happens **per extent** across three zones (`N12/DrvA`, `N44/DrvB`, `N89/DrvC`), while a neighboring file `x7032` on Drive A places its other copies on different drives so repairs fan out across the cell.
 
-```text
-x7031 → cell 7, encoded, 1 GB, 5+4, epoch 5
-        zone a: D1, D4, P2    zone b: D2, D5, P3    zone c: D3, P1, P4
-        one drive address for each fragment
-```
+Every extent-map update increments `epoch`. Sealed bytes never change, so front ends safely read with a cached older epoch and refresh only if the storage node rejects a moved extent. On an open extent, one node holds a primary lease and `epoch` from **(3)**; here `epoch` acts as a **fencing token** so storage replicas reject **split-brain** appends from a slow or partitioned old primary ([Leases and fencing](../06-consistency/05-consensus-leases-and-fencing.md#13-fencing-tokens)).
 
-Each change to a map entry increases its **epoch**. Sealed bytes don't change, so a front end can use an older cached entry if its drive still has the requested copy. Storage nodes check the extent and fragment IDs. If a fragment has moved, the read fails and the front end refreshes its entry.
+#### Bootstrap independence
 
-Open extents need a stricter check. The placement service gives the storage node that assigns append offsets, called the **primary**, a lease and an epoch. Every replica rejects appends with an old epoch, so an old primary can't add records after a new one takes over. [Leases and fencing](../06-consistency/05-consensus-leases-and-fencing.md#13-fencing-tokens) explain why the replicas have to check this themselves.
-
-### Technology choices
-
-| Component | What it needs | Choice | Alternative |
-| --- | --- | --- | --- |
-| Object index | 1.5 PB, ordered scans, transactions within a key, strong reads, online splits | A range-partitioned key-value store using Raft and LSM trees | FoundationDB or Spanner, after testing scale, latency and cost |
-| Extent map | 300 GB per copy, strong updates, cached reads | Separate Raft-backed databases in each cell | A shared database, with a larger failure domain |
-| Extents | cheap capacity and large sequential writes | Hard drives with an NVMe journal | SSDs for workloads limited by reads per second |
-| Data cache | fast repeated reads of unchanged blocks | Memory and local NVMe on the front ends | A shared cache service |
-| Change events | no missed changes, ability to replay | A durable log in each index partition, copied to [Kafka](../14-kafka/01-topics-partitions-and-the-log.md) | Read each partition's log directly |
-| Bucket settings | unique names and consistent updates | A small replicated database, with cached copies that expire | The same database engine as the index, run separately |
-
-The object store can't rely on itself to start. Keep the live index and extent map on their own drives. Store backups separately, so the store can start and restore an index without needing that same index to find the backup.
+The object store cannot depend on itself to recover. The live index, bucket DB, and extent maps run on their own dedicated NVMe drives, and their backups live on separate storage outside the object store so operators can restore metadata without needing that same index to locate the backup.
 
 ---
 
@@ -341,7 +355,7 @@ The main services are:
 
 1. The client sends the photo and its checksum. The front end verifies the signature, then checks access, bucket settings and request limits.
 2. It chooses a random version ID and creates a data key for this object. As it receives the photo, it calculates the checksum, encrypts the bytes in blocks and sends them to the primary for open extent x7031. The primary chooses offset 412 MB and forwards the record to replicas in the other two zones.
-3. All three nodes save the record, usually in an NVMe journal, before confirming the write. They can copy it from the journal to a hard drive later. If a node restarts first, it replays the journal.
+3. All three nodes save the record, usually in an NVMe journal (in mechanism, a [write-ahead log](../04-storage/02-write-ahead-logging.md)), before confirming the write. They can copy it from the journal to a hard drive later. If a node restarts first, it replays the journal.
 4. The front end checks its checksum against the client's. If they don't match, it returns `400 BadDigest` without committing the object.
 5. It sends the metadata and location to the leader for the key. In one Raft transaction, the leader checks any conditions, assigns `seq` and adds the row. The commit succeeds when a majority of replicas have saved it.
 6. The front end returns 200 with the ETag and, for a versioned bucket, the version ID.
@@ -363,41 +377,48 @@ If a request stops partway through:
 | The front end fails after the commit | A visible object | The client may time out even though the PUT worked. |
 | The leader fails during the commit | The row may or may not be there | The front end retries with the same version ID and bytes, and gets the first result if the commit worked. |
 
-For that last case, the partition saves the result of each commit under its version ID, in the same transaction, for at least 24 hours. Commits are allowed for only six hours after the bytes are written (section 14). If another PUT has since replaced the object, the retry still gets its original result and doesn't add the old version again.
+For that last case, the partition saves the result of each commit under its version ID, in the same transaction, for at least 24 hours. Commits are allowed for only six hours after the bytes are written (section 13). If another PUT has since replaced the object, the retry still gets its original result and doesn't add the old version again.
 
-### Retrying a PUT after a timeout
+### Concurrent writes, conditions, and client retries
 
-A client may not know whether its first PUT worked. Its retry goes through a new front-end request and gets a new version ID, so it isn't the same as retrying an internal commit:
+When two clients send unconditional `PUT`s to the same key, the Raft leader commits them one at a time. In this design, the second commit becomes current (S3 instead lets the request with the [latest timestamp win](https://docs.aws.amazon.com/AmazonS3/latest/userguide/Welcome.html#ConsistencyModel)). Because each version is immutable and committed in one row, readers always see one complete version, never a mix of two writes.
 
-| PUT | What a retry can do |
+To prevent one writer from silently overwriting another, clients use conditional headers checked atomically by the index leader in the same commit transaction:
+
+- `If-None-Match: *` creates the object only if no current version exists.
+- `If-Match: <old ETag>` replaces the object only if its current ETag still matches (compare-and-swap). If two clients both read `e1` and send `If-Match: e1`, the first commits `e2` and the second gets `412 Precondition Failed`.
+
+S3 supports [both conditions](https://docs.aws.amazon.com/AmazonS3/latest/userguide/conditional-writes.html) and can also return `409` on simultaneous conflicting writes (for `PutObject`, re-read and retry if still needed; for a failed multipart completion, S3 may require a new upload).
+
+These same conditions matter when a client retries after a timeout. Unlike an internal front-end commit retry (which reuses the same `version_id` and hits the 24-hour commit cache above), a client retry opens a new request with a **new** `version_id`:
+
+| PUT type | What a client retry after a timeout can do |
 | --- | --- |
-| Bucket without versioning | Write the same contents again. If another client changed the object in between, the retry overwrites that change. |
-| Versioned bucket | Add another version with the same contents. |
-| `If-None-Match: *` | Return 412 if the first attempt created the object. |
-| `If-Match: <old ETag>` | Return 412 if the first attempt, or another client, changed the object. |
+| Unversioned bucket | Overwrites the key again; if another client wrote in between, the retry silently erases that write. |
+| Versioned bucket | Creates a duplicate version with the same bytes. |
+| `If-None-Match: *` | Returns `412` if the timed-out attempt actually succeeded. |
+| `If-Match: <old ETag>` | Returns `412` if either the timed-out attempt or another client changed the object. |
 
-To tell what happened, save a random operation ID in the object's metadata and make the PUT conditional. If the retry gets 412, use HEAD to read the ID. If it matches, the first attempt worked. If it doesn't, another client's write is current, but the first attempt may have worked before it. To know for sure, keep a separate record of each operation. [Idempotency tokens](../06-consistency/04-idempotency-tokens.md) explain the details.
-
-### Concurrent and conditional writes
-
-When two clients write to the same key, the leader commits one first. In this design, the second commit becomes the current version. S3 instead says that for simultaneous PUTs, the request with the [latest timestamp wins](https://docs.aws.amazon.com/AmazonS3/latest/userguide/Welcome.html#ConsistencyModel). A read sees one complete version, never a mixture.
-
-`If-None-Match: *` creates an object only if the key has no current object. `If-Match` replaces it only if its ETag still matches. The leader checks the condition and commits the new row in the same transaction. Suppose two clients both read ETag `e1` and then try to replace the object using `If-Match: e1`. The first succeeds and changes the ETag to `e2`, so the second gets 412. Without the condition, the second write could silently erase the first.
-
-S3 supports [both conditions](https://docs.aws.amazon.com/AmazonS3/latest/userguide/conditional-writes.html). It can also return 409 when another request happens at the same time. For a PutObject, read the object again, confirm the write is still needed, and retry. For a failed multipart completion, S3 may require a new upload.
+To tell whether a `412` came from your own timed-out write or from another client, store a random operation ID in the object's metadata on the conditional `PUT` and inspect it with `HEAD` on `412`. If the ID matches, your first attempt succeeded; if not, another writer is current (though your write may have succeeded before theirs). For strict end-to-end deduplication, keep a separate operation record ([Idempotency tokens](../06-consistency/04-idempotency-tokens.md)).
 
 ### Following a GET
 
-1. The front end verifies the signature and checks access, then asks the key's index leader for the newest row. If there isn't one, or it's a delete marker, it returns 404. S3 returns 403 if the caller isn't allowed to list the bucket, so they can't find out which keys exist.
-2. The front end checks any access rules that depend on the object, such as its tags. It then finds x7031 in its cached extent map.
-3. x7031 has been encoded, and D3 holds bytes 400 to 600 MB of the original extent. The photo starts at offset 412 MB, so it's 12 MB into D3.
-4. The storage node reads 2 MB and checks the block checksums. The front end decrypts the blocks, verifies them and streams the result.
+1. The front end verifies the signature, checks bucket-level access, and asks the key's index leader for the newest row. To guarantee strong consistency, the leader confirms it has not been replaced (via a majority heartbeat or a bounded-clock lease) so a partitioned leader cannot [return stale data](../06-consistency/05-consensus-leases-and-fencing.md#stale-reads-from-a-partitioned-leader). If no row exists, or the top row is a delete marker, it returns `404` (S3 returns `403` when the caller lacks list permission so callers cannot probe which keys exist).
+2. The front end checks object-level rules (such as tags), unwraps the object's data key, and looks up `x7031` in its cached extent map.
+3. Because `x7031` still has three full copies here, the front end picks a healthy replica and requests 2 MB at offset 412 MB.
+4. The storage node reads 2 MB, verifies its on-disk block checksums, and returns the ciphertext. The front end decrypts and authenticates each block as it arrives and streams plaintext to the client.
 
-Before replying, a leader must confirm that another leader hasn't replaced it. It can check with a majority for each read, or use a lease with safe limits on clock error. A replica that just assumes it's the leader could [return old data](../06-consistency/05-consensus-leases-and-fencing.md#stale-reads-from-a-partitioned-leader).
+Reads verify integrity twice and encrypt in independent blocks rather than encrypting the whole object as one stream, because each layer catches a different failure:
 
-For a range request, the front end reads only the blocks it needs. It encrypts each block separately, so it can verify a range without reading the rest of the object. This doesn't verify the checksum for the whole object. If an object spans multiple extents, the front end reads them in order and starts fetching the next one early. If compaction moves the object while it's being read, the old extent stays available for seven days. After that, the front end looks up the same version ID again and continues from the next byte, provided that version still exists.
+| Layer | What runs on GET | Why it is needed |
+| --- | --- | --- |
+| **Storage node** | Verifies on-disk block checksums (covering ciphertext plus extent/block IDs) | Catches silent drive corruption (bit rot) or misdirected reads on disk. On failure, the front end immediately retries another replica instead of returning corrupt bytes. |
+| **Front end (encryption at rest)** | Decrypts blocks with the object's data key from the index row | Storage nodes hold only ciphertext and never see keys, so stolen or decommissioned drives expose nothing. |
+| **Front end (authenticated blocks)** | Verifies each block's auth tag (e.g., AES-GCM) before streaming | Catches in-transit network/memory corruption and block tampering. Independent per-block encryption lets **byte-range `GET`s** decrypt only the requested range (instead of starting from byte 0) and lets large `GET`s stream the first byte immediately without buffering the whole object. |
 
-These are planning targets for the server work at p50, with no queues:
+A range request verifies only the blocks it reads, not the whole-object checksum. If an object spans multiple extents, the front end prefetches the next extent while streaming the current one. If compaction moves the object mid-read, the old extent remains readable during its seven-day quarantine; for longer reads, the front end re-reads the same `version_id` row and resumes from the next byte.
+
+These are planning targets for server work at p50, assuming no drive queues and lease-based leader reads:
 
 | Step | GET first byte | 2 MB PUT, after upload |
 | --- | ---: | ---: |
@@ -415,433 +436,212 @@ Drive queues can make the slowest reads much slower. Measure p99 for the whole r
 
 ## 10. Scaling bottleneck: storage cost and erasure coding
 
-Keeping three full copies would need 75,000 more drives than this design. **Erasure coding** stores extra calculated data that can rebuild missing pieces, so it needs less space than full copies.
+Each new PUT goes to three full copies, one in each availability zone. If we kept all three copies forever, every 1 GB extent would use 3 GB of disk. At 1 EB of customer data, that means 3 EB of disk. Once the store seals an extent and stops appending to it, it can keep the same bytes with less redundancy on disk.
 
-### Rebuilding lost values
+### How 1 GB takes 1.8 GB on disk
 
-Suppose you have two numbers and calculate two more:
+![Three full 1 GB copies take 3 GB. Five 200 MB data fragments and four 200 MB parity fragments take 1.8 GB. The difference is 1.2 GB per extent.](assets/object-storage/06-encode-extent.svg)
+
+Take the sealed 1 GB extent `x7031`. An encoder cuts it into five consecutive 200 MB pieces, `D1` through `D5`. These **data fragments** contain the original bytes. It then calculates four more 200 MB pieces, `P1` through `P4`. These **parity fragments** hold values calculated from the data. Save each of the nine fragments on a separate drive.
+
+To see why parity helps, start with two values, `3` and `5`. Save their sum, `8`, as a third value. If the drive holding `5` fails, the system has `3` and `8`, so it can recover `5` by subtracting. **Reed–Solomon** is the erasure code used here. It calculates a different combination for each parity fragment so that any five of the nine fragments contain enough information to recover the data. Its byte arithmetic keeps each parity result within one byte.
+
+`5+4` means five data fragments plus four parity fragments. More generally, with `k` data fragments and `m` parity fragments, you store `k + m` pieces and need any `k` to recover. The storage multiplier is `(k + m) / k`. For `x7031`, the data still takes 1 GB and the four parity fragments add 800 MB, so the total is **1.8 GB**, or **40% less disk space** than three full copies. [Ceph erasure-coding documentation](https://docs.ceph.com/en/reef/rados/operations/erasure-code/#erasure-coded-pool-overhead)
+
+### Choosing `5+4` for three availability zones
+
+![Each zone starts with three fragments. Losing zone c takes D3, P1 and P4 offline, leaving six. Losing the drive that holds P3 leaves five, enough to recover x7031.](assets/object-storage/07-zone-loss.svg)
+
+Section 2 requires the extent to stay readable after losing one zone and one more drive. Start with nine fragments, three per zone on distinct racks. Losing a zone makes three fragments unavailable. One more drive takes a fourth. That leaves `9 − 3 − 1 = 5` fragments, so the code must recover from five. With nine fragments, five data and four parity is the lowest storage cost that meets that requirement.
+
+For any placement, count how many fragments sit together in the biggest zone. The parity count has to cover that zone's entire share plus the extra drive.
+
+| Code | Disk per 1 GB | Fragments per zone | Left after worst zone + drive loss | Needed |
+| --- | ---: | --- | --- | --- |
+| 3 full copies | 3.00 GB | 1, 1, 1 | 1 | 1 ✓ |
+| `10+4` | 1.40 GB | 5, 5, 4 | 8 | 10 ✗ |
+| `6+3` | 1.50 GB | 3, 3, 3 | 5 | 6 ✗ |
+| `3+3` | 2.00 GB | 2, 2, 2 | 3 | 3 ✓ |
+| **`5+4`** | **1.80 GB** | **3, 3, 3** | **5** | **5 ✓** |
+| `7+5` | 1.71 GB | 4, 4, 4 | 7 | 7 ✓ |
+| `11+7` | 1.64 GB | 6, 6, 6 | 11 | 11 ✓ |
+
+`10+4` needs ten fragments and already falls to nine when a zone of five goes down. `6+3` survives the zone loss and uses every remaining fragment to recover. `3+3` also meets the full requirement and needs only six racks. This design uses `5+4` to save 200 MB per GB compared with `3+3`. Each cell can place the extent on nine separate racks, and the read budget below covers reads from five drives during recovery. Wider codes can save more space as long as the fleet can handle their higher rack count and repair traffic.
+
+> [!NOTE]
+> S3 Standard documents that it can withstand the loss of an entire Availability Zone. The `5+4` choice here comes from this design's zone-plus-drive requirement. [S3 durability documentation](https://docs.aws.amazon.com/AmazonS3/latest/userguide/DataDurability.html)
+
+### Switching `x7031` from replicas to fragments
+
+The placement service stops appends and fixes the extent's final length when it fills, ages out, or has an append failure. A background worker can now encode a stable set of bytes while reads continue using the replicas. 
+
+1. The worker reads and verifies a sealed replica of `x7031`, then creates the nine fragments.
+2. It writes all nine fragments and reads them back to verify their checksums and that they reconstruct `x7031`. The replicas still serve reads if the worker fails here.
+3. It updates the extent map from `epoch 4` (three replica locations) to `epoch 5` (nine fragment locations), only if the entry is still at `epoch 4`. If another worker won the update, it discards its own fragments.
+4. It keeps the replicas for an hour while readers using cached `epoch 4` entries finish. After deletion, readers with stale locations refresh the extent map and retry.
+
+The object index row for `u42/sunset.jpg` keeps the same `(extent_id, offset, length)` values, `x7031`, `412 MB`, and `2 MB`. Only the extent map changes where those bytes are read from.
+
+### Reading the photo with and without its drive
+
+![The photo starts at 412 MB in x7031, or 12 MB into D3. A normal read gets 2 MB from D3. With zone c down, the front end gets 2 MB each from D1, D2, D4, D5 and P2 and rebuilds the same photo.](assets/object-storage/08-degraded-read.svg)
+
+**Normal read.** `D3` starts at offset 400 MB in the extent, so the photo at 412 MB starts 12 MB into `D3`. The front end asks one drive for the 2 MB from offset 12 MB up to 14 MB. A photo that crosses a fragment boundary needs a read from each side. For 1 MB objects with evenly distributed offsets, that happens for about `1 / 200 = 0.5%` of reads.
+
+**Degraded read.** If zone c goes down, `D3` is unavailable. The front end reads the same 12–14 MB range from `D1`, `D2`, `D4`, `D5` and `P2`. Each parity byte was computed from the matching position in the five data fragments. That lets the front end rebuild just the requested 2 MB from those five ranges, then check the authentication tags and stream the photo. `P3` can take the place of any one of the five if its read fails. The system reads 10 MB across five drives to return the same 2 MB. [Reed–Solomon range reconstruction implementation](https://github.com/Backblaze/JavaReedSolomon/blob/master/src/main/java/com/backblaze/erasure/ReedSolomon.java)
+
+**Hedged read.** If the direct read is slow, the front end can start the same five-way reconstruction in parallel and return whichever finishes first. That can issue up to six reads, including the original. Cap hedges to a small share of requests (for example, 2%) and disable them if drive queues rise. A three-copy extent can hedge with just one extra read from another replica.
+
+### Fleet sizing after encoding: capacity vs. random reads
+
+**Disk space.** With 1 EB of customer data and 16 TB usable per drive:
 
 ```text
-Data:    a = 3, b = 5
-Parity:  p = a + b = 8
-         q = a + 2b = 13
-
-If a and b are lost:
-         b = q - p = 5
-         a = p - b = 3
+Three copies   3.0 × 1 EB / 16 TB = 187,500 drives
+5+4 encoding   1.8 × 1 EB / 16 TB = 112,500 drives
 ```
 
-Any two of the four values can recover the others. **Reed-Solomon** coding uses the same idea with `k` data fragments and `m` **parity fragments**, the ones it calculates. Any `k` of the `n = k + m` fragments can rebuild the data. It uses finite-field arithmetic on bytes so the results fit in fixed-size values and don't have rounding errors.
+Use the larger of the drive counts for disk space and for peak reads with a zone down. [Small-object sizing drill](#21-drill-questions)
 
-Each byte in a parity fragment depends only on the bytes at the same position in the data fragments. To recover bytes 12 to 14 MB of one fragment, you only need that range from `k` others. Facebook's [f4](https://www.usenix.org/system/files/conference/osdi14/osdi14-paper-muralidhar.pdf) uses the same approach to rebuild part of a block.
+**Encoding backlog.** Data waiting to be encoded still takes `3 GB` per GB instead of `1.8 GB`. A day's backlog of about `1.7 PB` of new data needs roughly `2 PB` of extra space.
 
-### Encoding a sealed extent
+### Staff-level coding trade-offs
 
-![Sealed extent x7031 is split into data fragments D1 to D5, each 200 MB. Four parity fragments, P1 to P4, are calculated from them. Zone a stores D1, D4 and P2, zone b stores D2, D5 and P3, and zone c stores D3, P1 and P4. The photo is in D3.](assets/object-storage/06-encode-extent.svg)
+- Reed–Solomon repair reads `k` fragments. Parity for smaller groups can cut that cost. Azure's code rebuilds a missing data fragment with six reads instead of twelve. [Azure paper](https://www.usenix.org/system/files/conference/atc12/atc12-final181_0.pdf)
+- Count what survives the largest failure you need to handle. Facebook f4 uses local coding for drive failures and adds parity in a separate datacenter for site loss. [f4 paper](https://www.usenix.org/conference/osdi14/technical-sessions/presentation/muralidhar)
+- Replicate first to pack small PUTs and encode in the background. Encoding large uploads inline saves the replica writes, but the PUT waits for more drives.
 
-This design uses **5+4** coding: five data fragments and four parity fragments. To encode x7031, a worker:
+### Check your understanding
 
-1. Reads a sealed replica and verifies its checksums.
-2. Splits it into D1 to D5, each 200 MB, and calculates P1 to P4.
-3. Saves the nine fragments on drives in nine racks, with three racks in each zone. It confirms that all nine are stored durably.
-4. Reads them back and checks that they can rebuild the extent.
-5. Updates the extent map from sealed replicas at epoch 4 to 5+4 fragments at epoch 5, but only if the entry is still at epoch 4. If it has changed, the worker doesn't publish its fragments.
-6. Keeps the replicas for another hour, then removes them. If a read still uses an old map entry after that, it refreshes the entry and retries.
-
-Each data fragment is one continuous section of the extent. D1 holds bytes 0 to 200 MB, D2 holds 200 to 400 MB and D3 holds 400 to 600 MB. The photo at offset 412 MB is 12 MB into D3, so a normal read doesn't need any decoding. Records average 1 MB, so only about 0.5% cross into another fragment and need a second drive read. The index still points to x7031 at 412 MB, so it doesn't change.
-
-### Choosing a code for three zones
-
-Suppose `n` fragments are divided evenly across three zones. If one zone is lost, two-thirds of the fragments remain. To rebuild the data even if one more fragment is lost, at least `k + 1` must remain:
-
-```text
-2n/3 ≥ k + 1
-m ≥ n/3 + 1        because k = n - m
-```
-
-![After losing zone c, 10+4 can have only 9 of the 10 fragments it needs. 6+3 has 6 of the 6 it needs, with none to spare. 5+4 has 6 and needs 5, so it can lose one more.](assets/object-storage/07-zone-loss.svg)
-
-| Code | Storage used | Fragments per zone | Worst result after losing a zone |
-| --- | ---: | --- | --- |
-| 3 copies | 3.0× | 1, 1, 1 | 2 copies remain, so 1 more can fail |
-| 10+4 | 1.4× | 5, 5, 4 | 9 fragments remain, but 10 are needed |
-| 6+3 | 1.5× | 3, 3, 3 | 6 remain and 6 are needed, so none can fail |
-| **5+4** | **1.8×** | **3, 3, 3** | **6 remain and 5 are needed, so 1 can fail** |
-| 7+5 | 1.71× | 4, 4, 4 | 8 remain and 7 are needed, so 1 can fail |
-| 11+7 | 1.64× | 6, 6, 6 | 12 remain and 11 are needed, so 1 can fail |
-
-10+4 survives any four failures, but a zone can hold five fragments. 6+3 survives one zone going down, but not another drive failure at the same time. 5+4 meets the requirement with nine fragments. Wider codes take less space, but they read more fragments to recover data and need more separate racks. Choose one after measuring these costs.
-
-AWS says S3 Standard is designed to withstand [the loss of a zone](https://docs.aws.amazon.com/AmazonS3/latest/userguide/DataDurability.html), but that page doesn't say how it encodes data. A [third-party article](https://bigdata.2minutestreaming.com/p/how-aws-s3-scales-with-tens-of-millions-of-hard-drives) says the S3 team described a 5-of-9 code. Treat that as background. This design uses 5+4 because it meets the requirements above.
-
-### Reading when a fragment is missing
-
-![Normally, the front end reads 2 MB of D3 in zone c. When zone c is down, it reads the same 12 to 14 MB range from D1, D2, D4, D5 and P2, then rebuilds that range of D3. P3 is available if another read fails.](assets/object-storage/08-degraded-read.svg)
-
-If zone c is down, D3, P1 and P4 are unavailable. The front end reads bytes 12 to 14 MB from D1, D2, D4, D5 and P2, then uses them to rebuild that range of D3. This is called a **degraded read**. It reads 10 MB from five drives instead of 2 MB from one. If one of those five reads fails, P3 can replace it. The photo stays available, but reads need more drive time and network traffic. The front end verifies the rebuilt blocks before sending them.
-
-The front end can also use a degraded read when D3 is available but slow. If D3 hasn't replied within its p95 response time, for example, the front end starts reading from five other fragments and uses whichever result arrives first. Starting a second read to avoid waiting on a slow one is called a **hedged read**. Each one adds five reads, so allow it for only a small share of requests, such as 2%. Stop hedging when many drives are busy, because the extra reads would make things worse. Reading more than one copy at once can also cut tail latency for new data that still has three replicas.
-
-### Reducing the cost of repair
-
-To rebuild one lost 200 MB fragment, 5+4 reads five fragments, or 1 GB. A 12+4 Reed-Solomon code reads 12. Azure's **Local Reconstruction Code (LRC)**, written 12+2+2, divides its 12 data fragments into two groups of six. Each group has its own **local parity** fragment, and there are two **global parity** fragments for the full set. Rebuilding one data fragment reads the other five in its group and their local parity, or six in total. Both codes use 1.33× storage. Azure's LRC can recover any three failures, and some combinations of four. A 12+4 code can recover any four, so LRC tolerates fewer failures to make common repairs cheaper. [Azure's paper](https://www.usenix.org/system/files/conference/atc12/atc12-final181_0.pdf) explains the design.
-
-A 12+2+2 extent has 16 fragments, so spreading them across three zones puts at least six in one of them. Losing that zone leaves too few fragments to recover the data. Azure's paper describes using this code within a storage cluster. To survive a zone failure, use another copy elsewhere or a different code. f4 uses 10+4 within a data center. To survive losing the whole data center, f4 also stores an XOR of pairs of blocks in a third data center. With that, each logical byte uses 2.1 bytes of storage.
-
-### Encoding during the write
-
-This design writes three replicas first, then encodes them later. Encoding the data as it arrives can be better for large objects:
-
-| | Replicate, then encode | Encode during the write |
-| --- | --- | --- |
-| Data written to drives | 3× for the replicas + 1.8× for fragments = 4.8×, plus a full read; journal writes add more | 1.8×, plus any journal writes |
-| What a PUT waits for | three durable replicas and a commit | nine durable fragments and a commit |
-| Small objects | packed into an extent before encoding | nine small writes unless objects from several requests are combined |
-| Reads of new data | any of three full copies | usually one data fragment, or five to rebuild it |
-| Where it fits | small objects and new data | large objects, where fewer writes matter more |
-
-Start with three replicas for every object, then encode large ones during the write if testing shows it helps. For example, the front end can collect 40 MB, split it into five 8 MB data blocks and calculate four 8 MB parity blocks. It saves all nine, records each 40 MB stripe's layout, and commits the object only after every stripe is durable. The extent map needs this layout as well, since x7031's simple offset calculation doesn't work here.
+1. Why does adding four parity fragments cost only 800 MB? Each one is computed from all five data fragments and takes up the same 200 MB as one data fragment.
+2. Zone c goes down and the drive holding `P3` fails. Can we still read the photo? Yes. `D1`, `D2`, `D4`, `D5` and `P2` provide the five matching ranges needed to rebuild it.
+3. What do you size again after choosing a code? Count the drives needed for capacity and for reads during a failure, and use the larger number. Account for temporary copies while encoding catches up.
 
 ---
 
 ## 11. Durability
 
-Losing one drive rarely loses any data. The risk is that enough other drives holding the same extent fail before the first one's data is repaired.
+Losing one drive rarely loses data. Data loss happens when **more than `m` fragments of the same extent fail before repairs finish**, or when a correlated failure, silent corruption, or software bug hits multiple copies together.
 
-### Estimating data loss
+### Keep the repair window (`T`) short
 
-![A drive failure starts a repair window for a 5+4 extent. Its eight other drives are still working. If four of them fail before the first fragment is repaired, only four fragments are left and the data is lost.](assets/object-storage/09-repair-window.svg)
+![Compact comparison of short vs long repair window T for a 5+4 extent. Left: short T finishes rebuilding back to 9 fragments safely. Right: long T allows four more drives to fail, dropping below 5 needed and losing data; risk grows as T^4.](assets/object-storage/09-repair-window.svg)
 
-Let **AFR** be the **annualized failure rate**, or the average number of failures per drive per year. This example uses 2%. Backblaze reported [1.36% for 2025](https://www.backblaze.com/cloud-storage/resources/hard-drive-test-data), so 2% is a little higher. Let `T` be the **repair window**, which includes the time needed to find the failure, wait for repair and rebuild the data.
+Once the first drive fails, the extent enters a race against time called the **repair window `T`** (detecting the failure, waiting out transient reboots, and rebuilding the missing fragment). To lose a `5+4` extent, all four remaining parity margins (`m = 4`) must fail inside that same window before the first drive is rebuilt.
 
-For a 5+4 extent with a 24-hour repair window:
+Every extra hour an extent stays degraded widens the window for *each* of those `m` extra failures, so loss risk multiplies exponentially with `T` (`T^m`, or `T⁴` for `5+4`). Doubling `T` increases loss risk by `16×`; letting repair slip from one day to seven days increases it by `7⁴ ≈ 2,400×` ([worked estimate](#21-drill-questions)).
 
-```text
-First failures          9 drives × 0.02 a year                 = 0.18 a year
-One drive fails in T    0.02 × 24 / 8,760                      = 5.5 × 10⁻⁵
-Four of the other 8     C(8, 4) × (5.5 × 10⁻⁵)⁴                = 70 × 9.0 × 10⁻¹⁸
-Estimated loss rate     0.18 × 70 × 9.0 × 10⁻¹⁸                = 1.1 × 10⁻¹⁶ per extent per year
-```
+> [!IMPORTANT]
+> Shrinking `T` (fast detection and fast parallel rebuild) protects data as powerfully as adding extra parity, at zero extra disk cost. Never treat independent drive-failure math as proof of eleven nines: once drive math drops below `~10⁻⁸`, real data loss comes from **correlated failures**, **silent corruption**, **delete bugs**, and **lost metadata**.
 
-More generally:
+### How to keep `T` tiny: declustered parallel repair
 
-```text
-loss rate ≈ n × AFR × C(n - 1, m) × (AFR × T / 8,760)^m
-```
+![Compact comparison of single-spare rebuild vs declustered parallel repair. Left: rebuilding 16 TB onto 1 spare drive at 150 MB/s takes ~30 hours. Right: spreading 80,000 fragments across ~5,000 drives at 10 MB/s each rebuilds in ~32 minutes.](assets/object-storage/10-repair.svg)
 
-`C(8, 4) = 70` is the number of ways to choose four drives from eight. This is an approximation for rare, independent failures with the same repair window for each. Repairing every lost fragment separately is another assumption. It doesn't include the correlated failures described below.
+Rebuilding a dead 16 TB drive onto a single spare drive bottlenecks on that one spare's write speed (~30 hours), stretching `T` to more than a day. **Declustered placement** solves this by spreading every extent's fragments across different random drives in the cell: when one drive dies, thousands of healthy drives read and write its 80,000 fragments in parallel, collapsing `T` from **~30 hours to ~32 minutes** (~60× faster).
 
-| Scheme | T = 1 hour | T = 24 hours | T = 7 days |
-| --- | ---: | ---: | ---: |
-| 3 copies | 3.1 × 10⁻¹³ | 1.8 × 10⁻¹⁰ | 8.8 × 10⁻⁹ |
-| 6+3 | 1.2 × 10⁻¹⁶ | 1.7 × 10⁻¹² | 5.7 × 10⁻¹⁰ |
-| **5+4** | **3.4 × 10⁻²²** | **1.1 × 10⁻¹⁶** | **2.7 × 10⁻¹³** |
-| 10+4 | 5.4 × 10⁻²¹ | 1.8 × 10⁻¹⁵ | 4.3 × 10⁻¹² |
+> [!IMPORTANT]
+> Fast parallel repair is how you keep `T` tiny, but blind repair can trigger self-inflicted outages. Protect the repair loop with four guardrails below.
 
-The table shows expected losses per extent per year. A small object in one extent has the same risk as that extent. An object across five extents has about five times the risk. Losing an extent also loses the roughly 1,000 objects in it together. If `p` is the annual loss rate, the number of **nines** is `-log₁₀(p)`, so `1.1 × 10⁻¹⁶` is about 16 nines.
-
-At `T = 24 hours`, three copies give 9.7 nines, which misses the target of eleven. Losing the data takes `m` more failures within the window, so the loss rate grows with `T^m`. For 5+4, going from one day to seven makes it `7⁴ = 2,401` times higher. Faster detection and repair can therefore matter as much as adding parity.
-
-5+4 is well below the target rate of `10⁻¹¹` in this model, but that doesn't prove the system has eleven nines. The rest of this section covers failures the model leaves out. Backblaze also uses a drive-failure model, but says that once the result reaches about [eight nines](https://www.backblaze.com/blog/cloud-storage-durability/), other risks, such as a disaster or an expired payment method, are more likely to cause data loss.
-
-### Spreading out repairs
-
-![Rebuilding a failed 16 TB drive onto one spare at 150 MB/s takes about 30 hours. Spreading its 80,000 fragments across about 5,000 drives lets them share the 96 TB of reads and writes. At 10 MB/s per drive, it takes about 32 minutes.](assets/object-storage/10-repair.svg)
-
-A 16 TB drive holds 80,000 fragments. Rebuilding them all onto one spare at 150 MB/s takes about 30 hours, even if reading the source data isn't a limit. **Declustered placement** avoids this by spreading the other fragments from these extents across many drives. It also writes the rebuilt fragments to many drives:
-
-```text
-Data to read      5 × 16 TB                         =  80 TB
-Data to write                                       =  16 TB
-Repair speed      5,000 drives × 10 MB/s            =  50 GB/s of total drive I/O
-Time              (80 TB + 16 TB) / 50 GB/s         ≈  32 minutes
-```
-
-This assumes the network and CPUs can keep up and enough drives have free space. Rebuilding a server with 36 such drives takes 19 hours at the same speed. Finding the failure, waiting 15 minutes and any queue add to that. With 24 hours as the target for `T`, this leaves less than five hours, so track every extent's actual repair time.
-
-The repair system follows four rules:
-
-- Repair extents with the fewest extra fragments first. For 5+4, an extent with only five left can't lose any more, so it goes ahead of one with eight.
-- If a server stops responding, wait 15 minutes before rebuilding its data. Google found that [fewer than 10% of node outages](https://research.google/pubs/availability-in-globally-distributed-storage-systems/) lasted longer than 15 minutes. Start right away if a drive has failed permanently or an extent is already at high risk.
-- Stop automatic bulk repair if, for example, more than 5% of a zone disappears at once. It may be a network problem. A repair storm could also overload the remaining drives. Continue repairs for extents that have few extra fragments, and ask an operator to check the rest.
-- Publish a rebuilt fragment by updating the extent map only if its epoch hasn't changed. If another worker has already repaired that fragment, remove the extra copy. Don't reuse the old drive's fragment until its ID, epoch and checksums have been verified.
+- Repair lowest-redundancy extents first (5 fragments left goes ahead of 8 left).
+- Wait ~15 minutes before rebuilding an unresponsive server (Google found [over 90% of node outages](https://research.google/pubs/availability-in-globally-distributed-storage-systems/) recover within 15 minutes); start immediately for dead drives or critically degraded extents.
+- Circuit-break bulk repair if >5% of a zone disappears at once (likely a network partition, not dead drives), continuing only for at-risk extents, and throttle repair I/O so customer reads stay fast.
+- Publish each rebuilt fragment with a compare-and-swap on the extent map's `epoch` so concurrent workers never overwrite a newer entry.
 
 > [!NOTE]
-> Spreading fragments widely makes repair faster, but it also creates more combinations of drives whose failure would lose an extent. If many drives fail at once, at least one extent is more likely to be affected. [Copysets](https://www.usenix.org/conference/atc13/technical-sessions/presentation/cidon) limit the number of combinations. They reduce how often data loss happens, but each incident affects more data. The average loss can stay the same.
+> Wide declustering minimizes `T`, but creates more combinations of drives whose simultaneous failure hits at least one extent. [Copysets](https://www.usenix.org/conference/atc13/technical-sessions/presentation/cidon) limit placement to fewer drive sets, reducing how often loss events occur while increasing how much data each incident affects.
 
-### Finding damaged data
+### Silent corruption (bit rot) and scrubbing
 
-A drive can return incorrect bytes without reporting an error. Each storage node keeps a checksum for every block, which also covers the extent, fragment and block IDs. This catches damaged bytes and valid data read from the wrong place. A storage node checks them whenever it reads the block.
+Hard drives can silently corrupt bytes or return valid bytes from the wrong sector without reporting an I/O error. Every block stores a checksum covering both its **bytes and its identity** (`extent_id`, `fragment_id`, `block_id`), verified on every read.
 
-A **scrubber** also reads every fragment, even if customers don't. For a 30-day cycle, each drive reads 16 TB / 30 days, or about 6.2 MB/s. If damage can happen at any time, it waits an average of 15 days to be found, and up to 30 plus any delays. Include these waits when calculating the risk of undetected damage. When a checksum fails, the store rebuilds the fragment from five good ones. It checks the result before replacing it, and stops using the drive if it keeps causing errors.
+Because cold objects may go unread for months, a background **scrubber** continuously reads and verifies every fragment on a 30-day cycle (~6 MB/s per drive, the largest steady-state background I/O). On a checksum mismatch, it rebuilds the fragment from five healthy peers, verifies the result before swapping it in, and retires drives that accumulate errors.
 
-In this example, scrubbing uses more drive I/O than the other background work:
+### Correlated failures, permanent zone loss, and delete bugs
 
-| Work | Average I/O per drive |
-| --- | ---: |
-| Scrubbing every 30 days | about 6.2 MB/s |
-| Replicating and encoding 1.7 PB of new data a day, including writes | about 1.0 MB/s |
-| Repairing about six failed drives a day across the fleet | about 0.06 MB/s |
+Google's storage study found that [37% of node failures](https://research.google/pubs/availability-in-globally-distributed-storage-systems/) occur in bursts of two or more nodes. Four defenses cover the non-independent failures that drive real-world data loss:
 
-Repairs use little I/O on average, but a large failure can create a lot of work at once. Plan for that peak as well. Compaction and journal writes add to these totals.
+| Failure class | Why independent drive math misses it | Defense |
+| --- | --- | --- |
+| **Shared infrastructure & firmware** | One bad power feed, rack switch, or firmware bug hits many drives together. | Spread all nine fragments across distinct racks, power feeds, drive models, and firmware versions; roll out firmware one zone and a small canary slice at a time; check extent redundancy before draining any rack. |
+| **Permanent zone destruction** | Destroys a third of capacity (`0.6 EB`) when the surviving two zones only hold `0.3 EB` of free headroom. | First restore one extra fragment per extent to regain safety margin (~10 days). Even if capacity is added to restore all nine fragments across two zones, one zone must hold ≥5 fragments, so a second zone loss still loses data; surviving full disaster requires a new third zone or cross-region replication (section 16). |
+| **Delete bugs & bad rules** | A buggy GC worker or lifecycle rule can wipe live objects across all zones at once. | Isolate services that can delete data, rate-limit batch deletions, and preview batches before running (section 13). |
+| **Silent drift** | Unnoticed orphan deletions or placement violations weaken redundancy before a drive fails. | Run an independent continuous auditor verifying that every live index row points to checksummed bytes and every extent meets its placement rules. |
 
-### Planning for a destroyed zone
+### Protecting the object index
 
-A zone outage is usually temporary. Its fragments become available again when the zone recovers. If a zone is permanently destroyed, though, its fragments have to be rebuilt elsewhere. These estimates use the same independent-drive model for the remaining fragments:
-
-```text
-Data lost with the zone       1.8 EB / 3                       = 0.6 EB
-Space left elsewhere          75,000 drives × 4 TB             = 0.3 EB
-
-Restore 1 fragment each       1 billion × 200 MB               = 0.2 EB
-Read 5 + write 1              6 × 0.2 EB                       = 1.2 EB
-At 20 MB/s per drive          1.2 EB / (75,000 × 20 MB/s)      ≈ 9 days
-```
-
-The remaining drives don't have enough free space to restore all 0.6 EB right away. They can first restore one fragment per extent, which adds some protection. Including delays, assume this takes 10 days. Restoring the rest needs more drives and can take longer. Even with all nine fragments restored, two zones hold them all. One zone has at least five, so losing it leaves at most four. That won't survive a second zone failure. Full protection needs a new third zone, or a copy elsewhere.
-
-To estimate the loss over those first 10 days, this calculation assumes no extent has received its extra fragment yet. This overestimates the risk as repairs finish. `T` still describes how quickly individual failures are repaired during that period:
-
-| Code and repair time | Remaining / needed | Chance of losing each extent in 10 days | Average lost out of 1 billion |
-| --- | --- | ---: | ---: |
-| 6+3 | 6 / 6 | 3.3 × 10⁻³ | 3.3 million |
-| 5+4, T = 24 hours | 6 / 5 | 9.0 × 10⁻⁷ | about 900 |
-| 5+4, T = 1 hour | 6 / 5 | 3.8 × 10⁻⁸ | about 38 |
-
-With 6+3, losing any of the six remaining fragments loses the extent. With 5+4, two have to fail before either is repaired. Multiply that chance by how often you expect to lose a zone each year to get its share of the annual loss rate. It would use up the whole target of `10⁻¹¹` if the region lost a zone permanently about once every 90,000 years with a 24-hour repair time, or about once every 3,750 years with a one-hour repair time. You can't show that a zone is lost that rarely, so faster repair only does so much. Keep a copy of irreplaceable data in another region.
-
-### Planning for other failures
-
-The formula assumes that drives fail independently. Real failures can affect several at once, such as a rack losing power or a bad firmware update. In Google's study, [37% of node failures](https://research.google/pubs/availability-in-globally-distributed-storage-systems/) happened in bursts of at least two nodes.
-
-Put fragments in different racks and spread them across power feeds, drive models and firmware versions. Update one zone and a small share of its drives at a time, and stop if errors increase. Before taking any drive or rack offline, check how many fragments every affected extent would have left. Two updates can be safe separately but dangerous together.
-
-Bugs and mistakes can also delete valid data. Keep services that can delete data separate, limit how quickly they work, and check each batch before they start (section 14). A separate audit continuously confirms that:
-
-- Each live index row points to the correct record and checksum.
-- Each extent has the required number of replicas or fragments, all verified and in different racks and zones.
-- No extent has been removed while a live row still points to it.
-
-### Protecting the index
-
-If the only copies of an index row are lost, customers can't find the object, even though its bytes still exist. The index therefore needs the same durability target as the objects. For three copies with a 2% AFR and a 20-minute repair window, the same model gives:
-
-```text
-3 × 0.02 × (0.02 × 20 minutes / 525,600 minutes)²  = 3.5 × 10⁻¹⁴ per partition per year
-```
-
-Copying one 10 GB partition takes 100 seconds at 100 MB/s. A failed node can have hundreds of them, so many nodes need to share the work to meet the 20-minute target. This estimate treats each partition as fully replicated. A commit needs just two of its three replicas, so track how far behind the third is and limit how much it can lag. A zone outage or software bug can also affect several copies at once.
-
-If one zone goes down, two of the three replicas in each partition remain. They can still commit writes, but if either fails, writes to that partition stop until it has two again. Adding two replicas doesn't solve this. With five replicas across three zones, losing the zone that holds two leaves three, which is exactly the majority. With seven, losing the zone that holds three leaves four, also exactly the majority. Replace the lost replicas quickly while there's still a majority, because Raft needs one to change the group.
-
-Copy each partition's LSM files and committed log to separate storage that uses different access keys. Keep seven days of backups, along with the bytes their rows need (section 14), and test restoring them. Before a restored partition serves requests, replay its log from the backup onward. If part of the log is missing, it may include a delete or a successful PUT. Keep the affected keys unavailable until you know what was committed.
+Losing an index partition makes its objects unfindable even when their extent bytes survive, so the index follows standard Raft database durability (3 replicas across 3 zones, out-of-band backups, and WAL/log replay). Two object-store specifics matter in interviews: first, adding more Raft replicas (`5` or `7`) across three zones does not survive a zone plus one replica loss, because losing the largest zone still leaves an exact majority (`3` or `4`); second, index backups (7-day retention) must be stored outside the object store and matched by a 7-day quarantine on deleted extents so a restored index never points to reclaimed bytes (section 13).
 
 ---
 
-## 12. Uploading large objects
+## 12. Scaling bottleneck: hot ranges, objects and drives
 
-Pixie uploads a 5 GB video, `u42/concert.mp4`, in 50 parts of 100 MB. If one fails, the client uploads only that part again.
+Having 50,000 index partitions and 112,500 drives does not prevent skew: one hot prefix, viral object, or busy spindle can saturate while the rest of the fleet sits idle.
 
-![The client starts upload up9 and sends 50 parts in parallel. Each part is stored in extents and has its own part row. CompleteMultipartUpload checks all 50 rows, then adds version v1 and marks up9 complete in one index transaction. The video becomes visible only then.](assets/object-storage/11-multipart.svg)
+- Monotonic keys (hot index range)
+  - Keys starting with timestamps always sort last; splitting the partition moves old keys left while 100% of new writes still hit the rightmost half.
+  - Prepend a short hash prefix (e.g., 16 prefixes turns 10K writes/s on one partition into ~625/s each, trading 16 merged `LIST`s to read a time range) or use random IDs if time-ordered `LIST` isn't needed.
+  - Ramp traffic gradually or pre-split before launches: S3 supports at least [3,500 writes or 11,000 reads/s per partitioned prefix](https://docs.aws.amazon.com/AmazonS3/latest/userguide/optimizing-performance.html) (GCS recommends [doubling at most every 20 minutes](https://cloud.google.com/storage/docs/request-rate)) and returns `503 Slow Down` while splitting.
+- Hot objects (viral reads)
+  - Put a CDN (using versioned keys) in front of public hot objects and cache immutable blocks by `version_id` on front ends.
+  - Every `GET` still hits the index leader for strong consistency, so front ends coalesce concurrent lookups for the same key using linearizable coalescing (below).
+- Hot drives (IOPS skew)
+  - HDD capacity grows far faster than random IOPS, so one busy extent can stall unrelated tenants sharing that spindle.
+  - Spread new extents by both free space and live load (power-of-two choices), serve hot reads from front-end cache or alternate replicas, and migrate hot extents to cooler drives or NVMe via an extent-map CAS update without touching the index ([S3 storage fleet talk](https://www.allthingsdistributed.com/2023/07/building-and-operating-a-pretty-big-storage-system.html)).
+- Overload (`503 Slow Down`)
+  - Enforce per-account, per-bucket, and per-partition quotas ([Distributed Rate Limiter](01-distributed-rate-limiter.md)).
+  - Shed load in strict priority order: stop hedged reads → pause scrubbing, compaction, and non-urgent repairs → keep repairing critically degraded extents (≤1 spare fragment) → return `503 Slow Down` so clients back off with jitter.
 
-1. `CreateMultipartUpload` creates upload `up9` and records the object's settings and permissions.
-2. The client uploads parts in parallel. Each part follows the PUT path, but its commit adds a part row, so it isn't visible as an object. If the client uploads part 7 again, its new row replaces the old one and the old bytes are no longer used. Both writes check that `up9` is still open.
-3. The client sends `CompleteMultipartUpload` with the part numbers and ETags. The store checks the part sizes and checksums and builds the list of their locations, in order. A long list is stored in a separate **manifest record**.
-4. In one transaction on the key's index partition, the leader checks that `up9` is still open and none of its parts have changed. It also checks any write condition, assigns `seq`, adds the object row and marks `up9` complete. The video is visible only after this commit succeeds.
-
-Object, upload and part rows for `u42/concert.mp4` are all in the same partition. The transaction also moves the references to the uploaded parts from their part rows to the new object. During this change, garbage collection always sees a reference to their bytes. It marks any parts not included in the final list as no longer needed.
-
-If the client never gets a response, it can send the same `CompleteMultipartUpload` request again. The upload row returns the original result, even if another PUT has since changed the current object. Keep that result for a set time, such as seven days. If a cancel and a complete arrive together, the leader commits one first and rejects the other.
-
-With 10,000 parts and 40 bytes for each location, the list can take 400 KB. If it's too large for an index row, save it as a manifest record before the commit and store its location in the row instead. Deleting the object also makes its manifest unused. A large object can have many references without making each index row very large.
-
-As of late 2026, S3 limits are [10,000 parts, 5 MiB to 5 GiB each](https://docs.aws.amazon.com/AmazonS3/latest/userguide/qfacts.html), except that the last part can be smaller. A single PUT can upload up to 5 GB, and objects can be [up to 50 TB](https://aws.amazon.com/about-aws/whats-new/2025/12/amazon-s3-maximum-object-size-50-tb). At 50 TB and 10,000 parts, each part is 5 GB. AWS recommends multipart uploads for objects of 100 MB or more.
-
-> [!NOTE]
-> If two multipart uploads use the same key, this design makes whichever one commits last current. With versioning on, S3 uses [whichever upload was started last](https://docs.aws.amazon.com/AmazonS3/latest/userguide/mpuoverview.html), even if it finishes first. Use a conditional completion when one upload shouldn't overwrite the other.
-
-### Uploading without using the app server
-
-Pixie's app server can give the phone a presigned URL for each part. The phone then sends the bytes to the object store without using the app server. The requests still go to the store's front ends, which check the signature, access and limits. They then save the data and record each part. The phone never connects directly to a storage node or gets its internal address.
-
-The app server still decides which key, parts and size the user can upload, and checks the uploaded object before publishing it. [Pre-Signed URLs](../02-identity-and-access/08-presigned-urls.md) covers these checks. Incomplete parts keep using storage, so set a lifecycle rule that cancels old uploads. Keep these rules separate from normal object expiry, because an unfinished object isn't visible in a LIST.
+> [!WARNING]
+> **Linearizable lookup coalescing (interview trap).** Suppose lookup `L1` starts and reads `v1`, then a `PUT` commits `v2` and returns `200`, and a new `GET` arrives before `L1` finishes. That new `GET` **cannot** share `L1`'s result (it would return stale `v1`). It must wait for a new lookup `L2` that starts *after* it arrives; any other `GET`s already waiting can share `L2`. With 165 front ends, the index leader still sees at most 165 concurrent lookups for a viral key.
 
 ---
 
-## 13. Scaling bottleneck: hot ranges, objects and drives
+## 13. Deletes and garbage collection
 
-There are 50,000 index partitions and 112,500 drives, but traffic isn't spread evenly. A few keys or drives can become busy while most of the system has room to spare.
-
-### Keys that always increase
-
-Suppose one index partition can handle about 3,500 writes a second. A bucket receives 6,000 writes a second spread across its keys, so its partition splits in two. Each half gets about 3,000. Keys that start with the current time behave differently:
-
-![Splitting a range with keys spread evenly sends about 3,000 writes a second to each half. If keys start with increasing times, all 6,000 writes a second still go to the later half after the split.](assets/object-storage/12-hot-range.svg)
-
-Every new timestamp goes after all the older ones. Splitting the partition moves old keys, but all the new ones still go to the later half. Automatic splitting helps when traffic is spread across the range, but it can't spread writes at one end.
-
-Pixie stores logs in `pixie-logs` and writes 10,000 objects a second, with keys such as `2026-11-30T18:00:01-a7f2`. It can add one of 16 hash prefixes, such as `4/2026-11-30T18:00:01-a7f2`. Hash a value that differs for each log, so traffic is spread across all 16 prefixes:
-
-```text
-Before   one time range     × 10,000 writes/s
-After    16 hash prefixes   × about 625 writes/s each, after the range has split
-```
-
-Reading logs from one hour now takes 16 LIST requests, one for each prefix, and their results must be merged. If Pixie doesn't need lists in time order, it could use random IDs as its keys instead. The store can't rename keys, so changing existing ones means copying each object to its new key.
-
-Splits aren't immediate. Increase traffic gradually, or split the range before a planned launch. Cloud Storage suggests starting at or below 1,000 writes and 5,000 reads a second for a bucket, then at most [doubling them every 20 minutes](https://cloud.google.com/storage/docs/request-rate). S3 currently supports at least [3,500 writes or 11,000 reads a second for each partitioned prefix](https://docs.aws.amazon.com/AmazonS3/latest/userguide/optimizing-performance.html). Older material gives 5,500 reads. S3 can return 503 Slow Down while it scales. A partitioned prefix isn't a folder; a slash doesn't create a partition.
-
-### Popular objects
-
-A CDN can serve a popular public object from a location near its readers. Once it's cached there, it may be out of date after the object changes. Use a new key or version for each change, and choose a cache time that suits the content. Don't let a CDN serve private objects without checking access.
-
-For requests that reach the store, front ends can cache object data by version ID. A GET still checks the latest index row and access rules first. When many requests need the same row, a front end can combine the lookups. This needs an extra check to keep reads consistent:
-
-```text
-1. Lookup L1 starts and reads the old row, v1.
-2. A PUT commits v2, and its client gets 200.
-3. A new GET arrives before L1's reply.
-```
-
-The new GET can't share L1's result, because it must return v2 or newer. It waits for a new lookup that starts after it arrives. Other requests that are already waiting for this second lookup can use its result too. With 165 front ends, the leader still gets at most 165 lookups at a time for that key.
-
-### Busy drives
-
-A hard drive's capacity has grown much faster than the number of random reads it can handle. As a result, each terabyte now gets fewer reads a second. Popular objects can slow down every request that uses the same drive.
-
-The placement service spreads new extents across drives based on how full and busy they are. It can compare a few randomly chosen drives without checking them all. Front ends cache popular blocks, and reads can use another replica or a degraded read when a drive is busy. A background worker can also move a busy extent to drives with more room or to NVMe. It copies and checks every fragment first, then updates the extent map if its epoch hasn't changed. The index doesn't change.
-
-The S3 team says that combining traffic from many customers [makes the total more predictable](https://www.allthingsdistributed.com/2023/07/building-and-operating-a-pretty-big-storage-system.html). It also spreads each customer's data across many drives so they can share short bursts of traffic. You can't assume traffic will spread itself evenly, so track how busy individual drives are as well as the fleet average.
-
-### Too many requests
-
-Limit the requests and bytes each account, bucket and index partition can use. When the system is too busy, slow or pause background work before limiting more customer requests. Keep repairing extents with one or no extra fragments, though, since delaying those makes data loss more likely. Reduce hedged reads too, because each one adds work.
-
-When a limit is reached, return `503 Slow Down`. Clients should retry more slowly, with a random delay and a limit on the number of retries. If they all retry at once, they'll overload the store again. [Distributed Rate Limiter](01-distributed-rate-limiter.md) covers ways to enforce these limits.
-
----
-
-## 14. Deletes and garbage collection
-
-A DELETE changes the index first. It removes the object, or hides it with a delete marker if versioning is on (section 8). Its bytes are still in an extent with about 1,000 other objects, so they can't be removed separately. Overwrites, failed PUTs, canceled uploads and replaced multipart data also leave unused bytes.
+A `DELETE` updates only the object index (removing the row, or adding a delete marker if versioning is on). The object's bytes stay inside a 1 GB extent shared with ~1,000 other objects, alongside dead bytes from overwrites, failed `PUT`s, and aborted multipart uploads.
 
 ### Compacting an extent
 
-**Compaction** copies the bytes still in use to another extent, then removes the old one. To compact x7031, a worker:
+**Compaction** reclaims dead space by copying only the still-live records out of a fragmented extent into a fresh extent, updating their index locations, and deleting the old extent:
 
-1. Uses the daily live-byte counts to find sealed extents with at least 30% unused space. Every record in the extent must be at least 24 hours old. The counts may be a day old, so the worker uses them only to choose which extents to check.
-2. Reads each record's header and asks the index leader for the row it names. A record is in use if the row for that version or part still points to this extent and offset. This includes older versions, not only the current one. For an object with a manifest, the worker checks the locations listed there.
-3. Copies each record in use to another extent and verifies it. In one transaction, the leader changes the location only if the row still exists and has the old location. Manifests don't change, so if one lists the record, the worker saves a new manifest and updates the row to point to it.
-4. Checks x7031 again. Once nothing points to it, the worker marks it as **quarantined**. Reads that already have its location can still use it.
-5. Waits seven days, checks for references and backups once more, then deletes it.
+1. Use daily live-byte hints to pick sealed extents (>24 hours old) with at least 30% dead space.
+2. Read each record's header and verify against the index leader (or manifest) whether any live version or open multipart part still points to `(x7031, offset)`.
+3. Copy each live record to a new extent (`x9120`), verify checksums, and update the index row (or write a new manifest) with a **conditional commit** (`only if the row still exists and still points to x7031`). If a concurrent `DELETE` removed `v1` mid-compaction, the conditional update fails instead of resurrecting `v1`.
+4. Once nothing references `x7031`, mark it **quarantined** for 7 days so in-flight reads finish and 7-day index backups remain restorable (~2% raw storage overhead at 30% dead space), then re-check references and delete it. If an old index backup is ever restored, replay the change log before serving traffic so legally deleted objects stay deleted.
 
-The check in step 3 stops a late update from undoing a DELETE:
-
-```text
-1. Compaction reads v1 at x7031.
-2. A DELETE removes the v1 row.
-3. Compaction tries to change v1's location from x7031 to x9120.
-```
-
-The row is gone, so the update fails and the copy at x9120 goes unused. Without the check, compaction could bring v1 back.
-
-If 30% of an extent is unused, compaction copies 0.7 GB to reclaim 0.3 GB, or about 2.3 GB for each 1 GB reclaimed. At 50%, it copies 1 GB for each 1 GB. Waiting longer means less copying but uses more storage. Compaction also needs space for its copies, so start before drives are nearly full.
+Compacting at 30% dead space copies `0.7 GB` to reclaim `0.3 GB` (`2.3×` copy amplification; `1×` at 50%). Waiting longer reduces write amplification at the cost of extra disk space, so compact well before drives approach full.
 
 ### Protecting an object while it's being uploaded
 
-When garbage collection checks a new upload, it may find bytes that don't have an index row yet:
+Because a `PUT` writes bytes to an extent *before* committing its index row, garbage collection could inspect a fresh upload mid-flight, see no index row yet, and delete live bytes before the `PUT` commits.
 
-![Without a deadline, garbage collection finds an unreferenced record at 10:05 and deletes it. The PUT commits its row at 10:07, so the object points to missing bytes. With the deadline, the record written at 10:00 can be referenced only until 16:00. Garbage collection waits until 10:00 the next day before checking it.](assets/object-storage/13-gc-race.svg)
+> [!IMPORTANT]
+> Never delete unreferenced bytes younger than **24 hours**, and reject any new index commit more than **6 hours** after the record's signed storage-node write timestamp. The 18-hour gap absorbs clock skew: if a record has no index reference after 24 hours, it can never acquire one later.
 
-A PUT writes its bytes at 10:00. If garbage collection checks them at 10:05, it doesn't find a row and deletes them. The PUT then adds its row at 10:07, so the object points to missing data. Checking the index again just before the delete doesn't help if the PUT commits after that check.
-
-Two rules prevent this:
-
-- Each record includes a signed time from its primary storage node. The index rejects new references more than six hours after that time. This applies to objects, parts and manifests. If an upload takes longer, its records must be written again.
-- Garbage collection waits at least 24 hours before checking whether a record is unused. The 18 hours between these limits leaves time for clock differences. If the clocks might differ by more than their allowed limit, stop garbage collection and reject these commits.
-
-If a record has no reference after 24 hours, it can't get one later. For this to work, a server-side copy has to write new bytes, because pointing to the original bytes could add a reference after the deadline. Compaction also writes new bytes.
-
-Completing a multipart upload is the exception. Its parts already have references, and one transaction moves them to the object, so they're never unreferenced. An upload can therefore stay open for longer than six hours.
-
-### Keeping data for recovery
-
-Suppose a bug in the index removes valid rows. Restoring yesterday's index helps only if their bytes still exist. If you can restore the index to any point in the last seven days, keep the bytes for at least that long. That's why a compacted extent is quarantined for seven days. If backups last longer, keep the extents longer too.
-
-The store has to keep the whole extent, including the data compaction has already copied. If half of each day's new data is deleted and extents are compacted at 30% unused, the wait adds about 2% to raw storage:
-
-```text
-Unused data        1.7 PB × 50%                  = 0.85 PB a day
-Extents replaced   0.85 PB / 30%                 = 2.8 PB a day
-Kept for 7 days    2.8 PB × 7 × 1.8              = 35.3 PB raw
-Share of storage   35.3 PB / 1.8 EB              = 2%
-```
-
-Restoring an old index can bring back deleted objects. Before the partition serves requests again, replay the change log so they're removed again, especially if the law requires it.
+For this invariant to hold, server-side copies and compaction always write fresh bytes (never pointing a new row at old bytes past the 6-hour window). Completing a multipart upload is the one safe exception, because its parts already hold index references that transfer atomically to the final object row in one transaction (section 6).
 
 ### Preventing unwanted deletes
 
-Versioning helps when a normal DELETE adds a delete marker. It doesn't stop someone with permission from deleting a version by its ID. **Object Lock** prevents that while a version has an active lock. S3 supports:
+Versioning protects against accidental plain `DELETE`s (which add a delete marker), not explicit `DELETE ?versionId=...` calls. **Object Lock** blocks permanent version deletes inside the index leader's delete transaction (enforced on lifecycle rules too):
 
-- **Compliance mode**, where no one, including the account's root user, can delete the version or shorten its retention period.
-- **Governance mode**, where only someone with permission can override the lock by explicitly asking to do so.
-- A **legal hold**, which has no end date and stays until someone with permission removes it. It's separate from the version's retention settings.
+- Compliance mode blocks everyone, including the account root user, from deleting the version or shortening retention (check privacy-law conflicts before enabling).
+- Governance mode allows override only with an explicit bypass permission.
+- A legal hold is an indefinite flag independent of retention dates.
 
-The index leader checks these locks in the transaction that deletes a version, so lifecycle rules have to follow them too. A normal DELETE can still add a delete marker that [hides a locked version](https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html). Garbage collection keeps the version's bytes because its row still points to them.
-
-A version locked in compliance mode can't be deleted early, even if a privacy law requires it. Check both sets of rules before you turn on the lock.
-
-With one data key per object, you can make the bytes unreadable by destroying every copy of that key. This is called **crypto-shredding**. Index backups still hold the encrypted data key, so a deleted object can be recovered until the last backup containing it expires.
+A plain `DELETE` can still add a delete marker that [hides a locked version](https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html), and GC retains its bytes because the locked row stays in the index. Separately, because each object has its own encryption key, destroying every copy of that key (**crypto-shredding**) renders its bytes unreadable once all index backups holding the wrapped key expire.
 
 ---
 
-## 15. Storage classes and lifecycle
+## 14. Storage classes and lifecycle
 
-Storage classes let customers pay less for data they rarely read, but retrieving it can cost more or take longer. These S3 classes were current in late 2026:
+**Storage classes** let customers pay less for data they rarely read in exchange for slower retrieval or a fee when they do read it. Under the hood, colder tiers cut cost by storing data on cheaper, slower drives, using wider erasure codes with less overhead, or keeping copies in only one zone when the customer can recreate the data.
 
-| Class | Zones | Minimum time | Minimum billable size | Retrieval |
-| --- | --- | ---: | ---: | --- |
-| Standard | at least 3 | none | none | milliseconds |
-| Intelligent-Tiering | at least 3 | none | none | milliseconds by default; objects under 128 KB aren't monitored |
-| Standard-IA | at least 3 | 30 days | 128 KB | milliseconds, with a retrieval fee |
-| One Zone-IA | 1 | 30 days | 128 KB | milliseconds, with a retrieval fee |
-| Glacier Instant Retrieval | at least 3 | 90 days | 128 KB | milliseconds, with a retrieval fee |
-| Glacier Flexible Retrieval | at least 3 | 90 days | none | minutes to hours |
-| Glacier Deep Archive | at least 3 | 180 days | none | hours |
-| Express One Zone | 1 | none | none | single-digit milliseconds |
-
-"Minimum time" is how long S3 charges for an object, even if it's deleted earlier. The classes are all [designed for eleven nines](https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage-class-intro.html), but Express One Zone and One Zone-IA can lose data if their zone is destroyed. Use either one only if you can recreate the data or have another copy. Intelligent-Tiering can also move objects to optional archive tiers, which take longer to read.
-
-In this design, colder classes can cost less by using a wider code such as 11+7, which takes 1.64× storage, or drives that have more capacity but support fewer reads. An archive can also use slower media if customers can wait hours for a restore. S3's class documentation describes how each class behaves, but doesn't say what hardware it uses.
-
-### Moving a backup to archive storage
-
-Pixie keeps a database backup for two years. Its lifecycle rules move it to Standard-IA after 30 days and Deep Archive after 120:
-
-![A backup starts in Standard, moves to Standard-IA after 30 days and to Deep Archive after 120, then expires after 730. For each move, the store copies its bytes to another extent, checks them and changes its location. The key and version ID stay the same.](assets/object-storage/14-lifecycle.svg)
-
-A scanner checks lifecycle rules against index snapshots every day. Reading 500 TB takes about 5.8 GB/s across the fleet, or 19 MB/s on each of 300 index nodes, so it uses follower replicas. The scan may be out of date, but each action checks the latest row before changing it:
-
-- To move an object, a worker copies its bytes to the new class and verifies them. The leader changes its location and class only if the same version, old location and current rules still apply. If the version is deleted or changed first, the new bytes go unused. Standard-IA can serve the object right away, but archived classes need a restore first. Large objects may be split across many extents, so the worker copies them all before changing the row or manifest once.
-- To expire an object, the leader checks again that the same version is due to expire, then deletes it or adds a delete marker. It also checks Object Lock. An old scan can't delete a new version with the same key.
-
-Before a new rule runs, show how many objects and bytes it will affect. Start with a small batch, limit its speed and make it easy to pause.
-
-### Checking whether a move saves money
-
-Suppose Standard costs $0.023 per GB-month, Standard-IA costs $0.0125, and moving 1,000 objects costs $0.01. These assumptions are close to S3's us-east-1 prices, but check [current pricing](https://aws.amazon.com/s3/pricing/) for a real estimate. The table shows how many months it takes to pay for the move:
-
-| Object size | Saved each month | Cost to move | Time to recover the cost |
-| ---: | ---: | ---: | ---: |
-| 128 KB | $0.0000013 | $0.00001 | 7.8 months |
-| 1 MB | $0.0000103 | $0.00001 | 1.0 month |
-| 10 MB | $0.0001025 | $0.00001 | 0.1 months |
-
-Sizes in this table are binary. It doesn't include retrieval, request or early deletion costs. Small objects can take a long time to pay for the move, so S3 [doesn't move objects under 128 KB by default](https://docs.aws.amazon.com/AmazonS3/latest/userguide/lifecycle-transition-general-considerations.html). For Glacier Flexible Retrieval and Deep Archive, S3 adds 40 KB to each object: 32 KB at the archive price and 8 KB at the Standard price. Combining small files can reduce these costs, but you may need to restore all of them to read one.
+**Lifecycle rules** automatically move objects to cheaper classes or delete them once they reach a set age (and cancel old unfinished multipart uploads). A daily background scan reads index followers to find eligible objects, then moves or deletes each one through a conditional update on the index leader so a stale scan never touches a newer version or a locked object.
 
 ---
 
-## 16. Security and tenant isolation
+## 15. Security and tenant isolation
 
 The front end checks each request in this order:
 
@@ -859,37 +659,22 @@ Limits on accounts, buckets and partitions keep one customer from slowing down o
 
 ---
 
-## 17. Replicating to another region
+## 16. Replicating to another region
 
-![A PUT commits in region A, adding a change event in the same transaction. A worker copies its bytes to region B, verifies them and commits the same version ID. Until then, region B doesn't have the new version.](assets/object-storage/15-cross-region.svg)
+Cross-region replication is asynchronous by default and works like a standard **transactional outbox** driven by background workers:
 
-Pixie replicates `pixie-photos` from region A to region B:
+1. Region A commits `v1` and appends a change event in the same Raft transaction, then returns `200` without waiting for Region B.
+2. A background worker reads the event, copies the bytes to Region B, verifies checksums, and commits the row under the same `version_id` (deduplicating retries and tagging the source region so B never replicates it back to A). Turning on replication copies only new writes; a separate backfill job copies existing objects.
 
-1. Region A commits v1 and its change event in one transaction, and the PUT returns without waiting for region B.
-2. A worker reads the event, copies the bytes to region B and verifies them.
-3. Region B commits a row with the same version ID and source order. If the event is delivered again, region B already has that version ID, so it doesn't add a second copy. Replicated changes record the region they came from, so B doesn't send them back to A.
+Three operational rules matter in interviews:
 
-The time between the two commits is the **replication lag**. If region A is lost, so are the changes that haven't reached region B. The amount of recent data you can afford to lose is the **recovery point objective (RPO)**. Track the age of the oldest event that hasn't been copied, because one stuck object can exceed the RPO while the average lag looks fine. S3 Replication Time Control is designed to copy [99.9% of objects within 15 minutes](https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication-time-control.html), which doesn't cover every object. To lose nothing, a PUT has to wait for both regions. That makes writes slower, and you'd have to decide what they do when one region is down.
-
-Turning on replication copies only new changes. A separate job copies existing objects, then compares versions and checksums. [S3's current rules](https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication-what-is-isnot-replicated.html) treat deletes differently:
-
-| Change in the source | What happens in the other region |
-| --- | --- |
-| A normal DELETE adds a delete marker | By default, the marker isn't copied. You can turn this on for rules that don't use tags. |
-| A specific version is permanently deleted | The deletion isn't copied, so a mistake or a stolen key in the source doesn't remove the copy. |
-| A lifecycle rule expires or moves an object | The action isn't copied, so each region needs its own rules. |
-
-A data deletion required by law therefore needs a separate, tracked request in each region. Keep the copy in another account, so credentials stolen from the source account can't delete it.
-
-Choose one region to accept writes for each bucket. Each region's index assigns its own `seq` numbers, so they can't decide which of two conflicting writes came last.
-
-Region A gets a [lease](../06-consistency/05-consensus-leases-and-fencing.md#10-leases-to-amortize-consensus) to write to the bucket from a small consensus group spread across three regions, so the group still works if A is lost. Each commit checks that the lease is still valid. If A can't renew it, A stops accepting writes when it expires. The group gives B a lease only after A's has expired, with extra time for clock errors and commits that are still running. Telling A to stop, or changing DNS, isn't enough. A network failure could stop A from getting the message while clients can still reach it. Without a lease, keep B read-only until you've confirmed that A has stopped.
-
-When A returns, compare versions, deletes and settings before moving any writes back. [Multi-Region and Disaster Recovery](../05-scaling-data/03-multi-region-and-disaster-recovery.md) covers failover in more detail.
+- Replication lag sets RPO: uncopied changes are lost if Region A dies permanently, so monitor the age of the *oldest* uncopied event rather than average lag. Zero RPO requires waiting for both regions on every `PUT`, which adds cross-region latency and forces a choice when one region is unreachable.
+- Permanent version deletes and lifecycle actions are not replicated (and delete markers are off by default in [S3](https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication-what-is-isnot-replicated.html)). Keep the replica in a separate account so a bug or stolen credentials in Region A cannot wipe Region B, and issue legally required deletions separately in each region.
+- Allow only one active write region per bucket because each region assigns its own `seq`. Region A holds a [write lease](../06-consistency/05-consensus-leases-and-fencing.md#10-leases-to-amortize-consensus) from a small three-region consensus group; Region B can take over writes only after A's lease expires (plus clock-skew margin), because DNS cutover alone risks split-brain if clients still reach A. Reconcile versions before failing back ([Multi-Region and Disaster Recovery](../05-scaling-data/03-multi-region-and-disaster-recovery.md)).
 
 ---
 
-## 18. Failure modes
+## 17. Failure modes
 
 ### A zone goes down
 
@@ -919,7 +704,7 @@ If the row exists but the bytes don't, return an error and treat it as possible 
 
 ### One bucket's writes get 503s while other partitions are idle
 
-Check the write rate for each partition and look at the newest keys. If every new key sorts last, splitting won't help (section 13). Keep the limit in place, add hash prefixes to new keys, and split those ranges before increasing traffic. If the keys are already spread out, a delayed split or an account limit may be the cause.
+Check the write rate for each partition and look at the newest keys. If every new key sorts last, splitting won't help (section 12). Keep the limit in place, add hash prefixes to new keys, and split those ranges before increasing traffic. If the keys are already spread out, a delayed split or an account limit may be the cause.
 
 ### A small prefix takes seconds to list
 
@@ -941,7 +726,7 @@ Don't shorten the safety period to free up space.
 
 ### Garbage collection deletes a live object
 
-Stop every job that can delete extents. Save its logs, the index backups and the extents it deleted, then find the affected rows. Compare their commit times with the write times in the record headers. A commit after six hours, a server-side copy that reused old bytes or a location update without a check would break the rules in section 14.
+Stop every job that can delete extents. Save its logs, the index backups and the extents it deleted, then find the affected rows. Compare their commit times with the write times in the record headers. A commit after six hours, a server-side copy that reused old bytes or a location update without a check would break the rules in section 13.
 
 If the extent is still in its safety period, verify it and restore its map entry. Otherwise, use a copy in another region or another backup. Find the rule that failed, test it with delayed commits and late workers, and audit other extents before cleanup starts again.
 
@@ -957,13 +742,13 @@ Bring back replicas until there's a majority again. If that isn't possible, rest
 
 ### A whole region goes down
 
-For each bucket, check the oldest change that hasn't been copied, along with settings, encryption keys and spare capacity in the other region. Work out which objects could be missing. Wait for the old region's write lease to expire, then move one bucket at a time and watch for errors and missing objects (section 17).
+For each bucket, check the oldest change that hasn't been copied, along with settings, encryption keys and spare capacity in the other region. Work out which objects could be missing. Wait for the old region's write lease to expire, then move one bucket at a time and watch for errors and missing objects (section 16).
 
 Once the second region accepts writes, don't send them back to the first if something goes wrong. Keep the second region in use or pause writes. Compare both regions before moving anything back.
 
 ---
 
-## 19. Migration playbook (S1)
+## 18. Migration playbook (S1)
 
 ![The store grows in four stages: a database and files on one server, three copies, packed extents with a range-partitioned index, then 5+4 encoding and several independent cells. Object keys and version IDs don't change when the storage layout changes.](assets/object-storage/16-growth.svg)
 
@@ -1005,11 +790,11 @@ Until the new range accepts a write, you can give ownership back using another n
 
 ### Moving extents between cells
 
-An extent ID includes its cell, so moving its data creates a new extent. Copy and verify the records, then change each row only if it still has the old location, as compaction does. Keep the old extent until the checks in section 14 are complete. Start with extents that are rarely read, limit the copying speed, and stop if repairs or customer requests slow down.
+An extent ID includes its cell, so moving its data creates a new extent. Copy and verify the records, then change each row only if it still has the old location, as compaction does. Keep the old extent until the checks in section 13 are complete. Start with extents that are rarely read, limit the copying speed, and stop if repairs or customer requests slow down.
 
 ---
 
-## 20. Staff-level tradeoffs
+## 19. Staff-level tradeoffs
 
 ### Cost model (S2)
 
@@ -1090,7 +875,7 @@ Azure, f4 and Haystack are described as they were when their papers came out, an
 
 ---
 
-## 21. Canonical prompts
+## 20. Canonical prompts
 
 | Prompt | What changes |
 | --- | --- |
@@ -1107,7 +892,7 @@ Azure's **block blobs** build an object from saved blocks, while its **append bl
 
 ---
 
-## 22. Drill questions
+## 21. Drill questions
 
 1. Trace the 2 MB PUT. When are the bytes durable, when is the photo visible, and what can happen if there's no response?
 <details><summary>Answer</summary>The bytes are durable after all three append replicas save them, but clients can't see them until the index commits. After that commit, the PUT may have worked even if the client didn't get a response. An internal commit retry uses the same version ID to get its original result. A client's new PUT can overwrite another change or create a new version, so it needs a condition and an operation ID when that matters.</details>
@@ -1118,7 +903,7 @@ Azure's **block blobs** build an object from saved blocks, while its **append bl
 3. A drive fails. Why don't its objects need new index rows?
 <details><summary>Answer</summary>Each index row stores an extent ID, offset and length, not a drive address. Repair reads five other fragments, rebuilds the missing one, then updates the extent map if its epoch hasn't changed. The objects keep the same location inside the extent.</details>
 
-4. Estimate the 5+4 loss rate with a 2% AFR and a 24-hour repair window. What does the result leave out?
+4. Estimate the 5+4 loss rate with a 2% annual drive failure rate and a 24-hour repair window. What does the result leave out?
 <details><summary>Answer</summary>The estimate is 9 × 0.02 × C(8, 4) × (0.02 × 24 / 8,760)⁴, or about 1.1 × 10⁻¹⁶ per extent per year. It assumes failures are independent and each repair takes the full window. It doesn't include rack or zone failures, hidden damage, software bugs, index loss or unwanted deletes, so it doesn't prove the full system has that durability.</details>
 
 5. One zone is permanently destroyed. Can a 5+4 store become fully protected using the other two?
@@ -1155,7 +940,7 @@ Azure's **block blobs** build an object from saved blocks, while its **append bl
 <details><summary>Answer</summary>Region B can only serve what it already received. The unreplicated objects are unavailable, or lost if region A can't be recovered. Before B accepts writes, A's write lease must have expired. When A returns, compare its objects and deletes before letting it accept writes. For no recent data loss, writes have to wait for both regions, which makes them slower and may stop them if either region is down.</details>
 
 16. You have the same traffic but objects average 64 KB. What changes?
-<details><summary>Answer</summary>There's 64 PB of customer data, which needs about 7,200 drives for 5+4. Reads still need about 30,000 drives to keep their use at 70% with a zone down. Packing objects into extents reduces extra metadata reads, but it doesn't reduce the number of objects customers read. Use more drives, NVMe or caching, based on measurements. In this model, both limits need the same number of drives when objects average about 270 KB.</details>
+<details><summary>Answer</summary>The 64 PB fits on about 7,200 drives with 5+4. Assume requests are spread evenly across zones. With a zone down, 400K GETs/s take one drive read each and 200K take five each, for 1.4M drive reads/s. At 70 reads/s per drive, you need 20,000 drives in the two surviving zones, or 30,000 installed across three. Reads therefore set the fleet size. In this model, both limits require the same number of drives at about 270 KB per object.</details>
 
 ### Mistakes that cost points
 
@@ -1172,7 +957,7 @@ Azure's **block blobs** build an object from saved blocks, while its **append bl
 
 ---
 
-## 23. Quick reference
+## 22. Quick reference
 
 The 90-second answer: the index maps each object version to an extent, offset and length, and the extent map lists the drives for that extent. A PUT saves the bytes on three replicas in three zones, then commits one index row in a Raft transaction. Only then does the object become visible and the PUT return. Full 1 GB extents are encoded with 5+4, with three fragments in each zone. If a zone and one more fragment are lost, the other five can still rebuild the data. A normal read takes one data fragment, while a degraded read takes the same range from five others. Repair updates the extent map, so object rows don't change. LIST reads keys in order from range partitions. To keep garbage collection from deleting live data, the index rejects new references after six hours, and cleanup waits at least 24 hours. Old extents are kept for at least seven days so backups can still use their data.
 
@@ -1187,9 +972,9 @@ The 90-second answer: the index maps each object version to an extent, offset an
 | Index | 500 TB per copy, 1.5 PB with three replicas and 50,000 partitions |
 | Extents | 1 billion at 1 GB each; nine 200 MB fragments after encoding |
 | 5+4 after losing a zone | six fragments remain and five are needed |
-| Rebuild a 16 TB drive | 96 TB of drive reads and writes; about 32 minutes when 5,000 drives each provide 10 MB/s |
-| Scrubbing | 30-day cycle, or about 6.2 MB/s per drive |
-| Estimated independent loss rate | 1.1 × 10⁻¹⁶ per extent per year with T = 24 hours; not the full durability result |
+| Drive repair | Rebuild fragments in parallel across many drives |
+| Scrubbing | Check blocks in the background and rebuild damaged bytes |
+| Data loss | Estimate overlapping failures during repair and assess shared failures separately |
 | Garbage collection | no new references after six hours; check after 24 hours; keep for at least seven days and while backups need it |
 | S3 scale limit | at least 3,500 writes or 11,000 reads a second for each partitioned prefix |
 | S3 multipart limits | 10,000 parts, 5 MiB to 5 GiB each; last part can be smaller; objects up to 50 TB |
@@ -1197,15 +982,15 @@ The 90-second answer: the index maps each object version to an extent, offset an
 The order to present in 45 minutes:
 
 1. Spend about 5 minutes on the object sizes, request rates, zone requirements and whether lists need to be ordered.
-2. Size drives for both capacity and reads, then size the index. Leave enough drives for one zone to be down.
-3. Draw the index, extent map and storage nodes. Trace `u42/sunset.jpg` through its PUT and GET, and show when it becomes visible.
-4. Compare three copies, 6+3, 10+4 and 5+4 across three zones. Then use one repair example to explain durability and what the calculation leaves out.
+2. Trace `u42/sunset.jpg` through a PUT and GET. Show where the replicas go and when the key becomes visible.
+3. Estimate capacity and reads from the workload. Show why the design packs small objects into extents and how the extent map lets them move.
+4. Compare three copies, 6+3, 10+4 and 5+4 across three zones. Recheck drive count when a zone goes down, then use one repair example to explain durability.
 5. Explain how multipart completion and garbage collection keep references to bytes safe. If asked about scaling, cover LIST and keys that always increase.
 6. Use the remaining time for a zone failure, a wrong delete or a region failure, then explain costs, team ownership and how you'd migrate safely.
 
 ---
 
-## 24. Related notes and references
+## 23. Related notes and references
 
 - [Storage Families](../04-storage/01-storage-families.md#object-storage) explains when an application should use object storage and how to publish an object and its database row safely.
 - [LSM Trees](../04-storage/04-lsm-trees.md) and [Bloom Filters](../09-specialized-structures/01-bloom-filters.md) explain how the index finds rows and skips files.

@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="250" viewBox="0 0 800 250" role="img">
+<title>Revoking an application share</title>
+<desc>The app issues an S3 URL at 14:00 UTC. Revoking the application share at 14:00:20 blocks future issuance. The issued S3 URL can still start requests until 14:01.</desc>
+<defs>
+  <marker id="arrow" viewBox="0 0 8 8" refX="7.5" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0 8 4 0 8z" fill="#5b626b"/></marker>
+  <marker id="blue-arrow" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#245a8a"/></marker>
+</defs>
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #20252b; font-size: 18px }
+  .heading { font-size: 21px; font-weight: 700 }
+  .strong { font-weight: 650 }
+  .small { font-size: 16px }
+  .muted { fill: #505761 }
+  .blue { fill: #245a8a; font-weight: 650 }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 17px }
+  .card { fill: #f6f7f8; stroke: #cbd0d5 }
+  .light { fill: #eaf1f7 }
+  .rule { stroke: #cbd0d5; stroke-width: 1 }
+  .guide { stroke: #a7aeb6; stroke-width: 1.4; stroke-dasharray: 4 5 }
+  .arrow { stroke: #5b626b; stroke-width: 1.7; marker-end: url(#arrow); fill: none }
+  .blue-arrow { stroke: #245a8a; stroke-width: 3.6; marker-end: url(#blue-arrow); fill: none }
+</style>
+<rect x=".5" y=".5" width="799" height="249" rx="13" fill="#fff" stroke="#d8dce0"/>
+
+<text x="28" y="37" class="heading">An app share and its issued S3 URL</text>
+<text x="28" y="120" class="strong">App share</text>
+<text x="28" y="190" class="strong">Issued S3 URL</text>
+<path d="M225 98 V220 M394 98 V220 M736 98 V220" class="guide"/>
+<text x="225" y="70" class="small strong" text-anchor="middle">14:00:00 UTC</text>
+<text x="394" y="70" class="small strong" text-anchor="middle">14:00:20</text>
+<text x="736" y="70" class="small strong" text-anchor="middle">14:01:00</text>
+<text x="225" y="90" class="small muted" text-anchor="middle">Issue URL</text>
+<text x="394" y="90" class="small muted" text-anchor="middle">Revoke share</text>
+<text x="736" y="90" class="small muted" text-anchor="middle">URL expires</text>
+<path d="M225 115 H394" stroke="#626b74" stroke-width="4"/>
+<path d="M394 115 H736" stroke="#a7aeb6" stroke-width="2" stroke-dasharray="5 5"/>
+<text x="309" y="141" class="small muted" text-anchor="middle">Active</text>
+<text x="565" y="141" class="small muted" text-anchor="middle">App stops issuing URLs</text>
+<path d="M225 184 H394" stroke="#626b74" stroke-width="4"/>
+<path d="M394 184 H736" stroke="#245a8a" stroke-width="4"/>
+<circle cx="736" cy="184" r="5" fill="#245a8a"/>
+<text x="565" y="212" class="small blue" text-anchor="middle">Existing URL can still start requests</text>
+
+</svg>

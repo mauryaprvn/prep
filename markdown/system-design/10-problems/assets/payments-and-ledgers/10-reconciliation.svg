@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 590" width="1200" height="590" role="img" aria-label="Operations, provider A&#x27;s report lines and the bank deposit compared; unmatched items become cases" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2933; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #5b6573; }
+  .okt { fill: #2f8a4a; }
+  .hlt { fill: #c8741f; }
+  .newt { fill: #3b6fd8; }
+  .band { font-size: 13px; font-weight: 600; letter-spacing: 1px; fill: #5b6573; }
+  .panel { fill: #f4f6fa; stroke: #d5dbe6; }
+  .box { fill: #ffffff; stroke: #c9ced6; stroke-width: 1.5; }
+  .box-ink { fill: #ffffff; stroke: #1f2933; stroke-width: 1.5; }
+  .box-new { fill: #ffffff; stroke: #3b6fd8; stroke-width: 2.5; }
+  .box-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
+  .box-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 2; }
+  .cell { fill: #eef0f3; stroke: #c9ced6; }
+  .cell-new { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .cell-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 1.5; }
+  .cell-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 1.5; }
+  .bar { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .bar-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
+  .ln { stroke: #1f2933; stroke-width: 2; fill: none; }
+  .ln-grey { stroke: #5b6573; stroke-width: 2; fill: none; }
+  .ln-hl { stroke: #c8741f; stroke-width: 2.5; fill: none; }
+  .ln-new { stroke: #3b6fd8; stroke-width: 2; fill: none; }
+  .ln-ok { stroke: #2f8a4a; stroke-width: 2; fill: none; }
+  .ln-dash { stroke: #5b6573; stroke-width: 1.5; fill: none; stroke-dasharray: 6 5; }
+  .axis { stroke: #c9ced6; stroke-width: 1.5; fill: none; }
+  .head { fill: #1f2933; }
+  .head-mute { fill: #5b6573; }
+  .head-hl { fill: #c8741f; }
+  .head-new { fill: #3b6fd8; }
+  .head-ok { fill: #2f8a4a; }
+  .dot { fill: #1f2933; }
+  .dot-t { fill: #ffffff; font-size: 13px; font-weight: 700; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-mute" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-hl" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-new" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-ok" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+<rect width="1200" height="590" fill="#ffffff"/>
+<rect class="panel" x="20" y="20" width="380" height="404" rx="12"/>
+<rect class="panel" x="416" y="20" width="440" height="404" rx="12"/>
+<rect class="panel" x="872" y="20" width="308" height="404" rx="12"/>
+<text class="band" font-size="15" x="40" y="50">FERNPAY'S OPERATIONS</text>
+<text class="band" font-size="15" x="436" y="50">PROVIDER A'S REPORT A-2291</text>
+<text class="band" font-size="15" x="892" y="50">BANK STATEMENT</text>
+<text class="muted" font-size="12" text-anchor="end" x="690" y="80">gross</text>
+<text class="muted" font-size="12" text-anchor="end" x="756" y="80">fee</text>
+<text class="muted" font-size="12" text-anchor="end" x="828" y="80">net</text>
+<rect class="cell-ok" x="36" y="90" width="348" height="56" rx="6"/>
+<text class="mono" font-size="14" font-weight="600" x="50" y="124">capture-7</text>
+<text class="muted" font-size="13" x="168" y="124">succeeded</text>
+<text class="mono" font-size="14" font-weight="600" text-anchor="end" x="370" y="124">30.00</text>
+<rect class="cell-ok" x="432" y="90" width="408" height="56" rx="6"/>
+<text class="mono" font-size="14" font-weight="600" x="446" y="124">capture-7</text>
+<text class="mono" font-size="14" text-anchor="end" x="690" y="124">30.00</text>
+<text class="mono" font-size="14" text-anchor="end" x="756" y="124">0.75</text>
+<text class="mono" font-size="14" font-weight="600" text-anchor="end" x="828" y="124">29.25</text>
+<rect class="cell-hl" x="36" y="170" width="348" height="56" rx="6"/>
+<text class="mono" font-size="14" font-weight="600" x="50" y="204">capture-8</text>
+<text class="muted" font-size="13" x="168" y="204">pending</text>
+<text class="mono" font-size="14" font-weight="600" text-anchor="end" x="370" y="204">50.00</text>
+<rect class="cell-ok" x="432" y="170" width="408" height="56" rx="6"/>
+<text class="mono" font-size="14" font-weight="600" x="446" y="204">capture-8</text>
+<text class="mono" font-size="14" text-anchor="end" x="690" y="204">50.00</text>
+<text class="mono" font-size="14" text-anchor="end" x="756" y="204">1.25</text>
+<text class="mono" font-size="14" font-weight="600" text-anchor="end" x="828" y="204">48.75</text>
+<text class="hlt" font-size="14" font-weight="600" text-anchor="middle" x="210" y="284">no operation</text>
+<rect class="cell-hl" x="432" y="250" width="408" height="56" rx="6"/>
+<text class="mono" font-size="14" font-weight="600" x="446" y="284">A-9907</text>
+<text class="mono" font-size="14" text-anchor="end" x="690" y="284">20.00</text>
+<text class="mono" font-size="14" text-anchor="end" x="756" y="284">0.50</text>
+<text class="mono" font-size="14" font-weight="600" text-anchor="end" x="828" y="284">19.50</text>
+<rect class="cell-hl" x="36" y="330" width="348" height="56" rx="6"/>
+<text class="mono" font-size="14" font-weight="600" x="50" y="364">capture-9</text>
+<text class="muted" font-size="13" x="168" y="364">succeeded</text>
+<text class="mono" font-size="14" font-weight="600" text-anchor="end" x="370" y="364">12.00</text>
+<text class="hlt" font-size="14" font-weight="600" text-anchor="middle" x="636" y="364">not in this report or an earlier one</text>
+<path class="ln-ok" d="M386,118 H428" marker-end="url(#hg)"/>
+<path class="ln-ok" d="M386,198 H428" marker-end="url(#hg)"/>
+<rect class="cell-ok" x="888" y="130" width="276" height="130" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="1026" y="162">one deposit</text>
+<text class="mono" font-size="20" font-weight="700" text-anchor="middle" x="1026" y="194">$97.50</text>
+<text class="muted" font-size="13" text-anchor="middle" x="1026" y="222">29.25 + 48.75 + 19.50</text>
+<text class="okt" font-size="13" font-weight="600" text-anchor="middle" x="1026" y="244">= 97.50, so it matches</text>
+<path class="ln-ok" d="M858,196 H884" marker-end="url(#hg)"/>
+<text font-size="13.5" x="892" y="300">capture-7: matched</text>
+<text font-size="13.5" x="892" y="328">capture-8: succeeded, finalize it</text>
+<text font-size="13.5" x="892" y="356">A-9907: unknown, open a case</text>
+<text font-size="13.5" x="892" y="384">capture-9: late, open a case</text>
+<rect class="panel" x="20" y="438" width="1160" height="132" rx="12"/>
+<text class="band" font-size="15" x="40" y="468">THE POSTING FOR THIS DEPOSIT</text>
+<rect class="cell-new" x="40" y="482" width="268" height="42" rx="6"/>
+<text class="newt" font-size="14" font-weight="700" x="52" y="508">D</text>
+<text font-size="14" font-weight="600" x="74" y="508">bank</text>
+<text class="mono" font-size="14" font-weight="600" text-anchor="end" x="296" y="508">97.50</text>
+<rect class="cell-new" x="324" y="482" width="268" height="42" rx="6"/>
+<text class="newt" font-size="14" font-weight="700" x="336" y="508">D</text>
+<text font-size="14" font-weight="600" x="358" y="508">costs</text>
+<text class="mono" font-size="14" font-weight="600" text-anchor="end" x="580" y="508">2.50</text>
+<rect class="cell" x="608" y="482" width="268" height="42" rx="6"/>
+<text class="muted" font-size="14" font-weight="700" x="620" y="508">C</text>
+<text font-size="14" font-weight="600" x="642" y="508">A-receivable</text>
+<text class="mono" font-size="14" font-weight="600" text-anchor="end" x="864" y="508">80.00</text>
+<rect class="cell-hl" x="892" y="482" width="268" height="42" rx="6"/>
+<text class="muted" font-size="14" font-weight="700" x="904" y="508">C</text>
+<text font-size="14" font-weight="600" x="926" y="508">unmatched money</text>
+<text class="mono" font-size="14" font-weight="600" text-anchor="end" x="1148" y="508">20.00</text>
+<text class="muted" font-size="14" text-anchor="middle" x="600" y="552">Debits 100.00 = credits 100.00. The unknown $20.00 stays in unmatched money until someone resolves its case.</text>
+</svg>

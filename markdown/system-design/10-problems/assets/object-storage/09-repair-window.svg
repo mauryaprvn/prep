@@ -1,80 +1,89 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 470" width="1200" height="470" role="img" aria-label="After one failure, repair returns a 5+4 extent to nine fragments. If four more fail before repair finishes, four remain and the data is lost" xml:space="preserve">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 248" width="1200" height="248" role="img" aria-label="Compact comparison of short vs long repair window T for a 5+4 extent. Left: narrow T finishes rebuilding back to 9 fragments safely. Right: wide T allows four more drives to fail, dropping below 5 needed and losing data; risk scales as T^4." xml:space="preserve">
 <style>
   text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2933; white-space: pre; }
   .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
   .muted { fill: #5b6573; }
   .okt { fill: #2f8a4a; }
   .hlt { fill: #c8741f; }
-  .newt { fill: #3b6fd8; }
-  .band { font-size: 13px; font-weight: 600; letter-spacing: 1px; fill: #5b6573; }
-  .panel { fill: #f4f6fa; stroke: #d5dbe6; }
-  .box { fill: #ffffff; stroke: #c9ced6; stroke-width: 1.5; }
-  .box-ink { fill: #ffffff; stroke: #1f2933; stroke-width: 1.5; }
-  .box-new { fill: #ffffff; stroke: #3b6fd8; stroke-width: 2.5; }
-  .box-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
-  .box-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 2; }
-  .cell { fill: #eef0f3; stroke: #c9ced6; }
-  .cell-new { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
-  .cell-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 1.5; }
-  .cell-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 1.5; }
-  .bar { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
-  .bar-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
-  .ln { stroke: #1f2933; stroke-width: 2; fill: none; }
-  .ln-grey { stroke: #5b6573; stroke-width: 2; fill: none; }
+  .panel { fill: #f4f6fa; stroke: #d5dbe6; stroke-width: 1.5; }
+  .win-ok { fill: #e4f4e8; stroke: #a8d5b5; stroke-width: 1; }
+  .win-hl { fill: #fdf3e7; stroke: #e6c29a; stroke-width: 1; }
+  .chip-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 1.2; }
+  .chip-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 1.2; }
+  .ln-ok { stroke: #2f8a4a; stroke-width: 2.5; fill: none; }
   .ln-hl { stroke: #c8741f; stroke-width: 2.5; fill: none; }
-  .ln-new { stroke: #3b6fd8; stroke-width: 2; fill: none; }
-  .ln-ok { stroke: #2f8a4a; stroke-width: 2; fill: none; }
-  .ln-dash { stroke: #5b6573; stroke-width: 1.5; fill: none; stroke-dasharray: 6 5; }
-  .axis { stroke: #c9ced6; stroke-width: 1.5; fill: none; }
-  .head { fill: #1f2933; }
-  .head-mute { fill: #5b6573; }
-  .head-hl { fill: #c8741f; }
-  .head-new { fill: #3b6fd8; }
-  .head-ok { fill: #2f8a4a; }
-  .dot { fill: #1f2933; }
-  .dot-t { fill: #ffffff; font-size: 13px; font-weight: 700; }
+  .ln-dash { stroke: #5b6573; stroke-width: 1.4; fill: none; stroke-dasharray: 5 4; }
+  .ln-axis { stroke: #5b6573; stroke-width: 1.5; fill: none; }
+  .head-m { fill: #5b6573; }
 </style>
-  <defs>
-    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
-    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-mute" d="M0,0 L10,5 L0,10 z"/></marker>
-    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-hl" d="M0,0 L10,5 L0,10 z"/></marker>
-    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-new" d="M0,0 L10,5 L0,10 z"/></marker>
-    <marker id="hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-ok" d="M0,0 L10,5 L0,10 z"/></marker>
-  </defs>
-<rect width="1200" height="470" fill="#ffffff"/>
-<rect class="panel" x="20" y="20" width="570" height="430" rx="12"/>
-<text class="okt" font-size="16" font-weight="600" x="40" y="54">Repair finishes in time</text>
-<text class="muted" font-size="13" x="40" y="84">fragments left</text>
-<text class="mono muted" font-size="13" text-anchor="end" x="78" y="105">9</text>
-<text class="mono muted" font-size="13" text-anchor="end" x="78" y="153">8</text>
-<text class="mono muted" font-size="13" text-anchor="end" x="78" y="201">7</text>
-<text class="mono muted" font-size="13" text-anchor="end" x="78" y="249">6</text>
-<text class="mono muted" font-size="13" text-anchor="end" x="78" y="297">5</text>
-<text class="mono muted" font-size="13" text-anchor="end" x="78" y="345">4</text>
-<rect class="cell" x="180" y="88" width="300" height="264" rx="0"/>
-<path class="ln-dash" d="M90,292 H570"/>
-<text class="muted" font-size="13" text-anchor="end" x="570" y="284">5 needed</text>
-<path class="ln-ok" d="M90,100 H180 V148 H480 V100 H570"/>
-<path class="ln-grey" d="M180,374 H480" marker-end="url(#hm)"/>
-<text class="muted" font-size="14" text-anchor="middle" x="330.0" y="396">repair window T</text>
-<text font-size="13" font-weight="600" x="194" y="174">1 of 9 fails</text>
-<text class="okt" font-size="13" font-weight="600" text-anchor="end" x="472" y="134">rebuilt</text>
-<rect class="panel" x="610" y="20" width="570" height="430" rx="12"/>
-<text class="hlt" font-size="16" font-weight="600" x="630" y="54">Four more fail first</text>
-<text class="muted" font-size="13" x="630" y="84">fragments left</text>
-<text class="mono muted" font-size="13" text-anchor="end" x="668" y="105">9</text>
-<text class="mono muted" font-size="13" text-anchor="end" x="668" y="153">8</text>
-<text class="mono muted" font-size="13" text-anchor="end" x="668" y="201">7</text>
-<text class="mono muted" font-size="13" text-anchor="end" x="668" y="249">6</text>
-<text class="mono muted" font-size="13" text-anchor="end" x="668" y="297">5</text>
-<text class="mono muted" font-size="13" text-anchor="end" x="668" y="345">4</text>
-<rect class="cell" x="770" y="88" width="300" height="264" rx="0"/>
-<path class="ln-dash" d="M680,292 H1160"/>
-<text class="muted" font-size="13" text-anchor="end" x="1160" y="284">5 needed</text>
-<path class="ln-hl" d="M680,100 H770 V148 H840 V196 H900 V244 H970 V292 H1030 V340 H1160"/>
-<path class="ln-grey" d="M770,374 H1070" marker-end="url(#hm)"/>
-<text class="muted" font-size="14" text-anchor="middle" x="920.0" y="396">repair window T</text>
-<text font-size="13" font-weight="600" x="780" y="170">1st</text>
-<text class="hlt" font-size="14" font-weight="600" x="1038" y="326">data lost</text>
-<text class="hlt" font-size="13" font-weight="600" x="850" y="336">4 left, 5 needed</text>
+<defs>
+  <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="head-m" d="M0,0 L10,5 L0,10 z"/></marker>
+</defs>
+<rect width="1200" height="248" fill="#ffffff"/>
+
+<!-- Left Panel: Short T -->
+<rect class="panel" x="20" y="14" width="566" height="220" rx="10"/>
+<text class="okt" font-size="14" font-weight="700" x="40" y="39">Short repair window T → recovers safely</text>
+<text class="muted" font-size="11" x="40" y="57">fragments left</text>
+
+<!-- Narrow shaded window T -->
+<rect class="win-ok" x="150" y="60" width="150" height="114"/>
+
+<!-- Y labels -->
+<text class="mono muted" font-size="11" text-anchor="end" x="68" y="72">9</text>
+<text class="mono muted" font-size="11" text-anchor="end" x="68" y="92">8</text>
+<text class="mono muted" font-size="11" text-anchor="end" x="68" y="112">7</text>
+<text class="mono muted" font-size="11" text-anchor="end" x="68" y="132">6</text>
+<text class="mono muted" font-size="11" text-anchor="end" x="68" y="152">5</text>
+<text class="mono muted" font-size="11" text-anchor="end" x="68" y="172">4</text>
+
+<!-- Dashed threshold 5 needed -->
+<line class="ln-dash" x1="78" y1="148" x2="562" y2="148"/>
+<text class="muted" font-size="11" text-anchor="end" x="560" y="142">5 needed</text>
+
+<!-- Green trace -->
+<polyline class="ln-ok" points="78,68 150,68 150,88 300,88 300,68 562,68"/>
+<text font-size="11.5" font-weight="600" x="158" y="106">1st fails</text>
+<text class="okt" font-size="11.5" font-weight="700" x="308" y="84">rebuilt to 9</text>
+
+<!-- T span arrow -->
+<path class="ln-axis" d="M150,183 H296" marker-end="url(#hm)"/>
+<text class="muted" font-size="11" text-anchor="middle" x="225" y="196">short T</text>
+
+<!-- Bottom takeaway chip -->
+<rect class="chip-ok" x="40" y="202" width="526" height="24" rx="5"/>
+<text class="okt" font-size="11.5" font-weight="600" text-anchor="middle" x="303" y="218">Fast repair closes the window before other drives fail</text>
+
+<!-- Right Panel: Long T -->
+<rect class="panel" x="614" y="14" width="566" height="220" rx="10"/>
+<text class="hlt" font-size="14" font-weight="700" x="634" y="39">Long repair window T → 4 more fail → data lost</text>
+<text class="muted" font-size="11" x="634" y="57">fragments left</text>
+
+<!-- Wide shaded window T -->
+<rect class="win-hl" x="744" y="60" width="330" height="114"/>
+
+<!-- Y labels -->
+<text class="mono muted" font-size="11" text-anchor="end" x="662" y="72">9</text>
+<text class="mono muted" font-size="11" text-anchor="end" x="662" y="92">8</text>
+<text class="mono muted" font-size="11" text-anchor="end" x="662" y="112">7</text>
+<text class="mono muted" font-size="11" text-anchor="end" x="662" y="132">6</text>
+<text class="mono muted" font-size="11" text-anchor="end" x="662" y="152">5</text>
+<text class="mono muted" font-size="11" text-anchor="end" x="662" y="172">4</text>
+
+<!-- Dashed threshold 5 needed -->
+<line class="ln-dash" x1="672" y1="148" x2="1156" y2="148"/>
+<text class="muted" font-size="11" text-anchor="end" x="1154" y="142">5 needed</text>
+
+<!-- Orange staircase -->
+<polyline class="ln-hl" points="672,68 744,68 744,88 814,88 814,108 886,108 886,128 962,128 962,148 1034,148 1034,168 1156,168"/>
+<text font-size="11.5" font-weight="600" x="752" y="105">1st</text>
+<text class="hlt" font-size="11.5" font-weight="700" x="1044" y="163">4 left → lost</text>
+
+<!-- Wide T span arrow -->
+<path class="ln-axis" d="M744,183 H1070" marker-end="url(#hm)"/>
+<text class="muted" font-size="11" text-anchor="middle" x="909" y="196">long repair window T</text>
+
+<!-- Bottom takeaway chip -->
+<rect class="chip-hl" x="634" y="202" width="526" height="24" rx="5"/>
+<text class="hlt" font-size="11.5" font-weight="600" text-anchor="middle" x="897" y="218">Risk grows as T⁴ (for 5+4): 7× longer T ≈ 2,400× higher loss risk</text>
 </svg>

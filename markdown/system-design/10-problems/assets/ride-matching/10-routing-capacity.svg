@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="271" viewBox="0 0 920 271" role="img" aria-labelledby="title">
+<title id="title">Burst requests expand into route pairs; pruning and reuse reduce map work</title>
+<style>
+text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+</style>
+<defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto"><path d="M1 1L7 4L1 7" fill="none" stroke="#53615f"/></marker></defs>
+<rect x=".5" y=".5" width="919" height="270" rx="3" fill="#fbfcfa" stroke="#d5ded9"/>
+<text class="mono" x="30" y="29" text-anchor="start" fill="#53615f" font-size="12" letter-spacing=".65">FLEET BURST · BEFORE ADMISSION</text>
+<text class="mono" x="30" y="74" text-anchor="start" fill="#885c49" font-size="19" font-weight="600">100,000/s</text>
+<text x="30" y="97" text-anchor="start" fill="#53615f" font-size="13" font-weight="450">new requests</text>
+<text class="mono" x="338" y="74" text-anchor="start" fill="#885c49" font-size="19" font-weight="600">125,000/s</text>
+<text x="338" y="97" text-anchor="start" fill="#53615f" font-size="13" font-weight="450">searches · ×1.25</text>
+<text class="mono" x="658" y="74" text-anchor="start" fill="#885c49" font-size="19" font-weight="600">2,500,000/s</text>
+<text x="658" y="97" text-anchor="start" fill="#53615f" font-size="13" font-weight="450">pairs · ×20</text>
+<path d="M189 75H302" fill="none" stroke="#53615f" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a)"/>
+<path d="M505 75H620" fill="none" stroke="#53615f" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a)"/>
+<path d="M28 117H892" fill="none" stroke="#d5ded9" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text class="mono" x="30" y="141" text-anchor="start" fill="#53615f" font-size="12" letter-spacing=".65">BUSY MARKET · SAME 500 SEARCHES/S</text>
+<text x="30" y="176" text-anchor="start" fill="#263333" font-size="13" font-weight="450">20 pairs/search</text>
+<text x="30" y="207" text-anchor="start" fill="#28675e" font-size="13" font-weight="550">8 pairs/search · 25% reused</text>
+<path d="M287 171h350" fill="none" stroke="#885c49" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M287 202h105" fill="none" stroke="#28675e" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<text class="mono" x="654" y="176" text-anchor="start" fill="#885c49" font-size="13" font-weight="550">10,000/s   7 replicas</text>
+<text class="mono" x="409" y="207" text-anchor="start" fill="#28675e" font-size="13" font-weight="550">3,000/s   2 replicas</text>
+<text x="30" y="245" text-anchor="start" fill="#53615f" font-size="13" font-weight="450">1,500 uncached pairs/s per healthy replica. Admission and retry budgets apply before routing.</text>
+</svg>

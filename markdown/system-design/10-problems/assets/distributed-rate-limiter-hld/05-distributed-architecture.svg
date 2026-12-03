@@ -1,113 +1,48 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="650" viewBox="0 0 1200 650" role="img" aria-labelledby="title description">
-  <title id="title">Regional search admission</title>
-  <desc id="description">A search for Acme user 42 goes through the edge and gateway in Europe. One RPC checks three Redis primaries. The route and tenant spend 12 points each. The user's check denies the request and the gateway returns 429. Policy publication and decision logging are asynchronous.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="308" viewBox="0 0 900 308" role="img" aria-labelledby="title desc">
+  <title id="title">Regional rate limiter</title>
+  <desc id="desc">The gateway checks a shared Redis bucket through the regional limiter before forwarding an upload or search. The policy store distributes snapshots independently.</desc>
   <style>
-    text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #192536 }
-    .title { font-size: 30px; font-weight: 700 }
-    .head { font-size: 21px; font-weight: 650 }
-    .detail { font-size: 18px; fill: #47566a }
-    .label { font-size: 17px; fill: #47566a }
-    .mono { font: 17px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace }
-    .zone { font-size: 17px; font-weight: 650; fill: #47566a }
-    .step text { font-size: 16px; font-weight: 700; fill: #fff; text-anchor: middle }
-    .step circle { fill: #203b59 }
-    .node { fill: #fff; stroke: #bcc8d6; stroke-width: 1.5 }
-    .owner { fill: #fff; stroke: #5f8bc0; stroke-width: 1.7 }
-    .boundary { fill: #f7f9fc; stroke: #d3dce7; stroke-width: 1.5 }
-    .refusal { fill: #fff4ef; stroke: #c77056; stroke-width: 1.6 }
-    .offpath { fill: #fff; stroke: #c7bcab; stroke-width: 1.5 }
-    .flow { fill: none; stroke: #203b59; stroke-width: 2.1; marker-end: url(#arrow) }
-    .bus { fill: none; stroke: #203b59; stroke-width: 2.1 }
-    .return { fill: none; stroke: #a84630; stroke-width: 2.3; marker-end: url(#return) }
-    .background { fill: none; stroke: #8c6835; stroke-width: 1.8; stroke-dasharray: 6 5; marker-end: url(#background) }
-    .conditional { fill: none; stroke: #788697; stroke-width: 1.8; stroke-dasharray: 3 5; marker-end: url(#conditional) }
-    .deny-text { fill: #8c351f }
+    text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #293733; }
+    .heading { font-size: 19px; font-weight: 650; }
+    .label { font-size: 15px; fill: #52635d; }
+    .band { font-size: 14px; font-weight: 650; letter-spacing: 1px; fill: #52635d; }
+    .arrow { fill: none; stroke: #54655e; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; marker-end: url(#arrowhead); }
+    .snapshot { stroke-dasharray: 4 5; }
   </style>
   <defs>
-    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#203b59"/></marker>
-    <marker id="return" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#a84630"/></marker>
-    <marker id="background" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#8c6835"/></marker>
-    <marker id="conditional" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#788697"/></marker>
+    <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M2 1L8 5L2 9" fill="none" stroke="#54655e" stroke-width="1.5"/>
+    </marker>
   </defs>
+  <rect x=".5" y=".5" width="899" height="307" rx="5" fill="#fbfcfa" stroke="#d5ded9"/>
+  <text class="band" x="34" y="35">UPLOAD AND SEARCH · EU REGION</text>
+  <path d="M34 49H866" stroke="#d5ded9"/>
 
-  <rect width="1200" height="650" fill="#fff"/>
-  <text x="32" y="48" class="title">Regional search admission</text>
-  <text x="1168" y="47" class="mono" text-anchor="end">GET /search   ·   user:42   ·   tenant:acme</text>
-  <path d="M32 70H1168" stroke="#d9e1eb"/>
-  <rect x="316" y="93" width="852" height="498" rx="12" class="boundary"/>
-  <text x="338" y="118" class="zone">Europe · eu</text>
+  <text class="heading" x="35" y="110">Client</text>
+  <path class="arrow" d="M103 104H253"/>
+  <text class="label" x="178" y="93" text-anchor="middle">API request</text>
 
-  <path d="M150 191H190" class="flow"/>
-  <path d="M302 191H344" class="flow"/>
-  <path d="M620 168H928" class="conditional"/>
-  <path d="M620 222H766Q776 222 776 232V244Q776 254 786 254H928" class="return"/>
-  <path d="M410 254V334" class="flow"/>
-  <path d="M554 334V254" class="flow"/>
-  <path d="M288 353H324V238H344" class="background"/>
-  <path d="M288 386H344" class="background"/>
-  <path d="M620 242H708V374H928" class="background"/>
-  <path d="M482 410V460H1018" class="bus"/>
-  <path d="M482 460H468V494" class="flow"/>
-  <path d="M735 460V494" class="flow"/>
-  <path d="M1018 460V494" class="flow"/>
-  <circle cx="735" cy="460" r="3.6" fill="#203b59"/>
+  <rect x="264" y="75" width="208" height="66" rx="4" fill="#fff" stroke="#d5ded9"/>
+  <text class="heading" x="282" y="103">API gateway</text>
+  <text class="label" x="282" y="124">Authenticate · match rules</text>
+  <path class="arrow" d="M483 104H688"/>
+  <text class="label" x="585" y="93" text-anchor="middle">On approval</text>
+  <text class="heading" x="704" y="103">Application</text>
+  <text class="label" x="704" y="124">Upload or search</text>
 
-  <rect x="32" y="151" width="118" height="80" rx="8" class="node"/>
-  <text x="91" y="183" class="head" text-anchor="middle">Client</text>
-  <text x="91" y="208" class="mono" text-anchor="middle">user:42</text>
-  <g class="step"><circle cx="170" cy="168" r="13"/><text x="170" y="174">1</text></g>
-  <rect x="190" y="151" width="112" height="80" rx="8" class="node"/>
-  <text x="246" y="183" class="head" text-anchor="middle">Edge</text>
-  <text x="246" y="208" class="detail" text-anchor="middle">Route to eu</text>
+  <path class="arrow" d="M368 149V189"/>
+  <text class="label" x="380" y="176">Check and consume</text>
+  <rect x="264" y="198" width="208" height="66" rx="4" fill="#fff" stroke="#d5ded9"/>
+  <text class="heading" x="282" y="226">Regional limiter</text>
+  <text class="label" x="282" y="247">Route checks by key</text>
+  <path class="arrow" d="M483 228H688"/>
+  <text class="label" x="585" y="217" text-anchor="middle">Refill and debit</text>
+  <rect x="696" y="198" width="170" height="66" rx="4" fill="#e8f0eb"/>
+  <text class="heading" x="711" y="226">Redis primary</text>
+  <text class="label" x="711" y="247">Owns the bucket</text>
 
-  <rect x="344" y="134" width="276" height="120" rx="8" class="owner"/>
-  <g class="step"><circle cx="370" cy="163" r="13"/><text x="370" y="169">2</text></g>
-  <text x="392" y="170" class="head">Gateway fleet</text>
-  <text x="364" y="202" class="detail">Authenticate and prefilter</text>
-  <text x="364" y="229" class="detail">Build checks from cached rules</text>
-
-  <rect x="928" y="136" width="212" height="66" rx="8" class="node"/>
-  <text x="948" y="164" class="head">Search service</text>
-  <text x="948" y="187" class="detail">On allow</text>
-  <rect x="928" y="222" width="212" height="66" rx="8" class="refusal"/>
-  <text x="948" y="250" class="head deny-text">429 to client</text>
-  <text x="948" y="274" class="detail">Personal search limit</text>
-  <g class="step"><circle cx="854" cy="254" r="13"/><text x="854" y="260">6</text></g>
-
-  <g class="step"><circle cx="410" cy="294" r="13"/><text x="410" y="300">3</text></g>
-  <text x="432" y="300" class="label">Check RPC</text>
-  <g class="step"><circle cx="554" cy="294" r="13"/><text x="554" y="300">5</text></g>
-  <text x="574" y="300" class="label">Three results</text>
-
-  <rect x="344" y="334" width="276" height="76" rx="8" class="owner"/>
-  <text x="364" y="366" class="head">Regional limiter service</text>
-  <text x="364" y="393" class="detail">Route checks, collect decisions</text>
-
-  <rect x="32" y="334" width="256" height="76" rx="8" class="offpath"/>
-  <text x="52" y="366" class="head">Policy store</text>
-  <text x="52" y="393" class="detail">Publishes version 42</text>
-  <rect x="928" y="334" width="212" height="76" rx="8" class="offpath"/>
-  <text x="948" y="366" class="head">Decision logs</text>
-  <text x="948" y="393" class="detail">Queued gateway event</text>
-
-  <g class="step"><circle cx="507" cy="435" r="13"/><text x="507" y="441">4</text></g>
-  <text x="527" y="441" class="label">Parallel checks by hash slot</text>
-  <text x="1140" y="441" class="zone" text-anchor="end">Redis Cluster</text>
-
-  <rect x="344" y="494" width="248" height="73" rx="8" class="node"/>
-  <text x="364" y="523" class="head">Primary 1 · route</text>
-  <text x="364" y="550" class="mono">88 → 76 points</text>
-  <rect x="605" y="494" width="260" height="73" rx="8" class="node"/>
-  <text x="625" y="523" class="head">Primary 2 · tenant</text>
-  <text x="625" y="550" class="mono">20 → 8 points</text>
-  <rect x="878" y="494" width="262" height="73" rx="8" class="refusal"/>
-  <text x="898" y="523" class="head deny-text">Primary 3 · user</text>
-  <text x="898" y="550" class="mono">0.1 token · needs 1</text>
-
-  <path d="M32 620H61" class="flow"/>
-  <text x="74" y="626" class="label">Request path</text>
-  <path d="M257 620H286" class="background"/>
-  <text x="299" y="626" class="label">Policy and events</text>
-  <path d="M508 620H537" class="conditional"/>
-  <text x="550" y="626" class="label">Path on allow</text>
+  <text class="heading" x="35" y="226">Policy store</text>
+  <text class="label" x="35" y="247">Publishes snapshots</text>
+  <path class="arrow snapshot" d="M186 227H253"/>
+  <path class="arrow snapshot" d="M221 227V127H253"/>
 </svg>

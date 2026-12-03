@@ -1,45 +1,26 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="393" viewBox="0 0 1200 393" role="img" aria-labelledby="title description">
-  <title id="title">Two requests and one token</title>
-  <desc id="description">When reads and debits can interleave, A and B both observe one available token and both allow. When the read and debit run in one atomic check, A spends the token and B observes zero and denies.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="247" viewBox="0 0 900 247" role="img" aria-labelledby="title desc">
+  <title id="title">Two requests and one upload token</title>
+  <desc id="desc">Separate reads let both requests use the same token. When each request runs one atomic operation, B sees the balance left by A and is denied.</desc>
   <style>
-    text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #192536 }
-    .title { font-size: 30px; font-weight: 700 }
-    .head { font-size: 21px; font-weight: 650 }
-    .detail { font-size: 18px; fill: #47566a }
-    .mono { font: 17px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace }
-    .deny { fill: #8c351f }
-    .allow { fill: #297258 }
+    text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #293733; }
+    .heading { font-size: 19px; font-weight: 650; }
+    .detail { font-size: 17px; }
+    .context { font-size: 15px; fill: #52635d; }
+    .outcome { font-size: 16px; font-weight: 600; }
   </style>
+  <rect x=".5" y=".5" width="899" height="246" rx="5" fill="#fbfcfa" stroke="#d5ded9"/>
+  <text class="context" x="34" y="32">12:00:06 · User 42 has one token after refill</text>
+  <path d="M34 47H866M450 64V224" stroke="#d5ded9"/>
 
-  <rect width="1200" height="393" fill="#fff"/>
-  <text x="32" y="48" class="title">Two requests and one token</text>
-  <text x="1168" y="47" class="mono" text-anchor="end">Same tick   ·   1 token left</text>
-  <path d="M32 70H1168" stroke="#d9e1eb"/>
+  <text class="heading" x="34" y="85">Separate reads and writes</text>
+  <text class="detail" x="34" y="122">A reads 1. B reads 1.</text>
+  <text class="detail" x="34" y="154">A saves 0. B also saves 0.</text>
+  <rect x="34" y="179" width="382" height="41" rx="4" fill="#edf0ee"/>
+  <text class="outcome" x="48" y="205">A allowed · B allowed</text>
 
-  <rect x="32" y="96" width="551" height="263" rx="12" fill="#f7f9fc" stroke="#d3dce7"/>
-  <text x="55" y="132" class="head">Separate read and debit commands</text>
-  <text x="558" y="160" class="detail" text-anchor="end">Balance</text>
-  <path d="M55 172H558M55 207H558M55 241H558M55 275H558" fill="none" stroke="#d9e1eb"/>
-  <text x="55" y="196" class="detail">A reads 1</text>
-  <text x="55" y="230" class="detail">B reads 1</text>
-  <text x="55" y="264" class="detail">A debits 1</text>
-  <text x="55" y="298" class="detail">B debits 1</text>
-  <g class="mono" text-anchor="end">
-    <text x="558" y="196">1</text><text x="558" y="230">1</text>
-    <text x="558" y="264">0</text><text x="558" y="298" class="deny">−1</text>
-  </g>
-  <rect x="55" y="311" width="503" height="31" rx="6" fill="#fff4ef"/>
-  <text x="67" y="333" class="detail deny">A and B both allow.</text>
-
-  <rect x="617" y="96" width="551" height="263" rx="12" fill="#f7f9fc" stroke="#d3dce7"/>
-  <text x="640" y="132" class="head">Refill, check, and debit in one script</text>
-  <text x="1143" y="160" class="detail" text-anchor="end">Balance</text>
-  <rect x="640" y="180" width="503" height="43" rx="7" fill="#fff" stroke="#bcc8d6"/>
-  <text x="656" y="207" class="detail">A reads 1 and spends it</text>
-  <text x="1127" y="207" class="mono" text-anchor="end">1 → 0</text>
-  <rect x="640" y="242" width="503" height="43" rx="7" fill="#fff" stroke="#bcc8d6"/>
-  <text x="656" y="269" class="detail">B reads 0 and leaves it unchanged</text>
-  <text x="1127" y="269" class="mono" text-anchor="end">0</text>
-  <rect x="640" y="311" width="503" height="31" rx="6" fill="#eaf5ee"/>
-  <text x="652" y="333" class="detail allow">A allows. B denies.</text>
+  <text class="heading" x="484" y="85">One atomic check per request</text>
+  <text class="detail" x="484" y="122">A sees 1 and saves 0.</text>
+  <text class="detail" x="484" y="154">B sees 0 and leaves it unchanged.</text>
+  <rect x="484" y="179" width="382" height="41" rx="4" fill="#e8f0eb"/>
+  <text class="outcome" x="498" y="205">A allowed · B denied</text>
 </svg>

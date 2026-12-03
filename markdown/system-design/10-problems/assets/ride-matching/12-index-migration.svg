@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="238" viewBox="0 0 920 238" role="img" aria-labelledby="title">
+<title id="title">Move reads after comparing the old and new indexes</title>
+<style>
+text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+</style>
+<defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto"><path d="M1 1L7 4L1 7" fill="none" stroke="#53615f"/></marker></defs>
+<rect x=".5" y=".5" width="919" height="237" rx="3" fill="#fbfcfa" stroke="#d5ded9"/>
+<text class="mono" x="238" y="29" text-anchor="start" fill="#53615f" font-size="12" letter-spacing=".65">SNAPSHOT</text>
+<path d="M238 42V168" fill="none" stroke="#d5ded9" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 4"/>
+<text class="mono" x="474" y="29" text-anchor="start" fill="#53615f" font-size="12" letter-spacing=".65">COMPARE</text>
+<path d="M474 42V168" fill="none" stroke="#d5ded9" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 4"/>
+<text class="mono" x="708" y="29" text-anchor="start" fill="#53615f" font-size="12" letter-spacing=".65">CUTOVER</text>
+<path d="M708 42V168" fill="none" stroke="#d5ded9" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 4"/>
+<text class="mono" x="30" y="74" text-anchor="start" fill="#53615f" font-size="12" letter-spacing=".65">POSTGIS</text>
+<text class="mono" x="30" y="139" text-anchor="start" fill="#53615f" font-size="12" letter-spacing=".65">SUPPLY</text>
+<path d="M173 69H708" fill="none" stroke="#53615f" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M708 69H892" fill="none" stroke="#53615f" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 4"/>
+<path d="M238 134H708" fill="none" stroke="#28675e" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 4"/>
+<path d="M708 134H892" fill="none" stroke="#28675e" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M240 78V122" fill="none" stroke="#53615f" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a)"/>
+<text x="266" y="60" text-anchor="start" fill="#53615f" font-size="13" font-weight="450">Serves requests</text>
+<text x="266" y="154" text-anchor="start" fill="#28675e" font-size="13" font-weight="450">Replay after cursor 610</text>
+<text x="492" y="121" text-anchor="start" fill="#28675e" font-size="13" font-weight="550">Shadow reads</text>
+<text x="722" y="120" text-anchor="start" fill="#28675e" font-size="13" font-weight="600">Serves requests</text>
+<text x="722" y="60" text-anchor="start" fill="#53615f" font-size="13" font-weight="450">Still receives writes</text>
+<path d="M827 156V178H773V85" fill="none" stroke="#53615f" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a)"/>
+<text x="846" y="184" text-anchor="start" fill="#53615f" font-size="12" font-weight="500">Rollback</text>
+<path d="M28 195H892" fill="none" stroke="#d5ded9" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="30" y="219" text-anchor="start" fill="#263333" font-size="13" font-weight="450">Gate the switch on candidate coverage, freshness and p99 search latency.</text>
+</svg>

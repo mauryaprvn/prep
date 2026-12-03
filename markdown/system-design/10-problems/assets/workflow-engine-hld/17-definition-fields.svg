@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="304" viewBox="0 0 1120 304" role="img" aria-labelledby="title desc">
+  <title id="title">Fields of the definition and one activity</title>
+  <desc id="desc">The definition names its entry and schema. One step names its queue, typed inputs and results, next step, timeout, retry behavior, and compensation.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#597085"/></marker>
+  </defs>
+  <style>
+    text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #172d41; }
+    .heading { font-size: 17px; font-weight: 700; }
+    .label { font-size: 15px; fill: #334d62; }
+    .small { font-size: 13px; fill: #40586d; }
+    .key, .value { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .key { font-size: 14px; fill: #40586d; }
+    .value { font-size: 15px; }
+    .number { font-size: 13px; font-weight: 700; fill: #23577e; }
+    .circle { fill: #edf5fb; stroke: #8baac2; }
+    .line { fill: none; stroke: #597085; stroke-width: 1.5; }
+    .grid { fill: none; stroke: #a4b4c1; stroke-width: 1; }
+    .dash { fill: none; stroke: #597085; stroke-width: 1.5; stroke-dasharray: 5 4; }
+    .box { fill: #fff; stroke: #a4b4c1; stroke-width: 1.15; }
+    .blue { fill: #edf5fc; }
+    .green { fill: #edf6f0; stroke: #8fb5a0; }
+    .amber { fill: #fff7eb; stroke: #c9ae84; }
+  </style>
+  <rect width="1120" height="304" fill="#fff"/>
+  <text x="20" y="25" class="heading" text-anchor="start">Definition row</text>
+  <path d="M20 35H1100V88H20Z M20 60H1100" class="grid"/>
+  <text x="30" y="52" class="key" text-anchor="start">namespace</text>
+  <text x="30" y="79" class="value" text-anchor="start">cluster-vending-prod</text>
+  <path d="M246 35V88" class="grid"/>
+  <text x="256" y="52" class="key" text-anchor="start">workflow</text>
+  <text x="256" y="79" class="value" text-anchor="start">create_cluster</text>
+  <path d="M416 35V88" class="grid"/>
+  <text x="426" y="52" class="key" text-anchor="start">version</text>
+  <text x="426" y="79" class="value" text-anchor="start">17</text>
+  <path d="M508 35V88" class="grid"/>
+  <text x="518" y="52" class="key" text-anchor="start">start_at</text>
+  <text x="518" y="79" class="value" text-anchor="start">ReserveCapacity</text>
+  <path d="M706 35V88" class="grid"/>
+  <text x="716" y="52" class="key" text-anchor="start">input_schema</text>
+  <text x="716" y="79" class="value" text-anchor="start">CreateClusterInput</text>
+  <path d="M949 35V88" class="grid"/>
+  <text x="959" y="52" class="key" text-anchor="start">run_timeout</text>
+  <text x="959" y="79" class="value" text-anchor="start">3h</text>
+  <text x="20" y="110" class="heading" text-anchor="start">Step row</text>
+  <path d="M20 120H1100V173H20Z M20 145H1100" class="grid"/>
+  <text x="30" y="137" class="key" text-anchor="start">step_id</text>
+  <text x="30" y="164" class="value" text-anchor="start">CreateControlPlane</text>
+  <path d="M213 120V173" class="grid"/>
+  <text x="223" y="137" class="key" text-anchor="start">queue</text>
+  <text x="223" y="164" class="value" text-anchor="start">cluster.controlplane.create.v1</text>
+  <path d="M500 120V173" class="grid"/>
+  <text x="510" y="137" class="key" text-anchor="start">input_schema</text>
+  <text x="510" y="164" class="value" text-anchor="start">ControlPlaneRequestV1</text>
+  <path d="M714 120V173" class="grid"/>
+  <text x="724" y="137" class="key" text-anchor="start">output_schema</text>
+  <text x="724" y="164" class="value" text-anchor="start">ControlPlaneResultV1</text>
+  <path d="M930 120V173" class="grid"/>
+  <text x="940" y="137" class="key" text-anchor="start">next</text>
+  <text x="940" y="164" class="value" text-anchor="start">CreateNodePools</text>
+  <text x="20" y="195" class="heading" text-anchor="start">Policies and input mapping stored with the step</text>
+  <path d="M20 205H1100V258H20Z M20 230H1100" class="grid"/>
+  <text x="30" y="222" class="key" text-anchor="start">input fields</text>
+  <text x="30" y="249" class="value" text-anchor="start">cluster_id, region</text>
+  <path d="M195 205V258" class="grid"/>
+  <text x="205" y="222" class="key" text-anchor="start">start_to_close_timeout</text>
+  <text x="205" y="249" class="value" text-anchor="start">45m</text>
+  <path d="M400 205V258" class="grid"/>
+  <text x="410" y="222" class="key" text-anchor="start">heartbeat_timeout</text>
+  <text x="410" y="249" class="value" text-anchor="start">60s</text>
+  <path d="M565 205V258" class="grid"/>
+  <text x="575" y="222" class="key" text-anchor="start">retry</text>
+  <text x="575" y="249" class="value" text-anchor="start">3 tries, 10s</text>
+  <path d="M701 205V258" class="grid"/>
+  <text x="711" y="222" class="key" text-anchor="start">compensate</text>
+  <text x="711" y="249" class="value" text-anchor="start">DeleteControlPlane</text>
+  <path d="M882 205V258" class="grid"/>
+  <text x="892" y="222" class="key" text-anchor="start">handler_contract</text>
+  <text x="892" y="249" class="value" text-anchor="start">CreateControlPlaneV1</text>
+</svg>

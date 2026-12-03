@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="231" viewBox="0 0 920 231" role="img" aria-labelledby="title">
+<title id="title">Offer O91 expires before a late acceptance arrives</title>
+<style>
+text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+</style>
+<defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto"><path d="M1 1L7 4L1 7" fill="none" stroke="#53615f"/></marker></defs>
+<rect x=".5" y=".5" width="919" height="230" rx="3" fill="#fbfcfa" stroke="#d5ded9"/>
+<text class="mono" x="219" y="30" text-anchor="middle" fill="#53615f" font-size="13" font-weight="500">09:00:00</text>
+<path d="M219 43V184" fill="none" stroke="#d5ded9" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 4"/>
+<text class="mono" x="463" y="30" text-anchor="middle" fill="#53615f" font-size="13" font-weight="500">09:00:15</text>
+<path d="M463 43V184" fill="none" stroke="#d5ded9" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 4"/>
+<text class="mono" x="630" y="30" text-anchor="middle" fill="#53615f" font-size="13" font-weight="500">09:00:16</text>
+<path d="M630 43V184" fill="none" stroke="#d5ded9" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 4"/>
+<text class="mono" x="818" y="30" text-anchor="middle" fill="#53615f" font-size="13" font-weight="500">09:00:17</text>
+<path d="M818 43V184" fill="none" stroke="#d5ded9" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 4"/>
+<text class="mono" x="30" y="83" text-anchor="start" fill="#53615f" font-size="12" letter-spacing=".65">REQUEST R42</text>
+<text class="mono" x="30" y="128" text-anchor="start" fill="#53615f" font-size="12" letter-spacing=".65">OLD OFFER O91</text>
+<text class="mono" x="30" y="173" text-anchor="start" fill="#53615f" font-size="12" letter-spacing=".65">DRIVER D7</text>
+<path d="M219 79H876 M219 124H876 M219 169H876" fill="none" stroke="#d5ded9" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="219" y="63" width="244" height="25" rx="2" fill="#eff2ef" stroke="none"/>
+<text x="231" y="80" text-anchor="start" fill="#263333" font-size="14" font-weight="450">Offered to D7 · O91</text>
+<rect x="463" y="63" width="167" height="25" rx="2" fill="#f4ede7" stroke="none"/>
+<text x="478" y="80" text-anchor="start" fill="#885c49" font-size="14" font-weight="450">Searching</text>
+<rect x="630" y="63" width="246" height="25" rx="2" fill="#e7f0eb" stroke="none"/>
+<text x="644" y="80" text-anchor="start" fill="#28675e" font-size="14" font-weight="450">Offered to D8 · O92</text>
+<rect x="219" y="109" width="244" height="25" rx="2" fill="#eff2ef" stroke="none"/>
+<text x="231" y="126" text-anchor="start" fill="#263333" font-size="14" font-weight="450">Pending</text>
+<rect x="463" y="109" width="413" height="25" rx="2" fill="#f4ede7" stroke="none"/>
+<text x="478" y="126" text-anchor="start" fill="#885c49" font-size="14" font-weight="450">Expired</text>
+<circle cx="818" cy="169" r="3.5" fill="#885c49" stroke="#885c49" stroke-width="1.2"/>
+<text class="mono" x="805" y="157" text-anchor="end" fill="#885c49" font-size="13" font-weight="550">Accept(O91) → expired</text>
+<text x="30" y="209" text-anchor="start" fill="#28675e" font-size="14" font-weight="550">The response names O91. O92 stays with D8.</text>
+</svg>

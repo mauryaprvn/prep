@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="254" viewBox="0 0 1120 254" role="img" aria-labelledby="title desc">
+  <title id="title">Polling, durable claim and results</title>
+  <desc id="desc">The worker advertises capacity. Matching checks compatibility. The run shard commits a lease before the worker starts.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#597085"/></marker>
+  </defs>
+  <style>
+    text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #172d41; }
+    .heading { font-size: 17px; font-weight: 700; }
+    .label { font-size: 15px; fill: #334d62; }
+    .small { font-size: 13px; fill: #40586d; }
+    .key, .value { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .key { font-size: 14px; fill: #40586d; }
+    .value { font-size: 15px; }
+    .number { font-size: 13px; font-weight: 700; fill: #23577e; }
+    .circle { fill: #edf5fb; stroke: #8baac2; }
+    .line { fill: none; stroke: #597085; stroke-width: 1.5; }
+    .grid { fill: none; stroke: #a4b4c1; stroke-width: 1; }
+    .dash { fill: none; stroke: #597085; stroke-width: 1.5; stroke-dasharray: 5 4; }
+    .box { fill: #fff; stroke: #a4b4c1; stroke-width: 1.15; }
+    .blue { fill: #edf5fc; }
+    .green { fill: #edf6f0; stroke: #8fb5a0; }
+    .amber { fill: #fff7eb; stroke: #c9ae84; }
+  </style>
+  <rect width="1120" height="254" fill="#fff"/>
+  <path d="M306 79H399" class="line" marker-end="url(#arrow)"/><text x="352.5" y="70" class="small" text-anchor="middle">PollTask</text>
+  <path d="M716 79H810" class="line" marker-end="url(#arrow)"/><text x="763" y="70" class="small" text-anchor="middle">Assignment</text>
+  <rect x="20" y="37" width="286" height="106" rx="7" class="box "/>
+  <circle cx="38" cy="58" r="11" class="circle"/><text x="38" y="62" class="number" text-anchor="middle">1</text>
+  <text x="56" y="64" class="heading" text-anchor="start">Worker manager</text>
+  <text x="34" y="88" class="label" text-anchor="start">Reserve a free execution slot</text>
+  <text x="34" y="107" class="label" text-anchor="start">Poll with queue and contract</text>
+  <rect x="399" y="37" width="317" height="106" rx="7" class="box blue"/>
+  <circle cx="417" cy="58" r="11" class="circle"/><text x="417" y="62" class="number" text-anchor="middle">2</text>
+  <text x="435" y="64" class="heading" text-anchor="start">Matching and run shard</text>
+  <text x="413" y="88" class="label" text-anchor="start">Select compatible ready work</text>
+  <text x="413" y="107" class="label" text-anchor="start">Commit a42 · attempt 1 · L1</text>
+  <rect x="810" y="37" width="288" height="106" rx="7" class="box "/>
+  <circle cx="828" cy="58" r="11" class="circle"/><text x="828" y="62" class="number" text-anchor="middle">3</text>
+  <text x="846" y="64" class="heading" text-anchor="start">Worker handler</text>
+  <text x="824" y="88" class="label" text-anchor="start">Run provider operation</text>
+  <text x="824" y="107" class="label" text-anchor="start">Heartbeat and report outcome</text>
+  <path d="M955 143V183H556V143" class="line" marker-end="url(#arrow)"/>
+  <text x="754" y="173" class="small" text-anchor="middle">Heartbeat or completion using L1</text>
+  <text x="557" y="222" class="label" text-anchor="middle">Attempt deadline lives on the run shard</text>
+</svg>

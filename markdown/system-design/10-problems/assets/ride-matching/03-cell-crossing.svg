@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="231" viewBox="0 0 920 231" role="img" aria-labelledby="title">
+<title id="title">A cross-cell move and a delayed removal</title>
+<style>
+text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+</style>
+<defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto"><path d="M1 1L7 4L1 7" fill="none" stroke="#53615f"/></marker></defs>
+<rect x=".5" y=".5" width="919" height="230" rx="3" fill="#fbfcfa" stroke="#d5ded9"/>
+<text class="mono" x="30" y="29" text-anchor="start" fill="#53615f" font-size="12" letter-spacing=".65">PICKUP NEAR A CELL BOUNDARY</text>
+<text class="mono" x="406" y="29" text-anchor="start" fill="#53615f" font-size="12" letter-spacing=".65">MUTATIONS AT THE CELL OWNERS</text>
+<path d="M360 23V205" fill="none" stroke="#d5ded9" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M50 90L116 53L181 90V162L116 199L50 162Z" fill="#eff2ef" stroke="#d5ded9"/>
+<path d="M181 90L246 53L312 90V162L246 199L181 162Z" fill="#e7f0eb" stroke="#d5ded9"/>
+<text class="mono" x="111" y="87" text-anchor="middle" fill="#53615f" font-size="12" letter-spacing=".65">A</text>
+<text class="mono" x="250" y="87" text-anchor="middle" fill="#53615f" font-size="12" letter-spacing=".65">B</text>
+<circle cx="169" cy="111" r="3.5" fill="#885c49" stroke="#885c49" stroke-width="1.2"/>
+<text x="157" y="112" text-anchor="end" fill="#885c49" font-size="13" font-weight="500">Pickup</text>
+<circle cx="142" cy="145" r="3.5" fill="#53615f" stroke="#53615f" stroke-width="1.2"/>
+<circle cx="221" cy="145" r="3.5" fill="#28675e" stroke="#28675e" stroke-width="1.2"/>
+<path d="M150 145H211" fill="none" stroke="#53615f" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a)"/>
+<text class="mono" x="142" y="169" text-anchor="middle" fill="#53615f" font-size="12" font-weight="450">D7 · 81</text>
+<text class="mono" x="221" y="169" text-anchor="middle" fill="#28675e" font-size="12" font-weight="550">D7 · 82</text>
+<path d="M405 90H891" fill="none" stroke="#d5ded9" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text class="mono" x="406" y="75" text-anchor="start" fill="#53615f" font-size="14" font-weight="600">82</text>
+<text x="459" y="75" text-anchor="start" fill="#263333" font-size="14" font-weight="450">Add D7 to B</text>
+<text x="680" y="75" text-anchor="start" fill="#53615f" font-size="13" font-weight="450">Remove D7 from A through 82</text>
+<path d="M405 135H891" fill="none" stroke="#d5ded9" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text class="mono" x="406" y="120" text-anchor="start" fill="#28675e" font-size="14" font-weight="600">83</text>
+<text x="459" y="120" text-anchor="start" fill="#263333" font-size="14" font-weight="450">D7 returns to A</text>
+<text x="680" y="120" text-anchor="start" fill="#53615f" font-size="13" font-weight="450">A stores version 83</text>
+<path d="M405 181H891" fill="none" stroke="#d5ded9" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text class="mono" x="406" y="166" text-anchor="start" fill="#53615f" font-size="14" font-weight="600">82</text>
+<text x="459" y="166" text-anchor="start" fill="#263333" font-size="14" font-weight="450">Delayed removal reaches A</text>
+<text x="680" y="166" text-anchor="start" fill="#28675e" font-size="13" font-weight="450">Ignore it. 83 is newer.</text>
+<text x="406" y="209" text-anchor="start" fill="#28675e" font-size="14" font-weight="600">Search A + B. Keep the newest result per driver.</text>
+</svg>

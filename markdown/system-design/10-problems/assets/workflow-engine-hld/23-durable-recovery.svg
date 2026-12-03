@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="190" viewBox="0 0 1120 190" role="img" aria-labelledby="title desc">
+  <title id="title">Rebuilding work from durable records</title>
+  <desc id="desc">The current owner loads history and live records. A reconciler proposes repairs. The owning shard checks ownership and current state before accepting them.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#597085"/></marker>
+  </defs>
+  <style>
+    text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #172d41; }
+    .heading { font-size: 17px; font-weight: 700; }
+    .label { font-size: 15px; fill: #334d62; }
+    .small { font-size: 13px; fill: #40586d; }
+    .key, .value { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .key { font-size: 14px; fill: #40586d; }
+    .value { font-size: 15px; }
+    .number { font-size: 13px; font-weight: 700; fill: #23577e; }
+    .circle { fill: #edf5fb; stroke: #8baac2; }
+    .line { fill: none; stroke: #597085; stroke-width: 1.5; }
+    .grid { fill: none; stroke: #a4b4c1; stroke-width: 1; }
+    .dash { fill: none; stroke: #597085; stroke-width: 1.5; stroke-dasharray: 5 4; }
+    .box { fill: #fff; stroke: #a4b4c1; stroke-width: 1.15; }
+    .blue { fill: #edf5fc; }
+    .green { fill: #edf6f0; stroke: #8fb5a0; }
+    .amber { fill: #fff7eb; stroke: #c9ae84; }
+  </style>
+  <rect width="1120" height="190" fill="#fff"/>
+  <path d="M322 88H402" class="line" marker-end="url(#arrow)"/><text x="362" y="79" class="small" text-anchor="middle">Scan</text>
+  <path d="M725 88H805" class="line" marker-end="url(#arrow)"/><text x="765" y="79" class="small" text-anchor="middle">Command</text>
+  <rect x="20" y="29" width="302" height="117" rx="7" class="box blue"/>
+  <circle cx="38" cy="50" r="11" class="circle"/><text x="38" y="54" class="number" text-anchor="middle">1</text>
+  <text x="56" y="56" class="heading" text-anchor="start">Load durable records</text>
+  <text x="34" y="80" class="label" text-anchor="start">Current owner epoch</text>
+  <text x="34" y="99" class="label" text-anchor="start">History and live work rows</text>
+  <text x="34" y="118" class="label" text-anchor="start">READY · expired lease · due wait</text>
+  <rect x="402" y="29" width="323" height="117" rx="7" class="box "/>
+  <circle cx="420" cy="50" r="11" class="circle"/><text x="420" y="54" class="number" text-anchor="middle">2</text>
+  <text x="438" y="56" class="heading" text-anchor="start">Choose a repair</text>
+  <text x="416" y="80" class="label" text-anchor="start">Reissue ready work</text>
+  <text x="416" y="99" class="label" text-anchor="start">Submit lease expiry</text>
+  <text x="416" y="118" class="label" text-anchor="start">Submit due timer</text>
+  <rect x="805" y="29" width="293" height="117" rx="7" class="box green"/>
+  <circle cx="823" cy="50" r="11" class="circle"/><text x="823" y="54" class="number" text-anchor="middle">3</text>
+  <text x="841" y="56" class="heading" text-anchor="start">Check at the run shard</text>
+  <text x="819" y="80" class="label" text-anchor="start">Verify epoch and generation</text>
+  <text x="819" y="99" class="label" text-anchor="start">Apply only if still eligible</text>
+  <text x="819" y="118" class="label" text-anchor="start">Commit changes when needed</text>
+</svg>

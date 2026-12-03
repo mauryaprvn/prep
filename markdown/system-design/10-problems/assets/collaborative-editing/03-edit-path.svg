@@ -1,0 +1,117 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 660" width="1200" height="660" role="img" aria-label="Alice&#x27;s edit becomes revision 1013 and Bob&#x27;s becomes 1014; each is committed before it is acknowledged and shared" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2933; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #5b6573; }
+  .okt { fill: #2f8a4a; }
+  .hlt { fill: #c8741f; }
+  .newt { fill: #3b6fd8; }
+  .band { font-size: 13px; font-weight: 600; letter-spacing: 1px; fill: #5b6573; }
+  .panel { fill: #f4f6fa; stroke: #d5dbe6; }
+  .box { fill: #ffffff; stroke: #c9ced6; stroke-width: 1.5; }
+  .box-ink { fill: #ffffff; stroke: #1f2933; stroke-width: 1.5; }
+  .box-new { fill: #ffffff; stroke: #3b6fd8; stroke-width: 2.5; }
+  .box-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
+  .box-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 2; }
+  .cell { fill: #eef0f3; stroke: #c9ced6; }
+  .cell-new { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .cell-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 1.5; }
+  .cell-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 1.5; }
+  .bar { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .bar-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
+  .ln { stroke: #1f2933; stroke-width: 2; fill: none; }
+  .ln-grey { stroke: #5b6573; stroke-width: 2; fill: none; }
+  .ln-hl { stroke: #c8741f; stroke-width: 2.5; fill: none; }
+  .ln-new { stroke: #3b6fd8; stroke-width: 2; fill: none; }
+  .ln-ok { stroke: #2f8a4a; stroke-width: 2; fill: none; }
+  .ln-dash { stroke: #5b6573; stroke-width: 1.5; fill: none; stroke-dasharray: 6 5; }
+  .axis { stroke: #c9ced6; stroke-width: 1.5; fill: none; }
+  .head { fill: #1f2933; }
+  .head-mute { fill: #5b6573; }
+  .head-hl { fill: #c8741f; }
+  .head-new { fill: #3b6fd8; }
+  .head-ok { fill: #2f8a4a; }
+  .dot { fill: #1f2933; }
+  .dot-t { fill: #ffffff; font-size: 13px; font-weight: 700; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-mute" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-hl" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-new" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-ok" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+<rect width="1200" height="660" fill="#ffffff"/>
+<rect class="box" x="22" y="20" width="176" height="40" rx="8"/>
+<text font-size="14" font-weight="600" text-anchor="middle" x="110" y="45">Alice's client A7</text>
+<path class="ln-dash" d="M110,62 V600"/>
+<rect class="box" x="252" y="20" width="176" height="40" rx="8"/>
+<text font-size="14" font-weight="600" text-anchor="middle" x="340" y="45">edges</text>
+<path class="ln-dash" d="M340,62 V600"/>
+<rect class="box-new" x="512" y="20" width="176" height="40" rx="8"/>
+<text font-size="14" font-weight="600" text-anchor="middle" x="600" y="45">room on S4</text>
+<path class="ln-dash" d="M600,62 V600"/>
+<rect class="box" x="772" y="20" width="176" height="40" rx="8"/>
+<text font-size="14" font-weight="600" text-anchor="middle" x="860" y="45">revision log</text>
+<path class="ln-dash" d="M860,62 V600"/>
+<rect class="box" x="1002" y="20" width="176" height="40" rx="8"/>
+<text font-size="14" font-weight="600" text-anchor="middle" x="1090" y="45">Bob's client B3</text>
+<path class="ln-dash" d="M1090,62 V600"/>
+<rect x="46" y="72" width="128" height="22" fill="#ffffff"/>
+<text class="mono okt" font-size="13" font-weight="600" text-anchor="middle" x="110" y="88">Ship on Friday</text>
+<path class="ln-new" d="M116,128 H594" marker-end="url(#hb)"/>
+<rect x="156.8" y="104" width="136.4" height="18" fill="#ffffff"/>
+<text class="mono newt" font-size="13" font-weight="600" text-anchor="middle" x="225" y="118">insert(5, "on ")</text>
+<text class="muted" font-size="13" text-anchor="middle" x="225" y="148">A7:31, base 1012</text>
+<circle class="dot" cx="22" cy="124" r="11"/>
+<text class="dot-t" font-size="13" text-anchor="middle" x="22" y="128.5">1</text>
+<circle class="dot" cx="340" cy="128" r="11"/>
+<text class="dot-t" font-size="13" text-anchor="middle" x="340" y="132.5">2</text>
+<text class="muted" font-size="12" x="358" y="148">d42 is in slot 812, on S4</text>
+<rect class="cell-new" x="490" y="160" width="220" height="32" rx="6"/>
+<text font-size="13" font-weight="600" text-anchor="middle" x="600" y="181">check role, size, format, id</text>
+<circle class="dot" cx="472" cy="176" r="11"/>
+<text class="dot-t" font-size="13" text-anchor="middle" x="472" y="180.5">3</text>
+<path class="ln-new" d="M606,230 H854" marker-end="url(#hb)"/>
+<rect x="638.1" y="206" width="183.8" height="18" fill="#ffffff"/>
+<text class="mono newt" font-size="13" font-weight="600" text-anchor="middle" x="730.0" y="220">append 1013, epoch 307</text>
+<circle class="dot" cx="886" cy="226" r="11"/>
+<text class="dot-t" font-size="13" text-anchor="middle" x="886" y="230.5">4</text>
+<path class="ln-grey" d="M1084,268 H606" marker-end="url(#hm)"/>
+<rect x="898.9" y="244" width="152.20000000000002" height="18" fill="#ffffff"/>
+<text class="mono" font-size="13" font-weight="600" text-anchor="middle" x="975" y="258">insert(11, " 5pm")</text>
+<text class="muted" font-size="13" text-anchor="middle" x="975" y="288">B3:12, base 1012</text>
+<path class="ln-ok" d="M854,308 H606" marker-end="url(#hg)"/>
+<rect x="638.75" y="284" width="182.5" height="18" fill="#ffffff"/>
+<text class="okt" font-size="13" font-weight="600" text-anchor="middle" x="730.0" y="298">committed in 2 of 3 zones</text>
+<path class="ln-ok" d="M594,350 H116" marker-end="url(#hg)"/>
+<rect x="433.4" y="326" width="73.2" height="18" fill="#ffffff"/>
+<text class="mono okt" font-size="13" font-weight="600" text-anchor="middle" x="470" y="340">ack 1013</text>
+<path class="ln-ok" d="M606,350 H1084" marker-end="url(#hg)"/>
+<rect x="918.65" y="326" width="112.7" height="18" fill="#ffffff"/>
+<text class="mono okt" font-size="13" font-weight="600" text-anchor="middle" x="975" y="340">revision 1013</text>
+<rect class="cell-new" x="490" y="370" width="220" height="46" rx="6"/>
+<text font-size="13" font-weight="600" text-anchor="middle" x="600" y="389">move B3:12 past 1013</text>
+<text class="mono newt" font-size="13" font-weight="600" text-anchor="middle" x="600" y="407">index 11 becomes 14</text>
+<circle class="dot" cx="472" cy="393" r="11"/>
+<text class="dot-t" font-size="13" text-anchor="middle" x="472" y="397.5">5</text>
+<path class="ln-new" d="M606,454 H854" marker-end="url(#hb)"/>
+<rect x="638.1" y="430" width="183.8" height="18" fill="#ffffff"/>
+<text class="mono newt" font-size="13" font-weight="600" text-anchor="middle" x="730.0" y="444">append 1014, epoch 307</text>
+<path class="ln-ok" d="M854,494 H606" marker-end="url(#hg)"/>
+<rect x="693.95" y="470" width="72.1" height="18" fill="#ffffff"/>
+<text class="okt" font-size="13" font-weight="600" text-anchor="middle" x="730.0" y="484">committed</text>
+<path class="ln-ok" d="M594,536 H116" marker-end="url(#hg)"/>
+<rect x="413.65" y="512" width="112.7" height="18" fill="#ffffff"/>
+<text class="mono okt" font-size="13" font-weight="600" text-anchor="middle" x="470" y="526">revision 1014</text>
+<path class="ln-ok" d="M606,536 H1084" marker-end="url(#hg)"/>
+<rect x="938.4" y="512" width="73.2" height="18" fill="#ffffff"/>
+<text class="mono okt" font-size="13" font-weight="600" text-anchor="middle" x="975" y="526">ack 1014</text>
+<circle class="dot" cx="22" cy="532" r="11"/>
+<text class="dot-t" font-size="13" text-anchor="middle" x="22" y="536.5">6</text>
+<rect class="cell-ok" x="10" y="580" width="200" height="40" rx="6"/>
+<text class="mono" font-size="14" font-weight="600" text-anchor="middle" x="110" y="605">Ship on Friday 5pm</text>
+<rect class="cell-ok" x="990" y="580" width="200" height="40" rx="6"/>
+<text class="mono" font-size="14" font-weight="600" text-anchor="middle" x="1090" y="605">Ship on Friday 5pm</text>
+<text class="muted" font-size="14" text-anchor="middle" x="600" y="645">Nobody sees a revision, and no edit is acknowledged, until its append commits.</text>
+</svg>

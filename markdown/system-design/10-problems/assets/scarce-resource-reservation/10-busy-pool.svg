@@ -1,0 +1,128 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 440" width="1200" height="440" role="img" aria-label="Four ways to claim 100,000 pairs: one row locked for 20 or 4 ms, 16 buckets, or groups of 100 claims" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2933; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #5b6573; }
+  .okt { fill: #2f8a4a; }
+  .hlt { fill: #c8741f; }
+  .newt { fill: #3b6fd8; }
+  .band { font-size: 13px; font-weight: 600; letter-spacing: 1px; fill: #5b6573; }
+  .panel { fill: #f4f6fa; stroke: #d5dbe6; }
+  .box { fill: #ffffff; stroke: #c9ced6; stroke-width: 1.5; }
+  .box-ink { fill: #ffffff; stroke: #1f2933; stroke-width: 1.5; }
+  .box-new { fill: #ffffff; stroke: #3b6fd8; stroke-width: 2.5; }
+  .box-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
+  .box-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 2; }
+  .cell { fill: #eef0f3; stroke: #c9ced6; }
+  .cell-new { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .cell-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 1.5; }
+  .cell-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 1.5; }
+  .bar { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .bar-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
+  .ln { stroke: #1f2933; stroke-width: 2; fill: none; }
+  .ln-grey { stroke: #5b6573; stroke-width: 2; fill: none; }
+  .ln-hl { stroke: #c8741f; stroke-width: 2.5; fill: none; }
+  .ln-new { stroke: #3b6fd8; stroke-width: 2; fill: none; }
+  .ln-ok { stroke: #2f8a4a; stroke-width: 2; fill: none; }
+  .ln-dash { stroke: #5b6573; stroke-width: 1.5; fill: none; stroke-dasharray: 6 5; }
+  .axis { stroke: #c9ced6; stroke-width: 1.5; fill: none; }
+  .head { fill: #1f2933; }
+  .head-mute { fill: #5b6573; }
+  .head-hl { fill: #c8741f; }
+  .head-new { fill: #3b6fd8; }
+  .head-ok { fill: #2f8a4a; }
+  .dot { fill: #1f2933; }
+  .dot-t { fill: #ffffff; font-size: 13px; font-weight: 700; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-mute" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-hl" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-new" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-ok" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+<rect width="1200" height="440" fill="#ffffff"/>
+<rect class="panel" x="20" y="20" width="280" height="400" rx="12"/>
+<text class="band" font-size="15" x="38" y="52">ONE ROW, 20 MS</text>
+<text class="hlt" font-size="17" font-weight="700" text-anchor="middle" x="160" y="336">50 claims/s</text>
+<text font-size="14" text-anchor="middle" x="160" y="364">100,000 pairs in 33 minutes</text>
+<rect class="panel" x="313" y="20" width="280" height="400" rx="12"/>
+<text class="band" font-size="15" x="331" y="52">UPDATED LAST, 4 MS</text>
+<text class="hlt" font-size="17" font-weight="700" text-anchor="middle" x="453" y="336">250 claims/s</text>
+<text font-size="14" text-anchor="middle" x="453" y="364">100,000 pairs in 6.7 minutes</text>
+<rect class="panel" x="606" y="20" width="280" height="400" rx="12"/>
+<text class="band" font-size="15" x="624" y="52">16 BUCKETS</text>
+<text class="okt" font-size="17" font-weight="700" text-anchor="middle" x="746" y="336">up to 4,000 claims/s</text>
+<text font-size="14" text-anchor="middle" x="746" y="364">100,000 pairs in 100 seconds</text>
+<rect class="panel" x="899" y="20" width="280" height="400" rx="12"/>
+<text class="band" font-size="15" x="917" y="52">GROUPS OF 100</text>
+<text class="okt" font-size="17" font-weight="700" text-anchor="middle" x="1039" y="336">up to 5,000 claims/s</text>
+<text font-size="14" text-anchor="middle" x="1039" y="364">100,000 pairs in 100 seconds</text>
+<text class="muted" font-size="13" text-anchor="middle" x="160" y="392">each commit waits for another region</text>
+<text class="muted" font-size="13" text-anchor="middle" x="453" y="392">holds don't wait</text>
+<text class="muted" font-size="12.5" text-anchor="middle" x="746" y="392">only 1,000 people are let in each second</text>
+<text class="muted" font-size="12.5" text-anchor="middle" x="1039" y="392">only 1,000 people are let in each second</text>
+<rect class="cell-new" x="42" y="84" width="84" height="32" rx="5"/>
+<text font-size="13" font-weight="600" text-anchor="middle" x="84" y="105">claim</text>
+<rect class="cell" x="42" y="128" width="84" height="32" rx="5"/>
+<text font-size="13" font-weight="600" text-anchor="middle" x="84" y="149">claim</text>
+<rect class="cell" x="42" y="172" width="84" height="32" rx="5"/>
+<text font-size="13" font-weight="600" text-anchor="middle" x="84" y="193">claim</text>
+<rect class="cell" x="42" y="216" width="84" height="32" rx="5"/>
+<text font-size="13" font-weight="600" text-anchor="middle" x="84" y="237">claim</text>
+<text class="muted" font-size="13" text-anchor="middle" x="84" y="278">waiting</text>
+<path class="ln-new" d="M128,100 H162" marker-end="url(#hb)"/>
+<rect class="box-hl" x="166" y="72" width="116" height="150" rx="8"/>
+<text class="mono" font-size="15" font-weight="600" text-anchor="middle" x="224" y="124">sku-5</text>
+<text font-size="13" text-anchor="middle" x="224" y="152">one row</text>
+<text class="hlt" font-size="12.5" font-weight="600" text-anchor="middle" x="224" y="182">locked for 20 ms</text>
+<rect class="cell-new" x="335" y="84" width="84" height="32" rx="5"/>
+<text font-size="13" font-weight="600" text-anchor="middle" x="377" y="105">claim</text>
+<rect class="cell" x="335" y="128" width="84" height="32" rx="5"/>
+<text font-size="13" font-weight="600" text-anchor="middle" x="377" y="149">claim</text>
+<rect class="cell" x="335" y="172" width="84" height="32" rx="5"/>
+<text font-size="13" font-weight="600" text-anchor="middle" x="377" y="193">claim</text>
+<rect class="cell" x="335" y="216" width="84" height="32" rx="5"/>
+<text font-size="13" font-weight="600" text-anchor="middle" x="377" y="237">claim</text>
+<text class="muted" font-size="13" text-anchor="middle" x="377" y="278">waiting</text>
+<path class="ln-new" d="M421,100 H455" marker-end="url(#hb)"/>
+<rect class="box-new" x="459" y="72" width="116" height="150" rx="8"/>
+<text class="mono" font-size="15" font-weight="600" text-anchor="middle" x="517" y="124">sku-5</text>
+<text font-size="13" text-anchor="middle" x="517" y="152">one row</text>
+<text class="newt" font-size="12.5" font-weight="600" text-anchor="middle" x="517" y="182">locked for 4 ms</text>
+<rect class="cell-new" x="628" y="84" width="84" height="32" rx="5"/>
+<text font-size="13" font-weight="600" text-anchor="middle" x="670" y="105">claim</text>
+<rect class="cell-new" x="628" y="128" width="84" height="32" rx="5"/>
+<text font-size="13" font-weight="600" text-anchor="middle" x="670" y="149">claim</text>
+<rect class="cell-new" x="628" y="172" width="84" height="32" rx="5"/>
+<text font-size="13" font-weight="600" text-anchor="middle" x="670" y="193">claim</text>
+<rect class="cell-new" x="628" y="216" width="84" height="32" rx="5"/>
+<text font-size="13" font-weight="600" text-anchor="middle" x="670" y="237">claim</text>
+<rect class="cell-ok" x="768" y="84" width="100" height="32" rx="5"/>
+<text font-size="13" font-weight="600" text-anchor="middle" x="818" y="105">bucket 0</text>
+<path class="ln-new" d="M714,144 L764,100" marker-end="url(#hb)"/>
+<rect class="cell-ok" x="768" y="128" width="100" height="32" rx="5"/>
+<text font-size="13" font-weight="600" text-anchor="middle" x="818" y="149">bucket 1</text>
+<path class="ln-new" d="M714,232 L764,144" marker-end="url(#hb)"/>
+<rect class="cell-ok" x="768" y="172" width="100" height="32" rx="5"/>
+<text font-size="13" font-weight="600" text-anchor="middle" x="818" y="193">bucket 2</text>
+<path class="ln-new" d="M714,100 L764,188" marker-end="url(#hb)"/>
+<rect class="cell-ok" x="768" y="216" width="100" height="32" rx="5"/>
+<text font-size="13" font-weight="600" text-anchor="middle" x="818" y="237">bucket 15</text>
+<path class="ln-new" d="M714,188 L764,232" marker-end="url(#hb)"/>
+<text class="muted" font-size="13" text-anchor="middle" x="818" y="278">…and 12 more</text>
+<rect class="cell" x="917" y="72" width="104" height="150" rx="8"/>
+<rect class="cell-new" x="929" y="84" width="80" height="28" rx="5"/>
+<text font-size="13" font-weight="600" text-anchor="middle" x="969" y="103">claim</text>
+<rect class="cell-new" x="929" y="122" width="80" height="28" rx="5"/>
+<text font-size="13" font-weight="600" text-anchor="middle" x="969" y="141">claim</text>
+<rect class="cell-new" x="929" y="160" width="80" height="28" rx="5"/>
+<text font-size="13" font-weight="600" text-anchor="middle" x="969" y="179">claim</text>
+<text class="muted" font-size="13" text-anchor="middle" x="969" y="212">up to 100</text>
+<path class="ln-ok" d="M1023,147 H1047" marker-end="url(#hg)"/>
+<rect class="box-ok" x="1051" y="72" width="110" height="150" rx="8"/>
+<text class="mono" font-size="15" font-weight="600" text-anchor="middle" x="1106" y="124">sku-5</text>
+<text font-size="13" text-anchor="middle" x="1106" y="152">one update</text>
+<text class="okt" font-size="12.5" font-weight="600" text-anchor="middle" x="1106" y="182">20 ms a group</text>
+<text class="muted" font-size="13" text-anchor="middle" x="1039" y="278">each claim keeps its own result</text>
+</svg>

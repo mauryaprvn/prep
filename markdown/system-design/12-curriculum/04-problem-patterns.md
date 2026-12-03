@@ -83,22 +83,24 @@ Reads outnumber writes by 100 to 1 or more in these categories, so the design do
 
 ### 4.1 Feeds and timelines
 
-A post by one account must appear in the home view of every follower, and the view must load in about 200 ms. The baseline builds the view at read time by joining the follow table with the posts table and sorting, and that query grows with the number of accounts the reader follows. Problems in this category build each reader's view ahead of time, or part of it.
+A post by one account must appear in the home view of every follower, and the view must load in about 200 ms. The baseline builds the view at read time by joining the follow table with the posts table and sorting, and that query grows with the number of accounts the reader follows. One group of designs builds all or part of each reader's view ahead of time. Another keeps recent post entries in memory, so merging them at read time costs less.
 
 Problems: Twitter/X home timeline, Facebook News Feed, Facebook timeline (profile page), Instagram feed, LinkedIn feed, Reddit front page, Quora, Medium home page, Hacker News, Snapchat Stories, Pinterest home feed, nested comment threads.
 
-The problems share a posts table partitioned by author, a follow graph in a separate store, and a per-reader list of post IDs that the read path fills with post bodies from a cache. The hot spot is an account with millions of followers.
+The problems share a posts table partitioned by author and a follow graph in a separate store. The read path finds post IDs, checks whether the reader can see each post, and loads the post bodies from a cache. With fan-out on write, an account with millions of followers is the hot spot. With a full in-memory index, each post needs one entry per replica, but loading a popular post can still overload one cache key.
 
 | Concept | How it works here |
 |---|---|
 | Fan-out on write (push) | On each post, a worker appends the post ID to every follower's timeline list in Redis. A read is one list fetch, and a write costs one insert per follower. |
 | Fan-out on read (pull) | The read path fetches recent posts from each followed account and merges them. Writes are cheap, and a read costs one fetch per followed account. |
+| Recent-post index | Each replica keeps several days of small post entries in memory, grouped by author. A pull becomes one call with a lookup per followed account inside one process. When the index no longer fits on one server, split it by author. |
 | Hybrid by follower count | Push for ordinary accounts and pull for accounts above a follower threshold, merged at read time. One post from an account with 100 million followers no longer costs 100 million inserts. |
 | ID-only timelines with hydration | Timeline lists hold post IDs only (Twitter kept about 800 per user in Redis), and a multi-get fetches the bodies, so editing a post changes one cache entry. |
 | Time-sortable IDs | Snowflake-style IDs (4.2) sort by creation time, so merging lists from several sources needs no timestamp lookup. |
-| Cursor pagination | The client sends the last post ID it saw. Offset pagination would skip or repeat posts as new ones arrive at the head of the list. |
-| Skipping inactive users | Fan-out writes only to users active in the last N days. An inactive user who returns gets a view built by pull. |
-| Candidate generation, then ranking | A ranked feed gathers a few thousand candidates from the timeline and other sources and scores them with a model (12.1). |
+| Cursor pagination | For a newest-first feed, the cursor holds the last post ID the server examined, even if that post was hidden. A cursor on the last post shown can get stuck on a long run of hidden posts. Offset pagination can repeat posts as new ones arrive at the head of the list. |
+| Visibility check on every read | Copies can be out of date, so check the reader's follows, blocks and mutes, and the state of each post and account, before returning a post. For a repost, check both the account that reposted it and the original author. |
+| Skipping inactive users | Remove the stored timelines of users inactive for N days. When a user returns, mark the timeline as building so fan-out starts adding new posts, then copy older posts without replacing the list. Use pull until it's ready. |
+| Candidate generation, then ranking | A ranked feed gathers hundreds or thousands of candidates from followed accounts and recommendations, then scores them with a model (12.1). Saving the ranked order keeps posts from moving between pages. Visibility is still checked on every page. |
 
 | Problem | What changes |
 |---|---|
@@ -264,16 +266,17 @@ Several users edit one document at the same time, each sees their own edits at o
 
 Problems: Google Docs, collaborative online spreadsheet, Figma, Miro / collaborative whiteboard, Notion, Overleaf, CoderPad, Excalidraw.
 
-The problems share a session per document on one server, routed by document ID, an operation log with periodic snapshots, a lossy channel for cursors and presence, and a queue of offline edits that merges on reconnect.
+The problems share one in-memory session (a room) per document, routed by document ID, an operation log with periodic snapshots, a lossy channel for cursors and presence, and unsaved client edits that are sent again after a reconnect. With a server-ordered log, each edit is committed before it's acknowledged or shown to other people.
 
 | Concept | How it works here |
 |---|---|
 | Operational transformation (OT) | The server orders operations. When an operation was made against an older version, a transform function adjusts its position for the concurrent operations it missed. Google Docs uses OT with a central server. |
 | Sequence CRDTs | Each character gets a unique ID and a position relative to its neighbours (RGA, YATA in Yjs, Fugue), so replicas can apply operations in any order and converge without a central server. Deleted characters stay as tombstones. |
-| One server per document | Routing every edit for a document to one server, by consistent hashing on the document ID, gives a single operation order, which OT needs. |
-| Operation log and snapshots | Edits append to a log, and a snapshot every N operations bounds load time to the snapshot plus the log tail. Version history is a read of the log. |
+| One owner per document | Documents map to slots, and a placement service assigns each slot to a server with a higher epoch each time it moves. Every append checks that epoch and the last revision number, so a paused old server can't save. A new owner records its epoch before it reads the log. |
+| Operation log and snapshots | Edits append to a log with stable edit IDs, so a retry isn't stored twice. A snapshot every N operations bounds load time to the snapshot plus the log tail. History reads a snapshot and the operations after it. Restoring an old version appends a new operation. |
 | Last writer wins per property | Figma treats each property of each object as a register ordered by the server. Design objects are not character sequences, so this is simpler than a text CRDT. |
-| Lossy presence channel | Cursors and selections go through a separate channel (5.2) and are never stored. |
+| Lossy presence channel | Cursors and selections go through a separate channel (5.2) and are never stored. Each cursor carries its revision, so clients can move it past later edits. |
+| Fanout in a busy document | Sending updates to every client becomes the bottleneck long before ordering does. Editors get every operation in frames. Viewers have no unsaved edits, so they can get combined updates. |
 
 | Problem | What changes |
 |---|---|
@@ -294,26 +297,31 @@ A finite unit (a seat, a room-night, a time slot, an item) has many concurrent c
 
 Problems: Ticketmaster, BookMyShow / movie tickets, hotel reservation, Airbnb booking, airline seat booking, OpenTable, conference room booking, doctor appointments, flash sale (Nike), online coupon service, inventory management, parking or EV-charger reservation, employee shift swap, GPU quota reservation.
 
-The problems share inventory rows at unit granularity, a hold with an expiry, a conditional confirm tied to payment, and an availability view that may be stale but is checked again at hold time.
+The problems share a row or count for each kind of unit, a hold with a deadline, and a separate state during payment. Their availability views can be out of date, because every claim checks the database.
 
 | Concept | How it works here |
 |---|---|
-| Hold with TTL | Reserve, pay, then confirm. The authoritative seat row carries a hold ID and deadline. Claim, confirm, and expiry check that exact hold. A cache can index expiry work. |
-| Conditional update | `UPDATE seats SET status='held', holder=? WHERE id=? AND status='available'` changes one row for the first request. The second request sees zero rows updated and fails. |
+| Conditional update | `UPDATE seats SET state = 'held', hold_id = 'h7', hold_expires_at = ... WHERE seat_id = '14C' AND state = 'available'` changes one row for the first request. The second request changes zero rows and fails. |
+| Claiming several units | Lock the buyer's row, then the seats in ID order. Read the database's time once, after the locks. Check every seat, then change all of them or none. Save the result under the client's key, even if the claim fails. |
+| Hold ID and deadline | Every later step must match the hold ID on the seat. A new claim can take over an expired seat, and a worker releases the rest. The clock decides when a hold ends. The row lock and hold ID stop a double sale. |
+| `confirming` before payment | One transaction moves the seats to `confirming` and saves the booking and payment request. Only then call the payment service. Mark the seats as sold before collecting the money. When cancelling, release the seats and cancel the booking in the same transaction, so a late payment can only be cancelled or refunded. |
 | Optimistic concurrency | A version column in the `WHERE` clause. It suits low contention, such as one hotel room. |
-| `SKIP LOCKED` pools | `SELECT ... FOR UPDATE SKIP LOCKED` lets buyers claim different eligible units. An empty result can indicate that the eligible rows are temporarily locked. |
-| Atomic counter for identical items | A conditional decrement and durable claim enforce capacity in one transaction. An outbox schedules later order work. Admission may use Redis. |
-| Virtual waiting room | At on-sale time, users get a queue position and are admitted at the rate checkout can handle, so the inventory service never sees the full spike. |
-| Per-night inventory rows | Claim every night in one transaction. If guests need the same room, every claimed night uses that room ID. |
-| Idempotent confirm | The payment operation references the original hold ID. A retry reuses the operation, and an obsolete hold cannot confirm a newer one. |
-| Deliberate overbooking | Airlines and hotels sell above capacity based on forecast no-shows, so the limit is a configured number above capacity. |
+| Pools of identical units | A claim adds to `taken` only if the total stays within the limit. To release a hold, change its state first. Lower `taken` in the same transaction only if that changed one row. If a pool looks full, release its expired holds before saying that none are left. |
+| Busy pools | Update the pool last. Then try buckets, a row for each unit with `SKIP LOCKED`, or groups of claims. With buckets, try the others and combine them before saying that none are left. If `SKIP LOCKED` returns no rows, the free ones may just be locked. |
+| Virtual waiting room | Shuffle everyone who joins before the sale starts. Call positions at a rate the system can handle, and let people in with a signed pass. If the queue fails, don't let anyone new in. |
+| Room nights | Claim every night in one transaction. If the rooms are identical and chosen at check-in, nightly counts are enough for each guest to stay in one room. Specific rooms need their own pool, or a check that every stay still has a room. |
+| Exact times | An exclusion constraint stops overlaps between half-open ranges for the same room. End expired holds first, because the constraint can't check the current time. |
+| Units on different shards | Move every unit to `confirming`, then save one decision. Only that decision can release or sell them. If a release arrives early, it must end the hold, so a late request to confirm it fails. |
+| Commits that wait for another region | Wait before asking for a payment, sending a ticket or emailing an offer. A buyer's own hold can skip the wait if changes are copied in order. |
+| Overbooking and outside sales | Data about guests who don't arrive can set a limit above capacity. Don't do this for safety limits or specific seats. If a partner has already sold a unit, record the sale even if it's above the limit, and open a case. |
 
 | Problem | What changes |
 |---|---|
 | Ticketmaster | Assigned seats, a seat-map view, and a spike far larger than the inventory; the waiting room is central. |
-| Hotel / Airbnb | Date ranges, low contention per listing, and most reads go to search and availability calendars. |
-| Flash sale / coupons | Identical units, so a counter replaces per-unit rows; handling the spike is most of the design. |
-| Appointments / rooms | Slots come from calendars, and checks for overlapping intervals replace seat status. |
+| Hotel / Airbnb | Date ranges, low contention per listing, and most reads go to search and availability calendars. Partner sites can make sales before your system hears about them. |
+| Flash sale / coupons | Identical units share a count, or have a limited set of unit rows; handling the spike is most of the design. |
+| Appointments / rooms | Fixed slots can have rows. Exact times need a rule against overlaps. |
+| Train tickets | Each seat has a bit for each part of the route, so it can be sold again after someone gets off. |
 | Inventory management | Stock across warehouses, reserved at order time, and reconciled with physical counts. |
 
 Notes: [Scarce-Resource Reservation HLD](../10-problems/07-scarce-resource-reservation.md) (B6), [Concurrency Control](../06-consistency/02-concurrency-control.md), drill D8.
@@ -324,27 +332,30 @@ Money must never be created, lost, or moved twice, including across calls to ext
 
 Problems: payment system (Stripe), online payment service, digital wallet (PayPal, Venmo), transfers between users, subscription billing, refunds and payouts, scheduled digital transactions, donations platform (GoFundMe).
 
-The problems share a double-entry ledger as the source of truth, a payment state machine, idempotency keys on every external call, an outbox for events, and a daily reconciliation job.
+The problems share a double-entry ledger, a saved operation and a stable key for each outside call, in-transit accounts, and an outbox. They also compare the ledger with provider reports and bank statements.
 
 | Concept | How it works here |
 |---|---|
-| Double-entry ledger | Each movement writes at least two append-only entries whose amounts sum to zero: a debit to the payer and a credit to the payee. A balance is the sum of an account's entries, and any imbalance is detectable. |
+| Double-entry ledger | Each movement is a posting whose debits and credits match in each currency. Entries never change, and corrections are new postings. A posting can balance and still be wrong, so also check in-transit accounts and compare the ledger with outside records. |
 | Integer minor units | Store amounts as integers in the currency's smallest unit, such as 1050 cents with a currency code, so sums never pick up floating-point rounding errors. |
-| Payment state machine | created, authorized, captured, settled, with refunded and failed branches. Each transition is a conditional update from the expected previous state. |
-| Idempotency key | The client sends one key per logical payment. The server stores the key with the result and returns the stored result on a retry, so a timeout followed by a retry charges once. |
-| Unknown outcomes | A provider timeout leaves the payment pending, and a status query or webhook resolves it later. A blind retry with a new key could charge twice. |
+| Payment, attempts and operations | One payment can have several attempts, but only one can be captured. It stores how much was captured, refunded and disputed, because one status can't show all three. Reserving a refund's amount under the payment's row lock stops two refunds from paying back too much. |
+| Funds check and holds | Lock the balance row, then check `posted − held − floor` in the posting's transaction. A hold reserves money for a purchase that may happen later. Requests are checked, but facts such as disputes are always recorded, even if the balance goes below its floor. |
+| Idempotency key | The client sends the same key on every retry. If the first request has finished, the server returns its saved result. Two keys can still be for the same order, so a unique order reference may also be needed. |
+| Unknown outcomes | Save the operation before the call. After a timeout, keep it pending until a reply, lookup, webhook or settlement report shows the result. Send the same key to the same endpoint, and stop before the provider may have forgotten it. Only switch providers if it was an authorization that can't also capture the money. |
 | Transactional outbox | The ledger write and the "payment captured" event go into one database transaction, and a relay publishes the event afterwards. Consumers deduplicate by event ID and can lag the ledger. |
-| Saga with compensation | A multi-step flow (debit the wallet, call the provider, credit the merchant) runs as local steps, each paired with a compensating step (refund, reverse) that undoes it if a later step fails, so no distributed transaction spans the services. |
-| Reconciliation | A batch job compares the internal ledger with the provider's settlement files and flags mismatches for repair. |
-| Hot accounts | A merchant account receiving thousands of credits per second is split into sub-accounts or credited in batches, because entries that update one balance row serialize on its lock. |
+| In-transit accounts | Move money out of the customer's balance before sending a payout or refund. Once the result is known, make one closing posting, either done or undo. A timeout isn't a result. |
+| Transfers between shards | The payer's shard debits the payer and credits an in-transit account. The payee's shard saves either the credit or a rejection. Only a saved rejection can undo the debit. |
+| Reconciliation | Compare the ledger with operations, operations with provider reports, and reports with bank deposits. Put money without an explanation in its own account, and give each difference to someone as a case. |
+| Daily close | Postings share a lock on the open day. The close takes it exclusively, so no late posting can change the totals. |
+| Hot accounts | The company's own accounts, such as the money a provider owes it, are used by every card payment. If no request checks an account's balance, only add entries to it. If requests do check it, save groups of postings together, then split the balance if needed. Mark pending rows as they're released, because reading past the last id can miss rows that commit late. |
 | Tokenization vault | Card numbers live in a small isolated service that returns tokens, which keeps the rest of the system out of PCI DSS scope. |
 
 | Problem | What changes |
 |---|---|
 | Payment gateway (Stripe) | A merchant API, routing across card networks and providers, webhooks to merchants, and inline risk checks (12.1). |
-| Digital wallet | All money is internal, so a transfer is ledger entries within one system; Xu's design rebuilds balances by event sourcing. |
+| Digital wallet | Transfers are postings, often between two shards. For 1 million a second, Xu's design rebuilds balances by event sourcing. The B7 note uses a replicated log and one thread per partition. Adding or withdrawing money still needs outside calls. |
 | Subscription billing | A scheduler (10.1) creates invoices; proration and retries of failed cards (dunning). |
-| Payouts | Batch transfers to bank accounts with bank file formats and slow, final settlement. |
+| Payouts | Money stays in transit until the bank confirms the payout. Bank files keep the same ids when they're sent again. A returned payout needs a new posting. |
 | Donations (GoFundMe) | Totals for a popular campaign are a hot counter (9.1); the payment path is standard. |
 
 Notes: [Payments and Ledgers](../10-problems/14-payments-and-ledgers.md) (B7), [Idempotency Tokens](../06-consistency/04-idempotency-tokens.md), [Idempotency Across External Effects](../06-consistency/06-idempotency-for-external-effects.md), [Distributed Transactions](../06-consistency/03-distributed-transactions.md), drill D9.
@@ -450,12 +461,13 @@ The problems share resumable uploads to object storage, a transcode pipeline tha
 | Concept | How it works here |
 |---|---|
 | Resumable chunked upload | A large upload goes in chunks under an upload session ID, so a dropped connection resumes from the last chunk. |
-| Transcode DAG | The source is split into segments, each segment is encoded at every rendition in parallel, and the results are assembled. A workflow engine (10.1) tracks the steps. |
+| Transcode DAG | The source is split by time into chunks, which are encoded in parallel and joined into one file per rendition. Each playback segment in that file starts with a keyframe, at the same times in every rendition. A workflow engine (10.1) tracks the steps. |
+| Packages and access | A package is an unchanging set of playlists. Publishing changes the current package, while takedowns change a separate policy, so a late encoding job can't make a blocked video available again. Edges check each viewer's token and leave it out of the cache key. |
 | Bitrate ladder | Each video is encoded at several resolution and bitrate pairs, from 240p to 4K. Netflix tunes the ladder per title from the content's complexity. |
 | HLS and DASH segments | Each rendition is cut into segments of a few seconds listed in a manifest. Players fetch segments over plain HTTP, so any CDN can cache them. |
 | Adaptive bitrate | The player chooses the next segment's rendition from measured throughput and buffer level and steps down before the buffer empties. |
 | CDN tiers and pre-positioning | Popular titles sit on edge caches. Netflix's Open Connect appliances inside ISPs are filled during off-peak hours with what users are expected to watch. |
-| Long-tail origin | Rarely watched videos do not justify edge cache space and are served from regional caches or the origin. |
+| Long-tail origin | Rarely watched videos do not justify edge cache space and are served from regional caches or the origin. Their originals can be archived and HD removed, but a lower-quality version stays ready to play. |
 | Live ingest | The broadcaster sends RTMP or SRT to an ingest server, which transcodes in real time into segments of 1 to 2 seconds; low-latency HLS partial segments bring the delay to a few seconds. |
 | DRM | Segments are encrypted, and a license server gives keys only to authorized players (Widevine, FairPlay). |
 
@@ -944,11 +956,14 @@ The problems share a multi-stage funnel (retrieve, rank, rerank), a feature stor
 |---|---|
 | Multi-stage funnel | Retrieval picks thousands of candidates cheaply, a ranking model scores hundreds, and reranking applies diversity and business rules to choose tens. |
 | Two-tower embeddings | One network embeds users and another embeds items into the same vector space, so retrieval becomes a nearest-neighbour search over item vectors. |
-| ANN index | HNSW graphs, or IVF with product quantization (FAISS), find approximate nearest neighbours among millions of vectors in milliseconds. |
+| ANN index | HNSW graphs, or IVF with product quantization (FAISS), find approximate nearest neighbours among millions of vectors in milliseconds. If items change quickly, use a live segment and sealed segments, then drop whole segments when they expire. |
+| Matching releases | A query vector must use the same model release as the item vectors. Choose an index replica first, use its matching query model, and have the replica reject any other release. |
 | Feature store | An offline store for training and an online key-value store for serving, filled by the same pipeline. Point-in-time joins keep training examples from using feature values recorded after the label. |
 | Real-time features | Counts such as "clicks in the last 10 minutes" come from stream aggregation (9.1). |
-| Training-serving skew | Features computed by different code online and offline drift apart; logging the features used at serving time and training on that log removes the difference. |
-| Exploration | Bandit algorithms (epsilon-greedy, Thompson sampling) show some new items so the model learns about them. |
+| Training-serving skew | Features computed by different code online and offline drift apart. Log the values used at serving time and train on them. If you rebuild older values, use when each value became available to the server, because event time can include values that arrived later. |
+| Outcomes that arrive late | Save one training row for each shown item. When late outcomes arrive, replace its row. Adding another row would count the same view twice. |
+| Calibration | If training keeps only some negative examples, correct the predictions before combining them. Without this, the order can change. |
+| Exploration | Show a small share of new items so the model can learn about them. Filter first, then choose using known probabilities and log each one, so later estimates can correct for how often each item was chosen. |
 | Ad auction | Ads are ranked by bid times predicted click-through rate and charged by a second-price rule (GSP) or the first price; budget pacing spreads each campaign's spend across the day. |
 | Frequency caps and attribution | Impressions per user per ad are capped, and conversions are joined to earlier clicks within an attribution window. |
 | Inline risk scoring | Fraud checks run rules plus a model inside the payment or signup path within tens of milliseconds and send uncertain cases to manual review. |
@@ -960,7 +975,7 @@ The problems share a multi-stage funnel (retrieve, rank, rerank), a feature stor
 | Ads | Money: auctions, budgets, pacing, and billing from click counts (9.1). |
 | Fraud / bot detection | The decision sits in the request path, attackers adapt to the model, and false positives block real users. |
 
-Notes: B16 bucket (not written), drill D17, [Embeddings and Vector Retrieval](../../ai/ai-foundations/embeddings-and-vector-retrieval.md), [Vector Search Internals](../../ai/ai-foundations/vector-search-internals.md).
+Notes: [Recommendation System](../10-problems/15-recommendation-system.md) (B16), drill D17, [Embeddings and Vector Retrieval](../../ai/ai-foundations/embeddings-and-vector-retrieval.md), [Vector Search Internals](../../ai/ai-foundations/vector-search-internals.md).
 
 ### 12.2 LLM serving and RAG
 
@@ -1058,7 +1073,7 @@ The Codemia catalog includes object-oriented design prompts: parking lot, vendin
 | 8.3 Social graphs | multi-hop queries over nodes with millions of edges | none | none |
 | 9.1 Counters, top-K, and leaderboards | counting hot keys at millions of events per second | B8 | [Counters, Top-K and Leaderboards HLD](../10-problems/13-counters-and-analytics.md) |
 | 9.2 Metrics, logs, and traces | high-cardinality telemetry kept cheaply | B15 | not written |
-| 9.3 Crawlers and batch pipelines | throughput over huge external inputs | B13 | not written |
+| 9.3 Crawlers and batch pipelines | throughput over huge external inputs | B13 | [Web Crawler HLD](../10-problems/18-web-crawler.md) |
 | 10.1 Job scheduling and workflows | run at time T with the effect of once | B14 | [Workflow Engine HLD](../10-problems/11-workflow-engine-as-a-service.md) |
 | 10.2 Notification delivery | external channels with their own failures | B14 | [Notification Delivery HLD](../10-problems/10-notification-system.md) |
 | 10.3 Code execution and compute platforms | untrusted code, isolated and placed | none | none |
@@ -1068,7 +1083,7 @@ The Codemia catalog includes object-oriented design prompts: parking lot, vendin
 | 11.4 Request routing and content delivery | fast routing on every request | F17 | partly, [Connections, HTTP, and RPC](../01-request-path/01-connections-http-and-rpc.md) |
 | 11.5 Deployment, feature flags, and experiments | staged, reversible desired state | none | none |
 | 11.6 Identity and authorization | per-request checks with no stale grants | B12 | identity notes; B12 not written |
-| 12.1 Recommendations, ads, and fraud scoring | score many candidates within 100 ms | B16 | not written |
+| 12.1 Recommendations, ads, and fraud scoring | score many candidates within 100 ms | B16 | [Recommendation System](../10-problems/15-recommendation-system.md) |
 | 12.2 LLM serving and RAG | GPU-bound token streaming, grounded answers | AI foundations | [AI Foundations](../../ai/ai-foundations/index.md) |
 
 Six categories have no curriculum node: 5.3, 6.3, 8.2, 8.3, 10.3, and 11.5. The [Prompt Index](03-prompt-index.md) already lists the stock exchange, PYMK, serverless, the code judge, and code deployment as coverage gaps, which fall in four of them. Video calls and games (5.3) and maps and routing (8.2) appear in neither the curriculum nor the gap list. The curriculum's B2 bucket covers both 5.1 and 5.2, and its B14 bucket covers both 10.1 and 10.2.

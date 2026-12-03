@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 444" width="1180" height="444" role="img" aria-label="Acme&#x27;s 60,000 checks/s saturate one 30,000/s primary; compare prefiltering, static shares, and on-demand batches" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2933; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #5b6573; }
+  .okt { fill: #2f8a4a; }
+  .hlt { fill: #c8741f; }
+  .newt { fill: #3b6fd8; }
+  .band { font-size: 13px; font-weight: 700; letter-spacing: 0.8px; fill: #5b6573; }
+  .panel { fill: #f4f6fa; stroke: #d5dbe6; stroke-width: 1.5; }
+  .panel-hl { fill: #fef9f3; stroke: #e6bf92; stroke-width: 1.5; }
+  .panel-new { fill: #f2f6fe; stroke: #b8cef6; stroke-width: 1.5; }
+  .panel-ok { fill: #f2fbf4; stroke: #a8dab6; stroke-width: 1.5; }
+  .box { fill: #ffffff; stroke: #c9ced6; stroke-width: 1.5; }
+  .box-ink { fill: #ffffff; stroke: #1f2933; stroke-width: 1.5; }
+  .box-new { fill: #ffffff; stroke: #3b6fd8; stroke-width: 2.2; }
+  .box-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
+  .box-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 2; }
+  .cell { fill: #eef0f3; stroke: #c9ced6; stroke-width: 1; }
+  .cell-new { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .cell-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 1.5; }
+  .cell-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 1.5; }
+  .pill { fill: #eef2f8; stroke: #c5d0e0; stroke-width: 1.2; }
+  .pill-new { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.2; }
+  .pill-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 1.2; }
+  .pill-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 1.2; }
+  .ln { stroke: #1f2933; stroke-width: 2; fill: none; }
+  .ln-grey { stroke: #5b6573; stroke-width: 2; fill: none; }
+  .ln-hl { stroke: #c8741f; stroke-width: 2.2; fill: none; }
+  .ln-new { stroke: #3b6fd8; stroke-width: 2; fill: none; }
+  .ln-ok { stroke: #2f8a4a; stroke-width: 2; fill: none; }
+  .ln-dash { stroke: #5b6573; stroke-width: 1.5; fill: none; stroke-dasharray: 6 5; }
+  .ln-dash-hl { stroke: #c8741f; stroke-width: 1.8; fill: none; stroke-dasharray: 6 5; }
+  .ln-dash-new { stroke: #3b6fd8; stroke-width: 1.8; fill: none; stroke-dasharray: 6 5; }
+  .ln-dash-ok { stroke: #2f8a4a; stroke-width: 1.8; fill: none; stroke-dasharray: 6 5; }
+  .head { fill: #1f2933; }
+  .head-mute { fill: #5b6573; }
+  .head-hl { fill: #c8741f; }
+  .head-new { fill: #3b6fd8; }
+  .head-ok { fill: #2f8a4a; }
+  .dot { fill: #1f2933; }
+  .dot-t { fill: #ffffff; font-size: 13px; font-weight: 700; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-mute" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-hl" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-new" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-ok" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+<rect width="1180" height="444" fill="#ffffff"/>
+<text font-size="22" font-weight="650" x="24" y="34">Hot key bottleneck: Acme sends 60,000 checks/s to one shard</text>
+<text class="muted" font-size="14.5" x="24" y="56">Adding Redis shards leaves Acme's single tenant key on Shard 7</text>
+<rect class="panel-hl" x="24" y="72" width="1132" height="110" rx="8"/>
+<circle class="dot" cx="44" cy="94" r="11.5"/>
+<text class="dot-t" font-size="13" text-anchor="middle" x="44" y="98.5">1</text>
+<text class="band hlt" font-size="15" x="66" y="99">THE BOTTLENECK · 2× OVER PRIMARY CAPACITY</text>
+<rect class="box-hl" x="42" y="112" width="238" height="54" rx="8"/>
+<text class="hlt" font-size="15" font-weight="650" text-anchor="middle" x="161.0" y="134.0">Acme search traffic</text>
+<text class="muted" font-size="13" text-anchor="middle" x="161.0" y="154.0">60,000 checks/s on 1 key</text>
+<path class="ln-hl" d="M280,139 H386" marker-end="url(#ho)"/>
+<text class="hlt" font-size="13.5" text-anchor="middle" x="333" y="129">1 hash slot</text>
+<path d="M386,111 V165 A125.0,9 0 0,0 636,165 V111 Z" fill="#fdf3e7" stroke="#c8741f" stroke-width="2"/>
+<ellipse cx="511.0" cy="111" rx="125.0" ry="9" fill="#fdf3e7" stroke="#c8741f" stroke-width="2"/>
+<text class="hlt" font-size="15" font-weight="650" text-anchor="middle" x="511.0" y="140.0">Shard 7 (saturated)</text>
+<text class="muted" font-size="12.5" text-anchor="middle" x="511.0" y="159.0">60k/s &gt; 30k/s target</text>
+<rect class="box" x="704" y="112" width="200" height="54" rx="8"/>
+<text font-size="15" font-weight="650" text-anchor="middle" x="804.0" y="134.0">Shard 8 (idle)</text>
+<text class="muted" font-size="13" text-anchor="middle" x="804.0" y="154.0">Normal users · 10k/s</text>
+<rect class="box" x="930" y="112" width="206" height="54" rx="8"/>
+<text font-size="15" font-weight="650" text-anchor="middle" x="1033.0" y="134.0">Shard 9 (idle)</text>
+<text class="muted" font-size="13" text-anchor="middle" x="1033.0" y="154.0">Normal users · 10k/s</text>
+<text class="muted" font-size="13" text-anchor="middle" x="920" y="96">Adding shards cannot split one key</text>
+<rect class="panel-new" x="24" y="208" width="352" height="214" rx="8"/>
+<circle class="dot" cx="44" cy="228" r="11.5"/>
+<text class="dot-t" font-size="13" text-anchor="middle" x="44" y="232.5">2</text>
+<text font-size="16" font-weight="650" x="66" y="234">Gateway prefilter</text>
+<rect class="box" x="42" y="254" width="316" height="44" rx="6"/>
+<text font-size="13.5" text-anchor="middle" x="200" y="281">Drop 50% obvious excess locally</text>
+<rect class="box-new" x="42" y="310" width="316" height="44" rx="6"/>
+<text class="mono newt" font-size="13" font-weight="700" text-anchor="middle" x="200" y="337">60,000/s -&gt; 30,000/s on Shard 7</text>
+<text class="muted" font-size="12.5" x="42" y="380">Trade-off: may deny while global cap has</text>
+<text class="muted" font-size="12.5" x="42" y="398">room</text>
+<rect class="panel" x="414" y="208" width="352" height="214" rx="8"/>
+<circle class="dot" cx="434" cy="228" r="11.5"/>
+<text class="dot-t" font-size="13" text-anchor="middle" x="434" y="232.5">3</text>
+<text font-size="16" font-weight="650" x="456" y="234">Static sharded shares</text>
+<rect class="box" x="432" y="254" width="316" height="44" rx="6"/>
+<text font-size="13.5" text-anchor="middle" x="590" y="281">10 shards × 100 rights = 1,000 cap</text>
+<rect class="box" x="432" y="310" width="316" height="44" rx="6"/>
+<text class="mono muted" font-size="13" font-weight="700" text-anchor="middle" x="590" y="337">Each shard decides locally</text>
+<text class="muted" font-size="12.5" x="432" y="380">Trade-off: 1 hot shard starves while others</text>
+<text class="muted" font-size="12.5" x="432" y="398">sit idle</text>
+<rect class="panel-ok" x="804" y="208" width="352" height="214" rx="8"/>
+<circle class="dot" cx="824" cy="228" r="11.5"/>
+<text class="dot-t" font-size="13" text-anchor="middle" x="824" y="232.5">4</text>
+<text font-size="16" font-weight="650" x="846" y="234">On-demand right batches</text>
+<rect class="box" x="822" y="254" width="316" height="44" rx="6"/>
+<text font-size="13.5" text-anchor="middle" x="980" y="281">Local owners lease 1,000 rights/batch</text>
+<rect class="box-ok" x="822" y="310" width="316" height="44" rx="6"/>
+<text class="mono okt" font-size="13" font-weight="700" text-anchor="middle" x="980" y="337">60,000 ÷ 1,000 = 60 allocator calls/s</text>
+<text class="muted" font-size="12.5" x="822" y="380">Trade-off: small stranded rights if a node</text>
+<text class="muted" font-size="12.5" x="822" y="398">dies</text>
+</svg>

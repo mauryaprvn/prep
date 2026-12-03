@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 378" width="1180" height="378" role="img" aria-label="One batched RPC fans out to three Redis primaries in parallel; personal denial returns 429 after region and tenant debited" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2933; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #5b6573; }
+  .okt { fill: #2f8a4a; }
+  .hlt { fill: #c8741f; }
+  .newt { fill: #3b6fd8; }
+  .band { font-size: 13px; font-weight: 700; letter-spacing: 0.8px; fill: #5b6573; }
+  .panel { fill: #f4f6fa; stroke: #d5dbe6; stroke-width: 1.5; }
+  .panel-hl { fill: #fef9f3; stroke: #e6bf92; stroke-width: 1.5; }
+  .panel-new { fill: #f2f6fe; stroke: #b8cef6; stroke-width: 1.5; }
+  .panel-ok { fill: #f2fbf4; stroke: #a8dab6; stroke-width: 1.5; }
+  .box { fill: #ffffff; stroke: #c9ced6; stroke-width: 1.5; }
+  .box-ink { fill: #ffffff; stroke: #1f2933; stroke-width: 1.5; }
+  .box-new { fill: #ffffff; stroke: #3b6fd8; stroke-width: 2.2; }
+  .box-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
+  .box-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 2; }
+  .cell { fill: #eef0f3; stroke: #c9ced6; stroke-width: 1; }
+  .cell-new { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .cell-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 1.5; }
+  .cell-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 1.5; }
+  .pill { fill: #eef2f8; stroke: #c5d0e0; stroke-width: 1.2; }
+  .pill-new { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.2; }
+  .pill-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 1.2; }
+  .pill-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 1.2; }
+  .ln { stroke: #1f2933; stroke-width: 2; fill: none; }
+  .ln-grey { stroke: #5b6573; stroke-width: 2; fill: none; }
+  .ln-hl { stroke: #c8741f; stroke-width: 2.2; fill: none; }
+  .ln-new { stroke: #3b6fd8; stroke-width: 2; fill: none; }
+  .ln-ok { stroke: #2f8a4a; stroke-width: 2; fill: none; }
+  .ln-dash { stroke: #5b6573; stroke-width: 1.5; fill: none; stroke-dasharray: 6 5; }
+  .ln-dash-hl { stroke: #c8741f; stroke-width: 1.8; fill: none; stroke-dasharray: 6 5; }
+  .ln-dash-new { stroke: #3b6fd8; stroke-width: 1.8; fill: none; stroke-dasharray: 6 5; }
+  .ln-dash-ok { stroke: #2f8a4a; stroke-width: 1.8; fill: none; stroke-dasharray: 6 5; }
+  .head { fill: #1f2933; }
+  .head-mute { fill: #5b6573; }
+  .head-hl { fill: #c8741f; }
+  .head-new { fill: #3b6fd8; }
+  .head-ok { fill: #2f8a4a; }
+  .dot { fill: #1f2933; }
+  .dot-t { fill: #ffffff; font-size: 13px; font-weight: 700; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-mute" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-hl" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-new" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-ok" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+<rect width="1180" height="378" fill="#ffffff"/>
+<text font-size="22" font-weight="650" x="24" y="34">Multi-budget search: parallel fan-out and partial charge</text>
+<text class="muted" font-size="14.5" x="24" y="56">Maya (u42) at Acme sends GET /search estimated at 10 work points</text>
+<rect class="box-new" x="24" y="148" width="184" height="78" rx="8"/>
+<text font-size="15" font-weight="650" text-anchor="middle" x="116.0" y="172.0">API Gateway</text>
+<text class="muted" font-size="13" text-anchor="middle" x="116.0" y="192.0">1 batched RPC</text>
+<text class="muted" font-size="13" text-anchor="middle" x="116.0" y="212.0">3 rules attached</text>
+<circle class="dot" cx="38" cy="148" r="11.5"/>
+<text class="dot-t" font-size="13" text-anchor="middle" x="38" y="152.5">1</text>
+<rect class="box-new" x="272" y="148" width="198" height="78" rx="8"/>
+<text font-size="15" font-weight="650" text-anchor="middle" x="371.0" y="172.0">Regional Limiter</text>
+<text class="muted" font-size="13" text-anchor="middle" x="371.0" y="192.0">Parallel fan-out</text>
+<text class="muted" font-size="13" text-anchor="middle" x="371.0" y="212.0">Wait = slowest shard</text>
+<circle class="dot" cx="286" cy="148" r="11.5"/>
+<text class="dot-t" font-size="13" text-anchor="middle" x="286" y="152.5">2</text>
+<path class="ln-new" d="M208,187 H272" marker-end="url(#hb)"/>
+<path class="ln-ok" d="M470,187 H520 V114 H562" marker-end="url(#hg)"/>
+<rect class="box-ok" x="562" y="82" width="344" height="64" rx="8"/>
+<text font-size="15" font-weight="650" x="578" y="108">Shard 1 · Regional (eu)</text>
+<text class="mono muted" font-size="13.5" x="578" y="130">100 - 10 = 90 pts</text>
+<text class="okt" font-size="14" font-weight="700" text-anchor="end" x="892" y="120">ALLOW (spent)</text>
+<path class="ln-ok" d="M470,187 H520 V198 H562" marker-end="url(#hg)"/>
+<rect class="box-ok" x="562" y="166" width="344" height="64" rx="8"/>
+<text font-size="15" font-weight="650" x="578" y="192">Shard 7 · Tenant (acme)</text>
+<text class="mono muted" font-size="13.5" x="578" y="214">20 - 10 = 10 pts</text>
+<text class="okt" font-size="14" font-weight="700" text-anchor="end" x="892" y="204">ALLOW (spent)</text>
+<path class="ln-hl" d="M470,187 H520 V282 H562" marker-end="url(#ho)"/>
+<rect class="box-hl" x="562" y="250" width="344" height="64" rx="8"/>
+<text font-size="15" font-weight="650" x="578" y="276">Shard 42 · User (u42)</text>
+<text class="mono muted" font-size="13.5" x="578" y="298">0 &lt; 1 token</text>
+<text class="hlt" font-size="14" font-weight="700" text-anchor="end" x="892" y="288">DENY</text>
+<circle class="dot" cx="576" cy="82" r="11.5"/>
+<text class="dot-t" font-size="13" text-anchor="middle" x="576" y="86.5">3</text>
+<path class="ln-grey" d="M906,114 H942 V187 H974" marker-end="url(#hm)"/>
+<path class="ln-grey" d="M906,198 H942"/>
+<path class="ln-hl" d="M906,282 H942 V187"/>
+<rect class="box-hl" x="974" y="118" width="182" height="138" rx="8"/>
+<circle class="dot" cx="988" cy="118" r="11.5"/>
+<text class="dot-t" font-size="13" text-anchor="middle" x="988" y="122.5">4</text>
+<text class="hlt" font-size="17" font-weight="700" text-anchor="middle" x="1065" y="152">Client gets 429</text>
+<text class="muted" font-size="13.5" text-anchor="middle" x="1065" y="180">Region &amp; Acme</text>
+<text class="muted" font-size="13.5" text-anchor="middle" x="1065" y="200">already debited</text>
+<text class="hlt" font-size="13.5" font-weight="600" text-anchor="middle" x="1065" y="224">10 pts each</text>
+<rect class="panel" x="24" y="330" width="1132" height="34" rx="6"/>
+<text class="muted" font-size="13.5" x="42" y="352">Want all-or-nothing debit? Co-locate same-owner keys with a Redis {hash_tag} on one shard, or run a two-phase admission.</text>
+</svg>

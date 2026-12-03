@@ -1,0 +1,351 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 790" width="1200" height="790" role="img" aria-label="A first-pass task for chunk 7 covers 3:30 up to 4:00. Its worker reads one stored original, decodes from 3:27.4, and encodes a keyframe every two seconds in each of its three outputs. Each output contains segments 35 to 39. Assembly makes one file per rendition with segments 0 to 99" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2933; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #5b6573; }
+  .okt { fill: #2f8a4a; }
+  .hlt { fill: #c8741f; }
+  .newt { fill: #3b6fd8; }
+  .band { font-size: 13px; font-weight: 600; letter-spacing: 1px; fill: #5b6573; }
+  .panel { fill: #f4f6fa; stroke: #d5dbe6; }
+  .box { fill: #ffffff; stroke: #c9ced6; stroke-width: 1.5; }
+  .box-ink { fill: #ffffff; stroke: #1f2933; stroke-width: 1.5; }
+  .box-new { fill: #ffffff; stroke: #3b6fd8; stroke-width: 2.5; }
+  .box-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
+  .box-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 2; }
+  .cell { fill: #eef0f3; stroke: #c9ced6; }
+  .cell-new { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .cell-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 1.5; }
+  .cell-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 1.5; }
+  .bar { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .bar-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
+  .ln { stroke: #1f2933; stroke-width: 2; fill: none; }
+  .ln-grey { stroke: #5b6573; stroke-width: 2; fill: none; }
+  .ln-hl { stroke: #c8741f; stroke-width: 2.5; fill: none; }
+  .ln-new { stroke: #3b6fd8; stroke-width: 2; fill: none; }
+  .ln-ok { stroke: #2f8a4a; stroke-width: 2; fill: none; }
+  .ln-dash { stroke: #5b6573; stroke-width: 1.5; fill: none; stroke-dasharray: 6 5; }
+  .axis { stroke: #c9ced6; stroke-width: 1.5; fill: none; }
+  .head { fill: #1f2933; }
+  .head-mute { fill: #5b6573; }
+  .head-hl { fill: #c8741f; }
+  .head-new { fill: #3b6fd8; }
+  .head-ok { fill: #2f8a4a; }
+  .s-all { stroke: #3b6fd8; stroke-width: 2.5; fill: none; stroke-linejoin: round; }
+  .s-speed { stroke: #b0358a; stroke-width: 2; fill: none; stroke-linejoin: round; stroke-dasharray: 8 4; }
+  .s-fixed { stroke: #c8741f; stroke-width: 2; fill: none; stroke-linejoin: round; stroke-dasharray: 2 4; }
+  .grid { stroke: #e6e9ef; stroke-width: 1; fill: none; }
+  .dot { fill: #1f2933; }
+  .dot-t { fill: #ffffff; font-size: 13px; font-weight: 700; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-mute" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-hl" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-new" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-ok" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+<rect width="1200" height="790" fill="#ffffff"/>
+<text font-size="15" font-weight="600" text-anchor="end" x="150" y="54">Stored original</text>
+<text class="muted" font-size="13" text-anchor="end" x="150" y="72">20 time ranges</text>
+<rect class="cell" x="176.0" y="36" width="49.2" height="44" rx="0"/>
+<text font-size="14" text-anchor="middle" x="200.6" y="63">0</text>
+<rect class="cell" x="225.2" y="36" width="49.2" height="44" rx="0"/>
+<text font-size="14" text-anchor="middle" x="249.8" y="63">1</text>
+<rect class="cell" x="274.4" y="36" width="49.2" height="44" rx="0"/>
+<text font-size="14" text-anchor="middle" x="299.0" y="63">2</text>
+<rect class="cell" x="323.6" y="36" width="49.2" height="44" rx="0"/>
+<text font-size="14" text-anchor="middle" x="348.2" y="63">3</text>
+<rect class="cell" x="372.8" y="36" width="49.2" height="44" rx="0"/>
+<text font-size="14" text-anchor="middle" x="397.4" y="63">4</text>
+<rect class="cell" x="422.0" y="36" width="49.2" height="44" rx="0"/>
+<text font-size="14" text-anchor="middle" x="446.6" y="63">5</text>
+<rect class="cell" x="471.2" y="36" width="49.2" height="44" rx="0"/>
+<text font-size="14" text-anchor="middle" x="495.8" y="63">6</text>
+<rect class="cell-new" x="520.4" y="36" width="49.2" height="44" rx="0"/>
+<text font-size="14" font-weight="700" text-anchor="middle" x="545.0" y="63">7</text>
+<rect class="cell" x="569.6" y="36" width="49.2" height="44" rx="0"/>
+<text font-size="14" text-anchor="middle" x="594.2" y="63">8</text>
+<rect class="cell" x="618.8" y="36" width="49.2" height="44" rx="0"/>
+<text font-size="14" text-anchor="middle" x="643.4" y="63">9</text>
+<rect class="cell" x="668.0" y="36" width="49.2" height="44" rx="0"/>
+<text font-size="14" text-anchor="middle" x="692.6" y="63">10</text>
+<rect class="cell" x="717.2" y="36" width="49.2" height="44" rx="0"/>
+<text font-size="14" text-anchor="middle" x="741.8" y="63">11</text>
+<rect class="cell" x="766.4" y="36" width="49.2" height="44" rx="0"/>
+<text font-size="14" text-anchor="middle" x="791.0" y="63">12</text>
+<rect class="cell" x="815.6" y="36" width="49.2" height="44" rx="0"/>
+<text font-size="14" text-anchor="middle" x="840.2" y="63">13</text>
+<rect class="cell" x="864.8" y="36" width="49.2" height="44" rx="0"/>
+<text font-size="14" text-anchor="middle" x="889.4" y="63">14</text>
+<rect class="cell" x="914.0" y="36" width="49.2" height="44" rx="0"/>
+<text font-size="14" text-anchor="middle" x="938.6" y="63">15</text>
+<rect class="cell" x="963.2" y="36" width="49.2" height="44" rx="0"/>
+<text font-size="14" text-anchor="middle" x="987.8" y="63">16</text>
+<rect class="cell" x="1012.4" y="36" width="49.2" height="44" rx="0"/>
+<text font-size="14" text-anchor="middle" x="1037.0" y="63">17</text>
+<rect class="cell" x="1061.6" y="36" width="49.2" height="44" rx="0"/>
+<text font-size="14" text-anchor="middle" x="1086.2" y="63">18</text>
+<rect class="cell" x="1110.8" y="36" width="49.2" height="44" rx="0"/>
+<text font-size="14" text-anchor="middle" x="1135.4" y="63">19</text>
+<text class="muted" font-size="13" text-anchor="middle" x="176" y="100">0:00</text>
+<text class="newt" font-size="13" font-weight="600" text-anchor="middle" x="520.4" y="100">3:30</text>
+<text class="newt" font-size="13" font-weight="600" text-anchor="middle" x="569.6" y="100">4:00</text>
+<text class="muted" font-size="13" text-anchor="middle" x="1160" y="100">10:00</text>
+<circle class="dot" cx="174" cy="32" r="11"/>
+<text class="dot-t" font-size="13" text-anchor="middle" x="174" y="36.5">1</text>
+<text class="mono muted" font-size="12" x="176" y="125">originals/surf-video/vireo-upload-1</text>
+<path class="ln-dash" d="M520.4,108 L300.0,166"/>
+<path class="ln-dash" d="M569.6,108 L900.0,166"/>
+<text font-size="15" font-weight="600" text-anchor="end" x="150" y="198">Source read</text>
+<rect class="cell-hl" x="248.0" y="170" width="52.0" height="46" rx="0"/>
+<rect class="cell-new" x="300.0" y="170" width="600" height="46" rx="0"/>
+<text font-size="15" font-weight="700" text-anchor="middle" x="600.0" y="198">Pictures to encode</text>
+<text class="hlt" font-size="13" font-weight="600" text-anchor="middle" x="248.0" y="160">K 3:27.4</text>
+<circle class="dot" cx="274.0" cy="193" r="11"/>
+<text class="dot-t" font-size="13" text-anchor="middle" x="274.0" y="197.5">3</text>
+<circle class="dot" cx="324.0" cy="193" r="11"/>
+<text class="dot-t" font-size="13" text-anchor="middle" x="324.0" y="197.5">4</text>
+<rect class="box-new" x="926" y="134" width="234" height="84" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="1043.0" y="161.0">First-pass task</text>
+<text class="muted" font-size="13" text-anchor="middle" x="1043.0" y="181.0">source 1 · chunk 7 · 3:30 to 4:00</text>
+<text class="muted" font-size="13" text-anchor="middle" x="1043.0" y="201.0">480p · 360p · 240p</text>
+<circle class="dot" cx="1156" cy="136" r="11"/>
+<text class="dot-t" font-size="13" text-anchor="middle" x="1156" y="140.5">2</text>
+<text class="muted" font-size="13" font-weight="600" text-anchor="middle" x="300.0" y="248">3:30</text>
+<path class="ln-dash" d="M300.0,256 V516"/>
+<text class="muted" font-size="13" font-weight="600" text-anchor="middle" x="420.0" y="248">3:36</text>
+<path class="axis" d="M420.0,256 V516"/>
+<text class="muted" font-size="13" font-weight="600" text-anchor="middle" x="540.0" y="248">3:42</text>
+<path class="axis" d="M540.0,256 V516"/>
+<text class="muted" font-size="13" font-weight="600" text-anchor="middle" x="660.0" y="248">3:48</text>
+<path class="axis" d="M660.0,256 V516"/>
+<text class="muted" font-size="13" font-weight="600" text-anchor="middle" x="780.0" y="248">3:54</text>
+<path class="axis" d="M780.0,256 V516"/>
+<text class="muted" font-size="13" font-weight="600" text-anchor="middle" x="900.0" y="248">4:00</text>
+<path class="ln-dash" d="M900.0,256 V516"/>
+<text font-size="15" font-weight="600" text-anchor="end" x="150" y="291">keyframes</text>
+<rect class="cell-new" x="302.0" y="264" width="36.0" height="44" rx="4"/>
+<rect class="box-ok" x="302.0" y="264" width="16" height="44" rx="3"/>
+<text font-size="12" font-weight="700" text-anchor="middle" x="310.0" y="291">K</text>
+<rect class="cell-new" x="342.0" y="264" width="36.0" height="44" rx="4"/>
+<rect class="box-ok" x="342.0" y="264" width="16" height="44" rx="3"/>
+<text font-size="12" font-weight="700" text-anchor="middle" x="350.0" y="291">K</text>
+<rect class="cell-new" x="382.0" y="264" width="36.0" height="44" rx="4"/>
+<rect class="box-ok" x="382.0" y="264" width="16" height="44" rx="3"/>
+<text font-size="12" font-weight="700" text-anchor="middle" x="390.0" y="291">K</text>
+<rect class="cell-new" x="422.0" y="264" width="36.0" height="44" rx="4"/>
+<rect class="box-ok" x="422.0" y="264" width="16" height="44" rx="3"/>
+<text font-size="12" font-weight="700" text-anchor="middle" x="430.0" y="291">K</text>
+<rect class="cell-new" x="462.0" y="264" width="36.0" height="44" rx="4"/>
+<rect class="box-ok" x="462.0" y="264" width="16" height="44" rx="3"/>
+<text font-size="12" font-weight="700" text-anchor="middle" x="470.0" y="291">K</text>
+<rect class="cell-new" x="502.0" y="264" width="36.0" height="44" rx="4"/>
+<rect class="box-ok" x="502.0" y="264" width="16" height="44" rx="3"/>
+<text font-size="12" font-weight="700" text-anchor="middle" x="510.0" y="291">K</text>
+<rect class="cell-new" x="542.0" y="264" width="36.0" height="44" rx="4"/>
+<rect class="box-ok" x="542.0" y="264" width="16" height="44" rx="3"/>
+<text font-size="12" font-weight="700" text-anchor="middle" x="550.0" y="291">K</text>
+<rect class="cell-new" x="582.0" y="264" width="36.0" height="44" rx="4"/>
+<rect class="box-ok" x="582.0" y="264" width="16" height="44" rx="3"/>
+<text font-size="12" font-weight="700" text-anchor="middle" x="590.0" y="291">K</text>
+<rect class="cell-new" x="622.0" y="264" width="36.0" height="44" rx="4"/>
+<rect class="box-ok" x="622.0" y="264" width="16" height="44" rx="3"/>
+<text font-size="12" font-weight="700" text-anchor="middle" x="630.0" y="291">K</text>
+<rect class="cell-new" x="662.0" y="264" width="36.0" height="44" rx="4"/>
+<rect class="box-ok" x="662.0" y="264" width="16" height="44" rx="3"/>
+<text font-size="12" font-weight="700" text-anchor="middle" x="670.0" y="291">K</text>
+<rect class="cell-new" x="702.0" y="264" width="36.0" height="44" rx="4"/>
+<rect class="box-ok" x="702.0" y="264" width="16" height="44" rx="3"/>
+<text font-size="12" font-weight="700" text-anchor="middle" x="710.0" y="291">K</text>
+<rect class="cell-new" x="742.0" y="264" width="36.0" height="44" rx="4"/>
+<rect class="box-ok" x="742.0" y="264" width="16" height="44" rx="3"/>
+<text font-size="12" font-weight="700" text-anchor="middle" x="750.0" y="291">K</text>
+<rect class="cell-new" x="782.0" y="264" width="36.0" height="44" rx="4"/>
+<rect class="box-ok" x="782.0" y="264" width="16" height="44" rx="3"/>
+<text font-size="12" font-weight="700" text-anchor="middle" x="790.0" y="291">K</text>
+<rect class="cell-new" x="822.0" y="264" width="36.0" height="44" rx="4"/>
+<rect class="box-ok" x="822.0" y="264" width="16" height="44" rx="3"/>
+<text font-size="12" font-weight="700" text-anchor="middle" x="830.0" y="291">K</text>
+<rect class="cell-new" x="862.0" y="264" width="36.0" height="44" rx="4"/>
+<rect class="box-ok" x="862.0" y="264" width="16" height="44" rx="3"/>
+<text font-size="12" font-weight="700" text-anchor="middle" x="870.0" y="291">K</text>
+<circle class="dot" cx="904.0" cy="262" r="11"/>
+<text class="dot-t" font-size="13" text-anchor="middle" x="904.0" y="266.5">5</text>
+<text font-size="14" font-weight="600" x="924.0" y="282">K every 2 s = 60 frames</text>
+<text font-size="14" font-weight="600" x="924.0" y="306">900 / 60 = 15 GOPs</text>
+<text font-size="15" font-weight="600" text-anchor="end" x="150" y="428">Worker outputs</text>
+<text class="muted" font-size="13" text-anchor="end" x="150" y="448">segments inside each</text>
+<path class="ln-grey" d="M304.0,316 v8 H416.0 v-8"/>
+<text class="muted" font-size="13" font-weight="600" text-anchor="middle" x="360.0" y="342">3 GOPs</text>
+<path class="ln-grey" d="M424.0,316 v8 H536.0 v-8"/>
+<text class="muted" font-size="13" font-weight="600" text-anchor="middle" x="480.0" y="342">3 GOPs</text>
+<path class="ln-grey" d="M544.0,316 v8 H656.0 v-8"/>
+<text class="muted" font-size="13" font-weight="600" text-anchor="middle" x="600.0" y="342">3 GOPs</text>
+<path class="ln-grey" d="M664.0,316 v8 H776.0 v-8"/>
+<text class="muted" font-size="13" font-weight="600" text-anchor="middle" x="720.0" y="342">3 GOPs</text>
+<path class="ln-grey" d="M784.0,316 v8 H896.0 v-8"/>
+<text class="muted" font-size="13" font-weight="600" text-anchor="middle" x="840.0" y="342">3 GOPs</text>
+<text font-size="14" font-weight="600" text-anchor="end" x="286" y="384">480p</text>
+<rect class="cell-ok" x="302.0" y="356" width="116.0" height="44" rx="4"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="360.0" y="384">35</text>
+<rect class="cell-ok" x="422.0" y="356" width="116.0" height="44" rx="4"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="480.0" y="384">36</text>
+<rect class="cell-ok" x="542.0" y="356" width="116.0" height="44" rx="4"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="600.0" y="384">37</text>
+<rect class="cell-ok" x="662.0" y="356" width="116.0" height="44" rx="4"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="720.0" y="384">38</text>
+<rect class="cell-ok" x="782.0" y="356" width="116.0" height="44" rx="4"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="840.0" y="384">39</text>
+<text font-size="14" font-weight="600" text-anchor="end" x="286" y="438">360p</text>
+<rect class="cell-ok" x="302.0" y="410" width="116.0" height="44" rx="4"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="360.0" y="438">35</text>
+<rect class="cell-ok" x="422.0" y="410" width="116.0" height="44" rx="4"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="480.0" y="438">36</text>
+<rect class="cell-ok" x="542.0" y="410" width="116.0" height="44" rx="4"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="600.0" y="438">37</text>
+<rect class="cell-ok" x="662.0" y="410" width="116.0" height="44" rx="4"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="720.0" y="438">38</text>
+<rect class="cell-ok" x="782.0" y="410" width="116.0" height="44" rx="4"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="840.0" y="438">39</text>
+<text font-size="14" font-weight="600" text-anchor="end" x="286" y="492">240p</text>
+<rect class="cell-ok" x="302.0" y="464" width="116.0" height="44" rx="4"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="360.0" y="492">35</text>
+<rect class="cell-ok" x="422.0" y="464" width="116.0" height="44" rx="4"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="480.0" y="492">36</text>
+<rect class="cell-ok" x="542.0" y="464" width="116.0" height="44" rx="4"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="600.0" y="492">37</text>
+<rect class="cell-ok" x="662.0" y="464" width="116.0" height="44" rx="4"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="720.0" y="492">38</text>
+<rect class="cell-ok" x="782.0" y="464" width="116.0" height="44" rx="4"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="840.0" y="492">39</text>
+<circle class="dot" cx="904.0" cy="354" r="11"/>
+<text class="dot-t" font-size="13" text-anchor="middle" x="904.0" y="358.5">6</text>
+<text class="okt" font-size="14" font-weight="700" x="924.0" y="400">15 / 3 = 5 per rendition</text>
+<text class="muted" font-size="14" x="924.0" y="424">first pass: 3 x 5 = 15</text>
+<text class="muted" font-size="14" x="924.0" y="448">HD pass: 2 x 5 = 10</text>
+<path class="ln" d="M600.0,520 V560" marker-end="url(#h)"/>
+<rect class="box-ink" x="470.0" y="564" width="260" height="50" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="600.0" y="584.0">assembly</text>
+<text class="muted" font-size="13" text-anchor="middle" x="600.0" y="604.0">all 20 chunks</text>
+<path class="ln" d="M600.0,616 V650" marker-end="url(#h)"/>
+<circle class="dot" cx="730.0" cy="564" r="11"/>
+<text class="dot-t" font-size="13" text-anchor="middle" x="730.0" y="568.5">7</text>
+<text font-size="15" font-weight="600" text-anchor="end" x="150" y="680">one file per</text>
+<text font-size="15" font-weight="600" text-anchor="end" x="150" y="700">rendition</text>
+<rect class="cell" x="176.0" y="654" width="49.2" height="48" rx="0"/>
+<rect class="cell" x="225.2" y="654" width="49.2" height="48" rx="0"/>
+<rect class="cell" x="274.4" y="654" width="49.2" height="48" rx="0"/>
+<rect class="cell" x="323.6" y="654" width="49.2" height="48" rx="0"/>
+<rect class="cell" x="372.8" y="654" width="49.2" height="48" rx="0"/>
+<rect class="cell" x="422.0" y="654" width="49.2" height="48" rx="0"/>
+<rect class="cell" x="471.2" y="654" width="49.2" height="48" rx="0"/>
+<rect class="cell" x="520.4" y="654" width="49.2" height="48" rx="0"/>
+<rect class="cell" x="569.6" y="654" width="49.2" height="48" rx="0"/>
+<rect class="cell" x="618.8" y="654" width="49.2" height="48" rx="0"/>
+<rect class="cell" x="668.0" y="654" width="49.2" height="48" rx="0"/>
+<rect class="cell" x="717.2" y="654" width="49.2" height="48" rx="0"/>
+<rect class="cell" x="766.4" y="654" width="49.2" height="48" rx="0"/>
+<rect class="cell" x="815.6" y="654" width="49.2" height="48" rx="0"/>
+<rect class="cell" x="864.8" y="654" width="49.2" height="48" rx="0"/>
+<rect class="cell" x="914.0" y="654" width="49.2" height="48" rx="0"/>
+<rect class="cell" x="963.2" y="654" width="49.2" height="48" rx="0"/>
+<rect class="cell" x="1012.4" y="654" width="49.2" height="48" rx="0"/>
+<rect class="cell" x="1061.6" y="654" width="49.2" height="48" rx="0"/>
+<rect class="cell" x="1110.8" y="654" width="49.2" height="48" rx="0"/>
+<rect class="cell-ok" x="520.4" y="654" width="49.2" height="48" rx="0"/>
+<path class="axis" d="M185.8,654 v48"/>
+<path class="axis" d="M195.7,654 v48"/>
+<path class="axis" d="M205.5,654 v48"/>
+<path class="axis" d="M215.4,654 v48"/>
+<path class="axis" d="M235.0,654 v48"/>
+<path class="axis" d="M244.9,654 v48"/>
+<path class="axis" d="M254.7,654 v48"/>
+<path class="axis" d="M264.6,654 v48"/>
+<path class="axis" d="M284.2,654 v48"/>
+<path class="axis" d="M294.1,654 v48"/>
+<path class="axis" d="M303.9,654 v48"/>
+<path class="axis" d="M313.8,654 v48"/>
+<path class="axis" d="M333.4,654 v48"/>
+<path class="axis" d="M343.3,654 v48"/>
+<path class="axis" d="M353.1,654 v48"/>
+<path class="axis" d="M363.0,654 v48"/>
+<path class="axis" d="M382.6,654 v48"/>
+<path class="axis" d="M392.5,654 v48"/>
+<path class="axis" d="M402.3,654 v48"/>
+<path class="axis" d="M412.2,654 v48"/>
+<path class="axis" d="M431.8,654 v48"/>
+<path class="axis" d="M441.7,654 v48"/>
+<path class="axis" d="M451.5,654 v48"/>
+<path class="axis" d="M461.4,654 v48"/>
+<path class="axis" d="M481.0,654 v48"/>
+<path class="axis" d="M490.9,654 v48"/>
+<path class="axis" d="M500.7,654 v48"/>
+<path class="axis" d="M510.6,654 v48"/>
+<path class="axis" d="M530.2,654 v48"/>
+<path class="axis" d="M540.1,654 v48"/>
+<path class="axis" d="M549.9,654 v48"/>
+<path class="axis" d="M559.8,654 v48"/>
+<path class="axis" d="M579.4,654 v48"/>
+<path class="axis" d="M589.3,654 v48"/>
+<path class="axis" d="M599.1,654 v48"/>
+<path class="axis" d="M609.0,654 v48"/>
+<path class="axis" d="M628.6,654 v48"/>
+<path class="axis" d="M638.5,654 v48"/>
+<path class="axis" d="M648.3,654 v48"/>
+<path class="axis" d="M658.2,654 v48"/>
+<path class="axis" d="M677.8,654 v48"/>
+<path class="axis" d="M687.7,654 v48"/>
+<path class="axis" d="M697.5,654 v48"/>
+<path class="axis" d="M707.4,654 v48"/>
+<path class="axis" d="M727.0,654 v48"/>
+<path class="axis" d="M736.9,654 v48"/>
+<path class="axis" d="M746.7,654 v48"/>
+<path class="axis" d="M756.6,654 v48"/>
+<path class="axis" d="M776.2,654 v48"/>
+<path class="axis" d="M786.1,654 v48"/>
+<path class="axis" d="M795.9,654 v48"/>
+<path class="axis" d="M805.8,654 v48"/>
+<path class="axis" d="M825.4,654 v48"/>
+<path class="axis" d="M835.3,654 v48"/>
+<path class="axis" d="M845.1,654 v48"/>
+<path class="axis" d="M855.0,654 v48"/>
+<path class="axis" d="M874.6,654 v48"/>
+<path class="axis" d="M884.5,654 v48"/>
+<path class="axis" d="M894.3,654 v48"/>
+<path class="axis" d="M904.2,654 v48"/>
+<path class="axis" d="M923.8,654 v48"/>
+<path class="axis" d="M933.7,654 v48"/>
+<path class="axis" d="M943.5,654 v48"/>
+<path class="axis" d="M953.4,654 v48"/>
+<path class="axis" d="M973.0,654 v48"/>
+<path class="axis" d="M982.9,654 v48"/>
+<path class="axis" d="M992.7,654 v48"/>
+<path class="axis" d="M1002.6,654 v48"/>
+<path class="axis" d="M1022.2,654 v48"/>
+<path class="axis" d="M1032.1,654 v48"/>
+<path class="axis" d="M1041.9,654 v48"/>
+<path class="axis" d="M1051.8,654 v48"/>
+<path class="axis" d="M1071.4,654 v48"/>
+<path class="axis" d="M1081.3,654 v48"/>
+<path class="axis" d="M1091.1,654 v48"/>
+<path class="axis" d="M1101.0,654 v48"/>
+<path class="axis" d="M1120.6,654 v48"/>
+<path class="axis" d="M1130.5,654 v48"/>
+<path class="axis" d="M1140.3,654 v48"/>
+<path class="axis" d="M1150.2,654 v48"/>
+<text class="muted" font-size="13" font-weight="600" text-anchor="middle" x="180.9" y="724">0</text>
+<text class="okt" font-size="13" font-weight="600" text-anchor="middle" x="520.4" y="724">35</text>
+<text class="okt" font-size="13" font-weight="600" text-anchor="middle" x="569.6" y="724">40</text>
+<text class="muted" font-size="13" font-weight="600" text-anchor="middle" x="1155.1" y="724">99</text>
+<text class="muted" font-size="13" font-weight="600" x="176" y="766">key</text>
+<rect class="cell-hl" x="220" y="752" width="26" height="18" rx="4"/>
+<text class="muted" font-size="13" x="254" y="766">decoded, then discarded</text>
+<rect class="cell-new" x="450" y="752" width="26" height="18" rx="4"/>
+<text class="muted" font-size="13" x="484" y="766">chunk 7</text>
+<rect class="cell-ok" x="590" y="752" width="26" height="18" rx="4"/>
+<text class="muted" font-size="13" x="624" y="766">segments from chunk 7</text>
+<rect class="cell" x="800" y="752" width="26" height="18" rx="4"/>
+<text class="muted" font-size="13" x="834" y="766">other chunks or segments</text>
+<text class="muted" font-size="13" font-weight="600" x="1030" y="766">K = keyframe</text>
+</svg>

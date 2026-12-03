@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="440" viewBox="0 0 1120 440" role="img" aria-labelledby="title desc">
+  <title id="title">New starts, pinned runs, and explicit migration</title>
+  <desc id="desc">The production alias can route new runs to a new plan. Existing runs keep the pinned plan. An explicit migration creates a linked successor after a safe checkpoint.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#597085"/></marker>
+  </defs>
+  <style>
+    text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #172d41; }
+    .heading { font-size: 17px; font-weight: 700; }
+    .label { font-size: 15px; fill: #334d62; }
+    .small { font-size: 13px; fill: #40586d; }
+    .key, .value { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .key { font-size: 14px; fill: #40586d; }
+    .value { font-size: 15px; }
+    .number { font-size: 13px; font-weight: 700; fill: #23577e; }
+    .circle { fill: #edf5fb; stroke: #8baac2; }
+    .line { fill: none; stroke: #597085; stroke-width: 1.5; }
+    .grid { fill: none; stroke: #a4b4c1; stroke-width: 1; }
+    .dash { fill: none; stroke: #597085; stroke-width: 1.5; stroke-dasharray: 5 4; }
+    .box { fill: #fff; stroke: #a4b4c1; stroke-width: 1.15; }
+    .blue { fill: #edf5fc; }
+    .green { fill: #edf6f0; stroke: #8fb5a0; }
+    .amber { fill: #fff7eb; stroke: #c9ae84; }
+  </style>
+  <rect width="1120" height="440" fill="#fff"/>
+  <path d="M311 62H410" class="line" marker-end="url(#arrow)"/><text x="360.5" y="53" class="small" text-anchor="middle">Pin v18</text>
+  <path d="M713 62H812" class="line" marker-end="url(#arrow)"/><text x="762.5" y="53" class="small" text-anchor="middle">Route</text>
+  <rect x="20" y="26" width="291" height="75" rx="7" class="box blue"/>
+  <circle cx="38" cy="47" r="11" class="circle"/><text x="38" y="51" class="number" text-anchor="middle">1</text>
+  <text x="56" y="53" class="heading" text-anchor="start">New starts · prod</text>
+  <text x="34" y="77" class="label" text-anchor="start">Alias target v18</text>
+  <rect x="410" y="26" width="303" height="75" rx="7" class="box "/>
+  
+  <text x="424" y="53" class="heading" text-anchor="start">Run r200</text>
+  <text x="424" y="77" class="label" text-anchor="start">Pinned definition v18</text>
+  <rect x="812" y="26" width="288" height="75" rx="7" class="box "/>
+  
+  <text x="826" y="53" class="heading" text-anchor="start">Contract 2 workers</text>
+  <text x="826" y="77" class="label" text-anchor="start">Accept required network_id</text>
+  <path d="M311 171H410" class="line" marker-end="url(#arrow)"/><text x="360.5" y="162" class="small" text-anchor="middle">Pinned</text>
+  <path d="M713 171H812" class="line" marker-end="url(#arrow)"/><text x="762.5" y="162" class="small" text-anchor="middle">Route</text>
+  <rect x="20" y="135" width="291" height="76" rx="7" class="box "/>
+  <circle cx="38" cy="156" r="11" class="circle"/><text x="38" y="160" class="number" text-anchor="middle">2</text>
+  <text x="56" y="162" class="heading" text-anchor="start">Existing run r123</text>
+  <text x="34" y="186" class="label" text-anchor="start">Started before promotion</text>
+  <rect x="410" y="135" width="303" height="76" rx="7" class="box "/>
+  
+  <text x="424" y="162" class="heading" text-anchor="start">Definition v17</text>
+  <text x="424" y="186" class="label" text-anchor="start">Preserve previous plan</text>
+  <rect x="812" y="135" width="288" height="76" rx="7" class="box "/>
+  
+  <text x="826" y="162" class="heading" text-anchor="start">Contract 1 workers</text>
+  <text x="826" y="186" class="label" text-anchor="start">Keep ready until drain</text>
+  <path d="M164 211V273" class="dash" marker-end="url(#arrow)"/>
+  <text x="177" y="251" class="small" text-anchor="start">Explicit migration</text>
+  <path d="M311 315H410" class="line" marker-end="url(#arrow)"/><text x="360.5" y="306" class="small" text-anchor="middle">Validate</text>
+  <path d="M713 315H812" class="line" marker-end="url(#arrow)"/><text x="762.5" y="306" class="small" text-anchor="middle">Commit</text>
+  <rect x="20" y="273" width="291" height="93" rx="7" class="box amber"/>
+  <circle cx="38" cy="294" r="11" class="circle"/><text x="38" y="298" class="number" text-anchor="middle">3</text>
+  <text x="56" y="300" class="heading" text-anchor="start">Pause at a checkpoint</text>
+  <text x="34" y="324" class="label" text-anchor="start">No live attempts</text>
+  <text x="34" y="343" class="label" text-anchor="start">Verify provider effects</text>
+  <rect x="410" y="273" width="303" height="93" rx="7" class="box "/>
+  
+  <text x="424" y="300" class="heading" text-anchor="start">Map completed results</text>
+  <text x="424" y="324" class="label" text-anchor="start">Carry network_id and effect keys</text>
+  <text x="424" y="343" class="label" text-anchor="start">Check timers and pending work</text>
+  <rect x="812" y="273" width="288" height="93" rx="7" class="box green"/>
+  
+  <text x="826" y="300" class="heading" text-anchor="start">Handoff in one transaction</text>
+  <text x="826" y="324" class="label" text-anchor="start">r123 marked MIGRATED</text>
+  <text x="826" y="343" class="label" text-anchor="start">r124 runnable on v18</text>
+</svg>

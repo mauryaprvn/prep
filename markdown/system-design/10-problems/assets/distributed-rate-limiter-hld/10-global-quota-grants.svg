@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 488" width="1180" height="488" role="img" aria-label="Acme&#x27;s 10,000 hourly export cap splits into 4,000 EU, 4,000 US, and 2,000 pool; EU&#x27;s 1,000 unused rights unlock only after durable close" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2933; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #5b6573; }
+  .okt { fill: #2f8a4a; }
+  .hlt { fill: #c8741f; }
+  .newt { fill: #3b6fd8; }
+  .band { font-size: 13px; font-weight: 700; letter-spacing: 0.8px; fill: #5b6573; }
+  .panel { fill: #f4f6fa; stroke: #d5dbe6; stroke-width: 1.5; }
+  .panel-hl { fill: #fef9f3; stroke: #e6bf92; stroke-width: 1.5; }
+  .panel-new { fill: #f2f6fe; stroke: #b8cef6; stroke-width: 1.5; }
+  .panel-ok { fill: #f2fbf4; stroke: #a8dab6; stroke-width: 1.5; }
+  .box { fill: #ffffff; stroke: #c9ced6; stroke-width: 1.5; }
+  .box-ink { fill: #ffffff; stroke: #1f2933; stroke-width: 1.5; }
+  .box-new { fill: #ffffff; stroke: #3b6fd8; stroke-width: 2.2; }
+  .box-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
+  .box-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 2; }
+  .cell { fill: #eef0f3; stroke: #c9ced6; stroke-width: 1; }
+  .cell-new { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .cell-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 1.5; }
+  .cell-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 1.5; }
+  .pill { fill: #eef2f8; stroke: #c5d0e0; stroke-width: 1.2; }
+  .pill-new { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.2; }
+  .pill-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 1.2; }
+  .pill-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 1.2; }
+  .ln { stroke: #1f2933; stroke-width: 2; fill: none; }
+  .ln-grey { stroke: #5b6573; stroke-width: 2; fill: none; }
+  .ln-hl { stroke: #c8741f; stroke-width: 2.2; fill: none; }
+  .ln-new { stroke: #3b6fd8; stroke-width: 2; fill: none; }
+  .ln-ok { stroke: #2f8a4a; stroke-width: 2; fill: none; }
+  .ln-dash { stroke: #5b6573; stroke-width: 1.5; fill: none; stroke-dasharray: 6 5; }
+  .ln-dash-hl { stroke: #c8741f; stroke-width: 1.8; fill: none; stroke-dasharray: 6 5; }
+  .ln-dash-new { stroke: #3b6fd8; stroke-width: 1.8; fill: none; stroke-dasharray: 6 5; }
+  .ln-dash-ok { stroke: #2f8a4a; stroke-width: 1.8; fill: none; stroke-dasharray: 6 5; }
+  .head { fill: #1f2933; }
+  .head-mute { fill: #5b6573; }
+  .head-hl { fill: #c8741f; }
+  .head-new { fill: #3b6fd8; }
+  .head-ok { fill: #2f8a4a; }
+  .dot { fill: #1f2933; }
+  .dot-t { fill: #ffffff; font-size: 13px; font-weight: 700; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-mute" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-hl" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-new" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-ok" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+<rect width="1180" height="488" fill="#ffffff"/>
+<text font-size="22" font-weight="650" x="24" y="34">Global export quota: reserve before spend, close before reclaim</text>
+<text class="muted" font-size="14.5" x="24" y="56">Acme · 12:00 UTC hour · strict global cap = 10,000 exports</text>
+<rect class="panel-new" x="240" y="72" width="700" height="80" rx="8"/>
+<circle class="dot" cx="260" cy="92" r="11.5"/>
+<text class="dot-t" font-size="13" text-anchor="middle" x="260" y="96.5">1</text>
+<text class="newt" font-size="17" font-weight="700" text-anchor="middle" x="590" y="102">Global Allocator (Quorum SQL) · Cap = 10,000</text>
+<text class="mono" font-size="14.5" font-weight="600" text-anchor="middle" x="590" y="130">EU grant: 4,000   +   US grant: 4,000   +   Free pool: 2,000</text>
+<path class="ln-dash-new" d="M420,152 V198 H300 V222" marker-end="url(#hb)"/>
+<text class="newt" font-size="13.5" font-weight="600" text-anchor="end" x="286" y="186">G-eu-1 = 4,000</text>
+<path class="ln-dash-ok" d="M760,152 V198 H880 V222" marker-end="url(#hg)"/>
+<text class="okt" font-size="13.5" font-weight="600" x="894" y="186">G-us-1 = 4,000 (+2,000 free pool)</text>
+<rect class="panel-hl" x="24" y="222" width="540" height="152" rx="8"/>
+<circle class="dot" cx="44" cy="242" r="11.5"/>
+<text class="dot-t" font-size="13" text-anchor="middle" x="44" y="246.5">2</text>
+<text class="hlt" font-size="16" font-weight="700" x="66" y="248">EU Spender · DISCONNECTED</text>
+<text class="muted" font-size="13.5" x="66" y="272">Last reported 3,000 spent before partition</text>
+<rect class="cell" x="44" y="288" width="360" height="38" rx="4"/>
+<text class="mono" font-size="14" font-weight="600" text-anchor="middle" x="224" y="312">3,000 spent</text>
+<rect class="cell-hl" x="408" y="288" width="136" height="38" rx="4"/>
+<text class="mono hlt" font-size="13" font-weight="700" text-anchor="middle" x="476" y="312">1,000 LOCKED</text>
+<text class="hlt" font-size="13" x="44" y="354">May still be spending locally -&gt; allocator cannot reuse yet</text>
+<rect class="panel-ok" x="616" y="222" width="540" height="152" rx="8"/>
+<circle class="dot" cx="636" cy="242" r="11.5"/>
+<text class="dot-t" font-size="13" text-anchor="middle" x="636" y="246.5">3</text>
+<text class="okt" font-size="16" font-weight="700" x="658" y="248">US Spender · HEALTHY</text>
+<text class="muted" font-size="13.5" x="658" y="272">Keeps approving locally; requests top-up from pool</text>
+<rect class="cell-ok" x="636" y="288" width="330" height="38" rx="4"/>
+<text class="mono okt" font-size="14" font-weight="600" text-anchor="middle" x="801" y="312">4,000 local grant</text>
+<rect class="cell-new" x="970" y="288" width="166" height="38" rx="4"/>
+<text class="mono newt" font-size="13.5" font-weight="700" text-anchor="middle" x="1053" y="312">+2,000 pool</text>
+<text class="okt" font-size="13" x="636" y="354">Safe now: 4,000 (EU) + 4,000 (US) + 2,000 (pool) = 10,000</text>
+<rect class="panel-ok" x="24" y="396" width="1132" height="74" rx="8"/>
+<circle class="dot" cx="46" cy="433" r="11.5"/>
+<text class="dot-t" font-size="13" text-anchor="middle" x="46" y="437.5">4</text>
+<text class="okt" font-size="15" font-weight="700" x="72" y="424">Safe Reclaim Rule (once EU reconnects):</text>
+<text class="mono" font-size="14" x="72" y="450">1. EU sets G-eu-1.status = CLOSED (final_spent = 3,000)   2. Allocator records close -&gt; +1,000 unlocked</text>
+</svg>

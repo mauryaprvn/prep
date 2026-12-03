@@ -79,6 +79,7 @@ When the user asks a preparation question, asks for study material, or asks to e
 
 - Draw diagrams as SVG, written by hand or produced by a small Python helper under `scripts/` (for example `scripts/feed-figures.py`). Do not use Mermaid. Add a figure when it makes the mechanism clearer.
 - Keep the figure and its prose in sync. Place the figure directly above the prose that uses it, and refer only to elements visible in the figure.
+- In a detailed figure, mark the important points with numbered circles and explain them by the same numbers, such as **(1)**, in the paragraphs below. Keep explanatory sentences out of the figure, so it stays clean and has room for useful values. Start at 1, use each number for only one point, and explain every number. Make the circles look different from any numbers that are part of the example. A small key for colours or symbols is fine.
 - Use portable system font stacks: `ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif` for labels and `ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace` for values and code. Do not depend on web fonts.
 - Choose dimensions, layout, and colour roles that suit the diagram; 1200px is a useful default for a landscape teaching figure, not a fixed requirement.
 - When deliberate alignment needs preserved spaces, add `text { white-space: pre }` and `xml:space="preserve"` on the root element.

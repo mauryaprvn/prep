@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="157" viewBox="0 0 1120 157" role="img" aria-labelledby="title desc">
+  <title id="title">From a draft to a production definition</title>
+  <desc id="desc">The team authors a plan. The control plane compiles an immutable version. A cell installs it, then a canary verifies compatible workers before promotion.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#597085"/></marker>
+  </defs>
+  <style>
+    text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #172d41; }
+    .heading { font-size: 17px; font-weight: 700; }
+    .label { font-size: 15px; fill: #334d62; }
+    .small { font-size: 13px; fill: #40586d; }
+    .key, .value { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .key { font-size: 14px; fill: #40586d; }
+    .value { font-size: 15px; }
+    .number { font-size: 13px; font-weight: 700; fill: #23577e; }
+    .circle { fill: #edf5fb; stroke: #8baac2; }
+    .line { fill: none; stroke: #597085; stroke-width: 1.5; }
+    .grid { fill: none; stroke: #a4b4c1; stroke-width: 1; }
+    .dash { fill: none; stroke: #597085; stroke-width: 1.5; stroke-dasharray: 5 4; }
+    .box { fill: #fff; stroke: #a4b4c1; stroke-width: 1.15; }
+    .blue { fill: #edf5fc; }
+    .green { fill: #edf6f0; stroke: #8fb5a0; }
+    .amber { fill: #fff7eb; stroke: #c9ae84; }
+  </style>
+  <rect width="1120" height="157" fill="#fff"/>
+  <path d="M225 75H303" class="line" marker-end="url(#arrow)"/><text x="264" y="66" class="small" text-anchor="middle">Draft</text>
+  <path d="M516 75H595" class="line" marker-end="url(#arrow)"/><text x="555.5" y="66" class="small" text-anchor="middle">v17</text>
+  <path d="M808 75H887" class="line" marker-end="url(#arrow)"/><text x="847.5" y="66" class="small" text-anchor="middle">Canary</text>
+  <rect x="20" y="31" width="205" height="88" rx="7" class="box "/>
+  <circle cx="38" cy="52" r="11" class="circle"/><text x="38" y="56" class="number" text-anchor="middle">1</text>
+  <text x="56" y="58" class="heading" text-anchor="start">Author the plan</text>
+  <text x="34" y="82" class="label" text-anchor="start">YAML or typed SDK</text>
+  <text x="34" y="101" class="label" text-anchor="start">Graph + handler contract</text>
+  <rect x="303" y="31" width="213" height="88" rx="7" class="box blue"/>
+  <circle cx="321" cy="52" r="11" class="circle"/><text x="321" y="56" class="number" text-anchor="middle">2</text>
+  <text x="339" y="58" class="heading" text-anchor="start">Validate and compile</text>
+  <text x="317" y="82" class="label" text-anchor="start">Check graph and inputs</text>
+  <text x="317" y="101" class="label" text-anchor="start">Store immutable v17</text>
+  <rect x="595" y="31" width="213" height="88" rx="7" class="box "/>
+  <circle cx="613" cy="52" r="11" class="circle"/><text x="613" y="56" class="number" text-anchor="middle">3</text>
+  <text x="631" y="58" class="heading" text-anchor="start">Install in cell</text>
+  <text x="609" y="82" class="label" text-anchor="start">Confirm generation</text>
+  <text x="609" y="101" class="label" text-anchor="start">Check compatible workers</text>
+  <rect x="887" y="31" width="213" height="88" rx="7" class="box green"/>
+  <circle cx="905" cy="52" r="11" class="circle"/><text x="905" y="56" class="number" text-anchor="middle">4</text>
+  <text x="923" y="58" class="heading" text-anchor="start">Verify, then promote</text>
+  <text x="901" y="82" class="label" text-anchor="start">Run explicit v17 canary</text>
+  <text x="901" y="101" class="label" text-anchor="start">Route new starts</text>
+</svg>

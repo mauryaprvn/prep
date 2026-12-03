@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="267" viewBox="0 0 860 267" role="img" xml:space="preserve">
+<title>Authorizing a PAR request before the object operation</title><desc>A client presents a PAR URL. OCI checks the grant&#x27;s target, operation and expiry, then checks that the creator still has the required IAM permissions. An authorized request may read or write the object. The creator is the OCI identity that created the PAR. These are logical checks, not private service topology.</desc>
+<defs>
+<marker id="blue" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 8 4 0 8z" fill="#34658a"/></marker>
+<marker id="green" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 8 4 0 8z" fill="#39745a"/></marker>
+<marker id="gray" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 8 4 0 8z" fill="#69737c"/></marker>
+</defs><style>
+text { white-space: pre; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; fill: #26323b }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px }
+.title { font-size: 14px; font-weight: 600 }
+.small { font-size: 11.5px; fill: #65717a }
+.actor { font-size: 13px; font-weight: 600 }
+</style>
+<rect x=".5" y=".5" width="859" height="266" rx="6" fill="white" stroke="#dce1e5"/>
+<text x="24" y="27" class="title" text-anchor="start">Authorizing a PAR request before the object operation</text>
+<rect x="24" y="57" width="140" height="53" rx="4" fill="#f8f9fa" stroke="#dce1e5"/>
+<text x="94" y="79" class="actor" text-anchor="middle">URL holder</text>
+<text x="94" y="99" class="mono" text-anchor="middle">GET / PUT</text>
+<rect x="217" y="50" width="619" height="192" rx="4" fill="#f8f9fa" stroke="#dce1e5"/>
+<text x="235" y="73" class="actor" text-anchor="start">OCI Object Storage · logical checks</text>
+<rect x="236" y="94" width="177" height="57" rx="4" fill="#eef4f8" stroke="#dce1e5"/>
+<text x="324" y="116" class="" text-anchor="middle">1  Check PAR</text>
+<text x="324" y="137" class="small" text-anchor="middle">target · action · expiry</text>
+<rect x="451" y="94" width="172" height="57" rx="4" fill="#eef4f8" stroke="#dce1e5"/>
+<text x="537" y="116" class="" text-anchor="middle">2  Check creator IAM</text>
+<text x="537" y="137" class="small" text-anchor="middle">required access still held</text>
+<rect x="661" y="94" width="156" height="57" rx="4" fill="#eff6f1" stroke="#dce1e5"/>
+<text x="739" y="116" class="" text-anchor="middle">3  Read / write</text>
+<text x="739" y="137" class="small" text-anchor="middle">named object</text>
+<path d="M164 90 H232" fill="none" stroke="#34658a" stroke-width="1.5" marker-end="url(#blue)"/>
+<text x="190" y="81" class="" text-anchor="middle" style="fill:#34658a">URL</text>
+<path d="M413 124 H447" fill="none" stroke="#34658a" stroke-width="1.5" marker-end="url(#blue)"/>
+<text x="430.0" y="115" class="" text-anchor="middle" style="fill:#34658a"></text>
+<path d="M623 124 H657" fill="none" stroke="#34658a" stroke-width="1.5" marker-end="url(#blue)"/>
+<text x="640.0" y="115" class="" text-anchor="middle" style="fill:#34658a"></text>
+<text x="235" y="184" class="" text-anchor="start">Creator = the OCI identity that created the PAR.</text>
+<text x="235" y="216" class="small" text-anchor="start">Failed check → reject the request before the object operation.</text>
+</svg>

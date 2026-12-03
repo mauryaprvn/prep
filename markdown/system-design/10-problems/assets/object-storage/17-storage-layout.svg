@@ -1,0 +1,141 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 730" width="1200" height="730" role="img" aria-label="Lookup chain for GET /pixie-photos/u42/sunset.jpg across the bucket database, object index (also showing multipart upload and part entries in the same sorted index), extent map, and extent file x7031 on Drive A" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2933; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #5b6573; }
+  .newt { fill: #3b6fd8; }
+  .okt { fill: #2f8a4a; }
+  .hlt { fill: #c8741f; }
+  .band { font-size: 14px; font-weight: 700; letter-spacing: 0.6px; fill: #1f2933; }
+  .sub { font-size: 13px; fill: #5b6573; }
+  .klabel { font-size: 11px; font-weight: 700; letter-spacing: 0.8px; fill: #5b6573; }
+  .box { fill: #ffffff; stroke: #c9ced6; stroke-width: 1.5; }
+  .box-key { fill: #f4f6fa; stroke: #c9ced6; stroke-width: 1.5; }
+  .row-alt { fill: #f9fafc; }
+  .chip-new { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .chip-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 1.5; }
+  .chip-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 1.5; }
+  .cell { fill: #eef0f3; stroke: #c9ced6; stroke-width: 1.5; }
+  .dot { fill: #1f2933; }
+  .dot-t { fill: #ffffff; font-size: 13px; font-weight: 700; text-anchor: middle; }
+  .ln-new { stroke: #3b6fd8; stroke-width: 2; fill: none; }
+  .ln-ok { stroke: #2f8a4a; stroke-width: 2; fill: none; }
+  .head-new { fill: #3b6fd8; }
+  .head-ok { fill: #2f8a4a; }
+  .sep { stroke: #c9ced6; stroke-width: 1.5; }
+  .div { stroke: #e1e5ec; stroke-width: 1; }
+  .div-dash { stroke: #c9ced6; stroke-width: 1; stroke-dasharray: 4 3; }
+</style>
+<defs>
+  <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-new" d="M0,0 L10,5 L0,10 z"/></marker>
+  <marker id="hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-ok" d="M0,0 L10,5 L0,10 z"/></marker>
+</defs>
+<rect width="1200" height="730" fill="#ffffff"/>
+
+<!-- Top request label -->
+<text class="sub" x="40" y="34">Request:</text>
+<text class="mono" font-size="15" font-weight="700" x="108" y="34">GET /pixie-photos/u42/sunset.jpg</text>
+
+<!-- (1) BUCKET DATABASE -->
+<circle class="dot" cx="52" cy="72" r="12"/>
+<text class="dot-t" x="52" y="77">1</text>
+<text class="band" x="74" y="77">BUCKET DATABASE</text>
+<text class="sub" x="242" y="77">millions of rows · cached on front ends</text>
+
+<rect class="box" x="40" y="90" width="1120" height="76" rx="8"/>
+<path class="box-key" d="M48,90 H280 V166 H48 A8,8 0 0 1 40,158 V98 A8,8 0 0 1 48,90 Z"/>
+<line class="sep" x1="280" y1="90" x2="280" y2="166"/>
+<text class="klabel" x="56" y="112">KEY (BUCKET NAME)</text>
+<text class="mono" font-size="15" font-weight="700" x="56" y="142">pixie-photos</text>
+
+<text class="klabel" x="298" y="112">VALUE</text>
+<rect class="chip-new" x="298" y="122" width="152" height="30" rx="5"/>
+<text class="mono newt" font-size="14" font-weight="700" x="310" y="142">bucket_id: b42</text>
+<text class="mono" font-size="14" x="470" y="142">owner: Pixie   policy: private   versioning: enabled   settings_version: 1</text>
+
+<!-- Arrow (1) -> (2) -->
+<path class="ln-new" d="M374,166 V222" marker-end="url(#hb)"/>
+<text class="newt" font-size="13" font-weight="600" text-anchor="end" x="362" y="198">bucket_id = b42</text>
+
+<!-- (2) OBJECT INDEX -->
+<circle class="dot" cx="52" cy="208" r="12"/>
+<text class="dot-t" x="52" y="213">2</text>
+<text class="band" x="74" y="213">OBJECT INDEX</text>
+<text class="sub" x="420" y="213">trillions of rows · ordered KV store (LSM + Raft)</text>
+
+<rect class="box" x="40" y="226" width="1120" height="176" rx="8"/>
+<path class="box-key" d="M48,226 H442 V402 H48 A8,8 0 0 1 40,394 V234 A8,8 0 0 1 48,226 Z"/>
+<!-- Subtle tint for multipart rows on value side -->
+<rect class="row-alt" x="443" y="256" width="716" height="62"/>
+<line class="sep" x1="442" y1="226" x2="442" y2="402"/>
+
+<text class="klabel" x="56" y="246">SORT KEY (ORDERED BY BUCKET, KEY)</text>
+<text class="klabel" x="460" y="246">VALUE (SERIALIZED METADATA)</text>
+<text class="sub" font-size="12" text-anchor="end" x="1144" y="246">multipart rows share the same index</text>
+
+<!-- Multipart Row 1: upload -->
+<text class="mono muted" font-size="13" x="56" y="276">(b42, u42/concert.mp4, upload, up9)</text>
+<text class="mono muted" font-size="13" x="460" y="276">state: open   settings: bucket defaults   completion_result: null</text>
+<line class="div" x1="41" y1="286" x2="1159" y2="286"/>
+
+<!-- Multipart Row 2: part 7 -->
+<text class="mono muted" font-size="13" x="56" y="307">(b42, u42/concert.mp4, part, up9, 7)</text>
+<text class="mono muted" font-size="13" x="460" y="307">extent: x7032, offset 300 MB, 100 MB   etag: e7   crc7</text>
+<line class="div-dash" x1="41" y1="319" x2="1159" y2="319"/>
+
+<!-- Active Row 3: sunset.jpg -->
+<text class="mono" font-size="15" font-weight="700" x="56" y="354">(b42, u42/sunset.jpg, seq=41)</text>
+<text class="sub" x="56" y="382">newest seq first · object &amp; multipart share (b42, key)</text>
+
+<rect class="chip-new" x="460" y="334" width="138" height="30" rx="5"/>
+<text class="mono newt" font-size="14" font-weight="700" x="472" y="354">extent: x7031</text>
+<rect class="chip-hl" x="608" y="334" width="186" height="30" rx="5"/>
+<text class="mono hlt" font-size="14" font-weight="700" x="620" y="354">offset 412 MB, 2 MB</text>
+<text class="mono" font-size="14" x="812" y="354">version: v1   etag: e1   crc1</text>
+<text class="sub" x="460" y="384">storage_class: Standard · plus size, tags, encryption key, retention and legal hold</text>
+
+<!-- Arrow (2) -> (3) -->
+<path class="ln-new" d="M529,402 V420 H240 V458" marker-end="url(#hb)"/>
+<text class="newt" font-size="13" font-weight="600" x="539" y="420">extent_id = x7031</text>
+
+<!-- (3) EXTENT MAP -->
+<circle class="dot" cx="52" cy="446" r="12"/>
+<text class="dot-t" x="52" y="451">3</text>
+<text class="band" x="74" y="451">EXTENT MAP</text>
+<text class="sub" x="290" y="451">billions of rows · sharded by cell · cached on front ends</text>
+
+<rect class="box" x="40" y="464" width="1120" height="76" rx="8"/>
+<path class="box-key" d="M48,464 H280 V540 H48 A8,8 0 0 1 40,532 V472 A8,8 0 0 1 48,464 Z"/>
+<line class="sep" x1="280" y1="464" x2="280" y2="540"/>
+<text class="klabel" x="56" y="486">KEY (EXTENT ID)</text>
+<text class="mono" font-size="15" font-weight="700" x="56" y="516">x7031</text>
+
+<text class="klabel" x="298" y="486">VALUE</text>
+<text class="mono" font-size="14" x="298" y="516">state: sealed   length: 1 GB   3 replicas</text>
+<rect class="chip-ok" x="664" y="496" width="90" height="30" rx="5"/>
+<text class="mono okt" font-size="14" font-weight="700" x="676" y="516">Drive A</text>
+<text class="mono" font-size="14" x="766" y="516">Drive B, Drive C   epoch: 4</text>
+
+<!-- Arrow (3) -> (4) -->
+<path class="ln-ok" d="M709,540 V612" marker-end="url(#hg)"/>
+<text class="okt" font-size="13" font-weight="600" x="722" y="574">read Drive A · offset 412 MB, 2 MB</text>
+
+<!-- (4) EXTENT FILE -->
+<circle class="dot" cx="52" cy="598" r="12"/>
+<text class="dot-t" x="52" y="603">4</text>
+<text class="band" x="74" y="603">EXTENT FILE x7031 ON DRIVE A</text>
+<text class="sub" x="348" y="603">storage node · append-only 1 GB file</text>
+
+<rect class="cell" x="40" y="618" width="548" height="58" rx="0"/>
+<rect class="chip-ok" x="588" y="618" width="242" height="58" rx="0"/>
+<rect class="cell" x="830" y="618" width="330" height="58" rx="0"/>
+
+<text class="sub" text-anchor="middle" x="314" y="652">Earlier object records</text>
+<text class="mono okt" font-size="14" font-weight="700" text-anchor="middle" x="709" y="644">sunset.jpg · 2 MB</text>
+<text class="sub" text-anchor="middle" x="709" y="664">encrypted header + bytes</text>
+<text class="sub" text-anchor="middle" x="995" y="652">Later object records</text>
+
+<text class="mono muted" font-size="13" x="40" y="698">0 MB</text>
+<text class="mono hlt" font-size="13" font-weight="700" text-anchor="middle" x="588" y="698">offset 412 MB</text>
+<text class="mono muted" font-size="13" text-anchor="end" x="1160" y="698">1,000 MB</text>
+</svg>

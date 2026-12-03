@@ -1,0 +1,130 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 480" width="1200" height="480" role="img" aria-label="The map points to each author&#x27;s list; the heap takes p915, p914, p912, p909, p907 and p901 in order" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2933; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #5b6573; }
+  .okt { fill: #2f8a4a; }
+  .hlt { fill: #c8741f; }
+  .newt { fill: #3b6fd8; }
+  .band { font-size: 13px; font-weight: 600; letter-spacing: 1px; fill: #5b6573; }
+  .panel { fill: #f4f6fa; stroke: #d5dbe6; }
+  .box { fill: #ffffff; stroke: #c9ced6; stroke-width: 1.5; }
+  .box-ink { fill: #ffffff; stroke: #1f2933; stroke-width: 1.5; }
+  .box-new { fill: #ffffff; stroke: #3b6fd8; stroke-width: 2.5; }
+  .box-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
+  .box-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 2; }
+  .cell { fill: #eef0f3; stroke: #c9ced6; }
+  .cell-new { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .cell-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 1.5; }
+  .cell-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 1.5; }
+  .bar { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .bar-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
+  .ln { stroke: #1f2933; stroke-width: 2; fill: none; }
+  .ln-grey { stroke: #5b6573; stroke-width: 2; fill: none; }
+  .ln-hl { stroke: #c8741f; stroke-width: 2.5; fill: none; }
+  .ln-new { stroke: #3b6fd8; stroke-width: 2; fill: none; }
+  .ln-ok { stroke: #2f8a4a; stroke-width: 2; fill: none; }
+  .ln-dash { stroke: #5b6573; stroke-width: 1.5; fill: none; stroke-dasharray: 6 5; }
+  .axis { stroke: #c9ced6; stroke-width: 1.5; fill: none; }
+  .head { fill: #1f2933; }
+  .head-mute { fill: #5b6573; }
+  .head-hl { fill: #c8741f; }
+  .head-new { fill: #3b6fd8; }
+  .head-ok { fill: #2f8a4a; }
+  .dot { fill: #1f2933; }
+  .dot-t { fill: #ffffff; font-size: 13px; font-weight: 700; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-mute" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-hl" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-new" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-ok" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+<rect width="1200" height="480" fill="#ffffff"/>
+<text class="band" font-size="15" x="40" y="40">INDEX IN ONE REPLICA</text>
+<text class="muted" font-size="13" x="40" y="70">author map</text>
+<text class="muted" font-size="13" x="236" y="70">entries, oldest to newest</text>
+<rect class="cell" x="40" y="84" width="140" height="56" rx="5"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="110" y="118">nova</text>
+<path class="ln-grey" d="M182,112 H232" marker-end="url(#hm)"/>
+<rect class="cell" x="236" y="84" width="112" height="56" rx="5"/>
+<text class="mono" font-size="15" font-weight="600" text-anchor="middle" x="292" y="118">p907</text>
+<rect class="cell-new" x="360" y="84" width="112" height="56" rx="5"/>
+<text class="mono" font-size="15" font-weight="600" text-anchor="middle" x="416" y="118">p915</text>
+<rect class="cell" x="40" y="168" width="140" height="56" rx="5"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="110" y="202">ben</text>
+<path class="ln-grey" d="M182,196 H232" marker-end="url(#hm)"/>
+<rect class="cell" x="236" y="168" width="112" height="56" rx="5"/>
+<text class="mono" font-size="15" font-weight="600" text-anchor="middle" x="292" y="202">p912</text>
+<rect class="cell-new" x="360" y="168" width="112" height="56" rx="5"/>
+<text class="mono" font-size="15" font-weight="600" text-anchor="middle" x="416" y="202">p914</text>
+<rect class="cell" x="40" y="252" width="140" height="56" rx="5"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="110" y="286">priya</text>
+<path class="ln-grey" d="M182,280 H232" marker-end="url(#hm)"/>
+<rect class="cell" x="236" y="252" width="112" height="56" rx="5"/>
+<text class="mono" font-size="15" font-weight="600" text-anchor="middle" x="292" y="286">p901</text>
+<rect class="cell-new" x="360" y="252" width="112" height="56" rx="5"/>
+<text class="mono" font-size="15" font-weight="600" text-anchor="middle" x="416" y="286">p909</text>
+<text class="muted" font-size="14" x="40" y="366">An account with no recent posts isn't in the map.</text>
+<text class="muted" font-size="14" x="40" y="390">Blue entries start in the heap. Each entry is 32 bytes: the post id,</text>
+<text class="muted" font-size="14" x="40" y="412">the original post and author ids for a repost, and flags.</text>
+<text class="band" font-size="15" x="570" y="40">MERGE WITH A MAX-HEAP</text>
+<text class="muted" font-size="13" x="570" y="70">step</text>
+<text class="muted" font-size="13" x="640" y="70">heap, newest first</text>
+<text class="muted" font-size="13" x="920" y="70">take</text>
+<text class="muted" font-size="13" x="1020" y="70">then add</text>
+<circle class="dot" cx="584" cy="106" r="11"/>
+<text class="dot-t" font-size="13" text-anchor="middle" x="584" y="110.5">1</text>
+<rect class="cell-new" x="640" y="84" width="78" height="44" rx="5"/>
+<text class="mono" font-size="14" font-weight="600" text-anchor="middle" x="679" y="111">p915</text>
+<rect class="cell" x="726" y="84" width="78" height="44" rx="5"/>
+<text class="mono" font-size="14" font-weight="600" text-anchor="middle" x="765" y="111">p914</text>
+<rect class="cell" x="812" y="84" width="78" height="44" rx="5"/>
+<text class="mono" font-size="14" font-weight="600" text-anchor="middle" x="851" y="111">p909</text>
+<text class="mono newt" font-size="15" font-weight="600" text-anchor="middle" x="936" y="111">p915</text>
+<text class="muted" font-size="14" x="1020" y="111">nova's p907</text>
+<circle class="dot" cx="584" cy="164" r="11"/>
+<text class="dot-t" font-size="13" text-anchor="middle" x="584" y="168.5">2</text>
+<rect class="cell-new" x="640" y="142" width="78" height="44" rx="5"/>
+<text class="mono" font-size="14" font-weight="600" text-anchor="middle" x="679" y="169">p914</text>
+<rect class="cell" x="726" y="142" width="78" height="44" rx="5"/>
+<text class="mono" font-size="14" font-weight="600" text-anchor="middle" x="765" y="169">p909</text>
+<rect class="cell" x="812" y="142" width="78" height="44" rx="5"/>
+<text class="mono" font-size="14" font-weight="600" text-anchor="middle" x="851" y="169">p907</text>
+<text class="mono newt" font-size="15" font-weight="600" text-anchor="middle" x="936" y="169">p914</text>
+<text class="muted" font-size="14" x="1020" y="169">ben's p912</text>
+<circle class="dot" cx="584" cy="222" r="11"/>
+<text class="dot-t" font-size="13" text-anchor="middle" x="584" y="226.5">3</text>
+<rect class="cell-new" x="640" y="200" width="78" height="44" rx="5"/>
+<text class="mono" font-size="14" font-weight="600" text-anchor="middle" x="679" y="227">p912</text>
+<rect class="cell" x="726" y="200" width="78" height="44" rx="5"/>
+<text class="mono" font-size="14" font-weight="600" text-anchor="middle" x="765" y="227">p909</text>
+<rect class="cell" x="812" y="200" width="78" height="44" rx="5"/>
+<text class="mono" font-size="14" font-weight="600" text-anchor="middle" x="851" y="227">p907</text>
+<text class="mono newt" font-size="15" font-weight="600" text-anchor="middle" x="936" y="227">p912</text>
+<text class="muted" font-size="14" x="1020" y="227">ben has no more</text>
+<circle class="dot" cx="584" cy="280" r="11"/>
+<text class="dot-t" font-size="13" text-anchor="middle" x="584" y="284.5">4</text>
+<rect class="cell-new" x="640" y="258" width="78" height="44" rx="5"/>
+<text class="mono" font-size="14" font-weight="600" text-anchor="middle" x="679" y="285">p909</text>
+<rect class="cell" x="726" y="258" width="78" height="44" rx="5"/>
+<text class="mono" font-size="14" font-weight="600" text-anchor="middle" x="765" y="285">p907</text>
+<text class="mono newt" font-size="15" font-weight="600" text-anchor="middle" x="936" y="285">p909</text>
+<text class="muted" font-size="14" x="1020" y="285">priya's p901</text>
+<circle class="dot" cx="584" cy="338" r="11"/>
+<text class="dot-t" font-size="13" text-anchor="middle" x="584" y="342.5">5</text>
+<rect class="cell-new" x="640" y="316" width="78" height="44" rx="5"/>
+<text class="mono" font-size="14" font-weight="600" text-anchor="middle" x="679" y="343">p907</text>
+<rect class="cell" x="726" y="316" width="78" height="44" rx="5"/>
+<text class="mono" font-size="14" font-weight="600" text-anchor="middle" x="765" y="343">p901</text>
+<text class="mono newt" font-size="15" font-weight="600" text-anchor="middle" x="936" y="343">p907</text>
+<text class="muted" font-size="14" x="1020" y="343">nova has no more</text>
+<circle class="dot" cx="584" cy="396" r="11"/>
+<text class="dot-t" font-size="13" text-anchor="middle" x="584" y="400.5">6</text>
+<rect class="cell-new" x="640" y="374" width="78" height="44" rx="5"/>
+<text class="mono" font-size="14" font-weight="600" text-anchor="middle" x="679" y="401">p901</text>
+<text class="mono newt" font-size="15" font-weight="600" text-anchor="middle" x="936" y="401">p901</text>
+<text class="muted" font-size="14" x="1020" y="401">priya has no more</text>
+<text font-size="15" font-weight="600" x="570" y="456">Order returned: p915, p914, p912, p909, p907, p901</text>
+</svg>

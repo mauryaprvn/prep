@@ -1,0 +1,132 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" width="1200" height="800" role="img" aria-label="Uploads go to object storage, workers make packages, and the metadata database stores them. Players get tokens from the playback API and media from edges. Policy changes go to every edge" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2933; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #5b6573; }
+  .okt { fill: #2f8a4a; }
+  .hlt { fill: #c8741f; }
+  .newt { fill: #3b6fd8; }
+  .band { font-size: 13px; font-weight: 600; letter-spacing: 1px; fill: #5b6573; }
+  .panel { fill: #f4f6fa; stroke: #d5dbe6; }
+  .box { fill: #ffffff; stroke: #c9ced6; stroke-width: 1.5; }
+  .box-ink { fill: #ffffff; stroke: #1f2933; stroke-width: 1.5; }
+  .box-new { fill: #ffffff; stroke: #3b6fd8; stroke-width: 2.5; }
+  .box-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
+  .box-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 2; }
+  .cell { fill: #eef0f3; stroke: #c9ced6; }
+  .cell-new { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .cell-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 1.5; }
+  .cell-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 1.5; }
+  .bar { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .bar-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
+  .ln { stroke: #1f2933; stroke-width: 2; fill: none; }
+  .ln-grey { stroke: #5b6573; stroke-width: 2; fill: none; }
+  .ln-hl { stroke: #c8741f; stroke-width: 2.5; fill: none; }
+  .ln-new { stroke: #3b6fd8; stroke-width: 2; fill: none; }
+  .ln-ok { stroke: #2f8a4a; stroke-width: 2; fill: none; }
+  .ln-dash { stroke: #5b6573; stroke-width: 1.5; fill: none; stroke-dasharray: 6 5; }
+  .axis { stroke: #c9ced6; stroke-width: 1.5; fill: none; }
+  .head { fill: #1f2933; }
+  .head-mute { fill: #5b6573; }
+  .head-hl { fill: #c8741f; }
+  .head-new { fill: #3b6fd8; }
+  .head-ok { fill: #2f8a4a; }
+  .s-all { stroke: #3b6fd8; stroke-width: 2.5; fill: none; stroke-linejoin: round; }
+  .s-speed { stroke: #b0358a; stroke-width: 2; fill: none; stroke-linejoin: round; stroke-dasharray: 8 4; }
+  .s-fixed { stroke: #c8741f; stroke-width: 2; fill: none; stroke-linejoin: round; stroke-dasharray: 2 4; }
+  .grid { stroke: #e6e9ef; stroke-width: 1; fill: none; }
+  .dot { fill: #1f2933; }
+  .dot-t { fill: #ffffff; font-size: 13px; font-weight: 700; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-mute" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-hl" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-new" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-ok" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+<rect width="1200" height="800" fill="#ffffff"/>
+<text class="band" font-size="15" x="40" y="36">UPLOAD AND ENCODE</text>
+<rect class="box" x="40" y="60" width="170" height="80" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="125.0" y="95.0">Maya's app</text>
+<text class="muted" font-size="13" text-anchor="middle" x="125.0" y="115.0">15 parts</text>
+<rect class="box-new" x="290" y="60" width="200" height="80" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="390.0" y="95.0">upload API</text>
+<text class="muted" font-size="13" text-anchor="middle" x="390.0" y="115.0">metadata and URLs only</text>
+<rect class="box-ink" x="590" y="60" width="230" height="80" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="705.0" y="95.0">metadata database</text>
+<text class="muted" font-size="13" text-anchor="middle" x="705.0" y="115.0">sources, jobs and packages</text>
+<rect class="box" x="930" y="60" width="230" height="80" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="1045.0" y="95.0">scheduler</text>
+<text class="muted" font-size="13" text-anchor="middle" x="1045.0" y="115.0">assigns encoding tasks</text>
+<path class="ln-grey" d="M212,88 H286" marker-end="url(#hm)"/>
+<path class="ln-grey" d="M286,114 H214" marker-end="url(#hm)"/>
+<text class="muted" font-size="13" text-anchor="middle" x="249" y="78">JSON</text>
+<text class="muted" font-size="13" text-anchor="middle" x="249" y="133">URLs</text>
+<path class="ln-grey" d="M390,142 V246" marker-end="url(#hm)"/>
+<text class="muted" font-size="13" x="402" y="188">start and complete</text>
+<text class="muted" font-size="13" x="402" y="206">the multipart upload</text>
+<path class="ln-new" d="M492,100 H586" marker-end="url(#hb)"/>
+<text class="newt" font-size="13" font-weight="600" text-anchor="middle" x="540" y="90">save job</text>
+<path class="ln-grey" d="M822,100 H926" marker-end="url(#hm)"/>
+<text class="muted" font-size="13" text-anchor="middle" x="874" y="90">event</text>
+<rect class="box-ink" x="290" y="250" width="530" height="90" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="555.0" y="290.0">object storage</text>
+<text class="muted" font-size="13" text-anchor="middle" x="555.0" y="310.0">originals, renditions and playlists</text>
+<path class="ln-new" d="M125,142 V295 H286" marker-end="url(#hb)"/>
+<text class="newt" font-size="13" font-weight="600" x="140" y="218">PUT parts using</text>
+<text class="newt" font-size="13" font-weight="600" x="140" y="236">presigned URLs</text>
+<rect class="box-new" x="930" y="250" width="230" height="90" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="1045.0" y="280.0">workers and checks</text>
+<text class="muted" font-size="13" text-anchor="middle" x="1045.0" y="300.0">encode, assemble, check</text>
+<text class="muted" font-size="13" text-anchor="middle" x="1045.0" y="320.0">and publish</text>
+<path class="ln-grey" d="M1045,142 V246" marker-end="url(#hm)"/>
+<text class="muted" font-size="13" x="1058" y="200">tasks</text>
+<path class="ln-new" d="M926,282 H824" marker-end="url(#hb)"/>
+<path class="ln-grey" d="M824,316 H926" marker-end="url(#hm)"/>
+<text class="newt" font-size="13" font-weight="600" text-anchor="middle" x="874" y="272">write</text>
+<text class="muted" font-size="13" text-anchor="middle" x="874" y="338">read</text>
+<path class="ln-new" d="M960,248 C930,196 860,190 792,144" marker-end="url(#hb)"/>
+<text class="newt" font-size="13" font-weight="600" x="720" y="214">publish package</text>
+<text class="band" font-size="15" x="40" y="416">PLAY</text>
+<rect class="box" x="40" y="440" width="170" height="90" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="125.0" y="480.0">Omar's player</text>
+<text class="muted" font-size="13" text-anchor="middle" x="125.0" y="500.0">chooses each segment</text>
+<rect class="box-new" x="290" y="440" width="200" height="90" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="390.0" y="470.0">edge sites</text>
+<text class="muted" font-size="13" text-anchor="middle" x="390.0" y="490.0">check tokens, cache</text>
+<text class="muted" font-size="13" text-anchor="middle" x="390.0" y="510.0">2 MB blocks</text>
+<rect class="box-new" x="590" y="440" width="230" height="90" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="705.0" y="470.0">shields</text>
+<text class="muted" font-size="13" text-anchor="middle" x="705.0" y="490.0">combine requests</text>
+<text class="muted" font-size="13" text-anchor="middle" x="705.0" y="510.0">for the same block</text>
+<path class="ln-new" d="M212,474 H286" marker-end="url(#hb)"/>
+<path class="ln-ok" d="M286,500 H214" marker-end="url(#hg)"/>
+<text class="newt" font-size="13" font-weight="600" text-anchor="middle" x="249" y="464">token</text>
+<text class="okt" font-size="13" font-weight="600" text-anchor="middle" x="249" y="520">video</text>
+<path class="ln-grey" d="M492,485 H586" marker-end="url(#hm)"/>
+<text class="muted" font-size="13" text-anchor="middle" x="539" y="475">misses</text>
+<path class="ln-grey" d="M705,438 V344" marker-end="url(#hm)"/>
+<text class="muted" font-size="13" x="718" y="424">misses</text>
+<rect class="box-new" x="290" y="640" width="200" height="90" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="390.0" y="670.0">playback API</text>
+<text class="muted" font-size="13" text-anchor="middle" x="390.0" y="690.0">chooses a package</text>
+<text class="muted" font-size="13" text-anchor="middle" x="390.0" y="710.0">and signs a token</text>
+<path class="ln-new" d="M125,532 V685 H286" marker-end="url(#hb)"/>
+<text class="newt" font-size="13" font-weight="600" x="140" y="622">start playback</text>
+<rect class="box-ink" x="590" y="640" width="230" height="90" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="705.0" y="670.0">policy store</text>
+<text class="muted" font-size="13" text-anchor="middle" x="705.0" y="690.0">access rules and blocks</text>
+<text class="muted" font-size="13" text-anchor="middle" x="705.0" y="710.0">saved in 3 regions</text>
+<path class="ln-grey" d="M492,685 H586" marker-end="url(#hm)"/>
+<text class="muted" font-size="13" text-anchor="middle" x="539" y="675">policy</text>
+<rect class="box" x="930" y="440" width="230" height="90" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="1045.0" y="470.0">policy service</text>
+<text class="muted" font-size="13" text-anchor="middle" x="1045.0" y="490.0">sends ordered changes</text>
+<text class="muted" font-size="13" text-anchor="middle" x="1045.0" y="510.0">to every edge</text>
+<path class="ln-hl" d="M822,670 H1045 V534" marker-end="url(#ho)"/>
+<text class="hlt" font-size="13" font-weight="600" text-anchor="middle" x="930" y="660">policy log</text>
+<path class="ln-hl" d="M1045,438 V386 H390 V436" marker-end="url(#ho)"/>
+<text class="hlt" font-size="13" font-weight="600" text-anchor="middle" x="560" y="376">policy changes</text>
+<text class="muted" font-size="14" text-anchor="middle" x="600" y="776">The playback API also reads the current package from a copy of the metadata database.</text>
+</svg>

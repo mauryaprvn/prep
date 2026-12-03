@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1150" height="367" viewBox="0 0 1150 367" role="img" aria-labelledby="title desc">
+  <title id="title">Control plane and regional execution cell</title>
+  <desc id="desc">The control plane publishes a versioned plan and policy. The execution API routes calls to a run shard. Pending work feeds matching and timers. Cluster workers poll and report results.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0 0L8 4L0 8Z" fill="#597085"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #172d41; }
+    .heading { font-size: 18px; font-weight: 700; }
+    .label { font-size: 15px; fill: #354c60; }
+    .small { font-size: 13px; fill: #3b546a; }
+    .value { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; fill: #30495f; }
+    .number { font-size: 13px; font-weight: 700; fill: #24587f; }
+    .groupLabel { font-size: 14px; font-weight: 700; fill: #415c74; }
+    .line { fill: none; stroke: #597085; stroke-width: 1.5; }
+    .rule { fill: none; stroke: #aebfcb; stroke-width: 1; }
+    .box { fill: #fff; stroke: #9cafc0; stroke-width: 1.15; }
+    .group { fill: #f4f8fc; stroke: #a5bacd; stroke-width: 1.15; }
+    .badge { fill: #edf5fb; stroke: #88acc7; stroke-width: 1; }
+    .blue { fill: #edf5fc; }
+    .green { fill: #edf6f0; stroke: #8cb29d; }
+    .amber { fill: #fff7eb; stroke: #c6ae85; }
+  </style>
+  <rect width="1150" height="367" fill="#fff"/>
+  <rect x="305" y="59" width="559" height="286" rx="8" class="group" style="stroke:none"/><text x="321" y="332" class="groupLabel" text-anchor="start">Regional data plane cell</text>
+  <path d="M1004 236V26H429V106" class="line" marker-end="url(#arrow)"/>
+  <text x="779" y="19" class="small" text-anchor="middle">Heartbeat and result</text>
+  <path d="M239 145H330" class="line" marker-end="url(#arrow)"/><text x="284.5" y="136" class="small" text-anchor="middle">Plan + policy</text>
+  <path d="M528 145H610" class="line" marker-end="url(#arrow)"/><text x="569" y="136" class="small" text-anchor="middle">Route run</text>
+  <path d="M718 183V236" class="line" marker-end="url(#arrow)"/>
+  <text x="731" y="214" class="small" text-anchor="start">Pending transfer</text>
+  <path d="M898 271H829" class="line" marker-end="url(#arrow)"/><text x="863.5" y="262" class="small" text-anchor="middle">Poll</text>
+  <path d="M829 296H898" class="line" marker-end="url(#arrow)"/>
+  <text x="863" y="327" class="small" text-anchor="middle">Assignment</text>
+  <rect x="20" y="106" width="219" height="100" rx="8" class="box"/>
+  <circle cx="39" cy="128" r="12" class="badge"/><text x="39" y="132" class="number" text-anchor="middle">1</text>
+  <text x="58" y="134" class="heading" text-anchor="start">Control plane</text>
+  <text x="36" y="160" class="label" text-anchor="start">Definitions and aliases</text>
+  <text x="36" y="181" class="label" text-anchor="start">Namespaces and policies</text>
+  <rect x="330" y="106" width="198" height="77" rx="8" class="box"/>
+  <circle cx="349" cy="128" r="12" class="badge"/><text x="349" y="132" class="number" text-anchor="middle">2</text>
+  <text x="368" y="134" class="heading" text-anchor="start">Execution API</text>
+  <text x="346" y="160" class="label" text-anchor="start">Installed plan and policy</text>
+  <rect x="610" y="106" width="219" height="77" rx="8" class="box blue"/>
+  <circle cx="629" cy="128" r="12" class="badge"/><text x="629" y="132" class="number" text-anchor="middle">3</text>
+  <text x="648" y="134" class="heading" text-anchor="start">Run shard</text>
+  <text x="626" y="160" class="label" text-anchor="start">History and pending work</text>
+  <rect x="610" y="236" width="219" height="73" rx="8" class="box"/>
+  
+  <text x="626" y="264" class="heading" text-anchor="start">Matching and timers</text>
+  <text x="626" y="290" class="label" text-anchor="start">Ready work and due waits</text>
+  <rect x="898" y="236" width="230" height="79" rx="8" class="box"/>
+  <circle cx="917" cy="258" r="12" class="badge"/><text x="917" y="262" class="number" text-anchor="middle">4</text>
+  <text x="936" y="264" class="heading" text-anchor="start">Cluster workers</text>
+  <text x="914" y="290" class="label" text-anchor="start">Provisioning handlers</text>
+</svg>

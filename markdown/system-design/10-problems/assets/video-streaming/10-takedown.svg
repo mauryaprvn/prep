@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="392" viewBox="0 0 1200 392" role="img" aria-labelledby="title desc">
+  <title id="title">How a whole-video takedown reaches the API and the edge</title>
+  <desc id="desc">Staff block all of surf-video. The policy store saves the block, raises the version from 7 to 8 and writes change 500. The playback API reads the current policy and refuses start and renewal requests for the blocked video. The policy service sends change 500 to edges. An edge sets the minimum policy version for surf-video to 8 and rejects media requests with version 7 before looking in the cache.</desc>
+  <style>
+    text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2933; }
+    .title { font-size: 24px; font-weight: 700; }
+    .head { font-size: 19px; font-weight: 700; }
+    .label { font-size: 16px; }
+    .muted { font-size: 15px; fill: #4d5c70; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; }
+    .policy { fill: #eef3ff; stroke: #829bd1; }
+    .api { fill: #f6f8fa; stroke: #a9b6c4; }
+    .edge { fill: #eef7f4; stroke: #89afa3; }
+    .card { stroke-width: 1.5; }
+    .line { stroke: #315dac; stroke-width: 2.5; fill: none; stroke-linejoin: round; }
+    .badge { fill: #243249; }
+    .number { fill: #fff; font-size: 14px; font-weight: 700; }
+    .outcome { font-size: 16px; font-weight: 650; fill: #882b2d; }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#315dac"/></marker>
+  </defs>
+  <rect width="1200" height="392" fill="#fff"/>
+  <text class="title" x="32" y="40">A whole-video takedown</text>
+
+  <rect class="card policy" x="326" y="59" width="548" height="103" rx="10"/>
+  <circle class="badge" cx="351" cy="85" r="13"/>
+  <text class="number" x="351" y="90" text-anchor="middle">1</text>
+  <text class="head" x="375" y="91">Policy store</text>
+  <text class="label" x="375" y="117">Staff add a global block for <tspan class="mono">surf-video</tspan></text>
+  <text class="mono" x="375" y="140">Policy v7 → v8  ·  Log entry 500</text>
+
+  <path class="line" d="M600 163V181H300V230" marker-end="url(#arrow)"/>
+  <path class="line" d="M600 181H900V230" marker-end="url(#arrow)"/>
+  <text class="muted" x="318" y="214">API reads policy</text>
+  <text class="muted" x="918" y="214">Policy service pushes change 500</text>
+
+  <rect class="card api" x="32" y="232" width="536" height="132" rx="10"/>
+  <circle class="badge" cx="57" cy="258" r="13"/>
+  <text class="number" x="57" y="263" text-anchor="middle">2</text>
+  <text class="head" x="81" y="264">Playback API</text>
+  <text class="label" x="81" y="292">App → API: start or renew playback</text>
+  <text class="outcome" x="81" y="326">API → app: access denied</text>
+
+  <rect class="card edge" x="632" y="232" width="536" height="132" rx="10"/>
+  <circle class="badge" cx="657" cy="258" r="13"/>
+  <text class="number" x="657" y="263" text-anchor="middle">3</text>
+  <text class="head" x="681" y="264">CDN edge</text>
+  <text class="mono" x="681" y="289">surf-video: minimum policy version = 8</text>
+  <text class="label" x="681" y="314">App → edge: media request with token v7</text>
+  <text class="outcome" x="681" y="342">Edge → app: rejected before cache lookup</text>
+</svg>

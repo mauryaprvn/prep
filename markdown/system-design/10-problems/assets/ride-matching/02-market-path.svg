@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="270" viewBox="0 0 920 270" role="img" aria-labelledby="title">
+<title id="title">Location, search, booking and delivery in a single market</title>
+<style>
+text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+</style>
+<defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto"><path d="M1 1L7 4L1 7" fill="none" stroke="#53615f"/></marker></defs>
+<rect x=".5" y=".5" width="919" height="269" rx="3" fill="#fbfcfa" stroke="#d5ded9"/>
+<text class="mono" x="30" y="29" text-anchor="start" fill="#53615f" font-size="12" letter-spacing=".65">CLIENTS</text>
+<text class="mono" x="214" y="29" text-anchor="start" fill="#53615f" font-size="12" letter-spacing=".65">SEARCH INPUTS</text>
+<text class="mono" x="450" y="29" text-anchor="start" fill="#53615f" font-size="12" letter-spacing=".65">DISPATCH</text>
+<text class="mono" x="633" y="29" text-anchor="start" fill="#53615f" font-size="12" letter-spacing=".65">AUTHORITATIVE BOOKING</text>
+<text class="mono" x="810" y="29" text-anchor="start" fill="#53615f" font-size="12" letter-spacing=".65">DELIVERY</text>
+<path d="M28 42H892" fill="none" stroke="#d5ded9" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="30" y="78" text-anchor="start" fill="#263333" font-size="15" font-weight="600">Driver D7</text>
+<text x="30" y="98" text-anchor="start" fill="#53615f" font-size="13" font-weight="450">GPS sample 82</text>
+<text x="30" y="149" text-anchor="start" fill="#263333" font-size="15" font-weight="600">Rider Ada</text>
+<text x="30" y="169" text-anchor="start" fill="#53615f" font-size="13" font-weight="450">Ride request R42</text>
+<text x="214" y="78" text-anchor="start" fill="#263333" font-size="15" font-weight="600">Edge → Supply</text>
+<text x="214" y="98" text-anchor="start" fill="#53615f" font-size="13" font-weight="450">Latest positions</text>
+<text x="214" y="149" text-anchor="start" fill="#263333" font-size="15" font-weight="600">Ride API → queue</text>
+<text x="214" y="169" text-anchor="start" fill="#53615f" font-size="13" font-weight="450">R42 saved by Booking</text>
+<text x="214" y="209" text-anchor="start" fill="#263333" font-size="15" font-weight="600">Maps</text>
+<text x="214" y="229" text-anchor="start" fill="#53615f" font-size="13" font-weight="450">Directed pickup ETAs</text>
+<text x="450" y="136" text-anchor="start" fill="#263333" font-size="15" font-weight="600">Matcher</text>
+<text x="450" y="156" text-anchor="start" fill="#53615f" font-size="13" font-weight="450">R42 + D7</text>
+<rect x="629" y="116" width="141" height="48" rx="2" fill="#e7f0eb" stroke="none"/>
+<text x="641" y="136" text-anchor="start" fill="#263333" font-size="15" font-weight="600">Booking</text>
+<text x="641" y="156" text-anchor="start" fill="#53615f" font-size="13" font-weight="450">O91 + outbox E91</text>
+<text x="810" y="136" text-anchor="start" fill="#263333" font-size="15" font-weight="600">Worker</text>
+<text x="810" y="156" text-anchor="start" fill="#53615f" font-size="13" font-weight="450">O91 to app</text>
+<path d="M136 80H202" fill="none" stroke="#53615f" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a)"/>
+<path d="M139 148H202" fill="none" stroke="#53615f" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a)"/>
+<path d="M351 81H395V122H437" fill="none" stroke="#53615f" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a)"/>
+<path d="M354 149H438" fill="none" stroke="#53615f" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a)"/>
+<path d="M361 208H395V163H438" fill="none" stroke="#53615f" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a)"/>
+<path d="M541 131H617" fill="none" stroke="#53615f" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a)"/>
+<path d="M780 131H799" fill="none" stroke="#53615f" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a)"/>
+<path d="M846 177V226H706" fill="none" stroke="#d5ded9" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M706 226V171" fill="none" stroke="#53615f" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a)"/>
+<text x="849" y="247" text-anchor="end" fill="#53615f" font-size="13" font-weight="450">Driver app accepts O91</text>
+<text x="30" y="247" text-anchor="start" fill="#28675e" font-size="14" font-weight="550">Booking commits trip T5 before confirming it to Ada.</text>
+</svg>

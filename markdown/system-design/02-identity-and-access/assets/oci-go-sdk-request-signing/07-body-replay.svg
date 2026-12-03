@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="280" viewBox="0 0 1120 280" role="img" aria-labelledby="title description">
+<title id="title">Two passes over one stable upload file</title>
+<desc id="description">The first pass over the file counts bytes and computes the digest before signing. The second pass rewinds and sends the same bytes.</desc>
+<style>
+text {font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:#1f2933}
+.mono {font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace}
+.head {font-size:22px;font-weight:700}
+.body {font-size:19px}
+.code {font-size:18px}
+.small {font-size:16px}
+.band {font-size:15px;font-weight:650;letter-spacing:1px;fill:#526174}
+.muted {fill:#526174}
+.blue {fill:#285bc3}
+.orange {fill:#974c15}
+.green {fill:#267746}
+.panel {fill:#f4f6fa;stroke:#d5dce7;stroke-width:1.3}
+.white {fill:#fff;stroke:#c9d2df;stroke-width:1.3}
+.active {fill:#e9f0ff;stroke:#5b83d5;stroke-width:1.6}
+.problem {fill:#fff2e3;stroke:#cb8649;stroke-width:1.5}
+.ok {fill:#e7f5eb;stroke:#73aa82;stroke-width:1.5}
+.line,.blue-line,.green-line,.axis,.dash {fill:none;stroke-width:2}
+.line {stroke:#536477;marker-end:url(#tip)}
+.blue-line {stroke:#3b6fd8;marker-end:url(#blue-tip)}
+.green-line {stroke:#348351;marker-end:url(#green-tip)}
+.axis {stroke:#9cabbc}
+.dash {stroke:#8798af;stroke-dasharray:6 6}
+</style>
+<defs>
+ <marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#536477"/></marker>
+ <marker id="blue-tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#3b6fd8"/></marker>
+ <marker id="green-tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#348351"/></marker>
+</defs>
+<rect width="1120" height="280" fill="#fff"/>
+<text class="band" x="34" y="32">LARGE PUT WITH A REQUIRED BODY DIGEST</text>
+<rect class="panel" x="34" y="69" width="230" height="133" rx="9"/>
+<text class="head" x="149" y="121" text-anchor="middle">Stable 5 GiB file</text>
+<text class="small muted" x="149" y="155" text-anchor="middle">Same starting offset</text>
+<rect class="active" x="430" y="55" width="322" height="69" rx="7"/>
+<text class="head" x="591" y="84" text-anchor="middle">Count and hash</text>
+<text class="small blue" x="591" y="107" text-anchor="middle">5 GiB local read</text>
+<rect class="white" x="430" y="155" width="322" height="69" rx="7"/>
+<text class="head" x="591" y="184" text-anchor="middle">Rewind and stream</text>
+<text class="small muted" x="591" y="207" text-anchor="middle">5 GiB local read</text>
+<path class="blue-line" d="M267 89H425"/>
+<path class="line" d="M267 189H425"/>
+<text class="small blue" x="347" y="75" text-anchor="middle">Pass 1</text>
+<text class="small muted" x="347" y="175" text-anchor="middle">Pass 2</text>
+<path class="blue-line" d="M754 89H847"/>
+<path class="green-line" d="M754 189H847"/>
+<rect class="active" x="852" y="55" width="234" height="69" rx="7"/>
+<text class="body blue" x="969" y="96" text-anchor="middle">Sign the headers</text>
+<path class="blue-line" d="M969 126V150"/>
+<rect class="ok" x="852" y="155" width="234" height="69" rx="7"/>
+<text class="body green" x="969" y="196" text-anchor="middle">Send 5 GiB to OCI</text>
+<text class="small muted" x="560" y="259" text-anchor="middle">About 10 GiB of local reads per send, with bounded memory.</text>
+</svg>

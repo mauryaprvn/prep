@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1050" height="286" viewBox="0 0 1050 286" role="img" aria-labelledby="title desc">
+  <title id="title">One LIST page across two ranges</title>
+  <desc id="desc">The page reads x, then x is deleted, then y is created, then the page reads y. The keys x and y never coexist in committed state.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
+      <path d="M0 0L8 4L0 8Z" fill="#64748b"/>
+    </marker>
+    <style>
+      text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #14283c; }
+      .heading { font-size: 26px; font-weight: 700; }
+      .event { font-size: 17px; font-weight: 700; }
+      .detail { font-size: 15px; fill: #41546a; }
+      .number { font-size: 15px; font-weight: 700; fill: #fff; text-anchor: middle; }
+      .code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 16px; font-weight: 700; }
+    </style>
+  </defs>
+  <rect x="0" y="0" width="1050" height="286" rx="16" fill="#f7fafc"/>
+  <text x="28" y="42" class="heading">One LIST page across two ranges</text>
+  <g stroke="#64748b" stroke-width="1.8" marker-end="url(#arrow)">
+    <path d="M254 123H276"/>
+    <path d="M510 123H532"/>
+    <path d="M766 123H788"/>
+  </g>
+  <g transform="translate(28 67)">
+    <rect width="224" height="112" rx="10" fill="#e9f3ff" stroke="#9abada"/>
+    <circle cx="23" cy="28" r="13" fill="#215785"/>
+    <text x="23" y="33" class="number">1</text>
+    <text x="45" y="34" class="event">LIST reads range A</text>
+    <text x="16" y="67" class="detail">Returns <tspan class="code">x</tspan></text>
+    <text x="16" y="93" class="detail">Committed keys <tspan class="code">{x}</tspan></text>
+  </g>
+  <g transform="translate(284 67)">
+    <rect width="224" height="112" rx="10" fill="#fff6e7" stroke="#d5b170"/>
+    <circle cx="23" cy="28" r="13" fill="#835810"/>
+    <text x="23" y="33" class="number">2</text>
+    <text x="45" y="34" class="event">DELETE commits</text>
+    <text x="16" y="67" class="detail">Removes <tspan class="code">x</tspan></text>
+    <text x="16" y="93" class="detail">Committed keys <tspan class="code">{}</tspan></text>
+  </g>
+  <g transform="translate(540 67)">
+    <rect width="224" height="112" rx="10" fill="#fff6e7" stroke="#d5b170"/>
+    <circle cx="23" cy="28" r="13" fill="#835810"/>
+    <text x="23" y="33" class="number">3</text>
+    <text x="45" y="34" class="event">PUT commits</text>
+    <text x="16" y="67" class="detail">Creates <tspan class="code">y</tspan></text>
+    <text x="16" y="93" class="detail">Committed keys <tspan class="code">{y}</tspan></text>
+  </g>
+  <g transform="translate(796 67)">
+    <rect width="224" height="112" rx="10" fill="#e9f3ff" stroke="#9abada"/>
+    <circle cx="23" cy="28" r="13" fill="#215785"/>
+    <text x="23" y="33" class="number">4</text>
+    <text x="45" y="34" class="event">LIST reads range B</text>
+    <text x="16" y="67" class="detail">Returns <tspan class="code">y</tspan></text>
+    <text x="16" y="93" class="detail">Committed keys <tspan class="code">{y}</tspan></text>
+  </g>
+  <rect x="28" y="203" width="992" height="52" rx="10" fill="#eef2f7" stroke="#c3ccd7"/>
+  <text x="44" y="236" class="event">Assembled page <tspan class="code">[x, y]</tspan></text>
+  <text x="554" y="236" class="event">Committed states <tspan class="code">{x} → {} → {y}</tspan></text>
+</svg>

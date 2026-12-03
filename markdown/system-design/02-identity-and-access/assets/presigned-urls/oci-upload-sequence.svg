@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="496" viewBox="0 0 860 496" role="img" xml:space="preserve">
+<title>Uploading a local file to an OCI bucket</title><desc>The file starts on the laptop. The backend authorizes the app user, creates a PAR through OCI, and returns the upload URL. The laptop sends a PUT. OCI validates the PAR and its creator&#x27;s current IAM permissions before allowing the object write, then returns success after storage.</desc>
+<defs>
+<marker id="blue" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 8 4 0 8z" fill="#34658a"/></marker>
+<marker id="green" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 8 4 0 8z" fill="#39745a"/></marker>
+<marker id="gray" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 8 4 0 8z" fill="#69737c"/></marker>
+</defs><style>
+text { white-space: pre; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; fill: #26323b }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px }
+.title { font-size: 14px; font-weight: 600 }
+.small { font-size: 11.5px; fill: #65717a }
+.actor { font-size: 13px; font-weight: 600 }
+</style>
+<rect x=".5" y=".5" width="859" height="495" rx="6" fill="white" stroke="#dce1e5"/>
+<text x="24" y="27" class="title" text-anchor="start">Uploading a local file to an OCI bucket</text>
+<rect x="18" y="48" width="124" height="30" rx="4" fill="#f8f9fa" stroke="#dce1e5"/>
+<text x="80" y="68" class="actor" text-anchor="middle">Laptop curl</text>
+<path d="M80 79 L80 456" fill="none" stroke="#c8ced3" stroke-width="1" stroke-dasharray="3 5"/>
+<rect x="368" y="48" width="124" height="30" rx="4" fill="#f8f9fa" stroke="#dce1e5"/>
+<text x="430" y="68" class="actor" text-anchor="middle">App backend</text>
+<path d="M430 79 L430 456" fill="none" stroke="#c8ced3" stroke-width="1" stroke-dasharray="3 5"/>
+<rect x="718" y="48" width="124" height="30" rx="4" fill="#f8f9fa" stroke="#dce1e5"/>
+<text x="780" y="68" class="actor" text-anchor="middle">OCI Object Storage</text>
+<path d="M780 79 L780 456" fill="none" stroke="#c8ced3" stroke-width="1" stroke-dasharray="3 5"/>
+<path d="M80 114 H430" fill="none" stroke="#34658a" stroke-width="1.5" marker-end="url(#blue)"/>
+<text x="255.0" y="105" class="" text-anchor="middle" style="fill:#34658a">1  POST /api/videos/7/upload-url</text>
+<rect x="24" y="133" width="112" height="45" rx="4" fill="#f8f9fa" stroke="#dce1e5"/>
+<text x="80" y="150" class="small" text-anchor="middle">Local file</text>
+<text x="80" y="168" class="mono" text-anchor="middle">video-7.mp4</text>
+<rect x="332" y="130" width="196" height="31" rx="4" fill="#f8f9fa" stroke="#dce1e5"/>
+<text x="430" y="150" class="small" text-anchor="middle">Check app login + video access</text>
+<path d="M430 199 H780" fill="none" stroke="#34658a" stroke-width="1.5" marker-end="url(#blue)"/>
+<text x="605.0" y="190" class="" text-anchor="middle" style="fill:#34658a">2  Signed POST · create PAR</text>
+<path d="M780 248 H430" fill="none" stroke="#34658a" stroke-width="1.5" marker-end="url(#blue)" stroke-dasharray="5 4"/>
+<text x="605.0" y="239" class="" text-anchor="middle" style="fill:#34658a">3  200 · accessUri + id + expiry</text>
+<path d="M430 298 H80" fill="none" stroke="#34658a" stroke-width="1.5" marker-end="url(#blue)" stroke-dasharray="5 4"/>
+<text x="255.0" y="289" class="" text-anchor="middle" style="fill:#34658a">4  200 · PAR upload URL + instructions</text>
+<path d="M80 352 H780" fill="none" stroke="#39745a" stroke-width="1.5" marker-end="url(#green)"/>
+<text x="430.0" y="343" class="" text-anchor="middle" style="fill:#39745a">5  PUT returned URL · body = video-7.mp4</text>
+<rect x="624" y="370" width="212" height="44" rx="4" fill="#f8f9fa" stroke="#dce1e5"/>
+<text x="730" y="387" class="small" text-anchor="middle">Check PAR + creator IAM</text>
+<text x="730" y="405" class="small" text-anchor="middle">then write the object</text>
+<path d="M780 447 H80" fill="none" stroke="#34658a" stroke-width="1.5" marker-end="url(#blue)" stroke-dasharray="5 4"/>
+<text x="430.0" y="438" class="" text-anchor="middle" style="fill:#34658a">6  200 · ETag header · empty body</text>
+<path d="M25 477 H53" fill="none" stroke="#34658a" stroke-width="1.5" marker-end="url(#blue)"/>
+<text x="39.0" y="468" class="" text-anchor="middle" style="fill:#34658a"></text>
+<text x="63" y="481" class="small" text-anchor="start">request / metadata</text>
+<path d="M225 477 H253" fill="none" stroke="#34658a" stroke-width="1.5" marker-end="url(#blue)" stroke-dasharray="5 4"/>
+<text x="239.0" y="468" class="" text-anchor="middle" style="fill:#34658a"></text>
+<text x="263" y="481" class="small" text-anchor="start">response</text>
+<path d="M370 477 H398" fill="none" stroke="#39745a" stroke-width="1.5" marker-end="url(#green)"/>
+<text x="384.0" y="468" class="" text-anchor="middle" style="fill:#39745a"></text>
+<text x="408" y="481" class="small" text-anchor="start">file bytes</text>
+</svg>

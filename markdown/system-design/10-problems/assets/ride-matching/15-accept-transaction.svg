@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="225" viewBox="0 0 920 225" role="img" aria-labelledby="title">
+<title id="title">Booking moves a request and driver from offer O91 to trip T5</title>
+<style>
+text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+</style>
+<defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto"><path d="M1 1L7 4L1 7" fill="none" stroke="#53615f"/></marker></defs>
+<rect x=".5" y=".5" width="919" height="224" rx="3" fill="#fbfcfa" stroke="#d5ded9"/>
+<text class="mono" x="30" y="29" text-anchor="start" fill="#53615f" font-size="12" letter-spacing=".65">RECORD</text>
+<text class="mono" x="258" y="29" text-anchor="start" fill="#53615f" font-size="12" letter-spacing=".65">BEFORE ACCEPT</text>
+<text class="mono" x="612" y="29" text-anchor="start" fill="#53615f" font-size="12" letter-spacing=".65">AFTER ONE COMMIT</text>
+<rect x="597" y="46" width="295" height="128" rx="2" fill="#e7f0eb" stroke="none"/>
+<path d="M28 82H885" fill="none" stroke="#d5ded9" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="30" y="72" text-anchor="start" fill="#263333" font-size="14" font-weight="550">Request R42</text>
+<text class="mono" x="258" y="72" text-anchor="start" fill="#53615f" font-size="13" font-weight="450">Offered · O91</text>
+<path d="M530 68h49" fill="none" stroke="#53615f" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a)"/>
+<text x="612" y="72" text-anchor="start" fill="#28675e" font-size="14" font-weight="600">Assigned · T5</text>
+<path d="M28 112H885" fill="none" stroke="#d5ded9" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="30" y="102" text-anchor="start" fill="#263333" font-size="14" font-weight="550">Driver D7</text>
+<text class="mono" x="258" y="102" text-anchor="start" fill="#53615f" font-size="13" font-weight="450">Held · O91</text>
+<path d="M530 98h49" fill="none" stroke="#53615f" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a)"/>
+<text x="612" y="102" text-anchor="start" fill="#28675e" font-size="14" font-weight="600">On trip · T5</text>
+<path d="M28 142H885" fill="none" stroke="#d5ded9" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="30" y="132" text-anchor="start" fill="#263333" font-size="14" font-weight="550">Offer O91</text>
+<text class="mono" x="258" y="132" text-anchor="start" fill="#53615f" font-size="13" font-weight="450">Pending · before 09:00:15</text>
+<path d="M530 128h49" fill="none" stroke="#53615f" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a)"/>
+<text x="612" y="132" text-anchor="start" fill="#28675e" font-size="14" font-weight="600">Accepted · T5</text>
+<path d="M28 172H885" fill="none" stroke="#d5ded9" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="30" y="162" text-anchor="start" fill="#263333" font-size="14" font-weight="550">Trip + outbox</text>
+<text class="mono" x="258" y="162" text-anchor="start" fill="#53615f" font-size="13" font-weight="450">No trip for O91</text>
+<path d="M530 158h49" fill="none" stroke="#53615f" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#a)"/>
+<text x="612" y="162" text-anchor="start" fill="#28675e" font-size="14" font-weight="600">T5 + rider update</text>
+<text x="30" y="199" text-anchor="start" fill="#263333" font-size="13" font-weight="450">Lost reply? Retry Accept(O91) and read T5 from the saved result.</text>
+</svg>

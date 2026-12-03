@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 520" width="1200" height="520" role="img" aria-label="A room loads a snapshot and later revisions, then adds a client and copies the content in one step" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2933; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #5b6573; }
+  .okt { fill: #2f8a4a; }
+  .hlt { fill: #c8741f; }
+  .newt { fill: #3b6fd8; }
+  .band { font-size: 13px; font-weight: 600; letter-spacing: 1px; fill: #5b6573; }
+  .panel { fill: #f4f6fa; stroke: #d5dbe6; }
+  .box { fill: #ffffff; stroke: #c9ced6; stroke-width: 1.5; }
+  .box-ink { fill: #ffffff; stroke: #1f2933; stroke-width: 1.5; }
+  .box-new { fill: #ffffff; stroke: #3b6fd8; stroke-width: 2.5; }
+  .box-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
+  .box-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 2; }
+  .cell { fill: #eef0f3; stroke: #c9ced6; }
+  .cell-new { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .cell-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 1.5; }
+  .cell-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 1.5; }
+  .bar { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .bar-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
+  .ln { stroke: #1f2933; stroke-width: 2; fill: none; }
+  .ln-grey { stroke: #5b6573; stroke-width: 2; fill: none; }
+  .ln-hl { stroke: #c8741f; stroke-width: 2.5; fill: none; }
+  .ln-new { stroke: #3b6fd8; stroke-width: 2; fill: none; }
+  .ln-ok { stroke: #2f8a4a; stroke-width: 2; fill: none; }
+  .ln-dash { stroke: #5b6573; stroke-width: 1.5; fill: none; stroke-dasharray: 6 5; }
+  .axis { stroke: #c9ced6; stroke-width: 1.5; fill: none; }
+  .head { fill: #1f2933; }
+  .head-mute { fill: #5b6573; }
+  .head-hl { fill: #c8741f; }
+  .head-new { fill: #3b6fd8; }
+  .head-ok { fill: #2f8a4a; }
+  .dot { fill: #1f2933; }
+  .dot-t { fill: #ffffff; font-size: 13px; font-weight: 700; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-mute" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-hl" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-new" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-ok" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+<rect width="1200" height="520" fill="#ffffff"/>
+<text class="band" font-size="15" x="40" y="40">OPENING THE ROOM</text>
+<rect class="box-ink" x="40" y="70" width="190" height="84" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="135.0" y="107.0">snapshot</text>
+<text class="muted" font-size="13" text-anchor="middle" x="135.0" y="127.0">d42 at revision 1000</text>
+<text class="muted" font-size="20" font-weight="600" text-anchor="middle" x="252" y="118">+</text>
+<rect class="cell" x="274" y="90" width="64" height="44" rx="5"/>
+<text class="mono" font-size="14" font-weight="600" text-anchor="middle" x="306" y="117">1001</text>
+<rect class="cell" x="344" y="90" width="64" height="44" rx="5"/>
+<text class="mono" font-size="14" font-weight="600" text-anchor="middle" x="376" y="117">1002</text>
+<rect class="cell" x="414" y="90" width="64" height="44" rx="5"/>
+<text class="mono" font-size="14" font-weight="600" text-anchor="middle" x="446" y="117">...</text>
+<rect class="cell" x="484" y="90" width="64" height="44" rx="5"/>
+<text class="mono" font-size="14" font-weight="600" text-anchor="middle" x="516" y="117">1015</text>
+<text class="muted" font-size="13" text-anchor="middle" x="414" y="158">15 revisions after it</text>
+<path class="ln-new" d="M562,112 H636" marker-end="url(#hb)"/>
+<text class="newt" font-size="13" font-weight="600" text-anchor="middle" x="599" y="100">replay</text>
+<rect class="box-new" x="640" y="64" width="270" height="96" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="775" y="94">room for d42</text>
+<text class="muted" font-size="13" text-anchor="middle" x="775" y="116">content at revision 1015</text>
+<text class="muted" font-size="13" text-anchor="middle" x="775" y="138">epoch 307 is in the head row</text>
+<path class="ln-grey" d="M1006,112 H914" marker-end="url(#hm)"/>
+<text class="muted" font-size="13" text-anchor="middle" x="960" y="100">open</text>
+<rect class="box" x="1010" y="76" width="150" height="72" rx="8"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="1085.0" y="117.0">new client</text>
+<rect class="panel" x="20" y="200" width="1160" height="130" rx="12"/>
+<text class="band" font-size="15" x="40" y="230">ADD THE CLIENT AND COPY THE CONTENT IN ONE STEP</text>
+<rect class="cell-new" x="40" y="250" width="300" height="54" rx="6"/>
+<text font-size="14" font-weight="600" text-anchor="middle" x="190" y="282">add client, copy content at 1015</text>
+<path class="ln-new" d="M342,277 H386" marker-end="url(#hb)"/>
+<rect class="cell-ok" x="390" y="250" width="170" height="54" rx="6"/>
+<text font-size="14" font-weight="600" text-anchor="middle" x="475.0" y="282">content at 1015</text>
+<path class="ln-ok" d="M562,277 H594" marker-end="url(#hg)"/>
+<rect class="cell-ok" x="598" y="250" width="90" height="54" rx="6"/>
+<text font-size="14" font-weight="600" text-anchor="middle" x="643.0" y="282">1016</text>
+<path class="ln-ok" d="M690,277 H722" marker-end="url(#hg)"/>
+<rect class="cell-ok" x="726" y="250" width="90" height="54" rx="6"/>
+<text font-size="14" font-weight="600" text-anchor="middle" x="771.0" y="282">1017</text>
+<text class="okt" font-size="15" font-weight="600" x="870" y="282">the client gets every revision</text>
+<rect class="panel" x="20" y="346" width="1160" height="150" rx="12"/>
+<text class="band" font-size="15" x="40" y="376">COPY THE CONTENT FIRST, THEN ADD THE CLIENT</text>
+<rect class="cell" x="40" y="396" width="190" height="54" rx="6"/>
+<text font-size="14" font-weight="600" text-anchor="middle" x="135.0" y="428">copy content at 1015</text>
+<path class="ln-grey" d="M232,423 H264" marker-end="url(#hm)"/>
+<rect class="cell-hl" x="268" y="396" width="140" height="54" rx="6"/>
+<text font-size="14" font-weight="600" text-anchor="middle" x="338.0" y="428">1016 commits</text>
+<path class="ln-grey" d="M410,423 H442" marker-end="url(#hm)"/>
+<rect class="cell" x="446" y="396" width="120" height="54" rx="6"/>
+<text font-size="14" font-weight="600" text-anchor="middle" x="506.0" y="428">add client</text>
+<path class="ln-grey" d="M568,423 H600" marker-end="url(#hm)"/>
+<rect class="cell" x="604" y="396" width="90" height="54" rx="6"/>
+<text font-size="14" font-weight="600" text-anchor="middle" x="649.0" y="428">1017</text>
+<text class="hlt" font-size="15" font-weight="600" x="870" y="420">1016 isn't in the content,</text>
+<text class="hlt" font-size="15" font-weight="600" x="870" y="442">and it's never sent</text>
+<text class="muted" font-size="13" text-anchor="middle" x="309" y="478">1016 commits before the client is on the room's list</text>
+</svg>

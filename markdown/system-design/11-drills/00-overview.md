@@ -15,8 +15,8 @@ Drills are gates. If a drill fails, return to the prerequisite nodes before movi
 - [D5] Uber matching drill - depends: B3
 - [D6] Media upload / streaming drill - depends: B4
 - [D7] Typeahead drill - depends: B5
-- [D8] Ticket booking drill - depends: B6. [Trace hold expiry and payment](../10-problems/07-scarce-resource-reservation.md#14-what-goes-wrong-and-how-to-recover).
-- [D9] Payment system drill - depends: B7. [Trace a transfer and provider timeout](../10-problems/14-payments-and-ledgers.md#13-practice-by-tracing-a-transfer).
+- [D8] Ticket booking drill - depends: B6. [Trace hold expiry and payment](../10-problems/07-scarce-resource-reservation.md#29-drill-questions).
+- [D9] Payment system drill - depends: B7. [Trace a transfer and provider timeout](../10-problems/14-payments-and-ledgers.md#28-drill-questions).
 - [D10] Analytics dashboard drill - depends: B8
 - [D11] Dropbox-style sync drill - depends: B9
 - [D12] Google Docs drill - depends: B10
@@ -24,7 +24,7 @@ Drills are gates. If a drill fails, return to the prerequisite nodes before movi
 - [D14] Web crawler drill - depends: B13
 - [D15] Notification system drill - depends: B14
 - [D16] Metrics platform drill - depends: B15
-- [D17] Recommendation pipeline drill - depends: B16
+- [D17] Recommendation pipeline drill - depends: B16. [Trace matching releases and training data](../10-problems/15-recommendation-system.md#18-interview-drill).
 - [D18] Shard ownership / leader election drill - depends: B11. [Trace a stale write across handoff](../06-consistency/05-consensus-leases-and-fencing.md#13-fencing-tokens).
 
 ## Drill Mechanism

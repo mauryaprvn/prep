@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="282" viewBox="0 0 1120 282" role="img" aria-labelledby="title desc">
+  <title id="title">Definition, alias and worker contract rows</title>
+  <desc id="desc">The control plane stores the immutable plan, a mutable alias, and a worker group contract.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#597085"/></marker>
+  </defs>
+  <style>
+    text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #172d41; }
+    .heading { font-size: 17px; font-weight: 700; }
+    .label { font-size: 15px; fill: #334d62; }
+    .small { font-size: 13px; fill: #40586d; }
+    .key, .value { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .key { font-size: 14px; fill: #40586d; }
+    .value { font-size: 15px; }
+    .number { font-size: 13px; font-weight: 700; fill: #23577e; }
+    .circle { fill: #edf5fb; stroke: #8baac2; }
+    .line { fill: none; stroke: #597085; stroke-width: 1.5; }
+    .grid { fill: none; stroke: #a4b4c1; stroke-width: 1; }
+    .dash { fill: none; stroke: #597085; stroke-width: 1.5; stroke-dasharray: 5 4; }
+    .box { fill: #fff; stroke: #a4b4c1; stroke-width: 1.15; }
+    .blue { fill: #edf5fc; }
+    .green { fill: #edf6f0; stroke: #8fb5a0; }
+    .amber { fill: #fff7eb; stroke: #c9ae84; }
+  </style>
+  <rect width="1120" height="282" fill="#fff"/>
+  <text x="20" y="25" class="heading" text-anchor="start">Definition version table</text>
+  <path d="M20 35H1100V88H20Z M20 60H1100" class="grid"/>
+  <text x="30" y="52" class="key" text-anchor="start">namespace</text>
+  <text x="30" y="79" class="value" text-anchor="start">cluster-vending-prod</text>
+  <path d="M278 35V88" class="grid"/>
+  <text x="288" y="52" class="key" text-anchor="start">workflow_type</text>
+  <text x="288" y="79" class="value" text-anchor="start">create_cluster</text>
+  <path d="M484 35V88" class="grid"/>
+  <text x="494" y="52" class="key" text-anchor="start">version</text>
+  <text x="494" y="79" class="value" text-anchor="start">17</text>
+  <path d="M580 35V88" class="grid"/>
+  <text x="590" y="52" class="key" text-anchor="start">compiled_plan_ref</text>
+  <text x="590" y="79" class="value" text-anchor="start">plan-17</text>
+  <path d="M877 35V88" class="grid"/>
+  <text x="887" y="52" class="key" text-anchor="start">status</text>
+  <text x="887" y="79" class="value" text-anchor="start">PUBLISHED</text>
+  <text x="20" y="110" class="heading" text-anchor="start">Alias table</text>
+  <path d="M20 120H1100V173H20Z M20 145H1100" class="grid"/>
+  <text x="30" y="137" class="key" text-anchor="start">namespace</text>
+  <text x="30" y="164" class="value" text-anchor="start">cluster-vending-prod</text>
+  <path d="M278 120V173" class="grid"/>
+  <text x="288" y="137" class="key" text-anchor="start">workflow_type</text>
+  <text x="288" y="164" class="value" text-anchor="start">create_cluster</text>
+  <path d="M484 120V173" class="grid"/>
+  <text x="494" y="137" class="key" text-anchor="start">alias</text>
+  <text x="494" y="164" class="value" text-anchor="start">prod</text>
+  <path d="M580 120V173" class="grid"/>
+  <text x="590" y="137" class="key" text-anchor="start">target_version</text>
+  <text x="590" y="164" class="value" text-anchor="start">17</text>
+  <path d="M877 120V173" class="grid"/>
+  <text x="887" y="137" class="key" text-anchor="start">config_generation</text>
+  <text x="887" y="164" class="value" text-anchor="start">6</text>
+  <text x="20" y="195" class="heading" text-anchor="start">Worker group table</text>
+  <path d="M20 205H1100V258H20Z M20 230H1100" class="grid"/>
+  <text x="30" y="222" class="key" text-anchor="start">namespace</text>
+  <text x="30" y="249" class="value" text-anchor="start">cluster-vending-prod</text>
+  <path d="M278 205V258" class="grid"/>
+  <text x="288" y="222" class="key" text-anchor="start">worker_group</text>
+  <text x="288" y="249" class="value" text-anchor="start">cluster-workers</text>
+  <path d="M484 205V258" class="grid"/>
+  <text x="494" y="222" class="key" text-anchor="start">queue</text>
+  <text x="494" y="249" class="value" text-anchor="start">cluster.controlplane.create.v1</text>
+  <path d="M851 205V258" class="grid"/>
+  <text x="861" y="222" class="key" text-anchor="start">handler_contract</text>
+  <text x="861" y="249" class="value" text-anchor="start">CreateControlPlaneV1</text>
+</svg>

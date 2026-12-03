@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 500" width="1200" height="500" role="img" aria-label="The original is archived after 30 days. HD is removed after 90 days without views, but 480p and below stay available. If the video becomes popular again, HD is recreated" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2933; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #5b6573; }
+  .okt { fill: #2f8a4a; }
+  .hlt { fill: #c8741f; }
+  .newt { fill: #3b6fd8; }
+  .band { font-size: 13px; font-weight: 600; letter-spacing: 1px; fill: #5b6573; }
+  .panel { fill: #f4f6fa; stroke: #d5dbe6; }
+  .box { fill: #ffffff; stroke: #c9ced6; stroke-width: 1.5; }
+  .box-ink { fill: #ffffff; stroke: #1f2933; stroke-width: 1.5; }
+  .box-new { fill: #ffffff; stroke: #3b6fd8; stroke-width: 2.5; }
+  .box-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
+  .box-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 2; }
+  .cell { fill: #eef0f3; stroke: #c9ced6; }
+  .cell-new { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .cell-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 1.5; }
+  .cell-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 1.5; }
+  .bar { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
+  .bar-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
+  .ln { stroke: #1f2933; stroke-width: 2; fill: none; }
+  .ln-grey { stroke: #5b6573; stroke-width: 2; fill: none; }
+  .ln-hl { stroke: #c8741f; stroke-width: 2.5; fill: none; }
+  .ln-new { stroke: #3b6fd8; stroke-width: 2; fill: none; }
+  .ln-ok { stroke: #2f8a4a; stroke-width: 2; fill: none; }
+  .ln-dash { stroke: #5b6573; stroke-width: 1.5; fill: none; stroke-dasharray: 6 5; }
+  .axis { stroke: #c9ced6; stroke-width: 1.5; fill: none; }
+  .head { fill: #1f2933; }
+  .head-mute { fill: #5b6573; }
+  .head-hl { fill: #c8741f; }
+  .head-new { fill: #3b6fd8; }
+  .head-ok { fill: #2f8a4a; }
+  .s-all { stroke: #3b6fd8; stroke-width: 2.5; fill: none; stroke-linejoin: round; }
+  .s-speed { stroke: #b0358a; stroke-width: 2; fill: none; stroke-linejoin: round; stroke-dasharray: 8 4; }
+  .s-fixed { stroke: #c8741f; stroke-width: 2; fill: none; stroke-linejoin: round; stroke-dasharray: 2 4; }
+  .grid { stroke: #e6e9ef; stroke-width: 1; fill: none; }
+  .dot { fill: #1f2933; }
+  .dot-t { fill: #ffffff; font-size: 13px; font-weight: 700; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-mute" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-hl" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-new" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-ok" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+<rect width="1200" height="500" fill="#ffffff"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="360" y="36">First 30 days</text>
+<text class="muted" font-size="13" text-anchor="middle" x="360" y="56">new video</text>
+<path class="ln-grey" d="M468,44 h20" marker-end="url(#hm)"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="595" y="36">After 30 days</text>
+<text class="muted" font-size="13" text-anchor="middle" x="595" y="56">still watched</text>
+<path class="ln-grey" d="M703,44 h20" marker-end="url(#hm)"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="830" y="36">No views for 90 days</text>
+<text class="muted" font-size="13" text-anchor="middle" x="830" y="56">rarely watched</text>
+<path class="ln-grey" d="M938,44 h20" marker-end="url(#hm)"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="1065" y="36">Popular again</text>
+<text class="muted" font-size="13" text-anchor="middle" x="1065" y="56">20 views in a day</text>
+<text font-size="15" font-weight="600" text-anchor="end" x="225" y="118">Original</text>
+<text class="muted" font-size="13" text-anchor="end" x="225" y="140">1.5 GB</text>
+<rect class="cell-new" x="250" y="80" width="220" height="84" rx="6"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="360" y="127">ready to read</text>
+<rect class="cell" x="485" y="80" width="220" height="84" rx="6"/>
+<text class="muted" font-size="15" font-weight="600" text-anchor="middle" x="595" y="127">archived</text>
+<rect class="cell" x="720" y="80" width="220" height="84" rx="6"/>
+<text class="muted" font-size="15" font-weight="600" text-anchor="middle" x="830" y="127">archived</text>
+<rect class="cell-hl" x="955" y="80" width="220" height="84" rx="6"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="1065" y="127">restore</text>
+<text font-size="15" font-weight="600" text-anchor="end" x="225" y="222">480p, 360p, 240p</text>
+<text class="muted" font-size="13" text-anchor="end" x="225" y="244">and audio, 175 MB</text>
+<rect class="cell-ok" x="250" y="184" width="220" height="84" rx="6"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="360" y="231">ready to play</text>
+<rect class="cell-ok" x="485" y="184" width="220" height="84" rx="6"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="595" y="231">ready to play</text>
+<rect class="cell-ok" x="720" y="184" width="220" height="84" rx="6"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="830" y="231">ready to play</text>
+<rect class="cell-ok" x="955" y="184" width="220" height="84" rx="6"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="1065" y="231">ready to play</text>
+<text font-size="15" font-weight="600" text-anchor="end" x="225" y="326">720p and 1080p</text>
+<text class="muted" font-size="13" text-anchor="end" x="225" y="348">563 MB</text>
+<rect class="cell-new" x="250" y="288" width="220" height="84" rx="6"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="360" y="335">ready to play</text>
+<rect class="cell-new" x="485" y="288" width="220" height="84" rx="6"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="595" y="335">ready to play</text>
+<rect class="cell" x="720" y="288" width="220" height="84" rx="6"/>
+<text class="muted" font-size="15" font-weight="600" text-anchor="middle" x="830" y="335">removed</text>
+<rect class="cell-hl" x="955" y="288" width="220" height="84" rx="6"/>
+<text font-size="15" font-weight="600" text-anchor="middle" x="1065" y="335">recreate</text>
+<text class="newt" font-size="14" font-weight="600" text-anchor="middle" x="830" y="414">new SD package</text>
+<text class="newt" font-size="14" font-weight="600" text-anchor="middle" x="1065" y="414">published later with HD</text>
+<text class="okt" font-size="15" font-weight="600" text-anchor="middle" x="600" y="454">Viewers can watch in up to 480p while the original is restored and HD is recreated.</text>
+<text class="muted" font-size="13" text-anchor="middle" x="600" y="480">Publish the package without HD first. Wait seven days and check that nothing uses the HD files before removing them.</text>
+</svg>

@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="480" viewBox="0 0 1120 480" role="img" aria-labelledby="title desc">
+  <title id="title">Run state and activity attempt state</title>
+  <desc id="desc">The run may use compensation before closing. A leased step can succeed, fail, wait for a retry, or require reconciliation.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#597085"/></marker>
+  </defs>
+  <style>
+    text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #172d41; }
+    .heading { font-size: 17px; font-weight: 700; }
+    .label { font-size: 15px; fill: #334d62; }
+    .small { font-size: 13px; fill: #40586d; }
+    .key, .value { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .key { font-size: 14px; fill: #40586d; }
+    .value { font-size: 15px; }
+    .number { font-size: 13px; font-weight: 700; fill: #23577e; }
+    .circle { fill: #edf5fb; stroke: #8baac2; }
+    .line { fill: none; stroke: #597085; stroke-width: 1.5; }
+    .grid { fill: none; stroke: #a4b4c1; stroke-width: 1; }
+    .dash { fill: none; stroke: #597085; stroke-width: 1.5; stroke-dasharray: 5 4; }
+    .box { fill: #fff; stroke: #a4b4c1; stroke-width: 1.15; }
+    .blue { fill: #edf5fc; }
+    .green { fill: #edf6f0; stroke: #8fb5a0; }
+    .amber { fill: #fff7eb; stroke: #c9ae84; }
+  </style>
+  <rect width="1120" height="480" fill="#fff"/>
+  <text x="20" y="25" class="heading" text-anchor="start">Run</text>
+  <path d="M308 72H456" class="line" marker-end="url(#arrow)"/><text x="382" y="63" class="small" text-anchor="middle">Cleanup needed</text>
+  <path d="M716 72H864" class="line" marker-end="url(#arrow)"/><text x="790" y="63" class="small" text-anchor="middle">Cleanup outcome</text>
+  <path d="M190 105V135H980V107" class="line" marker-end="url(#arrow)"/>
+  <text x="580" y="154" class="small" text-anchor="middle">Success or authorized terminal action</text>
+  <rect x="40" y="37" width="268" height="68" rx="7" class="box "/>
+  
+  <text x="54" y="64" class="heading" text-anchor="start">RUNNING</text>
+  <text x="54" y="88" class="label" text-anchor="start">May be waiting</text>
+  <rect x="456" y="37" width="260" height="68" rx="7" class="box amber"/>
+  
+  <text x="470" y="64" class="heading" text-anchor="start">COMPENSATING</text>
+  <text x="470" y="88" class="label" text-anchor="start">Cleanup activities</text>
+  <rect x="864" y="37" width="235" height="68" rx="7" class="box green"/>
+  
+  <text x="878" y="64" class="heading" text-anchor="start">CLOSED</text>
+  <text x="878" y="88" class="label" text-anchor="start">Record terminal reason</text>
+  <path d="M20 171H1100" class="grid"/>
+  <text x="20" y="207" class="heading" text-anchor="start">Activity a42</text>
+  <path d="M400 253H482" class="line" marker-end="url(#arrow)"/><text x="441" y="244" class="small" text-anchor="middle">Claim</text>
+  <path d="M679 253H876" class="line" marker-end="url(#arrow)"/><text x="777.5" y="244" class="small" text-anchor="middle">Accepted completion</text>
+  <path d="M581 288V325H327V377" class="line" marker-end="url(#arrow)"/>
+  <path d="M581 325H603V377" class="line" marker-end="url(#arrow)"/>
+  <path d="M581 325H920V377" class="line" marker-end="url(#arrow)"/>
+  <path d="M1070 377V288" class="dash" marker-end="url(#arrow)"/>
+  <text x="1061" y="321" class="small" text-anchor="end">Verified success</text>
+  <text x="338" y="353" class="small" text-anchor="start">Retryable</text>
+  <text x="614" y="353" class="small" text-anchor="start">Permanent</text>
+  <text x="932" y="353" class="small" text-anchor="start">Uncertain effect</text>
+  <path d="M199 416H112V254H215" class="line" marker-end="url(#arrow)"/>
+  <text x="132" y="244" class="small" text-anchor="start">Timer due</text>
+  <rect x="215" y="219" width="185" height="69" rx="7" class="box "/>
+  
+  <text x="229" y="246" class="heading" text-anchor="start">READY</text>
+  <text x="229" y="270" class="label" text-anchor="start">Eligible attempt</text>
+  <rect x="482" y="219" width="197" height="69" rx="7" class="box blue"/>
+  
+  <text x="496" y="246" class="heading" text-anchor="start">LEASED</text>
+  <text x="496" y="270" class="label" text-anchor="start">Attempt + deadline</text>
+  <rect x="876" y="219" width="223" height="69" rx="7" class="box green"/>
+  
+  <text x="890" y="246" class="heading" text-anchor="start">SUCCEEDED</text>
+  <text x="890" y="270" class="label" text-anchor="start">Close activity</text>
+  <rect x="199" y="377" width="256" height="74" rx="7" class="box amber"/>
+  
+  <text x="213" y="404" class="heading" text-anchor="start">RETRY_WAIT</text>
+  <text x="213" y="428" class="label" text-anchor="start">Record a new due time</text>
+  <rect x="495" y="377" width="216" height="74" rx="7" class="box "/>
+  
+  <text x="509" y="404" class="heading" text-anchor="start">FAILED</text>
+  <text x="509" y="428" class="label" text-anchor="start">End activity</text>
+  <rect x="767" y="377" width="332" height="74" rx="7" class="box amber"/>
+  
+  <text x="781" y="404" class="heading" text-anchor="start">NEEDS_RECONCILIATION</text>
+  <text x="781" y="428" class="label" text-anchor="start">Verify the provider effect</text>
+</svg>

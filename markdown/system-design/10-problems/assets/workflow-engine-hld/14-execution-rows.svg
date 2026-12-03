@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="464" viewBox="0 0 1120 464" role="img" aria-labelledby="title desc">
+  <title id="title">Saved execution rows at a lease grant</title>
+  <desc id="desc">The run, history event, activity lease, transfer, and start receipt are located on the same execution shard.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#597085"/></marker>
+  </defs>
+  <style>
+    text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #172d41; }
+    .heading { font-size: 17px; font-weight: 700; }
+    .label { font-size: 15px; fill: #334d62; }
+    .small { font-size: 13px; fill: #40586d; }
+    .key, .value { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .key { font-size: 14px; fill: #40586d; }
+    .value { font-size: 15px; }
+    .number { font-size: 13px; font-weight: 700; fill: #23577e; }
+    .circle { fill: #edf5fb; stroke: #8baac2; }
+    .line { fill: none; stroke: #597085; stroke-width: 1.5; }
+    .grid { fill: none; stroke: #a4b4c1; stroke-width: 1; }
+    .dash { fill: none; stroke: #597085; stroke-width: 1.5; stroke-dasharray: 5 4; }
+    .box { fill: #fff; stroke: #a4b4c1; stroke-width: 1.15; }
+    .blue { fill: #edf5fc; }
+    .green { fill: #edf6f0; stroke: #8fb5a0; }
+    .amber { fill: #fff7eb; stroke: #c9ae84; }
+  </style>
+  <rect width="1120" height="464" fill="#fff"/>
+  <text x="20" y="25" class="heading" text-anchor="start">Run row</text>
+  <text x="1099" y="25" class="key" text-anchor="end">namespace = cluster-vending-prod</text>
+  <path d="M20 35H1100V88H20Z M20 60H1100" class="grid"/>
+  <text x="30" y="52" class="key" text-anchor="start">run_id</text>
+  <text x="30" y="79" class="value" text-anchor="start">r123</text>
+  <path d="M135 35V88" class="grid"/>
+  <text x="145" y="52" class="key" text-anchor="start">workflow_id</text>
+  <text x="145" y="79" class="value" text-anchor="start">cluster:c123:create</text>
+  <path d="M407 35V88" class="grid"/>
+  <text x="417" y="52" class="key" text-anchor="start">definition_version</text>
+  <text x="417" y="79" class="value" text-anchor="start">17</text>
+  <path d="M659 35V88" class="grid"/>
+  <text x="669" y="52" class="key" text-anchor="start">phase</text>
+  <text x="669" y="79" class="value" text-anchor="start">RUNNING</text>
+  <path d="M878 35V88" class="grid"/>
+  <text x="888" y="52" class="key" text-anchor="start">state_version</text>
+  <text x="888" y="79" class="value" text-anchor="start">8</text>
+  <text x="20" y="110" class="heading" text-anchor="start">History event row</text>
+  <path d="M20 120H1100V173H20Z M20 145H1100" class="grid"/>
+  <text x="30" y="137" class="key" text-anchor="start">run_id</text>
+  <text x="30" y="164" class="value" text-anchor="start">r123</text>
+  <path d="M135 120V173" class="grid"/>
+  <text x="145" y="137" class="key" text-anchor="start">event_id</text>
+  <text x="145" y="164" class="value" text-anchor="start">7</text>
+  <path d="M266 120V173" class="grid"/>
+  <text x="276" y="137" class="key" text-anchor="start">type</text>
+  <text x="276" y="164" class="value" text-anchor="start">ActivityScheduled</text>
+  <path d="M711 120V173" class="grid"/>
+  <text x="721" y="137" class="key" text-anchor="start">activity_id</text>
+  <text x="721" y="164" class="value" text-anchor="start">a42</text>
+  <text x="20" y="195" class="heading" text-anchor="start">Activity row</text>
+  <path d="M20 205H1100V258H20Z M20 230H1100" class="grid"/>
+  <text x="30" y="222" class="key" text-anchor="start">run_id</text>
+  <text x="30" y="249" class="value" text-anchor="start">r123</text>
+  <path d="M135 205V258" class="grid"/>
+  <text x="145" y="222" class="key" text-anchor="start">activity_id</text>
+  <text x="145" y="249" class="value" text-anchor="start">a42</text>
+  <path d="M278 205V258" class="grid"/>
+  <text x="288" y="222" class="key" text-anchor="start">attempt</text>
+  <text x="288" y="249" class="value" text-anchor="start">1</text>
+  <path d="M384 205V258" class="grid"/>
+  <text x="394" y="222" class="key" text-anchor="start">state</text>
+  <text x="394" y="249" class="value" text-anchor="start">LEASED</text>
+  <path d="M558 205V258" class="grid"/>
+  <text x="568" y="222" class="key" text-anchor="start">lease_token_hash</text>
+  <text x="568" y="249" class="value" text-anchor="start">hash(L1)</text>
+  <path d="M828 205V258" class="grid"/>
+  <text x="838" y="222" class="key" text-anchor="start">lease_expires_at</text>
+  <text x="838" y="249" class="value" text-anchor="start">10:01:00Z</text>
+  <text x="20" y="280" class="heading" text-anchor="start">Transfer row</text>
+  <path d="M20 290H1100V343H20Z M20 315H1100" class="grid"/>
+  <text x="30" y="307" class="key" text-anchor="start">transfer_id</text>
+  <text x="30" y="334" class="value" text-anchor="start">x42</text>
+  <path d="M140 290V343" class="grid"/>
+  <text x="150" y="307" class="key" text-anchor="start">run_id</text>
+  <text x="150" y="334" class="value" text-anchor="start">r123</text>
+  <path d="M272 290V343" class="grid"/>
+  <text x="282" y="307" class="key" text-anchor="start">activity_id</text>
+  <text x="282" y="334" class="value" text-anchor="start">a42</text>
+  <path d="M417 290V343" class="grid"/>
+  <text x="427" y="307" class="key" text-anchor="start">dispatch_generation</text>
+  <text x="427" y="334" class="value" text-anchor="start">1</text>
+  <path d="M631 290V343" class="grid"/>
+  <text x="641" y="307" class="key" text-anchor="start">target_queue</text>
+  <text x="641" y="334" class="value" text-anchor="start">cluster.controlplane.create.v1</text>
+  <path d="M921 290V343" class="grid"/>
+  <text x="931" y="307" class="key" text-anchor="start">delivery_state</text>
+  <text x="931" y="334" class="value" text-anchor="start">DELIVERED</text>
+  <text x="20" y="365" class="heading" text-anchor="start">Start receipt row</text>
+  <path d="M20 375H1100V428H20Z M20 400H1100" class="grid"/>
+  <text x="30" y="392" class="key" text-anchor="start">workflow_id</text>
+  <text x="30" y="419" class="value" text-anchor="start">cluster:c123:create</text>
+  <path d="M275 375V428" class="grid"/>
+  <text x="285" y="392" class="key" text-anchor="start">idempotency_key</text>
+  <text x="285" y="419" class="value" text-anchor="start">create:c123:request-88421</text>
+  <path d="M614 375V428" class="grid"/>
+  <text x="624" y="392" class="key" text-anchor="start">run_id</text>
+  <text x="624" y="419" class="value" text-anchor="start">r123</text>
+  <path d="M738 375V428" class="grid"/>
+  <text x="748" y="392" class="key" text-anchor="start">definition_version</text>
+  <text x="748" y="419" class="value" text-anchor="start">17</text>
+  <path d="M952 375V428" class="grid"/>
+  <text x="962" y="392" class="key" text-anchor="start">input_hash</text>
+  <text x="962" y="419" class="value" text-anchor="start">hash(input)</text>
+</svg>

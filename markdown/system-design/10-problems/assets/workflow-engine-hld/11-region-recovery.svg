@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="302" viewBox="0 0 1120 302" role="img" aria-labelledby="title desc">
+  <title id="title">Promoting a regional standby</title>
+  <desc id="desc">The source region replicates state to a durable standby checkpoint. Recovery ends source authority, reconciles uncertain work, and activates the standby under a new epoch.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0 0L8 4L0 8Z" fill="#597085"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #172d41; }
+    .heading { font-size: 18px; font-weight: 700; }
+    .label { font-size: 15px; fill: #354c60; }
+    .small { font-size: 13px; fill: #3b546a; }
+    .value { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; fill: #30495f; }
+    .number { font-size: 13px; font-weight: 700; fill: #24587f; }
+    .groupLabel { font-size: 14px; font-weight: 700; fill: #415c74; }
+    .line { fill: none; stroke: #597085; stroke-width: 1.5; }
+    .rule { fill: none; stroke: #aebfcb; stroke-width: 1; }
+    .box { fill: #fff; stroke: #9cafc0; stroke-width: 1.15; }
+    .group { fill: #f4f8fc; stroke: #a5bacd; stroke-width: 1.15; }
+    .badge { fill: #edf5fb; stroke: #88acc7; stroke-width: 1; }
+    .blue { fill: #edf5fc; }
+    .green { fill: #edf6f0; stroke: #8cb29d; }
+    .amber { fill: #fff7eb; stroke: #c6ae85; }
+  </style>
+  <rect width="1120" height="302" fill="#fff"/>
+  <path d="M367 62H749" class="line" marker-end="url(#arrow)"/><text x="558" y="53" class="small" text-anchor="middle">Replicate through durable checkpoint</text>
+  <rect x="22" y="26" width="345" height="77" rx="8" class="box blue"/>
+  <circle cx="41" cy="48" r="12" class="badge"/><text x="41" y="52" class="number" text-anchor="middle">1</text>
+  <text x="60" y="54" class="heading" text-anchor="start">Region A · active</text>
+  <text x="38" y="80" class="label" text-anchor="start">Holds write authority</text>
+  <rect x="749" y="26" width="348" height="77" rx="8" class="box"/>
+  
+  <text x="765" y="54" class="heading" text-anchor="start">Region B · standby</text>
+  <text x="765" y="80" class="label" text-anchor="start">Durable replica of committed state</text>
+  <path d="M923 103V126H169V169" class="line" marker-end="url(#arrow)"/>
+  <path d="M317 207H414" class="line" marker-end="url(#arrow)"/><text x="365.5" y="198" class="small" text-anchor="middle">Fenced</text>
+  <path d="M706 207H802" class="line" marker-end="url(#arrow)"/><text x="754" y="198" class="small" text-anchor="middle">Work verified</text>
+  <rect x="22" y="169" width="295" height="81" rx="8" class="box amber"/>
+  <circle cx="41" cy="191" r="12" class="badge"/><text x="41" y="195" class="number" text-anchor="middle">2</text>
+  <text x="60" y="197" class="heading" text-anchor="start">End A's write authority</text>
+  <text x="38" y="223" class="label" text-anchor="start">Fence or await lease expiry</text>
+  <rect x="414" y="169" width="292" height="81" rx="8" class="box"/>
+  <circle cx="433" cy="191" r="12" class="badge"/><text x="433" y="195" class="number" text-anchor="middle">3</text>
+  <text x="452" y="197" class="heading" text-anchor="start">Reconcile from checkpoint</text>
+  <text x="430" y="223" class="label" text-anchor="start">Restore queues and timers</text>
+  <rect x="802" y="169" width="295" height="81" rx="8" class="box green"/>
+  
+  <text x="818" y="197" class="heading" text-anchor="start">Region B · active</text>
+  <text x="818" y="223" class="label" text-anchor="start">New write epoch</text>
+</svg>

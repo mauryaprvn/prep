@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="151" viewBox="0 0 1120 151" role="img" aria-labelledby="title desc">
+  <title id="title">From committed intent to a worker lease</title>
+  <desc id="desc">Run r123 commits activity a42 and its transfer record. Matching puts it in the control-plane task queue. A poll claims the attempt on the run shard.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0 0L8 4L0 8Z" fill="#597085"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #172d41; }
+    .heading { font-size: 18px; font-weight: 700; }
+    .label { font-size: 15px; fill: #354c60; }
+    .small { font-size: 13px; fill: #3b546a; }
+    .value { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; fill: #30495f; }
+    .number { font-size: 13px; font-weight: 700; fill: #24587f; }
+    .groupLabel { font-size: 14px; font-weight: 700; fill: #415c74; }
+    .line { fill: none; stroke: #597085; stroke-width: 1.5; }
+    .rule { fill: none; stroke: #aebfcb; stroke-width: 1; }
+    .box { fill: #fff; stroke: #9cafc0; stroke-width: 1.15; }
+    .group { fill: #f4f8fc; stroke: #a5bacd; stroke-width: 1.15; }
+    .badge { fill: #edf5fb; stroke: #88acc7; stroke-width: 1; }
+    .blue { fill: #edf5fc; }
+    .green { fill: #edf6f0; stroke: #8cb29d; }
+    .amber { fill: #fff7eb; stroke: #c6ae85; }
+  </style>
+  <rect width="1120" height="151" fill="#fff"/>
+  <path d="M323 74H402" class="line" marker-end="url(#arrow)"/><text x="362.5" y="65" class="small" text-anchor="middle">Deliver</text>
+  <path d="M718 74H804" class="line" marker-end="url(#arrow)"/><text x="761" y="65" class="small" text-anchor="middle">Worker poll</text>
+  <rect x="18" y="29" width="305" height="90" rx="8" class="box blue"/>
+  <circle cx="37" cy="51" r="12" class="badge"/><text x="37" y="55" class="number" text-anchor="middle">1</text>
+  <text x="56" y="57" class="heading" text-anchor="start">Commit activity a42</text>
+  <text x="34" y="83" class="label" text-anchor="start">ActivityScheduled + transfer row</text>
+  <rect x="402" y="29" width="316" height="90" rx="8" class="box"/>
+  <circle cx="421" cy="51" r="12" class="badge"/><text x="421" y="55" class="number" text-anchor="middle">2</text>
+  <text x="440" y="57" class="heading" text-anchor="start">Matching stores ready work</text>
+  <text x="418" y="83" class="value" text-anchor="start">cluster.controlplane.create.v1</text>
+  <rect x="804" y="29" width="297" height="90" rx="8" class="box blue"/>
+  <circle cx="823" cy="51" r="12" class="badge"/><text x="823" y="55" class="number" text-anchor="middle">3</text>
+  <text x="842" y="57" class="heading" text-anchor="start">Run shard grants lease</text>
+  <text x="820" y="83" class="value" text-anchor="start">a42 · attempt 1 · token L1</text>
+</svg>

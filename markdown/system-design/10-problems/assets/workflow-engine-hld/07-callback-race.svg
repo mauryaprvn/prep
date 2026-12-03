@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="264" viewBox="0 0 1120 264" role="img" aria-labelledby="title desc">
+  <title id="title">Resolving a callback and timeout race</title>
+  <desc id="desc">The engine records a wait. A callback and the timer are both routed to the run shard. The shard records one valid outcome.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0 0L8 4L0 8Z" fill="#597085"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #172d41; }
+    .heading { font-size: 18px; font-weight: 700; }
+    .label { font-size: 15px; fill: #354c60; }
+    .small { font-size: 13px; fill: #3b546a; }
+    .value { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; fill: #30495f; }
+    .number { font-size: 13px; font-weight: 700; fill: #24587f; }
+    .groupLabel { font-size: 14px; font-weight: 700; fill: #415c74; }
+    .line { fill: none; stroke: #597085; stroke-width: 1.5; }
+    .rule { fill: none; stroke: #aebfcb; stroke-width: 1; }
+    .box { fill: #fff; stroke: #9cafc0; stroke-width: 1.15; }
+    .group { fill: #f4f8fc; stroke: #a5bacd; stroke-width: 1.15; }
+    .badge { fill: #edf5fb; stroke: #88acc7; stroke-width: 1; }
+    .blue { fill: #edf5fc; }
+    .green { fill: #edf6f0; stroke: #8cb29d; }
+    .amber { fill: #fff7eb; stroke: #c6ae85; }
+  </style>
+  <rect width="1120" height="264" fill="#fff"/>
+  <path d="M274 131H334V64H407" class="line" marker-end="url(#arrow)"/>
+  <text x="340" y="56" class="small" text-anchor="start">Token</text>
+  <path d="M274 131H334V190H407" class="line" marker-end="url(#arrow)"/>
+  <text x="340" y="210" class="small" text-anchor="start">Deadline</text>
+  <path d="M671 64H754V131H825" class="line" marker-end="url(#arrow)"/>
+  <text x="712" y="55" class="small" text-anchor="middle">Approve</text>
+  <path d="M671 190H754V131H825" class="line" marker-end="url(#arrow)"/>
+  <text x="710" y="210" class="small" text-anchor="middle">Expire</text>
+  <rect x="22" y="92" width="252" height="82" rx="8" class="box blue"/>
+  <circle cx="41" cy="114" r="12" class="badge"/><text x="41" y="118" class="number" text-anchor="middle">1</text>
+  <text x="60" y="120" class="heading" text-anchor="start">Commit wait w8</text>
+  <text x="38" y="146" class="label" text-anchor="start">Pending + deadline</text>
+  <rect x="407" y="27" width="264" height="72" rx="8" class="box"/>
+  <circle cx="426" cy="49" r="12" class="badge"/><text x="426" y="53" class="number" text-anchor="middle">2</text>
+  <text x="445" y="55" class="heading" text-anchor="start">Approval callback</text>
+  <text x="423" y="81" class="label" text-anchor="start">Presents scoped token</text>
+  <rect x="407" y="154" width="264" height="70" rx="8" class="box"/>
+  
+  <text x="423" y="182" class="heading" text-anchor="start">Due timer</text>
+  <text x="423" y="208" class="label" text-anchor="start">Uses same wait ID</text>
+  <rect x="825" y="92" width="269" height="93" rx="8" class="box green"/>
+  <circle cx="844" cy="114" r="12" class="badge"/><text x="844" y="118" class="number" text-anchor="middle">3</text>
+  <text x="863" y="120" class="heading" text-anchor="start">Run shard resolves w8</text>
+  <text x="841" y="146" class="label" text-anchor="start">Approval or timeout</text>
+  <text x="841" y="167" class="label" text-anchor="start">One committed outcome</text>
+</svg>

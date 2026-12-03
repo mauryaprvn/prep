@@ -151,7 +151,7 @@ A spoken version for the game's profile cache: "Redis is a cache in front of Pos
 | [Read-Heavy Feeds](../10-problems/02-read-heavy-feeds.md) | Cache-aside, bounded lists per user, hot keys |
 | [Realtime Messaging](../10-problems/03-realtime-messaging.md) | Sessions, presence keys with short TTLs, sharded Pub/Sub between servers |
 | [Ride Matching](../10-problems/04-ride-matching.md) | Geo sets per cell, hot cells, regional clusters |
-| [Scarce Resource Reservation](../10-problems/07-scarce-resource-reservation.md) | Why a Redis counter is not the inventory record; holds with TTLs; fencing |
+| [Scarce Resource Reservation](../10-problems/07-scarce-resource-reservation.md) | Why Redis can't be the only record of who has a seat, and how it can limit traffic |
 
 ### 6.3 Mistakes that cost points
 
