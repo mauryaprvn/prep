@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 245" width="960" height="245" role="img" aria-labelledby="title desc" xml:space="preserve">
+<title id="title">Ticket reservation overview</title>
+<desc id="desc">Buyers enter an event sale, temporarily hold a seat or standing ticket, pay, and receive a valid ticket; unpaid holds return to available inventory.</desc>
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #272b28; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #535b55; }
+  .okt { fill: #4f6046; }
+  .hlt { fill: #775645; }
+  .newt { fill: #495d6d; }
+  .band { font-size: 12px; font-weight: 700; letter-spacing: 0.7px; fill: #535b55; }
+  .panel { fill: #fafbf9; stroke: #d8dcd6; stroke-width: 1.25; }
+  .box { fill: #ffffff; stroke: #c9cec7; stroke-width: 1.35; }
+  .box-ink { fill: #ffffff; stroke: #272b28; stroke-width: 1.6; }
+  .box-new { fill: #ffffff; stroke: #596d7d; stroke-width: 1.8; }
+  .box-hl { fill: #ffffff; stroke: #775645; stroke-width: 1.8; }
+  .box-ok { fill: #ffffff; stroke: #66765c; stroke-width: 1.8; }
+  .tint-new { fill: #eef1f2; stroke: #596d7d; stroke-width: 1.5; }
+  .tint-hl { fill: #f7f1ee; stroke: #775645; stroke-width: 1.5; }
+  .tint-ok { fill: #f1f4ef; stroke: #66765c; stroke-width: 1.5; }
+  .cell { fill: #f4f5f3; stroke: #d8dcd6; stroke-width: 1; }
+  .cell-new { fill: #eef1f2; stroke: #a8b7c2; stroke-width: 1.1; }
+  .cell-hl { fill: #f7f1ee; stroke: #cbb5a9; stroke-width: 1.1; }
+  .cell-ok { fill: #f1f4ef; stroke: #b1bfa9; stroke-width: 1.1; }
+  .pill { fill: #f1f3f0; stroke: #c9cec7; stroke-width: 1; }
+  .pill-new { fill: #eef1f2; stroke: #a8b7c2; stroke-width: 1.1; }
+  .pill-hl { fill: #f7f1ee; stroke: #cbb5a9; stroke-width: 1.1; }
+  .pill-ok { fill: #f1f4ef; stroke: #b1bfa9; stroke-width: 1.1; }
+  .ln { stroke: #272b28; stroke-width: 1.75; fill: none; }
+  .ln-grey { stroke: #667168; stroke-width: 1.5; fill: none; }
+  .ln-hl { stroke: #775645; stroke-width: 1.85; fill: none; }
+  .ln-new { stroke: #596d7d; stroke-width: 1.85; fill: none; }
+  .ln-ok { stroke: #66765c; stroke-width: 1.85; fill: none; }
+  .ln-dash { stroke: #9aa39b; stroke-width: 1.35; fill: none; stroke-dasharray: 5 5; }
+  .ln-dash-ok { stroke: #66765c; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .ln-dash-hl { stroke: #775645; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .ln-dash-new { stroke: #596d7d; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .axis { stroke: #c9cec7; stroke-width: 1.35; fill: none; }
+  .head { fill: #272b28; }
+  .head-mute { fill: #667168; }
+  .head-hl { fill: #775645; }
+  .head-new { fill: #596d7d; }
+  .head-ok { fill: #66765c; }
+  .dot { fill: #272b28; }
+  .dot-t { fill: #ffffff; font-size: 12px; font-weight: 700; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-mute" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-hl" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-new" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-ok" d="M0,1 L9,5 L0,9 z"/></marker>
+  </defs>
+<rect width="960" height="245" fill="#ffffff"/>
+<text font-size="16" font-weight="700" x="24" y="30">Stagefern ticket reservation flow</text>
+<text class="muted" font-size="12.5" text-anchor="end" x="936" y="30">Theatre e7 (seat 14C, $30) · Stadium e42 (60k tickets, 1M waiting)</text>
+<rect class="box" x="32" y="74" width="138" height="68" rx="6"/>
+<rect class="box" x="28" y="78" width="138" height="68" rx="6"/>
+<rect class="box" x="24" y="82" width="138" height="68" rx="6"/>
+<rect x="24" y="82" width="4.5" height="68" rx="2" fill="#596d7d"/>
+<text font-size="14" font-weight="650" text-anchor="middle" x="93.0" y="111.5">Buyers</text>
+<text class="muted" font-size="12.5" text-anchor="middle" x="93.0" y="129.5">Cara, Dan, 1M crowd</text>
+<rect class="box" x="208" y="74" width="148" height="76" rx="6"/>
+<rect x="208" y="74" width="4.5" height="76" rx="2" fill="#596d7d"/>
+<text font-size="14" font-weight="650" text-anchor="middle" x="282.0" y="107.5">1. Admit crowd</text>
+<text class="muted" font-size="12.5" text-anchor="middle" x="282.0" y="125.5">Fair order &amp; pacing</text>
+<rect class="box" x="398" y="74" width="162" height="76" rx="6"/>
+<rect x="398" y="74" width="4.5" height="76" rx="2" fill="#66765c"/>
+<text font-size="14" font-weight="650" text-anchor="middle" x="479.0" y="107.5">2. Reserve briefly</text>
+<text class="muted" font-size="12.5" text-anchor="middle" x="479.0" y="125.5">10 min hold · 1 buyer</text>
+<rect class="box" x="602" y="74" width="152" height="76" rx="6"/>
+<rect x="602" y="74" width="4.5" height="76" rx="2" fill="#66765c"/>
+<text font-size="14" font-weight="650" text-anchor="middle" x="678.0" y="107.5">3. Pay &amp; confirm</text>
+<text class="muted" font-size="12.5" text-anchor="middle" x="678.0" y="125.5">Authorize, then collect</text>
+<rect class="tint-ok" x="796" y="56" width="140" height="48" rx="6"/>
+<text class="okt" font-size="13.5" font-weight="650" text-anchor="middle" x="866" y="77">Valid ticket</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="866" y="95">14C sold to Cara</text>
+<rect class="tint-hl" x="796" y="122" width="140" height="48" rx="6"/>
+<text class="hlt" font-size="13.5" font-weight="650" text-anchor="middle" x="866" y="143">Rejected / Retry</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="866" y="161">14C already taken</text>
+<path class="ln" d="M170,112 L206,112" marker-end="url(#h)"/>
+<path class="ln-ok" d="M356,112 L396,112" marker-end="url(#hg)"/>
+<path class="ln-ok" d="M560,112 L600,112" marker-end="url(#hg)"/>
+<path class="ln-ok" d="M754,96 L776,96 L776,80 L794,80" marker-end="url(#hg)"/>
+<path class="ln-hl" d="M512,150 L512,172 L776,172 L776,146 L794,146" marker-end="url(#ho)"/>
+<text class="hlt" font-size="11.5" text-anchor="middle" x="620" y="166">seat taken / over limit</text>
+<path class="ln-dash-hl" d="M722,150 L722,208 L478,208 L478,152" marker-end="url(#ho)"/>
+<text class="hlt" font-size="12" text-anchor="middle" x="600" y="226">Hold expires or payment fails -&gt; seat returns to available pool</text>
+</svg>

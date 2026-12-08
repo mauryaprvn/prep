@@ -1,240 +1,159 @@
 # Ticket and Inventory Reservation (Ticketmaster, Airbnb)
 
-Stagefern sells tickets for theatres and stadiums. This note uses two of its events:
+## Understanding the problem
 
-- A theatre show, `e7`. Cara and Dan both want seat 14C, which costs $30.00. The theatre is merchant `m9`.
-- A stadium show, `e42`. It has 60,000 tickets. Sales start at 10:00, and a million people are waiting.
+Stagefern sells tickets for theatres and stadiums. Two events drive the design throughout this note. In theatre show `e7` (merchant `m9`), Cara and Dan both try to buy seat `14C` for `$30.00` at the same instant; only one buyer can get the seat, yet the winner still needs several minutes to enter payment details without losing it. In stadium show `e42`, 60,000 tickets (54,000 numbered seats and 6,000 standing tickets) go on sale at 10:00 while 1,000,000 buyers wait.
 
-Each seat can be sold to only one person. The theatre show explains how Stagefern makes sure of that, even when messages arrive late or a server stops. The stadium show adds the crowd.
+![Buyers enter an event sale, pass fair admission, temporarily hold a seat or standing ticket, authorize and collect payment, and receive a valid ticket; unpaid holds and failed payments return inventory to the available pool.](assets/scarce-resource-reservation/00-overview.svg)
 
-![Left: Cara's and Dan's requests both read seat 14C as available, then both save their own hold, so both are told they have the seat. Right: each request runs one conditional update. Cara's locks the row and changes 1 row. Dan's waits, checks the new row, finds it held and changes 0 rows.](assets/scarce-resource-reservation/01-one-seat.svg)
-
-Suppose the booking service reads seat 14C, sees that it's available, and then saves the buyer. Cara's and Dan's requests can both read the seat before either of them saves anything. Both see `available`, both save, and both people are told they have the seat.
-
-A **conditional update** checks the seat and changes it in one statement:
-
-```sql
-UPDATE seats
-   SET state = 'held', hold_id = 'h7', hold_expires_at = now() + interval '10 minutes'
- WHERE event_id = 'e7' AND seat_id = '14C' AND state = 'available';
-```
-
-The database locks the row before changing it. If Cara's update gets the lock first, Dan's waits. After Cara's commits, the database checks Dan's condition against the new version of the row. The seat is now `held`, so Dan's update changes 0 rows, and Dan is told that the seat is taken. Cara's update changed 1 row, so Cara has it.
-
-Cara still needs a few minutes to pay. A database transaction that stayed open that long would keep the row locked and use up a connection. If the connection dropped, the database would cancel the transaction. Instead, the update saves a **hold**, `h7`, with a deadline, and commits straight away. If Cara hasn't started to pay by then, someone else can take the seat.
-
-When Cara presses Pay, the seat moves from `held` to `confirming`. A `confirming` seat has no hold deadline, so it can't go to someone else in the middle of a payment. Fernpay handles the payment, which is `p7` in [Payments and Ledgers](14-payments-and-ledgers.md). Stagefern runs the theatre's booking system, so it makes the calls that note describes as coming from the theatre. It asks Fernpay to reserve $30.00 on Cara's card, marks the seat as sold, and then asks Fernpay to collect the money.
-
-The rest of the note builds on this. It covers tickets without seat numbers, busy counters, the queue for `e42`, and bookings for dates and times. It also covers trips with two flights, cancellations, overbooking, other sales channels, and losing a region.
+> [!NOTE]
+> Use this design whenever a fixed pool of scarce items faces concurrent demand and buyers need time to complete payment. The system must enforce exclusive ownership before collecting money and return abandoned claims automatically.
 
 ---
 
-## 1. The trap, the invariants, and the recognition signal
+## 1. Requirements and scope
 
-### The trap
+### Functional requirements
 
-A common first answer locks the seat in Redis for 10 minutes, calls Stripe, and marks the seat as sold when the payment webhook arrives. It leaves six problems:
+- Display seat availability for numbered venues and remaining ticket counts for general-admission standing areas.
+- Let buyers claim specific seats, request the best adjacent seats in a price tier, or claim a quantity of identical standing tickets.
+- Reserve claimed tickets temporarily for 10 minutes while the buyer completes payment, and return them automatically if the buyer leaves or cancels.
+- Enforce all-or-nothing multi-ticket orders (every requested seat or none) and enforce a per-buyer ticket limit for each event.
+- Support cancellations, seat exchanges, ticket transfers, and waitlists for returned tickets when event rules allow them.
+- Run a fair waiting room for high-demand on-sales so everyone who arrives before the sale starts has an equal chance to shop.
 
-- The lock can expire during the payment, and someone else can take the seat. Either the seat is sold twice, or someone has paid for nothing and needs a refund.
-- A late webhook can mark a seat as sold after it has gone to someone else.
-- A Redis failover can lose a lock it has already confirmed. Two people can then pay for the same seat.
-- Tickets without seat numbers share a counter. If the same hold is released twice, its tickets are added back twice and sold twice.
-- With a million people trying to buy 60,000 tickets, almost every request fails. People try again, which adds more load.
-- If the queue lets everyone in when it fails, the booking system fails next.
+### Non-functional requirements
 
-### The invariants
-
-1. A seat belongs to at most one active hold or booking.
-2. For tickets without seat numbers, a request can't take the number used above its limit. The number used always equals the total in active holds and bookings.
-3. Only the current hold can change its seat. A late request, job or payment result for any other hold changes nothing.
-4. An order gets every seat in its hold, or none of them.
-5. Money is collected only after the seats are saved as sold to that booking. After a booking is cancelled, a payment can only be cancelled or refunded.
-6. No seat is unavailable without a reason. Every hold has a deadline, and every unfinished booking has a job that checks on it.
-
-Three rules keep these true:
-
-- **Check and change together.** Make the decision in the same transaction as the change, after locking the rows.
-- **Name the hold.** Every later step must match the hold's id. `h7` can't change a seat that now belongs to `h8`.
-- **Save before you act.** Commit first, then ask for a payment, send a ticket or start a refund. If the database needs to fail over, the record must already be safe in a second region (section 24).
-
-> [!IMPORTANT]
-> The row lock and the hold id stop two people from getting the same seat. The clock only decides when a hold ends. If the database's clock is wrong, a hold can end too early or too late, but the seat still can't be sold twice.
-
-### The recognition signal
-
-There's a limited amount of something, several people can ask for it at once, and the person who gets it needs time to finish. "Design Ticketmaster", "design a flash sale" and "design a hotel booking system" are typical prompts.
-
-| If the prompt is mainly about | Use |
+| Requirement | Target or guarantee (assumptions marked) |
 | --- | --- |
-| Charging a card or tracking money | [Payments and Ledgers](14-payments-and-ledgers.md) |
-| Finding a nearby driver and giving the driver to one rider | [Ride Matching](04-ride-matching.md), which uses the same kind of claim |
-| Searching hotels or events | [Read-Heavy Feeds](02-read-heavy-feeds.md) and [Inverted Index](../09-specialized-structures/03-inverted-index.md) |
-| Matching buyers and sellers by price | An exchange (6.3 in [Problem Patterns](../12-curriculum/04-problem-patterns.md)) |
-| Letting people edit the same thing together | [Collaborative Editing](09-collaborative-editing.md), where both changes should usually survive |
-| Limiting requests over time | [Distributed Rate Limiter](01-distributed-rate-limiter.md) |
+| Exclusivity and accounting | Every numbered seat belongs to at most one active hold or paid order. For identical standing tickets, claimed units never exceed the configured sales limit and always equal the sum of active holds and paid orders. |
+| Payment safety | Money is collected only after the tickets are committed as sold to that booking. Once a booking is cancelled, a late payment can only be cancelled or refunded. |
+| Bounded abandonment | No ticket remains unavailable indefinitely: every hold has an explicit deadline, and every in-flight payment has a completion deadline. |
+| Hold latency | Under 300 ms at p99 for an admitted buyer's hold request, measured at the booking entry point at design peak (assumed target). Payment authorization is measured separately because card networks add seconds. |
+| Availability | If the authoritative booking record is unavailable, reject new holds and sales rather than risking double bookings. Buyers can still view the most recently saved availability map. |
+| Freshness | Displayed seat availability lags live state by at most 2 seconds; expired holds return to sale within 5 seconds (assumed targets). |
+| Fairness | Everyone who joins a scheduled on-sale waiting room before start time receives a uniform random position; arrivals after start time queue behind them in arrival order. |
+| Durability and recovery | Losing a geographic region loses zero confirmed sales or submitted payment requests, though holds created moments before failure may be lost. Sales resume within 1 minute (assumed target). |
 
----
+Ticketmaster's November 2022 on-sale for Taylor Swift's Eras Tour illustrates peak scale: the platform received [3.5 billion requests](https://business.ticketmaster.com/press-release/taylor-swift-the-eras-tour-onsale-explained/) (four times its prior peak) and sold more than 2 million tickets in one day. Ticketmaster paused and delayed sales to protect core booking capacity, and errors during presale-code verification caused some buyers to lose seats they had already selected.
 
-## 2. Requirements
+### Out of scope
 
-### Functional
+| Responsibility | Why it belongs elsewhere |
+| --- | --- |
+| Card processing, refunds, disputes, and settlement | Card networks, PCI scope, and double-entry accounting are owned by the payment provider, Fernpay, covered in [Payments and Ledgers](14-payments-and-ledgers.md). Stagefern only coordinates booking state around payment calls. |
+| Event discovery and search indexing | Search indexes tolerate seconds or minutes of staleness and optimize text, date, and location filtering. Reservation claims never trust search results. |
+| Dynamic pricing and fee calculation | Pricing rules change frequently; a hold freezes the total price shown to the buyer so later price updates cannot alter an active checkout. |
+| Bot-detection and fraud-scoring models | Threat models change weekly and span login, device telemetry, and network reputation. Stagefern consumes risk decisions from Trust and Safety before a buyer enters a sale. |
 
-- Show which seats and tickets are available.
-- Let buyers choose seats, or ask for the best seats together. Sell tickets without seat numbers too.
-- Hold the tickets for 10 minutes while the buyer pays. Put them back on sale if the buyer leaves.
-- Sell the whole order or none of it.
-- Limit how many tickets each buyer can have for an event.
-- Let buyers cancel or change their tickets. Offer returned tickets to a waitlist.
-- Run a fair queue for popular sales.
+### Clarifying questions
 
-### Non-functional
-
-- Correctness: the invariants hold through crashes, repeated requests and failovers.
-- Availability: if the booking database is down, there are no new holds or sales. People can still see the latest saved seat map.
-- Latency: for someone who's been let in, a hold takes less than 300 ms at p99.
-- Freshness: the seat map is at most 2 seconds behind. Expired seats are back on sale within 5 seconds.
-- Fairness: everyone who joins before 10:00 has the same chance of each place in the queue.
-- Durability: losing a region doesn't lose a sale or a payment request. It can lose holds made moments before.
-- Recovery: sales start again within 1 minute after a region fails.
-
-Ticketmaster's sale for Taylor Swift's Eras Tour in November 2022 shows the scale. It got [3.5 billion requests](https://business.ticketmaster.com/press-release/taylor-swift-the-eras-tour-onsale-explained/), four times its previous peak, and sold more than 2 million tickets that day. Ticketmaster slowed some sales and delayed others to keep its systems working. Errors while checking presale codes also made some buyers lose tickets they had already chosen. Section 13 covers how to avoid that.
-
-### What not to build (S4)
-
-- Payments. Fernpay handles them, along with refunds, disputes and settlement.
-- Event search. It can be out of date, so a claim never relies on it.
-- A separate lock service. The seat's row already decides who has it, so a second lock would be another thing to keep in sync.
-- Shards within one event. Section 4 shows that one database can handle even `e42`.
-- A worldwide database that accepts writes for a seat in several regions. Each seat needs one place to decide who gets it.
-- Software to detect bots. Buy it, and use its results when people join the queue.
-- Pricing. A hold saves the price the buyer was shown, so later price changes don't affect it.
-
----
-
-## 3. Clarifying questions (S5)
-
-Ask three or four, then commit to a design.
+Ask three or four product questions that materially change the architecture before committing to a design:
 
 | Question | What the answer changes |
 | --- | --- |
-| Does the buyer get a specific item, or any one of many? | A specific seat has its own row. Identical items can share a counter (section 6). |
-| Can one order include several items or dates, or items from different companies? | Items in one database can be claimed in one transaction. Others need the steps in section 19. |
-| How many people will try to buy at the same moment? | A steady flow needs only the booking service. A big sale also needs a queue (section 16). |
-| Does it have to be first come, first served? | A lottery avoids the rush (section 16). |
-| How long do buyers need to pay? When does the hold start? | This sets the hold length, and how many seats are waiting for buyers who won't pay (section 12). |
-| Can we reserve money on a card first and collect it later? | If not, a late payment can take money from someone whose booking is cancelled (section 13). |
-| Is overbooking allowed, and what happens to people who can't be given a place? | This sets the sales limit. Some limits can never be raised (section 21). |
-| Who else sells the same tickets or rooms? | Other systems may make sales before we hear about them (section 22). |
-| What can we lose if a region fails? | This decides which commits wait for another region (section 24). |
+| Does the buyer receive a specific item (seat `14C`) or any identical unit (standing ticket, shoe SKU)? | Specific items require per-item ownership tracking; identical units can share a bounded counter, while multi-night stays and arbitrary time intervals need range accounting. |
+| Can one order span multiple items, multiple dates, or different external providers? | Items owned together can commit atomically; items across separate owners require multi-step coordination. |
+| Is demand steady, or do crowds arrive at one scheduled second? | Steady traffic needs only direct booking; flash crowds require paced admission ahead of the booking path. |
+| Must the sale be first-come, first-served, or is an asynchronous lottery acceptable? | A lottery removes the live stampede and live seat selection entirely. |
+| When does the hold start (selecting a seat vs clicking Pay) and how long does it last? | Hold timing and duration set how much inventory is tied up by buyers who abandon checkout. |
+| Can we authorize card funds first and collect them later, or does payment debit immediately? | Manual capture lets late approvals be voided before money moves; immediate debit requires refunds and explicit policy for late confirmations. |
+| Is controlled overbooking allowed, and can external partners sell the same inventory? | Overbooking raises the sales ceiling above physical capacity (never for safety limits or assigned seats); external channels introduce late bookings that arrive after the sale happened. |
+| What data may be lost if a region fails? | Determines which operations must wait for cross-region durability before acknowledging the caller. |
 
-This note assumes that buyers get specific seats or standing tickets, and the buyer who claims a seat first gets it. Tickets aren't overbooked. Stagefern can reserve money on a card before collecting it. Losing a region must not lose a sale or a payment request.
+This note commits to the Stagefern ticket model first: buyers claim specific seats or standing tickets, holds start on selection for 10 minutes, tickets are never overbooked, Fernpay supports two-step authorization and capture, and a regional failure must lose zero confirmed sales or payment requests. Later sections extend the same core rules to flash-sale counters, hotel date ranges, continuous meeting-room intervals, multi-provider trips, overbooking, and partner channels.
 
 ---
 
-## 4. Sizing
+## 2. Back-of-the-envelope sizing
 
-These estimates are for `e42`, the hardest sale. The shares and rates are assumptions, so replace them with your own measurements.
+Derive the traffic and data rates directly from the workload before picking storage engines or cluster layouts. All conversion rates and retry multipliers below are explicit assumptions you can swap for production measurements.
 
-```text
-Tickets      60,000 = 54,000 numbered seats + 6,000 standing tickets
-People       1,000,000 waiting at 10:00
-Order size   3 tickets, so 20,000 orders. At most 2% of people can buy.
-```
-
-Ticketmaster says buyers with presale codes [buy about 3 tickets each](https://business.ticketmaster.com/press-release/taylor-swift-the-eras-tour-onsale-explained/).
-
-### Without a queue
-
-If each person makes three claims in the first minute, that's 50,000 a second. The sale needs only 20,000 successful orders in total, so nearly all of those claims fail. If everyone also reloads a 13.5 KB seat map every 5 seconds, that's 200,000 requests and 21.6 Gb a second. The seat map is easy to cache, but every claim needs the database.
-
-### With a queue
-
-Suppose 60% of the people who are let in hold tickets, and 75% of those holds are paid for. Then 45% of them buy:
+### Stadium on-sale demand (`e42`)
 
 ```text
-People to let in        20,000 / 45%             = 44,444
-At 20 people a second   44,444 / 20              = 37 minutes
-Shopping at once        20/s × 300 s on average  = 6,000. The limit is 12,000.
-Claims                  20/s × 3 tries each      = 60/s
-Holds                   20/s × 60%               = 12/s, or 36 tickets/s
-Paid orders             20/s × 45%               = 9/s
+Tickets on sale    60,000 = 54,000 numbered seats + 6,000 standing tickets
+Waiting at 10:00   1,000,000 buyers
+Order size         3 tickets/order (Ticketmaster Eras Tour average) -> 20,000 orders
+Max buyer success  20,000 / 1,000,000 = 2% of waiting buyers can purchase
 ```
 
-More than 950,000 people never reach the seat map. The queue should tell them as soon as everything is sold, so they don't keep waiting.
+Ticketmaster reported that verified buyers purchased [about 3 tickets each](https://business.ticketmaster.com/press-release/taylor-swift-the-eras-tour-onsale-explained/).
 
-Some people aren't there when their turn comes. If only 70% are, letting in 20 people a second means calling about 29 positions a second. The sale calls about 63,500 positions in total.
+Compare an uncontrolled rush against paced admission:
 
-### Hold length
+```text
+Uncontrolled rush (first minute):
+  Claim attempts   1,000,000 buyers × 3 tries / 60 s       = 50,000 claims/s (99%+ fail)
+  Seat map payload 54,000 seats × 2 bits/seat              = 13.5 KB raw bitmap
+  Map reloads      1,000,000 buyers / every 5 s            = 200,000 req/s (21.6 Gb/s)
 
-A buyer who leaves after making a hold can keep the tickets off sale until it ends. This simulation uses the numbers above and runs until 99.9% of the tickets are sold. It includes a 30-second grace period (section 12):
+Paced admission (assume 60% of admitted shoppers place a hold, 75% of holds pay -> 45% buy):
+  Shoppers needed  20,000 orders / 0.45                    = 44,444 shoppers
+  Admit at 20/s    44,444 / 20                             = 37 minutes of admissions
+  Active shoppers  20/s × 300 s avg session (Little's Law) = 6,000 concurrent (cap 12,000)
+  Claim rate       20/s × 3 tries                          = 60 claims/s
+  Hold rate        20/s × 60%                              = 12 holds/s (36 tickets/s)
+  Paid orders      20/s × 45%                              = 9 orders/s (27 tickets/s)
+  Show-up rate     70% present when called -> call 20/0.70 ≈ 29 positions/s (~63,500 called)
+```
 
-| Countdown | 99% sold after | 99.9% sold after | Most tickets held by people who leave |
+Pacing collapses claim traffic on the booking core by almost three orders of magnitude (from 50,000/s to 60/s) while keeping 950,000 buyers who can never buy from hammering live availability.
+
+Hold duration directly controls how long a sale stays open and how many seats sit idle in abandoned checkouts. A discrete-event simulation using the rates above (including a 30-second grace buffer past the buyer's visible countdown) shows the trade-off:
+
+| Visible countdown | 99% sold after | 99.9% sold after | Peak tickets held by abandoners |
 | --- | ---: | ---: | ---: |
-| 5 minutes | 45 minutes | 53 minutes | 3,147 |
-| 10 minutes | 55 minutes | 70 minutes | 5,913 |
-| 15 minutes | 65 minutes | 94 minutes | 8,637 |
+| 5 minutes | 45 minutes | 53 minutes | 3,147 (5.2%) |
+| 10 minutes | 55 minutes | 70 minutes | 5,913 (9.9%) |
+| 15 minutes | 65 minutes | 94 minutes | 8,637 (14.4%) |
 
-With a 10-minute countdown, up to 10% of the tickets are waiting on people who won't buy them. Ticketmaster says a stadium show usually takes [about an hour](https://business.ticketmaster.com/press-release/taylor-swift-the-eras-tour-onsale-explained/) to sell, which is close to this result.
+At 10 minutes, nearly 10% of the stadium sits in holds that will never convert, and the event sells out in roughly an hour, matching Ticketmaster's published [stadium on-sale duration](https://business.ticketmaster.com/press-release/taylor-swift-the-eras-tour-onsale-explained/).
 
-### Queue and seat map
-
-```text
-Joining          1,000,000 over 30 minutes = 556/s
-                 If half join in the last minute, that's 8,333/s
-Positions        1,000,000 writes at 50,000/s = 20 s
-                 1,000,000 reads over 30 s    = 33,333/s
-Queue status     one 500-byte file from the CDN, checked every 10 s
-                 = 100,000 requests/s, 360M an hour and 180 GB an hour
-Seat map         54,000 seats × 2 bits = 13.5 KB
-Map updates      36 held + 9 released = 45 changes/s, or about 500 bytes/s per viewer
-                 6,000 viewers   = 24 Mb/s
-                 1,000,000 viewers = 4 Gb/s
-```
-
-The queue status is the same for everyone, so the CDN can answer almost all of those requests. Only shoppers get live map updates (section 17).
-
-### Database
-
-Each sale needs about 100 write transactions a second. That's 60 for claims, about 27 for checkouts (9 orders × 3 transactions), and the rest to release holds. Suppose 50 big sales start at 10:00 on a Friday:
+### Annual platform volume and multi-event peak
 
 ```text
-Write transactions   50 sales × 100 = 5,000/s
-Planning limit       1,000/s on each shard, set from load tests
-Shards               at least 5. Use 8, or 625/s each, if the sales are spread evenly.
+Annual sales       120M tickets/yr (40M orders/yr), 150M tickets listed/yr
+Annual average     120M / 31.5M s ≈ 4 tickets/s  -> average load is trivial; peaks govern capacity
+
+Friday 10:00 peak  50 concurrent stadium-scale sales
+Write ops/sale     ~60 claims + ~27 checkout transitions + ~13 releases ≈ 100 write tx/s
+Platform peak      50 sales × 100 write tx/s = 5,000 write tx/s
+
+Logical storage (2 years kept online):
+  Seat records     150M/yr × 300 B × 2 yr =  90 GB
+  Order records     40M/yr × 3 KB  × 2 yr = 240 GB
+  Total logical                           = 330 GB
+  With indexes, audit records, and update overhead (~2.5×) ≈ 825 GB–1 TB/copy (~5 TB across 5 copies)
 ```
 
-Stagefern also sells 120 million tickets a year. That's an average of only about 4 a second, so size the system for peaks in sales. It puts 150 million tickets on sale a year:
+Total storage fits easily on SSDs. Contention on hot items and scheduled on-sale spikes, not raw storage capacity, shape the architecture.
 
-```text
-Seat rows    150M × 300 bytes  =  45 GB a year
-Orders        40M × 3 KB       = 120 GB a year
-Kept online  2 years           = 330 GB per copy, or 1.65 TB for five copies
-```
+### Payment-outage inventory tie-up
 
-The database is small. Shards stop one busy sale from slowing down the others, and no event needs more than one of them.
-
-### A flash sale
-
-Shoe `sku-5` has 100,000 identical pairs, and 1,000 people are let in each second. Each claim updates the same row:
-
-| How claims are saved | Claims a second on that row | Time to claim 100,000 pairs |
-| --- | ---: | ---: |
-| Row locked for 20 ms while the commit waits for another region | 50 | 33 minutes |
-| Row updated last, with a commit that doesn't wait for another region (4 ms) | 250 | 6.7 minutes |
-| 16 rows, each with part of the stock | 4,000 in total | 100 seconds |
-| Groups of 100 claims, each locking the row for 20 ms | 5,000 | 100 seconds |
-
-In the last two cases, the row isn't the limit. Only 1,000 people are let in each second, so the sale takes 100 seconds. Every buyer needs the same row, so it's far busier than any seat in `e42`. Section 15 explains the options, and section 24 explains when a commit doesn't need to wait.
-
-### A payment outage
-
-`e42` gets about 9 checkouts a second, each for 3 tickets. If payments stop for 15 minutes but people keep starting checkouts, 24,300 tickets are stuck in `confirming`. That's 41% of the stadium. Stop letting people in when payments fail or slow down (section 16).
+At 9 checkouts/s × 3 tickets = 27 tickets/s, if the payment provider stalls for 15 minutes (900 s) while new buyers keep starting checkout, `27 × 900 = 24,300` tickets (41% of `e42`) become locked awaiting payment results. Admission pacing must therefore pause immediately whenever payment latency or error rates spike.
 
 ---
 
-## 5. API and access patterns
+## 3. Minimal baseline and core booking flow
 
-Cara's app asks for a hold:
+Start with the smallest working design for a single theatre event (`e7`, seat `14C`): five components with one relational database as the sole authority for seats, holds, bookings, and tickets.
+
+![Minimal five-component baseline: Buyer Client calls API Gateway, which routes to a stateless Booking Service backed by a single primary SQL Booking DB and external payment provider Fernpay.](assets/scarce-resource-reservation/01-baseline.svg)
+
+**(1) Authenticated request:** Cara's app sends `POST /v1/holds` for seat `14C` with an idempotency key (`pick-1`). The API Gateway verifies Cara's session and applies per-client rate limits.
+
+**(2) Authoritative state transition:** The stateless Booking Service runs one short transaction against the primary Booking DB to lock seat `14C`, record hold `h7` with a 10-minute deadline, and commit.
+
+**(3) External payment coordination:** When Cara clicks Pay, the Booking Service records `booking-h7` in the Booking DB first, then calls Fernpay (`p7`) to authorize and later collect `$30.00`.
+
+**(4) Client response:** The Booking Service returns `201 Created` with `h7` and `expires_in: 600` (a relative duration so phone clock skew never breaks the countdown). For checkout, it returns `202 Accepted` with `booking-h7` while payment runs asynchronously, and the app polls `GET /v1/bookings/booking-h7` until the ticket is ready.
+
+Keeping seats, holds, bookings, and tickets inside one service and one database avoids split-brain failures during checkout. If a separate Inventory Service and Order Service owned two databases, a crash between updating the seat and creating the booking could orphan a reserved seat with no booking to release it.
+
+### Public API and idempotency contract
+
+Cara's app claims a seat with a client-generated `Idempotency-Key` stored locally before the first attempt and reused on every retry ([Idempotency Tokens](../06-consistency/04-idempotency-tokens.md)):
 
 ```http
 POST /v1/holds
@@ -244,115 +163,196 @@ Idempotency-Key: pick-1
 {"event": "e7", "seats": ["14C"]}
 ```
 
-For an event with a queue, such as `e42`, the request also needs a shopping pass (section 16). A successful response is `201` with `{"hold": "h7", "expires_in": 600, "total": 3000, "currency": "USD"}`. If someone else has any of the seats, the response is `409`, and lists them. `expires_in` is a number of seconds, because the clock on Cara's phone may be wrong. Stagefern keeps the hold for 30 seconds longer than the countdown, so a request sent at the last moment still has time to arrive.
+A successful claim returns `201 Created` with `{"hold": "h7", "expires_in": 600, "total": 3000, "currency": "USD"}`. A conflict returns `409 Conflict` listing the unavailable seats. Stagefern stores the deadline 30 seconds past `expires_in` so a checkout request clicked at `0:01` still has network headroom to arrive.
 
-| Call | What it does |
+| Endpoint | Responsibility |
 | --- | --- |
-| `POST /v1/events/e42/queue` | Joins the queue |
-| `GET /v1/events/e42/queue/status` | Returns a public file with the latest position called and the state of the sale |
-| `POST /v1/events/e42/passes` | Exchanges a called position for a shopping pass |
-| `GET /v1/events/e42/seats` | Returns the seat map and its batch number. `/seats/updates` sends live changes. |
-| `POST /v1/holds` | Holds chosen seats, the best seats together or standing tickets |
-| `DELETE /v1/holds/h7` | Releases a hold early |
-| `POST /v1/holds/h7/checkout` | Creates `booking-h7` and starts its payment |
-| `GET /v1/bookings/booking-h7` | Returns the booking's state and tickets |
-| `POST /v1/bookings/booking-h7/cancel` | Cancels the booking, if the rules allow it |
+| `GET /v1/events/{id}/seats` | Return seat availability map |
+| `POST /v1/holds` | Hold chosen `seats`, `best` adjacent seats (`{"quantity": 3, "price_level": "A"}`), or `pool` standing tickets |
+| `DELETE /v1/holds/{hold_id}` | Release a buyer's own active hold early |
+| `POST /v1/holds/{hold_id}/checkout` | Create `booking-{hold_id}` and initiate payment; returns `202 Accepted` |
+| `GET /v1/bookings/{booking_id}` | Return booking status and issued tickets |
+| `POST /v1/bookings/{booking_id}/cancel` | Cancel a booking and void tickets if event rules permit |
 
-Instead of `seats`, a hold can ask for `"best": {"quantity": 3, "price_level": "A"}` or `"pool": "standing", "quantity": 2`.
+Four idempotency rules prevent duplicate holds and duplicate charges:
 
-### Keys and repeated requests
+- **Scope keys tightly and hash the payload:** Scope `Idempotency-Key` to `(event_id, buyer_id, client_key)` and store a request hash. Reject reuse of `pick-1` with a different seat list.
+- **Persist failed claims too:** Suppose Cara requests `14C`, receives `409 taken`, and closes the app. If the failure were not saved, a delayed network retry of `pick-1` arriving after `14C` freed up would silently create a hold Cara does not know about, taking `14C` off sale for 10 minutes. Retrying after a rejection requires a fresh key.
+- **Derive `booking_id` from `hold_id`:** One hold maps to at most one booking (`h7` → `booking-h7`). Two concurrent checkout clicks both resolve to `booking-h7`, and Fernpay receives `checkout-h7` as the payment idempotency key and `booking-h7` as the order reference.
+- **Never derive a payment key from `seat_id`:** If the key were `order-14C` and Cara's hold expired before Dan bought `14C`, Dan's payment request would collide with Cara's old attempt in Fernpay.
 
-The client creates an `Idempotency-Key` when the buyer asks for tickets. It saves the key and uses it for every retry. [Idempotency Tokens](../06-consistency/04-idempotency-tokens.md) covers the details. Stagefern has four rules:
+If Cara's app crashes and loses its local `pick-1` key before reading the response, a fresh request listing seats already held by Cara's active hold returns that existing hold instead of failing with `409`.
 
-- A key belongs to one buyer, one event and one type of request. Stagefern also saves a hash of the request, and rejects the key if it's used for something different.
-- Failed claims are saved too. Suppose Cara tries for 14C, finds that it's taken, and gives up. Without a saved result, a late copy of that request could hold the seat after it becomes available. Cara wouldn't know, and nobody else could buy it until that hold ended. If Cara tries again, the app uses a new key.
-- There's one booking for each hold. Its id comes from the hold, so two checkout requests for `h7` both return `booking-h7`. The first payment key is `checkout-h7`, and Fernpay gets `booking-h7` as the order reference.
-- **Never make a payment key from the seat number.** If the key were `order-14C` and the seat were later sold to Dan, Dan's request would match Cara's old payment.
+### Core reservation mechanism: conditional update over read-then-write
 
-If the app loses its key, it creates a new one. If every seat it asks for is already in one of Cara's active holds, Stagefern returns that hold.
+A naive booking service runs `SELECT state FROM seats WHERE seat_id = '14C'`, sees `available`, and then runs `UPDATE seats SET state = 'held'`. Under concurrent traffic, Cara and Dan both read `available` before either writes, both updates succeed, and both buyers are told they own `14C`.
 
-### Access patterns
+![Left: Cara and Dan both SELECT seat 14C as available, then both UPDATE it to held, promising the same seat twice. Right: a single conditional UPDATE locks row 14C; Cara updates 1 row and gets h7 while Dan waits, re-evaluates the predicate against the committed row, and updates 0 rows.](assets/scarce-resource-reservation/02-one-seat-race.svg)
 
-| Request | How it finds the data | What it needs |
+**(1) Read-then-write race:** Because the read does not lock row `14C`, both transactions pass the availability check before either write commits.
+
+**(2) Atomic check-and-claim:** A single conditional update acquires PostgreSQL's row lock on `14C`, checks `state = 'available'` against the latest committed row version, and writes `h7` atomically:
+
+```sql
+UPDATE seats
+   SET state = 'held', hold_id = 'h7', buyer_id = 'cara',
+       hold_expires_at = now() + interval '10 minutes 30 seconds'
+ WHERE event_id = 'e7' AND seat_id = '14C' AND state = 'available';
+```
+
+If Cara's statement locks `14C` first, Dan's statement blocks until Cara commits. Under PostgreSQL's default Read Committed isolation, Dan's `UPDATE` then re-evaluates its `WHERE` clause against Cara's newly committed row, sees `state = 'held'`, modifies 0 rows, and returns `409 taken`.
+
+Why not keep the database transaction open for 10 minutes while Cara types her card number? Holding a row lock across human think time exhausts the database connection pool under a few thousand shoppers, and any client disconnect aborts the transaction. Saving a durable hold (`h7`) with a deadline commits in milliseconds and frees the connection immediately while preserving exclusive ownership.
+
+### Baseline latency budget
+
+For an admitted single-seat hold on a healthy single-region primary, typical latency stays well below the 300 ms p99 target:
+
+| Step | Typical time |
+| --- | ---: |
+| TLS termination, auth verification, and rate limit | 10 ms |
+| Booking DB statements (lock, checks, update, local commit) | 10 ms |
+| Response serialization and network return | 5 ms |
+| **Total** | **~25 ms** |
+
+Set `lock_timeout = '100ms'` per statement plus an overall request deadline so lock contention fails fast instead of piling up worker threads.
+
+This five-component baseline handles a single seat on a quiet show. Six real pressures force it to evolve: multi-seat orders and expiry races, payment timeouts and late webhooks, identical-unit pools and flash-sale hotspots, million-buyer on-sales and live seat maps, complex inventory shapes and post-booking flows, and regional failures. Each of the next six sections addresses one pressure and introduces only the mechanisms and tables it requires.
+
+---
+
+## 4. Multi-seat claims, holds, and expiry races
+
+### Why single-seat updates break on multi-seat orders, buyer caps, and Redis holds
+
+Four failures hit the baseline as soon as buyers request multiple seats or hold deadlines expire under load:
+
+- **Partial holds and deadlocks:** If Dan wants `14C` and `14D` together, running two separate updates can grant only `14D` while Cara takes `14C`, stranding Dan short one seat. Locking seats in the order each buyer clicked causes lock cycles (`14C → 14D` vs `14D → 14C`): in a 5,000-run simulation, unsorted locking produced 29,032 deadlocks, whereas sorting locks by `seat_id` eliminated every one.
+- **Stale reads before writes:** Reading seats outside a `FOR UPDATE` lock and updating later produced 65,003 overwrites and 45 double-sold seats in 5,000 simulation runs.
+- **Per-buyer ticket cap races:** Suppose `e7` caps each buyer at 4 tickets. If Dan fires two concurrent 4-seat claims for disjoint seats (`14A–14D` and `15A–15D`), locking only the seat rows does not serialize them; both count 0 existing seats and grant 8. In a 10,000-run simulation with 4 concurrent claims per buyer, 8,919 runs exceeded the cap without a per-buyer lock, and 0 runs exceeded it with one.
+- **Split-brain holds in Redis:** Storing temporary holds in Redis while saving confirmed orders in SQL splits the source of truth. Redis Cluster [can lose acknowledged writes on failover](https://redis.io/docs/latest/operate/oss_and_stack/reference/cluster-spec/#write-safety), letting two buyers enter checkout for the same seat, and crashes can leave Redis and SQL out of sync. In May 2026, Shopify published [its migration moving inventory reservations out of Redis into the same MySQL database](https://shopify.engineering/scaling-inventory-reservations) as its stock ledger for this exact reason.
+
+### Atomic multi-seat claim, buyer lock, and global lock order
+
+To claim multiple seats atomically while enforcing per-buyer limits, one transaction locks the buyer's coordination row first, then locks all requested seats in ascending `seat_id` order, checks every precondition against the locked rows, and either updates all seats or updates none.
+
+![Cara locks 14C first and commits hold h7. Dan concurrently requests 14C and 14D in sorted seat_id order, blocks on 14C, observes it held once Cara commits, locks 14D, skips the update, saves result taken, and leaves 14D available.](assets/scarce-resource-reservation/03-multi-seat-claim.svg)
+
+**(1) Cara claims `14C`:** Cara locks `14C`, confirms it is `available`, writes `h7`, and commits.
+
+**(2) Sorted lock wait:** Dan's claim uses `ORDER BY seat_id FOR UPDATE`, so it blocks on `14C` before touching `14D`. Because every transaction acquires seat locks in the same deterministic order, two overlapping claims cannot form a deadlock cycle.
+
+**(3) Atomic rejection:** Once Cara commits, Dan sees `14C` is `held`, skips the seat `UPDATE`, records `taken` in `hold_requests`, and commits. Seat `14D` remains `available`.
+
+Here is Dan's full PostgreSQL (Read Committed) claim transaction:
+
+```sql
+BEGIN;
+SET LOCAL lock_timeout = '100ms';
+
+-- 1. Confirm sales are open; shared lock coordinates with operational event pauses
+SELECT pg_advisory_xact_lock_shared(:event_lock);
+SELECT state, max_per_buyer
+  FROM events WHERE event_id = 'e7';                         -- must be 'on_sale'
+
+-- 2. Serialize concurrent claims by the same buyer on this event
+INSERT INTO event_buyers VALUES ('e7', 'dan') ON CONFLICT DO NOTHING;
+SELECT 1 FROM event_buyers WHERE event_id = 'e7' AND buyer_id = 'dan' FOR UPDATE;
+
+-- 3. Idempotency check: return prior result or reject payload hash mismatch
+SELECT request_hash, result, hold_id FROM hold_requests
+ WHERE event_id = 'e7' AND buyer_id = 'dan' AND client_key = 'pick-2';
+
+-- 4. Count active seats (separate statement so Read Committed sees prior commit)
+SELECT count(*) FROM seats
+ WHERE event_id = 'e7' AND buyer_id = 'dan'
+   AND (state = 'sold' OR (state = 'held' AND hold_expires_at > now()));
+
+-- 5. Lock requested seats in deterministic order, then sample wall time once
+SELECT seat_id, state, allocation, hold_expires_at FROM seats
+ WHERE event_id = 'e7' AND seat_id IN ('14C', '14D')
+ ORDER BY seat_id FOR UPDATE;
+SELECT clock_timestamp();                                    -- app reads into :now
+
+-- 6. Update ALL rows only if every seat exists, matches Dan's allocation, and is either
+--    'available' or an expired 'held' row (hold_expires_at <= :now). Otherwise skip.
+UPDATE seats
+   SET state = 'held', hold_id = 'h8', buyer_id = 'dan',
+       hold_expires_at = :now + interval '10 minutes 30 seconds', version = version + 1
+ WHERE event_id = 'e7' AND seat_id IN ('14C', '14D');
+
+-- 7. Record final outcome ('held' with seat_count, hold_expires_at, frozen total_cents, or 'taken')
+INSERT INTO hold_requests ...;
+COMMIT;
+```
+
+Four PostgreSQL and connection-handling mechanics make this transaction safe under concurrency:
+
+- **Separate statement for buyer count:** Under Read Committed, each SQL statement obtains a fresh snapshot. Running the count in a separate statement *after* locking `event_buyers` guarantees Dan's second concurrent claim sees the rows committed by the first. Combining the lock and count into one statement could read a pre-lock snapshot.
+- **Explicit `SELECT ... ORDER BY seat_id FOR UPDATE`:** A bare `UPDATE ... WHERE seat_id IN (...)` does not guarantee row lock acquisition order. Pre-locking with `ORDER BY` enforces a strict deterministic order (a seat's ID is immutable, so lock waits cannot reorder rows).
+- **Single `clock_timestamp()` call after locking:** PostgreSQL's [`now()` returns transaction start time](https://www.postgresql.org/docs/18/functions-datetime.html#FUNCTIONS-DATETIME-CURRENT), which predates any lock wait. Calling `clock_timestamp()` directly inside an `UPDATE` evaluates it per row, which could assign slightly different expiry timestamps to seats in the same hold. The Booking Service reads `SELECT clock_timestamp()` once into `:now` after locks are held and passes that single value into the `UPDATE`, giving every seat in `h8` the exact same post-wait deadline.
+- **Transaction-scoped locks, connection pooling, and vacuuming:** Place PgBouncer in transaction-pooling mode in front of PostgreSQL (with bounded per-event concurrency semaphores in the Booking Service) so thousands of application requests multiplex onto a few hundred DB connections without exhausting `max_connections`. Using `SET LOCAL` and `pg_advisory_xact_lock_shared` (rather than session-scoped `SET` or `pg_advisory_lock`) guarantees PostgreSQL automatically releases settings and advisory locks at `COMMIT`/`ROLLBACK` before the pooled connection returns to another request. Because holds and expirations update `seats` repeatedly under PostgreSQL MVCC, configure aggressive per-table autovacuum and `fillfactor` (< 100%) on `seats` to keep dead tuples from bloating index scans during on-sales. If the TCP connection drops *during* `COMMIT`, the Booking Service queries `hold_requests` by `(event_id, buyer_id, client_key)`: if the row exists, the commit succeeded; if absent, it retries the same transaction with the same key, and `event_buyers` serializes it if the first attempt is still finishing.
+
+> [!TIP]
+> For "best available" requests ("3 adjacent seats in tier A"), never scan 54,000 rows on the primary DB per request and never route every shopper to the single #1 block. Query an in-memory read index of ranked contiguous free blocks and pick randomly from the top 50 candidate blocks. In a simulation of 60 rows × 30 seats with a 1-second-old seat map at 12 claims/s, targeting the #1 block caused 91% claim conflicts, whereas randomizing across the top 50 cut conflicts to 23%, with up to 5 internal retries under the same `Idempotency-Key` and `FOR UPDATE SKIP LOCKED` (rolling back if fewer than 3 rows lock). Single-seat gap rules are a soft selection filter, not a lock requirement.
+
+To keep every transaction deadlock-free, every code path acquires locks in one fixed order, skipping tables it does not touch. For the claim tables introduced so far, that order is:
+
+1. Event advisory lock (`event_lock`)
+2. `event_buyers` row
+3. `seats` rows in ascending `seat_id` order
+
+Later sections slot newly added tables into fixed positions of this order so no two transactions ever invert it.
+
+### Hold expiry, grace periods, and where holds live
+
+A hold becomes logically expired the instant `hold_expires_at <= clock` on the database server, even before any background job touches the row. Seat `14C` returns to circulation through two paths:
+
+- **Lazy takeover on new claims:** Step 6 of the claim transaction treats a `held` row with `hold_expires_at <= :now` as free and overwrites `hold_id` with `h8`. A lagging expiry worker therefore never blocks new seat claims.
+- **Background expiry worker:** Every second, a worker fetches expired rows per event in batches of 500 under `pg_advisory_xact_lock_shared(:event_lock)` so availability updates propagate within 5 seconds:
+
+```sql
+WITH due AS (
+  SELECT event_id, seat_id FROM seats
+   WHERE event_id = 'e7' AND state = 'held' AND hold_expires_at <= now()
+   ORDER BY hold_expires_at
+   LIMIT 500
+   FOR UPDATE SKIP LOCKED
+)
+UPDATE seats s
+   SET state = 'available', hold_id = NULL, buyer_id = NULL,
+       hold_expires_at = NULL, version = version + 1
+  FROM due
+ WHERE s.event_id = due.event_id AND s.seat_id = due.seat_id;
+```
+
+The worker uses `now()` rather than `clock_timestamp()` because PostgreSQL [cannot push volatile `clock_timestamp()` into an index scan](https://www.postgresql.org/docs/18/xfunc-volatility.html). With `now()`, PostgreSQL performs an index range scan on a tiny partial index (`seats_to_expire`), and if waiting for the event lock makes `now()` slightly behind real time, the worker releases a seat one second later rather than one second early. `FOR UPDATE SKIP LOCKED` ensures expiry workers never block active claims.
+
+> [!IMPORTANT]
+> The row lock and `hold_id` enforce exclusivity; the database clock only decides when a hold expires. Clock drift after a failover can shorten or lengthen a hold slightly, but it cannot sell a seat twice.
+
+| Where holds live | Behavior if cache fails over | Verdict |
 | --- | --- | --- |
-| Claim seats | `(event_id, seat_id)` | locked rows on the primary |
-| Repeat a claim | `(event_id, buyer_id, client_key)` | the saved result |
-| Check the buyer's limit | `(event_id, buyer_id)` | a locked row for the buyer, then a count |
-| Start a checkout | `(event_id, hold_id)` | every seat in the hold, locked |
-| Take standing tickets | `(event_id, pool_id, bucket)` | the limit checked in the update |
-| Find expired holds | an index on `hold_expires_at` | only rows that are still held |
-| Match a payment result | `booking_id` | the locked booking |
-| Show the seat map | the map server's memory, then the CDN | data up to 2 seconds old |
-| Check the queue | one public file for each event | data up to 10 seconds old |
+| Booking DB rows (this design) | No cache in the write path; holds and orders commit together | Single source of truth; preferred |
+| Redis holds + SQL sales | Two buyers can start payment; SQL stops the second sale, forcing cancellation or refund | Safe only if SQL checks seats before capture; adds dual-store drift |
+| Redis only | Lost lock causes silent double sales | Never use for scarce inventory |
 
----
+Choose hold start timing to fit cart behavior: start holds on seat selection for assigned tickets, or at checkout start for high-abandonment retail carts (Shopify [reserves stock at payment start](https://shopify.engineering/scaling-inventory-reservations)). When embedding hosted checkout pages, match expiry ceilings: Stripe Checkout enforces a [30-minute minimum session expiry](https://docs.stripe.com/payments/checkout/managing-limited-inventory), so expire the hosted session explicitly when a 10-minute hold ends.
 
-## 6. How to store inventory
+### Authoritative schema and key design: events, seats, and hold requests
 
-Start with what the buyer is promised. If it's a specific seat, each seat needs its own row. If it's any one of many identical items, a row with a count is enough.
+All four tables below reside on the event's single PostgreSQL database so every claim, buyer-cap check, and idempotency record commits in one local ACID transaction.
 
-![Four ways to store inventory. Seats: one row per seat, and 14C is held by h7. Pool: one row with a limit of 6,000 and 5,998 taken. Nights: one row per room type and night, with 2 rooms and 1 booked on Monday and Tuesday. Times: one row per booking, with a rule that bookings for the same room can't overlap.](assets/scarce-resource-reservation/03-storage-shapes.svg)
+![Authoritative PostgreSQL tables for event e7: event_buyers locked first to serialize buyer caps, seats showing 14C before and after hold h7 alongside partial indexes, and hold_requests storing both held and taken outcomes.](assets/scarce-resource-reservation/05-seat-storage-layout.svg)
 
-| What the buyer gets | Store | To claim it | Example |
-| --- | --- | --- | --- |
-| A specific item | one row for each item | change the row if it's free | seat 14C |
-| Any of many identical items | one **pool** row with a limit and the number taken | add to `taken`, up to the limit | standing tickets, `sku-5` |
-| Any room of one type, for several nights | one row for each room type and night | add 1 to every night, or change none of them | hotels (section 18) |
-| A specific item, starting and ending at any time | one row for each booking, with a rule against overlaps | insert it if nothing overlaps | meeting rooms (section 18) |
-| A seat for part of a train trip | one row for each seat, with a bit for each part of the route | set the bits if none of them are set | trains (section 18) |
+**(1) Per-buyer serialization:** Locking `('e7', 'cara')` in `event_buyers` before counting `seats` prevents parallel requests from the same account from bypassing `max_per_buyer`.
 
-**Promise as little as the product allows.** A hotel that promises "a double room" can count rooms for each night and choose one at check-in. If it promises room 201, it must find nights when that exact room is free. In a simulation, choosing a room when each stay was booked blocked 8% of the stays that the counts would have allowed (section 18).
-
-Choose one of these as the truth for each type of item. A seat map might also show "320 seats left", but that number is a copy that can be out of date. Claims don't use it.
-
----
-
-## 7. Source of truth
-
-| Fact | Where the truth is |
-| --- | --- |
-| Who has seat 14C, and until when | The seat's row: its state, hold id and deadline |
-| How many standing tickets are taken | The pool's row, changed in the same transaction as each hold |
-| Whether a hold on standing tickets is still active | Its row in `pool_holds` |
-| What Cara asked for, and the result | The saved hold request |
-| The price, and whether an order is being paid, paid or cancelled | The booking |
-| What Stagefern asked Fernpay to do | Payment steps, saved before each call |
-| Whether Cara's card was charged | Fernpay and its providers. Stagefern keeps the result, but doesn't decide it. |
-| Whether a ticket can be used | The ticket's row |
-| Someone's place in the queue | The queue's record, which is also in a signed token |
-
-> [!WARNING]
-> Never decide a claim from a seat map, cache, search result, queue pass or payment webhook. They can all be out of date. Only the locked rows in the booking database can give someone a seat.
-
----
-
-## 8. Derived views
-
-These can be rebuilt:
-
-- The seat map and counts, built from changes to seats and pools (section 17).
-- The queue status file, built from the queue's saved state.
-- Event search, including whether an event has tickets left.
-- Ticket emails and wallet passes. They show a ticket that's stored in the database. If one is sent twice, it's still the same ticket.
-- Reports for venues, finance and fraud teams.
-
-Services save events in an **outbox** table in the same transaction as the change, and a separate process copies them to Kafka. It can send an event more than once, so each consumer saves the event id with its own change. [Distributed Transactions](../06-consistency/03-distributed-transactions.md#15-the-transactional-outbox) explains this in detail.
-
-Expired holds don't need a separate timer service. Their deadlines are in the database, and a small index finds them.
-
----
-
-## 9. Key design
-
-Each shard stores all of these rows for its events, so one transaction can change a seat, its booking and its payment steps. Stagefern uses PostgreSQL at Read Committed, the default isolation level. Only the indexes needed for this note's steps are shown.
-
-### Events, seats and hold requests
+**(2) Matching hold reference:** `hold_requests` records `('e7', 'cara', 'pick-1') -> held, h7, seat_count=1` and `('e7', 'dan', 'pick-2') -> taken, NULL` in the same transaction that mutates `seats`.
 
 ```sql
 CREATE TABLE events (
   event_id      text PRIMARY KEY,
-  state         text NOT NULL CHECK (state IN ('scheduled', 'on_sale', 'paused', 'moving', 'moved', 'cancelled')),
-  has_waitlist  boolean NOT NULL DEFAULT false,
+  state         text NOT NULL CHECK (state IN ('scheduled', 'on_sale', 'paused', 'cancelled')),
   max_per_buyer int NOT NULL
 );
 
@@ -360,13 +360,12 @@ CREATE TABLE seats (
   event_id        text   NOT NULL,
   seat_id         text   NOT NULL,            -- '14C'
   price_level     text   NOT NULL,
-  allocation      text   NOT NULL,            -- who can buy it: 'public', a presale or a partner
-  state           text   NOT NULL
-                  CHECK (state IN ('available', 'held', 'confirming', 'sold', 'blocked')),
+  allocation      text   NOT NULL,            -- 'public', presale group, or partner
+  state           text   NOT NULL CHECK (state IN ('available', 'held', 'sold', 'blocked')),
   hold_id         text,                       -- 'h7'
   buyer_id        text,
   hold_expires_at timestamptz,
-  version         bigint NOT NULL DEFAULT 0,  -- goes up with each change, for the seat map
+  version         bigint NOT NULL DEFAULT 0,  -- monotonic per seat for derived read views
   PRIMARY KEY (event_id, seat_id),
   CHECK ((state IN ('available', 'blocked')) = (hold_id IS NULL)),
   CHECK ((state = 'held') = (hold_expires_at IS NOT NULL))
@@ -376,37 +375,297 @@ CREATE INDEX seats_by_buyer  ON seats (event_id, buyer_id) WHERE buyer_id IS NOT
 CREATE INDEX seats_to_expire ON seats (hold_expires_at)    WHERE state = 'held';
 
 CREATE TABLE hold_requests (
-  event_id     text    NOT NULL,
-  buyer_id     text    NOT NULL,
-  client_key   text    NOT NULL,              -- 'pick-1'
-  request_hash bytea   NOT NULL,
-  result       text    NOT NULL,              -- held, taken, none_now, sold_out or over_limit
-  hold_id      text    UNIQUE,                -- only if the result is 'held'
-  seat_count   int     NOT NULL DEFAULT 0,    -- how many seat rows the hold must still have
-  pool_rows    int     NOT NULL DEFAULT 0,    -- how many pool_holds rows it must still have
-  total_cents  bigint,                        -- the price the buyer was shown
-  currency     char(3),
+  event_id        text    NOT NULL,
+  buyer_id        text    NOT NULL,
+  client_key      text    NOT NULL,           -- 'pick-1'
+  request_hash    bytea   NOT NULL,
+  result          text    NOT NULL,           -- 'held', 'taken', 'over_limit'
+  hold_id         text    UNIQUE,             -- populated only when result = 'held'
+  seat_count      int     NOT NULL DEFAULT 0,
+  hold_expires_at timestamptz,
+  released_early  boolean NOT NULL DEFAULT false, -- set true by DELETE /v1/holds in the same tx
+  total_cents     bigint,                     -- frozen price shown to buyer
+  currency        char(3),
   PRIMARY KEY (event_id, buyer_id, client_key)
 );
 
-CREATE TABLE event_buyers (                   -- locked while checking a buyer's limit
+CREATE TABLE event_buyers (
   event_id text NOT NULL,
   buyer_id text NOT NULL,
   PRIMARY KEY (event_id, buyer_id)
 );
 ```
 
-A deadline is stored only on rows with the state `held`. Moving a seat to `confirming` clears it, so nothing can expire that seat by mistake. The check constraint makes sure of this.
+The `CHECK ((state = 'held') = (hold_expires_at IS NOT NULL))` constraint enforces at the storage layer that only `held` rows carry an expiry deadline, preventing any non-`held` seat from being picked up by the expiry worker.
 
-### Pools
+---
+
+## 5. Checkout, payment coordination, and late webhooks
+
+### Why paying while `held` or releasing seats without cancelling the booking fails
+
+Calling an external payment provider introduces multi-second latency, 3DS challenges, dropped responses, and webhooks that arrive minutes late. Three naive shortcuts break correctness:
+
+- **Leaving seats in `held` during payment:** If Cara starts paying 15 seconds before `12:10:30` and her bank takes 20 seconds, the hold expires mid-payment and Dan claims `14C`. In a 5,000-run simulation with slow payments, leaving seats in `held` during payment forced 7,954 approved payments to be cancelled or refunded because their seats disappeared mid-flight.
+- **Releasing seats without cancelling the booking:** If a timeout job frees `14C` back to `available` while leaving `booking-h7` open for payment, a late approval webhook for `p7` can mark `14C` as `sold` even though Dan already bought it. In simulation, that bug caused 368 double-sold seats.
+- **Calling external eligibility services inside checkout:** Querying a presale-code or geolocation service synchronously during payment turns any blip in that service into lost tickets (as happened during the Eras Tour sale). Pre-check eligibility before checkout starts and carry the verified result in the buyer's signed session or admission token.
+
+### Protecting seats during payment: `confirming` and the checkout-vs-expiry race
+
+Add a `confirming` state to `seats.state` (`CHECK (state IN ('available', 'held', 'confirming', 'sold', 'blocked'))`, and include `confirming` in Section 4's active-seat count for `max_per_buyer`). Moving `14C` from `held` to `confirming` clears `hold_expires_at` (enforced by the existing `CHECK` constraint), so the hold-expiry worker and lazy takeovers can never touch `14C` while Fernpay processes the payment.
+
+What happens when Cara clicks Pay at `12:10:29.9` right as `h7` reaches its `12:10:30` deadline? Whichever transaction acquires the row lock on `14C` first decides the outcome cleanly:
+
+![Top: seat lifecycle from available to held, confirming, and sold with dashed return arcs on expiry, payment failure, or cancellation. Bottom: three timelines at 12:10:30 showing whichever transaction locks 14C first wins.](assets/scarce-resource-reservation/04-expiry-and-checkout.svg)
+
+**(1) Checkout locks `14C` before `12:10:30`:** Checkout transitions `14C` from `held` to `confirming` and clears `hold_expires_at`. When the expiry worker arrives milliseconds later, it sees `confirming` and skips the row.
+
+**(2) Expiry worker locks `14C` at or after `12:10:30`:** The worker clears `hold_id` and returns `14C` to `available`. Cara's checkout matches `WHERE hold_id = 'h7' AND state = 'held'`, updates 0 rows, rolls back, and returns `hold_expired`.
+
+**(3) Lazy takeover locks `14C` at or after `12:10:30`:** Dan's claim replaces `h7` with `h8`. Cara's checkout matches 0 rows for `h7` and fails cleanly. Even if Cara later re-claims `14C`, it receives a new `hold_id`, so stale retries for `h7` can never mutate it.
+
+Checkout must also verify that the number of rows transitioned to `confirming` equals `hold_requests.seat_count`. If an admin script accidentally removed one of three seats from a hold, skipping that count check charged 938 orders for more seats than they received in simulation.
+
+### Three-transaction checkout with durable payment steps
+
+Stagefern splits checkout into three short database transactions separated by two idempotent calls to Fernpay. No database lock stays open across any network call, and every external payment intent is persisted *before* calling Fernpay.
+
+![Top: three short database transactions (confirming, sold, paid+ticket) separated by Fernpay manual authorization and capture with no DB lock open during network calls. Bottom: at 12:25 one transaction cancels booking-h7 and frees 14C; Dan buys 14C as booking-h8; at 12:31 a late p7 approval sees booking-h7 cancelled, voids p7, and leaves Dan's seat untouched.](assets/scarce-resource-reservation/06-checkout-and-late-payment.svg)
+
+**(1) Transaction 1 (`held → confirming`):** Under `pg_advisory_xact_lock_shared(:event_lock)` and `events.state = 'on_sale'`, the Booking Service reads `hold_requests` for `h7` (checking `buyer_id = 'cara'`, `result = 'held'`, and loading `seat_count`, `total_cents`, and `currency`) and runs:
+
+```sql
+-- Insert booking idempotently; if 0 rows return, booking-h7 already exists!
+INSERT INTO bookings (booking_id, hold_id, event_id, buyer_id, state, total_cents, currency, confirm_by)
+VALUES ('booking-h7', 'h7', 'e7', 'cara', 'authorizing', 3000, 'USD', now() + interval '15 minutes')
+ON CONFLICT (booking_id) DO NOTHING
+RETURNING booking_id;
+
+-- Branch in Booking Service:
+--   If 0 rows returned: SELECT existing booking-h7, COMMIT, and return 202 (do NOT update seats!).
+--   If 1 row returned (first checkout for h7): lock seats in sorted order and transition them.
+
+SELECT seat_id FROM seats
+ WHERE event_id = 'e7' AND hold_id = 'h7'
+ ORDER BY seat_id FOR UPDATE;
+SELECT clock_timestamp();                                    -- app reads into :now
+
+UPDATE seats
+   SET state = 'confirming', hold_expires_at = NULL, version = version + 1
+ WHERE event_id = 'e7' AND hold_id = 'h7' AND buyer_id = 'cara'
+   AND state = 'held' AND hold_expires_at > :now;
+-- Must update hold_requests.seat_count rows (1 for h7); otherwise ROLLBACK and return hold_expired.
+
+INSERT INTO payment_steps (client_key, booking_id, step, request, state, next_check_at)
+VALUES ('checkout-h7', 'booking-h7', 'authorize', ..., 'pending', now());
+COMMIT;
+```
+
+Branching on `RETURNING booking_id` is essential for idempotent retries and double-clicks: if Cara retries `POST /v1/holds/h7/checkout` after Transaction 1 already moved `14C` to `confirming`, `ON CONFLICT` blocks until any concurrent insert finishes, returns 0 rows, and returns the existing `booking-h7` instead of falling through to `UPDATE seats ... WHERE state = 'held'` and falsely failing with `hold_expired`.
+
+After Transaction 1 commits durably, the API returns `202 Accepted` (`{"booking_id": "booking-h7", "state": "authorizing"}`) so multi-second bank or 3DS authorization never ties up HTTP worker threads, while Cara's app polls `GET /v1/bookings/booking-h7`. Meanwhile, the payment worker calls Fernpay with `Idempotency-Key: checkout-h7`, order reference `booking-h7`, and `"capture": "manual"`.
+
+**(2) Transaction 2 (`confirming → sold`):** Once Fernpay confirms authorization (`p7` approved, via reply or webhook), one transaction locks `booking-h7` then its seats in `seat_id` order, verifies `booking.state = 'authorizing'` and every seat is `confirming` for `h7`, marks the seats `sold`, updates `booking-h7` to `capturing`, and inserts `capture-h7`. Only after this commits does the worker ask Fernpay to capture the `$30.00`.
+
+**(3) Transaction 3 (`capturing → paid` + ticket + outbox):** Once Fernpay confirms capture, one transaction marks `booking-h7` as `paid`, inserts the `tickets` rows, and writes a business domain event (`ticket_issued`, `booking_paid`) to the transactional outbox table ([Distributed Transactions](../06-consistency/03-distributed-transactions.md#15-the-transactional-outbox)) so downstream consumers deliver email and wallet passes idempotently using the same `ticket_id`.
+
+**(4) Deadline cancellation (`confirm_by`):** If `p7` is still unresolved at `12:25`, one transaction locks `booking-h7` and `14C`, marks `booking-h7` as `cancelled`, returns `14C` to `available` (clearing `hold_id`), and inserts `cancel-h7` so the worker voids `p7` at Fernpay.
+
+**(5) Late webhook defense (`12:31`):** Even after Dan claims and buys `14C` as `booking-h8`, if Fernpay delivers a late approval for `p7` at `12:31`, the webhook handler locks `booking-h7`, sees `state = 'cancelled'`, leaves `14C` untouched, and ensures `cancel-h7` (or a refund if funds moved) runs.
+
+With `bookings` added, the lock order extends cleanly to: `1. event_lock` → `2. event_buyers` → `3. bookings` → `4. seats (seat_id)`.
+
+> [!IMPORTANT]
+> Always commit `seats.state = 'sold'` before calling capture. That guarantees every collected dollar corresponds to committed inventory, and any approval arriving after cancellation can be voided before money leaves the buyer's card.
+
+Every `(booking.state, payment result)` combination maps to one deterministic action:
+
+| Booking state | Payment result | Action |
+| --- | --- | --- |
+| `authorizing` | Approved | Commit seats `sold`, move booking to `capturing`, enqueue `capture-h7` |
+| `authorizing` | Declined | Keep seats `confirming` until `confirm_by`; let Cara retry another card under a new key (`checkout-h7-2`) |
+| `authorizing` | Unknown / 3DS pending | Keep `checkout-h7` pending; poll or retry with the *exact same key* ([Payments and Ledgers](14-payments-and-ledgers.md#12-when-a-card-payments-result-is-unknown)) |
+| `authorizing` past `confirm_by` | Unresolved | In one transaction: cancel `booking-h7`, release seats, enqueue `cancel-h7` |
+| `capturing` | Captured | Mark booking `paid`, create tickets, append outbox event |
+| `capturing` | Unknown | Keep seats `sold` and keep polling; do not issue tickets yet |
+| `capturing` | Permanent failure | In one transaction: cancel booking, release seats, void remaining auth |
+| `cancelled` | Late approval / capture | Never touch seats; cancel auth or issue refund |
+
+Never start a second payment attempt (`checkout-h7-2`) while `checkout-h7` is still unknown: the first attempt may succeed asynchronously. Fernpay also enforces at most one active or paid payment per order reference (`booking-h7`).
+
+A 5,000-run stress simulation (9 buyers, 7 seats, process crashes, slow payments, and expiry workers) confirms why each safeguard is mandatory:
+
+| Design variant | Observed failure across 5,000 runs |
+| --- | --- |
+| Full design (`confirming`, atomic cancel+release, row-count check) | 0 double sales, 0 mismatched orders, every late approval cleanly cancelled |
+| Release seats at timeout while leaving booking open | **368 seats sold twice** |
+| Skip `confirming` (keep seats `held` during payment) | **7,954 approved payments cancelled** after holds expired mid-auth |
+| Skip `updated_rows == seat_count` check at checkout | **938 orders charged** for more seats than they got |
+
+For payment methods that cannot separate authorization from capture (instant bank transfers, some regional wallets), choose one policy before enabling the method: either wait for final confirmation before releasing seats (suitable for low-contention hotels, with a staff escalation timeout) or release at `confirm_by` and refund any late settlement (suitable for high-demand tickets, disclosed clearly before payment). In both cases, save the payment step before calling out and cancel the booking atomically with any seat release.
+
+### Authoritative schema and key design: bookings, payment steps, and tickets
+
+```sql
+CREATE TABLE bookings (
+  booking_id  text PRIMARY KEY,               -- 'booking-h7'
+  hold_id     text NOT NULL UNIQUE,
+  event_id    text NOT NULL,
+  buyer_id    text NOT NULL,
+  state       text NOT NULL CHECK (state IN ('authorizing', 'capturing', 'paid', 'cancelled')),
+  total_cents bigint NOT NULL,
+  currency    char(3) NOT NULL,
+  confirm_by  timestamptz NOT NULL
+);
+
+CREATE TABLE payment_steps (
+  client_key    text PRIMARY KEY,             -- 'checkout-h7', 'capture-h7', 'cancel-h7', 'refund-h7'
+  booking_id    text NOT NULL REFERENCES bookings,
+  step          text NOT NULL CHECK (step IN ('authorize', 'capture', 'cancel', 'refund')),
+  request       jsonb NOT NULL,
+  payment_id    text,                         -- 'p7' once Fernpay replies
+  state         text NOT NULL CHECK (state IN ('pending', 'succeeded', 'failed')),
+  next_check_at timestamptz
+);
+CREATE INDEX payment_steps_to_check ON payment_steps (next_check_at) WHERE state = 'pending';
+
+CREATE TABLE tickets (
+  ticket_id  text PRIMARY KEY,
+  booking_id text NOT NULL REFERENCES bookings,
+  event_id   text NOT NULL,
+  seat_id    text,                            -- NULL for standing tickets
+  owner_id   text NOT NULL,
+  state      text NOT NULL CHECK (state IN ('valid', 'used', 'void'))
+);
+CREATE UNIQUE INDEX one_live_ticket_per_seat ON tickets (event_id, seat_id)
+  WHERE state IN ('valid', 'used');
+
+CREATE TABLE outbox (
+  event_seq    bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  event_id     text NOT NULL,
+  topic        text NOT NULL,                 -- 'ticket_issued', 'booking_paid', 'event_sold_out'
+  payload      jsonb NOT NULL,
+  created_at   timestamptz NOT NULL DEFAULT now(),
+  published_at timestamptz
+);
+CREATE INDEX outbox_unpublished ON outbox (event_seq) WHERE published_at IS NULL;
+```
+
+`one_live_ticket_per_seat` acts as defense in depth behind the `seats` row lock: even a buggy admin repair script cannot insert two live tickets for `('e7', '14C')`. Because SQL unique indexes ignore `NULL` values, standing tickets (`seat_id IS NULL`) are unconstrained by this index and are instead validated against their hold's quantity. `outbox` commits domain events atomically alongside `bookings` and `tickets`, and a background relay publishes unpublished rows to the event bus at least once while consumers deduplicate by `ticket_id` or `event_seq`.
+
+| Identifier | Example | Invariant it enforces |
+| --- | --- | --- |
+| `client_key` | `pick-1` | Duplicate claim retries never reserve extra seats |
+| `hold_id` | `h7` | Stale checkout, expiry, or release jobs cannot touch a seat owned by `h8` |
+| `booking_id` | `booking-h7` | At most one booking per hold |
+| `payment_steps.client_key` | `checkout-h7`, `capture-h7` | Retried payment steps execute at most once in Fernpay |
+| `ticket_id` | `t-901` | Replayed outbox events re-send the same ticket instead of minting a second |
+| `seats.version` | `0 → 1` | Out-of-order updates cannot overwrite newer state on derived maps |
+
+---
+
+## 6. Identical-unit pools and flash-sale row hotspots
+
+### Why per-seat rows waste work for standing tickets, and how double-release corrupts counters
+
+Stadium show `e42` includes 6,000 general-admission standing tickets, and a retail flash sale (`sku-5`) sells 100,000 identical pairs of shoes. Buyers are promised *any* unit, not a specific seat ID. Representing 6,000 standing tickets as one pool row (`sell_limit = 6000`, `taken = 5998`) avoids pre-creating and scanning thousands of rows, but introduces two new failure modes:
+
+- **Double-release counter corruption:** Suppose Maya holds 2 standing tickets as `h20` (`taken = 6000`). Maya clicks Release at the exact moment the expiry worker processes `h20`. If both transactions decrement `taken` by 2 without gating on `h20`'s state, `taken` drops to `5996` while 5,998 tickets remain active, letting Stagefern oversell 2 tickets.
+- **False sold-out from uncollected expired holds:** Unlike numbered seats (where a new claim lazily overwrites an expired row), expired standing holds remain counted inside `pools.taken` until released. If a claim sees `taken + 2 > sell_limit` and immediately replies `sold_out`, buyers get turned away while expired holds sit uncollected. In a 1,000-run simulation, skipping inline reclamation made 5,306 of 10,626 "none left" responses false and reduced total tickets sold by 12%.
+
+### Guarded pool claims, state-gated releases, and expired-hold reclamation
+
+To claim 2 standing tickets for Maya (`h20`), the transaction runs the same event lock, `event_buyers` lock, idempotency check, and buyer-cap check as numbered seats, then writes `pool_holds` and `hold_requests` *before* updating the hot `pools` row last so the row lock on `pools` is held for the shortest possible time:
+
+```sql
+INSERT INTO pool_holds (event_id, hold_id, pool_id, bucket, buyer_id, quantity, state, hold_expires_at)
+VALUES ('e42', 'h20', 'standing', 0, 'maya', 2, 'held', clock_timestamp() + interval '10 minutes 30 seconds');
+
+INSERT INTO hold_requests ...;                  -- result = 'held', hold_id = 'h20', pool_rows = 1
+
+UPDATE pools
+   SET taken = taken + 2, version = version + 1
+ WHERE event_id = 'e42' AND pool_id = 'standing' AND bucket = 0
+   AND taken + 2 <= sell_limit;                 -- must update 1 row; otherwise ROLLBACK
+COMMIT;
+```
+
+To guarantee every released hold decrements `pools.taken` at most once, transition `pool_holds.state` first and decrement `pools.taken` in the exact same transaction *only* if the state update modified 1 row:
+
+![Left: Maya's manual release and the expiry worker both subtract 2 from pools.taken without checking h20's state, dropping 6,000 to 5,996 and creating 2 ghost tickets. Right: both attempt UPDATE pool_holds SET state='released' WHERE state='held'; only Maya updates 1 row and decrements taken to 5,998 while the worker updates 0 rows and stops.](assets/scarce-resource-reservation/07-pool-release.svg)
+
+**(1) Unguarded double-decrement:** Two concurrent releases each subtract 2, leaving `taken` two below actual active holds.
+
+**(2) State-gated single decrement:** Both Maya's `DELETE /v1/holds/h20` and the expiry worker execute the same guarded pair:
+
+```sql
+UPDATE pool_holds
+   SET state = 'released', hold_expires_at = NULL
+ WHERE hold_id = 'h20' AND pool_id = 'standing' AND bucket = 0
+   AND buyer_id = 'maya' AND state = 'held';
+
+-- Execute ONLY if the statement above affected 1 row:
+UPDATE pools
+   SET taken = taken - 2, version = version + 1
+ WHERE event_id = 'e42' AND pool_id = 'standing' AND bucket = 0;
+COMMIT;
+```
+
+Standing holds (and mixed orders combining seats and standing tickets) follow the exact same three-transaction checkout from Section 5:
+
+- In Transaction 1, after locking any `seats`, lock `pool_holds` rows in ascending `(hold_id, pool_id, bucket)` order, transition them from `held` to `confirming` (clearing `hold_expires_at`), and verify `updated_rows == hold_requests.pool_rows`. `pools.taken` stays unchanged because those units were already counted when held.
+- In Transaction 2, transition `pool_holds` from `confirming` to `sold`. On timeout (`confirm_by`), permanent capture failure, or cancellation, use the state-gated release (`confirming → released` or `sold → released`) and decrement `pools.taken` in the same transaction.
+- Add `pool_rows int NOT NULL DEFAULT 0` to `hold_requests`, and include active `pool_holds.quantity` in Section 4's per-buyer `max_per_buyer` count.
+
+With all six authoritative booking tables now defined, every code path (claims, checkouts, cancellations, expiry workers, and admin tools) follows one complete global lock order, skipping any table it does not touch:
+
+1. Event advisory lock (`event_lock`)
+2. `event_buyers` row
+3. `bookings` row
+4. `seats` rows in ascending `seat_id` order
+5. `pool_holds` rows in ascending `(hold_id, pool_id, bucket)` order
+6. `pools` rows in ascending `(pool_id, bucket)` order
+
+Across 1,000 simulation runs with crashes and duplicate release triggers:
+
+| Release strategy | Runs that oversold | Runs ending with drifted count |
+| --- | ---: | ---: |
+| State-gated release + decrement in one transaction (this design) | **0** | **0** |
+| Decrement `taken` without checking `pool_holds.state` | 282 | 1,000 |
+| Decrement and commit, then mark `pool_holds` released in a second transaction | 261 | 1,000 |
+| Read `taken`, compute new value in app, write back | 499 | 998 |
+
+When `UPDATE pools` updates 0 rows because `taken` looks full, roll back and run an inline reclamation loop before telling the buyer no tickets remain:
+
+1. In a separate short transaction, lock up to a few expired `pool_holds` rows for this pool with `FOR UPDATE SKIP LOCKED`, transition them to `released`, and subtract their quantities from `pools.taken`.
+2. If any units were reclaimed, retry the claim transaction.
+3. If `SKIP LOCKED` returned 0 rows while expired holds exist, another transaction is currently releasing them; back off briefly and retry.
+4. After a few retries, ask the buyer to retry if expired holds remain. Otherwise save `none_now` if active `held` or `confirming` holds still exist (tickets may return), or `sold_out` only when every unit is `sold`.
+
+In 1,000 simulation runs, this retry loop produced zero false "none left" responses while expired holds had enough stock.
+
+Verify pool integrity periodically on the primary with a single-snapshot audit query:
+
+```sql
+SELECT p.event_id, p.pool_id, p.bucket, p.taken, COALESCE(sum(h.quantity), 0) AS counted
+  FROM pools p
+  LEFT JOIN pool_holds h
+    ON h.event_id = p.event_id AND h.pool_id = p.pool_id AND h.bucket = p.bucket
+   AND h.state IN ('held', 'confirming', 'sold')
+ GROUP BY p.event_id, p.pool_id, p.bucket, p.taken
+HAVING p.taken <> COALESCE(sum(h.quantity), 0);
+```
+
+### Authoritative schema and key design: pools and pool holds
 
 ```sql
 CREATE TABLE pools (
-  event_id   text NOT NULL,
-  pool_id    text NOT NULL,                   -- 'standing'
-  bucket     int  NOT NULL DEFAULT 0,         -- above 0 only if the pool is split (section 15)
-  sell_limit int  NOT NULL CHECK (sell_limit >= 0),
-  taken      int  NOT NULL CHECK (taken >= 0),
+  event_id   text   NOT NULL,
+  pool_id    text   NOT NULL,                 -- 'standing'
+  bucket     int    NOT NULL DEFAULT 0,       -- > 0 only when split for hot SKUs
+  sell_limit int    NOT NULL CHECK (sell_limit >= 0),
+  taken      int    NOT NULL CHECK (taken >= 0),
+  version    bigint NOT NULL DEFAULT 0,       -- monotonic per bucket for derived availability counts
   PRIMARY KEY (event_id, pool_id, bucket)
 );
 
@@ -426,697 +685,198 @@ CREATE INDEX pool_holds_to_expire ON pool_holds (event_id, pool_id, hold_expires
   WHERE state = 'held';
 ```
 
-`taken` must always equal the total `quantity` of the pool's rows that are `held`, `confirming` or `sold`. There's deliberately no check that `taken` stays within `sell_limit`. Every request checks it, but the limit can be lowered after tickets have been sold. A partner can also report a sale that has already happened (section 22). The database has to record both.
+Notice `pools` deliberately omits `CHECK (taken <= sell_limit)`. Every normal claim checks `taken + q <= sell_limit`, but operations may later shrink a standing area's safety capacity below already-sold tickets, or an external sales partner may report a sale that already occurred. Recording the true `taken` above `sell_limit` stops further sales and raises an operational case instead of rejecting facts.
 
-### Bookings, payment steps and tickets
+### Scaling a hot counter row (`sku-5` flash sale sizing and options)
 
-```sql
-CREATE TABLE bookings (
-  booking_id    text PRIMARY KEY,             -- 'booking-h7'
-  hold_id       text NOT NULL UNIQUE,
-  event_id      text NOT NULL,
-  buyer_id      text NOT NULL,
-  state         text NOT NULL
-                CHECK (state IN ('authorizing', 'capturing', 'paid', 'cancelled')),
-  total_cents   bigint NOT NULL,
-  currency      char(3) NOT NULL,
-  confirm_by    timestamptz NOT NULL          -- the deadline for approving the payment
-);
+In `e42`, 12 holds/s easily fit on one `pools` row. Now consider a flash sale for shoe `sku-5`: 100,000 identical pairs with 1,000 admitted buyers/s all updating the same row. Because PostgreSQL serializes concurrent `UPDATE`s on one row until each transaction commits, row lock duration sets the hard throughput ceiling (`1,000 ms / lock_ms`):
 
-CREATE TABLE payment_steps (
-  client_key    text PRIMARY KEY,             -- 'checkout-h7' or 'capture-h7'
-  booking_id    text NOT NULL REFERENCES bookings,
-  step          text NOT NULL CHECK (step IN ('authorize', 'capture', 'cancel', 'refund')),
-  request       jsonb NOT NULL,
-  payment_id    text,                         -- 'p7', once Fernpay replies
-  state         text NOT NULL CHECK (state IN ('pending', 'succeeded', 'failed')),
-  next_check_at timestamptz                   -- null when finished
-);
-CREATE INDEX payment_steps_to_check ON payment_steps (next_check_at) WHERE state = 'pending';
+![Throughput comparison for 100,000 pairs of sku-5 at 1,000 buyers/s: 20ms cross-region lock handles 50 claims/s (33 min); 4ms local hold handles 250/s (6.7 min); 16 split buckets handle 4,000/s (100 s); 100-claim micro-batches handle 5,000/s (100 s).](assets/scarce-resource-reservation/08-busy-pool.svg)
 
-CREATE TABLE tickets (
-  ticket_id  text PRIMARY KEY,
-  booking_id text NOT NULL REFERENCES bookings,
-  event_id   text NOT NULL,
-  seat_id    text,                            -- null for standing tickets
-  owner_id   text NOT NULL,
-  state      text NOT NULL CHECK (state IN ('valid', 'used', 'void'))
-);
-CREATE UNIQUE INDEX one_live_ticket_per_seat ON tickets (event_id, seat_id)
-  WHERE state IN ('valid', 'used');
-```
+Four progressively stronger mechanisms lift that ceiling:
 
-The seat's row already prevents a double sale. `one_live_ticket_per_seat` is a second check that also catches mistakes in an admin tool or a repair script. A unique index ignores rows with a null `seat_id`, so it doesn't limit standing tickets. For those, compare the number of tickets issued with each hold's quantity.
+1. **Shorten the row lock (~250 claims/s):** Update `pools` as the final statement before `COMMIT`. If the database replicates synchronously to a remote region (~15 ms network round trip), a hold lock lasts ~20 ms; allowing non-external holds to commit to the primary's local disk cuts the lock to ~4 ms. Test this before adding structural complexity.
+2. **Split stock into `N` buckets (~4,000 claims/s across 16 buckets):** Partition `sell_limit = 100,000` across 16 rows (`bucket = 0..15`, limits summing to 100,000; plan for ~50% utilization due to random skew). Pick a bucket at random per claim. Splitting creates a fragmentation trap near sell-out: if bucket 3 has 1 pair left and a buyer asks for 2, stopping there causes false sold-outs. In a simulation selling 6,000 units across 20 buckets (1–4 units/order, 300 sales):
 
-### What each id protects
-
-| Id | Example | Stops |
-| --- | --- | --- |
-| Client key | `pick-1`, for one buyer and event | a repeated claim holding more tickets |
-| Hold id | `h7` | an old request or job changing a seat that now has a different hold |
-| Booking id | `booking-h7`, made from the hold id | two bookings for one hold |
-| Payment key | `checkout-h7`, `capture-h7` | a repeated payment step running twice |
-| Ticket id | one for each ticket | a repeated event sending a different ticket |
-| Seat version | a number that goes up with each change | an old update replacing a newer one on the map |
-
-### Lock order
-
-Every transaction takes the locks it needs in this order. It skips any it doesn't need:
-
-1. The event's shared lock, used to pause a sale (section 26).
-2. The buyer's row in `event_buyers`.
-3. The booking.
-4. Seats, in `seat_id` order.
-5. `pool_holds` rows, in `(hold_id, pool_id, bucket)` order.
-6. Pools, in `(pool_id, bucket)` order.
-
-Jobs that release expired holds use `SKIP LOCKED`, so they never wait for a seat or hold that someone else is using. They can wait for the event lock, which comes first, or a pool, which comes last. In a simulation where claims and checkouts locked seats in the order the buyer chose them, there were 29,032 deadlocks in 5,000 runs. Locking them in order avoided all of them. A single `UPDATE` with several seat ids doesn't promise any lock order. To control it, first run `SELECT ... ORDER BY seat_id FOR UPDATE`. A seat's id never changes, so a wait can't change that order.
-
-### Choosing a database
-
-| Database | What to know |
-| --- | --- |
-| PostgreSQL or MySQL | One transaction can change seats, bookings, payment steps and the outbox. This note uses PostgreSQL. |
-| DynamoDB | A transaction can change [up to 100 items](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/transaction-apis.html), each with a condition. Expired items are deleted [within a few days](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/TTL.html), so claims must check the deadline themselves. One partition handles [up to 1,000 write units a second](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-partition-key-design.html), so a busy counter still needs to be split. |
-| Spanner or CockroachDB | They keep copies in several regions and can change rows on several shards in one transaction. A busy row is still busy, and each commit waits for other copies. |
-| Redis | It's fast enough for a queue or to limit requests. It can [lose a write it has confirmed](https://redis.io/docs/latest/operate/oss_and_stack/reference/cluster-spec/#write-safety), so it can't be the only record of who has a seat (section 12). |
-
----
-
-## 10. Baseline architecture
-
-![Buyers reach the CDN, which serves the queue status and seat map. The queue service issues shopping passes. The API checks passes and limits requests, then calls the booking service, which owns seats, holds, bookings, payment steps and tickets on eight database shards. A payment worker calls Fernpay. Change events feed the map server, emails and wallet passes, and search and reports. Workers release expired holds and check unfinished payments.](assets/scarce-resource-reservation/02-architecture.svg)
-
-- The CDN serves event pages, the queue status and the saved seat map.
-- The queue service adds people to the queue, calls positions and issues shopping passes. It has its own database, so a busy queue can't slow down bookings.
-- The API checks who's signed in and limits requests for each event. If the event has a queue, it also checks the shopping pass. A pass lets someone try to buy tickets, but doesn't hold any for them.
-- The booking service is the only service that changes seats, holds, bookings, payment steps and tickets. All of them for one event are on the same shard. The event id chooses the shard, and big sales are placed on separate shards in advance.
-- Workers release expired holds, send payment steps and check unfinished ones. They all use the same transactions as the API.
-- The map server builds the live seat map from changes in the database.
-- Consumers send tickets, update search and fill reports from the event stream.
-
-Some designs put seats and checkout in separate services, each with its own database. Starting a checkout changes the seat, creates the booking and saves the first payment step. With two databases, a crash between the changes could leave a seat in `confirming` with no booking to release it. Here, one service owns all three, so one transaction can change them together. Fernpay is separate, so saved payment steps and their keys connect the two.
-
-### Following Cara's booking
-
-1. Cara's app asks for seat 14C with the key `pick-1`. The API checks that Cara is signed in. `e7` has no queue, so Cara doesn't need a pass.
-2. The booking service locks Cara's `event_buyers` row and the seat, saves `h7` and the result, and commits (section 11).
-3. Cara presses Pay. The booking service moves the seat to `confirming`, and saves `booking-h7` and `checkout-h7` in one transaction. Then it calls Fernpay (section 13).
-4. Fernpay authorizes $30.00 on Cara's card. In one transaction, the booking service marks the seat as sold and saves `capture-h7`. Then it asks Fernpay to collect the money.
-5. Once the money has been collected, one transaction marks the booking as paid, creates the ticket and adds an outbox event. Consumers send the email and wallet pass.
-
-### Latency budget
-
-These are typical times for a hold, not p99 times:
-
-| Step | Time |
-| --- | ---: |
-| TLS, the API's checks and the request limit | 10 ms |
-| About ten database statements, at 1 ms each | 10 ms |
-| The commit, including a copy in another region | 15 ms |
-| Sending the response | 5 ms |
-| **Total** | **about 40 ms** |
-
-The 300 ms p99 limit leaves room for slow networks, lock waits and failed attempts at best-available seats. A request waits at most 100 ms for any one row lock. It also has a limit on its total time, because each lock wait can add to the total. Checkout takes longer, because the card networks and banks have to reply. The app shows "processing" and checks the booking until there's a result.
-
----
-
-## 11. Claiming numbered seats
-
-Cara asks for 14C. At the same time, Dan asks for 14C and 14D. Dan should get both seats or neither. If Dan got only 14D, Dan's group would be one seat short, and nobody else could buy 14D until the hold ended.
-
-![Cara's request and Dan's request run at the same time. Cara locks 14C, sees that it's available, saves h7 and commits. Dan waits for 14C, then locks 14C and 14D. Dan sees that 14C is held, saves the result taken and changes neither seat, so 14D stays available.](assets/scarce-resource-reservation/04-claim.svg)
-
-### One transaction
-
-This is Dan's claim. Cara's is the same, but with one seat:
-
-```sql
-BEGIN;
-SET LOCAL lock_timeout = '100ms';
-
--- 1. Make sure that sales are open, and that nobody can pause them before this commits (section 26)
-SELECT pg_advisory_xact_lock_shared(:event_lock);
-SELECT state, has_waitlist, max_per_buyer
-  FROM events WHERE event_id = 'e7';                         -- state must be 'on_sale'
-
--- 2. Handle one claim at a time for this buyer
-INSERT INTO event_buyers VALUES ('e7', 'dan') ON CONFLICT DO NOTHING;
-SELECT 1 FROM event_buyers WHERE event_id = 'e7' AND buyer_id = 'dan' FOR UPDATE;
-
--- 3. If this key has been used before, return its saved result, or reject a different request
-SELECT request_hash, result, hold_id FROM hold_requests
- WHERE event_id = 'e7' AND buyer_id = 'dan' AND client_key = 'pick-2';
-
--- 4. Count the buyer's numbered seats. Add their standing tickets from pool_holds.
---    If the claim would go over the limit, save 'over_limit' and commit.
-SELECT count(*) FROM seats
- WHERE event_id = 'e7' AND buyer_id = 'dan'
-   AND (state IN ('confirming', 'sold') OR (state = 'held' AND hold_expires_at > now()));
-
--- 5. Lock the seats in order, then read the time once
-SELECT seat_id, state, allocation, hold_expires_at FROM seats
- WHERE event_id = 'e7' AND seat_id IN ('14C', '14D')
- ORDER BY seat_id FOR UPDATE;
-SELECT clock_timestamp();                                    -- saved as :now
-
--- 6. Update both seats if both rows were found, Dan can buy them, and each one is 'available',
---    or 'held' with hold_expires_at <= :now and no waitlist. Otherwise, skip this update.
-UPDATE seats
-   SET state = 'held', hold_id = 'h8', buyer_id = 'dan',
-       hold_expires_at = :now + interval '10 minutes 30 seconds', version = version + 1
- WHERE event_id = 'e7' AND seat_id IN ('14C', '14D');
-
--- 7. Save the result: 'held' with h8, the two seats and the price, or 'taken'
-INSERT INTO hold_requests ...;
-COMMIT;
-```
-
-In this example, Cara locks 14C first. Dan's step 5 waits, then finds that 14C is held. Dan's claim skips step 6, saves `taken` and commits. Nothing changes on either seat, so 14D is still available.
-
-Three details matter:
-
-- The claim checks the seats after locking them. The check and update both use locked rows, so nobody can change the seats in between. If the claim read the seats first and saved them later, it could replace another buyer's hold or even a sale. In a simulation, that happened 65,003 times in 5,000 runs, and 45 seats were sold twice. The version above did neither.
-- It reads the time once, after locking the seats. `now()` is when [the transaction started](https://www.postgresql.org/docs/18/functions-datetime.html#FUNCTIONS-DATETIME-CURRENT), which could be before a long wait for a lock. `clock_timestamp()` is the actual time, but PostgreSQL works it out separately for each row. If the update used it directly, two seats in one hold could get slightly different deadlines.
-- It locks seats in order. If Cara locks 14C and then 14D, while Dan locks 14D and then 14C, each can end up waiting for the other. This is a **deadlock**, and PostgreSQL ends it by cancelling one of the transactions.
-
-A short conditional update is enough for one seat when there's nothing else to check. A claim needs the locks when it has several seats, a buyer limit or another rule to check first.
-
-### Lost replies and repeated requests
-
-Suppose Cara's hold commits, but the reply is lost. The app sends `pick-1` again, and Stagefern returns the saved `h7` with the time that's left. If `h7` has ended, it says so. It never starts a new hold for an old key.
-
-If the connection drops while the service is committing, it doesn't know whether the commit worked. It looks up the key. If the result is there, the commit worked. If not, the service sends the whole transaction again with the same key. The `event_buyers` lock makes the second attempt wait if the first is still running.
-
-It's also safe to repeat a transaction that PostgreSQL cancels because of a deadlock or lock timeout. Use the same key, and wait a random, short time first. After a few tries, ask the buyer to try again.
-
-### Limits for each buyer
-
-Suppose each buyer can have four tickets. If two claims for four tickets each count Dan's seats at the same time, both see zero and Dan gets eight. They change different rows, so locking the seats doesn't prevent this. Locking Dan's `event_buyers` row makes the second claim wait. At Read Committed, its count is a new statement, so it includes the first claim's seats. If you put the lock and count in one statement, the count can use an older view of the data.
-
-In a simulation with four claims from one buyer running at the same time, the buyer went over the limit in 8,919 of 10,000 runs without the lock, and never with it. People can use several accounts, so check limits by card and address before approving the sale too (section 23).
-
-### Choosing the best seats
-
-Some buyers just ask for "3 seats together, as close as possible". The map server lists groups of free seats, with the best first. If everyone gets the same best group, only one person can claim it.
-
-This simulation used 60 rows of 30 seats and a map that could be a second old. With 12 requests a second, 91% of claims failed when everyone tried the best group. When each request chose at random from the best 50 groups, 23% failed. If a claim fails, the server can try another group without asking the buyer again, up to five times. The client's key is the same for every try, and the server saves one final result. The whole request has a time limit.
-
-You can also use `FOR UPDATE SKIP LOCKED` to skip seats that another claim has already locked. Check that it locked every seat in the group. If not, undo that try and choose another group.
-
-Many venues don't allow a choice that leaves a single empty seat between two groups. Check this when the buyer chooses. It's a sales preference, so the claim doesn't need to lock the seats on either side.
-
----
-
-## 12. Holds and expiry
-
-### What each state allows
-
-![A seat starts as available. Claiming it makes it held. Starting checkout makes it confirming, and an approved payment makes it sold. A held seat becomes available again if the hold is released or expires. A confirming seat becomes available if the payment fails or the booking is cancelled at its deadline. A sold seat can be resold after the booking is cancelled and its ticket is void.](assets/scarce-resource-reservation/05-seat-states.svg)
-
-| Change | What must be true, with the rows locked |
-| --- | --- |
-| `available` → `held` | The buyer is allowed to buy the seat and has room under the limit. |
-| `held` → a new hold | The old hold has reached its deadline. The new hold replaces its id. |
-| `held` → `available` | The request names the current hold and its buyer, or the deadline has passed. |
-| `held` → `confirming` | All of the hold's seats are still held by it, its deadline hasn't passed, and the request is from its buyer. |
-| `confirming` → `sold` | `booking-h7` is still `authorizing`, its payment is approved, and every seat is `confirming` for `h7`. |
-| `confirming` → `available` | The same transaction cancels the booking, because the payment failed for good or `confirm_by` has passed. |
-| `sold` → `available` | The same transaction cancels the booking and its ticket, or moves the buyer to another seat. If there's a waitlist, the seat is kept for it (section 20). |
-
-Staff can move a seat between `available` and `blocked`. To take a seat out of a hold, they must release the whole hold or agree it with the buyer.
-
-### When a hold ends
-
-A hold ends at its deadline, even if its row hasn't changed yet. It's still `held` in the database until one of these happens:
-
-- Another claim takes the seat. Step 6 in section 11 treats an expired hold the same as an available seat, and saves the new hold id. An event with a waitlist doesn't allow this (section 20).
-- The expiry worker releases it. Every second, it finds events with expired holds. For each one, it takes the event's shared lock and checks that the event isn't being moved. Then it runs this query, which also leads to an update on the seat map:
-
-```sql
-WITH due AS (
-  SELECT event_id, seat_id FROM seats
-   WHERE event_id = 'e7' AND state = 'held' AND hold_expires_at <= now()
-   ORDER BY hold_expires_at
-   LIMIT 500
-   FOR UPDATE SKIP LOCKED
-)
-UPDATE seats s
-   SET state = 'available', hold_id = NULL, buyer_id = NULL,
-       hold_expires_at = NULL, version = version + 1
-  FROM due
- WHERE s.event_id = due.event_id AND s.seat_id = due.seat_id;
-```
-
-For numbered seats, a slow worker doesn't stop new claims. The map just shows expired seats as taken for longer. Pools are different, because an expired hold still counts towards `taken` until something releases it (section 14).
-
-This worker can use `now()`, because it starts a new transaction for each event and never waits for seats. If it waits for the event's lock, `now()` is a little early. The worker might leave a seat until its next run, but it won't release one too soon. PostgreSQL [can't use `clock_timestamp()` in an index condition](https://www.postgresql.org/docs/18/xfunc-volatility.html), because its value can change for each row. With it, the worker might read every seat that's on hold to find the few that have expired.
-
-### When checkout and expiry happen together
-
-Cara held 14C at 12:00:00. The countdown ends at 12:10:00, and the hold ends at 12:10:30. Near that time, three different things could happen:
-
-![Three timelines for seat 14C near 12:10:30. In the first, Cara's checkout gets the lock before the deadline, the seat becomes confirming, and the worker does nothing. In the second, the worker makes the seat available at 12:10:30, and Cara's checkout finds no seat for h7. In the third, the worker is late. Dan's claim replaces h7 with h8, and Cara's checkout changes nothing.](assets/scarce-resource-reservation/06-expiry-and-checkout.svg)
-
-| What gets the row lock first | What happens |
-| --- | --- |
-| Cara's checkout, before 12:10:30 | The seat becomes `confirming`. The worker and Dan's claim both leave it alone. |
-| The worker, at or after 12:10:30 | The seat becomes `available`. Cara's checkout finds no seats for `h7` and returns `hold_expired`. |
-| Dan's claim, at or after 12:10:30 | Dan's hold, `h8`, replaces `h7`. Cara's checkout finds no seats for `h7` and returns `hold_expired`. |
-
-Checking the hold id matters even if Cara gets 14C back later, because it will have a different hold. An old checkout, release or cleanup job for `h7` can't change that new one.
-
-A checkout also counts its seats. If `h7` has three seats, checkout must change exactly three rows, or it rolls back. All the seats in a hold have the same deadline, so they normally end together. The count catches cases where only some of the seats are left, such as when the box office takes one back by mistake. In a simulation that included this mistake, skipping the count charged 938 orders for more seats than they got.
-
-### Whose clock decides?
-
-Use the database's clock. Phone and API server clocks can be different, so the app counts down from `expires_in`. That countdown ends 30 seconds before the hold does.
-
-After a failover, the new primary's clock might be slightly different. This can make holds end a little early or late, but it can't sell a seat twice. Monitor the clocks on every copy. Section 24 explains how to extend holds after an outage.
-
-### Choosing the hold length
-
-Longer holds give buyers more time to pay. They also keep more seats waiting for people who don't buy them, as the table in section 4 shows. Start with 10 minutes for tickets. Five may be enough if buyers are signed in and have saved a card. Don't extend a hold every time the page is refreshed, because someone could keep seats off sale without paying. Payments don't need longer holds, because starting one moves the seats to `confirming`.
-
-Decide when each hold starts:
-
-- When the buyer chooses suits tickets. Once Cara has chosen 14C, it stays reserved while Cara enters a card.
-- When payment starts suits most shops. Many carts are abandoned, so holding every item in them would hide stock from other buyers. Shopify [reserves stock when payment starts](https://shopify.engineering/scaling-inventory-reservations), for a few minutes.
-- When the buyer sends the booking can work if there's little competition and payment is quick. A hotel guest with a saved card is one example.
-
-If you use hosted payment pages, check how long they stay open. A Stripe Checkout page can't be set to expire [in less than 30 minutes](https://docs.stripe.com/payments/checkout/managing-limited-inventory). When a 10-minute hold ends, also cancel its page. If the buyer has already paid, follow section 13's rules.
-
-### Where to keep holds
-
-| Holds kept in | If Redis loses a confirmed hold | What to know |
-| --- | --- | --- |
-| Booking database rows (this design) | not possible, because Redis isn't used | Holds, bookings and payment steps change together. |
-| Redis, with seats marked as sold in the database | Two people can start paying for a seat. The database stops the second sale, and that payment is cancelled or refunded. | This is safe only if the database checks the seat before money is collected. Redis and the database can also disagree after a crash. |
-| Only Redis | The seat can be sold twice. | Don't do this. |
-
-Shopify used to keep reservations in Redis and its stock ledger in MySQL. In May 2026, it described [moving reservations to the same MySQL database](https://shopify.engineering/scaling-inventory-reservations) as the ledger. Before that, it couldn't update both in one step, so stock could be oversold or kept back by mistake. If you need Redis to control traffic, don't use it to decide who gets a seat.
-
----
-
-## 13. Checkout and payment
-
-### The normal path
-
-![Cara's checkout moves 14C to confirming and saves booking-h7 and checkout-h7 in one transaction. Stagefern asks Fernpay to authorize 30 dollars. After approval, one transaction marks the seat as sold and saves capture-h7. Stagefern asks Fernpay to capture the money. After that, another transaction marks the booking as paid and creates the ticket. No transaction is open during either call.](assets/scarce-resource-reservation/07-checkout.svg)
-
-There are three short transactions, with a Fernpay call after each of the first two. Nothing is locked during a call.
-
-**1. Start the checkout.** After taking the event lock and checking that sales are open, as in section 11, this transaction runs:
-
-```sql
-INSERT INTO bookings (booking_id, hold_id, ..., state, confirm_by)
-VALUES ('booking-h7', 'h7', ..., 'authorizing', now() + interval '15 minutes')
-ON CONFLICT (booking_id) DO NOTHING;           -- if it's already there, return that booking
-
-SELECT seat_id FROM seats
- WHERE event_id = 'e7' AND hold_id = 'h7'
- ORDER BY seat_id FOR UPDATE;
--- Read clock_timestamp() once, as :now
-
-UPDATE seats
-   SET state = 'confirming', hold_expires_at = NULL, version = version + 1
- WHERE event_id = 'e7' AND hold_id = 'h7' AND buyer_id = 'cara'
-   AND state = 'held' AND hold_expires_at > :now;
--- This must change seat_count rows, which is 1 for h7. If not, roll back.
-
-INSERT INTO payment_steps (client_key, booking_id, step, request, state, next_check_at)
-VALUES ('checkout-h7', 'booking-h7', 'authorize', ..., 'pending', now());
-COMMIT;                                         -- waits for a copy in another region
-```
-
-If the hold includes standing tickets, the same transaction moves their `pool_holds` rows to `confirming` too, and checks that it changed `pool_rows` of them. The number `taken` stays the same, because those tickets were already counted.
-
-Then Stagefern asks Fernpay for $30.00. It uses `checkout-h7` as the key, `booking-h7` as the order reference, and `"capture": "manual"`. This reserves the money without collecting it.
-
-**2. Mark the seats as sold after approval.** This transaction locks `booking-h7`, then its seats in order. The booking must still be `authorizing`, and each of its seats must be `confirming` for `h7`. If so, it marks them as `sold`, changes the booking to `capturing` and saves `capture-h7`. It does the same for any standing tickets. After it commits, Stagefern asks Fernpay to collect the money.
-
-**3. Finish after the money is collected.** This transaction changes the booking to `paid`, creates a ticket for each seat, and adds an event to the outbox. Consumers then send the email and wallet pass. If they get the event twice, they use the same ticket ids.
-
-Before a worker sends a payment step, it saves that it's working on it, and waits for that commit to reach another region. Changes are copied in order, so once this commit has arrived, the step itself has too. Repeated calls use the same request and key, following the rules in [Payments and Ledgers](14-payments-and-ledgers.md#12-when-a-card-payments-result-is-unknown). A webhook can also bring the result. It uses the same transactions as a reply, so either can arrive first or be repeated safely.
-
-> [!IMPORTANT]
-> Mark the seats as sold before you collect the money. Then every payment you collect has its seats. If an approval arrives after the booking is cancelled, you can cancel it before any money is collected.
-
-### What to do with each result
-
-| Booking | Result | What to do |
-| --- | --- | --- |
-| `authorizing` | Approved | Mark the seats as sold and start the capture. |
-| `authorizing` | Declined | Let Cara try another card until `confirm_by`. Save a new step with a new key, such as `checkout-h7-2`. |
-| `authorizing` | Unknown, or Cara still has to approve it | Keep the same step. Check for a result, or send it again with the same key. |
-| `authorizing`, and `confirm_by` has passed | Not approved yet | Cancel the booking, release the seats and ask Fernpay to cancel the payment. |
-| `capturing` | Captured | Mark the booking as paid and create the tickets. |
-| `capturing` | Unknown | Leave the seats sold, and keep checking. Don't create tickets yet. |
-| `capturing` | Failed for good | Cancel the booking, release the seats, and ask Fernpay to cancel what's left of the authorization. |
-| `cancelled` | Approved later | Cancel the payment. If it has already collected money, refund it. Don't change any seats. |
-
-Only start a new payment after the last one has definitely failed. An unknown result might turn out to be approved. Fernpay also allows only one open or paid payment for `booking-h7`, so a mistake here can't charge Cara twice.
-
-### When the result arrives too late
-
-Suppose Fernpay still hasn't said whether Cara's payment was approved by 12:25, which is the `confirm_by` deadline. One transaction locks `booking-h7`, cancels it, makes 14C available and saves `cancel-h7`. Then Stagefern asks Fernpay to cancel `p7`. If Dan buys 14C and `p7` is approved afterwards, it can't change Dan's booking:
-
-![At 12:25, one transaction cancels booking-h7, makes seat 14C available and saves cancel-h7. Dan holds the seat as h8 and buys it as booking-h8. At 12:31, Fernpay says that p7 was approved. Booking-h7 is cancelled, so Stagefern cancels p7 and doesn't change the seat. Dan keeps it.](assets/scarce-resource-reservation/08-late-payment.svg)
-
-Releasing the seat this early is safe because Stagefern is the only one that can ask Fernpay to collect the money. That happens only after the seat is sold, and the seat is sold only while the booking is `authorizing`. Once the booking is cancelled, neither can happen. Fernpay cancels `p7`, or cancels it later if it's still waiting for the result. Cara's bank might still show the reservation for a few days.
-
-**Cancel the booking and release its seats in the same transaction.** Suppose a job releases the seats but leaves the booking open. A late approval could then mark those seats as sold, even if Dan now has them.
-
-### What the simulation found
-
-Each version ran 5,000 times, with nine buyers, seven seats, crashes, slow payments and an expiry worker:
-
-| Version | Result |
-| --- | --- |
-| This design | No seat was sold twice. Every paid booking had all of its seats, and every late approval was cancelled. |
-| A job released seats at the deadline but left the booking open, and a late approval marked them as sold without checking who had them | 368 seats were sold twice. |
-| Seats stayed `held` during payment, so their holds could expire | No seat was sold twice, but 7,954 approved payments had to be cancelled because their seats had gone. |
-| Checkout didn't count its seats | 938 orders paid for more seats than they got. |
-
-The design cancelled 4,687 approved payments, but all of them took longer than its payment deadline. Without `confirming`, a payment could be lost even when it was fast, if the hold had almost ended when it started. If Stagefern didn't reserve money first, those 7,954 buyers would have paid and needed refunds. The model has many slow payments, so these counts don't predict how often this will happen in production.
-
-### Payments that collect money immediately
-
-Some bank transfers and wallets can't reserve money first. An approval means that the money has already been collected. Before sending the request, decide what happens if its result is late:
-
-- Wait for the result before releasing the seats. This suits bookings with little competition. Decide how long staff will wait, because some results can take days.
-- Release the seats at the deadline. If the payment succeeds later, refund it. This suits tickets in high demand. Explain this before the buyer pays.
-
-In both cases, save the payment request first. If you release the seats, cancel the booking in the same transaction. A late payment never takes a seat back.
-
-### Check everything you can before checkout
-
-If checkout relies on another service, that service can stop sales. During the Eras Tour sale, some buyers lost tickets they had chosen because of [errors checking their presale codes](https://business.ticketmaster.com/press-release/taylor-swift-the-eras-tour-onsale-explained/). Check the buyer's account, presale code and location before they join the queue. Save the result in the signed shopping pass, so checkout doesn't need to check them again. Save the price and fees when you create the hold.
-
----
-
-## 14. Selling identical units
-
-Maya wants two standing tickets for `e42`. The pool's limit is 6,000, and 5,998 are taken.
-
-### Taking units from a pool
-
-The claim starts like the one in section 11. It checks that sales are open, locks Maya's `event_buyers` row, and checks for a saved result and the ticket limit. Then it runs:
-
-```sql
-INSERT INTO pool_holds (event_id, hold_id, pool_id, bucket, buyer_id, quantity, state, hold_expires_at)
-VALUES ('e42', 'h20', 'standing', 0, 'maya', 2, 'held', clock_timestamp() + interval '10 minutes 30 seconds');
-
-INSERT INTO hold_requests ...;                  -- result 'held', h20, pool_rows = 1
-
-UPDATE pools SET taken = taken + 2
- WHERE event_id = 'e42' AND pool_id = 'standing' AND bucket = 0
-   AND taken + 2 <= sell_limit;                 -- must change 1 row
-COMMIT;
-```
-
-`taken` is now 6,000. If another claim for two tickets arrives, its update changes 0 rows and the claim rolls back. Nothing is saved yet, because some of the 6,000 tickets might be in expired holds. The claim checks for those first.
-
-The pool is updated last because every buyer needs that row. It's locked only while the database runs the update and commits. If it were updated first, it would also stay locked during the two inserts.
-
-### Returning units once
-
-Suppose Maya's app sends a request to release `h20` just as the expiry worker tries to release it. Both find a hold on two tickets. If both subtract 2, the pool says that 5,996 are taken when 5,998 are still in use. Two extra tickets can then be sold.
-
-![Left: both Maya's release and the expiry worker subtract 2 without checking the hold, so taken falls from 6,000 to 5,996 even though 5,998 tickets are in use. Right: each first tries to change h20 from held to released. Maya's request changes 1 row and subtracts 2. The worker changes 0 rows and leaves the pool alone, so taken is 5,998.](assets/scarce-resource-reservation/09-pool-release.svg)
-
-Change the hold's state and the pool in the same transaction. Only change the pool if the hold's state changed:
-
-```sql
-UPDATE pool_holds
-   SET state = 'released', hold_expires_at = NULL
- WHERE hold_id = 'h20' AND pool_id = 'standing' AND bucket = 0
-   AND buyer_id = 'maya' AND state = 'held';
-
--- Only if that changed 1 row:
-UPDATE pools SET taken = taken - 2
- WHERE event_id = 'e42' AND pool_id = 'standing' AND bucket = 0;
-COMMIT;
-```
-
-The expiry worker uses the same two steps. Instead of checking the buyer, it locks the hold with `SKIP LOCKED` and checks that its deadline has passed. A failed payment uses them too, but changes `confirming` to `released`. A cancelled order changes `sold` to `released`. If a hold uses several buckets, return all of them in one transaction. If someone repeats any of these steps, the hold's state no longer matches, so nothing changes.
-
-These results are from 1,000 runs of each version, with crashes and repeated releases:
-
-| Version | Runs that sold too many | Runs that ended with the wrong count |
+| Fallback when chosen bucket lacks enough stock | False "none left" replies/sale | Units left at first false reply |
 | --- | ---: | ---: |
-| This design | 0 | 0 |
-| Subtract without checking the hold | 282 | 1,000 |
-| Subtract, commit, and then release the hold | 261 | 1,000 |
-| Read the count, then save a new one | 499 | 998 |
+| Stop immediately | 493 | 998 |
+| Retry remaining buckets in random order | 4.5 | 2.5 |
+| Fall back to multi-bucket claim in one transaction | **0** | none |
 
-### When a pool looks full
+In the multi-bucket fallback, the transaction locks buckets in ascending `bucket` order, inserts one `pool_holds` row per bucket used, and releases return units to their exact source buckets. Cache a hint list of empty buckets to skip them quickly near the end, but always scan all buckets before returning `none_now` or `sold_out`.
 
-Claims for numbered seats can take over expired holds. In a pool, the tickets in those holds still count towards `taken`. If the worker is slow, a pool can look full even when it has expired holds.
+3. **Bounded unit rows with `SKIP LOCKED`:** Give each physical unit a row so concurrent claims grab disjoint rows via `FOR UPDATE SKIP LOCKED`. Shopify [uses bounded unit rows in MySQL](https://shopify.engineering/scaling-inventory-reservations) (keeping up to 1,000 materialized rows per SKU/location and topping them up from a ledger row as they drain). Three lessons from Shopify's rollout apply directly here: start the composite primary key with `(shop_id, item_id)` to cut row locks from two to one per unit, run Read Committed so MySQL gap locks do not stall replenishment inserts, and monitor connection pool exhaustion (which saturates before database CPU). Before declaring `sold_out` on an empty `SKIP LOCKED` result, check whether other transactions simply have all remaining rows locked or replenishment is in progress.
+4. **Micro-batching claims (~5,000 claims/s even with 20 ms sync commits):** A batching proxy collects claims for `sku-5` for up to 5 ms or 100 claims, locks all buyers' `event_buyers` rows in sorted order with `SKIP LOCKED` (deferring any locked buyer to the next batch), validates each buyer's idempotency key and cap individually, applies one aggregated `UPDATE pools SET taken = taken + sum_valid`, inserts all `pool_holds` and `hold_requests`, and commits once. Never reply to any caller before the batch commits; if a batch fails unexpectedly, fall back to individual claims.
 
-After an update changes 0 rows and the claim rolls back, it tries these steps:
+Some commercial databases add engine-level fast paths: Oracle 23ai [lock-free reservations](https://docs.oracle.com/en/database/oracle/oracle-database/23/adfns/using-lock-free-reservation.html) journal numeric deltas and lock only at commit, and Alibaba Cloud RDS MySQL's [inventory hint](https://www.alibabacloud.com/help/en/rds/apsaradb-rds-for-mysql/inventory-hint) queues single-row updates for up to 31,000 tx/s (requiring the update to be the last statement). Optionally, place a Redis counter in front of the booking service to shed obvious overflow (admitting ~2× remaining stock to cover abandoned holds), while keeping PostgreSQL strictly authoritative.
 
-1. In a separate transaction, release some expired holds in this pool. Use `SKIP LOCKED` to choose them, then follow the same release steps.
-2. If it released any, try the claim again.
-3. If it can't lock any expired holds, another transaction is probably already releasing them. Wait for a moment and try the claim again.
-4. After a few tries, if expired holds are still waiting, ask the buyer to try again. If there aren't any, save `none_now` when other buyers still have holds or unfinished payments. Save `sold_out` when every ticket has been sold.
-
-`none_now` tells people that some tickets might come back, so the app can offer to keep trying or add them to a waitlist. `sold_out` means that nobody is still in the middle of buying one.
-
-In the simulation, the first version of this check released up to five holds and tried only once. If another transaction was already releasing them, it skipped them and told buyers that none were left. The version above waits and tries again. In 1,000 runs, it never told a buyer that none were left while expired holds had enough. Without this step, 5,306 of the 10,626 "none left" answers were wrong, and 12% fewer tickets were sold.
-
-### Checking the count, and changing the limit
-
-Run this check on the primary. It uses a single statement, so it sees the pools and their holds at the same moment:
-
-```sql
-SELECT p.event_id, p.pool_id, p.bucket, p.taken, COALESCE(sum(h.quantity), 0) AS counted
-  FROM pools p
-  LEFT JOIN pool_holds h
-    ON h.event_id = p.event_id AND h.pool_id = p.pool_id AND h.bucket = p.bucket
-   AND h.state IN ('held', 'confirming', 'sold')
- GROUP BY p.event_id, p.pool_id, p.bucket, p.taken
-HAVING p.taken <> COALESCE(sum(h.quantity), 0);
-```
-
-If it finds a difference, pause sales from that pool and find the cause before fixing the number.
-
-`sell_limit` can be lowered below `taken`. For example, the stadium might make the standing area smaller. This stops new sales, but the tickets already sold stay in the database. If too many have been sold, open a case. Staff can move people to another area or refund them. Don't hide the problem by stopping `taken` from going above the limit.
-
----
-
-## 15. Scaling bottleneck: a busy pool
-
-In the `sku-5` sale, 1,000 people are let in each second, and they all need the same row. A transaction that updates the row locks it until it commits, so claims wait for each other.
-
-![Four ways to claim 100,000 pairs. One row locked for 20 ms: 50 claims a second, 33 minutes. The same row locked for 4 ms: 250 a second, 6.7 minutes. Sixteen rows: up to 4,000 a second in total, 100 seconds with 1,000 people let in each second. Groups of 100 claims: up to 5,000 a second, also 100 seconds.](assets/scarce-resource-reservation/10-busy-pool.svg)
-
-### Lock the row for less time
-
-Update the pool last, as in section 14. Waiting for another region is the slowest part of a commit, at about 15 ms. A hold can skip that wait, because losing one can't sell anything twice (section 24). The row is then locked for about 4 ms, which is enough for about 250 claims a second. Test this before adding anything more complex.
-
-### Split the stock
-
-Put part of the stock in each of 16 buckets, so that their limits add up to 100,000. Choose a random bucket for each claim. Together, they can handle up to 4,000 claims a second. Plan for half that, because claims won't be spread evenly.
-
-Splitting the stock can make it look sold out when some buckets still have pairs. This simulation sold 6,000 units from 20 buckets in 300 sales, with one to four units in each order:
-
-| If the chosen bucket doesn't have enough | Wrong "none left" answers in each sale | Units left when the first one happened |
-| --- | ---: | ---: |
-| Stop and say that none are left | 493 | 998 |
-| Try the others in a random order | 4.5 | 2.5 |
-| If they all fail, combine units from several buckets | 0 | no wrong answers |
-
-In the last version, the order takes units from several buckets in one transaction. It locks the buckets in order and adds a `pool_holds` row for each. Releasing a hold returns units to those same buckets.
-
-Near the end, many claims check every bucket. Keep a cached list of empty buckets so that most claims can skip them. The list can be out of date, so check every bucket before saying that none are left. The number shown to buyers is also a cached total.
-
-### Use a row for each unit
-
-Give each unit its own row. Claims then choose free rows with `FOR UPDATE SKIP LOCKED`, so two buyers usually choose different rows. This works well when units already have ids, such as coupon codes or serial numbers.
-
-Shopify [uses unit rows in MySQL](https://shopify.engineering/scaling-inventory-reservations), but not for all of its stock. Each product has up to 1,000 available rows at each location, and the rest of the stock is a number in the ledger. As rows are used, Shopify adds more. If they run out during a sale, one transaction adds more while the others wait, so buyers don't get a false "sold out". Shopify also found these problems:
-
-- A composite primary key that starts with the shop and item reduced the row locks from two per unit to one.
-- MySQL's default isolation level locked gaps between rows, which stopped new rows from being added. Read Committed fixed this.
-- The database connections ran out before the CPU did. Shopify labelled its queries to find which work was using them.
-
-If `SKIP LOCKED` returns no rows, other transactions may be using them all. Check the total and whether more rows are being added before saying that nothing is left.
-
-### Save claims in groups
-
-A server can collect claims for the same row for up to 5 ms, or until it has 100. It locks the buyers' `event_buyers` rows in order, using `SKIP LOCKED`. If a row is already locked, it leaves that claim for the next group. It checks each claim's key and limit. Then it updates the pool once for the claims that fit, saves each result and commits. With groups of 100, a row that's locked for 20 ms can handle up to 5,000 claims a second, even when each commit waits for another region.
-
-Don't tell any buyer that their claim worked until the group commits. Check each claim before updating the pool, so that one bad request doesn't make the whole group fail. If the group does fail, send its claims separately. A buyer may have to wait 5 ms, plus time for earlier groups.
-
-### Database features for busy rows
-
-Some databases have features for this. Oracle's [lock-free reservations](https://docs.oracle.com/en/database/oracle/oracle-database/23/adfns/using-lock-free-reservation.html) record each change to a number in a journal. They only lock the row at commit, when the change is applied. Alibaba Cloud's MySQL service can [queue updates to a row and commit straight away](https://www.alibabacloud.com/help/en/rds/apsaradb-rds-for-mysql/inventory-hint). Alibaba says it has reached 31,000 transactions a second on one row. Test these features with your own transactions, because they have limits. For example, Alibaba's version must be the transaction's last statement.
-
-### Which one to use
-
-| If you need | Use |
+| Peak demand on one SKU row | Recommended choice |
 | --- | --- |
-| Up to about 250 claims a second on one row | Update the pool last, and don't make holds wait for another region. |
-| Thousands of claims a second for simple stock | Buckets |
-| A specific unit for each order, such as a serial number | A row for each unit, with a limited number of available rows |
-| Thousands of claims a second, even if each commit has to wait | Groups of claims |
-
-Redis can also limit how many claims reach the database. Let through about twice as many claims as there are units, because some buyers won't pay. The database still decides who gets the units. If Redis loses its count and lets too many through, the database rejects the extra claims. If too few get through, some units won't sell, so update the Redis count from the database.
+| Up to ~250 claims/s | Update pool last + local-commit holds |
+| 250 to 2,000+ claims/s, fungible stock | 16+ buckets with multi-bucket fallback |
+| Serialized items (coupons, serial numbers) | Bounded unit rows + `FOR UPDATE SKIP LOCKED` |
+| Thousands/s requiring cross-region sync per hold | 5 ms / 100-claim micro-batching |
 
 ---
 
-## 16. Scaling bottleneck: the crowd
+## 7. Handling million-buyer crowds and the live seat map
 
-Without a queue, `e42` would get 50,000 claims a second at 10:00, and almost all of them would fail. Each failure makes someone try again. Sharding doesn't create more tickets. The queue limits how many people can try at once. It also decides the order fairly, so the fastest bots don't go first.
+### Why direct access and FIFO queues fail under flash crowds
 
-![Three steps. Before 10:00, people who join get an entry but no place in the queue. At 10:00, Stagefern saves their shuffled order as positions 1 to 1,000,000, and latecomers go at the end. During the sale, the status file says that positions up to 18,400 have been called. Cara is at 18,211, so Cara gets a shopping pass. Dan, at 402,877, keeps waiting.](assets/scarce-resource-reservation/11-waiting-room.svg)
+When 1,000,000 buyers arrive at 10:00 for `e42`'s 60,000 tickets, hitting the Booking Service directly sends 50,000 claims/s to PostgreSQL where 99%+ fail, prompting frantic retries. Sharding the event database does not create more tickets; it only spreads contention across more failing queries.
 
-### Before the sale
+A simple first-come, first-served queue does not solve fairness either: it moves the stampede to when the queue opens and hands the front of the line to bots with millisecond network latency.
 
-The queue opens at 9:30. Each person signs in and makes one request to join. Stagefern checks their account, presale code and location, and then saves one entry for `(event, account)`. If someone opens 20 tabs, they still have one entry. It has a random id, but no position.
+### Shuffled virtual waiting room, admission pacing, and fail-closed passes
 
-### Shuffling the queue
+Isolate crowd absorption into a dedicated Queue Service with its own Queue DB and CDN-cached status file, completely decoupled from the Booking DB.
 
-With a first-come, first-served queue, the real sale starts when the queue opens. Being faster by a few milliseconds would be an advantage, so bots would do well. Instead, everyone who joins by 10:00 has an equal chance of each position. Queue-it [uses the same approach](https://queue-it.com/blog/first-in-first-out-randomization) for scheduled sales.
+![Three phases of the e42 waiting room: (1) 9:30-10:00 pre-sale lobby records one unnumbered entry per account after eligibility checks; (2) at 10:00 a keyed hash shuffles early entries into positions 1..1,000,000 before numbering latecomers from 1,000,001; (3) CDN caches one 500-byte status JSON (serving 18,400) so Cara (#18,211) exchanges her token for a 15-minute shopping pass while Dan (#402,877) waits.](assets/scarce-resource-reservation/09-waiting-room.svg)
 
-1. Choose a secret random seed and save it before the sale.
-2. At 10:00, read all the saved entries. Sort them by a keyed hash of their ids, with the seed as the key, and save that order as one file. The entries in this file are the early group.
-3. Give out positions from 1, using the saved file. A position is saved only if the entry doesn't already have one. If the job stops, it uses the same file when it starts again, so nobody's position changes.
-4. Once every position in the file has been saved, number everyone else in the order they arrive. Here, they start at 1,000,001. Someone who isn't in the file is late, even if their request began before 10:00. A database sequence can give out these numbers, and gaps don't matter. If this started any sooner, someone in the early group could ask for their position before it was saved and get a late one.
+**(1) Pre-sale lobby (`9:30–10:00`):** Buyers authenticate and call `POST /v1/events/e42/queue`. Stagefern runs account, presale-code, geolocation, and risk checks upfront and stores one entry per `(event_id, account_id)` with a random ID and no position yet. Opening 20 browser tabs returns the same entry.
 
-Each phone waits a random time of up to 30 seconds before asking for its position. If the position isn't ready, it asks again later. The response contains a signed token with the event, account and position. If the queue service restarts, the token still proves that person's place. Keep the seed, so an auditor can check the order after the sale.
+**(2) Deterministic fair shuffle (`10:00`):** Before 10:00, Stagefern generates and stores a secret random seed (retained for post-sale fairness audits). At 10:00 sharp, a job reads all lobby entries, sorts them by `HMAC(seed, entry_id)`, and writes the complete ordered file to durable storage before assigning positions `1..1,000,000` (mirroring [Queue-it's randomization model](https://queue-it.com/blog/first-in-first-out-randomization)). Writing the ordered file first ensures a mid-job crash resumes with identical positions. Only *after* every lobby entry receives its position do latecomers receive sequential numbers starting at `1,000,001`. Clients jitter their position lookup randomly over 0–30 seconds and receive a signed position token (`event_id`, `account_id`, `position`, `presale_tier`).
 
-If the order uses anything besides chance, say so. In May 2026, Ticketmaster's president [said they didn't know where the idea that queue positions are random came from](https://www.ticketnews.com/2026/05/ticketmaster-presidents-queue-comments-open-new-transparency-questions-over-ticket-sales-process/). When the report was published, Ticketmaster hadn't explained how it chooses them.
-
-### Calling people
-
-Stagefern calls positions in order. The status file says how far it has got:
+**(3) Paced admission via CDN status file and signed passes:** Every 10 seconds, all 1,000,000 waiting clients poll one public, cacheable 500-byte JSON file on the CDN (`GET /v1/events/e42/queue/status`):
 
 ```json
 {"state": "open", "serving": 18400}
 ```
 
-Cara's position is 18,211, so it's been called. Dan's is 402,877, so Dan keeps waiting. Everyone gets the same file, so the CDN can cache it. Each phone compares the number with its own position and estimates the wait. At 10:00, a million people checking every 10 seconds make 100,000 requests a second. Almost none of those requests reach the queue service.
-
-One controller runs every second. It uses a lease and an epoch, so an old controller can't keep changing `serving`:
+A single fenced admission controller (holding a lease and epoch so a stalled prior instance cannot overwrite `serving`) runs every second:
 
 ```text
-room    = 12,000 - people shopping now
-let_in  = 20, or room if it's smaller. If the booking database or payments are failing, use 0.
-serving = serving + let_in / recent share of people who show up     # 20 / 70% = about 29
+room    = 12,000 - active_shoppers
+let_in  = min(20, room)                      # set to 0 if Booking DB or Fernpay degrades
+serving = serving + let_in / show_up_ratio   # 20 / 0.70 ≈ 29 positions/s
 ```
 
-People whose position has been called have 10 minutes to start shopping. The controller saves the time of each change to `serving`, so Stagefern can work out when a position was called. If all of the missing people come back at once, the number of shoppers could jump. So passes have a limit too: they're given out at about 20 a second, with a small extra amount for short bursts. Someone who comes back late might wait a little longer, but they keep their turn.
+When `position <= serving`, Cara (`#18,211`) calls `POST /v1/events/e42/passes` to exchange her signed position token for a signed 15-minute shopping pass (idempotent per `(event, account)`, capped at ~20 passes/s with small burst allowance so late-returning buyers cannot stampede). The API Gateway verifies the pass signature, expiry, account binding, and presale tier locally using cached public keys without calling the Queue Service. A pass grants permission to shop, never a seat reservation; once Cara creates `h7`, her checkout depends on `h7`'s deadline even if her pass expires.
 
-### Shopping passes
+**Local queue sizing for `e42`:**
 
-When Cara's position is called, the app exchanges the signed token for a pass. The queue service saves one pass for each event and account, so asking again returns the same one. The pass is signed. It includes the event, account, presale result and an end time 15 minutes away. The API checks the signature, the end time and that Cara is signed in to that account. It doesn't have to call the queue service. A pass can't be used for another event or account.
+```text
+Lobby joins (30 min)  1,000,000 / 1,800 s = 556/s avg (half in last minute = 8,333/s peak)
+Position assignment   1,000,000 rows bulk-loaded via batched COPY/KV (~50,000 rows/s = 20 s)
+Token reads           1,000,000 reads jittered over 30 s = 33,333/s
+CDN status polls      1,000,000 / 10 s    = 100,000 req/s (360M req/hr, 180 GB/hr on CDN)
+```
 
-A pass lets Cara shop, but doesn't reserve a ticket. If it ends after Cara has made a hold, Cara can still pay while the hold lasts.
+### Authoritative schema and key design: Queue DB and admission feedback
 
-Ticketmaster says that [only a few hundred people](https://blog.ticketmaster.com/how-ticketmaster-queue-works/) can shop at once, and fewer at smaller venues. Stagefern lets in up to 12,000. Choose the limit using three measurements: how many claims fail because someone else has the tickets, how many payments Fernpay can handle, and how busy the database is.
+Keep Queue DB on a dedicated store (a partitioned relational or strongly consistent KV store such as DynamoDB or sharded PostgreSQL) completely separate from the Booking DB so a 1,000,000-buyer lobby burst never shares connections, disk I/O, or CPU with checkouts:
 
-### If the queue fails
+```sql
+CREATE TABLE queue_state (
+  event_id         text PRIMARY KEY,
+  state            text NOT NULL CHECK (state IN ('lobby', 'shuffling', 'open', 'paused', 'sold_out')),
+  seed_ref         text NOT NULL,             -- KMS-encrypted seed reference for post-sale audit
+  serving          bigint NOT NULL DEFAULT 0,
+  controller_epoch bigint NOT NULL DEFAULT 0, -- fencing token for single admission controller
+  lease_until      timestamptz
+);
 
-Never let everyone in when the queue fails. That would send the crowd to the booking system.
+CREATE TABLE queue_entries (
+  event_id       text NOT NULL,
+  account_id     text NOT NULL,
+  entry_id       text NOT NULL UNIQUE,        -- random opaque ID hashed at 10:00
+  presale_tier   text NOT NULL,
+  position       bigint,                      -- NULL until 10:00 shuffle bulk-loads it
+  pass_issued_at timestamptz,                 -- ensures at most one shopping pass per account
+  PRIMARY KEY (event_id, account_id)
+);
 
-| What fails | What happens |
-| --- | --- |
-| The status file is old | People wait longer, but keep their positions. |
-| The controller stops | No new positions are called. People who are already shopping can finish. |
-| The queue service can't issue passes | Nobody new can start shopping. People with passes can finish. |
-| The queue database is lost | Signed tokens still prove people's positions. Restore the last number called from a saved copy of the status file. |
-| An API server can't check passes | It rejects requests. Each server keeps a copy of the public keys, so it doesn't need to call another service for every check. |
-| Passes are leaked, or too many are issued | Each pass only works for its own account. The API also limits claims for each event. For `e42`, the limit is 200 a second. |
+CREATE TABLE serving_history (
+  event_id         text NOT NULL,
+  serving_position bigint NOT NULL,
+  called_at        timestamptz NOT NULL,
+  PRIMARY KEY (event_id, serving_position)
+);
+```
 
-Cloudflare's Waiting Room makes decisions in [each data center](https://blog.cloudflare.com/how-waiting-room-queues) using counts that can be a few seconds old. It's designed to keep traffic near or below the customer's limit, so it might make people wait a little early. Stagefern has the same goal.
+Three operational mechanics keep Queue DB fast and decoupled from Booking DB:
 
-### Bots
-
-After the shuffle, a fast bot has no advantage, but one with many accounts does. If 10,000 of the million entries belong to one bot operator, that operator can expect 1% of every group of positions. To prevent this, check each account when it joins. Look for signs that several accounts belong to the same person, such as a shared payment card, phone number or address. Apply the ticket limit to each person as well as each account (section 23).
-
-### Using a lottery instead
-
-If the sale doesn't have to be first come, first served, a lottery avoids the rush. For example, people can enter any time for a week:
-
-1. Save one entry for each person, with their choices and the number of tickets they want. Remove entries that share a card or address.
-2. After entries close, shuffle them as you would the queue and save the order.
-3. Go through the order and give each person the first choice that still has enough tickets. Save this as one set of results. Run it as a job, so there isn't a rush.
-4. Give each winner a hold with 48 hours to pay, and then email them. If they don't pay, offer their tickets to the next people in the saved order.
-
-A million entries at 200 bytes each is only 200 MB. The payment calls and emails can also be spread out. A lottery is slower, and buyers can't choose from a live seat map. It suits events where most people will miss out however you sell the tickets.
-
----
-
-## 17. The live seat map
-
-Shoppers need to see seats change, so they don't keep trying to claim seats that have gone. The map can be up to 2 seconds behind, because every claim checks the database.
-
-![The map server reads seat changes, keeps the highest version of each seat in memory, and sends one numbered batch each second. A viewer gets batch 4811 but misses 4812. When 4813 arrives, it isn't the next batch, so the viewer reloads the saved map at batch 4813. It's then ready for 4814.](assets/scarce-resource-reservation/12-seat-map.svg)
-
-### How it works
-
-1. A map server for each event reads the stream of database changes. Each change includes the seat's `version`, so the server ignores any that are older than what it has.
-2. Once a second, it sends all the changes as one numbered batch. It also saves the full map to the CDN with the number of the last batch it includes.
-3. A viewer loads the saved map, at batch 4810 for example, and starts with batch 4811. Each batch must be one higher than the last.
-4. If a batch is missing, the viewer loads the saved map again. The map server keeps each batch for a few seconds, so the viewer can ask for any that were sent while the map was loading.
-
-If a map server restarts, it reads every seat from the database and gives the map a new id. Viewers load the new map when they see that id. This way, a batch number from the old server can't be mixed up with one from the new server. Before the server reads the seats, it saves its place in the change stream. It then applies the changes from that place. Some are already in the seats it read, so it skips those using their versions.
-
-The map shows only whether each seat is free. Expired holds look taken until the expiry worker releases them, which should take less than 5 seconds. Only people with a shopping pass get live updates. That's 6,000 viewers, or 24 Mb/s. Sending them to all million people would use 4 Gb/s, even though most of them can't buy tickets yet.
-
-Server-Sent Events (SSE) work well, because updates only need to go from the server to the viewer. [WebSockets and SSE](../01-request-path/03-websockets-and-sse.md) covers connections, slow viewers and reconnecting. Start with something simpler: viewers can load the 13.5 KB map from the CDN every 2 seconds. With 6,000 viewers, that's 3,000 requests and 324 Mb a second. Use SSE if that's too slow or uses too much data.
+- **Bulk position loading instead of 1M individual updates:** At 10:00, the shuffle worker streams all lobby `entry_id`s, sorts by `HMAC(seed, entry_id)`, writes one immutable ordered file to object storage, and loads positions in large batches (`COPY` into a staging table + partitioned join/swap, or parallel batched KV writes) at ~50,000 rows/s (20 s total) rather than executing 1,000,000 single-row OLTP updates. Clients poll with 0–30 s jitter against read replicas or a key-value cache populated from the same file.
+- **Tracking `active_shoppers`, `show_up_ratio`, and `"sold_out"` asynchronously:** The Queue Service never queries Booking DB directly. It computes `active_shoppers` as passes issued in the last 15 minutes minus distinct accounts whose `booking_paid` or `hold_released` events arrived asynchronously via Kafka, and computes `show_up_ratio` from the rolling 60-second ratio of passes exchanged to positions called. When the Booking Service observes zero remaining `available`, `held`, or `confirming` inventory for `e42`, it emits `event_sold_out` through the outbox; the Queue Service flips `queue_state.state = 'sold_out'` and publishes `{"state": "sold_out"}` to the CDN so the remaining 950,000 waiting buyers stop polling immediately.
+- **10-minute claim window lookup:** Each time the controller advances `serving`, it appends `(event_id, serving, now())` to `serving_history`. When Cara exchanges her position token (`#18,211`), the pass issuer looks up the earliest row where `serving_position >= 18211` to check whether her position was called within the last 10 minutes.
 
 > [!WARNING]
-> A seat that looks free is only a hint. If a claim returns `409`, mark its seats as taken straight away and suggest others nearby. Never put the buyer's hold on a seat just because the map shows it as free.
+> The waiting room must fail closed. Letting everyone through when the queue fails shifts 1,000,000 buyers straight onto the Booking DB and takes down active checkouts too.
+
+| Queue component failure | Resulting behavior |
+| --- | --- |
+| CDN status file goes stale | Waiting buyers pause briefly; positions remain intact |
+| Admission controller crashes | `serving` stops advancing; current shoppers finish normally |
+| Pass issuer fails | No new shoppers enter; existing pass holders finish normally |
+| Queue DB is lost | Clients still hold signed position tokens; restore `serving` from last published status file |
+| API Gateway cannot verify passes | Rejects requests; cached public keys remove runtime dependency on Queue Service |
+| Leaked or over-issued passes | Passes bind to `account_id`; API Gateway enforces a hard per-event claim ceiling (200/s for `e42`) |
+
+**Anti-abuse and lottery alternative:** Randomization defeats fast bots, but a bot operator controlling 10,000 accounts still wins ~1% of early slots. Defend against Denial of Inventory ([OWASP OAT-021](https://owasp.org/www-project-automated-threats-to-web-applications/assets/oats/EN/OAT-021_Denial_of_Inventory.html), repeatedly holding and abandoning seats to starve real buyers) and scalping ([OAT-005](https://owasp.org/www-project-automated-threats-to-web-applications/assets/oats/EN/OAT-005_Scalping.html)) inside the booking transaction without violating lock order:
+
+- Allow at most one active hold per buyer per event (checked while the buyer's `event_buyers` row is locked).
+- Block further holds for an event after two unpaid expirations: instead of trying to mutate Cara's `event_buyers` row during Dan's lazy takeover (which would acquire a second buyer lock after a seat lock and deadlock), count Cara's own expired rows in `hold_requests` (`result = 'held'`, `hold_expires_at <= :now`, `released_early = false`, and no matching `bookings` row; voluntary `DELETE /v1/holds` flips `released_early = true` in the same transaction) on Cara's *next* claim while her `event_buyers` row is already locked. Because `hold_requests` is keyed by `(event_id, buyer_id, client_key)`, that count is fast, durable across new passes or keys, and accurate whether holds expired via worker or lazy takeover.
+- Enforce per-card-token and per-billing-address ticket caps at checkout (locking card/address rows between `event_buyers` and `bookings` in the global lock order).
+
+When live seat selection is not required and demand dwarfs supply by 10× or more, replace the live waiting room with a lottery: collect deduplicated entries for a week (1M entries × 200 B = 200 MB), shuffle offline with a saved seed, allocate choices in a throttled background job, and grant winners 48-hour holds via email.
+
+### Derived live seat map with WAL CDC, versioned snapshots, and SSE batches
+
+If 6,000 admitted shoppers query PostgreSQL directly every 2 seconds for `e42`'s 54,000 seats, read traffic swamps the primary; pushing live updates to all 1,000,000 waiting buyers wastes 4 Gb/s on people who cannot click Claim yet.
+
+Separate high-frequency availability updates from low-frequency business events:
+
+- **WAL-based CDC (Debezium)** streams raw `seats` (`state`, `version`) and `pools` (`taken`, `sell_limit`, `version`) changes straight from PostgreSQL's write-ahead log to the Map Server. Reading the WAL avoids writing an extra `outbox` row on every single hold and expiry (cutting write amplification on the primary during hot sales).
+- **Transactional `outbox`** (Section 5) carries business domain events (`ticket_issued`, `booking_paid`, `event_sold_out`) that require explicit schema contracts for Ticket Delivery, Queue feedback, and Search/Analytics.
+
+![Booking DB WAL CDC stream feeds a per-event Map Server holding max(version) per seat and pool bucket in RAM, maintaining both a 13.5 KB bitmap and a top-50 contiguous block index, and publishing 1-second numbered batches over SSE and CDN snapshots. When a viewer receives batch 4811, misses 4812, and sees 4813, it detects the gap and reloads snapshot 4813 from CDN before resuming at 4814.](assets/scarce-resource-reservation/10-seat-map.svg)
+
+**(1) Monotonic version filtering and best-available index:** Each mutation increments `seats.version` or `pools.version`. The Map Server for `e42` keeps the highest seen version per seat and per pool bucket in RAM, ignoring any reordered or duplicate stream event with a lower version. From that in-memory state it serves two read paths: a 13.5 KB 2-bit availability bitmap (published every second as a numbered SSE delta batch and a CDN snapshot) and a per-price-level ranked index of contiguous free blocks (answering the Booking Service's "best available" top-50 candidate lookup without scanning PostgreSQL). On restart, the Map Server records its CDC stream offset *before* scanning the DB, generates a fresh `map_id` (forcing viewers to reload so batch numbers never collide across restarts), and replays from the saved offset filtering by `version`.
+
+**(2) Viewer gap recovery:** A shopper loads the CDN snapshot (`#4810`), opens an SSE connection (restricted to valid shopping-pass holders), and applies `#4811`. When `#4813` arrives without `#4812`, the client detects the sequence gap, reloads the latest CDN snapshot (`#4813`), pulls any tiny delta emitted during the load from the Map Server's short ring buffer, and resumes at `#4814`.
+
+**Local map bandwidth sizing (`e42`):**
+
+```text
+Live seat changes   36 held/s + 9 released/s  = 45 changes/s (~500 B/s per viewer)
+SSE (6k shoppers)   6,000 × 500 B/s × 8 bits  = 24 Mb/s (vs 4 Gb/s for 1M viewers)
+2 s CDN polling     6,000 / 2 s × 13.5 KB     = 3,000 req/s (324 Mb/s on CDN)
+```
+
+Start with simple 2-second CDN snapshot polling; upgrade to SSE ([WebSockets and SSE](../01-request-path/03-websockets-and-sse.md)) only when polling bandwidth or freshness lag requires it.
+
+> [!WARNING]
+> The seat map is a visual hint, never an authority. If a claim returns `409 Conflict`, immediately grey out those seats in the client UI and suggest nearby blocks without waiting for the next batch.
 
 ---
 
-## 18. Dates and times
+## 8. Extending the inventory model: dates, multi-shard trips, and post-booking lifecycle
 
-### Rooms for several nights
+The Stagefern core covers single-event seats and standing pools. Real reservation systems introduce three additional demands: time-scoped inventory (hotels, meeting rooms, trains), orders spanning multiple shards (connecting flights), and post-sale changes (cancellations, waitlists, exchanges, and external channels).
 
-A hotel has two double rooms. For each night, it stores a row with the limit and the number taken. Zoe wants to stay on Monday and Tuesday, which takes one transaction:
+### Choosing the right inventory storage shape
 
-1. Check that bookings are open, lock Zoe's buyer row and look for a saved result, as in section 11.
-2. Lock the Monday and Tuesday rows in date order. Both must be there, and each must have at least one room left.
-3. Add 1 to `taken` for both nights, and save a hold that lists both nights.
+Promise the narrowest commitment the product allows, and match the database schema to that promise.
 
-If Tuesday is full, neither night changes. If a row is missing because the hotel hasn't opened that night, the claim fails. To release the hold, change its state first. If that works, subtract 1 from both nights in the same transaction, as in section 14. Expired holds also still count until they're released, so try those steps before saying that the hotel is full.
+![Five inventory schemas matched to the buyer promise: per-seat rows, identical-unit pool counters, hotel nightly stock rows, PostgreSQL GiST exclusion constraints for arbitrary time ranges, and route-segment bitmasks for trains.](assets/scarce-resource-reservation/11-storage-shapes.svg)
 
-### Choosing rooms at check-in
+**Multi-night hotels and deferred room assignment:** Store one row per `(property_id, room_type, night)` with `sell_limit` and `taken`. Zoe's Monday–Tuesday stay locks both night rows in ascending date order inside one transaction, verifies `taken + 1 <= sell_limit` on both, and increments both (or neither).
 
-Zoe needs the same room for both nights, so it might seem that the hotel has to check each room separately. Usually it can just count rooms, and choose one when Zoe arrives.
+Why not assign Zoe to physical Room `201` at booking time? Suppose a hotel has two identical double rooms, and Yuri already holds `201` on Monday while Xan holds `202` on Tuesday:
 
-Suppose Xan has booked Tuesday and Yuri has booked Monday. Each night still has one room free, but Zoe may not be able to stay in the same room:
+![Left: pre-assigning Yuri to 201 on Monday and Xan to 202 on Tuesday leaves no single room free for both nights, blocking Zoe. Right: counting nightly stock and assigning rooms at check-in puts Zoe in 201 for both nights and Yuri and Xan in 202.](assets/scarce-resource-reservation/12-room-assignment.svg)
 
-![Left: Yuri is tied to room 201 on Monday and Xan to room 202 on Tuesday. Each night has one free room, but they're different, so Zoe can't stay in one room for both nights. Right: rooms are chosen at check-in. Yuri gets 202 on Monday, Zoe gets 201 for both nights, and Xan gets 202 on Tuesday.](assets/scarce-resource-reservation/13-room-assignment.svg)
+By the interval partitioning theorem ([UW CSE 421](https://courses.cs.washington.edu/courses/cse421/23au/lectures/lecture05-greedy.pdf)), as long as all rooms in a pool are fungible and none are pre-pinned, the minimum rooms needed equals the peak nightly count; every guest who arrives is guaranteed one uninterrupted room for their entire stay. In a simulation of 2,000 hotels (20 rooms each, 704,306 stays accepted by nightly counts), deferred check-in assignment seated 100% of stays, whereas greedy room assignment at booking time blocked 63,226 stays (8%) due to fragmentation. If a guest pays extra for a specific room or requires an accessible room, isolate those rooms in their own pool; mixing pre-assigned stays into a shared pool turns feasibility checking into an [NP-complete precoloring extension problem](https://portal.mardi4nfdi.de/wiki/Item:Q1198648). Restaurants use the exact same pattern by counting tables per size per seating slot and assigning physical tables on arrival.
 
-If the hotel has already put Yuri in 201 and Xan in 202, only 202 is free on Monday and only 201 on Tuesday. If it waits to choose, Yuri can have 202 on Monday. Zoe can have 201 for both nights, and Xan can have 202 on Tuesday.
-
-**If the rooms are identical and nobody has a room in advance, nightly counts are enough.** When a guest arrives, count that stay and every stay that already has a room that night. The counts never allow more stays than rooms, so at least one room must be free for the new guest. No future stay has been given that room, so the guest can keep it until they leave. This is the [interval partitioning](https://courses.cs.washington.edu/courses/cse421/23au/lectures/lecture05-greedy.pdf) result: the number of rooms needed is the largest number in use at one time.
-
-In 2,000 simulated hotels with 20 rooms, every one of the 704,306 stays accepted by the counts got one room for its whole length. If each stay was given the first suitable room when it was booked, 63,226 stays had no single room free, even though the counts had enough. That's 8% of the stays that the counts would have allowed.
-
-Counts aren't enough if:
-
-- Some stays already have rooms. A guest may have paid for room 201, or need an accessible room. Give rooms like that their own pool. If a fixed stay still has to share a pool, find a room for every stay before accepting a new one. This can be hard. Even if each room has at most two fixed stays, it's [an NP-complete problem](https://portal.mardi4nfdi.de/wiki/Item:Q1198648) in general. Give the search a time limit and keep the number of fixed stays small.
-- A room can't be used. Lower the limit for each affected night. If a night is already over its limit, treat it like an overbooked night (section 21).
-- A guest stays longer. Check every extra night before agreeing, even though the guest already has a room. Other bookings may need it.
-
-Restaurants can use the same approach. They can count the tables of each size for each time, and choose a table when the guests arrive.
-
-### Exact times
-
-A meeting room can be booked for any length of time, so there's no fixed set of rows to lock. Each booking has its own row. PostgreSQL can stop bookings for the same room from overlapping:
+**Arbitrary time intervals (meeting rooms, rentals):** When bookings can start and end at any minute, there is no fixed set of slot rows to lock. Store one row per booking and enforce non-overlap inside PostgreSQL with a [GiST exclusion constraint](https://www.postgresql.org/docs/18/rangetypes.html#RANGETYPES-CONSTRAINT):
 
 ```sql
 CREATE EXTENSION btree_gist;
 CREATE TABLE room_bookings (
   booking_id      text PRIMARY KEY,
   room_id         text NOT NULL,
-  during          tstzrange NOT NULL,         -- '[10:00, 11:00)'
+  during          tstzrange NOT NULL,         -- half-open '[10:00, 11:00)' includes cleaning buffer
   state           text NOT NULL CHECK (state IN ('held', 'confirming', 'booked', 'ended')),
   hold_expires_at timestamptz,
   EXCLUDE USING gist (room_id WITH =, during WITH &&)
@@ -1124,604 +884,371 @@ CREATE TABLE room_bookings (
 );
 ```
 
-`[10:00, 11:00)` includes 10:00 but not 11:00, so another booking can start at 11:00. If each meeting needs 15 minutes for cleaning, include that time in `during`. The booking's displayed end time can be a separate column.
+Half-open `[10:00, 11:00)` lets the next booking begin cleanly at `11:00`. Because partial index predicates cannot call volatile `now()`, mark overlapping expired holds `ended` inside the same transaction before inserting. Handle conflict error `23P01` as "slot taken", and retry deadlock `40P01` (which PostgreSQL can raise when two overlapping inserts race inside GiST indexing). Always store exact UTC timestamps alongside the venue's IANA time zone (plus local wall time for recurring meetings across daylight-saving changes). For shared multi-unit time capacity (such as 50 GPUs), use fixed 15-minute bucket rows locked in time order (coarser daily buckets for multi-week jobs).
 
-This [exclusion constraint](https://www.postgresql.org/docs/18/rangetypes.html#RANGETYPES-CONSTRAINT) applies to expired holds too. Its condition can't check the current time, because [index functions must always give the same result for the same input](https://www.postgresql.org/docs/18/sql-createindex.html). First, change any overlapping expired holds to `ended`, and then insert the new one in the same transaction. If a valid booking overlaps it, the insert fails with error `23P01`.
+**Train route segments:** A train stopping at `A–B–C–D–E` has 4 segments encoded as a bitmask per seat. Booking `A → C` (bits 1 and 2, mask `3`) runs `UPDATE train_seats SET used = used | 3 WHERE train_id = 'tr8' AND seat_id = '5A' AND (used & 3) = 0`, allowing another passenger to book `C → E` on the same seat. Because bits do not store who set them, always gate releases on transitioning a `segment_holds` row from `held` to `released` in the same transaction before clearing bits.
 
-If two people try to book the same room for overlapping times at the same moment, each insert can wait for the other. PostgreSQL [cancels one of them](https://github.com/postgres/postgres/blob/REL_18_STABLE/src/backend/executor/execIndexing.c) with a deadlock error, `40P01`. Run that transaction again. It will either succeed or find that the time is taken.
+**Overbooking and external partner channels:** Hotels and airlines sometimes set `sell_limit` above physical capacity to offset no-shows. Consider a 100-room hotel where guests show up with 95% independent probability, each occupied room earns `$150` (no-shows pay `$0`), and walking a bumped guest costs `$400`:
 
-Store `during` as exact moments, and save the place's time zone too. For a recurring 10:00 meeting, also store the local time. Daylight saving or a new time zone rule can change the exact moment.
-
-### Fixed times, shared capacity and trains
-
-- Fixed appointments, such as 10:00, 10:15 and 10:30, can have a row for each time, like seats.
-- Shared capacity, such as 50 GPUs, can have a row for each 15 minutes. A booking for four and a half hours updates 18 rows in time order, and needs all of them to have enough GPUs. Use longer periods for long bookings. A three-week booking would need 2,016 rows of 15 minutes, but only 21 daily rows.
-- Train seats can be sold for part of a route. If a train stops at A, B, C, D and E, it has four parts, and each seat has four bits. A trip from A to C uses the first two. This update claims them if they're both free:
-
-```sql
-UPDATE train_seats
-   SET used = used | 3                        -- bits 1 and 2: A to B and B to C
- WHERE train_id = 'tr8' AND seat_id = '5A'
-   AND (used & 3) = 0;
-```
-
-Another passenger can take the same seat from C to E, which uses the last two bits. To release part of a seat, first change its hold's state. If that works, clear its bits in the same transaction. Bits don't show who reserved them, so another hold's bits could be cleared if you skip that check.
-
----
-
-## 19. Booking across two shards
-
-A trip, `trip-5`, needs a seat on flight `f1` and another on `f2`. They're on different shards, so one ordinary database transaction can't claim both. If you pay first and then turn each hold into a booking, one hold might expire in between. The customer would have paid for both but have only one flight.
-
-![Trip-5's shard asks f1's and f2's shards to move their holds to confirming. Each saves yes or no. If both say yes, the trip gets its payment approved, saves the decision to sell, and tells both shards. Only that saved decision can change a confirming seat. If a release arrives before the request to confirm, it ends the hold, so the late request gets a no.](assets/scarce-resource-reservation/14-two-shards.svg)
-
-1. **Hold both.** Each shard makes its own hold: `h51` for `f1` and `h52` for `f2`. Each has a deadline.
-2. **Ask both to confirm.** When checkout starts, the trip's home shard saves `trip-5` as `preparing`. It asks each flight's shard to move its hold to `confirming` for `trip-5`. Each shard saves a yes or no, and gives the same answer if it's asked again.
-3. **Get the payment approved.** If both say yes, save the payment step and ask Fernpay to reserve the money. Don't collect it yet.
-4. **Save the decision.** If payment is approved, the home shard saves `sell` and the step to collect the money. If not, it saves `cancel`. Once saved, a decision never changes.
-5. **Tell both shards.** They mark their seats as sold or release them. Keep sending the decision until both reply. Once `sell` is saved, it's safe to collect the money, because both seats are in `confirming` and can't go to anyone else.
-
-While a seat is `confirming`, its shard can't release it because of a timeout. Only a saved decision can change the seat. If the home shard is down, the seats stay in `confirming` until it returns, so it needs copies and a recovery worker. This is the main cost of two-phase commit, and [Distributed Transactions](../06-consistency/03-distributed-transactions.md#7-the-blocking-problem) explains why. Here, it only blocks the trip's seats, and no database transaction stays open.
-
-Messages can arrive out of order. Suppose the home shard gives up and sends a release, and it arrives before the earlier request to confirm. The release ends the hold even if it's still `held`. When the late request arrives, `h52` is no longer active, so the answer is no. Without this rule, the late request could move the seat to `confirming` after the trip has been cancelled.
-
-This simulation used 9,000 trips, with messages that were delayed, repeated or out of order:
-
-| Version | Paid without getting both flights | Got exactly one flight | Stuck in `confirming` |
-| --- | ---: | ---: | ---: |
-| This design | 0 | 0 | 0 |
-| Pay, then confirm each hold | 3,538 | 1,024 | 0 |
-| Shards release `confirming` seats after a timeout | 1,298 | 316 | 0 |
-| Releases ignore seats that are still `held` | 0 | 0 | 155 |
-
-These steps depend on each shard being able to save `confirming`. Another airline's API might only offer a hold with a time limit. In that case, use a [saga](../06-consistency/03-distributed-transactions.md#13-sagas-when-commit-is-too-expensive). Save each step before its call, and book the part that's hardest to cancel last. If one part fails, cancel the others or refund the customer. Some cancellations have fees, so decide who pays before you start selling these trips.
-
-Shards only need these steps when different services or databases own the items. If one service often books several items together, try to put them on the same shard. Some distributed databases can also update both in one transaction, but each commit takes longer.
-
----
-
-## 20. Cancellations, exchanges and waitlists
-
-### Cancelling a paid booking
-
-Suppose the theatre's rules let Cara cancel `booking-h7`. There are two possible problems. If 14C is sold again while Cara's ticket still works, two people could get in. If the refund is sent before the cancellation is saved, a failover could lose the record of the cancellation, so Cara could keep both the ticket and the money.
-
-One transaction locks `booking-h7`, then 14C. It checks that the rules still allow the cancellation, and then:
-
-1. Changes the ticket from `valid` to `void`. If it has already been used, the transaction stops.
-2. Changes the booking to `cancelled`.
-3. Saves `refund-h7`, with the amount the rules allow.
-4. Makes 14C available. If the event has a waitlist, it keeps the seat for the people on it.
-
-After that commit reaches another region, Stagefern asks Fernpay for the refund, using `refund-h7` as the key. The seat can be sold again while the refund is still pending, because Cara's ticket no longer works. If the refund fails, staff follow it up without changing the seat.
-
-![One transaction changes Cara's ticket from valid to void, cancels booking-h7, saves refund-h7, and makes seat 14C available only to the waitlist. Stagefern then asks Fernpay for the refund. Separately, a worker claims 14C for Eli as hold h30, with 30 minutes to pay. If Eli doesn't pay, the seat is offered to the next person.](assets/scarce-resource-reservation/15-cancellation.svg)
-
-A ticket scanner may be offline and still accept a ticket that's now void. If scanners can work offline, stop reselling seats early enough for every scanner to get the changes. Two hours before doors open might be enough. After that, a returned seat can only be sold where staff can check tickets online.
-
-### Waitlists
-
-When a seat comes back, don't put it on public sale and then email the waitlist. Someone else could take it before anyone on the list. Instead:
-
-1. Turn on the waitlist by changing the event's row under its exclusive lock (section 26). From then on, claims don't take over expired seats. Every transaction that releases a public seat sets its `allocation` to `waitlist`, so public claims can't take it.
-2. A worker finds the first person on the list who could use the seat. It claims the seat for them with section 11's transaction, but gives them 30 minutes to pay. This also checks their ticket limit. Eli gets 14C as `h30`.
-3. After that commit reaches another region, Stagefern emails Eli. If the email came first and the hold were lost in a failover, Eli would have an offer for a seat that isn't reserved.
-4. If Eli doesn't pay, the expiry worker keeps the seat for the waitlist, and the next person gets an offer. If nobody else can use the seat, change its `allocation` back to `public`.
-
-The worker locks the buyer before the seat, so it follows the same lock order as other claims. If one transaction both released the seat and gave it to Eli, it would already have locked the seat when it needed to lock Eli's row. That breaks the lock order and could cause a deadlock.
-
-### Exchanges
-
-Cara wants to swap 14C for 12A, which costs $10.00 more. Keep 14C sold to `booking-h7` until the new seat has been paid for:
-
-1. Hold 12A as `h31`.
-2. Start its checkout with a new booking, `booking-h31`, for the extra $10.00. The new booking saves which seat and ticket it will replace.
-3. After Fernpay approves the $10.00, one transaction locks both bookings and both seats in order. It checks that 14C's ticket is still `valid`, voids it and creates one for 12A. It also marks 12A as sold, changes `booking-h31` to `capturing`, takes 14C out of `booking-h7`, and releases it.
-4. Collect the $10.00. If that fails for good, ask Cara for another payment. Cara keeps 12A, because 14C may already belong to someone else.
-
-If the $10.00 isn't approved, 12A is released and Cara keeps 14C. If the check in step 3 fails, perhaps because Cara has already cancelled 14C, 12A is released and the payment is cancelled. This means that 14C can't be both cancelled and exchanged. The ticket limit doesn't count the seat being replaced. If the new seat costs the same or less, steps 1 and 3 can be one transaction with no payment. Any refund is saved as its own payment step. Work out later refunds from the payments for each seat, so a later cancellation doesn't refund too much.
-
-### Transferring a ticket
-
-If Cara gives the ticket to Dan, one transaction voids Cara's ticket and creates a new one for Dan. The unique index allows only one live ticket for each seat, so if two transfers start together, only one works. Dan's ticket has a new barcode, so Cara's screenshot doesn't work. A resale also needs a payment, so don't change the ticket until the buyer's payment has been approved.
-
-### Cancelling an event
-
-First, close sales using the event's lock (section 26). For each paid booking, void its tickets, cancel it, and save a refund step. If a booking is still `authorizing`, cancel it and its payment. If it's `capturing`, wait for the result. Once the money is captured, cancel the booking and refund it. Process the bookings in small batches. If the job stops, it can safely start again, because each refund has its own key. At 50 refunds a second, 20,000 orders take about 7 minutes to send. Fernpay and the banks may take longer to finish them. For a postponed event, keep the bookings and tickets unless the buyer asks for a refund.
-
----
-
-## 21. Overbooking
-
-Some guests don't arrive, so a hotel can sell more rooms than it has. Suppose it has 100 rooms, and each guest arrives with a 95% chance, independently of the others. Each occupied room earns $150 and a guest who doesn't arrive pays nothing. If the hotel is full, it costs $400 to move a guest to another hotel:
-
-| Rooms sold | Average rooms used | Chance of moving at least one guest | Average guests moved | Average profit a night |
+| Rooms sold (`sell_limit`) | Avg rooms occupied | Chance of bumping >= 1 guest | Avg guests bumped | Expected nightly profit |
 | ---: | ---: | ---: | ---: | ---: |
-| 100 | 95.0 | 0% | 0 | $14,250 |
-| 102 | 96.9 | 3% | 0.04 | $14,513 |
-| 103 | 97.7 | 11% | 0.14 | $14,598 |
-| 104 | 98.4 | 23% | 0.37 | $14,617 |
-| 106 | 99.4 | 56% | 1.29 | $14,394 |
+| 100 | 95.0 | 0% | 0.00 | `$14,250` |
+| 102 | 96.9 | 3% | 0.04 | `$14,513` |
+| 103 | 97.7 | 11% | 0.14 | `$14,598` |
+| 104 | 98.4 | 23% | 0.37 | `$14,617` |
+| 106 | 99.4 | 56% | 1.29 | `$14,394` |
 
-At 104 rooms, profit is highest, but the hotel moves at least one guest on 23% of nights. At 103 rooms, that happens on 11% of nights, and profit is only $19 lower. That's probably a better choice, because $400 may not cover bad reviews and lost customers.
+Selling 104 rooms adds only `$19/night` over 103 while more than doubling the chance of walking a guest (23% vs 11%), ignoring brand damage and correlated shocks (cancelled flights). Never overbook physical safety caps (standing crowds) or specific assigned seats; for flights, factor in statutory involuntary-bumping compensation (up to [`$1,075` or `$2,150`](https://www.govinfo.gov/content/pkg/FR-2024-10-24/html/2024-23588.htm) under US DOT rules).
 
-In practice, guests don't decide independently. A cancelled flight or conference can change many plans at once, so use data from similar nights and test the limit on past bookings. If guests pay even when they don't arrive, work out the profit again. The business sets this limit, and the night's `sell_limit` holds the result. Claims use the same update as before. Each change to the limit is approved, dated and limited to certain nights.
+When external partners sell the same inventory, either carve out dedicated allocations transactionally (moving 500 standing units from `standing` to `partner-a`, and returning only unused `sell_limit - taken` after cutoff while active holds drain) or ingest asynchronous partner bookings idempotently under the partner's booking ID, incrementing `taken` even above `sell_limit` and opening an operational conflict case rather than dropping a booking the customer already paid for. Offline box offices similarly receive dedicated seat allocations before disconnecting and reconcile before returning unsold stock.
 
-Before you allow overbooking, decide:
+### Multi-shard bookings (`trip-5`: flights `f1` and `f2`)
 
-- Who gets moved? Ask for volunteers first.
-- What does the guest get? For flights, US rules limit the required payment to [$1,075 or $2,150](https://www.govinfo.gov/content/pkg/FR-2024-10-24/html/2024-23588.htm), depending on the delay. Airlines can offer more. Other countries have their own rules.
-- Who pays, and who approves it? Record each guest moved and the cost. Include that cost when you set the next limit.
+When a single order spans resources on separate shards or services (`trip-5` needs a seat on flight `f1` and connecting flight `f2`), one local SQL transaction cannot claim both. Collecting payment first and confirming each shard afterward lets one hold expire mid-flight; in a 9,000-trip simulation, that sequence left 3,538 buyers paying without getting both flights and 1,024 stuck with one flight.
 
-Never overbook a limit that's there for safety, such as the size of a standing crowd. Don't overbook a specific seat either.
+When both shards support Stagefern's `confirming` state, coordinate an application-level two-phase commit ([Distributed Transactions](../06-consistency/03-distributed-transactions.md#7-the-blocking-problem)) with durable state on the trip's home shard (and no open DB transaction across RPCs):
 
----
+![Left: Trip Shard prepares f1 (h51) and f2 (h52) into confirming (no local timeout), authorizes payment via Fernpay, durably commits sell, and retries delivery plus capture until acknowledged. Right: if cancel arrives at f2 before a delayed prepare, f2 ends the still-held h52 so the late prepare returns NO instead of sticking in confirming.](assets/scarce-resource-reservation/13-two-shards.svg)
 
-## 22. Selling in several places
+**(1) Prepare both shards:** After holding `h51` on `f1` and `h52` on `f2`, the Trip Shard saves `trip-5` as `preparing` and asks both shards to move their holds to `confirming` for `trip-5`. Each shard persists its `YES` or `NO` vote idempotently. Once `confirming`, a participant shard cannot release the seat on a local timeout; only a committed decision from the Trip Shard can change it.
 
-If the box office, website and call centre all use the booking service, they follow the same rules. The harder cases are sales made somewhere else.
+**(2) Authorize payment:** Only if both shards vote `YES` does the Trip Shard save a payment step and authorize funds (manual capture) with Fernpay.
 
-### Setting tickets aside
+**(3) Persist the irreversible decision:** On approval, the Trip Shard durably commits `decision = 'sell'` and `capture`; on decline or any `NO` vote, it commits `decision = 'cancel'`. A background worker retries delivering that decision to both shards until acknowledged. Capture is safe as soon as `sell` commits because both seats are pinned in `confirming`.
 
-Suppose a travel company gets 500 standing tickets to sell until 1 May. They go in their own pool, `partner-a`. One transaction locks the two pools in order. It checks that the `standing` pool has at least 500 tickets left, lowers its `sell_limit` by 500, and raises `partner-a`'s limit by 500.
+**(4) Out-of-order cancel rule:** If the Trip Shard aborts and its `cancel` reaches `f2` *before* the slow `prepare`, `f2` must end `h52` even though it is still `held`. When the late `prepare` arrives, `h52` is inactive and `f2` returns `NO`. Skipping that rule left 155 seats permanently stuck in `confirming` across 9,000 simulated trips:
 
-On 1 May, another transaction moves only the unsold tickets back. It lowers `partner-a`'s limit to its current `taken` and raises the limit of `standing` by the same amount. Tickets in unpaid holds still count towards `taken`, so they stay in `partner-a` for now. The job keeps running until none of those holds are left, so it also moves tickets that are released later. Numbered seats work in a similar way. Their `allocation` says who can buy them. A seat can be moved to `public` only if it's available, or its hold has expired.
-
-### Sales made in another system
-
-Hotels often sell rooms through partner sites that keep their own counts. If a partner sells the last room before its count is updated, the hotel hears about the booking after it has been made. The hotel can't reject it like a new request, because the guest already has a booking.
-
-Save the booking under the partner's unique booking number, so that repeated messages don't create it twice. Add it to each night's `taken` even if that goes above `sell_limit`. Then open a case with an owner and a deadline. As with overbooking, the hotel might upgrade the guest, move them to another hotel or contact the partner. Any direct booking that's already been confirmed stays in place too.
-
-If two partners sell the same specific room, only one can have it. Save both bookings, but tie the room to only one of them. The other goes to a case, so staff can find another room. Never replace one booking with the other without telling anyone.
-
-To reduce these cases, send updates to partners quickly and keep the last few rooms off their sites. Compare confirmed bookings and the remaining count with each partner every day. If updates stop reaching a partner, ask it to stop selling. Until it confirms that it has, keep enough rooms back to cover what it might still sell.
-
-A box office that has to work offline needs its own seats and tickets. Give them to it before it disconnects, and don't sell them anywhere else until it's connected again and its sales have been recorded.
-
----
-
-## 23. Security and abuse
-
-### Taking seats without buying them
-
-A bot can hold seats, let the holds end and then hold them again, so nobody else can buy them. OWASP calls this [Denial of Inventory](https://owasp.org/www-project-automated-threats-to-web-applications/assets/oats/EN/OAT-021_Denial_of_Inventory.html). It's different from [scalping](https://owasp.org/www-project-automated-threats-to-web-applications/assets/oats/EN/OAT-005_Scalping.html), where someone buys the tickets to resell them.
-
-- Allow each buyer to have only one active hold for an event. Check this in the same transaction as the ticket limit.
-- After two of a buyer's holds for an event end without a checkout, don't give that buyer another. Count them in the booking database, so a new idempotency key or shopping pass doesn't reset the count.
-- Look for accounts that often let holds end and share a card, device, address or network. Use several signs together, because many people can share one network.
-- Monitor the share of seats in unpaid holds. If it rises quickly, check the accounts before changing the rules for everyone.
-
-### Ticket limits
-
-Section 11 checks each account's limit before it makes a hold. At checkout, Stagefern can also check the payment card and billing address, because one person might use several accounts. In the same transaction, it locks a row for each card and address, in order. It counts active holds and completed bookings that use them, then starts the checkout only if the limits allow it. To use this, put these rows between the buyer's row and the booking in the lock order. Use a code from Fernpay that identifies the card without storing its number. People can share a card or address, so staff need a way to review mistakes.
-
-### Checking every request
-
-- Take the buyer's id from the signed-in session or pass, never from the request body.
-- Use long, random ids for holds. Still check that each hold belongs to the buyer, because someone else might find out its id. `h7` is a short name for this note.
-- Check that the pass is for this event and allows these seats. The server sets the price, so never use one from the request.
-- Verify each payment webhook, save it, and then process it, as [Payments and Ledgers](14-payments-and-ledgers.md#12-when-a-card-payments-result-is-unknown) explains.
-- Make barcodes hard to copy. Changing them often helps, but an offline scanner needs a way to check the changing codes. Scanners also need to know which tickets are void.
-- Staff tools use the booking service and save who made each change. Releasing many seats at once needs a second person's approval. Nobody should run one-off SQL changes on a live sale.
-- Don't show buyers' details in the seat map, queue token, hold id or logs.
-
----
-
-## 24. Several regions
-
-### One place decides
-
-Each event has one home region. Its claims, bookings and expiry jobs all use the primary database in that region. If two regions accepted claims separately, each could give 14C to a different person. Distant buyers can still load pages and the seat map from a nearby CDN. The extra network time affects only holds, checkouts and changes.
-
-Each shard has the same five copies as in [Payments and Ledgers](14-payments-and-ledgers.md#22-several-regions): two in east, two in central and one in west. An ordinary commit waits until three copies have it, so at least one is outside the home region. That usually takes about 15 ms. The leader must be chosen safely, and the old one must be stopped before the new one accepts changes. The two copies left in a disconnected region can't form the required group of three.
-
-### Which commits need to wait
-
-A commit must wait if Stagefern will do something afterwards that a failover can't undo. These include starting a checkout, marking seats as sold, saving a cancellation or refund, creating a ticket, and making an offer that will be sent by email. Otherwise, a failover could lose a sale and sell the seat again. It could also lose the only record of a payment Stagefern has already asked for.
-
-A buyer's own hold, or a release, doesn't need to wait, because nothing outside the database depends on it. PostgreSQL lets [each transaction choose](https://www.postgresql.org/docs/18/runtime-config-wal.html#GUC-SYNCHRONOUS-COMMIT) whether to wait. A hold uses `SET LOCAL synchronous_commit = local`, which waits only for the primary's disk. A checkout uses the normal setting, `on`.
-
-This works because copies receive database changes **in order**. Every copy with a later change also has all the earlier ones. If `booking-h7` has reached three copies, the hold it came from has too.
-
-![The primary's log has hold h7, the start of booking-h7's checkout, 14C's sale, and then hold h9 on 14D. The first three changes have reached another region, but h9 hasn't. After a failover, 14C is still sold to booking-h7. H9 is gone and 14D is available. Dan's checkout for h9 is rejected, and no payment was requested.](assets/scarce-resource-reservation/16-failover.svg)
-
-Suppose Dan holds 14D as `h9` just before the primary fails. If that hold hasn't reached another copy, the new primary doesn't have it and shows 14D as available. Someone else can hold the seat. If Dan tries to check out with `h9`, the new primary rejects it and no payment is requested. Dan loses the seat, but it isn't sold twice. At 12 holds a second, a copy that's 100 ms behind would be missing about one hold.
-
-This simulation used 5,000 failovers. A commit that waits keeps its row locked until another region has the change:
-
-| Version | Seats with two tickets | Payment requests with no record | Confirmed holds lost |
+| Multi-shard strategy (9,000 trips) | Paid without both flights | Got only 1 flight | Stuck in `confirming` |
 | --- | ---: | ---: | ---: |
-| Every commit waits | 0 | 0 | 0 |
-| This design: holds and releases don't wait | 0 | 0 | 1,038 |
-| Only sales wait | 0 | 2,851 | 1,225 |
-| Nothing waits | 2,653 | 2,851 | 1,225 |
+| Durable 2PC + early-cancel rule (this design) | **0** | **0** | **0** |
+| Pay first, then confirm each hold | 3,538 | 1,024 | 0 |
+| Allow participant shards to time out `confirming` | 1,298 | 316 | 0 |
+| Ignore `cancel` arriving while hold is still `held` | 0 | 0 | 155 |
 
-"Only sales wait" shows why checkout must wait too. It didn't sell seats twice, but Stagefern had already asked for payments that the new primary had no record of. The simulation had a failover in every run and copied changes slowly, so failures happened much more often than normal.
+The cost of 2PC is blocking: if the Trip Shard goes down mid-commit, `f1` and `f2` stay `confirming` until the Trip Shard recovers (mitigated by 5-copy replication). If an external airline API only offers expiring holds and cannot honor `confirming`, use a [Saga](../06-consistency/03-distributed-transactions.md#13-sagas-when-commit-is-too-expensive): persist each step before calling out, book the hardest-to-cancel leg last, and compensate prior legs on failure. Whenever two items are routinely booked together inside one company, colocate them on the same shard to avoid distributed commit entirely.
 
-Start by making every commit wait, because that's simpler. Only let holds skip it if their delay or the lock on a busy pool is a problem. This design needs a database with ordered replication and a setting for each transaction. Don't assume that every database works this way.
+### Cancellations, waitlists, exchanges, and transfers
 
-If a commit is waiting and the client disconnects, check the hold or payment step on the current primary. If the primary restarts during the wait, PostgreSQL [treats the transaction as committed](https://www.postgresql.org/docs/18/warm-standby.html#SYNCHRONOUS-REPLICATION-HA), even if no other copy received it. Finding the change on the primary isn't enough to show that it's safe. A worker first makes its own commit that waits, and only then sends the payment step. This proves that the step has also been copied, because changes are copied in order.
+Returning a sold seat introduces two hazards: reselling `14C` while Cara's barcode still scans at the gate, or refunding Cara before durably recording the cancellation (letting a failover leave Cara with both refund and ticket). And if the event has a waitlist, putting `14C` back into `public` stock lets random shoppers snatch it before Eli, who is first in line.
 
-### During a failover
+![Transaction 1 locks booking-h7 then 14C, voids Cara's ticket, cancels booking-h7, saves refund-h7, and sets 14C available with allocation='waitlist'. Transaction 2 lets the waitlist worker lock Eli in event_buyers first (preserving global lock order), claim 14C as hold h30, replicate, and then email Eli.](assets/scarce-resource-reservation/14-cancellation-waitlist.svg)
 
-1. Stop letting in new shoppers, and stop the old primary.
-2. Choose a new primary that has all confirmed sales and payment steps. Update the routing, so API servers and workers use only that primary.
-3. Keep claims, checkouts and expiry workers paused. Check that the new primary can save to three copies.
-4. If the outage lasted a minute, add a minute to holds that haven't expired. Include holds that ended during the outage, as long as nobody has taken those seats. Check seats and pool holds. Don't change payment deadlines, because their normal checks will find late results.
-5. Turn on claims and checkouts, followed by the expiry workers. Then let shoppers in slowly, while watching the database and payment results.
+**(1) Atomic cancellation and waitlist gating:** Add `has_waitlist boolean NOT NULL DEFAULT false` to `events`, toggled under `pg_advisory_xact_lock(:event_lock)` so in-flight public claims drain before waitlist rules activate. While `has_waitlist = true`, public claims disable lazy takeover of expired holds, and every release path (cancellations, timeouts, and Section 4's expiry worker via `allocation = CASE WHEN :has_waitlist THEN 'waitlist' ELSE allocation END`) routes freed seats to `allocation = 'waitlist'` so ordinary shoppers cannot snatch them. To cancel `booking-h7`, one transaction locks `booking-h7` then `14C`, verifies the ticket is still `valid` (aborting if already `used`), flips the ticket to `void`, marks `booking-h7` `cancelled`, inserts `refund-h7`, and returns `14C` to `available` with `allocation = 'waitlist'`. After commit, the payment worker sends `refund-h7` to Fernpay. The seat can re-enter circulation immediately because Cara's ticket is voided, unless venue scanners run offline, in which case halt resale of cancelled seats early enough (for example, 2 hours before doors open) for every scanner to sync void lists.
 
-Step 4 is a product choice. A fixed rule, such as "add the length of the outage, up to 5 minutes", can apply to every buyer. Start the expiry workers after changing the deadlines. Otherwise, they could release seats before their extra time is added.
+**(2) Separate waitlist claim (preserving lock order):** A separate waitlist worker picks Eli, locks `('e7', 'eli')` in `event_buyers` *before* locking `14C`, checks Eli's ticket limit, and claims `h30` with a 30-minute hold. Splitting cancellation and waitlist claim into two transactions prevents deadlocks: combining them would hold a lock on `14C` while attempting to acquire Eli's `event_buyers` lock, inverting the global lock order.
 
-If east is cut off but still running, its old primary might still accept holds that don't wait. It can't start a checkout or save a sale, because it can't get three copies. The new primary doesn't know about those holds, so they can't be used there. When east comes back, its old primary must copy the new primary's history. Never merge the holds it accepted while it was cut off.
+**(3) Durable offer before email:** Only after `h30` replicates to a second region does Stagefern email Eli. If Eli does not pay, expiry keeps `allocation = 'waitlist'` for the next waiter until the list empties, when `allocation` returns to `public`.
 
-### What still works
-
-The CDN can show event pages and the last saved seat map, with a warning that sales are paused. Queue positions stay the same. Don't show a claim, checkout or refund as successful until the new primary is ready. If Fernpay can't deliver a webhook during the outage, it tries again later. After recovery, workers also check every unfinished payment step.
+**Exchanges and transfers:** To exchange `14C` for `12A` (`$10.00` more), hold `12A` as `h31` while keeping `14C` sold to `booking-h7`, authorize the `$10.00` delta on `booking-h31`, then in one transaction lock both bookings and both seats in sorted order, verify `14C`'s ticket is still `valid` (preventing simultaneous cancel + exchange), void `14C`'s ticket, issue `12A`'s ticket, mark `12A` `sold`, and release `14C`. For a ticket transfer from Cara to Dan, one transaction voids Cara's ticket and mints a new barcode for Dan; `one_live_ticket_per_seat` guarantees two concurrent transfers cannot both succeed. For a full event cancellation, pause the event under its exclusive lock, void and enqueue refunds in small idempotent batches (20,000 orders at 50 refunds/s takes ~7 minutes to submit), wait for any `capturing` bookings to settle before refunding, and cancel all `authorizing` holds.
 
 ---
 
-## 25. Failure modes
+## 9. Multi-region durability, sharding, and failover
 
-### Two people have tickets for the same seat
+### Why single-region primaries fail durability, and active-active seat writes fail correctness
 
-Check the seat's row, both tickets and their bookings. The booking that matches the seat's hold id is the valid sale. The unique index should have prevented the second ticket, so look for a change made outside the booking service. Also check for data lost in a failover, a sale made while offline, or a scanner with an old list. Don't change the seat until staff choose what to do for both people. Use the cause to find any other seats with the same problem.
+One database server cannot survive a regional outage without losing committed sales, and one shard cannot sustain 50 simultaneous Friday on-sales (5,000 write tx/s against a load-tested ~1,000 write tx/s planning ceiling per shard). Yet accepting concurrent seat writes for `e7` in two active regions would let both regions grant `14C` before replication converges.
 
-### Someone paid but has no ticket
+### Event-level sharding, 5-replica quorum, and selective synchronous commits
 
-Start with their booking. If it's `capturing`, check its payment step. If it's `paid`, check its tickets and the outbox event. Send the event again if needed. If it's `cancelled`, the payment needs to be cancelled or refunded, so check that step. Don't give back a seat that someone else has bought.
+Each event belongs to one home region and one database shard. Distant buyers still load pages and seat maps from their local CDN edge; only claim and checkout writes traverse to the event's home primary. At 100 write tx/s per stadium sale and 50 concurrent peak sales (5,000 write tx/s), 8 shards (~625 write tx/s each at peak) isolate busy events from one another without ever splitting a single event across shards. Pre-assign headline on-sales to distinct shards ahead of time.
 
-### Seats stay in `confirming`
+Each shard runs a 5-copy consensus topology (2 replicas in `east`, 2 in `central`, 1 in `west`, matching [Payments and Ledgers](14-payments-and-ledgers.md#22-several-regions)). A synchronous commit requires acknowledgment from a quorum of 3 copies, guaranteeing at least one remote region holds the WAL record and preventing the 2 isolated replicas in a partitioned region from electing a split-brain leader. That cross-region round trip adds about 15 ms to the Section 3 single-region baseline (~40 ms typical total vs ~25 ms local), staying well within the 300 ms p99 hold budget.
 
-Group these seats by the state and age of their bookings. If a booking is `authorizing` and past `confirm_by`, the deadline job isn't keeping up. Start it again, so it can cancel the booking and release its seats together. If the booking is `capturing`, keep its seats and check the payment. For a trip on two shards, check the saved decision. Don't release seats just because they've been `confirming` for a long time.
+Because every checkout and payment triggers irreversible external effects (card calls, emails, tickets), those commits must wait for cross-region quorum (`synchronous_commit = on`). Buyer holds and voluntary releases have no external side effect, so on latency-sensitive or hot-pool workloads they can optionally opt into `SET LOCAL synchronous_commit = local` (waiting only for the primary's local disk, cutting row-lock time from ~20 ms to ~4 ms).
 
-### Payments slow down or fail
+![East primary WAL holds h7, booking-h7, and 14C sold (replicated to 3 of 5 copies) followed by Dan's local-only hold h9 on 14D. After east fails, central promotes with 14C sold intact and h9 absent; Dan's checkout for h9 is rejected cleanly with zero payment calls and zero double sales.](assets/scarce-resource-reservation/15-failover.svg)
 
-If many checkouts are waiting, stop letting in shoppers before they tie up more seats. Keep unknown results pending, and don't start new payments for the same orders. When payments recover, check old steps at a limited rate, so they don't cause another outage. Bookings past `confirm_by` follow section 13's rules.
+**(1) Ordered WAL boundary:** PostgreSQL replicates WAL records strictly in commit order. Any replica that has `booking-h7` is guaranteed to have `h7` and every preceding transaction.
 
-### Expired seats don't come back
+**(2) Durable sales survive:** After `east` fails and `central` promotes, Cara's sold seat `14C` and every submitted `payment_steps` row remain intact.
 
-Find the oldest expired hold and check the worker. For numbered seats without a waitlist, new claims can still take over expired seats, even though the map shows them as taken. With a waitlist, those seats have to wait for the worker. In pools, claims release some expired holds themselves, so also check whether those releases are failing.
+**(3) Local-only hold dropped safely:** Dan's un-replicated hold `h9` on `14D` vanishes; `14D` returns to `available`. If Dan submits checkout naming `h9`, the new primary finds no `h9`, rejects it without calling Fernpay, and loses zero integrity. At 12 holds/s and 100 ms replication lag, roughly one in-flight hold is lost per unplanned failover.
 
-### A pool's count is wrong
+Across 5,000 simulated failovers:
 
-Pause sales from the pool and run the check in section 14. Compare releases that lowered `taken` with holds whose state changed. The difference usually comes from one job or tool that changed only one of them. Fix it before selling more. After two people approve the correction, use one transaction. Lock the pool, count its active holds again, and save the correct number.
+| Replication policy | Seats sold twice | Orphaned payment calls | Confirmed holds lost |
+| --- | ---: | ---: | ---: |
+| Every commit waits (`on`) | 0 | 0 | 0 |
+| Selective: holds/releases `local`, checkouts/sales/cancels `on` | **0** | **0** | 1,038 |
+| Only final `sold` waits (checkouts `local`) | 0 | **2,851** | 1,225 |
+| Nothing waits (`local` everywhere) | **2,653** | **2,851** | 1,225 |
 
-### A pool looks sold out when it isn't
+> [!TIP]
+> Start with `synchronous_commit = on` for *every* transaction. Enable `local` for holds only if measured p99 latency or hot-pool throughput demands it, and only on engines with strictly ordered per-shard WAL replication.
 
-Check for expired holds, unfinished payments and units in other buckets. If each unit has its own row, check whether more rows should have been added. Also check whether other transactions had locked all the available rows. Look at the difference between `none_now` and `sold_out`. If claims return `sold_out` while some tickets are still on hold, buyers will leave too early.
+Note one PostgreSQL edge case: if the primary restarts while a synchronous commit is waiting for standbys, PostgreSQL [considers that transaction locally committed](https://www.postgresql.org/docs/18/warm-standby.html#SYNCHRONOUS-REPLICATION-HA) even if no standby received it. Before a payment worker calls Fernpay for a pending step, it writes a tiny "dispatching" marker with `synchronous_commit = on`; WAL ordering then proves the payment step itself has reached 3 copies before any money request leaves Stagefern.
 
-<details><summary>The pool's count is right, but its tickets are in expired holds. Does the count need to be fixed?</summary>No. Until a hold's row changes to <code>released</code>, its units still count towards <code>taken</code>. The count is correct, but the worker or the claim's cleanup step is behind. Release each expired hold and subtract its units in one transaction. If you only lowered <code>taken</code>, the worker could later release the same holds and subtract their units again.</details>
+**Five-step regional failover runbook:**
 
-### Claims are slow, or deadlocks increase
+1. Set queue `let_in = 0` and fence/stop the old primary so it cannot accept stray local holds (any holds it accepted while partitioned are discarded when it rejoins as a follower).
+2. Promote a replica from the quorum containing every confirmed sale and payment step; update shard routing for API servers and workers.
+3. Keep claims, checkouts, and expiry workers paused until the new primary confirms 3-copy quorum health.
+4. Optionally extend active holds (and holds that expired during the outage without being re-claimed) by the outage duration (capped at 5 minutes) across both `seats` and `pool_holds`. Do *not* shift `confirm_by` deadlines; normal payment reconciliation handles late results.
+5. Re-enable claims and checkouts, then start expiry workers (strictly *after* extending holds!), then ramp queue admission slowly while watching DB and payment metrics.
 
-Check which rows have lock waits. A busy pool needs the options in section 15. If many claims are for the same seats, check how the best seats are chosen. After a deadlock, compare the SQL with the lock order in section 9. Repair scripts and cancellations often get this wrong. If waits are short but requests are slow, check whether something is keeping database connections open.
+**Choosing the authoritative database:**
 
-### Buyers keep hearing that seats are taken
-
-Check how far the map is behind, and how many claims fail for each group of seats. Too many claims may be trying the same best group. There may also be too many shoppers for the number of seats left, or bots holding them. Let fewer people in as the event sells out.
-
-<details><summary>The map shows 300 free seats, but almost every claim is rejected. Does that mean the claim code is broken?</summary>Not necessarily. Look up some of those seats on the primary. If their rows say <code>held</code>, <code>confirming</code> or <code>sold</code>, the claims are correct and the map is out of date. Check its last change and batch number, then rebuild it. If the rows are available, check their allocation, the buyer's access and limit, whether sales are open, and any lock timeouts. Don't change the claim so that it trusts the map.</details>
-
-### The queue stops or lets in too many people
-
-If it stops, check that the controller has the lease and can write to its database. Then check the number of current shoppers, the show-up estimate, and whether database or payment problems have stopped new entries. Don't let everyone in to fix it.
-
-If too many people get in, set `let_in` to zero. Let current shoppers finish within their time limits. Check for old controllers, an incorrect show-up estimate, or too many passes. The limit on claims for each event gives you time to fix the problem.
-
-### A bot is holding lots of seats
-
-Compare unpaid holds with the cards, devices and networks used. Block the accounts for now and end their active holds. Use the release code, so that each seat and pool is updated safely. Review the results before blocking any wider groups, because real buyers may share those networks. Make sure that released seats go back on sale.
-
-### A cancelled ticket gets someone in
-
-Find the scanner's last update. If it was offline, its list may be old. If the seat was sold again, staff need to find somewhere else for one of the buyers. Stop reselling returned seats until all offline scanners have the latest list. Also check that the cancellation voided the ticket.
-
-### A region fails
-
-Follow section 24. Stop the old primary, and find a new one with every confirmed sale and payment step. Let in shoppers only after claims and checkouts work. Give buyers who lose a hold a clear message, and let them choose new seats if any are left. Check every unfinished payment step before saying that recovery is complete.
-
-### What to monitor
-
-| Measure | What it finds |
+| Database | Key operational trade-off for reservations |
 | --- | --- |
-| Seats that don't match their bookings and tickets, with a target of zero | a double sale, or a step that didn't finish |
-| Pools where `taken` is different from the units in their holds | tickets released twice or not at all |
-| Oldest expired hold, for seats and pools | a slow expiry worker |
-| Oldest `authorizing` booking past `confirm_by` | a slow deadline job |
-| Oldest `capturing` booking, and payment steps by age | payments without a result |
-| Share of seats held, confirming and sold | bots, payment problems or holds that are too long |
-| Claims rejected because the seats are taken, by event and group of seats | too many shoppers, an old map, or everyone trying the same group |
-| Lock waits, timeouts and deadlocks, by row type | busy rows or the wrong lock order |
-| How far the seat map is behind | updates that are late |
-| Queue positions called, people who show up and current shoppers | a queue that's too fast or too slow |
-| Scanners that haven't had recent updates | cancelled tickets that might still work |
-
-Page someone if a seat has two live tickets, or a pool's count doesn't match its holds. Keep barcodes and payment details out of logs.
+| **PostgreSQL / MySQL** (this design) | Local ACID transactions across seats, pools, bookings, payment steps, and outbox; partial unique indexes; GiST exclusion constraints; configurable per-tx `synchronous_commit`. |
+| **DynamoDB** | `TransactWriteItems` covers [up to 100 items](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/transaction-apis.html); TTL deletes expired items [asynchronously over days](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/TTL.html), so claims must always check expiry predicates; 1,000 WCU/partition limit still requires bucketing hot pools. |
+| **Spanner / CockroachDB** | Built-in multi-region consensus and cross-shard ACID transactions; hot rows still serialize under cross-region commit latency. |
+| **Redis** | Great for rate limits and ephemeral traffic shedding; asynchronous replication can lose acknowledged writes, so never use it as the inventory authority. |
 
 ---
 
-## 26. Migration playbook (S1)
+## 10. Full evolved architecture and end-to-end lifecycle
 
-Start with one database, and add each part when you need it:
+Every component below has now been motivated by a concrete bottleneck or correctness invariant. Four isolated planes keep a 1,000,000-buyer crowd and derived views from disturbing the authoritative booking shards.
 
-| Step | What it needs first | How to go back |
+![Full evolved four-plane architecture: Edge and Virtual Waiting Room (CDN, Queue Service, Queue DB, Trust and Presale), Request Entry and Authoritative Booking Plane (API Gateway, Booking Service, 8 event-sharded 5-copy PostgreSQL clusters, Expiry/Payment/Waitlist Workers, Fernpay), and Async Event Stream feeding Live Map Server, Ticket Delivery, and Search/Analytics.](assets/scarce-resource-reservation/16-evolved-architecture.svg)
+
+**(1) Edge and waiting room:** Absorbs 1,000,000 waiting buyers via CDN status polling (100k req/s), runs pre-sale trust/presale checks, shuffles early arrivals fairly, and issues signed 15-minute passes at 20/s.
+
+**(2) Authoritative booking plane:** API Gateway validates pass signatures locally and caps per-event claims. Booking Service routes each event to its home PostgreSQL shard, updating seats, pools, bookings, payment steps, and outbox in single ACID transactions.
+
+**(3) Payment and lifecycle workers:** Background workers claim pending payment steps (sync-committed before calling Fernpay), sweep expired holds via `SKIP LOCKED`, cancel `confirm_by` timeouts atomically, and issue waitlist holds.
+
+**(4) Async derived plane:** WAL-based CDC feeds the versioned Live Map Server (1 s SSE batches, CDN snapshots, and top-50 best-available block index), while the transactional outbox relays business events over Kafka to idempotent Ticket Delivery, Queue Sync (`booking_paid` and `event_sold_out` feedback), and Search/BI pipelines.
+
+### End-to-end trace of Cara buying seat `S104-12C` during stadium on-sale `e42`
+
+Theatre show `e7` (`14C`, `h7`, `booking-h7`, `p7`) skips the waiting room and runs directly through planes 2 and 3. Stadium show `e42` exercises all four planes end to end (here Cara buys numbered seat `S104-12C` for `$90.00` as hold `h42` and `booking-h42`):
+
+1. **9:42 (Lobby):** Cara signs in and calls `POST /v1/events/e42/queue`. Trust & Presale verify her account and presale code; Queue DB saves one unnumbered entry for `('e42', 'cara')`.
+2. **10:00 (Shuffle):** Queue Service sorts all 1,000,000 lobby entries by `HMAC(seed, entry_id)`, persists the file, bulk-loads positions, and assigns Cara `#18,211` in a signed token.
+3. **10:11 (Admission):** Cara's app polls the CDN status file every 10 s. When `serving` passes `18,400`, she exchanges her token for a signed 15-minute shopping pass, loads the CDN seat map snapshot (`#4810`), and subscribes to 1 s SSE deltas.
+4. **10:12 (Claim):** Cara selects `S104-12C` and sends `POST /v1/holds` with `Idempotency-Key: pick-42` and her pass. API Gateway verifies the signature locally; Booking Service locks `event_lock`, `event_buyers('e42', 'cara')`, and `seats('e42', 'S104-12C')`, checks her ticket cap and abandoned-hold count, sets `state = 'held'`, `hold_id = 'h42'`, `hold_expires_at = 10:22:30`, `version = 1`, saves `hold_requests`, and returns `201` (`expires_in: 600`). WAL CDC updates the Map Server within 1 second.
+5. **10:15 (Checkout):** Cara clicks Pay. Transaction 1 inserts `booking-h42` (`authorizing`, `confirm_by = 10:30`), moves `S104-12C` to `confirming`, saves `checkout-h42`, waits for 3-of-5 quorum commit, and returns `202 Accepted`. Payment worker authorizes `$90.00` (manual capture, `p42`) at Fernpay.
+6. **10:15:02 (Commit & deliver):** Transaction 2 marks `S104-12C` `sold`, moves `booking-h42` to `capturing`, and saves `capture-h42`. Payment worker captures `$90.00`. Transaction 3 marks `booking-h42` `paid`, inserts the `tickets` row under `one_live_ticket_per_seat`, and appends `ticket_issued` and `booking_paid` to `outbox`. Ticket Delivery emails Cara's pass idempotently, and Queue Sync decrements `active_shoppers`.
+
+### Source of truth, derived views, and consistency summary
+
+| Component / data | Authoritative or derived | Consistency & durability | Degraded behavior on failure |
+| --- | --- | --- | --- |
+| `seats`, `pools`, `pool_holds`, `hold_requests` | **Authoritative** (event shard primary) | Linearizable per event; local or 3-copy sync | Claims pause; recent local holds may drop on failover, zero double sales |
+| `bookings`, `payment_steps`, `tickets`, `outbox` | **Authoritative** (same event shard) | 3-of-5 cross-region sync before any external call | Checkout pauses; workers reconcile pending steps on recovery |
+| Card charge & refund status | **Authoritative in Fernpay** | Confirmed via reply/webhook/poll | Unknown steps stay pending; never start duplicate charge |
+| Queue entries, `serving_history`, passes | **Authoritative** (Queue DB + signed tokens) | Immutable positions once shuffled | Fail closed (no new shoppers); active shoppers finish |
+| Live seat map, pool counts & top-50 index | **Derived** (WAL CDC → Map Server + CDN) | Eventual, <= 2 s lag, monotonic `version` | Show last CDN snapshot with warning; claims check DB |
+| Ticket emails, Queue Sync, search, reports | **Derived** (Outbox → Kafka consumers) | At-least-once delivery, idempotent by `ticket_id` / `event_seq` | Delayed delivery; replayable from outbox/Kafka |
+| Offline venue scanners | **Derived** (synced void list) | Stale by last sync time | Stop reselling cancelled seats before doors open |
+
+---
+
+## 11. Failure modes and observability
+
+| Observed symptom | First checks and safe remediation |
+| --- | --- |
+| **Two people hold tickets for one seat** | Inspect `seats`, both `tickets`, and `bookings`; the booking matching `seats.hold_id` is canonical. Because `one_live_ticket_per_seat` blocks normal bugs, investigate out-of-band SQL edits, offline sales, scanner lag, or split-brain failover. Never mutate the seat before staff resolve both buyers. |
+| **Buyer paid but has no ticket** | Check `bookings.state`: if `capturing`, reconcile `payment_steps`; if `paid`, verify `tickets` and replay outbox; if `cancelled`, verify `cancel`/`refund` step ran. Never re-assign a seat already sold to another buyer. |
+| **Seats stuck in `confirming`** | Group by `bookings.state` and age. `authorizing` past `confirm_by` signals a stalled deadline worker (restart it so cancel + release stay atomic). `capturing` seats stay locked while payment reconciles. Never blindly free aged `confirming` seats. |
+| **Fernpay slows down or fails** | Set queue `let_in = 0` immediately so checkouts do not freeze 41% of the stadium. Keep unknown steps `pending`; on recovery, throttle reconciliation polling to avoid secondary overload. |
+| **Expired holds not returning** | Check oldest expired `hold_expires_at` and worker health. Numbered seats without a waitlist still allow lazy takeover; waitlisted events and pools depend on workers and inline reclamation. |
+| **Pool `taken` drifts from active holds** | Pause the pool and run Section 6's single-snapshot audit query. Find the unguarded release path and fix it first. After two-person approval, lock the pool, recompute `sum(quantity)`, and update `taken` in one transaction. |
+| **Pool reports sold out prematurely** | Check expired holds, active `confirming` bookings, unsearched buckets, or exhausted Shopify-style unit rows. Verify clients distinguish `none_now` (retry/waitlist) from `sold_out`. |
+| **Latency spikes or deadlocks** | Inspect PostgreSQL lock waits by table, PgBouncer pool wait queues, and autovacuum dead-tuple bloat on hot `seats`/`pools` tables. Hot pool rows need Section 6 scaling; hot seat blocks need top-50 randomization; deadlocks mean a query violated Section 6's global lock order (audit repair scripts and cancellations). |
+| **Queue stalls or floods shoppers** | If stalled: verify controller lease, `active_shoppers`, show-up ratio, and health gates; never fail open. If flooded: set `let_in = 0`; per-event API Gateway claim caps protect the DB while active shoppers finish. |
+| **Bot wave holding seats (Denial of Inventory)** | Correlate high unpaid-hold accounts by card token, device, and billing address; block abusive accounts and release holds via the standard state-gated release API so counters stay exact. |
+| **Cancelled ticket scans valid at venue gate** | Check the scanner's last sync timestamp and verify the cancellation voided the ticket. Halt resale of returned seats early enough before doors open for every offline scanner to download updated void lists; resolve the seat conflict manually for both buyers. |
+| **Home region fails during an active sale** | Run Section 9's 5-step failover playbook: set queue `let_in = 0`, fence the old primary, promote a synced quorum replica, extend active holds before enabling expiry workers, reconcile all pending `payment_steps`, and ramp admission slowly. |
+
+<details><summary>Diagnostic drill 1: A pool's audit query shows zero drift, yet buyers cannot claim tickets while 40 expired holds sit in the table. Should you manually lower <code>pools.taken</code>?</summary>No. Until a hold transitions to <code>released</code>, its units validly belong in <code>pools.taken</code>. Lowering <code>taken</code> directly would let the expiry worker later transition those 40 holds to <code>released</code> and subtract their units a second time, overselling 40 tickets. Fix the expiry worker or inline reclamation path so hold transitions and counter decrements commit together.</details>
+
+<details><summary>Diagnostic drill 2: The seat map shows 300 available seats, yet almost every claim returns <code>409 taken</code>. Is the claim service broken?</summary>Not necessarily. Check a sample of those seats on the primary DB. If their rows are already <code>held</code>, <code>confirming</code>, or <code>sold</code>, claims are working correctly and the Map Server is lagging or stuck; check its stream offset and rebuild the snapshot. If the rows truly are <code>available</code>, check <code>allocation</code> (presale/waitlist restriction), buyer caps, event state, or <code>lock_timeout</code> errors. Never weaken claims to trust the map.</details>
+
+### Key metrics and paging thresholds
+
+| Metric | What it catches | Page trigger |
 | --- | --- | --- |
-| Conditional updates and hold ids | every path that changes a seat | Keep the new columns and stop using them. |
-| `confirming` and payment steps | checkout, webhooks and deadline jobs that all use it | Stop new checkouts and let current ones finish before going back. |
-| Expiry worker and live map | seat versions and monitoring | Turn off the live map and show the saved one. |
-| Queue | tests of its speed, limits and failures | Keep it closed, or lower the rate. Don't remove the queue during a sale. |
-| More shards | a way to pause events, and routes that can change | Move an event back with the same steps. |
-| Buckets | code that can claim and release from several buckets | Stop new claims in the extra buckets, and wait for their holds to end before moving their units back. |
+| Seats mismatching bookings/tickets, or > 1 live ticket/seat | Double sale or broken state machine | `> 0` (immediate page) |
+| Pools where `taken <> sum(active pool_holds)` | Unguarded release or counter bug | `> 0` (immediate page) |
+| Oldest expired hold (`seats` and `pool_holds`) | Stalled expiry worker | `> 15 s` |
+| Oldest `authorizing` booking past `confirm_by` | Stalled deadline job | `> 60 s` |
+| Oldest `capturing` booking & pending `payment_steps` age | Payment outage or webhook backlog | `> 5 min` |
+| Share of inventory in unpaid `held` / `confirming` | Bot hoarding, bad hold length, payment stall | Spike above baseline |
+| `409 taken` rate by event and seat block | Map lag, bad best-available spread, excess shoppers | Sustained > 50% |
+| Lock waits, `lock_timeout`, and deadlocks by table | Hot pool row or violated lock order | Any deadlock spike |
+| Seat map batch lag & offline scanner sync age | Stale UI or cancelled-ticket gate risk | Map `> 5 s`; scanner stale before doors |
 
-### Stopping double bookings in an existing system
+Keep ticket barcodes, card tokens, and buyer PII out of application logs and queue tokens.
 
-1. Find every way that seats can be changed. Include admin pages, scripts, imports and partner sales.
-2. Look for seats with more than one live ticket. Work out what should happen to each one before adding a unique index. Building the index fails if there are any left.
-3. Add the new columns to existing seats and load their current state. Check the results before sending claims to the new code.
-4. Move every way of changing seats to the booking service. Then remove the old code's permission to change them. One old script is enough to undo the new checks.
-5. Run sales for a small event, compare seats with bookings and tickets, and then add more events.
+---
 
-### Moving holds out of Redis
+## 12. Evolution, cost model, and team boundaries
 
-Shopify [ran its Redis and MySQL systems together](https://shopify.engineering/scaling-inventory-reservations) before switching. Each reservation was written to both. While Redis was still the truth, Shopify compared the two. It then made MySQL the truth, and kept writing to both so that it could switch back. It moved one group of shops at a time, starting with the quietest.
+### Phased rollout and zero-downtime migrations
 
-Use the same approach. Before switching an event, check that both systems have the same holds. If they can't run together, stop new holds, and wait for existing holds and payments to finish. Then switch to the database. Don't run two separate sources of truth for one event.
+Build one stage at a time as measured triggers arrive rather than starting with sharded databases, waiting rooms, and split buckets on day one.
 
-### Pausing an event
+![Schematic growth staircase showing six stages: Stage 1 conditional SQL with hold_id, Stage 2 confirming and payment_steps, Stage 3 expiry worker and live map, Stage 4 shuffled queue and signed passes, Stage 5 event shards and 5-copy quorum, and Stage 6 pool buckets or micro-batching.](assets/scarce-resource-reservation/17-growth-stages.svg)
 
-Claims and checkouts check that the event is `on_sale`. But a transaction could read `on_sale`, and then commit after staff pause the event. Every booking transaction takes a shared lock to prevent this. To pause sales, take the same lock as exclusive:
+| Stage added | Prerequisite before enabling | Rollback path |
+| --- | --- | --- |
+| Conditional updates + `hold_id` | Every writer (API, admin, partners) routed through Booking Service | Stop reading new columns; keep schema intact |
+| `confirming` + `payment_steps` | Checkout, webhooks, and deadline jobs all understand `confirming` | Pause new checkouts, drain in-flight payments, revert |
+| Expiry worker + live map | `seats.version` populated + lag alerting live | Disable SSE; serve 2 s CDN snapshots |
+| Shuffled waiting room | Shadow-tested under load; fail-closed tests verified | Lower `let_in` or close queue; never remove mid-sale |
+| Event sharding | Exclusive pause lock + dynamic event-to-shard router | Move event back using the same live-move procedure |
+| Split pool buckets | Claim/release code supports multi-bucket fallback | Stop claims on extra buckets; drain holds before merging |
+
+Five live-migration procedures that avoid downtime:
+
+- **Eliminating double bookings in a legacy system:** Inventory every writer (including admin tools, CSV imports, and partner jobs), resolve existing duplicate live tickets before adding `one_live_ticket_per_seat`, backfill `hold_id`/`state`, route all mutations through the Booking Service, and revoke direct table `UPDATE` grants from legacy callers before onboarding large events.
+- **Moving holds from Redis to SQL (Shopify pattern):** Dual-write reservations to both Redis and SQL while Redis remains authoritative, run continuous diff checks until zero discrepancies appear, flip read/write authority to SQL while keeping shadow writes to Redis for fast rollback, and migrate low-volume events/shops first ([Shopify Engineering, 2026](https://shopify.engineering/scaling-inventory-reservations)). Never run two concurrent authorities for the same event.
+- **Pausing an event cleanly:** Every booking transaction acquires `pg_advisory_xact_lock_shared(:event_lock)` and reads `events.state` in a separate statement. To pause sales without racing in-flight claims, take the matching exclusive lock:
 
 ```sql
 BEGIN;
-SELECT pg_advisory_xact_lock(:event_lock);     -- waits for this event's current transactions
+SELECT pg_advisory_xact_lock(:event_lock);     -- drains active transactions for this event
 UPDATE events SET state = 'paused' WHERE event_id = 'e7';
 COMMIT;
 ```
 
-Each booking transaction takes the shared lock and then reads the event in a separate statement. At Read Committed, a transaction that was waiting for the pause sees `paused` and stops. `event_lock` is a 64-bit number made from the event id. If two events get the same number, they might wait for each other, but they can't share seats by mistake.
+Waiting transactions resume under Read Committed, observe `paused`, and abort cleanly. Payment results, cancellations, and releases continue while `paused` and halt only when `state = 'moving'`.
 
-Payment results, cancellations and releases can continue while sales are `paused`. They stop if the event is `moving` to another shard. This works only if every transaction that changes the event takes the shared lock and checks its state. That includes expiry and payment workers.
+- **Moving a live event to a dedicated shard:** Extend `events.state` with `'moving'` (which halts all mutations, including webhooks and releases, during cutover) and `'moved'` (which returns shard redirects for stale routers). Stream a base snapshot plus ongoing changes to the target shard, acquire the exclusive event lock to set `state = 'moving'` on the old shard, apply final deltas, verify row counts, pool sums, pending payments, and row hashes across shards, mark the old shard `moved`, flip the router, restore `on_sale` on the new shard, and extend active holds by the pause duration. Never run payment or expiry workers against both copies simultaneously.
+- **Splitting a hot pool live:** Suppose `sell_limit = 100,000` and `taken = 20,000` on bucket `0`. In one transaction, lock bucket `0`, lower its `sell_limit` to `25,000` (leaving all `20,000` active holds undisturbed on bucket `0`), and insert buckets `1..15` with `sell_limit = 5,000` and `taken = 0`. Total limit remains `100,000`, and every bucket now has `5,000` free units. Releases always reference the bucket recorded on `pool_holds`.
 
-### Moving an event to another shard
+### Cost model
 
-It's best to place big events before their sale starts. If an event has to move later:
+Illustrative prices show which economic levers actually matter at Stagefern's scale (40M orders/year, `$90` average order):
 
-1. Copy its seats, holds, bookings, payment steps and tickets to the new shard. Then keep copying changes.
-2. Use the exclusive lock to change its state to `moving`. After that commits, nothing else can change the event on the old shard.
-3. Copy the last changes. Compare row counts, pool totals, unfinished payments and a hash of the rows on both shards.
-4. On the old shard, change the event to `moved`, so it rejects late requests and sends them to the new shard. Then change the route. On the new shard, change the event from `moving` back to its earlier state, such as `on_sale`.
-5. Keep the old rows for a limited time, but don't allow them to change.
+| Cost line | Arithmetic and illustrative rate | Annual / per-event cost | Main lever |
+| --- | --- | ---: | --- |
+| `e42` CDN status file | 360M req × `$1`/M + 180 GB × `$0.05`/GB | `~$370` per stadium sale | Polling interval (10 s) |
+| Booking DB fleet | 8 shards × 5 copies = 40 nodes × `$1,500`/mo | `$720,000/yr` (`1.8¢`/order) | Shard & replica sizing |
+| Customer support | 0.5% of 40M orders × `$6`/ticket | `$1,200,000/yr` | Lost holds, unclear errors |
+| Unsold tickets (`e42`) | 1% unsold = 600 tickets × `$30` | `$18,000` per stadium sale | Hold length & expiry speed |
+| Card payment fees | 40M orders × (`2.9% × $90 + $0.30` = `$2.91`) | `$116,400,000/yr` | Payment mix & order size |
 
-If moving the event takes a minute, add that time to its active holds before sales start again. A payment worker checks the event's state under the shared lock before it starts a step. It might already be calling Fernpay when the event moves. Once the route changes, its result is saved to the new shard with the same key. Never run workers on both copies.
+The entire multi-region database fleet costs less than `2¢` per order (under 1% of payment processing fees), and running the `e42` waiting room on the CDN costs roughly four orders of revenue. Over-optimizing database server count at the expense of lost holds, slow expiry, or double-sale support escalations is false economy.
 
-### Splitting a pool
+### Team boundaries and real-world comparisons
 
-Suppose a pool's limit is 100,000 and 20,000 are taken. In one transaction, lock the pool and add 15 buckets. Each starts with `taken = 0` and a limit of 5,000. The original bucket's limit becomes 25,000, and its 20,000 taken units stay there, because its holds already use bucket 0. The limits add up to 100,000, and all 16 buckets have 5,000 free units. Commit all 16 rows before any service uses them. Releases use the bucket saved with each hold.
+Organize ownership along transactional and failure-isolation boundaries:
 
-To combine them again, stop new claims in the extra buckets. Release or sell their holds before moving unused limits back. Don't delete a bucket while any hold still uses it. Keep it for as long as the records of its sales.
-
-### Adding the queue
-
-Run the queue for a small event, but at first only use it to record what would have happened. Check sign-ins, shuffling, positions, passes and limits before using it to let people in. Test what happens if the controller stops, the number of shoppers jumps or payments fail. It should slow down or close each time, and never let everyone in. Then use it for larger sales. Practise the full sale before the first one that really needs it.
-
----
-
-## 27. Staff-level tradeoffs
-
-### Cost model (S2)
-
-These prices are assumptions, so replace them with your own:
-
-| Cost | Example | What changes it |
+| Team | Owns | Contract others rely on |
 | --- | --- | --- |
-| Queue status for `e42` | 360M requests and 180 GB an hour. At $1 a million requests and $0.05/GB, that's about $370. | how often phones check |
-| Database | 8 shards × 5 copies = 40 servers. At $1,500 a month each, that's $720,000 a year, or 1.8 cents an order. | shards, copies and server size |
-| Payment fees | At 2.9% plus 30 cents, a $90 order costs $2.91. For 40 million orders, that's $116 million a year. | order size and payment method |
-| Customer support | If 0.5% of orders need help at $6 each, that's $1.2 million a year. | lost holds, double sales and unclear messages |
-| Unsold tickets | If 1% of `e42` doesn't sell, that's 600 tickets, or $18,000. | hold length and how fast expired tickets return |
+| **Booking** | `seats`, `pools`, holds, bookings, `payment_steps`, `tickets` | Sole writer; guarantees exclusivity, lock order, and atomic state transitions |
+| **Queue** | Waiting room entries, shuffle, passes | Signed pass proves admission rights, never reserves inventory |
+| **Seat Map** | Live Map Servers, CDN snapshots | `<= 2 s` freshness; never an authoritative claim source |
+| **Payments (Fernpay)** | Card auth, capture, refunds, disputes | Idempotent keys; at most one open/paid payment per `booking_id` |
+| **Event Setup** | Venue layouts, pricing, on-sale times, `sell_limit` | Audited edits; acquires exclusive event lock for live changes |
+| **Entry / Scanners** | Gate validation and void-list sync | Rejects void tickets; reports offline sync lag |
+| **Partner Sales** | Dedicated allocations and imported partner orders | Idempotent ingestion; opens conflict cases on oversells |
+| **Trust & Safety** | Account risk, presale checks, bot signals | Runs before queue entry; provides human appeal workflow |
 
-The queue costs about as much as four $90 orders bring in. The database costs far less than the payment fees. Reducing support costs or unsold tickets can save more than using fewer database servers, but compare each change with your own numbers.
+Seats and bookings stay in one team and one database because checkout must commit both atomically. The Queue Service sits on a separate team and database because its burst profile (1M buyers) and failure mode (fail closed while active shoppers finish) are completely independent.
 
-The table doesn't include double sales. Each one can mean a refund, staff time, a replacement ticket and a customer who doesn't come back.
-
-### Team boundaries (S3)
-
-| Team | Owns | What others can rely on |
-| --- | --- | --- |
-| Booking | seats, pools, holds, bookings, payment steps and tickets | Only this team's service can change them. It provides claims, releases, checkouts and cancellations. |
-| Queue | entries, positions and shopping passes | A signed pass shows who can shop, but never reserves a ticket. |
-| Seat map | live updates and saved maps | The map is at most 2 seconds behind, and a claim always checks the database. |
-| Payments (Fernpay) | card payments and refunds | It allows one open or paid payment for each order, and repeated keys are safe. |
-| Event setup | seats, prices, sale times and limits | Changes are approved, and sales are paused for changes that affect them. |
-| Entry | scanners and checking tickets | Scanners reject void tickets and show when they were last updated. |
-| Partner sales | tickets set aside and imported bookings | Each partner booking number is saved once, and every conflict has an owner. |
-| Trust and safety | account checks and bot signals | Checks finish before the sale. People can review mistakes. |
-
-One team owns seats and bookings because one transaction has to change both. If partner sales or admin tools could update seats directly, their changes might skip the checks and lock order. The queue belongs to another team because its traffic and failures are different. If it's down, new shoppers have to wait, but current ones can finish.
-
-### Consistency by component
-
-| Data | Consistency | If it fails |
-| --- | --- | --- |
-| Seats, pool limits and holds | Each event has one primary. Changes are made in order. | Claims stop. Recent holds might be lost, but sales aren't. |
-| Bookings, payment steps and tickets | Copies in two regions before an outside call or ticket delivery | Checkout stops. Payment workers continue after the database recovers. |
-| Queue positions | Once assigned, they don't change. | No new people are let in. Signed tokens keep their places. |
-| Seat map and counts | Usually up to 2 seconds old | Show the saved map with a warning. Claims check the database. |
-| Payment results | Confirmed by Fernpay | Keep them pending and check again. |
-| Offline scanners | The last update before they disconnected | Stop reselling returned seats before the doors open. |
-| Imported partner bookings | Saved when Stagefern hears about them | Open a case for each conflict. |
-
-### Comparing real systems
-
-| System | How it works |
+| Production system | Notable architectural choice |
 | --- | --- |
-| Shopify | Reserves stock when payment starts. Its MySQL database has a limited number of [unit rows](https://shopify.engineering/scaling-inventory-reservations) for each item and location. |
-| Ticketmaster | Opens its waiting room [15 to 30 minutes before a sale](https://blog.ticketmaster.com/how-ticketmaster-queue-works/). It says a few hundred people can shop at once. |
-| Queue-it | Gives early arrivals [random positions](https://queue-it.com/blog/first-in-first-out-randomization) when the sale starts. People who arrive later join the end. |
-| Cloudflare Waiting Room | Each data center decides who gets in using [recent traffic and shared limits](https://blog.cloudflare.com/how-waiting-room-queues). It also offers [random and first-come, first-served queues](https://developers.cloudflare.com/waiting-room/reference/queueing-methods/). |
-| SeatGeek | A [2021 post](https://aws.amazon.com/blogs/architecture/build-a-virtual-waiting-room-with-amazon-dynamodb-and-aws-lambda-at-seatgeek) described using DynamoDB and Lambda. It created one access token for each available ticket, and released the token after the buyer finished or left. |
-| AWS Virtual Waiting Room | [People got a queue number](https://aws.amazon.com/blogs/compute/introducing-aws-virtual-waiting-room/), checked the number being served, and exchanged theirs for a signed token. AWS has since [retired this solution](https://aws.amazon.com/solutions/implementations/virtual-waiting-room-on-aws/). |
-| Stripe Checkout | Limits how long a payment page stays open and sends [an event when it expires](https://docs.stripe.com/payments/checkout/managing-limited-inventory). Your system still has to return the stock once. |
-
-These examples don't show every detail of how each system works. Use them to compare options, and test the choices that matter for your own sale.
+| **Shopify** | Reserves stock at checkout start using bounded [unit rows in MySQL](https://shopify.engineering/scaling-inventory-reservations) (replaced Redis in 2026) |
+| **Ticketmaster** | Pre-sale waiting room [15–30 min prior](https://blog.ticketmaster.com/how-ticketmaster-queue-works/), strict concurrent shopper caps |
+| **Queue-it** | [Pre-sale lobby randomization](https://queue-it.com/blog/first-in-first-out-randomization) at on-sale start; FIFO for latecomers |
+| **Cloudflare Waiting Room** | Edge-local admission using [shared near-real-time traffic counts](https://blog.cloudflare.com/how-waiting-room-queues), supporting FIFO and random modes |
+| **SeatGeek (2021)** | [Virtual waiting room](https://aws.amazon.com/blogs/architecture/build-a-virtual-waiting-room-with-amazon-dynamodb-and-aws-lambda-at-seatgeek) issuing bounded access tokens tied to available inventory |
+| **Stripe Checkout** | Hosted payment sessions with [30-minute minimum expiry](https://docs.stripe.com/payments/checkout/managing-limited-inventory) and expiration webhooks |
 
 ---
 
-## 28. Canonical prompts
+## 13. Canonical variants, quick reference, and check yourself
 
-- **Ticketmaster**: seat rows, short holds, `confirming`, a shuffled queue and a live seat map. Add pools for standing tickets.
-- **A flash sale, such as limited shoes**: a pool, with buckets or grouped claims if it gets busy. Start holds at payment so that abandoned carts don't reserve shoes.
-- **Hotel booking**: one row for each room type and night. Choose rooms at check-in and set a careful overbooking limit. Record partner sales even if they go over it.
-- **Airbnb**: usually one row for each home and night. Each home has few competing requests, so most of the traffic comes from search. Bookings from other calendars may arrive late.
-- **Airline seats**: separate the number of fares sold from each physical seat. A trip with several flights may need section 19's steps. Overbooking has legal rules.
-- **Train tickets**: each seat has bits for the parts of its route, so it can be sold again after someone gets off. Change the hold's state before clearing its bits.
-- **Restaurants**: count tables of each size for each time, then choose one when the guests arrive. If two tables can be joined, reserve both rows together.
-- **Meeting rooms or doctors**: use fixed slots when the times are set. For any start or end time, use a rule against overlaps. Include time zones and cleaning time.
-- **Parking spaces or EV chargers**: a reserved space needs a row. If any space will do, use a pool for each time. Decide what happens if someone stays too long.
-- **GPUs**: count the GPUs available in each period. Keep related GPUs together if the job needs a fast connection between them. Finding a set that works may need a scheduler.
-- **Coupons**: use a limited pool, or one row for each code. Check the buyer and the coupon's overall limit in the same transaction.
-- **Shop inventory**: keep stock for each warehouse. Reserve each item in a warehouse that can deliver it. A physical count is a fact and may lower the available stock below what's reserved, so open a case.
+### Canonical interview variants
 
-For each prompt, first say what the buyer gets: a specific item, any identical item, a date range, or parts of a trip. Then say when the hold starts, when payment can start, and whether another system can also sell it.
+For any reservation prompt, state four product dimensions upfront: what is promised (specific unit, fungible pool, date range, continuous interval, or route segments), when the hold starts, whether payment supports auth+capture, and whether external channels can sell the same stock.
 
----
+- **Ticketmaster:** Seat rows, 10-min holds, `confirming`, shuffled waiting room, live versioned seat map, plus pools for standing tickets.
+- **Flash sale (limited shoes):** Fungible pool with 16+ buckets or micro-batching; start holds at payment click so abandoned carts do not freeze inventory.
+- **Hotels:** `(room_type, night)` rows locked in date order; assign physical rooms at check-in; tune overbooking carefully; record late partner bookings above `sell_limit` with conflict cases.
+- **Airbnb:** `(listing_id, night)` rows; low per-listing contention (read/search-heavy); handle asynchronous iCal / external calendar conflicts.
+- **Airlines:** Separate fare-bucket capacity from physical seat maps; 2PC or Saga across connecting legs; statutory bumping rules.
+- **Trains:** Per-seat route-segment bitmasks with state-gated bit clearing on release.
+- **Restaurants:** Table-size counts per seating slot with arrival assignment; lock multiple rows atomically when joining tables.
+- **Meeting rooms / doctors:** Fixed slot rows for discrete appointments; PostgreSQL GiST `tstzrange` exclusion constraints with time zones and cleaning buffers for arbitrary durations.
+- **Parking / EV chargers:** Specific stall rows if numbered, time-bucket pools if fungible; define overstay handling.
+- **GPU clusters:** Time-bucketed capacity counts plus topology-aware scheduling when jobs require NVLink/rack colocation.
+- **Coupons / warehouse stock:** Bounded pools or serialized code rows checking per-user and global caps in one transaction; physical warehouse recounts can drop stock below reserved levels and open exception cases.
 
-## 29. Drill questions
+### 90-second recap and key numbers
 
-1. Cara and Dan ask for seat 14C at the same time. Trace both updates. What does each number of changed rows mean?
-<details><summary>Answer</summary>Each conditional update needs to lock 14C's row. If Cara's gets it first, the seat becomes held by <code>h7</code> and Cara's update changes 1 row. Dan's update waits, then checks the new row. The seat is no longer available, so it changes 0 rows and Dan gets <code>taken</code>. If each request first read the row and then saved its own hold, both could see an available seat and both could be told that they got it.</details>
+**90-second spoken summary:** Each numbered seat is one row on the event's single PostgreSQL shard. A multi-seat claim acquires locks in strict global order (event lock → `event_buyers` → seats sorted by `seat_id`), checks idempotency and buyer caps, samples `clock_timestamp()` once, and commits a short-lived hold (`h7`) with a deadline. Holds expire lazily on takeover or via a `SKIP LOCKED` worker. Checkout checks every seat in the hold, moves them to `confirming` (clearing the hold deadline), saves `booking-h7` and `checkout-h7`, and waits for 3-of-5 cross-region replication before calling Fernpay. On approval, one transaction marks seats `sold` *before* capturing funds; on timeout, one transaction cancels the booking and frees the seats so late webhooks can only cancel or refund. Identical standing units use a guarded pool counter where releases decrement `taken` only after flipping `pool_holds.state` from `held` to `released`, scaling hot flash-sale rows with buckets or micro-batches. High-demand sales sit behind a fail-closed shuffled waiting room and a CDN-cached status file, while admitted shoppers view a derived, versioned seat map.
 
-2. Cara needs 10 minutes to pay. Why not keep the transaction open with 14C locked?
-<details><summary>Answer</summary>The connection and row lock would be used for 10 minutes, and losing the connection would roll everything back. Instead, a short transaction saves <code>h7</code> and its deadline, and then commits. Other transactions can use the database. They check the row, so they know that 14C is reserved. When Cara starts to pay, the seat moves to <code>confirming</code>, which doesn't expire with the hold.</details>
+| Key quantity | Working figure |
+| --- | --- |
+| Stadium `e42` demand | 60k tickets (54k seats + 6k standing), 1M waiting, 20k orders (3 tickets/order) |
+| Rush vs paced admission | 50,000 claims/s uncontrolled → 20 shoppers/s, ~6k concurrent (cap 12k), 60 claims/s |
+| Hold timing & sell-out | 10 min countdown + 30 s grace → 99% sold in 55 min, ~5,913 max abandoned holds |
+| Multi-event peak & shards | 50 Friday sales × 100 write tx/s = 5,000 write tx/s → 8 shards (~625/s each) |
+| Seat map & SSE bandwidth | 13.5 KB snapshot, <= 2 s lag, 45 updates/s ≈ 24 Mb/s for 6k shoppers |
+| Hot pool throughput (`sku-5`) | 50/s (20 ms sync) → 250/s (4 ms local) → 4,000/s (16 buckets) → 5,000/s (100-batch) |
+| Payment outage impact | 15 min unthrottled at 9 orders/s ties up 24,300 tickets (41% of `e42`) |
+| Replication & cost | 5 copies (2 east, 2 central, 1 west), quorum 3; DB ~`1.8¢`/order vs `$2.91` card fee |
 
-3. Cara asks for 14C while Dan asks for 14C and 14D. Cara gets the lock first. What happens to 14D, and why lock seats in order?
-<details><summary>Answer</summary>Dan's transaction waits for 14C, then locks 14D. It sees that Cara already holds 14C, so it saves <code>taken</code> and leaves both seats as they are. 14D is still available. Every transaction locks seats in <code>seat_id</code> order, so two claims for the same seats can't wait for each other and cause a deadlock. In the simulation without this order, there were 29,032 deadlocks in 5,000 runs.</details>
+**45-minute interview sequence:** (1) Clarify unit type, order size, crowd shape, payment capture, and external channels; (2) draw seat states, atomic multi-seat claim, lock order, and expiry races; (3) trace 3-tx checkout with `confirming` and late webhook defense; (4) add pools, double-release protection, and hotspot or date extensions if prompted; (5) size `e42` and add the fail-closed shuffled waiting room + derived seat map; (6) close with 5-copy failover, cost levers, team boundaries, and migration rollout.
 
-4. Cara's claim commits, but the reply is lost. What if the app sends the same key again, uses it for another seat, or uses a new key? Why save failed claims?
-<details><summary>Answer</summary>The same key and request return the saved <code>h7</code>, with the time left. If the key is used for another request, Stagefern rejects it. A new key can start a new claim, but if it asks for seats already in Cara's active hold, Stagefern returns that hold. Failed claims are saved too. Otherwise, a late copy of a failed claim might hold a seat for Cara after Cara has given up on it. A new attempt needs a new key.</details>
+### Check yourself
 
-5. The limit is four tickets. Two claims for four seats, from the same buyer, start together. How do you prevent eight tickets?
-<details><summary>Answer</summary>Both claims lock the same buyer's row in <code>event_buyers</code> before counting tickets. The second waits until the first commits. At Read Committed, its count runs as a separate statement and includes the first four seats, so it returns <code>over_limit</code>. Locking only the seats doesn't work, because the claims might choose different ones. Without the buyer lock, 8,919 of 10,000 simulation runs went over the limit.</details>
+1. **Cara and Dan claim `14C` simultaneously while Dan also wants `14D`. How does the claim prevent double holds, partial holds, and deadlocks?**
+<details><summary>Answer</summary>Both transactions lock requested seat rows in ascending <code>seat_id</code> order via <code>SELECT ... ORDER BY seat_id FOR UPDATE</code>, eliminating lock-order cycles. If Cara locks <code>14C</code> first, she verifies <code>available</code>, writes <code>h7</code>, and commits. Dan waits on <code>14C</code>, sees it is now <code>held</code>, skips the <code>UPDATE</code>, records <code>taken</code> in <code>hold_requests</code>, and leaves <code>14D</code> available.</details>
 
-6. `h7` ends at 12:10:30. Cara's checkout, the expiry worker and Dan's claim arrive together. What can happen? Which clock decides, and when should each transaction read it?
-<details><summary>Answer</summary>Whichever transaction gets the seat's lock first decides what happens. If Cara's checkout gets it before the deadline, the seat becomes <code>confirming</code>, and the worker and Dan's claim leave it alone. If the worker gets it after the deadline, the seat becomes available, and Cara's checkout finds no seats. If Dan's claim gets it after the deadline, <code>h8</code> replaces <code>h7</code> and Cara's checkout again finds nothing. Claims and checkouts read the database's actual time once, after taking their locks. That means a long wait can't use an old time. If the claim used <code>clock_timestamp()</code> directly for each row, its seats could get slightly different deadlines.</details>
+2. **Why persist failed claims in `hold_requests`, and why never build a payment idempotency key from `seat_id`?**
+<details><summary>Answer</summary>If a failed claim is not saved, a delayed network retry of <code>pick-1</code> arriving after <code>14C</code> frees up can silently reserve the seat for a buyer who already gave up. Building a payment key from <code>seat_id</code> (<code>order-14C</code>) causes Dan's later purchase of the same seat to collide with Cara's earlier payment attempt; always derive payment keys from the unique <code>hold_id</code>.</details>
 
-7. A hold has three seats, but the box office takes one back by mistake. What should checkout do?
-<details><summary>Answer</summary>It must change exactly as many seats as the hold originally had. It finds only two of the three, so it rolls back, and no payment starts. The buyer chooses again, or staff fix the hold. If it continued with two seats, the buyer could pay for three and get two. In the simulation, this charged 938 orders for more seats than they got.</details>
+3. **How do two concurrent 4-ticket claims from the same buyer get stopped at a 4-ticket event limit?**
+<details><summary>Answer</summary>Locking only seat rows fails because the two claims target different seats. Both claims first lock Dan's shared row in <code>event_buyers</code> with <code>FOR UPDATE</code>, then run the active-seat count as a separate statement. Under Read Committed, the second claim blocks until the first commits and then reads a fresh snapshot including the first 4 seats.</details>
 
-8. Why does the design need `confirming`? Can't it just check the hold again after payment?
-<details><summary>Answer</summary>Checking again can still prevent a double sale. But if the hold ended during payment, someone else could now have the seat, so the approved payment would have to be cancelled. If payment collected the money immediately, it would need a refund. Moving the seats to <code>confirming</code> before payment stops the normal hold deadline from releasing them. In the simulation without it, 7,954 approved payments had to be cancelled because the seats had gone.</details>
+4. **Why introduce `confirming` instead of simply re-checking the hold after Fernpay replies?**
+<details><summary>Answer</summary>Re-checking after payment stops double sales, but if the hold expired mid-authorization, someone else could claim the seat, forcing cancellation or refund of an already-approved payment (7,954 times in simulation). Moving seats to <code>confirming</code> clears <code>hold_expires_at</code> so normal hold expiry cannot touch them during payment.</details>
 
-9. Fernpay approves `p7` at 12:31, but `booking-h7` was cancelled at 12:25 and Dan bought 14C. What happens? What if the payment had collected money immediately?
-<details><summary>Answer</summary>Stagefern saves the approval, sees that <code>booking-h7</code> is cancelled and cancels <code>p7</code>. Dan keeps 14C. Cancelling the booking and releasing its seat were in one transaction, so a late result couldn't mark that seat as sold. If the payment collected money straight away, Stagefern would refund Cara. It wouldn't give Cara back the seat.</details>
+5. **Fernpay approves `p7` at `12:31`, six minutes after `booking-h7` timed out at `12:25` and Dan bought `14C`. What happens?**
+<details><summary>Answer</summary>At <code>12:25</code>, one transaction both cancelled <code>booking-h7</code> and released <code>14C</code>. When the late approval arrives at <code>12:31</code>, the handler locks <code>booking-h7</code>, sees <code>state = 'cancelled'</code>, leaves <code>14C</code> untouched (Dan keeps it), and voids <code>p7</code> (or refunds if already captured).</details>
 
-10. Why mark the seats as sold before collecting the money? What if collecting it later fails?
-<details><summary>Answer</summary>If the money were collected first, the seat might be gone before Stagefern could save the sale. Marking the seats as sold first means that every collected payment belongs to a booking with its seats. If the payment's result is unknown, the booking stays <code>capturing</code>, its seats stay sold, and Stagefern keeps checking. If it definitely fails, one transaction cancels the booking and releases its seats. Stagefern then cancels any remaining authorization.</details>
+6. **Maya's app and the expiry worker try to release standing hold `h20` (2 tickets) at the same moment. How does `pools.taken` drop only once?**
+<details><summary>Answer</summary>Both transactions execute <code>UPDATE pool_holds SET state = 'released' WHERE hold_id = 'h20' AND state = 'held'</code> first, and decrement <code>pools.taken</code> in the same transaction only if 1 row changed. Only the first transaction updates 1 row; the second sees 0 rows and skips the decrement.</details>
 
-11. Maya's app sends a request to release `h20` twice while the expiry worker also tries to release it. How does `taken` go down only once?
-<details><summary>Answer</summary>Each transaction first tries to change <code>h20</code> from <code>held</code> to <code>released</code>. Only one can change 1 row. That same transaction lowers <code>taken</code> by two, so both changes commit together or neither does. The other transactions change 0 rows and leave <code>taken</code> alone. If each one lowered <code>taken</code> without checking the hold, the same tickets could be sold again.</details>
+7. **A 16-bucket pool for `sku-5` has 50 units left across buckets, and a buyer asks for 3 units. How do you avoid false sold-outs?**
+<details><summary>Answer</summary>If the randomly chosen bucket lacks 3 units, scan remaining buckets (skipping cached empty ones first, then checking all before failing), and fall back to a single transaction locking multiple buckets in ascending <code>bucket</code> order, creating one <code>pool_holds</code> row per bucket used.</details>
 
-12. A pool says that all 6,000 tickets are taken, but 40 are in expired holds. What should a claim do?
-<details><summary>Answer</summary>It rolls back, then uses a separate transaction to release expired holds from this pool and lower <code>taken</code>. If another transaction has already locked those holds, the claim waits a moment and tries again. After a few tries, it asks the buyer to try again if expired holds are still waiting. Otherwise, it saves <code>none_now</code> if tickets might come back, or <code>sold_out</code> if every ticket has been sold. A count that includes expired holds doesn't mean the event has sold out.</details>
+8. **Why does the waiting room write the shuffled lobby file before assigning any positions, and what happens if the queue service goes down?**
+<details><summary>Answer</summary>Persisting the <code>HMAC(seed, entry_id)</code> order before numbering guarantees crash recovery resumes with identical positions and prevents latecomers from jumping ahead of unnumbered lobby entries. On failure, the queue fails closed: existing signed pass holders keep shopping while waiting buyers pause, protecting the Booking DB from the 1M crowd.</details>
 
-13. `sku-5` needs 1,000 claims a second, but one row can handle only 50. What would you try?
-<details><summary>Answer</summary>First, update the pool last, and don't make holds wait for another region. This may be enough for about 250 claims a second. For simple stock, use buckets with limits that add up to the same total. If one bucket can't fill an order, try the others and then combine units from several buckets before saying that none are left. If each unit has an id, use unit rows and <code>SKIP LOCKED</code>. If every commit must wait, save up to 100 claims together, while keeping each buyer's key and result separate. Measure each option on your own database before choosing it.</details>
+9. **Why can a hotel guarantee Zoe one uninterrupted room for Monday and Tuesday using only nightly counts, and when does that break?**
+<details><summary>Answer</summary>By interval partitioning, when rooms are fungible and assigned at check-in, peak nightly occupancy equals the rooms required, so at least one unpinned room is always free for the guest's full stay (avoiding the 8% fragmentation loss of eager room assignment). It breaks if some stays are pre-pinned to specific physical rooms inside the same pool.</details>
 
-14. A million people want 60,000 tickets at 10:00. Explain the queue and its main numbers.
-<details><summary>Answer</summary>With three tickets in each order, there are 20,000 orders. If 45% of the people who start shopping buy tickets, the queue needs to let in about 44,444 people. At 20 a second, that takes 37 minutes. If each person shops for five minutes, about 6,000 people are shopping at once. If 70% of the people called show up, the queue calls about 29 positions a second. The CDN serves one status file to everyone. The database gets about 60 claims a second, not 50,000. If the queue fails, nobody new gets in, but current shoppers can finish.</details>
+10. **In multi-shard `trip-5` (`f1` + `f2`), why must an early `cancel` arriving at `f2` kill a still-`held` `h52`?**
+<details><summary>Answer</summary>Because network messages can reorder: if <code>cancel</code> ignores a still-<code>held</code> row, the delayed <code>prepare</code> arriving moments later will promote <code>h52</code> to <code>confirming</code> after the Trip Shard already gave up, leaving the seat permanently stuck (155 stuck seats in simulation).</details>
 
-15. Why shuffle early entries? If the job restarts, how do positions stay the same? When can late entries get positions?
-<details><summary>Answer</summary>Shuffling gives everyone who joined before the sale started an equal chance, so faster internet or bots don't help. Read the saved entries once, sort them with a hidden random seed, and save the order before giving out any positions. If the job restarts, it uses the same file and doesn't change positions it has already saved. Only give late positions after every early position has been saved. Otherwise, someone in the saved order could be treated as late.</details>
-
-16. The viewer gets seat-map batch 4811, but the next one to arrive is 4813. Can it keep using the map? Can it use the map to decide who gets a seat?
-<details><summary>Answer</summary>It can't apply 4813 yet, because 4812 may have changed a seat. It loads the saved map again, and then applies any later batches in order. If the map id has changed, it starts again with that map. Even a map that's up to date can be behind by the time someone claims a seat. A claim always uses the locked rows in the booking database.</details>
-
-17. Zoe wants the same hotel room on Monday and Tuesday. When are nightly counts enough?
-<details><summary>Answer</summary>They're enough if the rooms are identical and rooms are chosen at check-in. Each night must have space, and Zoe's two nights are claimed together. When Zoe arrives, the counts allow enough rooms for that stay and everyone already in a room, so at least one room is free. Nobody has been promised that room for the next night, so Zoe can keep it for both. If other guests have already been given different rooms, each night may have a free room, but not the same one. Fixed stays need their own pool, or a check that every stay can still get a room.</details>
-
-18. `trip-5` needs flights on two shards. Flight `f1` is confirming, but `f2` hasn't replied. Can `f1`'s shard release its seat after a timeout? What if a release reaches `f2` before the request to confirm?
-<details><summary>Answer</summary>Once <code>f1</code> is <code>confirming</code>, its shard can't decide on its own to release it. The trip's home shard must save a cancel decision first. The release then ends the hold on <code>f2</code>, even if it's still <code>held</code>. When the late request to confirm arrives, that hold is no longer active, so the shard says no. The release also ends the confirming hold on <code>f1</code>. The home shard keeps sending the cancel decision until both shards reply. In the simulation, a version that ignored early releases left 155 seats stuck in <code>confirming</code>.</details>
-
-19. A primary fails just after Dan holds 14D as `h9`. Why can `h9` be lost without selling 14D twice? Why can't `booking-h7`'s checkout skip the wait?
-<details><summary>Answer</summary>The new primary might not have <code>h9</code>, so 14D is available and someone else can hold it. Dan's checkout names <code>h9</code>, so the new primary rejects it without asking for a payment. A checkout must wait for another region because Stagefern asks Fernpay for a payment after it commits. Without the wait, the new primary might not have the booking or the payment step. Changes are copied in order, so a saved checkout also includes the hold and everything before it.</details>
-
-20. Cara cancels seat 14C. How can Eli, who's first on the waitlist, get it before anyone else? What if a ticket scanner is offline?
-<details><summary>Answer</summary>One transaction voids Cara's ticket, cancels the booking, saves the refund, and makes 14C available only to the waitlist. After that commit reaches another region, Stagefern asks for the refund. The waitlist worker checks Eli's ticket limit, claims 14C as <code>h30</code>, and waits for that commit to reach another region before emailing Eli. Claims can't take over expired seats while the waitlist is on. If a scanner can work offline, stop reselling returned seats until it has the list that shows Cara's ticket as void.</details>
-
-21. A hotel has 100 rooms, and 5% of guests don't arrive. Should it sell 103 or 104 rooms? What should it do if a partner sells another room after it reaches the limit?
-<details><summary>Answer</summary>With this note's costs, selling 104 rooms earns $19 more a night than selling 103. But the hotel would have to move a guest on 23% of nights, compared with 11%. If $400 doesn't cover all the costs of moving someone, 103 is probably better. Guests don't always decide independently, so test this on real bookings. If a partner reports a sale above the limit, it has already happened. Save it once under the partner's booking number, add it to <code>taken</code>, and open a case. Reject new requests, but don't reject that booking. Never overbook a safety limit or a specific seat.</details>
+11. **After `east` fails, why is losing Dan's local-commit hold `h9` on `14D` safe while losing `booking-h7`'s checkout commit is unacceptable?**
+<details><summary>Answer</summary>Nothing outside the database depends on <code>h9</code>; on the new primary <code>14D</code> is available, and Dan's checkout naming <code>h9</code> is rejected without calling Fernpay. Checkout triggers an external card call, so losing its record creates orphaned payments the new primary cannot track or cancel.</details>
 
 ### Mistakes that cost points
 
-- Reading whether a seat is available, then saving it in a separate step.
-- Keeping a database transaction open while the buyer pays.
-- Using Redis or the seat map as the final decision about who gets a seat.
-- Letting a hold expire during payment.
-- Letting an old payment result or release change a seat that now has another hold.
-- Collecting money before the seats are marked as sold.
-- Releasing an unpaid order's seats while its booking can still be approved.
-- Starting a new payment when the last result is still unknown.
-- Charging for three seats when checkout found only two.
-- Locking rows in a different order in each transaction.
-- Checking a buyer's ticket limit without locking something that all of their claims use.
-- Lowering a pool's count without first changing the hold's state.
-- Saying that a pool is sold out before checking its expired holds and other buckets.
-- Sharding one event before measuring its database load.
-- Letting the crowd in when the queue fails.
-- Promising a specific room earlier than you need to.
-- Using a timer on one shard to release a flight that's part of a trip on another.
-- Skipping the wait for another region before starting a payment, issuing a ticket or sending an offer.
+- Checking availability in a `SELECT` and updating in a second statement, or holding a DB transaction open during payment.
+- Trusting Redis or the derived seat map as the authoritative decision on who owns a seat.
+- Skipping `confirming` (letting holds expire mid-payment) or releasing seats without cancelling the booking in the same transaction.
+- Collecting payment before committing `seats.state = 'sold'`, or starting a new payment while the previous result is still unknown.
+- Omitting `updated_rows == seat_count` at checkout, omitting `event_buyers` serialization for buyer caps, or locking rows in inconsistent order.
+- Decrementing `pools.taken` without gating on `pool_holds.state`, or returning `sold_out` without reclaiming expired holds or checking other buckets.
+- Failing the waiting room open during an outage, or sharding a single event before measuring its actual database write load.
+- Pre-assigning physical hotel rooms at booking time, letting participant shards time out `confirming` seats in 2PC, or skipping cross-region sync before external calls.
 
 ---
 
-## 30. Quick reference
+## 14. Related notes and references
 
-The 90-second answer: each numbered seat has one row. A claim uses a client key, locks the buyer and all its seats in order, reads the database's time once, and checks each seat before changing it. A short transaction saves the hold id, price and result. Holds that have expired can be taken over, and a worker releases the rest. If there's a waitlist, its worker claims returned seats first. Checkout checks every seat in the hold, moves them to `confirming`, and saves a booking and payment step in one transaction. Once that commit reaches another region, the payment can start. After it's approved, another transaction marks every seat as sold before the money is collected. If the booking is cancelled, the same transaction releases its seats. A late payment can then only be cancelled or refunded. A pool uses a limited count, and releasing a hold lowers the count only if that release changes the hold's state. A busy sale shuffles people who join early and limits how many can shop at once. It stops letting in new people if something fails. The map can be behind, but a claim always checks the database. If something outside the database depends on a commit, that commit waits for another region.
-
-| Item | Value |
-| --- | --- |
-| `e42` | 60,000 tickets, 1 million people, 20,000 orders |
-| Without a queue | 50,000 claims a second in the first minute |
-| With a queue | 44,444 people let in at 20 a second, in 37 minutes |
-| Shopping at once | about 6,000, with a limit of 12,000 |
-| Database work for each sale | 60 claims, 12 holds and 9 orders a second; about 100 write transactions in total |
-| Friday peak | 5,000 write transactions a second over 8 shards, or 625/s each |
-| Countdown and hold | 10 minutes plus a 30-second grace period |
-| 99% sold | 55 minutes; 5,913 tickets at most are held by people who leave |
-| Map | 13.5 KB, up to 2 seconds behind, 24 Mb/s for 6,000 viewers |
-| Pool row | 20 ms lock = 50 claims/s; 4 ms = 250/s |
-| 16 buckets or groups of 100 | 4,000/s or 5,000/s, based on this note's estimates |
-| `confirming` during a 15-minute payment outage | up to 24,300 tickets if checkouts keep starting |
-| Five copies | two east, two central and one west; three needed before outside work |
-| Hotel with 100 rooms | 103 rooms: moves a guest on 11% of nights; 104: 23% of nights |
-
-The order to present in 45 minutes:
-
-1. Ask whether buyers need a specific item, how many are in each order, how big the rush is and who else sells them.
-2. Draw the seat's states. Explain the claim, the hold id and what happens when a hold expires.
-3. Follow a hold through checkout, payment and ticket delivery, including a late payment.
-4. Add identical units, then busy rows or dates if the prompt needs them.
-5. Size the sale. Explain the queue, the seat map and how the system handles failures.
-6. Finish with regions, cost, team boundaries and the migration plan.
-
----
-
-## 31. Related notes and references
-
-- [Transaction Isolation and MVCC](../06-consistency/01-transaction-isolation-and-mvcc.md) and [Concurrency Control](../06-consistency/02-concurrency-control.md): Read Committed, row locks and deadlocks.
-- [Distributed Transactions](../06-consistency/03-distributed-transactions.md): two-phase commit, sagas and the outbox.
-- [Idempotency Tokens](../06-consistency/04-idempotency-tokens.md) and [Idempotency Across External Effects](../06-consistency/06-idempotency-for-external-effects.md): keys for claims and payment steps.
-- [Consensus, Leases, and Fencing](../06-consistency/05-consensus-leases-and-fencing.md) and [Multi-Region and Disaster Recovery](../05-scaling-data/03-multi-region-and-disaster-recovery.md): electing a leader, stopping the old one, and recovering in another region.
-- [Worked Key Designs](../03-data-modeling/04-worked-key-designs.md), [Index Fundamentals](../03-data-modeling/07-index-fundamentals.md), and [Partitioning and Sharding](../05-scaling-data/02-partitioning-and-sharding.md): keys, indexes and busy rows.
-- [Payments and Ledgers](14-payments-and-ledgers.md): Cara's payment `p7`, unknown results, refunds and posting money.
-- [WebSockets and SSE](../01-request-path/03-websockets-and-sse.md): map updates and slow viewers.
-- [Redis in a System Design](../13-redis/09-redis-in-a-system-design.md): leases, counters and data that Redis can lose.
-- PostgreSQL 18: [Read Committed](https://www.postgresql.org/docs/18/transaction-iso.html#XACT-READ-COMMITTED), [locking clauses](https://www.postgresql.org/docs/18/sql-select.html#SQL-FOR-UPDATE-SHARE), [current time](https://www.postgresql.org/docs/18/functions-datetime.html#FUNCTIONS-DATETIME-CURRENT), [function volatility](https://www.postgresql.org/docs/18/xfunc-volatility.html), [range constraints](https://www.postgresql.org/docs/18/rangetypes.html#RANGETYPES-CONSTRAINT), [commit settings](https://www.postgresql.org/docs/18/runtime-config-wal.html#GUC-SYNCHRONOUS-COMMIT), and [synchronous replication](https://www.postgresql.org/docs/18/warm-standby.html#SYNCHRONOUS-REPLICATION-HA).
-- Shopify, [We replaced Redis with MySQL for inventory reservations, and it scaled](https://shopify.engineering/scaling-inventory-reservations) (2026): unit rows, extra stock rows and switching systems safely.
+- [Transaction Isolation and MVCC](../06-consistency/01-transaction-isolation-and-mvcc.md) and [Concurrency Control](../06-consistency/02-concurrency-control.md): Read Committed snapshots, row locks, and deadlock prevention.
+- [Distributed Transactions](../06-consistency/03-distributed-transactions.md): two-phase commit, sagas, and the transactional outbox.
+- [Idempotency Tokens](../06-consistency/04-idempotency-tokens.md) and [Idempotency Across External Effects](../06-consistency/06-idempotency-for-external-effects.md): claim keys and payment recovery.
+- [Consensus, Leases, and Fencing](../06-consistency/05-consensus-leases-and-fencing.md) and [Multi-Region and Disaster Recovery](../05-scaling-data/03-multi-region-and-disaster-recovery.md): quorum failover and controller leases.
+- [Worked Key Designs](../03-data-modeling/04-worked-key-designs.md), [Index Fundamentals](../03-data-modeling/07-index-fundamentals.md), and [Partitioning and Sharding](../05-scaling-data/02-partitioning-and-sharding.md): partial indexes, hot rows, and event sharding.
+- [Payments and Ledgers](14-payments-and-ledgers.md): Cara's payment `p7`, unknown card outcomes, refunds, and double-entry ledgers.
+- [WebSockets and SSE](../01-request-path/03-websockets-and-sse.md): live seat-map fanout and reconnect handling.
+- [Redis in a System Design](../13-redis/09-redis-in-a-system-design.md): why Redis handles traffic shaping, not inventory authority.
+- PostgreSQL 18 docs: [Read Committed](https://www.postgresql.org/docs/18/transaction-iso.html#XACT-READ-COMMITTED), [Locking Clauses](https://www.postgresql.org/docs/18/sql-select.html#SQL-FOR-UPDATE-SHARE), [Current Date/Time](https://www.postgresql.org/docs/18/functions-datetime.html#FUNCTIONS-DATETIME-CURRENT), [Function Volatility](https://www.postgresql.org/docs/18/xfunc-volatility.html), [Range Exclusion Constraints](https://www.postgresql.org/docs/18/rangetypes.html#RANGETYPES-CONSTRAINT), [`synchronous_commit`](https://www.postgresql.org/docs/18/runtime-config-wal.html#GUC-SYNCHRONOUS-COMMIT), and [Synchronous Replication](https://www.postgresql.org/docs/18/warm-standby.html#SYNCHRONOUS-REPLICATION-HA).
+- Shopify Engineering (2026), [We replaced Redis with MySQL for inventory reservations, and it scaled](https://shopify.engineering/scaling-inventory-reservations).
 - Ticketmaster, [Taylor Swift: The Eras Tour Onsale Explained](https://business.ticketmaster.com/press-release/taylor-swift-the-eras-tour-onsale-explained/) (2022) and [How a Ticketmaster Queue Works](https://blog.ticketmaster.com/how-ticketmaster-queue-works/).
-- TicketNews, [Ticketmaster President's Queue Comments Open New Transparency Questions](https://www.ticketnews.com/2026/05/ticketmaster-presidents-queue-comments-open-new-transparency-questions-over-ticket-sales-process/) (2026).
-- Queue-it, [Why First-In-First-Out Queuing Isn't (Always) The Answer](https://queue-it.com/blog/first-in-first-out-randomization), and Cloudflare, [How Waiting Room makes queueing decisions](https://blog.cloudflare.com/how-waiting-room-queues).
-- Hello Interview, [Design a Ticket Booking Site Like Ticketmaster](https://www.hellointerview.com/learn/system-design/problem-breakdowns/ticketmaster): a short interview example. It uses a Redis hold, then checks the seat in the database. If the hold ends during payment, it may need a refund. This note moves the seat to `confirming` first.
-- OWASP, [Denial of Inventory](https://owasp.org/www-project-automated-threats-to-web-applications/assets/oats/EN/OAT-021_Denial_of_Inventory.html) and [Scalping](https://owasp.org/www-project-automated-threats-to-web-applications/assets/oats/EN/OAT-005_Scalping.html).
-- University of Washington, [CSE 421 lecture on greedy algorithms](https://courses.cs.washington.edu/courses/cse421/23au/lectures/lecture05-greedy.pdf), and the summary of [Biró, Hujter and Tuza's paper](https://portal.mardi4nfdi.de/wiki/Item:Q1198648) (1992): choosing rooms when some stays are fixed.
+- Queue-it, [Why First-In-First-Out Queuing Isn't (Always) The Answer](https://queue-it.com/blog/first-in-first-out-randomization); Cloudflare, [How Waiting Room makes queueing decisions](https://blog.cloudflare.com/how-waiting-room-queues).
+- OWASP Automated Threats: [Denial of Inventory (OAT-021)](https://owasp.org/www-project-automated-threats-to-web-applications/assets/oats/EN/OAT-021_Denial_of_Inventory.html) and [Scalping (OAT-005)](https://owasp.org/www-project-automated-threats-to-web-applications/assets/oats/EN/OAT-005_Scalping.html).
+- UW CSE 421, [Greedy Algorithms & Interval Partitioning](https://courses.cs.washington.edu/courses/cse421/23au/lectures/lecture05-greedy.pdf); Biró, Hujter, and Tuza (1992), [Precoloring Extension](https://portal.mardi4nfdi.de/wiki/Item:Q1198648).

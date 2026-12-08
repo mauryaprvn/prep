@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 295" width="960" height="295" role="img" aria-labelledby="title desc" xml:space="preserve">
+<title id="title">Pool double-release bug versus state-gated release</title>
+<desc id="desc">Left: manual release and expiry worker both subtract 2 from standing pool taken, dropping 6000 to 5996. Right: both try to transition h20 from held to released; only one updates 1 row and decrements taken to 5998.</desc>
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #272b28; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #535b55; }
+  .okt { fill: #4f6046; }
+  .hlt { fill: #775645; }
+  .newt { fill: #495d6d; }
+  .band { font-size: 12px; font-weight: 700; letter-spacing: 0.7px; fill: #535b55; }
+  .panel { fill: #fafbf9; stroke: #d8dcd6; stroke-width: 1.25; }
+  .box { fill: #ffffff; stroke: #c9cec7; stroke-width: 1.35; }
+  .box-ink { fill: #ffffff; stroke: #272b28; stroke-width: 1.6; }
+  .box-new { fill: #ffffff; stroke: #596d7d; stroke-width: 1.8; }
+  .box-hl { fill: #ffffff; stroke: #775645; stroke-width: 1.8; }
+  .box-ok { fill: #ffffff; stroke: #66765c; stroke-width: 1.8; }
+  .tint-new { fill: #eef1f2; stroke: #596d7d; stroke-width: 1.5; }
+  .tint-hl { fill: #f7f1ee; stroke: #775645; stroke-width: 1.5; }
+  .tint-ok { fill: #f1f4ef; stroke: #66765c; stroke-width: 1.5; }
+  .cell { fill: #f4f5f3; stroke: #d8dcd6; stroke-width: 1; }
+  .cell-new { fill: #eef1f2; stroke: #a8b7c2; stroke-width: 1.1; }
+  .cell-hl { fill: #f7f1ee; stroke: #cbb5a9; stroke-width: 1.1; }
+  .cell-ok { fill: #f1f4ef; stroke: #b1bfa9; stroke-width: 1.1; }
+  .pill { fill: #f1f3f0; stroke: #c9cec7; stroke-width: 1; }
+  .pill-new { fill: #eef1f2; stroke: #a8b7c2; stroke-width: 1.1; }
+  .pill-hl { fill: #f7f1ee; stroke: #cbb5a9; stroke-width: 1.1; }
+  .pill-ok { fill: #f1f4ef; stroke: #b1bfa9; stroke-width: 1.1; }
+  .ln { stroke: #272b28; stroke-width: 1.75; fill: none; }
+  .ln-grey { stroke: #667168; stroke-width: 1.5; fill: none; }
+  .ln-hl { stroke: #775645; stroke-width: 1.85; fill: none; }
+  .ln-new { stroke: #596d7d; stroke-width: 1.85; fill: none; }
+  .ln-ok { stroke: #66765c; stroke-width: 1.85; fill: none; }
+  .ln-dash { stroke: #9aa39b; stroke-width: 1.35; fill: none; stroke-dasharray: 5 5; }
+  .ln-dash-ok { stroke: #66765c; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .ln-dash-hl { stroke: #775645; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .ln-dash-new { stroke: #596d7d; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .axis { stroke: #c9cec7; stroke-width: 1.35; fill: none; }
+  .head { fill: #272b28; }
+  .head-mute { fill: #667168; }
+  .head-hl { fill: #775645; }
+  .head-new { fill: #596d7d; }
+  .head-ok { fill: #66765c; }
+  .dot { fill: #272b28; }
+  .dot-t { fill: #ffffff; font-size: 12px; font-weight: 700; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-mute" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-hl" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-new" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-ok" d="M0,1 L9,5 L0,9 z"/></marker>
+  </defs>
+<rect width="960" height="295" fill="#ffffff"/>
+<rect class="panel" x="20" y="18" width="448" height="258" rx="8"/>
+<text class="hlt" font-size="14.5" font-weight="700" x="38" y="44">Unguarded decrement (2 tickets oversold)</text>
+<text class="mono muted" font-size="11.5" x="38" y="68">Pool standing: limit=6000, taken=6000 (h20 holds 2)</text>
+<rect class="box" x="38" y="90" width="152" height="52" rx="6"/>
+<rect x="38" y="90" width="4.5" height="52" rx="2" fill="#775645"/>
+<text font-size="14" font-weight="650" text-anchor="middle" x="114.0" y="111.5">Maya release</text>
+<text class="muted" font-size="12.5" text-anchor="middle" x="114.0" y="129.5">DELETE /holds/h20</text>
+<rect class="box" x="38" y="166" width="152" height="52" rx="6"/>
+<rect x="38" y="166" width="4.5" height="52" rx="2" fill="#775645"/>
+<text font-size="14" font-weight="650" text-anchor="middle" x="114.0" y="187.5">Expiry worker</text>
+<text class="muted" font-size="12.5" text-anchor="middle" x="114.0" y="205.5">h20 past deadline</text>
+<rect class="tint-hl" x="256" y="114" width="190" height="74" rx="6"/>
+<text class="mono hlt" font-size="13" font-weight="700" text-anchor="middle" x="351" y="138">pools.taken</text>
+<text class="mono hlt" font-size="12.5" font-weight="700" text-anchor="middle" x="351" y="158">6000 -&gt; 5998 -&gt; 5996</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="351" y="178">2 ghost units created</text>
+<path class="ln-hl" d="M190,116 L254,138" marker-end="url(#ho)"/>
+<text class="hlt" font-size="12" font-weight="700" text-anchor="middle" x="222" y="112">-2</text>
+<path class="ln-hl" d="M190,192 L254,166" marker-end="url(#ho)"/>
+<text class="hlt" font-size="12" font-weight="700" text-anchor="middle" x="222" y="198">-2</text>
+<circle class="dot" cx="254" cy="152" r="11"/>
+<text class="dot-t" font-size="12" text-anchor="middle" x="254" y="156.2">1</text>
+<text class="hlt" font-size="12" font-weight="600" text-anchor="middle" x="244" y="256">Actual active holds = 5,998, but counter says 5,996</text>
+<rect class="panel" x="492" y="18" width="448" height="258" rx="8"/>
+<text class="okt" font-size="14.5" font-weight="700" x="510" y="44">State-gated release in one transaction (safe)</text>
+<text class="mono muted" font-size="11.3" x="510" y="68">UPDATE pool_holds SET state='released' WHERE state='held'</text>
+<rect class="box" x="510" y="90" width="136" height="52" rx="6"/>
+<rect x="510" y="90" width="4.5" height="52" rx="2" fill="#66765c"/>
+<text font-size="14" font-weight="650" text-anchor="middle" x="578.0" y="111.5">Maya release</text>
+<text class="muted" font-size="12.5" text-anchor="middle" x="578.0" y="129.5">runs first</text>
+<rect class="box" x="510" y="166" width="136" height="52" rx="6"/>
+<rect x="510" y="166" width="4.5" height="52" rx="2" fill="#596d7d"/>
+<text font-size="14" font-weight="650" text-anchor="middle" x="578.0" y="187.5">Expiry worker</text>
+<text class="muted" font-size="12.5" text-anchor="middle" x="578.0" y="205.5">runs second</text>
+<polygon points="692,116 782,116 792,126 792,174 782,184 692,184 682,174 682,126" fill="#f1f4ef" stroke="#66765c" stroke-width="1.7"/>
+<text font-size="13.5" font-weight="650" text-anchor="middle" x="737.0" y="148.0">h20 row</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="737.0" y="165.0">held -&gt; released</text>
+<rect class="tint-ok" x="822" y="114" width="102" height="74" rx="6"/>
+<text class="mono okt" font-size="12.5" font-weight="700" text-anchor="middle" x="873" y="138">taken</text>
+<text class="mono okt" font-size="14" font-weight="700" text-anchor="middle" x="873" y="160">5,998</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="873" y="178">exact</text>
+<path class="ln-ok" d="M646,116 L680,136" marker-end="url(#hg)"/>
+<text class="okt" font-size="11" font-weight="700" text-anchor="middle" x="663" y="110">1 row</text>
+<path class="ln-grey" d="M646,192 L680,168" marker-end="url(#hm)"/>
+<text class="muted" font-size="11" font-weight="600" text-anchor="middle" x="672" y="204">0 rows</text>
+<path class="ln-ok" d="M792,148 L820,148" marker-end="url(#hg)"/>
+<text class="okt" font-size="12" font-weight="700" text-anchor="middle" x="806" y="138">-2</text>
+<circle class="dot" cx="737" cy="102" r="11"/>
+<text class="dot-t" font-size="12" text-anchor="middle" x="737" y="106.2">2</text>
+<text class="okt" font-size="12" font-weight="600" text-anchor="middle" x="716" y="256">Worker sees 0 rows updated and skips pool decrement</text>
+</svg>

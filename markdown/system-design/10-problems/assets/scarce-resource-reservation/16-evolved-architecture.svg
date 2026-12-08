@@ -1,0 +1,156 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 486" width="1040" height="486" role="img" aria-labelledby="title desc" xml:space="preserve">
+<title id="title">Full evolved multi-plane architecture for Stagefern</title>
+<desc id="desc">Shows four planes: Edge and Waiting Room (CDN, Queue Service, Queue DB), Request Entry (API Gateway verifying passes and caps), Authoritative Booking Plane (Booking Service, 8 event-sharded 5-copy PostgreSQL clusters, Expiry/Payment/Waitlist Workers, Fernpay), and Derived Event Plane (Outbox/Kafka feeding Live Map SSE, Ticket Delivery, and Search/Reports).</desc>
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #272b28; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #535b55; }
+  .okt { fill: #4f6046; }
+  .hlt { fill: #775645; }
+  .newt { fill: #495d6d; }
+  .band { font-size: 12px; font-weight: 700; letter-spacing: 0.7px; fill: #535b55; }
+  .panel { fill: #fafbf9; stroke: #d8dcd6; stroke-width: 1.25; }
+  .box { fill: #ffffff; stroke: #c9cec7; stroke-width: 1.35; }
+  .box-ink { fill: #ffffff; stroke: #272b28; stroke-width: 1.6; }
+  .box-new { fill: #ffffff; stroke: #596d7d; stroke-width: 1.8; }
+  .box-hl { fill: #ffffff; stroke: #775645; stroke-width: 1.8; }
+  .box-ok { fill: #ffffff; stroke: #66765c; stroke-width: 1.8; }
+  .tint-new { fill: #eef1f2; stroke: #596d7d; stroke-width: 1.5; }
+  .tint-hl { fill: #f7f1ee; stroke: #775645; stroke-width: 1.5; }
+  .tint-ok { fill: #f1f4ef; stroke: #66765c; stroke-width: 1.5; }
+  .cell { fill: #f4f5f3; stroke: #d8dcd6; stroke-width: 1; }
+  .cell-new { fill: #eef1f2; stroke: #a8b7c2; stroke-width: 1.1; }
+  .cell-hl { fill: #f7f1ee; stroke: #cbb5a9; stroke-width: 1.1; }
+  .cell-ok { fill: #f1f4ef; stroke: #b1bfa9; stroke-width: 1.1; }
+  .pill { fill: #f1f3f0; stroke: #c9cec7; stroke-width: 1; }
+  .pill-new { fill: #eef1f2; stroke: #a8b7c2; stroke-width: 1.1; }
+  .pill-hl { fill: #f7f1ee; stroke: #cbb5a9; stroke-width: 1.1; }
+  .pill-ok { fill: #f1f4ef; stroke: #b1bfa9; stroke-width: 1.1; }
+  .ln { stroke: #272b28; stroke-width: 1.75; fill: none; }
+  .ln-grey { stroke: #667168; stroke-width: 1.5; fill: none; }
+  .ln-hl { stroke: #775645; stroke-width: 1.85; fill: none; }
+  .ln-new { stroke: #596d7d; stroke-width: 1.85; fill: none; }
+  .ln-ok { stroke: #66765c; stroke-width: 1.85; fill: none; }
+  .ln-dash { stroke: #9aa39b; stroke-width: 1.35; fill: none; stroke-dasharray: 5 5; }
+  .ln-dash-ok { stroke: #66765c; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .ln-dash-hl { stroke: #775645; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .ln-dash-new { stroke: #596d7d; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .axis { stroke: #c9cec7; stroke-width: 1.35; fill: none; }
+  .head { fill: #272b28; }
+  .head-mute { fill: #667168; }
+  .head-hl { fill: #775645; }
+  .head-new { fill: #596d7d; }
+  .head-ok { fill: #66765c; }
+  .dot { fill: #272b28; }
+  .dot-t { fill: #ffffff; font-size: 12px; font-weight: 700; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-mute" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-hl" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-new" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-ok" d="M0,1 L9,5 L0,9 z"/></marker>
+  </defs>
+<rect width="1040" height="486" fill="#ffffff"/>
+<text font-size="15.5" font-weight="700" x="24" y="28">Full evolved architecture: four isolated planes around event-sharded booking truth</text>
+<rect class="panel" x="20" y="44" width="1000" height="104" rx="8"/>
+<text class="band" font-size="11.5" x="36" y="64">1. EDGE &amp; VIRTUAL WAITING ROOM (ABSORBS 1M CROWD)</text>
+<rect class="box" x="44" y="74" width="128" height="52" rx="6"/>
+<rect class="box" x="40" y="78" width="128" height="52" rx="6"/>
+<rect class="box" x="36" y="82" width="128" height="52" rx="6"/>
+<rect x="36" y="82" width="4.5" height="52" rx="2" fill="#596d7d"/>
+<text font-size="14" font-weight="650" text-anchor="middle" x="100.0" y="103.5">Buyers</text>
+<text class="muted" font-size="12.5" text-anchor="middle" x="100.0" y="121.5">1M waiting / 6k live</text>
+<rect class="box" x="210" y="78" width="152" height="56" rx="6"/>
+<rect x="210" y="78" width="4.5" height="56" rx="2" fill="#596d7d"/>
+<text font-size="14" font-weight="650" text-anchor="middle" x="286.0" y="101.5">CDN</text>
+<text class="muted" font-size="12.5" text-anchor="middle" x="286.0" y="119.5">Queue JSON · Map snap</text>
+<rect class="box" x="428" y="74" width="174" height="52" rx="6"/>
+<rect class="box" x="424" y="78" width="174" height="52" rx="6"/>
+<rect class="box" x="420" y="82" width="174" height="52" rx="6"/>
+<rect x="420" y="82" width="4.5" height="52" rx="2" fill="#596d7d"/>
+<text font-size="14" font-weight="650" text-anchor="middle" x="507.0" y="103.5">Queue Service</text>
+<text class="muted" font-size="12.5" text-anchor="middle" x="507.0" y="121.5">Shuffle · Passes (20/s)</text>
+<path d="M652,81 L652,127 A67.0,9 0 0,0 786,127 L786,81 Z" fill="#eef1f2" stroke="#596d7d" stroke-width="1.6"/>
+<ellipse cx="719.0" cy="81" rx="67.0" ry="9" fill="#eef1f2" stroke="#596d7d" stroke-width="1.6"/>
+<text font-size="13.5" font-weight="650" text-anchor="middle" x="719.0" y="102.0">Queue DB</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="719.0" y="119.0">Entries · Serving #</text>
+<rect class="box" x="836" y="78" width="168" height="56" rx="6"/>
+<rect x="836" y="78" width="4.5" height="56" rx="2" fill="#596d7d"/>
+<text font-size="14" font-weight="650" text-anchor="middle" x="920.0" y="101.5">Trust &amp; Presale</text>
+<text class="muted" font-size="12.5" text-anchor="middle" x="920.0" y="119.5">Pre-sale checks</text>
+<path class="ln-new" d="M164,106 L208,106" marker-end="url(#hb)"/>
+<path class="ln-new" d="M362,106 L418,106" marker-end="url(#hb)"/>
+<path class="ln-new" d="M594,106 L650,106" marker-end="url(#hb)"/>
+<path class="ln-dash" d="M786,106 L834,106" marker-end="url(#hm)"/>
+<circle class="dot" cx="390" cy="86" r="11"/>
+<text class="dot-t" font-size="12" text-anchor="middle" x="390" y="90.2">1</text>
+<rect class="panel" x="20" y="166" width="1000" height="162" rx="8"/>
+<text class="band" font-size="11.5" x="132" y="186">2. REQUEST ENTRY &amp; AUTHORITATIVE BOOKING PLANE (ONE SHARD PER EVENT)</text>
+<polygon points="46,212 172,212 182,222 182,274 172,284 46,284 36,274 36,222" fill="#f1f4ef" stroke="#66765c" stroke-width="1.7"/>
+<text font-size="13.5" font-weight="650" text-anchor="middle" x="109.0" y="246.0">API Gateway</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="109.0" y="263.0">Pass sig · Event cap</text>
+<rect class="box" x="246" y="208" width="172" height="68" rx="6"/>
+<rect class="box" x="242" y="212" width="172" height="68" rx="6"/>
+<rect class="box" x="238" y="216" width="172" height="68" rx="6"/>
+<rect x="238" y="216" width="4.5" height="68" rx="2" fill="#66765c"/>
+<text font-size="14" font-weight="650" text-anchor="middle" x="324.0" y="245.5">Booking Service</text>
+<text class="muted" font-size="12.5" text-anchor="middle" x="324.0" y="263.5">Claims · Holds · Orders</text>
+<path d="M476,211 L476,279 A84.0,9 0 0,0 644,279 L644,211 Z" fill="#f1f4ef" stroke="#66765c" stroke-width="1.6"/>
+<ellipse cx="560.0" cy="211" rx="84.0" ry="9" fill="#f1f4ef" stroke="#66765c" stroke-width="1.6"/>
+<text font-size="13.5" font-weight="650" text-anchor="middle" x="560.0" y="243.0">8 Event Shards</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="560.0" y="260.0">PG · 5 copies / 3 sync</text>
+<rect class="box" x="710" y="192" width="148" height="48" rx="6"/>
+<rect class="box" x="706" y="196" width="148" height="48" rx="6"/>
+<rect class="box" x="702" y="200" width="148" height="48" rx="6"/>
+<rect x="702" y="200" width="4.5" height="48" rx="2" fill="#66765c"/>
+<text font-size="14" font-weight="650" text-anchor="middle" x="776.0" y="219.5">Booking Workers</text>
+<text class="muted" font-size="12.5" text-anchor="middle" x="776.0" y="237.5">Expiry · Pay · Waitlist</text>
+<rect class="box" x="884" y="200" width="120" height="52" rx="6"/>
+<rect x="884" y="200" width="4.5" height="52" rx="2" fill="#596d7d"/>
+<text font-size="14" font-weight="650" text-anchor="middle" x="944.0" y="221.5">Fernpay</text>
+<text class="muted" font-size="12.5" text-anchor="middle" x="944.0" y="239.5">Auth · Capture</text>
+<rect class="tint-ok" x="690" y="270" width="316" height="42" rx="5"/>
+<text class="okt" font-size="11.5" font-weight="650" text-anchor="middle" x="848" y="287">Same shard transaction owns:</text>
+<text class="mono muted" font-size="9.8" text-anchor="middle" x="848" y="303">seats · pools · bookings · payment_steps · outbox</text>
+<path class="ln-ok" d="M507,134 L507,156 L109,156 L109,210" marker-end="url(#hg)"/>
+<text class="okt" font-size="11.5" text-anchor="middle" x="310" y="151">signed 15 min shopping pass</text>
+<path class="ln-ok" d="M182,248 L236,248" marker-end="url(#hg)"/>
+<path class="ln-ok" d="M410,248 L474,248" marker-end="url(#hg)"/>
+<path class="ln-ok" d="M644,224 L700,224" marker-end="url(#hg)"/>
+<path class="ln-new" d="M850,224 L882,224" marker-end="url(#hb)"/>
+<circle class="dot" cx="442" cy="228" r="11"/>
+<text class="dot-t" font-size="12" text-anchor="middle" x="442" y="232.2">2</text>
+<circle class="dot" cx="866" cy="208" r="11"/>
+<text class="dot-t" font-size="12" text-anchor="middle" x="866" y="212.2">3</text>
+<rect class="panel" x="20" y="344" width="1000" height="124" rx="8"/>
+<text class="band" font-size="11.5" x="136" y="364">3. ASYNC STREAMS (WAL CDC FOR MAP · OUTBOX FOR DOMAIN EVENTS) &amp; DERIVED VIEWS</text>
+<rect class="cell-new" x="42" y="378" width="118" height="34" rx="5"/>
+<text class="mono newt" font-size="11.5" font-weight="700" text-anchor="middle" x="101" y="399">WAL CDC</text>
+<rect class="cell-ok" x="42" y="420" width="118" height="34" rx="5"/>
+<text class="mono okt" font-size="11" font-weight="700" text-anchor="middle" x="101" y="441">Outbox-&gt;Kafka</text>
+<rect class="box" x="218" y="374" width="212" height="48" rx="6"/>
+<rect x="218" y="374" width="4.5" height="48" rx="2" fill="#596d7d"/>
+<text font-size="14" font-weight="650" text-anchor="middle" x="324.0" y="393.5">Live Map Server</text>
+<text class="muted" font-size="12.5" text-anchor="middle" x="324.0" y="411.5">Max ver · 1 s SSE · Best-50</text>
+<rect class="box" x="470" y="374" width="186" height="48" rx="6"/>
+<rect x="470" y="374" width="4.5" height="48" rx="2" fill="#66765c"/>
+<text font-size="14" font-weight="650" text-anchor="middle" x="563.0" y="393.5">Ticket Delivery</text>
+<text class="muted" font-size="12.5" text-anchor="middle" x="563.0" y="411.5">Email · Wallet (idem)</text>
+<rect class="box" x="696" y="374" width="146" height="48" rx="6"/>
+<rect x="696" y="374" width="4.5" height="48" rx="2" fill="#596d7d"/>
+<text font-size="14" font-weight="650" text-anchor="middle" x="769.0" y="393.5">Queue Sync</text>
+<text class="muted" font-size="12.5" text-anchor="middle" x="769.0" y="411.5">Done · sold_out</text>
+<rect class="box" x="874" y="374" width="130" height="48" rx="6"/>
+<rect x="874" y="374" width="4.5" height="48" rx="2" fill="#596d7d"/>
+<text font-size="14" font-weight="650" text-anchor="middle" x="939.0" y="393.5">Search/BI</text>
+<text class="muted" font-size="12.5" text-anchor="middle" x="939.0" y="411.5">Catalog · Reports</text>
+<path class="ln-dash-new" d="M544,288 L544,334 L101,334 L101,376" marker-end="url(#hb)"/>
+<path class="ln-dash-ok" d="M576,288 L576,338 L28,338 L28,437 L40,437" marker-end="url(#hg)"/>
+<circle class="dot" cx="360" cy="334" r="11"/>
+<text class="dot-t" font-size="12" text-anchor="middle" x="360" y="338.2">4</text>
+<path class="ln-new" d="M160,395 L216,395" marker-end="url(#hb)"/>
+<path class="ln-ok" d="M160,437 L563,437 L563,424" marker-end="url(#hg)"/>
+<path class="ln-new" d="M563,437 L769,437 L769,424" marker-end="url(#hb)"/>
+<path class="ln-grey" d="M769,437 L939,437 L939,424" marker-end="url(#hm)"/>
+</svg>
