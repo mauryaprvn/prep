@@ -86,10 +86,11 @@ a rewrite.
 - Use the right diagram for the question: class for static structure, SVG state
   machine for one component's lifecycle, and sequence diagram for time-ordered
   interactions.
-- Draw sequence diagrams as hand-made SVGs, not Mermaid. Number each step so the
-  prose can point to it. Use one arrow style each for a call, the value a call
-  returns, and a push, and explain them in a legend. Group the server-side objects
-  in one box, and put a short note where a value is computed. Example:
+- Follow the [shared diagram instructions](../../instructions/diagrams/AGENTS.md).
+  Number each step in a sequence so the prose can point to it. Use one arrow style
+  each for a call, the value a call returns, and a push, and explain them in a
+  legend. Group the server-side objects in one box, and put a short note where a
+  value is computed. Example:
   `assets/chat-application-lld/03-send-and-ack.svg`.
 - Keep code consistent with the stated ownership, interface, and concurrency model.
 - Keep How We Derive the Entities, Core Types and the class diagram in sync. Each

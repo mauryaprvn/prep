@@ -1,0 +1,215 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 676" width="1040" height="676" role="img" aria-labelledby="title desc" xml:space="preserve">
+<title id="title">Keyframe alignment at segment boundary: Case A vs Case B</title>
+<desc id="desc">Workers place keyframes during encoding. At playback 4:00, Omar&#x27;s player switches from 1080p segment 39 to 240p segment 40. In Case A, 240p segment 40 starts with keyframe K1 and decodes immediately. In Case B, the first keyframe is K37 at 4:01.2, leaving frames 1 to 36 undecodable because they depend on undownloaded 240p frame 180.</desc>
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #272b28; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #535b55; }
+  .okt { fill: #4f6046; }
+  .hlt { fill: #775645; }
+  .newt { fill: #495d6d; }
+  .band { font-size: 11.5px; font-weight: 700; letter-spacing: 0.75px; fill: #535b55; }
+  .panel { fill: #fafbf9; stroke: #d8dcd6; stroke-width: 1.25; }
+  .box { fill: #ffffff; stroke: #c9cec7; stroke-width: 1.35; }
+  .box-dash { fill: #ffffff; stroke: #9aa39b; stroke-width: 1.35; stroke-dasharray: 5 4; }
+  .box-ink { fill: #ffffff; stroke: #272b28; stroke-width: 1.65; }
+  .box-new { fill: #ffffff; stroke: #596d7d; stroke-width: 1.8; }
+  .box-hl { fill: #ffffff; stroke: #775645; stroke-width: 1.8; }
+  .box-ok { fill: #ffffff; stroke: #66765c; stroke-width: 1.8; }
+  .tint-new { fill: #eef1f2; stroke: #596d7d; stroke-width: 1.45; }
+  .tint-hl { fill: #f7f1ee; stroke: #775645; stroke-width: 1.45; }
+  .tint-ok { fill: #f1f4ef; stroke: #66765c; stroke-width: 1.45; }
+  .cell { fill: #f3f5f2; stroke: #c9cec7; stroke-width: 1.1; }
+  .cell-new { fill: #eef1f2; stroke: #8fa2b0; stroke-width: 1.15; }
+  .cell-hl { fill: #f7f1ee; stroke: #b89888; stroke-width: 1.15; }
+  .cell-ok { fill: #f1f4ef; stroke: #8fa185; stroke-width: 1.15; }
+  .pill { fill: #f1f3f0; stroke: #c9cec7; stroke-width: 1; }
+  .pill-new { fill: #eef1f2; stroke: #9fb0bc; stroke-width: 1.1; }
+  .pill-hl { fill: #f7f1ee; stroke: #c4a798; stroke-width: 1.1; }
+  .pill-ok { fill: #f1f4ef; stroke: #9fb095; stroke-width: 1.1; }
+  .bar { fill: #eef1f2; stroke: #596d7d; stroke-width: 1.35; }
+  .bar-hl { fill: #f7f1ee; stroke: #775645; stroke-width: 1.45; }
+  .bar-ok { fill: #f1f4ef; stroke: #66765c; stroke-width: 1.45; }
+  .ln { stroke: #272b28; stroke-width: 1.75; fill: none; }
+  .ln-grey { stroke: #667168; stroke-width: 1.5; fill: none; }
+  .ln-hl { stroke: #775645; stroke-width: 1.85; fill: none; }
+  .ln-new { stroke: #596d7d; stroke-width: 1.85; fill: none; }
+  .ln-ok { stroke: #66765c; stroke-width: 1.85; fill: none; }
+  .ln-dash { stroke: #9aa39b; stroke-width: 1.35; fill: none; stroke-dasharray: 5 4; }
+  .ln-dash-ok { stroke: #66765c; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .ln-dash-hl { stroke: #775645; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .ln-dash-new { stroke: #596d7d; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .axis { stroke: #c9cec7; stroke-width: 1.25; fill: none; }
+  .grid { stroke: #e3e6e1; stroke-width: 1; fill: none; }
+  .head { fill: #272b28; }
+  .head-mute { fill: #667168; }
+  .head-hl { fill: #775645; }
+  .head-new { fill: #596d7d; }
+  .head-ok { fill: #66765c; }
+  .dot { fill: #272b28; }
+  .dot-t { fill: #ffffff; font-size: 11.5px; font-weight: 700; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-mute" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-hl" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-new" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-ok" d="M0,1 L9,5 L0,9 z"/></marker>
+  </defs>
+<rect width="1040" height="676" fill="#ffffff"/>
+<rect class="box" x="20" y="14" width="232" height="54" rx="6"/>
+<text font-size="13.5" font-weight="650" text-anchor="middle" x="136.0" y="36.5">Upload</text>
+<text class="muted" font-size="12" text-anchor="middle" x="136.0" y="54.0">Maya's app · surf.mov</text>
+<path class="ln-grey" d="M254,41 L274,41" marker-end="url(#hm)"/>
+<rect class="box-new" x="276" y="14" width="232" height="54" rx="6"/>
+<text font-size="13.5" font-weight="650" text-anchor="middle" x="392.0" y="36.5">Encode</text>
+<text class="muted" font-size="12" text-anchor="middle" x="392.0" y="54.0">workers set keyframes</text>
+<path class="ln-grey" d="M510,41 L530,41" marker-end="url(#hm)"/>
+<rect class="box" x="532" y="14" width="232" height="54" rx="6"/>
+<text font-size="13.5" font-weight="650" text-anchor="middle" x="648.0" y="36.5">Publish</text>
+<text class="muted" font-size="12" text-anchor="middle" x="648.0" y="54.0">playlists &amp; files</text>
+<path class="ln-grey" d="M766,41 L786,41" marker-end="url(#hm)"/>
+<rect class="box-ok" x="788" y="14" width="232" height="54" rx="6"/>
+<text font-size="13.5" font-weight="650" text-anchor="middle" x="904.0" y="36.5">Play</text>
+<text class="muted" font-size="12" text-anchor="middle" x="904.0" y="54.0">Omar switches at 4:00</text>
+<circle class="dot" cx="276" cy="16" r="10.5"/>
+<text class="dot-t" font-size="11.5" text-anchor="middle" x="276" y="20">1</text>
+<circle class="dot" cx="788" cy="16" r="10.5"/>
+<text class="dot-t" font-size="11.5" text-anchor="middle" x="788" y="20">2</text>
+<path class="ln" d="M904,70 V94 H520 V112" marker-end="url(#h)"/>
+<text font-size="12" font-weight="650" text-anchor="middle" x="720" y="88">Playback cases A and B</text>
+<rect class="panel" x="20" y="116" width="1000" height="218" rx="10"/>
+<text class="okt" font-size="17" font-weight="700" x="36" y="144">Case A</text>
+<text class="muted" font-size="11.5" x="36" y="162">K at 4:00</text>
+<text class="muted" font-size="12" font-weight="600" text-anchor="middle" x="262" y="150">segment 39</text>
+<text class="muted" font-size="12" font-weight="600" text-anchor="middle" x="699.0" y="150">segment 40</text>
+<path class="ln-dash" d="M384,142 V312"/>
+<text class="newt" font-size="12.5" font-weight="700" text-anchor="middle" x="384" y="136">4:00</text>
+<text font-size="13.5" font-weight="650" text-anchor="end" x="140" y="189">1080p</text>
+<text font-size="13.5" font-weight="650" text-anchor="end" x="140" y="259">240p</text>
+<text class="muted" font-size="11.5" font-weight="600" text-anchor="end" x="140" y="301">240p GOPs</text>
+<rect class="cell-ok" x="154" y="166" width="50" height="36" rx="4"/>
+<text font-size="13" font-weight="700" text-anchor="middle" x="179.0" y="189">K121</text>
+<text class="muted" font-size="15" font-weight="600" text-anchor="middle" x="233.0" y="189">...</text>
+<rect class="cell-ok" x="262" y="166" width="50" height="36" rx="4"/>
+<text font-size="13" text-anchor="middle" x="287.0" y="189">179</text>
+<rect class="cell-ok" x="316" y="166" width="50" height="36" rx="4"/>
+<text font-size="13" text-anchor="middle" x="341.0" y="189">180</text>
+<rect class="cell" x="400" y="166" width="598" height="36" rx="4"/>
+<text class="muted" font-size="12" text-anchor="middle" x="699.0" y="189">not downloaded</text>
+<rect class="cell" x="154" y="236" width="50" height="36" rx="4"/>
+<text font-size="13" font-weight="700" text-anchor="middle" x="179.0" y="259">K121</text>
+<text class="muted" font-size="15" font-weight="600" text-anchor="middle" x="233.0" y="259">...</text>
+<rect class="cell" x="262" y="236" width="50" height="36" rx="4"/>
+<text font-size="13" text-anchor="middle" x="287.0" y="259">179</text>
+<rect class="cell" x="316" y="236" width="50" height="36" rx="4"/>
+<text font-size="13" text-anchor="middle" x="341.0" y="259">180</text>
+<rect class="cell-ok" x="400" y="236" width="62" height="36" rx="4"/>
+<text font-size="13" font-weight="700" text-anchor="middle" x="431.0" y="259">K1</text>
+<rect class="cell-ok" x="467" y="236" width="62" height="36" rx="4"/>
+<text font-size="13" text-anchor="middle" x="498.0" y="259">2</text>
+<rect class="cell-ok" x="534" y="236" width="62" height="36" rx="4"/>
+<text font-size="13" text-anchor="middle" x="565.0" y="259">3</text>
+<text class="muted" font-size="15" font-weight="600" text-anchor="middle" x="632.0" y="259">...</text>
+<rect class="cell-ok" x="668" y="236" width="62" height="36" rx="4"/>
+<text font-size="13" text-anchor="middle" x="699.0" y="259">36</text>
+<rect class="cell-ok" x="735" y="236" width="62" height="36" rx="4"/>
+<text font-size="13" text-anchor="middle" x="766.0" y="259">37</text>
+<rect class="cell-ok" x="802" y="236" width="62" height="36" rx="4"/>
+<text font-size="13" text-anchor="middle" x="833.0" y="259">38</text>
+<rect class="cell-ok" x="869" y="236" width="62" height="36" rx="4"/>
+<text font-size="13" text-anchor="middle" x="900.0" y="259">39</text>
+<text class="muted" font-size="15" font-weight="600" text-anchor="middle" x="967.0" y="259">...</text>
+<path class="ln-grey" d="M489,234 C489,214 442,214 442,233" marker-end="url(#hm)"/>
+<path class="ln-grey" d="M556,234 C556,214 509,214 509,233" marker-end="url(#hm)"/>
+<path class="ln-grey" d="M757,234 C757,214 710,214 710,233" marker-end="url(#hm)"/>
+<path class="ln-grey" d="M824,234 C824,214 777,214 777,233" marker-end="url(#hm)"/>
+<path class="ln-grey" d="M891,234 C891,214 844,214 844,233" marker-end="url(#hm)"/>
+<rect class="cell-new" x="154" y="286" width="226" height="22" rx="4"/>
+<text font-size="11.5" font-weight="600" text-anchor="middle" x="267.0" y="301">60 frames</text>
+<rect class="cell-new" x="388" y="286" width="610" height="22" rx="4"/>
+<text font-size="11.5" font-weight="600" text-anchor="middle" x="693.0" y="301">60 frames</text>
+<circle class="dot" cx="380" cy="184" r="10.5"/>
+<text class="dot-t" font-size="11.5" text-anchor="middle" x="380" y="188">3</text>
+<circle class="dot" cx="406" cy="230" r="10.5"/>
+<text class="dot-t" font-size="11.5" text-anchor="middle" x="406" y="234">4</text>
+<rect class="panel" x="20" y="346" width="1000" height="290" rx="10"/>
+<text class="hlt" font-size="17" font-weight="700" x="36" y="374">Case B</text>
+<text class="muted" font-size="11.5" x="36" y="392">K at 4:01.2</text>
+<text class="muted" font-size="12" font-weight="600" text-anchor="middle" x="262" y="380">segment 39</text>
+<text class="muted" font-size="12" font-weight="600" text-anchor="middle" x="699.0" y="380">segment 40</text>
+<path class="ln-dash" d="M384,372 V612"/>
+<text class="newt" font-size="12.5" font-weight="700" text-anchor="middle" x="384" y="366">4:00</text>
+<text font-size="13.5" font-weight="650" text-anchor="end" x="140" y="419">1080p</text>
+<text font-size="13.5" font-weight="650" text-anchor="end" x="140" y="521">240p</text>
+<text class="muted" font-size="11.5" font-weight="600" text-anchor="end" x="140" y="601">240p GOPs</text>
+<rect class="cell-ok" x="154" y="396" width="50" height="36" rx="4"/>
+<text font-size="13" font-weight="700" text-anchor="middle" x="179.0" y="419">K121</text>
+<text class="muted" font-size="15" font-weight="600" text-anchor="middle" x="233.0" y="419">...</text>
+<rect class="cell-ok" x="262" y="396" width="50" height="36" rx="4"/>
+<text font-size="13" text-anchor="middle" x="287.0" y="419">179</text>
+<rect class="cell-ok" x="316" y="396" width="50" height="36" rx="4"/>
+<text font-size="13" text-anchor="middle" x="341.0" y="419">180</text>
+<rect class="cell" x="400" y="396" width="598" height="36" rx="4"/>
+<text class="muted" font-size="12" text-anchor="middle" x="699.0" y="419">not downloaded</text>
+<rect class="cell" x="154" y="498" width="50" height="36" rx="4"/>
+<text font-size="13" font-weight="700" text-anchor="middle" x="179.0" y="521">K157</text>
+<text class="muted" font-size="15" font-weight="600" text-anchor="middle" x="233.0" y="521">...</text>
+<rect class="cell" x="262" y="498" width="50" height="36" rx="4"/>
+<text font-size="13" text-anchor="middle" x="287.0" y="521">179</text>
+<rect class="cell" x="316" y="498" width="50" height="36" rx="4"/>
+<text font-size="13" text-anchor="middle" x="341.0" y="521">180</text>
+<rect class="cell-hl" x="400" y="498" width="62" height="36" rx="4"/>
+<text font-size="13" text-anchor="middle" x="431.0" y="521">1</text>
+<rect class="cell-hl" x="467" y="498" width="62" height="36" rx="4"/>
+<text font-size="13" text-anchor="middle" x="498.0" y="521">2</text>
+<rect class="cell-hl" x="534" y="498" width="62" height="36" rx="4"/>
+<text font-size="13" text-anchor="middle" x="565.0" y="521">3</text>
+<text class="muted" font-size="15" font-weight="600" text-anchor="middle" x="632.0" y="521">...</text>
+<rect class="cell-hl" x="668" y="498" width="62" height="36" rx="4"/>
+<text font-size="13" text-anchor="middle" x="699.0" y="521">36</text>
+<rect class="cell-ok" x="735" y="498" width="62" height="36" rx="4"/>
+<text font-size="13" font-weight="700" text-anchor="middle" x="766.0" y="521">K37</text>
+<rect class="cell-ok" x="802" y="498" width="62" height="36" rx="4"/>
+<text font-size="13" text-anchor="middle" x="833.0" y="521">38</text>
+<rect class="cell-ok" x="869" y="498" width="62" height="36" rx="4"/>
+<text font-size="13" text-anchor="middle" x="900.0" y="521">39</text>
+<text class="muted" font-size="15" font-weight="600" text-anchor="middle" x="967.0" y="521">...</text>
+<path class="ln-hl" d="M418,496 C418,476 348,476 348,495" marker-end="url(#ho)"/>
+<path class="ln-grey" d="M489,496 C489,476 442,476 442,495" marker-end="url(#hm)"/>
+<path class="ln-grey" d="M556,496 C556,476 509,476 509,495" marker-end="url(#hm)"/>
+<path class="ln-grey" d="M824,496 C824,476 777,476 777,495" marker-end="url(#hm)"/>
+<path class="ln-grey" d="M891,496 C891,476 844,476 844,495" marker-end="url(#hm)"/>
+<path class="ln-dash" d="M436,496 L342,434"/>
+<path class="ln-hl" d="M382.0,458.0 l14,14 M396.0,458.0 l-14,14"/>
+<path class="ln-new" d="M732.5,484 V612"/>
+<text class="newt" font-size="12.5" font-weight="700" text-anchor="middle" x="732.5" y="478">4:01.2</text>
+<path class="ln-hl" d="M400,542 v8 H730 v-8"/>
+<text class="hlt" font-size="12" font-weight="700" text-anchor="middle" x="565.0" y="566">1.2 s × 30 = 36 unplayable frames</text>
+<path class="ln-grey" d="M154,542 v8 H366 v-8"/>
+<text class="muted" font-size="12" font-weight="600" text-anchor="middle" x="260.0" y="566">24 frames</text>
+<rect class="cell-hl" x="154" y="586" width="574.5" height="22" rx="4"/>
+<text font-size="11.5" font-weight="600" text-anchor="middle" x="473.25" y="601">24 + 36 = 60 frames (split across boundary)</text>
+<path class="ln-dash" d="M384,582 V612"/>
+<rect class="cell-new" x="736.5" y="586" width="261.5" height="22" rx="4"/>
+<text font-size="11.5" font-weight="600" text-anchor="middle" x="867.25" y="601">60 frames</text>
+<circle class="dot" cx="770.5" cy="474" r="10.5"/>
+<text class="dot-t" font-size="11.5" text-anchor="middle" x="770.5" y="478">5</text>
+<circle class="dot" cx="328" cy="472" r="10.5"/>
+<text class="dot-t" font-size="11.5" text-anchor="middle" x="328" y="476">6</text>
+<circle class="dot" cx="415.0" cy="455.0" r="10.5"/>
+<text class="dot-t" font-size="11.5" text-anchor="middle" x="415.0" y="459.0">7</text>
+<circle class="dot" cx="564" cy="472" r="10.5"/>
+<text class="dot-t" font-size="11.5" text-anchor="middle" x="564" y="476">8</text>
+<rect class="cell-ok" x="26" y="643" width="22" height="16" rx="3"/>
+<text class="muted" font-size="12" x="54" y="656">decodable</text>
+<rect class="cell-hl" x="152" y="643" width="22" height="16" rx="3"/>
+<text class="muted" font-size="12" x="180" y="656">undecodable</text>
+<rect class="cell" x="292" y="643" width="22" height="16" rx="3"/>
+<text class="muted" font-size="12" x="320" y="656">not downloaded</text>
+<rect class="cell-new" x="452" y="643" width="22" height="16" rx="3"/>
+<text class="muted" font-size="12" x="480" y="656">closed GOP</text>
+<text class="muted" font-size="12" font-weight="600" x="588" y="656">K = IDR keyframe</text>
+<path class="ln-grey" d="M766,652 H736" marker-end="url(#hm)"/>
+<text class="muted" font-size="12" x="774" y="656">depends on earlier frame</text>
+</svg>

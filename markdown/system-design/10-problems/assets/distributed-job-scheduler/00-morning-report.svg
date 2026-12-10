@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="152" viewBox="0 0 760 152" role="img" aria-labelledby="title desc">
+  <title id="title">Meera&#x27;s morning order report</title>
+  <desc id="desc">Meera submits a report at 08:55 IST. Job j1 starts at 09:00 and the PDF is ready around 09:00:20 in the successful example.</desc>
+  <defs><marker id="gray" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L7 3.5 0 7Z" fill="#667168"/></marker><marker id="olive" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L7 3.5 0 7Z" fill="#66765c"/></marker><marker id="clay" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L7 3.5 0 7Z" fill="#775645"/></marker><marker id="slate" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L7 3.5 0 7Z" fill="#596d7d"/></marker></defs>
+  <style>
+    text { font: 15px ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #272b28; }
+    .strong { font-weight: 650; } .small { font-size: 13px; fill: #535b55; }
+    .mono { font: 14px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .num { font-size: 12px; fill: white; font-weight: 650; } .clay { fill: #775645; }
+  </style>
+  <rect width="760" height="152" fill="#fff"/>
+  <text x="19" y="23" class="strong" text-anchor="start">Pune Foods · Yesterday’s fulfilled orders</text><path d="M76 116H735" fill="none" stroke="#66765c" stroke-width="2" marker-end="url(#olive)"/><circle cx="125" cy="116" r="3.5" fill="#66765c"/><text x="125" y="58" class="strong" text-anchor="middle">Meera requests a report</text><text x="125" y="80" class="small" text-anchor="middle">Job j1 accepted</text><text x="125" y="138" class="mono" text-anchor="middle">08:55</text><circle cx="389" cy="116" r="3.5" fill="#66765c"/><text x="389" y="58" class="strong" text-anchor="middle">Report starts</text><text x="389" y="80" class="small" text-anchor="middle">Read orders and total sales</text><text x="389" y="138" class="mono" text-anchor="middle">09:00</text><circle cx="642" cy="116" r="3.5" fill="#66765c"/><text x="642" y="58" class="strong" text-anchor="middle">PDF is ready</text><text x="642" y="80" class="small" text-anchor="middle">Open it with j1</text><text x="642" y="138" class="mono" text-anchor="middle">09:00:20</text><text x="19" y="138" class="small" text-anchor="start">IST</text>
+</svg>

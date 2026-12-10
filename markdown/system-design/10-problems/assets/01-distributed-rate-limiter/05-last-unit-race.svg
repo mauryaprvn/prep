@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 870 420" role="img" aria-labelledby="title desc">
+<title id="title">Two listing updates compete for the same unit</title>
+<desc id="desc">With separate reads both requests see one before any write. With an atomic update, B reads the zero that A saved.</desc>
+<style>text{font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace}</style>
+<defs><marker id="grey" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#667168"/></marker><marker id="olive" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#66765c"/></marker><marker id="clay" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#775645"/></marker><marker id="slate" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#596d7d"/></marker></defs>
+<rect width="870" height="420" fill="#ffffff"/>
+<text x="23" y="29" text-anchor="start" fill="#535b55" font-size="15" font-weight="400" class="mono">At 12:01:01 · one unit available</text>
+<polyline points="435,47 435,403" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<circle cx="38" cy="65" r="12" fill="#272b28"/>
+<text x="38" y="70" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="650">1</text>
+<text x="58" y="71" text-anchor="start" fill="#272b28" font-size="19" font-weight="650">Separate reads and writes</text>
+<text x="74" y="111" text-anchor="middle" fill="#272b28" font-size="15" font-weight="650">A</text>
+<polyline points="74,119 74,346" fill="none" stroke="#d8dcd6" stroke-width="1.6" stroke-dasharray="5 5"/>
+<text x="216" y="111" text-anchor="middle" fill="#272b28" font-size="15" font-weight="650">Balance</text>
+<polyline points="216,119 216,346" fill="none" stroke="#d8dcd6" stroke-width="1.6" stroke-dasharray="5 5"/>
+<text x="359" y="111" text-anchor="middle" fill="#272b28" font-size="15" font-weight="650">B</text>
+<polyline points="359,119 359,346" fill="none" stroke="#d8dcd6" stroke-width="1.6" stroke-dasharray="5 5"/>
+<polyline points="65,213 368,213" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="216" y="207" text-anchor="middle" fill="#775645" font-size="14" font-weight="400">Both have read 1</text>
+<polyline points="77,142 212,142" fill="none" stroke="#667168" stroke-width="1.6" marker-end="url(#grey)"/>
+<text x="145.0" y="135" text-anchor="middle" fill="#667168" font-size="14" font-weight="400">Read → 1</text>
+<polyline points="356,181 220,181" fill="none" stroke="#667168" stroke-width="1.6" marker-end="url(#grey)"/>
+<text x="287.5" y="174" text-anchor="middle" fill="#667168" font-size="14" font-weight="400">Read → 1</text>
+<polyline points="77,247 212,247" fill="none" stroke="#775645" stroke-width="1.6" marker-end="url(#clay)"/>
+<text x="145.0" y="240" text-anchor="middle" fill="#775645" font-size="14" font-weight="400">Write 0</text>
+<polyline points="356,286 220,286" fill="none" stroke="#775645" stroke-width="1.6" marker-end="url(#clay)"/>
+<text x="287.5" y="279" text-anchor="middle" fill="#775645" font-size="14" font-weight="400">Write 0</text>
+<rect x="45" y="354" width="341" height="38" rx="5" fill="#f7f1ee" stroke="#775645"/>
+<text x="216" y="378" text-anchor="middle" fill="#272b28" font-size="16" font-weight="650" class="mono">2 forwarded · balance 0</text>
+<circle cx="476" cy="65" r="12" fill="#272b28"/>
+<text x="476" y="70" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="650">2</text>
+<text x="496" y="71" text-anchor="start" fill="#272b28" font-size="19" font-weight="650">Atomic check and debit</text>
+<text x="512" y="111" text-anchor="middle" fill="#272b28" font-size="15" font-weight="650">A</text>
+<polyline points="512,119 512,346" fill="none" stroke="#d8dcd6" stroke-width="1.6" stroke-dasharray="5 5"/>
+<text x="654" y="111" text-anchor="middle" fill="#272b28" font-size="15" font-weight="650">Balance</text>
+<polyline points="654,119 654,346" fill="none" stroke="#d8dcd6" stroke-width="1.6" stroke-dasharray="5 5"/>
+<text x="797" y="111" text-anchor="middle" fill="#272b28" font-size="15" font-weight="650">B</text>
+<polyline points="797,119 797,346" fill="none" stroke="#d8dcd6" stroke-width="1.6" stroke-dasharray="5 5"/>
+<rect x="611" y="151" width="86" height="29" rx="5" fill="#eff3eb" stroke="#66765c"/>
+<text x="654" y="171" text-anchor="middle" fill="#66765c" font-size="15" font-weight="650" class="mono">1 → 0</text>
+<rect x="611" y="257" width="86" height="29" rx="5" fill="#f7f1ee" stroke="#775645"/>
+<text x="654" y="277" text-anchor="middle" fill="#775645" font-size="15" font-weight="650" class="mono">0 → 0</text>
+<polyline points="515,142 650,142" fill="none" stroke="#667168" stroke-width="1.6" marker-end="url(#grey)"/>
+<text x="583.0" y="135" text-anchor="middle" fill="#667168" font-size="14" font-weight="400">Check and debit</text>
+<polyline points="651,195 516,195" fill="none" stroke="#66765c" stroke-width="1.6" marker-end="url(#olive)" stroke-dasharray="5 5"/>
+<text x="583.0" y="188" text-anchor="middle" fill="#66765c" font-size="14" font-weight="400">ALLOW</text>
+<polyline points="794,247 658,247" fill="none" stroke="#667168" stroke-width="1.6" marker-end="url(#grey)"/>
+<text x="725.5" y="240" text-anchor="middle" fill="#667168" font-size="14" font-weight="400">Check and debit</text>
+<polyline points="657,304 793,304" fill="none" stroke="#775645" stroke-width="1.6" marker-end="url(#clay)" stroke-dasharray="5 5"/>
+<text x="725.5" y="297" text-anchor="middle" fill="#775645" font-size="14" font-weight="400">DENY</text>
+<rect x="483" y="354" width="341" height="38" rx="5" fill="#eff3eb" stroke="#66765c"/>
+<text x="654" y="378" text-anchor="middle" fill="#272b28" font-size="16" font-weight="650" class="mono">1 forwarded · balance 0</text>
+</svg>

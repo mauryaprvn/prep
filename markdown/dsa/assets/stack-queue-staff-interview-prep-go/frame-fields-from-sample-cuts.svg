@@ -1,0 +1,179 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="636" viewBox="0 0 1200 636" role="img" aria-labelledby="title desc">
+  <title id="title">Deriving Frame Fields by Cutting Example 1 at Every Opener</title>
+  <desc id="desc">Five nested stack problems cut at every opener before a closer, mapping saved chunks directly to frame struct fields and close-time fold rules, plus two interview escape hatches.</desc>
+  <defs>
+    <style>
+  text { white-space: pre; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #44403c; }
+  .h { font-size: 17px; font-weight: 600; fill: #44403c; }
+  .sub { font-size: 13px; fill: #78716c; }
+  .col { font-size: 12.5px; font-weight: 700; fill: #44403c; }
+  .col-s { font-size: 11px; fill: #78716c; }
+  .pname { font-size: 12.5px; font-weight: 700; fill: #44403c; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; fill: #292524; }
+  .mono-f { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; fill: #a8a29e; }
+  .note-s { font-size: 10.5px; fill: #78716c; }
+  .tile-s { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; font-weight: 600; fill: #3f5745; text-anchor: middle; dominant-baseline: central; }
+  .tile-b { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; font-weight: 600; fill: #35516b; text-anchor: middle; dominant-baseline: central; }
+  .tile-t { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; font-weight: 600; fill: #9a4d30; text-anchor: middle; dominant-baseline: central; }
+  .tile-o { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; font-weight: 700; fill: #ffffff; text-anchor: middle; dominant-baseline: central; }
+  .fold { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; fill: #44403c; }
+  .esc-h { font-size: 12.5px; font-weight: 700; fill: #44403c; }
+  .esc-s { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11.5px; fill: #57534e; }
+  .badge-t { font-size: 12px; font-weight: 700; fill: #ffffff; text-anchor: middle; dominant-baseline: central; }
+</style>
+  </defs>
+  <text class="h" x="40.0" y="36.0">Deriving Frame Fields by Cutting Example 1 at Every Opener</text>
+  <text class="sub" x="40.0" y="58.0">Green and blue tiles match the struct fields inside one saved slice; terracotta is the active inner level.</text>
+  <circle cx="52.0" cy="98.0" r="11.5" fill="#292524" stroke="#ffffff" stroke-width="2"/>
+  <text class="badge-t" x="52.0" y="98.0">1</text>
+  <text class="col" x="70.0" y="97.0">Stop at an inner closer</text>
+  <text class="col-s" x="70.0" y="113.0">active prefix | rest</text>
+  <circle cx="290.0" cy="98.0" r="11.5" fill="#292524" stroke="#ffffff" stroke-width="2"/>
+  <text class="badge-t" x="290.0" y="98.0">2</text>
+  <text class="col" x="308.0" y="97.0">Cut at every opener</text>
+  <text class="col-s" x="308.0" y="113.0">saved slices  |  active cur</text>
+  <circle cx="662.0" cy="98.0" r="11.5" fill="#292524" stroke="#ffffff" stroke-width="2"/>
+  <text class="badge-t" x="662.0" y="98.0">3</text>
+  <text class="col" x="680.0" y="97.0">Read one saved slice</text>
+  <text class="col-s" x="680.0" y="113.0">type frame struct</text>
+  <circle cx="912.0" cy="98.0" r="11.5" fill="#292524" stroke="#ffffff" stroke-width="2"/>
+  <text class="badge-t" x="912.0" y="98.0">4</text>
+  <text class="col" x="930.0" y="97.0">Fold on closer</text>
+  <text class="col-s" x="930.0" y="113.0">pop + combine</text>
+  <line x1="40.0" y1="124.0" x2="1160.0" y2="124.0" stroke="#d6d3d1" stroke-width="1.4"/>
+  <line x1="262.0" y1="86.0" x2="262.0" y2="534.0" stroke="#e7e5e4" stroke-width="1.1"/>
+  <line x1="634.0" y1="86.0" x2="634.0" y2="534.0" stroke="#e7e5e4" stroke-width="1.1"/>
+  <line x1="884.0" y1="86.0" x2="884.0" y2="534.0" stroke="#e7e5e4" stroke-width="1.1"/>
+  <text class="pname" x="40.0" y="155.0">LC 394  Decode String</text>
+  <text class="mono" x="40.0" y="179.0">3[a2[c</text>
+  <text class="mono-f" x="87.1" y="179.0">]]</text>
+  <line x1="40.0" y1="185.0" x2="85.1" y2="185.0" stroke="#c96f4a" stroke-width="1.6"/>
+  <rect x="278.0" y="152.0" width="34.0" height="34.0" rx="5" fill="#edf3ee" stroke="#506b56" stroke-width="1.5"/>
+  <text class="tile-s" x="295.0" y="169.0">&quot;&quot;</text>
+  <rect x="318.0" y="152.0" width="26.0" height="34.0" rx="5" fill="#e9f0f7" stroke="#4a6b8a" stroke-width="1.5"/>
+  <text class="tile-b" x="331.0" y="169.0">3</text>
+  <line x1="361.0" y1="140.0" x2="361.0" y2="196.0" stroke="#78716c" stroke-width="1.4" stroke-dasharray="4 3"/>
+  <rect x="350.0" y="155.0" width="22.0" height="28.0" rx="5" fill="#6b6560" stroke="#6b6560" stroke-width="1.5"/>
+  <text class="tile-o" x="361.0" y="169.0">[</text>
+  <rect x="381.0" y="152.0" width="36.0" height="34.0" rx="5" fill="#edf3ee" stroke="#506b56" stroke-width="1.5"/>
+  <text class="tile-s" x="399.0" y="169.0">&quot;a&quot;</text>
+  <rect x="423.0" y="152.0" width="26.0" height="34.0" rx="5" fill="#e9f0f7" stroke="#4a6b8a" stroke-width="1.5"/>
+  <text class="tile-b" x="436.0" y="169.0">2</text>
+  <line x1="466.0" y1="140.0" x2="466.0" y2="196.0" stroke="#78716c" stroke-width="1.4" stroke-dasharray="4 3"/>
+  <rect x="455.0" y="155.0" width="22.0" height="28.0" rx="5" fill="#6b6560" stroke="#6b6560" stroke-width="1.5"/>
+  <text class="tile-o" x="466.0" y="169.0">[</text>
+  <rect x="486.0" y="152.0" width="42.0" height="34.0" rx="5" fill="#fdf0ea" stroke="#c96f4a" stroke-width="1.5"/>
+  <text class="tile-t" x="507.0" y="169.0">&quot;c&quot;</text>
+  <rect x="650.0" y="147.0" width="204.0" height="44.0" rx="7" fill="#f5f5f4" stroke="#d6d3d1" stroke-width="1.3"/>
+  <rect x="658.0" y="153.0" width="104.0" height="32.0" rx="5" fill="#edf3ee" stroke="#506b56" stroke-width="1.5"/>
+  <text class="tile-s" x="710.0" y="169.0">prev []byte</text>
+  <rect x="770.0" y="153.0" width="76.0" height="32.0" rx="5" fill="#e9f0f7" stroke="#4a6b8a" stroke-width="1.5"/>
+  <text class="tile-b" x="808.0" y="169.0">k int</text>
+  <text class="fold" x="900.0" y="174.0">prev + repeat(cur, k)</text>
+  <line x1="40.0" y1="209.0" x2="1160.0" y2="209.0" stroke="#e7e5e4" stroke-width="1"/>
+  <text class="pname" x="40.0" y="234.0">LC 224  Basic Calculator</text>
+  <text class="mono" x="40.0" y="258.0">10-(2+(3-1</text>
+  <text class="mono-f" x="118.5" y="258.0">))</text>
+  <line x1="40.0" y1="264.0" x2="116.5" y2="264.0" stroke="#c96f4a" stroke-width="1.6"/>
+  <rect x="278.0" y="231.0" width="34.0" height="34.0" rx="5" fill="#edf3ee" stroke="#506b56" stroke-width="1.5"/>
+  <text class="tile-s" x="295.0" y="248.0">10</text>
+  <rect x="318.0" y="231.0" width="34.0" height="34.0" rx="5" fill="#e9f0f7" stroke="#4a6b8a" stroke-width="1.5"/>
+  <text class="tile-b" x="335.0" y="248.0">&#x27;-&#x27;</text>
+  <line x1="369.0" y1="219.0" x2="369.0" y2="275.0" stroke="#78716c" stroke-width="1.4" stroke-dasharray="4 3"/>
+  <rect x="358.0" y="234.0" width="22.0" height="28.0" rx="5" fill="#6b6560" stroke="#6b6560" stroke-width="1.5"/>
+  <text class="tile-o" x="369.0" y="248.0">(</text>
+  <rect x="389.0" y="231.0" width="28.0" height="34.0" rx="5" fill="#edf3ee" stroke="#506b56" stroke-width="1.5"/>
+  <text class="tile-s" x="403.0" y="248.0">2</text>
+  <rect x="423.0" y="231.0" width="34.0" height="34.0" rx="5" fill="#e9f0f7" stroke="#4a6b8a" stroke-width="1.5"/>
+  <text class="tile-b" x="440.0" y="248.0">&#x27;+&#x27;</text>
+  <line x1="474.0" y1="219.0" x2="474.0" y2="275.0" stroke="#78716c" stroke-width="1.4" stroke-dasharray="4 3"/>
+  <rect x="463.0" y="234.0" width="22.0" height="28.0" rx="5" fill="#6b6560" stroke="#6b6560" stroke-width="1.5"/>
+  <text class="tile-o" x="474.0" y="248.0">(</text>
+  <rect x="494.0" y="231.0" width="46.0" height="34.0" rx="5" fill="#fdf0ea" stroke="#c96f4a" stroke-width="1.5"/>
+  <text class="tile-t" x="517.0" y="248.0">3-1</text>
+  <rect x="650.0" y="226.0" width="204.0" height="44.0" rx="7" fill="#f5f5f4" stroke="#d6d3d1" stroke-width="1.3"/>
+  <rect x="658.0" y="232.0" width="92.0" height="32.0" rx="5" fill="#edf3ee" stroke="#506b56" stroke-width="1.5"/>
+  <text class="tile-s" x="704.0" y="248.0">sum int</text>
+  <rect x="758.0" y="232.0" width="88.0" height="32.0" rx="5" fill="#e9f0f7" stroke="#4a6b8a" stroke-width="1.5"/>
+  <text class="tile-b" x="802.0" y="248.0">sign int</text>
+  <text class="fold" x="900.0" y="253.0">sum + sign * cur</text>
+  <line x1="40.0" y1="288.0" x2="1160.0" y2="288.0" stroke="#e7e5e4" stroke-width="1"/>
+  <text class="pname" x="40.0" y="313.0">LC 856  Paren Score</text>
+  <text class="mono" x="40.0" y="337.0">(()(()</text>
+  <text class="mono-f" x="87.1" y="337.0">))</text>
+  <line x1="40.0" y1="343.0" x2="85.1" y2="343.0" stroke="#c96f4a" stroke-width="1.6"/>
+  <text class="note-s" x="40.0" y="357.0">inner () collapsed to 1</text>
+  <rect x="278.0" y="310.0" width="34.0" height="34.0" rx="5" fill="#edf3ee" stroke="#506b56" stroke-width="1.5"/>
+  <text class="tile-s" x="295.0" y="327.0">0</text>
+  <line x1="329.0" y1="298.0" x2="329.0" y2="354.0" stroke="#78716c" stroke-width="1.4" stroke-dasharray="4 3"/>
+  <rect x="318.0" y="313.0" width="22.0" height="28.0" rx="5" fill="#6b6560" stroke="#6b6560" stroke-width="1.5"/>
+  <text class="tile-o" x="329.0" y="327.0">(</text>
+  <rect x="349.0" y="310.0" width="34.0" height="34.0" rx="5" fill="#edf3ee" stroke="#506b56" stroke-width="1.5"/>
+  <text class="tile-s" x="366.0" y="327.0">1</text>
+  <line x1="400.0" y1="298.0" x2="400.0" y2="354.0" stroke="#78716c" stroke-width="1.4" stroke-dasharray="4 3"/>
+  <rect x="389.0" y="313.0" width="22.0" height="28.0" rx="5" fill="#6b6560" stroke="#6b6560" stroke-width="1.5"/>
+  <text class="tile-o" x="400.0" y="327.0">(</text>
+  <rect x="420.0" y="310.0" width="38.0" height="34.0" rx="5" fill="#fdf0ea" stroke="#c96f4a" stroke-width="1.5"/>
+  <text class="tile-t" x="439.0" y="327.0">1</text>
+  <rect x="650.0" y="305.0" width="132.0" height="44.0" rx="7" fill="#f5f5f4" stroke="#d6d3d1" stroke-width="1.3"/>
+  <rect x="658.0" y="311.0" width="116.0" height="32.0" rx="5" fill="#edf3ee" stroke="#506b56" stroke-width="1.5"/>
+  <text class="tile-s" x="716.0" y="327.0">score int</text>
+  <text class="fold" x="900.0" y="332.0">score + max(1, 2*cur)</text>
+  <line x1="40.0" y1="367.0" x2="1160.0" y2="367.0" stroke="#e7e5e4" stroke-width="1"/>
+  <text class="pname" x="40.0" y="392.0">LC 1190  Reverse Parens</text>
+  <text class="mono" x="40.0" y="416.0">(u(love</text>
+  <text class="mono-f" x="94.9" y="416.0">)i)</text>
+  <line x1="40.0" y1="422.0" x2="92.9" y2="422.0" stroke="#c96f4a" stroke-width="1.6"/>
+  <rect x="278.0" y="389.0" width="34.0" height="34.0" rx="5" fill="#edf3ee" stroke="#506b56" stroke-width="1.5"/>
+  <text class="tile-s" x="295.0" y="406.0">&quot;&quot;</text>
+  <line x1="329.0" y1="377.0" x2="329.0" y2="433.0" stroke="#78716c" stroke-width="1.4" stroke-dasharray="4 3"/>
+  <rect x="318.0" y="392.0" width="22.0" height="28.0" rx="5" fill="#6b6560" stroke="#6b6560" stroke-width="1.5"/>
+  <text class="tile-o" x="329.0" y="406.0">(</text>
+  <rect x="349.0" y="389.0" width="38.0" height="34.0" rx="5" fill="#edf3ee" stroke="#506b56" stroke-width="1.5"/>
+  <text class="tile-s" x="368.0" y="406.0">&quot;u&quot;</text>
+  <line x1="404.0" y1="377.0" x2="404.0" y2="433.0" stroke="#78716c" stroke-width="1.4" stroke-dasharray="4 3"/>
+  <rect x="393.0" y="392.0" width="22.0" height="28.0" rx="5" fill="#6b6560" stroke="#6b6560" stroke-width="1.5"/>
+  <text class="tile-o" x="404.0" y="406.0">(</text>
+  <rect x="424.0" y="389.0" width="64.0" height="34.0" rx="5" fill="#fdf0ea" stroke="#c96f4a" stroke-width="1.5"/>
+  <text class="tile-t" x="456.0" y="406.0">&quot;love&quot;</text>
+  <rect x="650.0" y="384.0" width="132.0" height="44.0" rx="7" fill="#f5f5f4" stroke="#d6d3d1" stroke-width="1.3"/>
+  <rect x="658.0" y="390.0" width="116.0" height="32.0" rx="5" fill="#edf3ee" stroke="#506b56" stroke-width="1.5"/>
+  <text class="tile-s" x="716.0" y="406.0">buf []byte</text>
+  <text class="fold" x="900.0" y="411.0">buf + reverse(cur)</text>
+  <line x1="40.0" y1="446.0" x2="1160.0" y2="446.0" stroke="#e7e5e4" stroke-width="1"/>
+  <text class="pname" x="40.0" y="471.0">LC 1106  Boolean Expr</text>
+  <text class="mono" x="40.0" y="495.0">&amp;(t,|(f,t</text>
+  <text class="mono-f" x="110.6" y="495.0">))</text>
+  <line x1="40.0" y1="501.0" x2="108.6" y2="501.0" stroke="#c96f4a" stroke-width="1.6"/>
+  <rect x="278.0" y="468.0" width="34.0" height="34.0" rx="5" fill="#e9f0f7" stroke="#4a6b8a" stroke-width="1.5"/>
+  <text class="tile-b" x="295.0" y="485.0">&#x27;&amp;&#x27;</text>
+  <line x1="329.0" y1="456.0" x2="329.0" y2="512.0" stroke="#78716c" stroke-width="1.4" stroke-dasharray="4 3"/>
+  <rect x="318.0" y="471.0" width="22.0" height="28.0" rx="5" fill="#6b6560" stroke="#6b6560" stroke-width="1.5"/>
+  <text class="tile-o" x="329.0" y="485.0">(</text>
+  <rect x="349.0" y="468.0" width="40.0" height="34.0" rx="5" fill="#edf3ee" stroke="#506b56" stroke-width="1.5"/>
+  <text class="tile-s" x="369.0" y="485.0">[t]</text>
+  <rect x="395.0" y="468.0" width="34.0" height="34.0" rx="5" fill="#e9f0f7" stroke="#4a6b8a" stroke-width="1.5"/>
+  <text class="tile-b" x="412.0" y="485.0">&#x27;|&#x27;</text>
+  <line x1="446.0" y1="456.0" x2="446.0" y2="512.0" stroke="#78716c" stroke-width="1.4" stroke-dasharray="4 3"/>
+  <rect x="435.0" y="471.0" width="22.0" height="28.0" rx="5" fill="#6b6560" stroke="#6b6560" stroke-width="1.5"/>
+  <text class="tile-o" x="446.0" y="485.0">(</text>
+  <rect x="466.0" y="468.0" width="54.0" height="34.0" rx="5" fill="#fdf0ea" stroke="#c96f4a" stroke-width="1.5"/>
+  <text class="tile-t" x="493.0" y="485.0">[f,t]</text>
+  <rect x="650.0" y="463.0" width="210.0" height="44.0" rx="7" fill="#f5f5f4" stroke="#d6d3d1" stroke-width="1.3"/>
+  <rect x="658.0" y="469.0" width="84.0" height="32.0" rx="5" fill="#e9f0f7" stroke="#4a6b8a" stroke-width="1.5"/>
+  <text class="tile-b" x="700.0" y="485.0">op byte</text>
+  <rect x="750.0" y="469.0" width="102.0" height="32.0" rx="5" fill="#edf3ee" stroke="#506b56" stroke-width="1.5"/>
+  <text class="tile-s" x="801.0" y="485.0">vals []bool</text>
+  <text class="fold" x="900.0" y="490.0">eval(op, vals) -&gt; parent</text>
+  <line x1="40.0" y1="542.0" x2="1160.0" y2="542.0" stroke="#d6d3d1" stroke-width="1.4"/>
+  <rect x="40.0" y="556.0" width="545.0" height="62.0" rx="8" fill="#f5f5f4" stroke="#d6d3d1" stroke-width="1.3"/>
+  <circle cx="62.0" cy="587.0" r="11.5" fill="#292524" stroke="#ffffff" stroke-width="2"/>
+  <text class="badge-t" x="62.0" y="587.0">5</text>
+  <text class="esc-h" x="84.0" y="579.0">Escape hatch A: raw token stack (no struct)</text>
+  <text class="esc-s" x="84.0" y="601.0">push &#x27;(&#x27; or &#x27;[&#x27; marker -&gt; on closer, pop to marker &amp; push result</text>
+  <rect x="615.0" y="556.0" width="545.0" height="62.0" rx="8" fill="#edf3ee" stroke="#506b56" stroke-width="1.3"/>
+  <circle cx="637.0" cy="587.0" r="11.5" fill="#292524" stroke="#ffffff" stroke-width="2"/>
+  <text class="badge-t" x="637.0" y="587.0">6</text>
+  <text class="esc-h" x="659.0" y="579.0">Escape hatch B: recursive parse(s, &amp;i) (no manual stack)</text>
+  <text class="esc-s" x="659.0" y="601.0">call parse(s, i) on opener, return on closer -&gt; call stack saves</text>
+</svg>

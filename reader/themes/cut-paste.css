@@ -106,13 +106,12 @@
 [data-skin="cut-paste"] body.study-reader .doc thead th {
   background:var(--accent-bg); color:var(--ink); border-bottom:1px solid var(--paper-edge);
 }
-[data-skin="cut-paste"] body.study-reader .doc .figure,
 [data-skin="cut-paste"] body.study-reader .doc .mermaid-figure {
   border:1.5px solid var(--paper-edge); border-radius:0;
   box-shadow:4px 4px 0 var(--paper-shadow); background:var(--panel);
 }
 [data-skin="cut-paste"] body.study-reader .doc .figure figcaption {
-  font:400 21px/1.4 var(--hand); color:var(--ink-2); border-top:1px dashed var(--line-2);
+  font:400 21px/1.4 var(--hand); color:var(--ink-2);
 }
 [data-skin="cut-paste"] body.study-reader .doc .figure figcaption::before { content:'\21B3  '; color:var(--topic); }
 [data-skin="cut-paste"] body.study-reader .doc .q-review {

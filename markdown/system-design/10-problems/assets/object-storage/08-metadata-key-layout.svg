@@ -1,0 +1,115 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 514" width="960" height="514" role="img" aria-labelledby="title desc" xml:space="preserve">
+  <title id="title">Four-layer lookup chain for GET /pixie-photos/u42/sunset.jpg</title>
+  <desc id="desc">Bucket DB maps pixie-photos to bucket_id b42; Object Index maps (b42, u42/sunset.jpg, seq=41) to extent x7031 at offset 412 MB; Cell 7 Extent Map maps x7031 (epoch 5, 5+4) to fragment D3 on Node-89/Drive C; storage node reads 2 MB at offset 12 MB inside D3.</desc>
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #272b28; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #535b55; }
+  .okt { fill: #4f6046; }
+  .hlt { fill: #775645; }
+  .newt { fill: #495d6d; }
+  .band { font-size: 11.5px; font-weight: 700; letter-spacing: 0.75px; fill: #535b55; }
+  .panel { fill: #fafbf9; stroke: #d8dcd6; stroke-width: 1.25; }
+  .box { fill: #ffffff; stroke: #c9cec7; stroke-width: 1.35; }
+  .box-dash { fill: #ffffff; stroke: #9aa39b; stroke-width: 1.35; stroke-dasharray: 5 4; }
+  .box-ink { fill: #ffffff; stroke: #272b28; stroke-width: 1.65; }
+  .box-new { fill: #ffffff; stroke: #596d7d; stroke-width: 1.8; }
+  .box-hl { fill: #ffffff; stroke: #775645; stroke-width: 1.8; }
+  .box-ok { fill: #ffffff; stroke: #66765c; stroke-width: 1.8; }
+  .tint-new { fill: #eef1f2; stroke: #596d7d; stroke-width: 1.45; }
+  .tint-hl { fill: #f7f1ee; stroke: #775645; stroke-width: 1.45; }
+  .tint-ok { fill: #f1f4ef; stroke: #66765c; stroke-width: 1.45; }
+  .cell { fill: #f3f5f2; stroke: #c9cec7; stroke-width: 1.15; }
+  .cell-dash { fill: #f7f8f6; stroke: #a8b0a9; stroke-width: 1.15; stroke-dasharray: 4 3; }
+  .cell-new { fill: #eef1f2; stroke: #8fa2b0; stroke-width: 1.2; }
+  .cell-hl { fill: #f7f1ee; stroke: #b89888; stroke-width: 1.2; }
+  .cell-ok { fill: #f1f4ef; stroke: #8fa185; stroke-width: 1.2; }
+  .pill { fill: #f1f3f0; stroke: #c9cec7; stroke-width: 1; }
+  .pill-new { fill: #eef1f2; stroke: #9fb0bc; stroke-width: 1.1; }
+  .pill-hl { fill: #f7f1ee; stroke: #c4a798; stroke-width: 1.1; }
+  .pill-ok { fill: #f1f4ef; stroke: #9fb095; stroke-width: 1.1; }
+  .ln { stroke: #272b28; stroke-width: 1.75; fill: none; }
+  .ln-grey { stroke: #667168; stroke-width: 1.55; fill: none; }
+  .ln-hl { stroke: #775645; stroke-width: 1.85; fill: none; }
+  .ln-new { stroke: #596d7d; stroke-width: 1.85; fill: none; }
+  .ln-ok { stroke: #66765c; stroke-width: 1.85; fill: none; }
+  .ln-dash { stroke: #9aa39b; stroke-width: 1.35; fill: none; stroke-dasharray: 5 4; }
+  .ln-dash-ok { stroke: #66765c; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .ln-dash-new { stroke: #596d7d; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .ln-dash-hl { stroke: #775645; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .div { stroke: #d8dcd6; stroke-width: 1.1; fill: none; }
+  .head { fill: #272b28; }
+  .head-mute { fill: #667168; }
+  .head-hl { fill: #775645; }
+  .head-new { fill: #596d7d; }
+  .head-ok { fill: #66765c; }
+  .dot { fill: #272b28; }
+  .dot-t { fill: #ffffff; font-size: 11.5px; font-weight: 700; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-mute" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-hl" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-new" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-ok" d="M0,1 L9,5 L0,9 z"/></marker>
+  </defs>
+<rect width="960" height="514" fill="#ffffff"/>
+<text font-size="19" font-weight="700" x="24" y="32">Key design and lookup chain: GET /pixie-photos/u42/sunset.jpg</text>
+<text class="muted" font-size="13" x="24" y="52">Three separate metadata stores match three different scales, update rates, and caching rules</text>
+<circle class="dot" cx="34" cy="88" r="10.5"/>
+<text class="dot-t" font-size="11.5" text-anchor="middle" x="34" y="92">1</text>
+<text class="band" font-size="13.5" x="52" y="92">BUCKET DATABASE</text>
+<text class="muted" font-size="11.5" x="192" y="92">millions of rows · Raft · heavily cached on front ends</text>
+<rect class="box" x="24" y="102" width="912" height="54" rx="6"/>
+<line class="div" x1="238" y1="102" x2="238" y2="156"/>
+<text class="band" font-size="13.5" x="38" y="118">KEY (bucket name)</text>
+<text class="mono" font-size="13" font-weight="700" x="38" y="141">pixie-photos</text>
+<text class="band" font-size="13.5" x="254" y="118">VALUE</text>
+<rect class="pill-new" x="254" y="125" width="134" height="24" rx="12.0"/>
+<text class="mono newt" font-size="11.5" font-weight="650" text-anchor="middle" x="321.0" y="141.0">bucket_id: b42</text>
+<text class="mono muted" font-size="11.5" x="404" y="141">owner: Pixie   policy: private   versioning: on   settings_version: 1</text>
+<path class="ln-new" d="M321,150 V176 H110 V218" marker-end="url(#hb)"/>
+<text class="mono newt" font-size="11.5" font-weight="650" x="332" y="171">bucket_id = b42</text>
+<circle class="dot" cx="34" cy="206" r="10.5"/>
+<text class="dot-t" font-size="11.5" text-anchor="middle" x="34" y="210">2</text>
+<text class="band" font-size="13.5" x="142" y="210">OBJECT INDEX</text>
+<text class="muted" font-size="11.5" x="254" y="210">trillions of rows · 50K range partitions · LSM + 3-AZ Raft on NVMe</text>
+<rect class="box-new" x="24" y="220" width="912" height="76" rx="6"/>
+<line class="div" x1="356" y1="220" x2="356" y2="296"/>
+<text class="band" font-size="13.5" x="38" y="237">SORT KEY  (bucket_id, key, seq DESC)</text>
+<text class="mono" font-size="12.5" font-weight="700" x="38" y="261">(b42, u42/sunset.jpg, seq=41)</text>
+<text class="muted" font-size="11" x="38" y="282">newest seq sorts first · partition counter</text>
+<text class="band" font-size="13.5" x="372" y="237">SERIALIZED VALUE</text>
+<rect class="pill-new" x="372" y="245" width="122" height="24" rx="12.0"/>
+<text class="mono newt" font-size="11.5" font-weight="650" text-anchor="middle" x="433.0" y="261.0">extent: x7031</text>
+<rect class="pill-ok" x="502" y="245" width="146" height="24" rx="12.0"/>
+<text class="mono okt" font-size="11.5" font-weight="650" text-anchor="middle" x="575.0" y="261.0">off 412 MB, 2 MB</text>
+<text class="mono muted" font-size="11.5" x="658" y="261">ver: v1   etag: e1   crc1</text>
+<text class="mono muted" font-size="11" x="372" y="284">storage_class: Standard · wrapped_data_key · tags · retention/legal_hold</text>
+<path class="ln-new" d="M433,270 V314 H88 V344" marker-end="url(#hb)"/>
+<text class="mono newt" font-size="11.5" font-weight="650" x="444" y="311">parse x7031 -&gt; Cell 7</text>
+<circle class="dot" cx="34" cy="334" r="10.5"/>
+<text class="dot-t" font-size="11.5" text-anchor="middle" x="34" y="338">3</text>
+<text class="band" font-size="13.5" x="112" y="338">EXTENT MAP (CELL 7)</text>
+<text class="muted" font-size="11.5" x="266" y="338">1B extents total (15 GB/cell) · Raft · cached on front ends</text>
+<rect class="box" x="24" y="348" width="912" height="56" rx="6"/>
+<line class="div" x1="156" y1="348" x2="156" y2="404"/>
+<text class="band" font-size="13.5" x="38" y="364">KEY (extent_id)</text>
+<text class="mono" font-size="13" font-weight="700" x="38" y="388">x7031</text>
+<text class="band" font-size="13.5" x="172" y="364">VALUE</text>
+<text class="mono" font-size="12" font-weight="600" x="172" y="388">sealed · 5+4 · epoch: 5</text>
+<rect class="pill-ok" x="362" y="371" width="186" height="24" rx="12.0"/>
+<text class="mono okt" font-size="11.5" font-weight="650" text-anchor="middle" x="455.0" y="387.0">D3: Node-89 / DrvC (AZ c)</text>
+<text class="mono muted" font-size="11.5" x="560" y="388">+ D1, D2, D4, D5, P1–P4 on 8 racks</text>
+<path class="ln-ok" d="M455,396 V452" marker-end="url(#hg)"/>
+<text class="mono okt" font-size="11.5" font-weight="650" x="466" y="424">read D3 · offset 12 MB, 2 MB</text>
+<circle class="dot" cx="34" cy="442" r="10.5"/>
+<text class="dot-t" font-size="11.5" text-anchor="middle" x="34" y="446">4</text>
+<text class="band" font-size="13.5" x="52" y="446">FRAGMENT D3 · DRIVE C</text>
+<text class="muted" font-size="11.5" x="218" y="446">200 MB (400–600 MB of x7031)</text>
+<rect class="cell" x="24" y="456" width="912" height="40" rx="4"/>
+<rect class="tint-ok" x="325" y="456" width="260" height="40" rx="0"/>
+<text class="muted" font-size="12" text-anchor="middle" x="174" y="481">0–12 MB (earlier records)</text>
+<text class="mono okt" font-size="12.5" font-weight="700" text-anchor="middle" x="455" y="481">sunset.jpg · 12–14 MB (2 MB)</text>
+<text class="muted" font-size="12" text-anchor="middle" x="760" y="481">14–200 MB (later records)</text>
+</svg>

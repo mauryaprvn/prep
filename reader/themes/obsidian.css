@@ -1,0 +1,68 @@
+/* Obsidian Studio: dark-first precision for evening code & architecture study.
+   Deep neutral graphite, crisp specular glass rims, elevated SVG plates, and calm cool syntax. */
+
+[data-skin="obsidian"] {
+  --bg: #0e1014; --panel: #15181e; --panel-2: #1d212a;
+  --ink: #eef1f6; --ink-2: #c0c7d3; --muted: #848e9f;
+  --line: #232833; --line-2: #343c4d;
+  --accent: #74b8ff; --accent-bg: #16263a;
+  --caution: #f08a72;
+  --alert-note: #74b8ff; --alert-tip: #6ed4a8; --alert-important: #b39cf7;
+  --alert-warning: #ebb967; --alert-caution: #f08a72;
+
+  --t-system-design: #6ed4a8;
+  --t-dsa: #98a2ff;
+  --t-lld: #ebb967;
+  --t-ai: #f08e73;
+  --t-golang: #69c9e2;
+  --t-interview-prep: #eb8eb0;
+
+  --slab: #0a0c10; --slab-ink: #dde3ee; --slab-line: #202530; --slab-chip: #7d8799;
+  --copy-ink: #b5bece; --copy-bg: #191d26; --copy-line: #2f3646;
+
+  --hl-comment: #6e788a; --hl-keyword: #c5cedd; --hl-type: #69c9e2;
+  --hl-string: #7cd4a6; --hl-number: #c69ef2; --hl-function: #7cbaff;
+  --hl-variable: #dde3ee; --hl-params: #aeb7c7; --hl-meta: #848e9f; --hl-property: #8ac2ff;
+  --hl-deletion: #f08a72; --hl-diff-add: #7cd4a6; --hl-diff-add-bg: #7cd4a61a;
+  --hl-diff-del: #f08a72; --hl-diff-del-bg: #f08a721a;
+
+  --serif: 'Geist', 'IBM Plex Sans', system-ui, sans-serif;
+  --sans: 'Geist', 'IBM Plex Sans', system-ui, sans-serif;
+  --mono: 'Geist Mono', 'IBM Plex Mono', ui-monospace, monospace;
+  --casual: 'Geist', 'IBM Plex Sans', system-ui, sans-serif;
+
+  --study-prose: var(--sans);
+  --study-sans: var(--sans);
+  --study-ui-font: var(--sans);
+  --study-mono: var(--mono);
+  --study-h-font: 'Geist', 'IBM Plex Sans', system-ui, sans-serif;
+  --study-h-weight: 600;
+  --study-h-scale: 1.04;
+  --study-h-tracking: -.028em;
+  --study-h1-tracking: -.036em;
+  --study-leading: 1.74;
+  --study-radius: 12px;
+  --study-callout-radius: 11px;
+
+  --glass-bg: rgb(22 26 34 / 64%);
+  --glass-bg-strong: rgb(24 28 38 / 84%);
+  --glass-edge: rgb(255 255 255 / 15%);
+  --glass-inner: rgb(255 255 255 / 7%);
+  --glass-shadow: 0 28px 70px -22px rgba(0, 0, 0, .82), 0 1px 0 rgba(255, 255, 255, .07);
+  --shadow: 0 28px 70px -20px rgba(0, 0, 0, .88), 0 2px 8px rgba(0, 0, 0, .5);
+  color-scheme: dark;
+}
+
+[data-skin="obsidian"] body.study-reader .doc .figure[data-kind="svg"] {
+  background: color-mix(in srgb, var(--panel) 70%, transparent);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 18px 20px;
+}
+[data-skin="obsidian"] body.study-reader .doc .callout {
+  border: 1px solid color-mix(in srgb, var(--tone) 24%, var(--line));
+  border-left: 3px solid var(--tone);
+  border-radius: 11px;
+}
+
+.skin-prev[data-skin="obsidian"] .sp-kick { color: var(--accent); }

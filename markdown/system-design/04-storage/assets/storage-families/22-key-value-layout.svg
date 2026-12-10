@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="169" viewBox="0 0 940 169" role="img" aria-labelledby="title desc" xml:space="preserve">
+<title id="title">One complete key through a sorted key-value engine</title>
+<desc id="desc">A lookup for receipt:p18 misses in the memtable. A sorted file covering p10 to p19 remains a candidate; its block index leads to a block containing the p18 value.</desc>
+<style>
+text { font: 15px ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; fill: #272b28; white-space: pre; }
+.heading { font-size: 17px; font-weight: 650; }
+.muted { fill: #535b55; }
+.mono { font-family: ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace; }
+.warn { fill: #775645; }
+.mark { fill: #fff; font-size: 12px; font-weight: 650; }
+</style>
+<defs>
+<marker id="main" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#66765c"/></marker>
+<marker id="other" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#596d7d"/></marker>
+<marker id="late" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#775645"/></marker>
+</defs>
+<rect width="940" height="169" fill="#fff"/>
+<circle cx="30" cy="29" r="10" fill="#272b28" stroke="none"/>
+<text x="30" y="33" class="mark" text-anchor="middle">1</text>
+<text x="48" y="34" class="mono heading" text-anchor="start">GET receipt:p18</text>
+<text x="48" y="92" class="mono" text-anchor="start">Memtable: miss</text>
+<path d="M201 86 H280" fill="none" stroke="#66765c" stroke-width="1.6" marker-end="url(#main)"/>
+<text x="288" y="68" class="heading" text-anchor="start">SSTable key range</text>
+<rect x="288" y="79" width="168" height="29" rx="0" fill="#eef1ec" stroke="#66765c"/>
+<text x="372.0" y="98.5" class="mono" text-anchor="middle">p10–p19</text>
+<text x="288" y="133" class="muted" text-anchor="start">Bloom filter: maybe</text>
+<path d="M464 94 H530" fill="none" stroke="#66765c" stroke-width="1.6" marker-end="url(#main)"/>
+<circle cx="543" cy="29" r="10" fill="#272b28" stroke="none"/>
+<text x="543" y="33" class="mark" text-anchor="middle">2</text>
+<text x="561" y="34" class="heading" text-anchor="start">Block index → data block</text>
+<text x="547" y="72" class="mono muted" text-anchor="start">separator p19 → block 4</text>
+<rect x="548" y="85" width="172" height="29" rx="0" fill="#fff" stroke="#d8dcd6"/>
+<text x="634.0" y="104.5" class="mono" text-anchor="middle">receipt:p17</text>
+<rect x="720" y="85" width="172" height="29" rx="0" fill="#eef1ec" stroke="#66765c"/>
+<text x="806.0" y="104.5" class="mono" text-anchor="middle">receipt:p18</text>
+<text x="804" y="138" class="mono" text-anchor="middle">{amount: 40}</text>
+</svg>

@@ -1,0 +1,116 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 424" width="1180" height="424" role="img" aria-label="Three safety checkpoints: octagonal egress shield with shared-IP convergence, response valve pipe against gzip bombs, and git.forge commit-pagination trap filter" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #272b28; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #535b55; }
+  .okt { fill: #4f6046; }
+  .hlt { fill: #775645; }
+  .newt { fill: #495d6d; }
+  .band { font-size: 12px; font-weight: 700; letter-spacing: 0.8px; fill: #535b55; }
+  .panel { fill: #fafbf9; stroke: #d8dcd6; stroke-width: 1.25; }
+  .box { fill: #ffffff; stroke: #c9cec7; stroke-width: 1.35; }
+  .box-ink { fill: #ffffff; stroke: #272b28; stroke-width: 1.65; }
+  .box-new { fill: #ffffff; stroke: #596d7d; stroke-width: 1.85; }
+  .box-hl { fill: #ffffff; stroke: #775645; stroke-width: 1.85; }
+  .box-ok { fill: #ffffff; stroke: #66765c; stroke-width: 1.85; }
+  .tint-new { fill: #eef1f2; stroke: #596d7d; stroke-width: 1.55; }
+  .tint-hl { fill: #f7f1ee; stroke: #775645; stroke-width: 1.55; }
+  .tint-ok { fill: #f1f4ef; stroke: #66765c; stroke-width: 1.55; }
+  .cell-new { fill: #eef1f2; stroke: #a8b7c2; stroke-width: 1.15; }
+  .cell-hl { fill: #f7f1ee; stroke: #cbb5a9; stroke-width: 1.15; }
+  .cell-ok { fill: #f1f4ef; stroke: #b1bfa9; stroke-width: 1.15; }
+  .pill { fill: #f1f3f0; stroke: #c9cec7; stroke-width: 1; }
+  .pill-new { fill: #eef1f2; stroke: #a8b7c2; stroke-width: 1.1; }
+  .pill-hl { fill: #f7f1ee; stroke: #cbb5a9; stroke-width: 1.1; }
+  .pill-ok { fill: #f1f4ef; stroke: #b1bfa9; stroke-width: 1.1; }
+  .ln { stroke: #272b28; stroke-width: 1.75; fill: none; }
+  .ln-grey { stroke: #667168; stroke-width: 1.55; fill: none; }
+  .ln-hl { stroke: #775645; stroke-width: 1.85; fill: none; }
+  .ln-new { stroke: #596d7d; stroke-width: 1.85; fill: none; }
+  .ln-ok { stroke: #66765c; stroke-width: 1.85; fill: none; }
+  .ln-dash { stroke: #9aa39b; stroke-width: 1.35; fill: none; stroke-dasharray: 5 5; }
+  .ln-dash-ok { stroke: #66765c; stroke-width: 1.55; fill: none; stroke-dasharray: 5 4; }
+  .head { fill: #272b28; }
+  .head-mute { fill: #667168; }
+  .head-hl { fill: #775645; }
+  .head-new { fill: #596d7d; }
+  .head-ok { fill: #66765c; }
+  .dot { fill: #272b28; }
+  .dot-t { fill: #ffffff; font-size: 12px; font-weight: 700; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-mute" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-hl" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-new" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-ok" d="M0,1 L9,5 L0,9 z"/></marker>
+  </defs>
+<rect width="1180" height="424" fill="#ffffff"/>
+<text font-size="21.5" font-weight="700" x="24" y="34">Fetching politely and safely: three checkpoints against abuse and traps</text>
+<text class="muted" font-size="13.5" x="24" y="56">Egress shield blocks SSRF and coordinates shared VPS IPs; stream valves stop bombs; path caps prune infinite commit graphs</text>
+<rect class="panel" x="24" y="74" width="416" height="328" rx="10"/>
+<text class="band" font-size="14" x="42" y="98">1. BEFORE CONNECTING (EGRESS SHIELD)</text>
+<circle class="dot" cx="420" cy="94" r="10.5"/>
+<text class="dot-t" font-size="12" text-anchor="middle" x="420" y="98.1">1</text>
+<polygon class="tint-hl" points="60.0,116.0 404.0,116.0 420.0,132.0 420.0,228.0 404.0,244.0 60.0,244.0 44.0,228.0 44.0,132.0"/>
+<text class="hlt" font-size="13.5" font-weight="700" text-anchor="middle" x="232.0" y="166.5">Egress Proxy + Local Async DNS</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="232.0" y="184.5">Robots.txt cache (RFC 9309 · 404 allows · 5xx pauses)</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="232.0" y="202.5">Resolve once → block 169.254.169.254, 10/8, 127/8, ::1</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="232" y="224">Connect straight to validated IP + Host/SNI (no rebinding)</text>
+<rect class="box" x="44" y="260" width="376" height="124" rx="8"/>
+<text font-size="12.5" font-weight="700" x="60" y="281">Cross-shard shared-IP semaphore (CDNs exempt)</text>
+<rect class="pill" x="56" y="294" width="130" height="26" rx="13.0"/>
+<text font-size="10.5" font-weight="700" text-anchor="middle" x="121.0" y="311.0">Shard 3 · compiler</text>
+<rect class="pill-new" x="56" y="336" width="130" height="26" rx="13.0"/>
+<text class="newt" font-size="10.5" font-weight="700" text-anchor="middle" x="121.0" y="353.0">Shard 14 · syseng</text>
+<path class="ln-grey" d="M186,307 H214 V328 H238" marker-end="url(#hm)"/>
+<path class="ln-new" d="M186,349 H214 V328 H238" marker-end="url(#hb)"/>
+<circle class="box-ink" cx="268" cy="328" r="26"/>
+<text font-size="10.5" font-weight="700" text-anchor="middle" x="268" y="325">Redis</text>
+<text class="muted" font-size="9.5" text-anchor="middle" x="268" y="338">IP cap</text>
+<path class="ln-grey" d="M294,328 H322" marker-end="url(#hm)"/>
+<circle class="panel" cx="366" cy="328" r="38"/>
+<text class="mono" font-size="10.5" font-weight="600" text-anchor="middle" x="366" y="325">203.0.</text>
+<text class="mono" font-size="10.5" font-weight="600" text-anchor="middle" x="366" y="339">113.50</text>
+<path class="ln-grey" d="M440,238 H468" marker-end="url(#hm)"/>
+<rect class="panel" x="468" y="74" width="304" height="328" rx="10"/>
+<text class="band" font-size="14" x="486" y="98">2. DURING RESPONSE (VALVES)</text>
+<circle class="dot" cx="752" cy="94" r="10.5"/>
+<text class="dot-t" font-size="12" text-anchor="middle" x="752" y="98.1">2</text>
+<path class="ln" d="M524,126 V374" marker-end="url(#h)"/>
+<circle class="box" cx="524" cy="146" r="24"/>
+<text font-size="11.5" font-weight="700" text-anchor="middle" x="524" y="150.5">10 s</text>
+<rect class="box" x="562" y="120" width="194" height="52" rx="6"/>
+<text font-size="13" font-weight="700" x="574" y="140">Hard wall deadline</text>
+<text class="muted" font-size="11.5" x="574" y="159">Cuts stalled &amp; slowloris</text>
+<circle class="box" cx="524" cy="232" r="24"/>
+<text font-size="11.5" font-weight="700" text-anchor="middle" x="524" y="236.5">≤ 5</text>
+<rect class="box" x="562" y="206" width="194" height="52" rx="6"/>
+<text font-size="13" font-weight="700" x="574" y="226">Redirect hop cap</text>
+<text class="muted" font-size="11.5" x="574" y="245">Re-check IP + robots per hop</text>
+<circle class="tint-hl" cx="524" cy="320" r="24"/>
+<text class="hlt" font-size="11.5" font-weight="700" text-anchor="middle" x="524" y="324.5">5 MB</text>
+<rect class="box" x="562" y="294" width="194" height="52" rx="6"/>
+<text class="hlt" font-size="13" font-weight="700" x="574" y="314">Decoded-byte valve</text>
+<text class="muted" font-size="11.5" x="574" y="333">Stops 10 MB → 10 GB gzip bomb</text>
+<path class="ln-grey" d="M772,238 H800" marker-end="url(#hm)"/>
+<rect class="panel" x="800" y="74" width="356" height="328" rx="10"/>
+<text class="band" font-size="14" x="818" y="98">3. AFTER PARSING (TRAP SIEVE)</text>
+<circle class="dot" cx="1136" cy="94" r="10.5"/>
+<text class="dot-t" font-size="12" text-anchor="middle" x="1136" y="98.1">3</text>
+<text class="muted" font-size="12" font-weight="650" x="818" y="126">git.forge.example discovered links:</text>
+<rect class="tint-hl" x="818" y="138" width="320" height="86" rx="8"/>
+<text class="mono hlt" font-size="11.5" font-weight="600" x="832" y="160">/commits?page=101 → 102 → 103</text>
+<path class="ln-hl" d="M1098,154 C1126,154 1126,184 1096,184 H1046" marker-end="url(#ho)"/>
+<text class="muted" font-size="11.5" x="832" y="184">Infinite commit / diff / blame graph</text>
+<rect class="pill-hl" x="832" y="194" width="196" height="22" rx="11.0"/>
+<text class="hlt" font-size="10.5" font-weight="700" text-anchor="middle" x="930.0" y="209.0">Template cap hit → DROP</text>
+<rect class="box" x="818" y="240" width="320" height="62" rx="8"/>
+<rect x="818.7" y="240.7" width="4" height="60.6" rx="2" fill="#66765c"/>
+<text class="mono okt" font-size="12" font-weight="600" x="834" y="263">/releases/v4.2   /docs/install</text>
+<text class="muted" font-size="11.5" x="834" y="286">Healthy docs and releases keep crawling</text>
+<rect class="box" x="818" y="318" width="320" height="66" rx="8"/>
+<text font-size="13" font-weight="650" x="834" y="340">HTML crawl directives</text>
+<text class="muted" font-size="11.5" x="834" y="358">Honor rel="canonical", noindex, nofollow</text>
+<text class="muted" font-size="11.5" x="834" y="374">Cap total pending URLs per host on shard</text>
+</svg>

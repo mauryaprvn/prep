@@ -201,7 +201,7 @@ Output: [0,1]
 
 ## DSA Figures That Worked
 
-Follow the root diagram rules. These choices worked for specific topics:
+Follow the [shared diagram instructions](../../instructions/diagrams/AGENTS.md). These choices worked for specific topics.
 
 ### Worked-Example Diagrams
 
@@ -209,9 +209,7 @@ Follow the root diagram rules. These choices worked for specific topics:
 - Prefer visible state changes: a trace table, timeline, or before/during/after frames.
 - If a note gives a sample, the figure uses the same values. Redraw an old figure rather than changing the sample to match it.
 - Use the reference set at `markdown/dsa/assets/union-find-disjoint-set/` for the established visual language.
-- For a landscape teaching figure, use a 1200px-wide white or transparent canvas with no card fill. Numbered headings use `#44403c`, 17px, weight 600; subtitles use `#78716c`, 12px. Use `#d6d3d1` rules between columns and a `#a8a29e` 2px rounded stroke for a single panel.
-- Use terracotta `#c96f4a` with `#9a4d30` stroke for the subject, pick, or answer; sage `#6f8c75` with `#506b56` stroke for kept or accepted state; taupe `#78716c` for evicted or stale state; white with a taupe stroke for neutral state; and dashed `#a8a29e` for waiting or absent state. Keep text ink or taupe, except `#9a4d30` bold for result lines.
-- In traces, use small terracotta triangles for read, left, right, and mid pointers; use sage triangles for write, low, and trail pointers. Keep row pitch at about 78px or more when labels appear above and below a row. In trees, put per-node labels on the outer side of a node, not below it where edges run.
+- In traces, use small triangles for read and write pointers. Name each pointer, such as `left`, `mid`, or `low`, and separate labels above and below the row if they would collide. In trees, put per-node labels on the outer side of a node to leave space for edges.
 
 - Nested brackets (stack problems such as LC 856 and LC 1190): draw nested
   boxes with the rule "only `(` opens a box; a letter opens nothing". Do not use
@@ -222,7 +220,7 @@ Follow the root diagram rules. These choices worked for specific topics:
 - Two pointers: picture the model, not the code. Two Sum II as a pair grid where
   each compare removes a row or a column; Trapping Rain Water as left-max and
   right-max level lines; Floyd's cycle as the graph plus the `L = nC − k` walk.
-- Trees: badges show the value returned up, terracotta marks the answer path,
+- Trees: badges show the value returned up, the active-path accent marks the answer,
   dashed nodes were never visited. Put badges above-left for left children and
   above-right for right children so they miss the edges.
 - Sliding window: a window bar over the sample array with state chips beside it;

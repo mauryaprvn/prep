@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="440" viewBox="0 0 1080 440" role="img" aria-labelledby="title desc">
+  <title id="title">Where new work goes</title>
+  <desc id="desc">A is next and B waits. When A generates C and D, a stack inserts both before B, a queue adds both after B, and zero-one BFS inserts the zero-cost C before B and the unit-cost D after B.</desc>
+  <style>
+    text { font: 18px ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #292524 }
+    .heading { font-size: 21px; font-weight: 650 }
+    .small { font-size: 15px; fill: #57534e }
+    .entry { font: 19px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; text-anchor: middle }
+    .number { font-size: 14px; font-weight: 700; text-anchor: middle; fill: white }
+    .neutral { fill: #fff; stroke: #a8a29e }
+    .current { fill: #fae9e2; stroke: #ba694f; stroke-width: 2 }
+    .new { fill: #edf2e9; stroke: #768e74 }
+    .rule { stroke: #e7e5e4 }
+  </style>
+  <rect width="1080" height="440" fill="#fff"/>
+  <text class="heading" x="30" y="36">Where new work goes</text>
+  <text class="small" x="314" y="70">NEXT</text>
+  <text class="small" x="487" y="70">LATER →</text>
+
+  <circle cx="32" cy="108" r="13" fill="#385271"/><text class="number" x="32" y="113">1</text>
+  <text x="58" y="115">Before A runs</text>
+  <rect class="current" x="307" y="84" width="92" height="46" rx="7"/>
+  <rect class="neutral" x="410" y="84" width="92" height="46" rx="7"/>
+  <text class="entry" x="353" y="113">A</text><text class="entry" x="456" y="113">B</text>
+  <text class="small" x="668" y="112">A generates C and D</text>
+  <line class="rule" x1="30" x2="1050" y1="153" y2="153"/>
+
+  <circle cx="32" cy="198" r="13" fill="#385271"/><text class="number" x="32" y="203">2</text>
+  <text x="58" y="192">Stack</text>
+  <text class="small" x="58" y="216">Both before B</text>
+  <rect class="new" x="307" y="175" width="92" height="46" rx="7"/>
+  <rect class="new" x="410" y="175" width="92" height="46" rx="7"/>
+  <rect class="neutral" x="513" y="175" width="92" height="46" rx="7"/>
+  <text class="entry" x="353" y="204">C</text><text class="entry" x="456" y="204">D</text><text class="entry" x="559" y="204">B</text>
+  <text class="small" x="668" y="203">Run the new steps first.</text>
+  <line class="rule" x1="30" x2="1050" y1="240" y2="240"/>
+
+  <circle cx="32" cy="282" r="13" fill="#385271"/><text class="number" x="32" y="287">3</text>
+  <text x="58" y="276">Queue</text>
+  <text class="small" x="58" y="300">Both after B</text>
+  <rect class="neutral" x="307" y="259" width="92" height="46" rx="7"/>
+  <rect class="new" x="410" y="259" width="92" height="46" rx="7"/>
+  <rect class="new" x="513" y="259" width="92" height="46" rx="7"/>
+  <text class="entry" x="353" y="288">B</text><text class="entry" x="456" y="288">C</text><text class="entry" x="559" y="288">D</text>
+  <text class="small" x="668" y="287">Run the waiting step first.</text>
+  <line class="rule" x1="30" x2="1050" y1="324" y2="324"/>
+
+  <circle cx="32" cy="366" r="13" fill="#385271"/><text class="number" x="32" y="371">4</text>
+  <text x="58" y="360">0–1 BFS</text>
+  <text class="small" x="58" y="384">Cost 0 before · cost 1 after</text>
+  <rect class="new" x="307" y="343" width="92" height="46" rx="7"/>
+  <rect class="neutral" x="410" y="343" width="92" height="46" rx="7"/>
+  <rect class="new" x="513" y="343" width="92" height="46" rx="7"/>
+  <text class="entry" x="353" y="372">C(d)</text><text class="entry" x="456" y="372">B(d+1)</text><text class="entry" x="559" y="372">D(d+1)</text>
+  <text class="small" x="668" y="371">A is at distance d.</text>
+</svg>

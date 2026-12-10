@@ -104,7 +104,6 @@
 [data-skin="night-journal"] body.study-reader .doc thead th {
   background:color-mix(in srgb,var(--alert-tip) 10%,var(--panel)); color:var(--ink-2);
 }
-[data-skin="night-journal"] body.study-reader .doc .figure,
 [data-skin="night-journal"] body.study-reader .doc .mermaid-figure {
   background:var(--panel); border-color:var(--line); border-radius:7px;
 }

@@ -1,0 +1,102 @@
+/* E-Ink Focus: engineered for 2+ hour zero-fatigue technical study.
+   Low-glare matte warm paper, softened ink contrast to eliminate halation,
+   generous 1.8 line-height, frameless diagrams, and ultra-quiet Alabaster syntax. */
+
+[data-skin="eink"] {
+  --bg: #f3efe7; --panel: #f8f5ee; --panel-2: #e9e4d8;
+  --ink: #262421; --ink-2: #413e39; --muted: #706b62;
+  --line: #ded8cb; --line-2: #c9c1b2;
+  --accent: #4c6454; --accent-bg: #e3ebe5;
+  --caution: #9b4b32;
+  --alert-note: #49667d; --alert-tip: #4c6454; --alert-important: #695785;
+  --alert-warning: #8f6428; --alert-caution: #9b4b32;
+
+  --t-system-design: #4c6454;
+  --t-dsa: #545b91;
+  --t-lld: #8c642b;
+  --t-ai: #9c5642;
+  --t-golang: #3d6b75;
+  --t-interview-prep: #8a4f61;
+
+  --slab: #ece7dc; --slab-ink: #292723; --slab-line: #dcd5c7; --slab-chip: #757067;
+  --copy-ink: #5b564e; --copy-bg: #f3efe7; --copy-line: #cfc7b8;
+
+  --hl-comment: #857f74; --hl-keyword: #2f2d29; --hl-type: #3b636b;
+  --hl-string: #466649; --hl-number: #73517d; --hl-function: #7d4c36;
+  --hl-variable: #292723; --hl-params: #4d4943; --hl-meta: #706b62; --hl-property: #445f75;
+  --hl-deletion: #9b4b32; --hl-diff-add: #466649; --hl-diff-add-bg: #46664918;
+  --hl-diff-del: #9b4b32; --hl-diff-del-bg: #9b4b3218;
+
+  --serif: 'Literata', 'Newsreader', Georgia, serif;
+  --sans: 'Geist', 'IBM Plex Sans', system-ui, sans-serif;
+  --mono: 'Geist Mono', 'IBM Plex Mono', ui-monospace, monospace;
+  --casual: 'Geist', 'IBM Plex Sans', system-ui, sans-serif;
+
+  --study-prose: var(--serif);
+  --study-sans: var(--sans);
+  --study-ui-font: var(--sans);
+  --study-mono: var(--mono);
+  --study-h-font: 'Newsreader', Georgia, serif;
+  --study-h-weight: 500;
+  --study-h-scale: 1.08;
+  --study-h-tracking: -.018em;
+  --study-h1-tracking: -.028em;
+  --study-leading: 1.82;
+  --study-radius: 8px;
+  --study-callout-radius: 8px;
+
+  --glass-bg: rgb(248 245 238 / 76%);
+  --glass-bg-strong: rgb(248 245 238 / 90%);
+  --glass-edge: rgb(255 253 248 / 90%);
+  --glass-inner: rgb(255 253 248 / 50%);
+  --glass-shadow: 0 14px 36px -22px rgba(38, 36, 33, .14), 0 1px 2px rgba(38, 36, 33, .05);
+  --shadow: 0 20px 50px -24px rgba(38, 36, 33, .22), 0 2px 6px rgba(38, 36, 33, .06);
+  color-scheme: light;
+}
+
+[data-skin="eink"][data-theme="dark"] {
+  --bg: #1c1b19; --panel: #23211e; --panel-2: #2c2925;
+  --ink: #dcd7cc; --ink-2: #b9b3a7; --muted: #8b857a;
+  --line: #34302b; --line-2: #48423b;
+  --accent: #8fb39b; --accent-bg: #243129;
+  --caution: #d48972;
+  --alert-note: #8ca8bf; --alert-tip: #8fb39b; --alert-important: #b09ec9;
+  --alert-warning: #cfb074; --alert-caution: #d48972;
+
+  --t-system-design: #8fb39b;
+  --t-dsa: #a3a8d6;
+  --t-lld: #cfb074;
+  --t-ai: #d48972;
+  --t-golang: #85b3bd;
+  --t-interview-prep: #c98f9f;
+
+  --slab: #171614; --slab-ink: #d5d0c5; --slab-line: #2f2c27; --slab-chip: #868075;
+  --copy-ink: #b3ada2; --copy-bg: #292622; --copy-line: #413c35;
+
+  --hl-comment: #7f7a70; --hl-keyword: #c9c3b8; --hl-type: #85b3bd;
+  --hl-string: #94b596; --hl-number: #bd9ec7; --hl-function: #cf977c;
+  --hl-variable: #d5d0c5; --hl-params: #afa99e; --hl-meta: #8b857a; --hl-property: #8ca8bf;
+
+  --glass-bg: rgb(35 33 30 / 72%);
+  --glass-bg-strong: rgb(38 36 32 / 88%);
+  --glass-edge: rgb(255 248 236 / 12%);
+  --glass-inner: rgb(255 248 236 / 5%);
+  --glass-shadow: 0 22px 54px -22px rgba(0, 0, 0, .68), 0 1px 2px rgba(0, 0, 0, .3);
+  --shadow: 0 22px 54px -20px rgba(0, 0, 0, .75), 0 2px 6px rgba(0, 0, 0, .35);
+  color-scheme: dark;
+}
+
+[data-skin="eink"] body.study-reader .doc-head h1,
+[data-skin="eink"] body.study-reader .doc h2,
+[data-skin="eink"] body.study-reader .doc h3 {
+  font-weight: 500;
+}
+[data-skin="eink"] body.study-reader .doc .slab {
+  border-color: var(--line);
+}
+
+.skin-prev[data-skin="eink"] .sp-h {
+  font-family: 'Newsreader', Georgia, serif;
+  font-weight: 500;
+}
+.skin-prev[data-skin="eink"] .sp-kick { color: var(--accent); }

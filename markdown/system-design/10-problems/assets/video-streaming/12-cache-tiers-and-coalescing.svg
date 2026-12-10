@@ -1,0 +1,136 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1020 478" width="1020" height="478" role="img" aria-labelledby="title desc" xml:space="preserve">
+<title id="title">Three-tier cache funnel and cold-block request coalescing</title>
+<desc id="desc">Top: 95% edge hit rate and 80% shield hit rate cut 208 Tbit/s viewer traffic down to 10.4 Tbit/s at shields and 2.1 Tbit/s at object storage; a 1% edge hit-rate drop raises shield traffic 20% to 12.5 Tbit/s. Bottom: request coalescing collapses 20,000 concurrent cold-block requests into 1,000 edge-site fetches and 10 shield fetches.</desc>
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #272b28; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #535b55; }
+  .okt { fill: #4f6046; }
+  .hlt { fill: #775645; }
+  .newt { fill: #495d6d; }
+  .band { font-size: 11.5px; font-weight: 700; letter-spacing: 0.75px; fill: #535b55; }
+  .panel { fill: #fafbf9; stroke: #d8dcd6; stroke-width: 1.25; }
+  .box { fill: #ffffff; stroke: #c9cec7; stroke-width: 1.35; }
+  .box-dash { fill: #ffffff; stroke: #9aa39b; stroke-width: 1.35; stroke-dasharray: 5 4; }
+  .box-ink { fill: #ffffff; stroke: #272b28; stroke-width: 1.65; }
+  .box-new { fill: #ffffff; stroke: #596d7d; stroke-width: 1.8; }
+  .box-hl { fill: #ffffff; stroke: #775645; stroke-width: 1.8; }
+  .box-ok { fill: #ffffff; stroke: #66765c; stroke-width: 1.8; }
+  .tint-new { fill: #eef1f2; stroke: #596d7d; stroke-width: 1.45; }
+  .tint-hl { fill: #f7f1ee; stroke: #775645; stroke-width: 1.45; }
+  .tint-ok { fill: #f1f4ef; stroke: #66765c; stroke-width: 1.45; }
+  .cell { fill: #f3f5f2; stroke: #c9cec7; stroke-width: 1.1; }
+  .cell-new { fill: #eef1f2; stroke: #8fa2b0; stroke-width: 1.15; }
+  .cell-hl { fill: #f7f1ee; stroke: #b89888; stroke-width: 1.15; }
+  .cell-ok { fill: #f1f4ef; stroke: #8fa185; stroke-width: 1.15; }
+  .pill { fill: #f1f3f0; stroke: #c9cec7; stroke-width: 1; }
+  .pill-new { fill: #eef1f2; stroke: #9fb0bc; stroke-width: 1.1; }
+  .pill-hl { fill: #f7f1ee; stroke: #c4a798; stroke-width: 1.1; }
+  .pill-ok { fill: #f1f4ef; stroke: #9fb095; stroke-width: 1.1; }
+  .bar { fill: #eef1f2; stroke: #596d7d; stroke-width: 1.35; }
+  .bar-hl { fill: #f7f1ee; stroke: #775645; stroke-width: 1.45; }
+  .bar-ok { fill: #f1f4ef; stroke: #66765c; stroke-width: 1.45; }
+  .ln { stroke: #272b28; stroke-width: 1.75; fill: none; }
+  .ln-grey { stroke: #667168; stroke-width: 1.5; fill: none; }
+  .ln-hl { stroke: #775645; stroke-width: 1.85; fill: none; }
+  .ln-new { stroke: #596d7d; stroke-width: 1.85; fill: none; }
+  .ln-ok { stroke: #66765c; stroke-width: 1.85; fill: none; }
+  .ln-dash { stroke: #9aa39b; stroke-width: 1.35; fill: none; stroke-dasharray: 5 4; }
+  .ln-dash-ok { stroke: #66765c; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .ln-dash-hl { stroke: #775645; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .ln-dash-new { stroke: #596d7d; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .axis { stroke: #c9cec7; stroke-width: 1.25; fill: none; }
+  .grid { stroke: #e3e6e1; stroke-width: 1; fill: none; }
+  .head { fill: #272b28; }
+  .head-mute { fill: #667168; }
+  .head-hl { fill: #775645; }
+  .head-new { fill: #596d7d; }
+  .head-ok { fill: #66765c; }
+  .dot { fill: #272b28; }
+  .dot-t { fill: #ffffff; font-size: 11.5px; font-weight: 700; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-mute" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-hl" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-new" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-ok" d="M0,1 L9,5 L0,9 z"/></marker>
+  </defs>
+<rect width="1020" height="478" fill="#ffffff"/>
+<rect class="panel" x="18" y="14" width="984" height="214" rx="10"/>
+<text class="band" font-size="11" x="34" y="36">STEADY-STATE BANDWIDTH FUNNEL  (208 Tbit/s peak viewer traffic)</text>
+<rect class="box" x="34" y="52" width="168" height="72" rx="6"/>
+<rect x="34.6" y="52.6" width="4.2" height="70.8" rx="2" fill="#596d7d"/>
+<text font-size="13.5" font-weight="650" text-anchor="middle" x="118.0" y="74.5">Players</text>
+<text class="muted" font-size="12" text-anchor="middle" x="118.0" y="92.0">83.3M streams</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="118.0" y="109.0">208 Tbit/s</text>
+<rect class="box" x="290" y="48" width="178" height="68" rx="6"/>
+<rect class="box" x="286" y="51.5" width="178" height="68" rx="6"/>
+<rect class="box" x="282" y="55" width="178" height="68" rx="6"/>
+<rect x="282.6" y="55.6" width="4.2" height="66.8" rx="2" fill="#66765c"/>
+<text font-size="13.5" font-weight="650" text-anchor="middle" x="371.0" y="75.5">Edge sites</text>
+<text class="muted" font-size="12" text-anchor="middle" x="371.0" y="93.0">95% hit target</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="371.0" y="110.0">197.6 Tbit/s served</text>
+<rect class="box" x="554" y="48" width="178" height="68" rx="6"/>
+<rect class="box" x="550" y="51.5" width="178" height="68" rx="6"/>
+<rect class="box" x="546" y="55" width="178" height="68" rx="6"/>
+<rect x="546.6" y="55.6" width="4.2" height="66.8" rx="2" fill="#596d7d"/>
+<text font-size="13.5" font-weight="650" text-anchor="middle" x="635.0" y="75.5">Regional shields</text>
+<text class="muted" font-size="12" text-anchor="middle" x="635.0" y="93.0">80% hit target</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="635.0" y="110.0">8.3 Tbit/s served</text>
+<path d="M812,58.0 L812,118.0 A86.0,8.0 0 0,0 984,118.0 L984,58.0 Z" fill="#ffffff" stroke="#667168" stroke-width="1.55"/>
+<ellipse cx="898.0" cy="58.0" rx="86.0" ry="8.0" fill="#ffffff" stroke="#667168" stroke-width="1.55"/>
+<text font-size="13" font-weight="650" text-anchor="middle" x="898.0" y="82.4">Object Storage</text>
+<text class="muted" font-size="11.2" text-anchor="middle" x="898.0" y="97.9">2.1 Tbit/s peak</text>
+<text class="muted" font-size="10.8" text-anchor="middle" x="898.0" y="112.4">1% of viewer bytes</text>
+<path class="ln-new" d="M204,88 L278,88" marker-end="url(#hb)"/>
+<text class="newt" font-size="11.5" font-weight="650" text-anchor="middle" x="241" y="79">208 Tbit/s</text>
+<path class="ln-hl" d="M468,88 L542,88" marker-end="url(#ho)"/>
+<text class="hlt" font-size="11.5" font-weight="650" text-anchor="middle" x="505" y="79">10.4 Tbit/s</text>
+<text class="muted" font-size="11" text-anchor="middle" x="505" y="105">5% miss</text>
+<path class="ln-hl" d="M732,88 L810,88" marker-end="url(#ho)"/>
+<text class="hlt" font-size="11.5" font-weight="650" text-anchor="middle" x="771" y="79">2.1 Tbit/s</text>
+<text class="muted" font-size="11" text-anchor="middle" x="771" y="105">20% miss</text>
+<text font-size="12.5" font-weight="650" x="34" y="152">1% edge hit-rate drop (95% -&gt; 94%):</text>
+<rect class="bar" x="282" y="138" width="300" height="26" rx="4"/>
+<text font-size="12" font-weight="600" x="294" y="156">95% edge hit -&gt; 10.4 Tbit/s to shields</text>
+<rect class="bar-hl" x="282" y="172" width="360" height="26" rx="4"/>
+<text class="hlt" font-size="12" font-weight="650" x="294" y="190">94% edge hit -&gt; 12.5 Tbit/s to shields</text>
+<text class="hlt" font-size="12.5" font-weight="650" x="656" y="190">+20% shield load from 1% miss rise</text>
+<rect class="panel" x="18" y="242" width="984" height="224" rx="10"/>
+<text class="band" font-size="11" x="34" y="264">COLD-BLOCK MISS STORM  (100,000 starts/s × 200 ms fetch across 1,000 sites = 20,000 concurrent misses)</text>
+<text class="hlt" font-size="13" font-weight="650" x="34" y="306">No coalescing</text>
+<rect class="box" x="226" y="284" width="132" height="36" rx="5"/>
+<text font-size="12" font-weight="600" text-anchor="middle" x="292" y="306">20,000 reqs</text>
+<path class="ln-grey" d="M360,302 L412,302" marker-end="url(#hm)"/>
+<rect class="box-new" x="414" y="284" width="132" height="36" rx="5"/>
+<text font-size="12" font-weight="600" text-anchor="middle" x="480" y="306">1,000 sites</text>
+<path class="ln-hl" d="M548,302 L788,302" marker-end="url(#ho)"/>
+<text class="hlt" font-size="12" font-weight="700" text-anchor="middle" x="668" y="294">20,000</text>
+<rect class="tint-hl" x="790" y="284" width="194" height="36" rx="5"/>
+<text class="hlt" font-size="12.5" font-weight="700" text-anchor="middle" x="887" y="306">Origin: 20,000 fetches</text>
+<text font-size="13" font-weight="650" x="34" y="364">Edge coalescing only</text>
+<rect class="box" x="226" y="342" width="132" height="36" rx="5"/>
+<text font-size="12" font-weight="600" text-anchor="middle" x="292" y="364">20,000 reqs</text>
+<path class="ln-grey" d="M360,360 L412,360" marker-end="url(#hm)"/>
+<rect class="box-new" x="414" y="342" width="132" height="36" rx="5"/>
+<text font-size="12" font-weight="600" text-anchor="middle" x="480" y="364">1,000 sites</text>
+<path class="ln-new" d="M548,360 L788,360" marker-end="url(#hb)"/>
+<text class="newt" font-size="12" font-weight="700" text-anchor="middle" x="668" y="352">1,000</text>
+<rect class="tint-new" x="790" y="342" width="194" height="36" rx="5"/>
+<text class="newt" font-size="12.5" font-weight="700" text-anchor="middle" x="887" y="364">Origin: 1,000 fetches</text>
+<text class="okt" font-size="13" font-weight="650" x="34" y="422">Edge + Shield coalescing</text>
+<rect class="box" x="226" y="400" width="132" height="36" rx="5"/>
+<text font-size="12" font-weight="600" text-anchor="middle" x="292" y="422">20,000 reqs</text>
+<path class="ln-grey" d="M360,418 L412,418" marker-end="url(#hm)"/>
+<rect class="box-new" x="414" y="400" width="132" height="36" rx="5"/>
+<text font-size="12" font-weight="600" text-anchor="middle" x="480" y="422">1,000 sites</text>
+<path class="ln-new" d="M548,418 L608,418" marker-end="url(#hb)"/>
+<text class="newt" font-size="11.5" font-weight="650" text-anchor="middle" x="578" y="410">1,000</text>
+<rect class="box-ok" x="610" y="400" width="118" height="36" rx="5"/>
+<text font-size="12" font-weight="600" text-anchor="middle" x="669" y="422">10 shields</text>
+<path class="ln-ok" d="M730,418 L788,418" marker-end="url(#hg)"/>
+<text class="okt" font-size="12" font-weight="700" text-anchor="middle" x="759" y="410">10</text>
+<rect class="tint-ok" x="790" y="400" width="194" height="36" rx="5"/>
+<text class="okt" font-size="12.5" font-weight="700" text-anchor="middle" x="887" y="422">Origin: 10 fetches</text>
+</svg>

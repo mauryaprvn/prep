@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 444" width="1180" height="444" role="img" aria-label="Four scaling bottlenecks at 10B attempts per month with visual proportions and mitigations" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #272b28; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #535b55; }
+  .okt { fill: #4f6046; }
+  .hlt { fill: #775645; }
+  .newt { fill: #495d6d; }
+  .band { font-size: 12px; font-weight: 700; letter-spacing: 0.8px; fill: #535b55; }
+  .panel { fill: #fafbf9; stroke: #d8dcd6; stroke-width: 1.25; }
+  .box { fill: #ffffff; stroke: #c9cec7; stroke-width: 1.35; }
+  .box-ink { fill: #ffffff; stroke: #272b28; stroke-width: 1.65; }
+  .box-new { fill: #ffffff; stroke: #596d7d; stroke-width: 1.85; }
+  .box-hl { fill: #ffffff; stroke: #775645; stroke-width: 1.85; }
+  .box-ok { fill: #ffffff; stroke: #66765c; stroke-width: 1.85; }
+  .tint-new { fill: #eef1f2; stroke: #596d7d; stroke-width: 1.55; }
+  .tint-hl { fill: #f7f1ee; stroke: #775645; stroke-width: 1.55; }
+  .tint-ok { fill: #f1f4ef; stroke: #66765c; stroke-width: 1.55; }
+  .cell-new { fill: #eef1f2; stroke: #a8b7c2; stroke-width: 1.15; }
+  .cell-hl { fill: #f7f1ee; stroke: #cbb5a9; stroke-width: 1.15; }
+  .cell-ok { fill: #f1f4ef; stroke: #b1bfa9; stroke-width: 1.15; }
+  .pill { fill: #f1f3f0; stroke: #c9cec7; stroke-width: 1; }
+  .pill-new { fill: #eef1f2; stroke: #a8b7c2; stroke-width: 1.1; }
+  .pill-hl { fill: #f7f1ee; stroke: #cbb5a9; stroke-width: 1.1; }
+  .pill-ok { fill: #f1f4ef; stroke: #b1bfa9; stroke-width: 1.1; }
+  .ln { stroke: #272b28; stroke-width: 1.75; fill: none; }
+  .ln-grey { stroke: #667168; stroke-width: 1.55; fill: none; }
+  .ln-hl { stroke: #775645; stroke-width: 1.85; fill: none; }
+  .ln-new { stroke: #596d7d; stroke-width: 1.85; fill: none; }
+  .ln-ok { stroke: #66765c; stroke-width: 1.85; fill: none; }
+  .ln-dash { stroke: #9aa39b; stroke-width: 1.35; fill: none; stroke-dasharray: 5 5; }
+  .ln-dash-ok { stroke: #66765c; stroke-width: 1.55; fill: none; stroke-dasharray: 5 4; }
+  .head { fill: #272b28; }
+  .head-mute { fill: #667168; }
+  .head-hl { fill: #775645; }
+  .head-new { fill: #596d7d; }
+  .head-ok { fill: #66765c; }
+  .dot { fill: #272b28; }
+  .dot-t { fill: #ffffff; font-size: 12px; font-weight: 700; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-mute" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-hl" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-new" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-ok" d="M0,1 L9,5 L0,9 z"/></marker>
+  </defs>
+<rect width="1180" height="444" fill="#ffffff"/>
+<text font-size="21.5" font-weight="700" x="24" y="34">Four scaling bottlenecks at 10B attempts/month</text>
+<text class="muted" font-size="13.5" x="24" y="56">Each tier saturates a different physical resource; adding fetch workers alone fixes none of them</text>
+<rect class="panel" x="24" y="74" width="554" height="166" rx="10"/>
+<text class="band" font-size="14" x="42" y="98">1. LINK DEDUP POSITIVE-READ SPIKE</text>
+<circle class="dot" cx="558" cy="94" r="10.5"/>
+<text class="dot-t" font-size="12" text-anchor="middle" x="558" y="98.1">1</text>
+<text font-size="13.5" font-weight="700" x="42" y="124">200K links/s</text>
+<rect class="cell-hl" x="142" y="110" width="370" height="20" rx="3"/>
+<text class="hlt" font-size="11.5" font-weight="650" text-anchor="middle" x="327" y="124">90% repeat → 180K known links/s</text>
+<rect class="cell-new" x="514" y="110" width="44" height="20" rx="3"/>
+<text class="newt" font-size="10.5" font-weight="700" text-anchor="middle" x="536" y="124">10%</text>
+<text class="muted" font-size="12" x="42" y="152">Cold repeats can require random reads from RocksDB.</text>
+<rect class="box" x="42" y="168" width="516" height="54" rx="6"/>
+<rect x="42.7" y="168.7" width="4" height="52.6" rx="2" fill="#66765c"/>
+<text class="okt" font-size="12.5" font-weight="700" x="56" y="190">Fix: Hot-URL LRU cache drops 80% in RAM (~160K/s)</text>
+<text class="muted" font-size="11.5" x="56" y="209">Bloom negatives skip SSTable data blocks</text>
+<rect class="panel" x="602" y="74" width="554" height="166" rx="10"/>
+<text class="band" font-size="14" x="620" y="98">2. HOT-HOST &amp; GIANT-REPO SKEW</text>
+<circle class="dot" cx="1136" cy="94" r="10.5"/>
+<text class="dot-t" font-size="12" text-anchor="middle" x="1136" y="98.1">2</text>
+<rect class="cell-hl" x="626" y="112" width="36" height="44" rx="3"/>
+<text class="mono hlt" font-size="10.5" font-weight="650" text-anchor="middle" x="644" y="168">S14</text>
+<rect class="pill" x="674" y="142" width="36" height="14" rx="3"/>
+<text class="mono muted" font-size="10.5" font-weight="650" text-anchor="middle" x="692" y="168">S15</text>
+<rect class="pill" x="722" y="144" width="36" height="12" rx="3"/>
+<text class="mono muted" font-size="10.5" font-weight="650" text-anchor="middle" x="740" y="168">S16</text>
+<text class="hlt" font-size="13" font-weight="700" x="778" y="128">Shard 14 saturated by 1 giant host</text>
+<text class="muted" font-size="12" x="778" y="148">git.forge / Wikipedia fills disk &amp; starves peers</text>
+<rect class="box" x="620" y="178" width="516" height="44" rx="6"/>
+<rect x="620.7" y="178.7" width="4" height="42.6" rx="2" fill="#66765c"/>
+<text class="okt" font-size="12.5" font-weight="650" x="634" y="205">Fix: Per-host SSD overflow + caps · move partition to own shard</text>
+<rect class="panel" x="24" y="258" width="554" height="166" rx="10"/>
+<text class="band" font-size="14" x="42" y="282">3. HEADLESS BROWSER CPU GAP</text>
+<circle class="dot" cx="558" cy="278" r="10.5"/>
+<text class="dot-t" font-size="12" text-anchor="middle" x="558" y="282.1">3</text>
+<text class="muted" font-size="11.5" x="42" y="306">HTTP (100%)</text>
+<rect class="cell-new" x="142" y="294" width="12" height="16" rx="2"/>
+<text class="mono" font-size="11.5" x="164" y="306">~20–35 vCPU (~$1.05K/mo)</text>
+<text class="hlt" font-size="11.5" font-weight="700" x="42" y="334">JS (10%)</text>
+<rect class="cell-hl" x="142" y="322" width="416" height="18" rx="3"/>
+<text class="hlt" font-size="11.5" font-weight="700" text-anchor="middle" x="350" y="335">40× compute: 800–1,400 vCPU (~$42K/mo)</text>
+<rect class="box" x="42" y="356" width="516" height="50" rx="6"/>
+<rect x="42.7" y="356.7" width="4" height="48.6" rx="2" fill="#66765c"/>
+<text class="okt" font-size="12.5" font-weight="700" x="56" y="378">Fix: Strict 2-pass shell detector + domain render budgets</text>
+<text class="muted" font-size="11.5" x="56" y="396">Cutting JS share 10% → 5% saves ~$21,000/month</text>
+<rect class="panel" x="602" y="258" width="554" height="166" rx="10"/>
+<text class="band" font-size="14" x="620" y="282">4. OBJECT-STORE SMALL-FILE PUT COST</text>
+<circle class="dot" cx="1136" cy="278" r="10.5"/>
+<text class="dot-t" font-size="12" text-anchor="middle" x="1136" y="282.1">4</text>
+<text class="hlt" font-size="11.5" font-weight="700" x="620" y="306">1 obj/page</text>
+<rect class="cell-hl" x="712" y="294" width="424" height="18" rx="3"/>
+<text class="hlt" font-size="11.5" font-weight="700" text-anchor="middle" x="924" y="307">10B PUTs/mo → ~$50,000/mo in PUT fees alone</text>
+<text class="okt" font-size="11.5" font-weight="700" x="620" y="334">1 GB WARC</text>
+<rect class="cell-ok" x="712" y="322" width="10" height="16" rx="2"/>
+<text class="mono okt" font-size="11.5" font-weight="700" x="732" y="334">250K PUTs/mo → ~$1.25/mo</text>
+<rect class="box" x="620" y="356" width="516" height="50" rx="6"/>
+<rect x="620.7" y="356.7" width="4" height="48.6" rx="2" fill="#66765c"/>
+<text class="okt" font-size="12.5" font-weight="700" x="634" y="378">Fix: Pack 40K gzipped records per 1 GB WARC file</text>
+<text class="muted" font-size="11.5" x="634" y="396">Seal on 1 GB or 30–60 s age cap to keep 15-min freshness SLA</text>
+</svg>

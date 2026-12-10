@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="178" viewBox="0 0 760 178" role="img" aria-labelledby="title desc">
+  <title id="title">A stale lease after regional promotion</title>
+  <desc id="desc">Even if the copied row is still marked running under epoch 7, the new writer checks epoch 8 and rejects the old worker.</desc>
+  <defs><marker id="gray" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L7 3.5 0 7Z" fill="#667168"/></marker><marker id="olive" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L7 3.5 0 7Z" fill="#66765c"/></marker><marker id="clay" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L7 3.5 0 7Z" fill="#775645"/></marker><marker id="slate" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L7 3.5 0 7Z" fill="#596d7d"/></marker></defs>
+  <style>
+    text { font: 15px ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #272b28; }
+    .strong { font-weight: 650; } .small { font-size: 13px; fill: #535b55; }
+    .mono { font: 14px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .num { font-size: 12px; fill: white; font-weight: 650; } .clay { fill: #775645; }
+  </style>
+  <rect width="760" height="178" fill="#fff"/>
+  <text x="13" y="21" class="strong" text-anchor="start">Before promotion · copied row</text><text x="421" y="21" class="strong" text-anchor="start">After promotion · new writer</text><rect x="13" y="36" width="324" height="77" rx="6" fill="#fff" stroke="#d8dcd6"/><rect x="420" y="36" width="326" height="77" rx="6" fill="#fff" stroke="#d8dcd6"/><text x="27" y="60" class="mono" text-anchor="start">j1 · RUNNING · token 2</text><text x="27" y="89" class="strong" text-anchor="start">Copied lease · epoch 7</text><text x="435" y="60" class="mono" text-anchor="start">j1 · copied lease still present</text><text x="435" y="89" class="strong" text-anchor="start">Current writer · epoch 8</text><path d="M340 75H415" fill="none" stroke="#66765c" stroke-width="2" marker-end="url(#olive)"/><text x="377" y="65" class="small" text-anchor="middle">promote</text><text x="13" y="130" class="small" text-anchor="start">Old writer fenced before promotion</text><text x="14" y="156" class="small" text-anchor="start">Worker sends epoch 7</text><path d="M160 151H423" fill="none" stroke="#775645" stroke-width="1.5" marker-end="url(#clay)" stroke-dasharray="5 4"/><text x="438" y="156" class="clay" text-anchor="start">× 7 ≠ 8 · Reject old lease write</text>
+</svg>

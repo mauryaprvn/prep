@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="218" viewBox="0 0 940 218" role="img" aria-labelledby="title desc" xml:space="preserve">
+<title id="title">Publishing a verified receipt</title>
+<desc id="desc">The application uploads a new receipt to the object API and verifies version o81. Then it commits the new pointer for p18 in the database. The old pointer is in use until that commit.</desc>
+<style>
+text { font: 15px ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; fill: #272b28; white-space: pre; }
+.heading { font-size: 17px; font-weight: 650; }
+.muted { fill: #535b55; }
+.mono { font-family: ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace; }
+.warn { fill: #775645; }
+.mark { fill: #fff; font-size: 12px; font-weight: 650; }
+</style>
+<defs>
+<marker id="main" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#66765c"/></marker>
+<marker id="other" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#596d7d"/></marker>
+<marker id="late" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#775645"/></marker>
+</defs>
+<rect width="940" height="218" fill="#fff"/>
+<text x="194" y="27" class="heading" text-anchor="middle">Application</text>
+<path d="M194 37 V202" fill="none" stroke="#d8dcd6" stroke-width="1.25"/>
+<text x="485" y="27" class="heading" text-anchor="middle">Object API</text>
+<path d="M485 37 V126" fill="none" stroke="#d8dcd6" stroke-width="1.25"/>
+<text x="795" y="27" class="heading" text-anchor="middle">Receipt database</text>
+<path d="M795 37 V202" fill="none" stroke="#d8dcd6" stroke-width="1.25"/>
+<circle cx="35" cy="59" r="10" fill="#272b28" stroke="none"/>
+<text x="35" y="63" class="mark" text-anchor="middle">1</text>
+<text x="341" y="56" class="mono" text-anchor="middle">PUT p18/v2.pdf</text>
+<path d="M194 65 H485" fill="none" stroke="#66765c" stroke-width="1.6" marker-end="url(#main)"/>
+<text x="341" y="83" class="mono muted" text-anchor="middle">completed · version o81</text>
+<path d="M485 91 H194" fill="none" stroke="#596d7d" stroke-width="1.6" stroke-dasharray="4 4" marker-end="url(#other)"/>
+<text x="215" y="120" class="muted" text-anchor="start">Verify object identity and checksum</text>
+<circle cx="35" cy="150" r="10" fill="#272b28" stroke="none"/>
+<text x="35" y="154" class="mark" text-anchor="middle">2</text>
+<text x="497" y="143" class="mono" text-anchor="middle">Commit receipt p18 → o81</text>
+<path d="M194 152 H795" fill="none" stroke="#66765c" stroke-width="1.6" marker-end="url(#main)"/>
+<text x="497" y="174" class="muted" text-anchor="middle">Pointer committed</text>
+<path d="M795 182 H194" fill="none" stroke="#596d7d" stroke-width="1.6" stroke-dasharray="4 4" marker-end="url(#other)"/>
+</svg>

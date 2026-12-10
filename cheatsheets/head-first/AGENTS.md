@@ -128,6 +128,8 @@ Hand-drawn SVG for anything else: put shapes in `<g class="rough">` (the wobble 
 
 ## Drawing rules
 
+Use the [shared layout guidance](../../instructions/diagrams/AGENTS.md). The Head First kit supplies the rendering conventions and palette for these HTML chapters.
+
 - Colours: ink for structure, blue for notes and server-to-client, red only for failure and warnings, grey for things that wait or do not matter, yellow for highlight. No other colours.
 - Text never crosses a line or an arrowhead. Labels sit above arrows, state notes sit beside lifelines.
 - Every figure has a `role="img"` and an `aria-label` that states what it shows.

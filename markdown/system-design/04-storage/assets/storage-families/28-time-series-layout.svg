@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="185" viewBox="0 0 940 185" role="img" aria-labelledby="title desc" xml:space="preserve">
+<title id="title">Series chunks across a time window</title>
+<desc id="desc">The metric and merchant label identify series 74. A query from 11:35 to 12:35 reads chunks that overlap the window, from the 10 to noon block and the head. The 08 to 10 block is skipped.</desc>
+<style>
+text { font: 15px ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; fill: #272b28; white-space: pre; }
+.heading { font-size: 17px; font-weight: 650; }
+.muted { fill: #535b55; }
+.mono { font-family: ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace; }
+.warn { fill: #775645; }
+.mark { fill: #fff; font-size: 12px; font-weight: 650; }
+</style>
+<defs>
+<marker id="main" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#66765c"/></marker>
+<marker id="other" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#596d7d"/></marker>
+<marker id="late" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#775645"/></marker>
+</defs>
+<rect width="940" height="185" fill="#fff"/>
+<circle cx="28" cy="27" r="10" fill="#272b28" stroke="none"/>
+<text x="28" y="31" class="mark" text-anchor="middle">1</text>
+<text x="46" y="32" class="mono heading" text-anchor="start">payment_count{merchant=&quot;42&quot;} → series 74</text>
+<circle cx="28" cy="78" r="10" fill="#272b28" stroke="none"/>
+<text x="28" y="82" class="mark" text-anchor="middle">2</text>
+<text x="46" y="83" class="heading" text-anchor="start">Time blocks</text>
+<text x="200" y="68" class="mono muted" text-anchor="start">08:00–10:00</text>
+<text x="458" y="68" class="mono muted" text-anchor="start">10:00–12:00</text>
+<text x="718" y="68" class="muted" text-anchor="start">Head</text>
+<rect x="180" y="81" width="64" height="30" rx="0" fill="#fff" stroke="#d8dcd6"/>
+<rect x="244" y="81" width="64" height="30" rx="0" fill="#fff" stroke="#d8dcd6"/>
+<rect x="308" y="81" width="64" height="30" rx="0" fill="#fff" stroke="#d8dcd6"/>
+<rect x="372" y="81" width="64" height="30" rx="0" fill="#fff" stroke="#d8dcd6"/>
+<rect x="436" y="81" width="64" height="30" rx="0" fill="#fff" stroke="#d8dcd6"/>
+<rect x="500" y="81" width="64" height="30" rx="0" fill="#fff" stroke="#d8dcd6"/>
+<rect x="564" y="81" width="64" height="30" rx="0" fill="#fff" stroke="#d8dcd6"/>
+<rect x="628" y="81" width="64" height="30" rx="0" fill="#fff" stroke="#d8dcd6"/>
+<rect x="638" y="81" width="54" height="30" rx="0" fill="#eef1ec" stroke="#66765c"/>
+<rect x="692" y="81" width="76" height="30" rx="0" fill="#eef1ec" stroke="#66765c"/>
+<text x="407" y="102" class="muted" text-anchor="middle">Chunks for series 74</text>
+<path d="M638 119 V128 H768 V119" fill="none" stroke="#66765c" stroke-width="1.25"/>
+<text x="638" y="150" class="mono" text-anchor="middle">11:35</text>
+<text x="768" y="150" class="mono" text-anchor="middle">12:35</text>
+<text x="703" y="173" class="muted" text-anchor="middle">Query window</text>
+</svg>

@@ -1,0 +1,165 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 488" width="1180" height="488" role="img" aria-label="Mercator frontier uses slotted priority front queues, a circular biased selector, per-host back queues with SSD overflow, and a circular binary min-heap" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #272b28; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #535b55; }
+  .okt { fill: #4f6046; }
+  .hlt { fill: #775645; }
+  .newt { fill: #495d6d; }
+  .band { font-size: 12px; font-weight: 700; letter-spacing: 0.8px; fill: #535b55; }
+  .panel { fill: #fafbf9; stroke: #d8dcd6; stroke-width: 1.25; }
+  .box { fill: #ffffff; stroke: #c9cec7; stroke-width: 1.35; }
+  .box-ink { fill: #ffffff; stroke: #272b28; stroke-width: 1.65; }
+  .box-new { fill: #ffffff; stroke: #596d7d; stroke-width: 1.85; }
+  .box-hl { fill: #ffffff; stroke: #775645; stroke-width: 1.85; }
+  .box-ok { fill: #ffffff; stroke: #66765c; stroke-width: 1.85; }
+  .tint-new { fill: #eef1f2; stroke: #596d7d; stroke-width: 1.55; }
+  .tint-hl { fill: #f7f1ee; stroke: #775645; stroke-width: 1.55; }
+  .tint-ok { fill: #f1f4ef; stroke: #66765c; stroke-width: 1.55; }
+  .cell-new { fill: #eef1f2; stroke: #a8b7c2; stroke-width: 1.15; }
+  .cell-hl { fill: #f7f1ee; stroke: #cbb5a9; stroke-width: 1.15; }
+  .cell-ok { fill: #f1f4ef; stroke: #b1bfa9; stroke-width: 1.15; }
+  .pill { fill: #f1f3f0; stroke: #c9cec7; stroke-width: 1; }
+  .pill-new { fill: #eef1f2; stroke: #a8b7c2; stroke-width: 1.1; }
+  .pill-hl { fill: #f7f1ee; stroke: #cbb5a9; stroke-width: 1.1; }
+  .pill-ok { fill: #f1f4ef; stroke: #b1bfa9; stroke-width: 1.1; }
+  .ln { stroke: #272b28; stroke-width: 1.75; fill: none; }
+  .ln-grey { stroke: #667168; stroke-width: 1.55; fill: none; }
+  .ln-hl { stroke: #775645; stroke-width: 1.85; fill: none; }
+  .ln-new { stroke: #596d7d; stroke-width: 1.85; fill: none; }
+  .ln-ok { stroke: #66765c; stroke-width: 1.85; fill: none; }
+  .ln-dash { stroke: #9aa39b; stroke-width: 1.35; fill: none; stroke-dasharray: 5 5; }
+  .ln-dash-ok { stroke: #66765c; stroke-width: 1.55; fill: none; stroke-dasharray: 5 4; }
+  .head { fill: #272b28; }
+  .head-mute { fill: #667168; }
+  .head-hl { fill: #775645; }
+  .head-new { fill: #596d7d; }
+  .head-ok { fill: #66765c; }
+  .dot { fill: #272b28; }
+  .dot-t { fill: #ffffff; font-size: 12px; font-weight: 700; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-mute" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-hl" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-new" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-ok" d="M0,1 L9,5 L0,9 z"/></marker>
+  </defs>
+<rect width="1180" height="488" fill="#ffffff"/>
+<text font-size="21.5" font-weight="700" x="24" y="34">Mercator frontier inside Shard 14 at 10:00:01</text>
+<text class="muted" font-size="13.5" x="24" y="56">Slotted front queues pick priority; per-host pipes isolate politeness; the binary min-heap pops the earliest ready host</text>
+<rect class="panel" x="24" y="74" width="346" height="354" rx="10"/>
+<text class="band" font-size="14" x="42" y="98">1. PRIORITY (FRONT QUEUES)</text>
+<circle class="dot" cx="350" cy="94" r="10.5"/>
+<text class="dot-t" font-size="12" text-anchor="middle" x="350" y="98.1">1</text>
+<rect class="box" x="42" y="134" width="198" height="34" rx="4"/>
+<rect class="panel" x="47.0" y="139" width="59.333333333333336" height="24" rx="3"/>
+<text class="mono" font-size="10.5" font-weight="600" text-anchor="middle" x="76.66666666666667" y="155.0">syseng</text>
+<rect class="panel" x="111.33333333333334" y="139" width="59.333333333333336" height="24" rx="3"/>
+<text class="mono" font-size="10.5" font-weight="600" text-anchor="middle" x="141.0" y="155.0">status</text>
+<rect class="panel" x="175.66666666666669" y="139" width="59.333333333333336" height="24" rx="3"/>
+<text class="mono" font-size="10.5" font-weight="600" text-anchor="middle" x="205.33333333333334" y="155.0">rfc</text>
+<rect x="42.7" y="134.7" width="4" height="32.6" rx="2" fill="#272b28"/>
+<text class="muted" font-size="11.5" font-weight="650" x="42" y="127">F1 · Urgent (weight 3)</text>
+<rect class="box" x="42" y="206" width="198" height="34" rx="4"/>
+<rect class="panel" x="47.0" y="211" width="59.333333333333336" height="24" rx="3"/>
+<text class="mono" font-size="10.5" font-weight="600" text-anchor="middle" x="76.66666666666667" y="227.0">godb</text>
+<rect class="panel" x="111.33333333333334" y="211" width="59.333333333333336" height="24" rx="3"/>
+<text class="mono" font-size="10.5" font-weight="600" text-anchor="middle" x="141.0" y="227.0">gql</text>
+<rect class="panel" x="175.66666666666669" y="211" width="59.333333333333336" height="24" rx="3"/>
+<text class="mono" font-size="10.5" font-weight="600" text-anchor="middle" x="205.33333333333334" y="227.0">notes</text>
+<text class="muted" font-size="11.5" font-weight="650" x="42" y="199">F2 · Normal (weight 1)</text>
+<rect class="box" x="42" y="278" width="198" height="34" rx="4"/>
+<rect class="panel" x="47.0" y="283" width="59.333333333333336" height="24" rx="3"/>
+<text class="mono" font-size="10.5" font-weight="600" text-anchor="middle" x="76.66666666666667" y="299.0">arch</text>
+<rect class="panel" x="111.33333333333334" y="283" width="59.333333333333336" height="24" rx="3"/>
+<text class="mono" font-size="10.5" font-weight="600" text-anchor="middle" x="141.0" y="299.0">old</text>
+<rect class="panel" x="175.66666666666669" y="283" width="59.333333333333336" height="24" rx="3"/>
+<text class="mono" font-size="10.5" font-weight="600" text-anchor="middle" x="205.33333333333334" y="299.0">wiki</text>
+<text class="muted" font-size="11.5" font-weight="650" x="42" y="271">F3 · Low (best-effort)</text>
+<circle class="box-ink" cx="312" cy="223" r="38"/>
+<text font-size="15" font-weight="700" text-anchor="middle" x="312" y="217">3 : 1</text>
+<text class="muted" font-size="11" text-anchor="middle" x="312" y="235">selector</text>
+<path class="ln" d="M240,151 H258 V204 H276" marker-end="url(#h)"/>
+<path class="ln-grey" d="M240,223 H274" marker-end="url(#hm)"/>
+<path class="ln-grey" d="M240,295 H258 V242 H276" marker-end="url(#hm)"/>
+<text class="muted" font-size="12" x="42" y="358">Drained from SSD priority due index.</text>
+<text class="muted" font-size="12" x="42" y="378">3 urgent turns per 1 normal turn</text>
+<text class="muted" font-size="12" x="42" y="396">prevents normal-tier starvation.</text>
+<rect class="panel" x="396" y="74" width="404" height="354" rx="10"/>
+<text class="band" font-size="14" x="414" y="98">2. POLITENESS (PER-HOST PIPES)</text>
+<circle class="dot" cx="780" cy="94" r="10.5"/>
+<text class="dot-t" font-size="12" text-anchor="middle" x="780" y="98.1">2</text>
+<path class="ln-grey" d="M350,223 H414" marker-end="url(#hm)"/>
+<text class="muted" font-size="11.5" text-anchor="middle" x="382" y="213">route</text>
+<rect class="box" x="414" y="130" width="264" height="34" rx="4"/>
+<rect class="panel" x="419.0" y="135" width="81.33333333333333" height="24" rx="3"/>
+<text class="mono" font-size="10.5" font-weight="600" text-anchor="middle" x="459.6666666666667" y="151.0">/inc-42</text>
+<rect class="panel" x="505.3333333333333" y="135" width="81.33333333333333" height="24" rx="3"/>
+<text class="mono" font-size="10.5" font-weight="600" text-anchor="middle" x="546.0" y="151.0">/raft</text>
+<rect class="panel" x="591.6666666666666" y="135" width="81.33333333333333" height="24" rx="3"/>
+<text class="mono" font-size="10.5" font-weight="600" text-anchor="middle" x="632.3333333333333" y="151.0">/index</text>
+<rect x="414.7" y="130.7" width="4" height="32.6" rx="2" fill="#775645"/>
+<text class="muted" font-size="11.5" font-weight="650" x="414" y="123">B1 · blog.syseng.example (High)</text>
+<circle class="tint-hl" cx="706" cy="147" r="13"/>
+<circle cx="706" cy="147" r="1.8" fill="#775645"/>
+<path d="M706,147 V139.46 M706,147 L712.24,150.64" stroke="#775645" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+<text class="mono hlt" font-size="11" font-weight="700" x="726" y="144">WAIT</text>
+<text class="mono muted" font-size="10.5" x="726" y="158">10:00:05.5</text>
+<rect class="box" x="414" y="206" width="264" height="34" rx="4"/>
+<rect class="panel" x="419.0" y="211" width="81.33333333333333" height="24" rx="3"/>
+<text class="mono" font-size="10.5" font-weight="600" text-anchor="middle" x="459.6666666666667" y="227.0">/lsm</text>
+<rect class="panel" x="505.3333333333333" y="211" width="81.33333333333333" height="24" rx="3"/>
+<text class="mono" font-size="10.5" font-weight="600" text-anchor="middle" x="546.0" y="227.0">/wal</text>
+<rect class="panel" x="591.6666666666666" y="211" width="81.33333333333333" height="24" rx="3"/>
+<text class="mono" font-size="10.5" font-weight="600" text-anchor="middle" x="632.3333333333333" y="227.0">/mvcc</text>
+<rect x="414.7" y="206.7" width="4" height="32.6" rx="2" fill="#66765c"/>
+<text class="muted" font-size="11.5" font-weight="650" x="414" y="199">B2 · docs.godb.example (Normal)</text>
+<rect class="pill-ok" x="690" y="210" width="94" height="26" rx="13.0"/>
+<text class="okt" font-size="10.5" font-weight="700" text-anchor="middle" x="737.0" y="227.0">READY 01.0</text>
+<rect class="box" x="414" y="282" width="264" height="34" rx="4"/>
+<rect class="panel" x="419.0" y="287" width="81.33333333333333" height="24" rx="3"/>
+<text class="mono" font-size="10.5" font-weight="600" text-anchor="middle" x="459.6666666666667" y="303.0">/explr</text>
+<rect class="panel" x="505.3333333333333" y="287" width="81.33333333333333" height="24" rx="3"/>
+<text class="mono" font-size="10.5" font-weight="600" text-anchor="middle" x="546.0" y="303.0">/types</text>
+<rect class="panel" x="591.6666666666666" y="287" width="81.33333333333333" height="24" rx="3"/>
+<text class="mono" font-size="10.5" font-weight="600" text-anchor="middle" x="632.3333333333333" y="303.0">···</text>
+<text class="muted" font-size="11.5" font-weight="650" x="414" y="275">B3 · docs.graphql.example</text>
+<rect class="pill" x="690" y="286" width="94" height="26" rx="13.0"/>
+<text class="muted" font-size="10.5" font-weight="700" text-anchor="middle" x="737.0" y="303.0">LEASED</text>
+<path class="ln-hl" d="M476,326 V374 H526" marker-end="url(#ho)"/>
+<text class="hlt" font-size="11" font-weight="650" x="414" y="354">Cap 1K</text>
+<text class="muted" font-size="11" x="414" y="368">in RAM</text>
+<path d="M526,344.5 V403.5 A128.0,8.5 0 0,0 782,403.5 V344.5 Z" fill="#ffffff" stroke="#c9cec7" stroke-width="1.4"/>
+<ellipse cx="654.0" cy="344.5" rx="128.0" ry="8.5" fill="#ffffff" stroke="#c9cec7" stroke-width="1.4"/>
+<text font-size="13.5" font-weight="700" text-anchor="middle" x="654.0" y="368.5">Per-host SSD Overflow</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="654.0" y="386.5">git.forge.example spills here</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="654.0" y="403.5">never blocks syseng or godb</text>
+<rect class="panel" x="826" y="74" width="330" height="354" rx="10"/>
+<text class="band" font-size="14" x="844" y="98">3. READY-HOST MIN-HEAP</text>
+<circle class="dot" cx="1136" cy="94" r="10.5"/>
+<text class="dot-t" font-size="12" text-anchor="middle" x="1136" y="98.1">3</text>
+<path class="ln-grey" d="M990,174 L916,252"/>
+<path class="ln-grey" d="M990,174 L1066,252"/>
+<circle class="tint-ok" cx="990" cy="166" r="48"/>
+<text class="okt" font-size="14" font-weight="700" text-anchor="middle" x="990" y="156">godb</text>
+<text class="mono okt" font-size="11.5" font-weight="600" text-anchor="middle" x="990" y="173">10:00:01.0</text>
+<text class="muted" font-size="10.5" text-anchor="middle" x="990" y="190">≤ now · POP</text>
+<path class="ln-ok" d="M784,223 H810 V166 H942" marker-end="url(#hg)"/>
+<circle class="tint-hl" cx="916" cy="266" r="44"/>
+<text class="hlt" font-size="13.5" font-weight="700" text-anchor="middle" x="916" y="258">syseng</text>
+<text class="mono hlt" font-size="11" font-weight="600" text-anchor="middle" x="916" y="274">10:00:05.5</text>
+<text class="muted" font-size="10.5" text-anchor="middle" x="916" y="290">wait 4.5 s</text>
+<circle class="box" cx="1066" cy="266" r="44"/>
+<text font-size="13" font-weight="650" text-anchor="middle" x="1066" y="258">compiler</text>
+<text class="mono muted" font-size="11" text-anchor="middle" x="1066" y="274">10:00:08.2</text>
+<text class="muted" font-size="10.5" text-anchor="middle" x="1066" y="290">wait 7.2 s</text>
+<path class="ln-ok" d="M1038,166 H1142 V368 H1114" marker-end="url(#hg)"/>
+<rect class="panel" x="866" y="336" width="248" height="56" rx="6"/>
+<rect class="box" x="862" y="340" width="248" height="56" rx="6"/>
+<rect class="box" x="858" y="344" width="248" height="56" rx="6"/>
+<text font-size="13.5" font-weight="650" text-anchor="middle" x="982.0" y="358.5">Lease → Idle Worker</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="982.0" y="376.5">godb runs now · B2 refills from F1–F3</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="982.0" y="394.5">Re-insert on FetchDone</text>
+<text class="muted" font-size="13" x="24" y="462">Cooldown rule on FetchDone:  next_allowed_at = fetch_end + max(1 s floor, 10 × fetch_time, configured delay, Retry-After)</text>
+</svg>

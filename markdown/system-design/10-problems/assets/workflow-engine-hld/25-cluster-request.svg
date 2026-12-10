@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="896" height="191" viewBox="0 0 896 191" role="img" aria-labelledby="title desc">
+<title id="title">Cluster provisioning for c123</title>
+<desc id="desc">The request is accepted while cluster c123 is creating. Provisioning goes through capacity, networking, control plane, node pools, and health checks.</desc>
+<defs>
+<marker id="line" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7Z" fill="#667168"/></marker>
+<marker id="active" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7Z" fill="#66765c"/></marker>
+<marker id="derived" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7Z" fill="#596d7d"/></marker>
+</defs>
+<style>text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }</style>
+<rect x="0" y="0" width="896" height="191" rx="0" fill="#ffffff" stroke="none" stroke-dasharray=""/>
+<rect x="18" y="16" width="208" height="45" rx="5" fill="#ffffff" stroke="#d8dcd6" stroke-dasharray=""/>
+<text x="122.0" y="43.5" font-size="16" font-weight="650" fill="#272b28" text-anchor="middle" class="sans">Create cluster c123</text>
+<path d="M226 39H310" fill="none" stroke="#66765c" stroke-width="2" marker-end="url(#active)"/>
+<rect x="311" y="16" width="273" height="45" rx="5" fill="#ffffff" stroke="#d8dcd6" stroke-dasharray=""/>
+<rect x="312" y="21" width="3" height="35" rx="0" fill="#66765c" stroke="none" stroke-dasharray=""/>
+<text x="447.5" y="43.5" font-size="16" font-weight="650" fill="#272b28" text-anchor="middle" class="sans">202 Accepted  ·  CREATING</text>
+<path d="M447 61V84H96V104" fill="none" stroke="#66765c" stroke-width="2" marker-end="url(#active)"/>
+<rect x="18" y="105" width="154" height="36" rx="5" fill="#ffffff" stroke="#d8dcd6" stroke-dasharray=""/>
+<text x="95.0" y="128.0" font-size="16" font-weight="650" fill="#272b28" text-anchor="middle" class="sans">Reserve capacity</text>
+<rect x="194" y="105" width="132" height="36" rx="5" fill="#ffffff" stroke="#d8dcd6" stroke-dasharray=""/>
+<text x="260.0" y="128.0" font-size="16" font-weight="650" fill="#272b28" text-anchor="middle" class="sans">Create network</text>
+<rect x="348" y="105" width="170" height="36" rx="5" fill="#ffffff" stroke="#d8dcd6" stroke-dasharray=""/>
+<text x="433.0" y="128.0" font-size="16" font-weight="650" fill="#272b28" text-anchor="middle" class="sans">Create control plane</text>
+<rect x="540" y="105" width="147" height="36" rx="5" fill="#ffffff" stroke="#d8dcd6" stroke-dasharray=""/>
+<text x="613.5" y="128.0" font-size="16" font-weight="650" fill="#272b28" text-anchor="middle" class="sans">Add node pools</text>
+<rect x="709" y="105" width="169" height="36" rx="5" fill="#ffffff" stroke="#d8dcd6" stroke-dasharray=""/>
+<text x="793.5" y="128.0" font-size="16" font-weight="650" fill="#272b28" text-anchor="middle" class="sans">Add-ons and health</text>
+<path d="M172 123H193" fill="none" stroke="#66765c" stroke-width="2" marker-end="url(#active)"/>
+<path d="M326 123H347" fill="none" stroke="#66765c" stroke-width="2" marker-end="url(#active)"/>
+<path d="M518 123H539" fill="none" stroke="#66765c" stroke-width="2" marker-end="url(#active)"/>
+<path d="M687 123H708" fill="none" stroke="#66765c" stroke-width="2" marker-end="url(#active)"/>
+<path d="M831 141V161" fill="none" stroke="#66765c" stroke-width="2" marker-end="url(#active)"/>
+<path d="M95 141V151H753V141 M260 141V151 M433 141V161 M614 141V151" fill="none" stroke="#775645" stroke-width="1.45" stroke-dasharray="5 5"/>
+<text x="433" y="179" font-size="16" font-weight="650" fill="#775645" text-anchor="middle" class="sans">Failed + reason</text>
+<text x="822" y="179" font-size="16" font-weight="700" fill="#66765c" text-anchor="middle" class="sans">c123 ACTIVE</text>
+</svg>

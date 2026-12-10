@@ -1172,6 +1172,8 @@ Active-active is hard because the same workflow instance must not be advanced by
 
 The workflow engine uses a scheduler internally for timers and cron starts. It uses queues internally for task dispatch. But it adds durable orchestration state above them.
 
+The [Distributed Job Scheduler](19-distributed-job-scheduler.md) follows an independent job from its due time through claim, retry, and completion. This workflow design adds eligibility based on step dependencies and external events.
+
 ## Control Plane Data Model
 
 ```text

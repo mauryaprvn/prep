@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 374" width="1000" height="374" role="img" aria-labelledby="title desc" xml:space="preserve">
+<title id="title">Video storage lifecycle: hot, archived original, HD removal, and restore</title>
+<desc id="desc">For 30 days all copies of surf-video stay hot. After 30 days the 1.5 GB original moves to archive. After 90 days without views, 720p and 1080p (563 MB) are removed while 480p and below (175 MB) stay playable. If popularity returns (20 views/day), the original is restored and HD recreated while viewers play 480p.</desc>
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #272b28; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #535b55; }
+  .okt { fill: #4f6046; }
+  .hlt { fill: #775645; }
+  .newt { fill: #495d6d; }
+  .band { font-size: 11.5px; font-weight: 700; letter-spacing: 0.75px; fill: #535b55; }
+  .panel { fill: #fafbf9; stroke: #d8dcd6; stroke-width: 1.25; }
+  .box { fill: #ffffff; stroke: #c9cec7; stroke-width: 1.35; }
+  .box-dash { fill: #ffffff; stroke: #9aa39b; stroke-width: 1.35; stroke-dasharray: 5 4; }
+  .box-ink { fill: #ffffff; stroke: #272b28; stroke-width: 1.65; }
+  .box-new { fill: #ffffff; stroke: #596d7d; stroke-width: 1.8; }
+  .box-hl { fill: #ffffff; stroke: #775645; stroke-width: 1.8; }
+  .box-ok { fill: #ffffff; stroke: #66765c; stroke-width: 1.8; }
+  .tint-new { fill: #eef1f2; stroke: #596d7d; stroke-width: 1.45; }
+  .tint-hl { fill: #f7f1ee; stroke: #775645; stroke-width: 1.45; }
+  .tint-ok { fill: #f1f4ef; stroke: #66765c; stroke-width: 1.45; }
+  .cell { fill: #f3f5f2; stroke: #c9cec7; stroke-width: 1.1; }
+  .cell-new { fill: #eef1f2; stroke: #8fa2b0; stroke-width: 1.15; }
+  .cell-hl { fill: #f7f1ee; stroke: #b89888; stroke-width: 1.15; }
+  .cell-ok { fill: #f1f4ef; stroke: #8fa185; stroke-width: 1.15; }
+  .pill { fill: #f1f3f0; stroke: #c9cec7; stroke-width: 1; }
+  .pill-new { fill: #eef1f2; stroke: #9fb0bc; stroke-width: 1.1; }
+  .pill-hl { fill: #f7f1ee; stroke: #c4a798; stroke-width: 1.1; }
+  .pill-ok { fill: #f1f4ef; stroke: #9fb095; stroke-width: 1.1; }
+  .bar { fill: #eef1f2; stroke: #596d7d; stroke-width: 1.35; }
+  .bar-hl { fill: #f7f1ee; stroke: #775645; stroke-width: 1.45; }
+  .bar-ok { fill: #f1f4ef; stroke: #66765c; stroke-width: 1.45; }
+  .ln { stroke: #272b28; stroke-width: 1.75; fill: none; }
+  .ln-grey { stroke: #667168; stroke-width: 1.5; fill: none; }
+  .ln-hl { stroke: #775645; stroke-width: 1.85; fill: none; }
+  .ln-new { stroke: #596d7d; stroke-width: 1.85; fill: none; }
+  .ln-ok { stroke: #66765c; stroke-width: 1.85; fill: none; }
+  .ln-dash { stroke: #9aa39b; stroke-width: 1.35; fill: none; stroke-dasharray: 5 4; }
+  .ln-dash-ok { stroke: #66765c; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .ln-dash-hl { stroke: #775645; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .ln-dash-new { stroke: #596d7d; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .axis { stroke: #c9cec7; stroke-width: 1.25; fill: none; }
+  .grid { stroke: #e3e6e1; stroke-width: 1; fill: none; }
+  .head { fill: #272b28; }
+  .head-mute { fill: #667168; }
+  .head-hl { fill: #775645; }
+  .head-new { fill: #596d7d; }
+  .head-ok { fill: #66765c; }
+  .dot { fill: #272b28; }
+  .dot-t { fill: #ffffff; font-size: 11.5px; font-weight: 700; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-mute" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-hl" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-new" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-ok" d="M0,1 L9,5 L0,9 z"/></marker>
+  </defs>
+<rect width="1000" height="374" fill="#ffffff"/>
+<text font-size="13.5" font-weight="650" text-anchor="middle" x="294" y="26">First 30 days</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="294" y="44">new upload</text>
+<path class="ln-grey" d="M384,34 L398,34" marker-end="url(#hm)"/>
+<text font-size="13.5" font-weight="650" text-anchor="middle" x="490" y="26">After 30 days</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="490" y="44">still watched</text>
+<path class="ln-grey" d="M580,34 L594,34" marker-end="url(#hm)"/>
+<text font-size="13.5" font-weight="650" text-anchor="middle" x="686" y="26">No views for 90 days</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="686" y="44">cold tail</text>
+<path class="ln-grey" d="M776,34 L790,34" marker-end="url(#hm)"/>
+<text font-size="13.5" font-weight="650" text-anchor="middle" x="882" y="26">Popular again</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="882" y="44">20 views / day</text>
+<text font-size="13.5" font-weight="650" text-anchor="end" x="186" y="96">Original</text>
+<text class="muted" font-size="11.5" text-anchor="end" x="186" y="114">1.5 GB (67%)</text>
+<rect class="cell-new" x="204" y="64" width="180" height="68" rx="6"/>
+<text class="newt" font-size="13" font-weight="650" text-anchor="middle" x="294" y="103">hot · ready</text>
+<rect class="cell" x="400" y="64" width="180" height="68" rx="6"/>
+<text class="muted" font-size="13" font-weight="650" text-anchor="middle" x="490" y="103">archived</text>
+<rect class="cell" x="596" y="64" width="180" height="68" rx="6"/>
+<text class="muted" font-size="13" font-weight="650" text-anchor="middle" x="686" y="103">archived</text>
+<rect class="cell-hl" x="792" y="64" width="180" height="68" rx="6"/>
+<text class="hlt" font-size="13" font-weight="650" text-anchor="middle" x="882" y="103">restore (12–48 h)</text>
+<text font-size="13.5" font-weight="650" text-anchor="end" x="186" y="178">480p, 360p, 240p</text>
+<text class="muted" font-size="11.5" text-anchor="end" x="186" y="196">+ audio · 175 MB</text>
+<rect class="cell-ok" x="204" y="146" width="180" height="68" rx="6"/>
+<text class="okt" font-size="13" font-weight="650" text-anchor="middle" x="294" y="185">hot · playable</text>
+<rect class="cell-ok" x="400" y="146" width="180" height="68" rx="6"/>
+<text class="okt" font-size="13" font-weight="650" text-anchor="middle" x="490" y="185">hot · playable</text>
+<rect class="cell-ok" x="596" y="146" width="180" height="68" rx="6"/>
+<text class="okt" font-size="13" font-weight="650" text-anchor="middle" x="686" y="185">hot · playable</text>
+<rect class="cell-ok" x="792" y="146" width="180" height="68" rx="6"/>
+<text class="okt" font-size="13" font-weight="650" text-anchor="middle" x="882" y="185">hot · playable</text>
+<text font-size="13.5" font-weight="650" text-anchor="end" x="186" y="260">720p &amp; 1080p</text>
+<text class="muted" font-size="11.5" text-anchor="end" x="186" y="278">563 MB (76% rend.)</text>
+<rect class="cell-new" x="204" y="228" width="180" height="68" rx="6"/>
+<text class="newt" font-size="13" font-weight="650" text-anchor="middle" x="294" y="267">hot · playable</text>
+<rect class="cell-new" x="400" y="228" width="180" height="68" rx="6"/>
+<text class="newt" font-size="13" font-weight="650" text-anchor="middle" x="490" y="267">hot · playable</text>
+<rect class="cell" x="596" y="228" width="180" height="68" rx="6"/>
+<text class="muted" font-size="13" font-weight="650" text-anchor="middle" x="686" y="267">removed (safe)</text>
+<rect class="cell-hl" x="792" y="228" width="180" height="68" rx="6"/>
+<text class="hlt" font-size="13" font-weight="650" text-anchor="middle" x="882" y="267">recreate HD</text>
+<rect class="pill-new" x="614" y="314" width="144" height="24" rx="12.0"/>
+<text class="newt" font-size="11.5" font-weight="600" text-anchor="middle" x="686.0" y="330.0">publish SD pkg first</text>
+<rect class="pill-ok" x="806" y="314" width="152" height="24" rx="12.0"/>
+<text class="okt" font-size="11.5" font-weight="600" text-anchor="middle" x="882.0" y="330.0">publish new HD pkg</text>
+<text class="okt" font-size="12" font-weight="600" text-anchor="middle" x="500" y="360">Invariant: 480p and below remain playable throughout archive restores; wait 7 days and lock rows before deleting HD.</text>
+</svg>

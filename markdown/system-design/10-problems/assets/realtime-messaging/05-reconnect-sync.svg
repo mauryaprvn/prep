@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 415" width="960" height="415" role="img" aria-labelledby="title desc" xml:space="preserve">
+  <title id="title">Subscribe-then-replay reconnect sequence for Bob&#x27;s laptop</title>
+  <desc id="desc">Bob&#x27;s laptop wakes with cursor 8810. Edge 2 registers the session before reading the inbox, buffers arriving live entry 8814 during the sync read of 8811 to 8813, delivers entries in order with deduplication, and the laptop saves messages and cursor 8814 in one local SQLite transaction.</desc>
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #272b28; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #535b55; }
+  .okt { fill: #4f6046; }
+  .hlt { fill: #775645; }
+  .newt { fill: #495d6d; }
+  .band { font-size: 11.5px; font-weight: 700; letter-spacing: 0.75px; fill: #535b55; }
+  .panel { fill: #fafbf9; stroke: #d8dcd6; stroke-width: 1.25; }
+  .box { fill: #ffffff; stroke: #c9cec7; stroke-width: 1.35; }
+  .box-dash { fill: #ffffff; stroke: #9aa39b; stroke-width: 1.35; stroke-dasharray: 5 4; }
+  .box-ink { fill: #ffffff; stroke: #272b28; stroke-width: 1.65; }
+  .box-new { fill: #ffffff; stroke: #596d7d; stroke-width: 1.8; }
+  .box-hl { fill: #ffffff; stroke: #775645; stroke-width: 1.8; }
+  .box-ok { fill: #ffffff; stroke: #66765c; stroke-width: 1.8; }
+  .tint-new { fill: #eef1f2; stroke: #596d7d; stroke-width: 1.45; }
+  .tint-hl { fill: #f7f1ee; stroke: #775645; stroke-width: 1.45; }
+  .tint-ok { fill: #f1f4ef; stroke: #66765c; stroke-width: 1.45; }
+  .cell { fill: #f3f5f2; stroke: #c9cec7; stroke-width: 1.15; }
+  .cell-new { fill: #eef1f2; stroke: #8fa2b0; stroke-width: 1.2; }
+  .cell-hl { fill: #f7f1ee; stroke: #b89888; stroke-width: 1.2; }
+  .cell-ok { fill: #f1f4ef; stroke: #8fa185; stroke-width: 1.2; }
+  .pill { fill: #f1f3f0; stroke: #c9cec7; stroke-width: 1; }
+  .pill-new { fill: #eef1f2; stroke: #9fb0bc; stroke-width: 1.1; }
+  .pill-hl { fill: #f7f1ee; stroke: #c4a798; stroke-width: 1.1; }
+  .pill-ok { fill: #f1f4ef; stroke: #9fb095; stroke-width: 1.1; }
+  .ln { stroke: #272b28; stroke-width: 1.75; fill: none; }
+  .ln-grey { stroke: #667168; stroke-width: 1.5; fill: none; }
+  .ln-hl { stroke: #775645; stroke-width: 1.8; fill: none; }
+  .ln-new { stroke: #596d7d; stroke-width: 1.8; fill: none; }
+  .ln-ok { stroke: #66765c; stroke-width: 1.85; fill: none; }
+  .ln-dash { stroke: #9aa39b; stroke-width: 1.35; fill: none; stroke-dasharray: 5 4; }
+  .ln-dash-ok { stroke: #66765c; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .ln-dash-new { stroke: #596d7d; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .ln-dash-hl { stroke: #775645; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .div { stroke: #d8dcd6; stroke-width: 1.1; fill: none; }
+  .head { fill: #272b28; }
+  .head-mute { fill: #667168; }
+  .head-hl { fill: #775645; }
+  .head-new { fill: #596d7d; }
+  .head-ok { fill: #66765c; }
+  .dot { fill: #272b28; }
+  .dot-t { fill: #ffffff; font-size: 11.5px; font-weight: 700; }
+  .pt-on { fill: #66765c; }
+  .pt-off { fill: #c9cec7; }
+  .pt-new { fill: #596d7d; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-mute" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-hl" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-new" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-ok" d="M0,1 L9,5 L0,9 z"/></marker>
+  </defs>
+<rect width="960" height="415" fill="#ffffff"/>
+<text font-size="18" font-weight="700" x="24" y="30">Reconnect sync: register session first, then replay from cursor 8810</text>
+<text class="muted" font-size="12.5" x="24" y="50">Registering before reading closes the missed-message window; one local transaction prevents skipped messages.</text>
+<rect class="box" x="24" y="68" width="172" height="46" rx="6"/>
+<text font-size="13" font-weight="650" text-anchor="middle" x="110.0" y="86.5">Bob's laptop</text>
+<text class="muted" font-size="11" text-anchor="middle" x="110.0" y="104.5">cursor = 8810</text>
+<line class="div" x1="110" y1="114" x2="110" y2="348"/>
+<rect class="box" x="274" y="68" width="172" height="46" rx="6"/>
+<text font-size="13" font-weight="650" text-anchor="middle" x="360.0" y="86.5">Edge 2</text>
+<text class="muted" font-size="11" text-anchor="middle" x="360.0" y="104.5">new connection</text>
+<line class="div" x1="360" y1="114" x2="360" y2="348"/>
+<rect class="box" x="524" y="68" width="172" height="46" rx="6"/>
+<text font-size="13" font-weight="650" text-anchor="middle" x="610.0" y="86.5">Session Registry</text>
+<text class="muted" font-size="11" text-anchor="middle" x="610.0" y="104.5">sessions:bob</text>
+<line class="div" x1="610" y1="114" x2="610" y2="348"/>
+<rect class="box" x="749" y="68" width="172" height="46" rx="6"/>
+<text font-size="13" font-weight="650" text-anchor="middle" x="835.0" y="86.5">Inbox &amp; Hot Store</text>
+<text class="muted" font-size="11" text-anchor="middle" x="835.0" y="104.5">bob · c42 · g7</text>
+<line class="div" x1="835" y1="114" x2="835" y2="348"/>
+<path class="ln" d="M110,140 H354" marker-end="url(#h)"/>
+<text class="mono muted" font-size="11" text-anchor="middle" x="232" y="134">WSS connect + auth</text>
+<path class="ln-ok" d="M360,152 H604" marker-end="url(#hg)"/>
+<text class="mono okt" font-size="11" font-weight="650" text-anchor="middle" x="482" y="146">HSET laptop → edge-2, k99</text>
+<circle class="dot" cx="360" cy="152" r="10.5"/>
+<text class="dot-t" font-size="11.5" text-anchor="middle" x="360" y="156">1</text>
+<rect class="pill-new" x="380" y="162" width="164" height="20" rx="10.0"/>
+<text class="newt" font-size="10.5" font-weight="650" text-anchor="middle" x="462.0" y="176.0">buffer live deliveries</text>
+<path class="ln-new" d="M110,198 H354" marker-end="url(#hb)"/>
+<text class="mono newt" font-size="11" font-weight="650" text-anchor="middle" x="232" y="192">sync(after=8810, limit=500)</text>
+<path class="ln-new" d="M360,210 H829" marker-end="url(#hb)"/>
+<text class="mono newt" font-size="11" text-anchor="middle" x="595" y="204">range read 8811..8813 + batch fetch (c42:104, g7:52, c42:105)</text>
+<path class="ln-dash-new" d="M835,232 H366" marker-end="url(#hb)"/>
+<text class="mono muted" font-size="11" text-anchor="middle" x="595" y="226">3 messages returned</text>
+<circle class="dot" cx="360" cy="210" r="10.5"/>
+<text class="dot-t" font-size="11.5" text-anchor="middle" x="360" y="214">2</text>
+<rect class="tint-hl" x="368" y="242" width="224" height="26" rx="4"/>
+<text class="mono hlt" font-size="11" font-weight="650" text-anchor="middle" x="480" y="259">live 8814 arrives → buffered</text>
+<path class="ln-ok" d="M354,282 H116" marker-end="url(#hg)"/>
+<text class="mono okt" font-size="11" font-weight="650" text-anchor="middle" x="235" y="276">8811, 8812, 8813, then 8814</text>
+<text class="muted" font-size="10.5" text-anchor="middle" x="235" y="297">(drops any buffered seq ≤ 8813)</text>
+<circle class="dot" cx="360" cy="282" r="10.5"/>
+<text class="dot-t" font-size="11.5" text-anchor="middle" x="360" y="286">3</text>
+<rect class="tint-ok" x="26" y="306" width="260" height="44" rx="6"/>
+<rect x="26.8" y="306.8" width="4" height="42.4" rx="2" fill="#66765c"/>
+<text class="okt" font-size="12" font-weight="700" text-anchor="middle" x="158" y="324">One local SQLite transaction</text>
+<text class="mono okt" font-size="11" text-anchor="middle" x="158" y="341">file by seq + cursor 8810 → 8814</text>
+<circle class="dot" cx="26" cy="328" r="10.5"/>
+<text class="dot-t" font-size="11.5" text-anchor="middle" x="26" y="332">4</text>
+<line class="div" x1="24" y1="364" x2="936" y2="364"/>
+<rect class="pill-hl" x="24" y="375" width="134" height="24" rx="12.0"/>
+<text class="hlt" font-size="11" font-weight="650" text-anchor="middle" x="91.0" y="391.0">away &gt; 30 days</text>
+<text class="mono muted" font-size="11" x="170" y="391">cursor &lt; oldest_retained (6200) → reset → load conv list + newest page + set cursor = inbox_head</text>
+</svg>

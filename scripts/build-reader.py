@@ -32,6 +32,10 @@ SRC = ROOT / "markdown"
 OUT = ROOT / "reader" / "data"
 
 SKIP_NAMES = {"AGENTS.md", "REVIEW.md", "LLD_PLAYBOOK.md"}
+SKIP_GROUPS = {
+    ("system-design", "11-drills"),
+    ("system-design", "12-curriculum"),
+}
 
 TOPIC_LABELS = {
     "ai": "AI",
@@ -65,6 +69,7 @@ READING_ORDER = {
         "linked-list",
         "stack-queue-staff-interview-prep-go",
         "monotonic-stack-queue-recreated",
+        "monotonic-stack-queue-2d-visual-guide",
         "priority-queue",
         "merge-intervals-line-sweep",
         "greedy-staff-interview-prep-go",
@@ -130,9 +135,38 @@ def iter_notes(src: Path):
         parts = path.relative_to(src).parts
         if "assets" in parts:
             continue
+        if len(parts) >= 2 and (parts[0], parts[1]) in SKIP_GROUPS:
+            continue
         if path.name in SKIP_NAMES:
             continue
         yield path
+
+
+PATTERN_LINK = re.compile(r"\(\.\./(\d{2}-[^/]+)/[^)#]+\.md")
+PATTERN_FOLDER_MAP = {
+    "06-consistency": "Consistency & Leases",
+    "08-async": "Async & Outbox",
+    "05-scaling-data": "Sharding & Scale",
+    "09-specialized-structures": "Indexes & Filters",
+    "04-storage": "Storage Engines",
+    "03-data-modeling": "Data Modeling",
+    "07-read-path": "Caching & Read Path",
+    "14-kafka": "Kafka",
+    "13-redis": "Redis",
+    "02-identity-and-access": "Access & Safety",
+    "01-request-path": "Edge & Routing",
+}
+
+
+def extract_patterns(topic: str, group: str, stem: str, raw: str) -> list:
+    if topic != "system-design" or group != "10-problems" or stem == "00-overview":
+        return []
+    found = []
+    for folder in PATTERN_LINK.findall(raw):
+        label = PATTERN_FOLDER_MAP.get(folder)
+        if label and label not in found:
+            found.append(label)
+    return found
 
 
 def parse_note(path: Path) -> dict:
@@ -188,6 +222,8 @@ def parse_note(path: Path) -> dict:
         else:
             print("warning: %s names no companion note; listed on its own" % rel, file=sys.stderr)
 
+    patterns = extract_patterns(topic, group, path.stem, raw)
+
     return {
         "id": doc_id,
         "path": "markdown/" + str(rel).replace(os.sep, "/"),
@@ -205,6 +241,7 @@ def parse_note(path: Path) -> dict:
         "modified": time.strftime("%Y-%m-%d", time.localtime(path.stat().st_mtime)),
         "mermaid": "```mermaid" in raw,
         "images": len(IMAGE.findall(raw)),
+        **({"patterns": patterns} if patterns else {}),
         **({"companion": companion} if companion else {}),
     }, raw
 

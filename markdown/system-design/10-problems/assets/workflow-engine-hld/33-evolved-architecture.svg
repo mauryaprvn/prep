@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="978" height="438" viewBox="0 0 978 438" role="img" aria-labelledby="title desc">
+<title id="title">Workflow engine in the Mumbai cell</title>
+<desc id="desc">The control plane installs versions. ClusterService writes and delivers start intent. Execution shards own run state. Matching, deadline scans, and visibility use committed rows. Workers submit outcomes and make provider calls.</desc>
+<defs>
+<marker id="line" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7Z" fill="#667168"/></marker>
+<marker id="active" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7Z" fill="#66765c"/></marker>
+<marker id="derived" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7Z" fill="#596d7d"/></marker>
+</defs>
+<style>text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }</style>
+<rect x="0" y="0" width="978" height="438" rx="0" fill="#ffffff" stroke="none" stroke-dasharray=""/>
+<rect x="264" y="111" width="695" height="233" rx="6" fill="#ffffff" stroke="#d8dcd6" stroke-dasharray="6 4"/>
+<text x="280" y="136" font-size="16" font-weight="700" fill="#272b28" text-anchor="start" class="sans">Mumbai cell</text>
+<rect x="314" y="16" width="154" height="52" rx="5" fill="#ffffff" stroke="#d8dcd6" stroke-dasharray=""/>
+<text x="391.0" y="39" font-size="16" font-weight="650" fill="#272b28" text-anchor="middle" class="sans">Control plane</text>
+<text x="391.0" y="59" font-size="14" font-weight="400" fill="#535b55" text-anchor="middle" class="sans">publish and promote</text>
+<rect x="508" y="16" width="228" height="52" rx="4" fill="#ffffff" stroke="#d8dcd6" stroke-dasharray=""/>
+<rect x="520" y="32" width="15" height="3" rx="1" fill="#66765c" stroke="none" stroke-dasharray=""/>
+<rect x="520" y="37" width="15" height="3" rx="1" fill="#66765c" stroke="none" stroke-dasharray=""/>
+<rect x="520" y="42" width="15" height="3" rx="1" fill="#66765c" stroke="none" stroke-dasharray=""/>
+<text x="543" y="39" font-size="16" font-weight="650" fill="#272b28" text-anchor="start" class="sans">Configuration database</text>
+<text x="520" y="61" font-size="14" font-weight="400" fill="#535b55" text-anchor="start" class="sans">definitions · aliases · schedules</text>
+<path d="M468 42H507" fill="none" stroke="#667168" stroke-width="1.45" marker-end="url(#line)"/>
+<path d="M391 68V152" fill="none" stroke="#596d7d" stroke-width="1.45" marker-end="url(#derived)" stroke-dasharray="5 5"/>
+<text x="413" y="95" font-size="14" font-weight="400" fill="#596d7d" text-anchor="start" class="sans">install plan + policy</text>
+<rect x="18" y="154" width="174" height="52" rx="5" fill="#ffffff" stroke="#d8dcd6" stroke-dasharray=""/>
+<rect x="19" y="159" width="3" height="42" rx="0" fill="#66765c" stroke="none" stroke-dasharray=""/>
+<text x="105.0" y="177" font-size="16" font-weight="650" fill="#272b28" text-anchor="middle" class="sans">ClusterService</text>
+<text x="105.0" y="197" font-size="14" font-weight="400" fill="#535b55" text-anchor="middle" class="sans">customer API · launcher</text>
+<rect x="18" y="245" width="174" height="56" rx="4" fill="#ffffff" stroke="#d8dcd6" stroke-dasharray=""/>
+<rect x="30" y="261" width="15" height="3" rx="1" fill="#66765c" stroke="none" stroke-dasharray=""/>
+<rect x="30" y="266" width="15" height="3" rx="1" fill="#66765c" stroke="none" stroke-dasharray=""/>
+<rect x="30" y="271" width="15" height="3" rx="1" fill="#66765c" stroke="none" stroke-dasharray=""/>
+<text x="53" y="268" font-size="16" font-weight="650" fill="#272b28" text-anchor="start" class="sans">Cluster database</text>
+<text x="30" y="290" font-size="14" font-weight="400" fill="#535b55" text-anchor="start" class="sans">c123 · start outbox</text>
+<path d="M105 206V244" fill="none" stroke="#66765c" stroke-width="2" marker-end="url(#active)"/>
+<path d="M192 181H308" fill="none" stroke="#66765c" stroke-width="2" marker-end="url(#active)"/>
+<text x="246" y="171" font-size="14" font-weight="400" fill="#66765c" text-anchor="middle" class="sans">start / read</text>
+<rect x="309" y="153" width="166" height="53" rx="5" fill="#ffffff" stroke="#d8dcd6" stroke-dasharray=""/>
+<rect x="310" y="158" width="3" height="43" rx="0" fill="#66765c" stroke="none" stroke-dasharray=""/>
+<text x="392.0" y="176" font-size="16" font-weight="650" fill="#272b28" text-anchor="middle" class="sans">Engine API</text>
+<text x="392.0" y="196" font-size="14" font-weight="400" fill="#535b55" text-anchor="middle" class="sans">start · claim · result</text>
+<path d="M392 206V245" fill="none" stroke="#66765c" stroke-width="2" marker-end="url(#active)"/>
+<rect x="309" y="246" width="230" height="58" rx="4" fill="#ffffff" stroke="#d8dcd6" stroke-dasharray=""/>
+<rect x="321" y="262" width="15" height="3" rx="1" fill="#66765c" stroke="none" stroke-dasharray=""/>
+<rect x="321" y="267" width="15" height="3" rx="1" fill="#66765c" stroke="none" stroke-dasharray=""/>
+<rect x="321" y="272" width="15" height="3" rx="1" fill="#66765c" stroke="none" stroke-dasharray=""/>
+<text x="344" y="269" font-size="16" font-weight="650" fill="#272b28" text-anchor="start" class="sans">Execution shards</text>
+<text x="321" y="291" font-size="14" font-weight="400" fill="#535b55" text-anchor="start" class="sans">runs · events · activities · waits</text>
+<rect x="771" y="153" width="170" height="53" rx="5" fill="#ffffff" stroke="#d8dcd6" stroke-dasharray=""/>
+<text x="856.0" y="176" font-size="16" font-weight="650" fill="#272b28" text-anchor="middle" class="sans">Deadline scans</text>
+<text x="856.0" y="196" font-size="14" font-weight="400" fill="#535b55" text-anchor="middle" class="sans">timers and leases</text>
+<path d="M539 292H678 M696 292H855V207" fill="none" stroke="#596d7d" stroke-width="1.45" marker-end="url(#derived)" stroke-dasharray="5 5"/>
+<text x="761" y="285" font-size="14" font-weight="400" fill="#596d7d" text-anchor="middle" class="sans">due rows</text>
+<path d="M855 153V131H445V152" fill="none" stroke="#596d7d" stroke-width="1.45" marker-end="url(#derived)" stroke-dasharray="5 5"/>
+<text x="649" y="123" font-size="14" font-weight="400" fill="#596d7d" text-anchor="middle" class="sans">fire timer / expire lease</text>
+<rect x="565" y="153" width="174" height="53" rx="5" fill="#ffffff" stroke="#d8dcd6" stroke-dasharray=""/>
+<rect x="566" y="158" width="3" height="43" rx="0" fill="#596d7d" stroke="none" stroke-dasharray=""/>
+<text x="652.0" y="176" font-size="16" font-weight="650" fill="#272b28" text-anchor="middle" class="sans">Matching</text>
+<text x="652.0" y="196" font-size="14" font-weight="400" fill="#535b55" text-anchor="middle" class="sans">hints and waiting polls</text>
+<path d="M539 268H617V207" fill="none" stroke="#596d7d" stroke-width="1.45" marker-end="url(#derived)" stroke-dasharray="5 5"/>
+<text x="626" y="249" font-size="14" font-weight="400" fill="#596d7d" text-anchor="start" class="sans">ready hints</text>
+<path d="M565 181H476" fill="none" stroke="#66765c" stroke-width="2" marker-end="url(#active)"/>
+<text x="520" y="172" font-size="14" font-weight="400" fill="#66765c" text-anchor="middle" class="sans">claim</text>
+<rect x="560" y="369" width="184" height="52" rx="5" fill="#ffffff" stroke="#d8dcd6" stroke-dasharray=""/>
+<text x="652.0" y="392" font-size="16" font-weight="650" fill="#272b28" text-anchor="middle" class="sans">Team workers</text>
+<text x="652.0" y="412" font-size="14" font-weight="400" fill="#535b55" text-anchor="middle" class="sans">poll · provider · report</text>
+<path d="M687 369V207" fill="none" stroke="#66765c" stroke-width="2" marker-end="url(#active)"/>
+<text x="697" y="323" font-size="14" font-weight="400" fill="#66765c" text-anchor="start" class="sans">poll</text>
+<path d="M580 369V321H287V196H308" fill="none" stroke="#66765c" stroke-width="2" marker-end="url(#active)"/>
+<text x="453" y="337" font-size="14" font-weight="400" fill="#66765c" text-anchor="start" class="sans">report outcome</text>
+<rect x="797" y="369" width="144" height="52" rx="5" fill="#ffffff" stroke="#d8dcd6" stroke-dasharray=""/>
+<text x="869.0" y="392" font-size="16" font-weight="650" fill="#272b28" text-anchor="middle" class="sans">Provider APIs</text>
+<text x="869.0" y="412" font-size="14" font-weight="400" fill="#535b55" text-anchor="middle" class="sans">control plane cp7</text>
+<path d="M744 395H796" fill="none" stroke="#667168" stroke-width="1.45" marker-end="url(#line)"/>
+<rect x="309" y="369" width="211" height="52" rx="4" fill="#ffffff" stroke="#d8dcd6" stroke-dasharray=""/>
+<rect x="321" y="385" width="15" height="3" rx="1" fill="#596d7d" stroke="none" stroke-dasharray=""/>
+<rect x="321" y="390" width="15" height="3" rx="1" fill="#596d7d" stroke="none" stroke-dasharray=""/>
+<rect x="321" y="395" width="15" height="3" rx="1" fill="#596d7d" stroke="none" stroke-dasharray=""/>
+<text x="344" y="392" font-size="16" font-weight="650" fill="#272b28" text-anchor="start" class="sans">Search index</text>
+<text x="321" y="414" font-size="14" font-weight="400" fill="#535b55" text-anchor="start" class="sans">recent run summaries</text>
+<path d="M422 304V312 M422 329V368" fill="none" stroke="#596d7d" stroke-width="1.45" marker-end="url(#derived)" stroke-dasharray="5 5"/>
+<text x="431" y="359" font-size="14" font-weight="400" fill="#596d7d" text-anchor="start" class="sans">search projector</text>
+<rect x="18" y="369" width="174" height="52" rx="5" fill="#ffffff" stroke="#d8dcd6" stroke-dasharray=""/>
+<text x="105.0" y="392" font-size="16" font-weight="650" fill="#272b28" text-anchor="middle" class="sans">Operators</text>
+<text x="105.0" y="412" font-size="14" font-weight="400" fill="#535b55" text-anchor="middle" class="sans">find and inspect runs</text>
+<path d="M192 395H308" fill="none" stroke="#596d7d" stroke-width="1.45" marker-end="url(#derived)"/>
+<circle cx="391" cy="91" r="11" fill="#66765c" stroke="#ffffff"/>
+<text x="391" y="95" font-size="12" font-weight="700" fill="#ffffff" text-anchor="middle" class="sans">1</text>
+<circle cx="245" cy="181" r="11" fill="#66765c" stroke="#ffffff"/>
+<text x="245" y="185" font-size="12" font-weight="700" fill="#ffffff" text-anchor="middle" class="sans">2</text>
+<circle cx="520" cy="181" r="11" fill="#66765c" stroke="#ffffff"/>
+<text x="520" y="185" font-size="12" font-weight="700" fill="#ffffff" text-anchor="middle" class="sans">3</text>
+<circle cx="854" cy="238" r="11" fill="#66765c" stroke="#ffffff"/>
+<text x="854" y="242" font-size="12" font-weight="700" fill="#ffffff" text-anchor="middle" class="sans">4</text>
+<circle cx="247" cy="395" r="11" fill="#66765c" stroke="#ffffff"/>
+<text x="247" y="399" font-size="12" font-weight="700" fill="#ffffff" text-anchor="middle" class="sans">5</text>
+</svg>

@@ -1,0 +1,113 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="488" viewBox="0 0 1200 488" role="img" aria-labelledby="title desc">
+  <title id="title">Deque with Horizontal Cutoff Line: Shortest Subarray &gt;= K (LC 862)</title>
+  <desc id="desc">2D plot of prefix sums [0,2,1,3,4] showing back dominance kill and horizontal cutoff line y = P[4] - 3 = 1 paired with 4-line Go code.</desc>
+  <defs>
+    <style>
+  text { white-space: pre; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #44403c; }
+  .h { font-size: 17px; font-weight: 600; fill: #44403c; }
+  .sub { font-size: 13px; fill: #78716c; }
+  .band { font-size: 12px; font-weight: 700; letter-spacing: 0.7px; fill: #57534e; }
+  .lab { font-size: 13px; fill: #57534e; }
+  .lab-b { font-size: 13px; font-weight: 600; fill: #44403c; }
+  .small { font-size: 11.5px; fill: #78716c; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; fill: #44403c; }
+  .mono-b { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; font-weight: 700; fill: #292524; }
+  .mono-m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11.5px; fill: #78716c; }
+  .mono-t { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; font-weight: 600; fill: #9a4d30; }
+  .mono-s { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; font-weight: 600; fill: #3f5745; }
+  .res { font-size: 13px; font-weight: 700; fill: #9a4d30; }
+  .ok { font-size: 13px; font-weight: 700; fill: #3f5745; }
+  .badge-t { font-size: 12px; font-weight: 700; fill: #ffffff; text-anchor: middle; dominant-baseline: central; }
+</style>
+    <marker id="ah" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 1 L9 5 L0 9 z" fill="#78716c"/>
+    </marker>
+    <marker id="aht" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 1 L9 5 L0 9 z" fill="#9a4d30"/>
+    </marker>
+    <marker id="ahs" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 1 L9 5 L0 9 z" fill="#506b56"/>
+    </marker>
+    <marker id="ahk" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 1 L9 5 L0 9 z" fill="#44403c"/>
+    </marker>
+  </defs>
+  <text class="h" x="40.0" y="36.0">Deque with Horizontal Cutoff Line: Shortest Subarray &gt;= K (LC 862)</text>
+  <text class="sub" x="40.0" y="58.0">Plot prefix sums (j, P[j]) on an upward staircase. A horizontal line at P[i] - K harvests valid starts from the left.</text>
+  <text class="band" x="40.0" y="92.0">2D PREFIX PLOT  nums = [2, -1, 2, 1],  K = 3,  P = [0, 2, 1, 3, 4]</text>
+  <line x1="85.0" y1="406.0" x2="650.0" y2="406.0" stroke="#78716c" stroke-width="1.6" marker-end="url(#ah)"/>
+  <line x1="85.0" y1="406.0" x2="85.0" y2="116.0" stroke="#78716c" stroke-width="1.6" marker-end="url(#ah)"/>
+  <text class="small" x="650.0" y="424.0" text-anchor="end">j</text>
+  <text class="small" x="77.0" y="123.0" text-anchor="end">P[j]</text>
+  <line x1="86.0" y1="390.0" x2="640.0" y2="390.0" stroke="#e7e5e4" stroke-width="1"/>
+  <text class="mono-m" x="77.0" y="394.0" text-anchor="end">0</text>
+  <line x1="86.0" y1="327.5" x2="640.0" y2="327.5" stroke="#e7e5e4" stroke-width="1"/>
+  <text class="mono-m" x="77.0" y="331.5" text-anchor="end">1</text>
+  <line x1="86.0" y1="265.0" x2="640.0" y2="265.0" stroke="#e7e5e4" stroke-width="1"/>
+  <text class="mono-m" x="77.0" y="269.0" text-anchor="end">2</text>
+  <line x1="86.0" y1="202.5" x2="640.0" y2="202.5" stroke="#e7e5e4" stroke-width="1"/>
+  <text class="mono-m" x="77.0" y="206.5" text-anchor="end">3</text>
+  <line x1="86.0" y1="140.0" x2="640.0" y2="140.0" stroke="#e7e5e4" stroke-width="1"/>
+  <text class="mono-m" x="77.0" y="144.0" text-anchor="end">4</text>
+  <line x1="119.0" y1="406.0" x2="119.0" y2="410.0" stroke="#78716c" stroke-width="1.2"/>
+  <text class="mono-m" x="119.0" y="424.0" text-anchor="middle">0</text>
+  <line x1="238.2" y1="406.0" x2="238.2" y2="410.0" stroke="#78716c" stroke-width="1.2"/>
+  <text class="mono-m" x="238.2" y="424.0" text-anchor="middle">1</text>
+  <line x1="357.5" y1="406.0" x2="357.5" y2="410.0" stroke="#78716c" stroke-width="1.2"/>
+  <text class="mono-m" x="357.5" y="424.0" text-anchor="middle">2</text>
+  <line x1="476.8" y1="406.0" x2="476.8" y2="410.0" stroke="#78716c" stroke-width="1.2"/>
+  <text class="mono-m" x="476.8" y="424.0" text-anchor="middle">3</text>
+  <line x1="596.0" y1="406.0" x2="596.0" y2="410.0" stroke="#78716c" stroke-width="1.2"/>
+  <text class="mono-m" x="596.0" y="424.0" text-anchor="middle">4</text>
+  <rect x="86.0" y="327.5" width="554.0" height="78.5" rx="0" fill="#edf3ee" stroke="none" stroke-width="1.5" fill-opacity="0.55"/>
+  <line x1="85.0" y1="327.5" x2="640.0" y2="327.5" stroke="#9a4d30" stroke-width="2.2" stroke-dasharray="6 4"/>
+  <text class="res" x="636.0" y="320.5" text-anchor="end" font-size="12">cutoff: P[j] &lt;= P[4] - K = 1</text>
+  <rect x="184.6" y="215.0" width="172.9" height="112.5" rx="0" fill="#fdf0ea" stroke="#c96f4a" stroke-width="1.2" stroke-dasharray="4 3" fill-opacity="0.75"/>
+  <path d="M 357.5,327.5 L 476.8,202.5 L 596.0,140.0" fill="none" stroke="#506b56" stroke-width="2.5"/>
+  <path d="M 119.0,390.0 L 357.5,327.5" fill="none" stroke="#506b56" stroke-width="1.8" stroke-dasharray="4 3"/>
+  <circle cx="119.0" cy="390.0" r="7" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="3 2"/>
+  <line x1="114.5" y1="385.5" x2="123.5" y2="394.5" stroke="#9a4d30" stroke-width="2"/>
+  <line x1="123.5" y1="385.5" x2="114.5" y2="394.5" stroke="#9a4d30" stroke-width="2"/>
+  <text class="mono-m" x="163.0" y="376.0" text-anchor="middle">(0,0) retired @i=3</text>
+  <circle cx="238.2" cy="265.0" r="7" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="3 2"/>
+  <line x1="233.8" y1="260.5" x2="242.8" y2="269.5" stroke="#9a4d30" stroke-width="2"/>
+  <line x1="242.8" y1="260.5" x2="233.8" y2="269.5" stroke="#9a4d30" stroke-width="2"/>
+  <text class="mono-m" x="234.2" y="251.0" text-anchor="middle">(1,2) killed @i=2</text>
+  <circle cx="357.5" cy="327.5" r="13" fill="none" stroke="#506b56" stroke-width="2" stroke-dasharray="3 2"/>
+  <circle cx="357.5" cy="327.5" r="7" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mono-s" x="383.5" y="351.5" text-anchor="middle">(2,1) len=4-2=2</text>
+  <circle cx="476.8" cy="202.5" r="7" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mono-s" x="476.8" y="189.5" text-anchor="middle">(3,3)</text>
+  <circle cx="596.0" cy="140.0" r="8" fill="#c96f4a" stroke="#9a4d30" stroke-width="2.5"/>
+  <text class="mono-t" x="596.0" y="127.0" text-anchor="middle">(4,4)</text>
+  <circle cx="333.5" cy="327.5" r="11.5" fill="#292524" stroke="#ffffff" stroke-width="2"/>
+  <text class="badge-t" x="333.5" y="327.5">1</text>
+  <circle cx="333.6" cy="243.1" r="11.5" fill="#292524" stroke="#ffffff" stroke-width="2"/>
+  <text class="badge-t" x="333.6" y="243.1">2</text>
+  <circle cx="621.0" cy="140.0" r="11.5" fill="#292524" stroke="#ffffff" stroke-width="2"/>
+  <text class="badge-t" x="621.0" y="140.0">3</text>
+  <rect x="40.0" y="434.0" width="600.0" height="36.0" rx="6" fill="#f5f5f4" stroke="#d6d3d1" stroke-width="1.2"/>
+  <circle cx="60.0" cy="452.0" r="11.5" fill="#292524" stroke="#ffffff" stroke-width="2"/>
+  <text class="badge-t" x="60.0" y="452.0">4</text>
+  <text class="lab" x="82.0" y="456.0" font-size="12">Once (2,1) clears K at i=4, any future i&#x27;&gt;4 gives length i&#x27;-2 &gt; 2 -&gt; retire forever.</text>
+  <text class="band" x="680.0" y="92.0">CODE SIGNALLED BY THE 2D PREFIX PLOT</text>
+  <rect x="680.0" y="124.0" width="480.0" height="271.0" rx="7" fill="#f5f5f4" stroke="#d6d3d1" stroke-width="1.2"/>
+  <text class="mono-b" x="720.0" y="152.0">for i := 0; i &lt;= n; i++ {</text>
+  <circle cx="700.0" cy="175.0" r="11.5" fill="#292524" stroke="#ffffff" stroke-width="2"/>
+  <text class="badge-t" x="700.0" y="175.0">1</text>
+  <text class="mono-s" x="720.0" y="179.0">  for len(dq)&gt;0 &amp;&amp; P[i]-P[dq[0]] &gt;= K {</text>
+  <text class="mono-s" x="720.0" y="206.0">    best = min(best, i - dq[0]); dq = dq[1:]</text>
+  <text class="mono-s" x="720.0" y="233.0">  }</text>
+  <circle cx="700.0" cy="256.0" r="11.5" fill="#292524" stroke="#ffffff" stroke-width="2"/>
+  <text class="badge-t" x="700.0" y="256.0">2</text>
+  <text class="mono-t" x="720.0" y="260.0">  for len(dq)&gt;0 &amp;&amp; P[dq[back]] &gt;= P[i] {</text>
+  <text class="mono-t" x="720.0" y="287.0">    dq = dq[:len(dq)-1]</text>
+  <text class="mono-t" x="720.0" y="314.0">  }</text>
+  <circle cx="700.0" cy="337.0" r="11.5" fill="#292524" stroke="#ffffff" stroke-width="2"/>
+  <text class="badge-t" x="700.0" y="337.0">3</text>
+  <text class="mono" x="720.0" y="341.0">  dq = append(dq, i)</text>
+  <text class="mono-b" x="720.0" y="368.0">}</text>
+  <rect x="680.0" y="412.0" width="480.0" height="58.0" rx="6" fill="#fdf0ea" stroke="#c96f4a" stroke-width="1.3"/>
+  <text class="res" x="694.0" y="434.0" font-size="12">WHY for (NOT if) AT (1)?</text>
+  <text class="small" x="694.0" y="454.0">Multiple dots can sit below P[i]-K at once; pop until front fails.</text>
+</svg>

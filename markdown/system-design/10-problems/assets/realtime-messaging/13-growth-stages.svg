@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 330" width="980" height="330" role="img" aria-labelledby="title desc" xml:space="preserve">
+  <title id="title">Four-stage schematic growth staircase for Pigeon</title>
+  <desc id="desc">Schematic migration staircase from Stage 1 single SQL database and WebSocket servers with dense sequence numbers from day one, to Stage 2 stateless edges, outbox, Kafka, registry, and per-user inbox, to Stage 3 150 sharded hot stores, ScyllaDB archive, channel relays, and watcher presence, to Stage 4 multi-region homing, per-conversation E2EE, and isolated live chat.</desc>
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #272b28; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #535b55; }
+  .okt { fill: #4f6046; }
+  .hlt { fill: #775645; }
+  .newt { fill: #495d6d; }
+  .band { font-size: 11.5px; font-weight: 700; letter-spacing: 0.75px; fill: #535b55; }
+  .panel { fill: #fafbf9; stroke: #d8dcd6; stroke-width: 1.25; }
+  .box { fill: #ffffff; stroke: #c9cec7; stroke-width: 1.35; }
+  .box-dash { fill: #ffffff; stroke: #9aa39b; stroke-width: 1.35; stroke-dasharray: 5 4; }
+  .box-ink { fill: #ffffff; stroke: #272b28; stroke-width: 1.65; }
+  .box-new { fill: #ffffff; stroke: #596d7d; stroke-width: 1.8; }
+  .box-hl { fill: #ffffff; stroke: #775645; stroke-width: 1.8; }
+  .box-ok { fill: #ffffff; stroke: #66765c; stroke-width: 1.8; }
+  .tint-new { fill: #eef1f2; stroke: #596d7d; stroke-width: 1.45; }
+  .tint-hl { fill: #f7f1ee; stroke: #775645; stroke-width: 1.45; }
+  .tint-ok { fill: #f1f4ef; stroke: #66765c; stroke-width: 1.45; }
+  .cell { fill: #f3f5f2; stroke: #c9cec7; stroke-width: 1.15; }
+  .cell-new { fill: #eef1f2; stroke: #8fa2b0; stroke-width: 1.2; }
+  .cell-hl { fill: #f7f1ee; stroke: #b89888; stroke-width: 1.2; }
+  .cell-ok { fill: #f1f4ef; stroke: #8fa185; stroke-width: 1.2; }
+  .pill { fill: #f1f3f0; stroke: #c9cec7; stroke-width: 1; }
+  .pill-new { fill: #eef1f2; stroke: #9fb0bc; stroke-width: 1.1; }
+  .pill-hl { fill: #f7f1ee; stroke: #c4a798; stroke-width: 1.1; }
+  .pill-ok { fill: #f1f4ef; stroke: #9fb095; stroke-width: 1.1; }
+  .ln { stroke: #272b28; stroke-width: 1.75; fill: none; }
+  .ln-grey { stroke: #667168; stroke-width: 1.5; fill: none; }
+  .ln-hl { stroke: #775645; stroke-width: 1.8; fill: none; }
+  .ln-new { stroke: #596d7d; stroke-width: 1.8; fill: none; }
+  .ln-ok { stroke: #66765c; stroke-width: 1.85; fill: none; }
+  .ln-dash { stroke: #9aa39b; stroke-width: 1.35; fill: none; stroke-dasharray: 5 4; }
+  .ln-dash-ok { stroke: #66765c; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .ln-dash-new { stroke: #596d7d; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .ln-dash-hl { stroke: #775645; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .div { stroke: #d8dcd6; stroke-width: 1.1; fill: none; }
+  .head { fill: #272b28; }
+  .head-mute { fill: #667168; }
+  .head-hl { fill: #775645; }
+  .head-new { fill: #596d7d; }
+  .head-ok { fill: #66765c; }
+  .dot { fill: #272b28; }
+  .dot-t { fill: #ffffff; font-size: 11.5px; font-weight: 700; }
+  .pt-on { fill: #66765c; }
+  .pt-off { fill: #c9cec7; }
+  .pt-new { fill: #596d7d; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-mute" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-hl" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-new" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-ok" d="M0,1 L9,5 L0,9 z"/></marker>
+  </defs>
+<rect width="980" height="330" fill="#ffffff"/>
+<text font-size="18" font-weight="700" x="24" y="30">Evolution stages: add each layer only when a measured trigger hits</text>
+<text class="muted" font-size="12.5" x="24" y="50">Keep (conv_id, seq) and client_msg_id from day one so core identifiers never migrate.</text>
+<rect class="tint-ok" x="24" y="218" width="212" height="74" rx="6"/>
+<rect x="24.8" y="218.8" width="4" height="72.4" rx="2" fill="#66765c"/>
+<text class="okt" font-size="11.5" font-weight="700" x="38" y="239">STAGE 1 · LAUNCH</text>
+<text font-size="12" font-weight="600" x="38" y="259">1 SQL DB + few WS servers</text>
+<text class="muted" font-size="11" x="38" y="277">(conv_id, seq) &amp; client_msg_id</text>
+<circle class="dot" cx="220" cy="234" r="10.5"/>
+<text class="dot-t" font-size="11.5" text-anchor="middle" x="220" y="238">1</text>
+<rect class="box-new" x="264" y="168" width="212" height="74" rx="6"/>
+<rect x="264.8" y="168.8" width="4" height="72.4" rx="2" fill="#596d7d"/>
+<text class="newt" font-size="11.5" font-weight="700" x="278" y="189">STAGE 2 · DECOUPLED</text>
+<text font-size="12" font-weight="600" x="278" y="209">Stateless edges + outbox/Kafka</text>
+<text class="muted" font-size="11" x="278" y="227">Redis registry + per-user inbox</text>
+<circle class="dot" cx="460" cy="184" r="10.5"/>
+<text class="dot-t" font-size="11.5" text-anchor="middle" x="460" y="188">2</text>
+<path class="ln-grey" d="M236,242 H250 V206 H261" marker-end="url(#hm)"/>
+<rect class="pill" x="72" y="186" width="166" height="22" rx="11.0"/>
+<text class="muted" font-size="10" font-weight="650" text-anchor="middle" x="155.0" y="201.0">Deploy drops / &gt;50K sync/s</text>
+<path class="ln-dash" d="M238,197 H250"/>
+<rect class="box-new" x="504" y="118" width="212" height="74" rx="6"/>
+<rect x="504.8" y="118.8" width="4" height="72.4" rx="2" fill="#596d7d"/>
+<text class="newt" font-size="11.5" font-weight="700" x="518" y="139">STAGE 3 · SHARDED</text>
+<text font-size="12" font-weight="600" x="518" y="159">150 shards + ScyllaDB archive</text>
+<text class="muted" font-size="11" x="518" y="177">Channel relays + watcher presence</text>
+<circle class="dot" cx="700" cy="134" r="10.5"/>
+<text class="dot-t" font-size="11.5" text-anchor="middle" x="700" y="138">3</text>
+<path class="ln-grey" d="M476,192 H490 V156 H501" marker-end="url(#hm)"/>
+<rect class="pill" x="312" y="136" width="166" height="22" rx="11.0"/>
+<text class="muted" font-size="10" font-weight="650" text-anchor="middle" x="395.0" y="151.0">&gt;1 DB shard / &gt;1K rooms</text>
+<path class="ln-dash" d="M478,147 H490"/>
+<rect class="tint-hl" x="744" y="68" width="212" height="74" rx="6"/>
+<rect x="744.8" y="68.8" width="4" height="72.4" rx="2" fill="#775645"/>
+<text class="hlt" font-size="11.5" font-weight="700" x="758" y="89">STAGE 4 · GLOBAL &amp; LIVE</text>
+<text font-size="12" font-weight="600" x="758" y="109">Multi-region + per-conv E2EE</text>
+<text class="muted" font-size="11" x="758" y="127">Isolated live-stream chat tier</text>
+<circle class="dot" cx="940" cy="84" r="10.5"/>
+<text class="dot-t" font-size="11.5" text-anchor="middle" x="940" y="88">4</text>
+<path class="ln-grey" d="M716,142 H730 V106 H741" marker-end="url(#hm)"/>
+<rect class="pill" x="552" y="86" width="166" height="22" rx="11.0"/>
+<text class="muted" font-size="10" font-weight="650" text-anchor="middle" x="635.0" y="101.0">Global RTT / E2EE / video</text>
+<path class="ln-dash" d="M718,97 H730"/>
+<text class="muted" font-size="11.5" x="24" y="312">Schematic staircase: tread height and spacing show rollout sequence, not linear traffic scale.</text>
+</svg>

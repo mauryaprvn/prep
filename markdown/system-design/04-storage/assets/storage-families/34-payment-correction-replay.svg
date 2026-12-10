@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="237" viewBox="0 0 860 237" role="img" aria-labelledby="title desc">
+  <title id="title">Payment correction after an application crash</title>
+  <desc id="desc">At noon the source commits payment p18 version 2 at 35 dollars. The application crashes, but a durable change survives. The warehouse still reports 59 dollars at the one-minute deadline. At 12:05 it applies the change and reports 54 dollars.</desc>
+  <style>
+    text { fill: #272b28; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 16px; }
+    .title { font-size: 19px; font-weight: 700; }
+    .lane, .time { font-weight: 600; }
+    .value { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .late { fill: #775645; }
+    .marker { fill: #ffffff; font-size: 13px; font-weight: 700; text-anchor: middle; }
+  </style>
+  <defs>
+    <marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="4" orient="auto" viewBox="0 0 8 8">
+      <path d="M0 0 L8 4 L0 8 Z" fill="#66765c"/>
+    </marker>
+  </defs>
+  <rect width="860" height="237" fill="#ffffff"/>
+  <text x="22" y="30" class="title">Payment correction after an application crash</text>
+
+  <path d="M250 72 V207 M337 72 V207 M685 72 V207" fill="none" stroke="#d8dcd6"/>
+  <path d="M337 72 V207" fill="none" stroke="#775645" stroke-dasharray="4 4"/>
+  <text x="239" y="61" class="time" text-anchor="end">12:00</text>
+  <text x="348" y="61" class="time late">12:01 deadline</text>
+  <text x="685" y="61" class="time" text-anchor="middle">12:05</text>
+
+  <text x="22" y="97" class="lane">Source payment</text>
+  <text x="22" y="148" class="lane">Durable change</text>
+  <text x="22" y="198" class="lane">Warehouse total</text>
+
+  <path d="M166 108 H250" stroke="#667168" stroke-width="2"/>
+  <path d="M250 108 H828" stroke="#66765c" stroke-width="3"/>
+  <text x="173" y="99" class="value">$40</text>
+  <text x="262" y="99" class="value">$35</text>
+  <text x="353" y="99" class="late">Application crashes after commit</text>
+
+  <path d="M250 108 V159 H685 V202" fill="none" stroke="#66765c" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#arrow)"/>
+  <text x="355" y="150" class="value">p18 · v2 · $35</text>
+  <text x="699" y="175">Replay and apply</text>
+
+  <path d="M166 209 H250" stroke="#667168" stroke-width="2"/>
+  <path d="M250 209 H685" stroke="#775645" stroke-width="3"/>
+  <path d="M685 209 H828" stroke="#66765c" stroke-width="3"/>
+  <text x="173" y="199" class="value">$59</text>
+  <text x="351" y="199" class="late">Still $59</text>
+  <text x="699" y="199" class="value">$54</text>
+
+  <circle cx="250" cy="108" r="10" fill="#66765c"/>
+  <text x="250" y="113" class="marker">1</text>
+  <circle cx="685" cy="209" r="10" fill="#66765c"/>
+  <text x="685" y="214" class="marker">2</text>
+</svg>

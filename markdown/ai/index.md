@@ -1,5 +1,7 @@
 # AI for Go Developers
 
+For first-principles study, use the [AI System Design Roadmap](ai-system-design-roadmap.md). It starts with how a model learns one weight and builds up to language models, GPU inference, and request scheduling.
+
 In `ai-engineering/`, `00` is the roadmap and `01` onward is the tutorial order. The reader shows the same numbers in each lesson title.
 
 Start with the [build-first AI engineering roadmap](ai-engineering/00-ai-engineering-roadmap.md) for the learning sequence across coding agents, plain-Go model calls, tools, harnesses, MCP, skills, retrieval, model gateways, frameworks, evals, and operations. The notes below are companion deep dives and labs.

@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 435" width="980" height="435" role="img" aria-labelledby="title desc" xml:space="preserve">
+  <title id="title">Conversation log database layout on Shard 42 and Archive partitions</title>
+  <desc id="desc">Shard 42 holds conversations, members, messages, and outbox rows for c42 so one single-shard transaction locks last_seq, verifies membership and client_msg_id retry uniqueness, inserts c42:105, and writes an outbox event. Messages older than 30 days move to wide-column archive partitions keyed by (conv_id, month).</desc>
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #272b28; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #535b55; }
+  .okt { fill: #4f6046; }
+  .hlt { fill: #775645; }
+  .newt { fill: #495d6d; }
+  .band { font-size: 11.5px; font-weight: 700; letter-spacing: 0.75px; fill: #535b55; }
+  .panel { fill: #fafbf9; stroke: #d8dcd6; stroke-width: 1.25; }
+  .box { fill: #ffffff; stroke: #c9cec7; stroke-width: 1.35; }
+  .box-dash { fill: #ffffff; stroke: #9aa39b; stroke-width: 1.35; stroke-dasharray: 5 4; }
+  .box-ink { fill: #ffffff; stroke: #272b28; stroke-width: 1.65; }
+  .box-new { fill: #ffffff; stroke: #596d7d; stroke-width: 1.8; }
+  .box-hl { fill: #ffffff; stroke: #775645; stroke-width: 1.8; }
+  .box-ok { fill: #ffffff; stroke: #66765c; stroke-width: 1.8; }
+  .tint-new { fill: #eef1f2; stroke: #596d7d; stroke-width: 1.45; }
+  .tint-hl { fill: #f7f1ee; stroke: #775645; stroke-width: 1.45; }
+  .tint-ok { fill: #f1f4ef; stroke: #66765c; stroke-width: 1.45; }
+  .cell { fill: #f3f5f2; stroke: #c9cec7; stroke-width: 1.15; }
+  .cell-new { fill: #eef1f2; stroke: #8fa2b0; stroke-width: 1.2; }
+  .cell-hl { fill: #f7f1ee; stroke: #b89888; stroke-width: 1.2; }
+  .cell-ok { fill: #f1f4ef; stroke: #8fa185; stroke-width: 1.2; }
+  .pill { fill: #f1f3f0; stroke: #c9cec7; stroke-width: 1; }
+  .pill-new { fill: #eef1f2; stroke: #9fb0bc; stroke-width: 1.1; }
+  .pill-hl { fill: #f7f1ee; stroke: #c4a798; stroke-width: 1.1; }
+  .pill-ok { fill: #f1f4ef; stroke: #9fb095; stroke-width: 1.1; }
+  .ln { stroke: #272b28; stroke-width: 1.75; fill: none; }
+  .ln-grey { stroke: #667168; stroke-width: 1.5; fill: none; }
+  .ln-hl { stroke: #775645; stroke-width: 1.8; fill: none; }
+  .ln-new { stroke: #596d7d; stroke-width: 1.8; fill: none; }
+  .ln-ok { stroke: #66765c; stroke-width: 1.85; fill: none; }
+  .ln-dash { stroke: #9aa39b; stroke-width: 1.35; fill: none; stroke-dasharray: 5 4; }
+  .ln-dash-ok { stroke: #66765c; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .ln-dash-new { stroke: #596d7d; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .ln-dash-hl { stroke: #775645; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .div { stroke: #d8dcd6; stroke-width: 1.1; fill: none; }
+  .head { fill: #272b28; }
+  .head-mute { fill: #667168; }
+  .head-hl { fill: #775645; }
+  .head-new { fill: #596d7d; }
+  .head-ok { fill: #66765c; }
+  .dot { fill: #272b28; }
+  .dot-t { fill: #ffffff; font-size: 11.5px; font-weight: 700; }
+  .pt-on { fill: #66765c; }
+  .pt-off { fill: #c9cec7; }
+  .pt-new { fill: #596d7d; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-mute" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-hl" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-new" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-ok" d="M0,1 L9,5 L0,9 z"/></marker>
+  </defs>
+<rect width="980" height="435" fill="#ffffff"/>
+<text font-size="18" font-weight="700" x="24" y="30">Conversation store layout: Shard 42 (30-day hot) and ScyllaDB archive</text>
+<text class="muted" font-size="12.5" x="24" y="50">Sharding hot SQL by conv_id puts the counter, membership, messages, and outbox in one local transaction.</text>
+<rect class="panel" x="24" y="68" width="932" height="232" rx="8"/>
+<text class="band" font-size="13.5" x="40" y="90">HOT MESSAGE STORE · SHARD 42 (sharded by conv_id · 30-day window · ~150 shards)</text>
+<rect class="pill-ok" x="742" y="74" width="200" height="22" rx="11.0"/>
+<text class="okt" font-size="11" font-weight="650" text-anchor="middle" x="842.0" y="89.0">1 atomic local transaction</text>
+<rect class="box" x="40" y="104" width="444" height="72" rx="5"/>
+<text font-size="12.5" font-weight="700" x="52" y="122">conversations</text>
+<rect class="pill-new" x="156" y="108" width="96" height="18" rx="9.0"/>
+<text class="mono newt" font-size="10.5" font-weight="650" text-anchor="middle" x="204.0" y="121.0">PK: conv_id</text>
+<rect class="pill-ok" x="372" y="108" width="102" height="18" rx="9.0"/>
+<text class="mono okt" font-size="10.5" font-weight="650" text-anchor="middle" x="423.0" y="121.0">FOR UPDATE</text>
+<line class="div" x1="40" y1="132" x2="484" y2="132"/>
+<text class="mono muted" font-size="10.5" x="52" y="148">conv_id   kind   tier   last_seq        home_region</text>
+<rect class="cell-ok" x="46" y="154" width="432" height="18" rx="3"/>
+<text class="mono okt" font-size="11" font-weight="650" x="52" y="167">c42       dm     push   104 → 105       eu-west</text>
+<circle class="dot" cx="478" cy="104" r="10.5"/>
+<text class="dot-t" font-size="11.5" text-anchor="middle" x="478" y="108">1</text>
+<rect class="box" x="500" y="104" width="442" height="72" rx="5"/>
+<text font-size="12.5" font-weight="700" x="512" y="122">members</text>
+<rect class="pill-new" x="584" y="108" width="142" height="18" rx="9.0"/>
+<text class="mono newt" font-size="10.5" font-weight="650" text-anchor="middle" x="655.0" y="121.0">PK: conv_id, user_id</text>
+<line class="div" x1="500" y1="132" x2="942" y2="132"/>
+<text class="mono muted" font-size="10.5" x="512" y="148">conv_id  user_id  role    joined_seq  left_seq</text>
+<text class="mono" font-size="11" x="512" y="166">c42      alice    member  1           NULL  (active)</text>
+<rect class="box" x="40" y="188" width="636" height="98" rx="5"/>
+<text font-size="12.5" font-weight="700" x="52" y="206">messages</text>
+<rect class="pill-new" x="122" y="192" width="120" height="18" rx="9.0"/>
+<text class="mono newt" font-size="10.5" font-weight="650" text-anchor="middle" x="182.0" y="205.0">PK: conv_id, seq</text>
+<rect class="pill-hl" x="250" y="192" width="326" height="18" rx="9.0"/>
+<text class="mono hlt" font-size="10.5" font-weight="650" text-anchor="middle" x="413.0" y="205.0">UNIQUE: conv_id, sender_device, client_msg_id</text>
+<line class="div" x1="40" y1="216" x2="676" y2="216"/>
+<text class="mono muted" font-size="10.5" x="52" y="232">conv_id  seq  sender  sender_device  client_msg_id  kind   body</text>
+<text class="mono muted" font-size="10.5" x="52" y="250">c42      104  bob     bob-phone      b9c1           text   "Still coming?"</text>
+<rect class="cell-ok" x="46" y="258" width="624" height="22" rx="3"/>
+<text class="mono okt" font-size="10.5" font-weight="650" x="52" y="273">c42      105  alice   alice-phone    a1f3           text   "On my way"</text>
+<circle class="dot" cx="670" cy="188" r="10.5"/>
+<text class="dot-t" font-size="11.5" text-anchor="middle" x="670" y="192">2</text>
+<rect class="box" x="692" y="188" width="250" height="98" rx="5"/>
+<text font-size="12.5" font-weight="700" x="704" y="206">outbox</text>
+<rect class="pill-new" x="758" y="192" width="122" height="18" rx="9.0"/>
+<text class="mono newt" font-size="10.5" font-weight="650" text-anchor="middle" x="819.0" y="205.0">PK: conv_id, seq</text>
+<line class="div" x1="692" y1="216" x2="942" y2="216"/>
+<text class="mono muted" font-size="10.5" x="704" y="232">conv_id  seq  event</text>
+<text class="mono muted" font-size="10.5" x="704" y="250">c42      104  MessageStored</text>
+<rect class="cell-ok" x="698" y="258" width="238" height="22" rx="3"/>
+<text class="mono okt" font-size="10.5" font-weight="650" x="704" y="273">c42      105  MessageStored</text>
+<circle class="dot" cx="936" cy="188" r="10.5"/>
+<text class="dot-t" font-size="11.5" text-anchor="middle" x="936" y="192">3</text>
+<path class="ln-dash-new" d="M358,300 V330" marker-end="url(#hb)"/>
+<text class="newt" font-size="11.5" font-weight="600" x="370" y="320">background job copies messages &gt; 30 days</text>
+<rect class="panel" x="24" y="334" width="932" height="82" rx="8"/>
+<text class="band" font-size="13.5" x="40" y="356">ARCHIVE STORE · SCYLLADB (&gt; 30 days · ~2.2 PB/yr per copy)</text>
+<rect class="pill-new" x="632" y="340" width="310" height="22" rx="11.0"/>
+<text class="mono newt" font-size="10.5" font-weight="650" text-anchor="middle" x="787.0" y="355.0">Partition: (conv_id, month) · Cluster: seq</text>
+<circle class="dot" cx="40" cy="388" r="10.5"/>
+<text class="dot-t" font-size="11.5" text-anchor="middle" x="40" y="392">4</text>
+<rect class="tint-new" x="62" y="368" width="420" height="36" rx="5"/>
+<text class="mono newt" font-size="11.5" font-weight="650" x="74" y="391">(c42, 2026-10)  →  [ seq 1 | seq 2 | … | seq 88 ]</text>
+<rect class="box" x="500" y="368" width="442" height="36" rx="5"/>
+<text class="mono muted" font-size="11.5" x="512" y="391">(c42, 2026-11)  →  [ seq 89 | seq 90 | … | seq 101 ]</text>
+</svg>

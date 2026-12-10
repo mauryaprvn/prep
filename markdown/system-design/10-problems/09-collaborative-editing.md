@@ -1,1276 +1,910 @@
 # Collaborative Editing (Google Docs, Figma, Miro)
 
-Alice and Bob have document `d42` open in Inkwell, an app for shared documents and whiteboards. It says `Ship Friday`. Alice types `on ` before `Friday`. At the same moment, before Alice's change reaches Bob's screen, Bob types ` 5pm` at the end. They each see their own text at once. A fraction of a second later, both screens should say `Ship on Friday 5pm`.
+## Understanding the problem
 
-![Left: each client saves the whole document. Bob's save, "Ship Friday 5pm", replaces Alice's "Ship on Friday", so "on " is lost. Right: the room for d42 stores Alice's insert(5, "on ") as revision 1013, changes Bob's insert(11, " 5pm") to insert(14, " 5pm"), and stores it as revision 1014. The text is "Ship on Friday 5pm".](assets/collaborative-editing/01-two-edits.svg)
+A collaborative editing service lets multiple people change the same document or visual board at the same time while showing each person their own changes immediately. Here, Alice and Bob both have document `d42` open in Inkwell, a shared editor for text documents and whiteboards. The text reads `Ship Friday`. Alice types `on ` before `Friday`; at the same instant, before Alice's change reaches Bob's screen, Bob types ` 5pm` at the end. Both see their own typing at once, and a fraction of a second later both screens must show `Ship on Friday 5pm`.
 
-If Inkwell saved the whole document each time, the last save would win. Bob's save says `Ship Friday 5pm`, so it would remove Alice's `on `. Inkwell sends small edits instead. Alice's is `insert(5, "on ")`, which puts the text at index 5, counting from 0.
+![Whole-document saves versus ordered small edits on d42. Left: saving the full text lets Bob's "Ship Friday 5pm" overwrite Alice's "Ship on Friday", losing "on ". Right: sending small edits lets the service order Alice's insert at position 5 first, shift Bob's insert from position 11 to 14, and merge both into "Ship on Friday 5pm".](assets/collaborative-editing/00-overview.svg)
 
-Three parts of the design handle an edit:
-
-1. A **client** is one open tab or app window. It shows its user's edits immediately and sends them to the server. Each edit keeps the same id when it's sent again. Alice's client is `A7` and this is its edit 31, so the edit's id is `A7:31`.
-2. A **room** is the in-memory process for one open document. All of `d42`'s edits go to its room, which puts them in one order.
-3. The **revision log** stores the document's edits in that order. Each stored edit is a numbered **revision**.
-
-`Ship Friday` is the text at revision 1012. Alice's edit arrives first and becomes revision 1013. Bob wrote `insert(11, " 5pm")` for revision 1012, when the text had 11 characters. Alice has since added three, so the room changes the index to 14 and stores the edit as revision 1014. Rewriting an edit so it can be applied after another one is called **operational transformation (OT)**. [CRDTs and Operational Transformation](../09-specialized-structures/04-crdts-and-operational-transformation.md) covers its rules and proofs.
-
-Merging edits is only part of the job. The service also has to keep one order when servers fail, store edits before confirming them, and load long documents quickly. It has to handle offline work, removed access, and documents with thousands of viewers. Inkwell's whiteboards, called **boards**, use the same rooms and logs, but with a simpler merge rule for shapes and notes.
-
----
-
-## 1. The trap, the invariant, and the recognition signal
-
-### The trap
-
-A common first answer sends edits to any of several stateless servers, saves the latest document in a database, and adds "use OT" or "use a CRDT" for conflicts. It has five problems:
-
-- Saving the whole document loses edits, as the figure shows. A version check can reject Bob's save, but Bob's client still has to merge the two texts. When two people type at once, that can happen on almost every save.
-- If a letter waits for the server before it appears, typing feels slow. With a 100 ms round trip, every letter is at least 100 ms late.
-- Two servers can accept edits to `d42` in different orders, so each has its own revision 1013. Their clients apply different histories and can end up with different text.
-- OT and CRDTs explain how to merge edits. You still have to decide which server owns a document, when an edit is safe, and how to stop a paused server that wakes up after another has taken over.
-- Pointers can move 60 times a second. If 20 people move theirs on one board, saving every position adds 1,200 rows a second that nobody will read again.
-
-### The invariant
-
-A revision is **committed** once it's stored on a majority of the log's three copies, which are in different zones. The room acknowledges an edit or sends it to anyone else only after its revision is committed. Each revision number has one edit, and each edit is stored at most once. A client that has applied every revision through R and has no unsaved edits shows the document exactly as it was at revision R. After a region failover, a generation number separates the new history from the old one (section 19).
-
-The design follows three rules:
-
-1. Each document has one log. Every append checks the room's **epoch**, a number that goes up whenever the document moves to another server. It also checks the last revision number. A new owner records its epoch in the database before it reads the log (section 12).
-2. Commit the revision, then acknowledge it and share it (section 10).
-3. The client keeps each edit until it's acknowledged and uses the same id every time it sends it (section 11).
-
-Cursors, selections and pointer positions are temporary. They're never written to the log (section 16).
-
-> [!IMPORTANT]
-> Every screen can show the same text and still be wrong. Copies that agree have **converged**. An edit that still does what its author meant has kept its **intention**. Test both. Section 14 has an example where every screen agrees, but a new word in the middle of a bold phrase isn't bold.
-
-### The recognition signal
-
-Several people change the same content at the same time, and each person's own changes must appear immediately. "Design Google Docs", "design Figma" and "shared whiteboard" are typical prompts.
-
-| If the prompt is mainly about | Use |
-| --- | --- |
-| People sending separate messages to each other | [Chat and presence](03-realtime-messaging.md). Messages need an order, but they don't need to be merged. |
-| Syncing whole files between devices and keeping conflicting copies | File sync, B9 in the [prompt index](../12-curriculum/03-prompt-index.md) |
-| Two people trying to get the same item or time slot | [Scarce-resource reservation](07-scarce-resource-reservation.md). One request must lose. Here, both edits should usually survive. |
-| Calls or multiplayer games | A live session service that streams media or game state |
-
----
-
-## 2. Requirements
-
-### Functional
-
-- Let several people edit the same text document or board at once. Show each person's own changes immediately.
-- Support formatting, comments and suggested edits in documents. Boards have shapes, notes and images that people can move, group and layer.
-- Show who's present, along with their cursors, selections and pointers.
-- Let people work offline for up to 30 days and merge their edits when they reconnect.
-- Let people view and restore older versions, and undo their own changes.
-- Share a document with people, or through a link, as viewer, commenter or editor.
-
-### Non-functional
-
-- Latency: a user's own edit appears in the next frame, within about 16 ms. In the same region, other people see it within 300 ms at p99.
-- Durability: an acknowledged edit survives the loss of a server or zone. Losing a whole region can lose a few seconds of edits (section 19).
-- Convergence: clients with the same revisions and no unsaved edits show the same content.
-- Recovery: if a server fails, its documents can save edits again within 15 seconds. People can keep typing in the meantime.
-- Access: removing someone's access takes effect within 5 seconds. If the change notice is lost, it takes effect within 60 seconds.
-- Size: up to 100 editors and 5,000 viewers in one document, 1 million characters of text, and 100,000 objects on a board.
-
-Real products set similar limits. Google says up to [100 people](https://support.google.com/a/users/answer/9305685) can work in a Docs file at once, and a document can hold [1.02 million characters](https://support.google.com/drive/answer/37603). Figma allows [500 people in a file, 200 of them editing](https://help.figma.com/hc/en-us/articles/1500006775761).
-
-### What not to build (S4)
-
-- Editing that works without Inkwell's servers, or end-to-end encryption. Both need a different way to merge edits (section 20).
-- Splitting one document between several rooms. Section 17 explains what that would break.
-- Storage for images and other media. Clients upload files to [object storage](08-object-storage.md) through [presigned URLs](../02-identity-and-access/08-presigned-urls.md), and the document stores a reference.
-- Search across documents, which is an [inverted index](../09-specialized-structures/03-inverted-index.md) built from change events.
-- Chat and calls, or sending notifications for mentions. [Chat](03-realtime-messaging.md) and [notifications](10-notification-system.md) are separate systems.
-- Identity, or the rules for inheriting access from folders and organizations. Inkwell calls a permission service.
-- A spreadsheet formula engine. Section 24 covers what a spreadsheet adds.
-
----
-
-## 3. Clarifying questions (S5)
-
-Ask three or four, then commit to a design.
-
-| Question | What the answer changes |
-| --- | --- |
-| Must copies merge without our servers, or must the servers be unable to read the content? | If either is true, use a CRDT (section 20). Otherwise, one server can order each document's edits. |
-| Is the content text, separate objects, or both? | Text needs a merge that keeps both people's typing. For an object's position or colour, the last value can win. |
-| How long can someone work offline? | This sets how long to keep every revision. It also decides whether to test OT on long offline sessions or use a CRDT. |
-| How many people edit and view the busiest document? | Sending updates becomes the bottleneck long before ordering does (section 17). |
-| How large can a document get? | A large board has to load one area at a time (section 15). |
-| How much version history should we keep? | Saved versions can take up more space than current documents and recent revisions combined (section 4). |
-| How soon must removed access take effect? | If it must be within seconds, checking only when someone opens the document isn't enough (section 18). |
-| How much can we lose if a region fails? | To lose nothing, every edit must wait for a second region (section 19). |
-
-This note assumes every edit goes through Inkwell's servers, which can read the content. Inkwell supports text documents and boards, and people can work offline for up to 30 days. Every revision is kept for at least 30 days, and older history is kept as saved versions. Losing a region can lose a few seconds of edits.
-
----
-
-## 4. Sizing
-
-```text
-Users        50M a day, with 10M clients connected at peak
-Documents    2B stored, with 8M open at peak
-Typing       2,000 keystrokes per user a day = 100B a day
-Peak         3 times the average
-```
-
-### Edits
-
-If every keystroke were its own edit, Inkwell would have to save 1.2M edits a second on average and 3.5M at peak. Most documents are open in only one client, so nobody else is waiting to see those keystrokes. A client that's alone in a document sends its typing every 2 seconds, about 10 keystrokes at a time. When someone else opens the document, the room tells the client to send what it has. From then on, it sends new edits right away.
-
-Assume people do 80% of their typing while alone in a document:
-
-```text
-Alone          80B keystrokes / 10  =  8B edits a day
-With others    20B keystrokes       = 20B edits a day
-Total          28B edits a day      = 324K/s average, about 1M/s at peak
-```
-
-That's 3.6 times fewer edits. The cost is that up to 2 seconds of typing may be stored only on the user's device. It survives a closed tab, but it's gone if the device is lost.
-
-### The revision log
-
-```text
-Row        about 200 bytes, including its index entries
-A day      28B × 200 B           = 5.6 TB per copy
-30 days    5.6 TB × 30           = 168 TB per copy, 504 TB for three copies
-Shards     1M appends/s / 5,000  = 200 shards, about 0.84 TB per copy each
-```
-
-This assumes a shard can commit 5,000 small transactions a second. The busiest documents need fewer transactions, because each can save several edits (section 10).
-
-### Rooms
-
-A room holds the current content and about 500 recent revisions. Assume it averages 300 KB, and an edit takes about 100 µs of CPU time:
-
-```text
-Memory    8M rooms × 300 KB      = 2.4 TB, or 38 servers with 64 GB for rooms
-CPU       1M edits/s × 100 µs    = 100 cores
-```
-
-CPU and memory would fit on about 40 servers, but each would hold 210,000 rooms. If one crashed, all 210,000 documents would pause and need reloading. Inkwell limits each server to 20,000 rooms so that less work pauses at once and each recovery is smaller:
-
-```text
-Servers      8M / 20,000  = 400 servers
-Each one     20,000 rooms, 6 GB of room memory, about 2,400 edits/s at peak
-One crash    20,000 rooms reopened over 2 s
-             = 10,000 snapshot reads and 10,000 log reads a second
-```
-
-The log reads are spread over 200 shards, or 50 a second on each. With 210,000 rooms, they'd be more than 10 times as high. This limit, not CPU or memory, sets the number of document servers. Add spare servers for failures and deploys, because 400 would already be full at peak. Section 12 explains how the rooms move.
-
-### Snapshots and version history
-
-A **snapshot** is the document's full content at one revision. Assume a snapshot averages 50 KB and a document averages 20 saved versions:
-
-```text
-Current      2B documents × 50 KB       = 100 TB
-Versions     2B × 20 versions × 50 KB   = 2 PB
-Snapshots    100M when rooms close + 28B edits / 500
-             = 156M snapshots a day, or 1,800/s on average
-```
-
-This assumes 200M document opens a day, half of which lead to changes. A room also writes a snapshot every 500 revisions. These sizes are for one logical copy, before object storage adds its own redundancy. Version history uses far more logical storage than current content or the log.
-
-### Connections, pointers and cursors
-
-At 200,000 connections per edge server, 10M clients need 50 edge servers, or 72 if each runs at 70% of its tested limit.
-
-Pointer updates can easily outnumber edits. On a board with 20 people, sending every pointer position to everyone else takes 60 × 20 × 19 = 22,800 messages a second. That's almost 10 times the edit rate of a whole document server. Section 16 reduces it to 200.
-
----
-
-## 5. API and access patterns
-
-HTTP handles creating, sharing, listing and restoring documents. Live editing uses one WebSocket per client. [WebSockets and SSE](../01-request-path/03-websockets-and-sse.md) covers the connection itself.
-
-```text
-GET  /docs/d42                           type, title and your role
-GET  /docs/d42/versions?before=...       saved versions
-POST /docs/d42/restore {rev: 1012}       restore by adding a new revision
-PUT  /docs/d42/access/bob {role}         change someone's access
-
-Client to server
-  open      {doc: d42, client: A7, generation: 3, have: 1012}
-  edit      {session: 4, client: A7, seq: 31, base: 1012, op: insert(5, "on ")}
-  catchup   {after: 1012, pending: A7:31}    for clients that are far behind
-  presence  {client: A7, rev: 1014, cursor: 8}
-
-Server to client
-  opened    {session: 4, role, rev, content}, or just the revisions the client is missing
-  ack       {client: A7, seq: 31, rev: 1013, ...}    the stored revision's fields
-  revs      [{rev: 1014, client: B3, seq: 12, user: bob, op: insert(14, " 5pm")}]
-  reject    {seq: 31, reason: stale_base | not_allowed | invalid | too_large | object_deleted}
-  presence  the latest state of each person who changed
-```
-
-An edit's **base** is the last revision its client had applied when it sent the edit. The room uses it to find the revisions the client hadn't seen. Every `open` starts a new `session` (section 11), and `generation` identifies the document's history after a region failover (section 19).
-
-| Operation | Peak rate | Path | Target |
-| --- | --- | --- | --- |
-| Show your own edit | 3.5M keystrokes/s | client only | next frame, about 16 ms |
-| Save an edit | 1M/s | client → edge → room → revision log | ack in 150 ms at p99, plus up to 2 s when alone |
-| Show an edit to others | depends on who's there | room → edges → clients | 300 ms at p99 |
-| Open a document | 7K/s | room memory, or a snapshot and newer revisions | 1 s at p99 |
-| Reconnect | varies, with spikes after outages | recent revisions in the room, then the log | 500 ms at p99 |
-| Update pointers and cursors | up to 10 frames/s per client | room memory → edges, never stored | best effort |
-| Write a snapshot | 1,800/s on average | room → object storage | every 500 revisions and when a changed room closes |
-| View an old version | rare | nearest version or snapshot, then revisions | 2 s at p99 |
-| Change access | rare | permission service → room | 5 s, or 60 s if the notice is lost |
-
-Saving and sharing edits set the latency requirements. Presence sends the most messages, so it has its own lossy path.
-
----
-
-## 6. Choosing how edits merge
-
-Start with two questions. Can every edit go through Inkwell's servers, and what kind of content is being edited?
-
-| Content | Method | How it resolves a conflict | Main cost |
-| --- | --- | --- | --- |
-| Text that goes through a server | Server-ordered OT | The room rewrites an edit that arrives with an old base. | It needs one order per document and a tested rule for every pair of operations. |
-| Objects and settings that go through a server | **Last write wins (LWW)** for each property | The value in the later revision wins. | If two people change the same property, one change is lost. |
-| A structured document whose editor can rebase its edits | Server-ordered rebasing | The server rejects an edit with an old base. The client updates it and tries again. | On a busy document, a slow client may need many tries. |
-| Text that must merge without a server, or that the server can't read | Text CRDT | Every character has a permanent id, so copies can merge directly. | Copies store ids and deletion markers. If the server needs to check text edits, it also needs code that understands the CRDT. |
-
-Inkwell uses OT for text and LWW per property for boards. Both use numbered revisions, rooms and the log, so most of the service is the same for both.
-
-OT needs a transform rule for every ordered pair of operation types. Insert, delete and format make 3 × 3 = 9 pairs, and adding a fourth type makes 16. Each rule must meet **TP1**, which says that two concurrent edits must give the same result in either order. OT also has a second property, TP2, for copies that can apply three concurrent edits in different orders. Inkwell has one server order, so it doesn't need TP2. The CRDT and OT note explains [both](../09-specialized-structures/04-crdts-and-operational-transformation.md#3-what-t-must-guarantee-tp1-and-tp2).
+Saving the full text on every change loses work whenever two people type at once. Even rejecting Bob's save on a stale version forces Bob's app to merge two texts manually on almost every keystroke. Inkwell instead sends small edits, agrees on one order for each document, merges concurrent changes, stores them durably before confirming them, and delivers updates to every open client. The same service also supports visual whiteboards (**boards**) with shapes, notes, and frames, plus live cursors, offline work, version history, and documents with thousands of viewers.
 
 > [!NOTE]
-> Offline editing doesn't automatically mean you need a CRDT. If every edit still goes through your servers, compare OT and CRDT performance on the longest offline sessions you support. A CRDT can still be a good choice for a server-based product. Libraries such as Yjs already work with popular editors, which can be easier than writing and maintaining OT. Notion syncs through its servers, and its [text CRDT is based on RGA](https://www.notion.com/blog/how-notion-handles-concurrent-editing-with-crdts). It also moves pages to its CRDT data model when users [make them available offline](https://www.notion.com/blog/how-we-made-notion-available-offline). This note uses OT because Google described it for Docs, and because it needs strict rules about which server owns a document.
+> The core invariant is durable, single-order convergence: every acknowledged edit survives a server or zone failure in one agreed order, never applies twice on retry, and any two clients holding the same committed edits with no unsaved local changes display identical content.
 
 ---
 
-## 7. Source of truth
+## 1. Requirements and scope
 
-```text
-Document   {doc_id, type: text | board, title, owner, home_region}
-DocHead    {doc_id, epoch, head_rev, generation}
-Revision   {doc_id, rev, epoch, client_id, client_seq, user_id, committed_at, format, op}
-Version    {doc_id, version_id, rev, name, created_by, created_at, object_key}
-Comment    {doc_id, comment_id, author, quoted_text, body, resolved_at}
-Access     {doc_id, person, group or link, role}
-```
+### Functional requirements
 
-`DocHead` is one small row for each document. It holds the last revision number, `head_rev`, and the epoch of the room allowed to append. `format` says which encoding the edit uses, so the code can still read it years later (section 22).
+- Let multiple people edit the same text document or visual board concurrently, showing each author's own changes immediately on screen.
+- Support rich text formatting, anchored comments, and suggested edits in text documents; support shapes, sticky notes, frames, layering, and images on boards.
+- Display live presence: who has the document open, along with live text cursors, selections, and moving pointers.
+- Allow offline editing on a device for up to 30 days and merge local edits when the device reconnects without silently discarding unsaved work.
+- Provide version history: inspect earlier points in time, name saved versions, restore an older version, and let each user undo their own recent changes.
+- Share documents and boards with individuals, groups, or links using three roles: viewer, commenter, and editor.
 
-| Data | If it's lost |
+### Non-functional requirements
+
+| Requirement | Target or guarantee |
 | --- | --- |
-| Revisions and `DocHead` | Acknowledged edits are lost. |
-| Saved versions | Any history older than the revisions you've kept is lost. |
-| Access | Inkwell can't tell who may open a document, so it must refuse new opens. |
-| Comments | Comment threads are lost. Their marks remain in the text (section 14). |
+| Local display latency | A user's own keystroke or drag appears on the next frame (about `16 ms`), measured inside the client application. |
+| Collaborator latency (assumed) | In the same region, another collaborator sees a committed edit within `300 ms` at p99, measured from the sender's network send to the receiver's screen update. |
+| Durability | An acknowledged edit survives the loss of an application server or an entire availability zone. Losing a whole region may lose up to a few seconds of recently acknowledged edits (assumed). |
+| Convergence and intention | Clients that have applied the same committed edits and hold no unsaved local work display identical content, and concurrent merges preserve user intent (such as keeping formatting on a word inserted inside a bold phrase). |
+| Failure recovery (assumed) | When an application server fails, its open documents resume saving edits within `15 seconds`; users can keep typing locally during the pause. |
+| Access revocation (assumed) | Removing a user's edit or view access takes effect on already-open sessions within `5 seconds` normally, and `60 seconds` at most if a change notice is lost. |
+| Scale per document | Up to `100` concurrent editors and `5,000` concurrent viewers in one document; up to `1 million` characters per text document and `100,000` objects per board. |
 
-A snapshot is a derived copy only while the log has every revision needed to rebuild it. Once those revisions are deleted, the snapshot becomes part of the source of truth, because nothing else has that content. Before deleting them, Inkwell checks the newer snapshot by starting from an older one, applying the revisions between them, and comparing hashes. It keeps the newer snapshot in versioned object storage until a later one has passed the same check. It never deletes a revision newer than the latest checked snapshot, even after 30 days.
+Real products set similar boundaries. Google documents support up to [100 simultaneous collaborators](https://support.google.com/a/users/answer/9305685) and [1.02 million characters](https://support.google.com/drive/answer/37603). Figma supports [500 people in a file, up to 200 editing](https://help.figma.com/hc/en-us/articles/1500006775761).
 
-Pending edits on a user's device aren't part of the server's source of truth. They may still be the only copy of that work, so a client must never delete them just because it can't send them.
+### Out of scope
+
+| Responsibility | Why it belongs elsewhere |
+| --- | --- |
+| Serverless peer-to-peer sync and end-to-end encrypted document bodies | Merging without a central server reading content requires a different conflict model where clients reconcile directly; Section 9 covers this as an architectural extension. |
+| Binary media and image storage | Storing raw images inside document payloads bloats every load and history snapshot. Clients upload media directly to [object storage](08-object-storage.md) via [presigned URLs](../02-identity-and-access/08-presigned-urls.md) and store only references in the document. |
+| Full-text search across all documents | Search requires an [inverted index](../09-specialized-structures/03-inverted-index.md) updated asynchronously from committed change events rather than blocking live edits. |
+| Chat, audio/video calls, and mention alerts | Separate delivery and presence semantics belong in [Chat and Presence](03-realtime-messaging.md) and [Notification System](10-notification-system.md). |
+| Identity, folder/org inheritance, and billing | User authentication and hierarchical group rules live in an external permission service queried by Inkwell. |
+| Spreadsheet formula recalculation | Dependency graphs and formula evaluation add distinct compute and consistency constraints (summarized as a variant in Section 12). |
+
+### Clarifying questions
+
+Ask three or four product questions that change correctness or capacity, then commit to the workload.
+
+| Question | Why the answer changes the design |
+| --- | --- |
+| Must devices merge changes without passing through our servers, or must servers be unable to read content? | If either is required, the server cannot rewrite or validate edits directly, forcing a decentralized merge model (Section 9). |
+| Is the content sequential text, independent canvas objects, or both? | Concurrent text edits must preserve both authors' words; for an object's coordinates or colour, the newer value can replace the older one. |
+| How long may someone edit offline before reconnecting? | Sets how long individual edits must remain available for automatic catch-up before falling back to manual diff review. |
+| How many concurrent editors and viewers must the busiest single document support? | Broadcasting updates to thousands of open screens saturates before ordering edits does. |
+| How large can a single text document or board grow? | A 100,000-object board cannot load all at once on every open and needs partial loading by visible area. |
+| How much version history must remain inspectable at arbitrary timestamps versus saved checkpoints? | Long-term version snapshots dominate total stored gigabytes far more than live documents or recent edits. |
+| How quickly must revoked access take effect on an already-open document? | Enforcing revocation within seconds forbids checking access only when the document first opens. |
+| Can losing an entire region lose a few seconds of recent edits, or must zero acknowledged edits be lost? | Zero regional data loss forces every edit to wait for a second region before acknowledgment. |
+
+This design assumes every edit passes through Inkwell's servers, which can read and validate content. Inkwell supports both text documents and boards, 30-day offline editing, 30 days of fine-grained history plus long-term saved versions, and asynchronous regional disaster recovery that may lose a few seconds of edits if a full region disappears.
 
 ---
 
-## 8. Derived views
+## 2. Back-of-the-envelope sizing
 
-| View | Built from | How far it can lag | How to rebuild it |
-| --- | --- | --- | --- |
-| Room in memory | the latest snapshot and newer revisions | doesn't lag while its server owns the document | load the snapshot and replay the newer revisions |
-| Recent snapshots | committed revisions | up to 500 revisions, or more if writes fail | start from the previous checked snapshot and replay |
-| Search index, thumbnails and exports | change events | a few minutes | load the current content of each document |
-| Recent files and activity lists | change events | seconds | read the revisions and saved versions that remain |
-| Mentions to notify | change events | seconds | reprocess the revisions, skipping mentions already sent |
-| Presence | messages from connected clients | about 100 ms | clients send it again |
+Derive daily volumes, peak rates, storage ceilings, and single-document fan-out directly from the workload assumptions before selecting storage engines or server counts.
 
-Change data capture (CDC) reads committed revisions from the log into Kafka, keyed by `doc_id`. Updating the search index after every edit would be wasteful. A worker waits until `d42` hasn't changed for 30 seconds, but never waits longer than 5 minutes, and then indexes its latest text. The worker skips an event if it has already processed that revision or a later one. [Derived Data Failure Modes](../08-async/03-derived-data-failure-modes.md) covers replay and idempotent consumers.
+Assume `50 million` daily active users, `10 million` peak concurrent connected clients, `2 billion` stored documents, and `8 million` concurrently open documents at peak. Assume each active user types `2,000` keystrokes per day (`100 billion` keystrokes/day), with a `3×` peak-to-average multiplier, and `200 million` document opens per day (half of which produce edits).
 
----
+Most documents are open in only one client at a time, so nobody else is waiting to see individual keystrokes. When a user is alone in a document, the client batches typing every `2 seconds` (about `10` keystrokes per edit). The moment a second collaborator opens the document, the client flushes its pending typing and sends new edits immediately. Assume `80%` of typing happens while alone and `20%` while collaborating.
 
-## 9. Key design
+![Three problem-level sizing pipelines: 100B daily keystrokes compress via solo batching to 28B edits/day and 1M edits/s at peak; 2B documents with 20 saved versions total 2 PB of logical history; a busy document with 20 active typists and 5,100 open clients reaches 510,000 message deliveries/s without batching.](assets/collaborative-editing/01-problem-sizing.svg)
 
-### Revisions and the head row
+Use `100,000 seconds/day` for the first-pass mental check and `86,400 seconds/day` for exact capacity math ([Back-of-the-Envelope Estimation](../00-estimation/01-back-of-the-envelope-estimation.md) · [Number Sense for Scale](../00-estimation/02-number-sense-for-scale.md)):
 
 ```text
-doc_heads    PRIMARY KEY (doc_id)
-             epoch, head_rev, generation
-revisions    PRIMARY KEY (doc_id, rev)
-             epoch, client_id, client_seq, user_id, committed_at, format, op
-unique       (doc_id, client_id, client_seq)
-generations  PRIMARY KEY (doc_id, generation)
-             base_rev
+Raw keystrokes      50M users × 2,000 keys/day        = 100B keystrokes/day
+  Mental average    100B / 100,000 s                  = 1.0M/s  (3.0M/s at 3× peak)
+  Exact average     100B / 86,400 s                   = 1.16M/s (3.5M/s at 3× peak)
+
+Solo-batched edits  (80B / 10) + 20B                  = 28B edits/day  (3.6× reduction)
+  Exact average     28B / 86,400 s                    ≈ 324K edits/s
+  Peak (3×)         324K × 3                          ≈ 1M edits/s
+
+Document opens      200M / 86,400 s                   ≈ 2,300 opens/s (7K/s at 3× peak)
 ```
 
-`generations` records the revision where each generation starts (section 19). All three tables are sharded by `doc_id`, so one append uses one shard. The owner of `d42` has epoch 307, and Alice's append for revision 1013 is:
+Solo batching cuts write volume by `3.6×`. The trade-off is that up to `2 seconds` of solo typing lives only in the user's device storage; it survives a closed tab, yet would be lost if the device itself were destroyed during those 2 seconds.
+
+Next, size logical content, version history, and single-document fan-out. Assume an average document holds `50 KB` of logical content and retains `20` saved historical versions:
+
+```text
+Current documents   2B docs × 50 KB                   = 100 TB logical
+Saved versions      2B docs × 20 versions × 50 KB     = 2 PB logical
+
+Board pointers      20 users × 60 moves/s × 19 peers  = 22,800 pointer updates/s (one board)
+Busy document d7    20 typing × 5 edits/s             = 100 edits/s into d7
+  Naive fan-out     100 edits/s × (100 + 5,000)       = 510,000 deliveries/s (one doc)
+```
+
+Three sizing takeaways shape the architecture:
+
+**(1) Write ceiling (`1M edits/s` peak):** A single database cannot commit a million durable edits per second, so durable edit storage must partition by document (sized in Section 4).
+
+**(2) Storage ceiling (`2 PB` versions vs `100 TB` live):** Historical versions consume `20×` more logical storage than active documents, pushing snapshots and versions onto low-cost immutable object storage rather than transactional databases (Section 6).
+
+**(3) Single-document fan-out ceiling (`510,000 deliveries/s` and `22,800 pointer updates/s`):** Delivering edits and pointer movements on one popular document or board saturates outbound messaging long before ordering `100 edits/s` saturates CPU, requiring separate ephemeral presence paths and tiered fan-out (Section 8).
+
+---
+
+## 3. Minimal baseline and core editing flow
+
+Start with the smallest working design in one region across three availability zones: five components that merge concurrent edits, persist them durably, enforce access, and load documents cleanly.
+
+![Minimal five-component baseline architecture: Alice's and Bob's clients hold WebSockets to a Document Server running one Room for d42. The room checks roles with the Permission Service, commits ordered edits to the Revision Log before acknowledging or broadcasting them, and writes snapshots to Object Storage.](assets/collaborative-editing/02-baseline-architecture.svg)
+
+**(1) Clients and WebSockets:** Each open tab or app window is a client with a random `client_id` (such as `A7` for Alice and `B3` for Bob). It applies the user's own edits locally within one frame (`~16 ms`), persists unsent edits in local browser storage, and sends them over a persistent WebSocket ([WebSockets and SSE](../01-request-path/03-websockets-and-sse.md)).
+
+**(2) Document Server and Room:** A room is an in-memory actor for one open document (`d42`). It holds the current document content, recent revisions, and a single serialized message queue so two edits never mutate `d42` simultaneously. Before accepting an edit, it verifies the user's role with the Permission Service, transforms concurrent edits if needed, and commits the numbered revision to the Revision Log.
+
+**(3) Snapshots and Object Storage:** Replaying a document from revision 0 on every open becomes slow as history grows. The room periodically writes a full-content snapshot to Object Storage so cold opens read the latest snapshot plus only the newer revisions after it.
+
+### Choosing how edits merge
+
+Because every edit passes through Inkwell's servers, one authoritative room can assign a single total order per document. Inkwell uses two merge rules that share the same rooms, revision numbers, and log:
+
+| Content | Merge method | Conflict resolution | Main trade-off |
+| --- | --- | --- | --- |
+| Text documents | Server-ordered operational transformation (OT) | The room shifts or rewrites a late edit's indexes against every revision committed since the edit's base. | Requires one authoritative order per document and tested transform rules for every ordered pair of operation types. |
+| Visual boards | Last write wins (LWW) per object property | The property value in the higher revision number wins. | Two simultaneous edits to the same property overwrite one value, though edits to different properties (position vs colour) both survive. |
+| Structured docs with client rebase | Server-ordered rebasing | The server rejects any edit with a stale base; the client rebases and retries. | Slow clients starve on busy documents under continuous retries. |
+| Serverless or E2EE text | Text CRDT | Permanent character IDs let replicas merge in any order without a central sequencer. | Carries ID and deletion-marker metadata; server validation requires running the CRDT engine (Section 9). |
+
+In OT, supporting insert, delete, and format requires `3 × 3 = 9` transform rules (adding a fourth operation type raises that to `16`). Every pair must satisfy TP1, meaning two concurrent edits yield identical text regardless of which applies first. Decentralized OT also needs a harder property, TP2, for three-way merges in different orders; Inkwell's single server order avoids TP2 entirely ([CRDTs and Operational Transformation](../09-specialized-structures/04-crdts-and-operational-transformation.md#3-what-t-must-guarantee-tp1-and-tp2)).
+
+> [!NOTE]
+> Offline editing does not automatically require a CRDT. If every edit still syncs through your servers, compare OT and CRDT catch-up cost on your longest offline window. Libraries such as Yjs or [Notion's RGA-based text CRDT](https://www.notion.com/blog/how-notion-handles-concurrent-editing-with-crdts) can still win on engineering speed; Inkwell uses OT here because it aligns with [Google Docs' model](https://drive.googleblog.com/2010/09/whats-different-about-new-google-docs.html) and forces strict single-owner server guarantees.
+
+### Public API and WebSocket protocol
+
+HTTP handles control-plane operations (metadata, version listing, restores, and sharing), while one WebSocket per client carries live editing and presence:
+
+```text
+HTTP control plane
+  GET  /docs/d42                           type, title, and caller's role
+  GET  /docs/d42/versions?before=...       paginated saved versions
+  POST /docs/d42/restore {rev: 1012}       restore by appending a new revision
+  PUT  /docs/d42/access/bob {role}         grant or revoke a user's role
+
+WebSocket: client to server
+  open      {doc: d42, client: A7, have: 1012}
+  edit      {client: A7, seq: 31, base: 1012, op: insert(5, "on ")}
+  presence  {client: A7, rev: 1014, cursor: 8}
+
+WebSocket: server to client
+  opened    {role, rev, content}  (or only missing revisions if have is recent)
+  ack       {client: A7, seq: 31, rev: 1013}
+  revs      [{rev: 1014, client: B3, seq: 12, user: bob, op: insert(14, " 5pm")}]
+  reject    {seq: 31, reason: stale_base | not_allowed | invalid | too_large | object_deleted}
+  presence  latest ephemeral state of active collaborators
+```
+
+An edit's base is the highest committed revision the client had applied before sending the edit. The room uses `base` to find every revision the client had not yet seen. Each client counts its own edits monotonically with `seq`, forming a stable idempotency ID (`A7:31`) reused on every retry.
+
+### Following two concurrent edits end to end
+
+Both Alice (`A7`) and Bob (`B3`) hold revision `1012`, `Ship Friday`. Trace Alice's `insert(5, "on ")` and Bob's `insert(11, " 5pm")` through the baseline:
+
+![Sequence trace of Alice's A7:31 and Bob's B3:12 on d42. Step 1 sends A7:31 with base 1012 to the room. Step 2 commits revision 1013 across two of three zones. Step 3 acknowledges Alice and broadcasts rev 1013 to Bob. Step 4 receives Bob's concurrent B3:12 with base 1012, transforms its index from 11 to 14, commits rev 1014 in step 5, and acknowledges Bob while broadcasting to Alice in step 6.](assets/collaborative-editing/03-edit-path.svg)
+
+**(1) Local echo and send:** Alice's client applies `insert(5, "on ")` immediately (`Ship on Friday`), saves `A7:31` in browser storage, and sends it with `base: 1012`.
+
+**(2) Validate and commit first:** The room dequeues `A7:31`, checks Alice's editor role, edit size, and structure, verifies `A7:31` was not already stored, and sees `base == head (1012)` so no transform is needed. It applies the edit in memory (verifying bounds) and commits revision `1013` to a majority (two of three availability zones) in the Revision Log.
+
+**(3) Acknowledge and broadcast:** Only after revision `1013` commits does the room send `ack` to Alice (who deletes her saved pending copy of `A7:31`) and broadcast revision `1013` to Bob.
+
+**(4) Concurrent edit arrives:** Bob's `B3:12` (`insert(11, " 5pm")`) arrives with `base: 1012`. Because the room's head is now `1013`, the room transforms `B3:12` past revision `1013`: three characters were inserted before index `11`, so Bob's index shifts to `14`.
+
+**(5) Commit transformed revision:** The room commits `insert(14, " 5pm")` as revision `1014` across two of three zones.
+
+**(6) Converge both screens:** The room acknowledges `B3:12` to Bob and sends revision `1014` to Alice. Alice has no unsaved edits and applies `1014` directly; Bob's client transforms incoming `1013` past its own unsaved `B3:12` (Section 4). Both screens show `Ship on Friday 5pm`.
+
+#### Why Inkwell commits before broadcasting
+
+Broadcasting an edit to collaborators before it commits to the Revision Log saves roughly `10 ms`, yet breaks OT recovery after a server crash:
+
+| Dimension | Commit first, then broadcast (Inkwell) | Broadcast first, then commit |
+| --- | --- | --- |
+| Extra remote delay | `~10 ms` for cross-zone majority commit | `0 ms` commit wait |
+| After a room crash | Every revision any client saw is durable in the log | Other clients may already display revisions missing from the log |
+| Recovery complexity | Clients simply resend unacknowledged edits | Clients are ahead of the log and must roll back or supply lost edits |
+
+With OT, losing a broadcast revision corrupts subsequent edits. If Bob renders revision `1013` (`"on "`) and types a follow-up edit whose indexes count those three characters, a recovered room missing `1013` cannot apply Bob's indexes without undoing or recovering the missing revision first. LWW board properties do not depend on character indexes, which is why [Figma](https://www.figma.com/blog/making-multiplayer-more-reliable/) writes changes to a DynamoDB journal asynchronously (reporting 95% saved within `600 ms`, aiming to lose under 1 second in a crash). Inkwell commits before broadcasting for both text and boards; authors never wait for the commit to see their own typing.
+
+Same-region latency budget from Alice's send to Bob's screen:
+
+| Step | Planning budget |
+| --- | ---: |
+| Alice's client to server | `25 ms` |
+| Queueing, validation, and OT transform | `3 ms` |
+| Waiting behind an in-flight commit batch (Section 4) | `0–10 ms` |
+| Majority commit across two availability zones | `10 ms` |
+| Server to Bob's client + next display frame | `25 ms + 16 ms` |
+| **Typical total** | **`~89 ms`** |
+
+That leaves ample headroom under the `300 ms` p99 target for slower networks, database tail latency, and busy-document framing (Section 8).
+
+### Opening a document without missing a revision
+
+When a client opens `d42` and no room is currently in memory, the Document Server loads the latest snapshot (`rev 1000`, `~50 ms`), reads revisions `1001..1015` from the Revision Log (`~10 ms`), and replays them in memory (`~5 ms` even for `500` revisions at `10 µs` each).
+
+![Opening a cold document without gaps: step 1 loads snapshot 1000 from Object Storage and revisions 1001 to 1015 from the Revision Log; step 2 executes one atomic room queue turn that adds the client to the subscriber list and copies memory state at 1015; step 3 streams opened at 1015 followed by rev 1016 and onward on the same ordered WebSocket.](assets/collaborative-editing/04-open-and-join.svg)
+
+**(1) Rebuild state:** After verifying access, the room loads snapshot `1000` and replays `1001..1015` before serving clients.
+
+**(2) Atomic subscribe and copy:** Adding the client to the room's subscriber list and snapshotting the in-memory content at `1015` execute inside one indivisible turn of the room's single queue. If the room copied state first and subscribed second, revision `1016` could commit in between and the client would miss it.
+
+**(3) Ordered stream and gap check:** The room sends `opened` at `1015`, then revision `1016` and every subsequent revision in order over the same WebSocket. Returning clients send `have: 1012` to receive only missing revisions; clients also verify sequential revision numbers and request catch-up if any gap appears.
+
+To detect silent transform or codec bugs in production, clients and rooms share one `apply`/`transform` implementation (or run identical cross-language test suites). Every `100` revisions, each client with no unsaved edits sends a content hash alongside its revision number; the room compares it against its own hash at that revision. Any mismatch captures recent edits for debugging, reloads the client, and alerts engineers.
+
+This five-component baseline handles modest traffic cleanly on one server. At `1M edits/s`, `8M` open rooms, `10M` connections, 30-day offline sessions, server pauses, rich formatting, 100,000-object boards, `5,000`-viewer fan-out, and regional outages, six concrete bottlenecks break it. Sections 4 through 9 resolve each bottleneck one at a time.
+
+---
+
+## 4. Durable revision log, batching, and client state machine
+
+### Why naive serial appends and fire-and-forget clients fail
+
+Two immediate failures hit the baseline under real editing load:
+
+1. **One commit per edit caps a single document at `100 edits/s`:** A cross-zone majority commit takes `~10 ms`. If the room blocks its queue until each transaction commits before processing the next edit, one document cannot exceed `100 edits/s`, well below 100 editors typing `5` characters/s (`500 edits/s`).
+2. **Unconstrained client retries duplicate text and create unanchored bases:** If Bob's client sends a second edit before the first is acknowledged, its base is an uncommitted local state the room does not have. Worse, if the network drops an `ack` after revision `1014` commits and Bob retries with a fresh edit ID, the room appends ` 5pm` a second time.
+
+### Revision log database and key design
+
+The Revision Log must handle `1M` conditional appends/s at peak, fast sequential range reads by `(doc_id, rev)`, strict per-document ordering, and cross-zone durability. Inkwell uses a sharded relational database (Postgres or MySQL) with synchronous majority replication across three availability zones, sharded by `doc_id` so every document's head row and revision rows live on the same shard.
+
+![Storage layout of Shard 42 for document d42: doc_heads keyed by doc_id moves head_rev from 1012 to 1014 inside a single-shard conditional transaction (marker 1), while revisions keyed by (doc_id, rev) enforces a unique index on (doc_id, client_id, client_seq) to stop duplicate retries (marker 2).](assets/collaborative-editing/05-revision-log-schema.svg)
+
+**(1) Conditional head lock:** Every append runs one single-shard transaction that locks and advances `doc_heads` only if `head_rev` matches what the room expects, then inserts the new revision rows.
 
 ```sql
 BEGIN;
 UPDATE doc_heads SET head_rev = 1013
- WHERE doc_id = 'd42' AND epoch = 307 AND head_rev = 1012;
--- This must change exactly one row. If it doesn't, roll back.
-INSERT INTO revisions (doc_id, rev, epoch, client_id, client_seq, user_id,
+ WHERE doc_id = 'd42' AND head_rev = 1012;
+-- Must update exactly 1 row; otherwise roll back.
+INSERT INTO revisions (doc_id, rev, client_id, client_seq, user_id,
                        committed_at, format, op)
-VALUES ('d42', 1013, 307, 'A7', 31, 'alice',
+VALUES ('d42', 1013, 'A7', 31, 'alice',
         '2026-11-30T15:04:05Z', 1, 'insert(5, "on ")');
 COMMIT;
 ```
 
-`epoch = 307` stops a room that's been replaced. `head_rev = 1012` stops an append that missed a revision or is being repeated. The update also locks the head row, so two appends to `d42` can't both use number 1013. The transaction commits only once two of the three database copies, each in a different zone, have it.
+**(2) Idempotency guard:** The unique index on `(doc_id, client_id, client_seq)` guarantees at the database layer that a retried edit (`A7:31`) can never commit twice. `committed_at` is assigned monotonically by the room (never stepping backward if the server clock adjusts) for point-in-time history, and `format` versions the operation encoding for long-term readability.
 
-The room sets `committed_at` just before the append and never moves it back, even if the server's clock does. History uses it to find the document at a given time.
+> [!TIP]
+> Do not use Kafka as the authoritative Revision Log. A standard Kafka append cannot conditionally require `head_rev = 1012` (or an owner epoch in Section 5), and multiplexing thousands of documents onto one partition forces scanning unrelated documents' records to read one document's tail. Reserve Kafka for downstream change events (Section 6). A partitioned key-value store with single-partition transactions (such as DynamoDB `TransactWriteItems`, capped at [100 actions and 4 MB](https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_TransactWriteItems.html)) is a viable alternative if batch sizes stay within those bounds.
 
-### Edit ids
+#### Revision log sizing
 
-Each tab creates a random `client_id` and counts its edits with `client_seq`. It saves both with its pending edits in browser storage. If a tab closes with unsent edits, another can recover them using the same `client_id` and edit id. First, it must get a browser lock so that only one tab uses that id.
-
-A client sends one edit at a time, so the room only has to remember the last one it stored for each client:
-
-| Edit number | What the room does |
-| --- | --- |
-| The next number | Process it as a new edit. |
-| The last number stored | Acknowledge the revision where it's stored. |
-| An older number | Ignore it, because the client already received that acknowledgement before it sent a newer edit. |
-| A number that skips one | Reject it and ask the client to catch up. |
-
-The room rebuilds this list from its snapshot and newer revisions. The unique index is a second check. Inkwell keeps each client's last number for at least 30 days, which is also the longest supported offline session.
-
-### Slots and owners
-
-A **slot** is a fixed group of documents. Each slot is assigned to one server:
+At `200 bytes` per revision row (including primary and unique index overhead) and 30 days of fine-grained retention across three zone copies:
 
 ```text
-slot            hash(doc_id) mod 65,536, so d42 is in slot 812
-slot_owner      slot → (server, epoch)    for example, 812 → (S4, 307)
-server_lease    server → expiry time
+Daily logical log    28B edits/day × 200 B       = 5.6 TB/day per copy
+30-day log (1 copy)  5.6 TB × 30                 = 168 TB per copy
+30-day log (3 AZs)   168 TB × 3                  = 504 TB total
+Shards needed        1M appends/s ÷ 5,000 tx/s   = 200 shards (~0.84 TB/copy per shard)
 ```
 
-The placement service takes every epoch from one counter. Each new assignment therefore has a larger epoch than every earlier one, even when a document moves to a different slot or a dedicated server. At 8M open documents, a slot has about 122 rooms, and each of the 400 servers owns about 164 slots.
+This assumes `5,000` small cross-zone transactions/s per shard. On busy documents, group-commit batching cuts transaction count further because one transaction commits multiple edits.
 
-### Snapshots and versions
+### Group-commit batching and ambiguous append timeouts
 
-```text
-object key    snapshots/d42/3/1000-9f2c       generation, revision and the start of its hash
-snapshots     PRIMARY KEY (doc_id, generation, rev, hash)    object_key, size, format, checked_at
-versions      PRIMARY KEY (doc_id, version_id)               rev, name, created_by, created_at, object_key
-```
+To lift a single room above `100 edits/s` without exposing uncommitted revisions, the room keeps at most one database transaction in flight at a time while continuing to process its queue in memory.
 
-A snapshot also holds the last edit number from each client, so checks for repeated edits work without the older revisions. Versions have their own table because people can name them, and some are kept after their revisions are deleted.
+![Group-commit pipelining: while transaction 1 commits revision 1013 over 10 ms, the room transforms and numbers edits 1014 to 1016 in memory without broadcasting them (marker 1). Once transaction 1 commits, the room acknowledges and broadcasts 1013 (marker 2) and commits 1014 to 1016 together in transaction 2 before sharing them (marker 3).](assets/collaborative-editing/06-batched-appends.svg)
 
-### Board objects
+**(1) Speculative in-memory transform:** While transaction 1 commits revision `1013`, incoming edits transform past `1013` and each other, receive tentative numbers `1014..1016`, and update the room's working buffer. Neither acknowledgments nor broadcasts leave the room yet.
 
-```text
-object id     client id + counter, for example A7-204
-properties    pos {x, y}, size {w, h}, color, text, place {parent, order}
-order         a string that sorts between its neighbours, for example "aV" between "a" and "b"
-```
+**(2) Commit gate for 1013:** Once transaction 1 commits across two zones, the room acknowledges `1013`, broadcasts it, and launches transaction 2 with up to `50` queued revisions (`head_rev` jumps from `1013` to `1016` in one head update).
 
-Clients choose object ids so they can create objects offline. `pos` is one property, so a conflict can't combine Alice's x with Bob's y. An object's parent and its order under that parent are also one property, as in [Figma](https://www.figma.com/blog/how-figmas-multiplayer-technology-works/).
+**(3) 50× per-document throughput:** Batching up to `50` edits per `10 ms` transaction raises one room's ceiling from `100` to `5,000 edits/s`, easily absorbing 100 active typists (`500 edits/s`). If a transaction fails its head check, the room discards its in-memory state and closes; clients reconnect and resend unacknowledged edits under their original IDs.
 
-### Technology choices
+#### Reconciling an append timeout
 
-| Data | What it needs | Choice | Alternative |
-| --- | --- | --- | --- |
-| Revisions and head rows | about 1M conditional appends/s at peak, range reads by document, and commits across zones | sharded Postgres or MySQL with majority commits | A key-value database with transactions on one partition. In DynamoDB, the head update and all revisions in one append share its [limits of 100 actions and 4 MB](https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_TransactWriteItems.html). |
-| Slot owners and leases | a few hundred leases, 65,536 assignments, and change notifications | etcd | ZooKeeper, or a platform that routes each document id to one object. [tldraw's template](https://tldraw.dev/docs/sync) uses Cloudflare Durable Objects this way. |
-| Snapshots and versions | 2 PB of immutable files | object storage | a blob table, at a smaller scale |
-| Change events | replay, in order for each document | Kafka keyed by `doc_id` | Pulsar |
-| Access | changes that take effect within seconds | a permission service | an access table, if permissions aren't inherited from folders |
+If an append times out, the room cannot tell whether the database committed it. Minting new revision numbers could store the batch twice. Instead, the room halts acknowledgments and reads `doc_heads` plus that batch's `(client_id, client_seq)` rows from the database primary (never a lagging replica):
 
-Don't use Kafka as the revision log. A normal Kafka append can't require that `d42` has epoch 307 and a head of 1012. Many documents also share each partition, so reading one document's newest revisions would mean scanning records from the others. Kafka works well for the change events in section 8.
-
----
-
-## 10. Baseline architecture
-
-![Clients connect to edge servers. Edges use the placement table to send d42's edits to its room on document server S4. The room checks access, appends to the revision log with epoch 307, and writes snapshots to object storage. Change events feed search and other derived views. Images upload directly to object storage.](assets/collaborative-editing/02-architecture.svg)
-
-- **Edge servers** hold the WebSockets, authenticate users and send heartbeats. They keep a copy of the placement table so they can find each document's room.
-- **Document servers** run the rooms. Each room processes its messages one at a time from a queue, so two messages never change the document at once.
-- **The revision log** is the sharded database from section 9.
-- **The placement service** assigns slots to document servers. Section 12 covers failures and moves.
-- **Object storage** holds snapshots, saved versions and images.
-
-A small product can run its edges and rooms on the same servers. At this scale, keeping them separate means WebSockets stay open when a room moves. A room also sends each update to an edge once, however many of the document's clients are connected there.
-
-### Following an edit
-
-![Alice's client sends A7:31 with base 1012 through its edge to the room. The room appends revision 1013, then acknowledges it and sends it to Bob. Bob's edit B3:12 also has base 1012. The room moves its index from 11 to 14 and appends it as revision 1014, then acknowledges it and sends it to Alice.](assets/collaborative-editing/03-edit-path.svg)
-
-1. Alice's client applies `insert(5, "on ")` and shows `Ship on Friday`. It saves A7:31 in browser storage, then sends it with base 1012.
-2. The edge checks the placement table. `d42` is in slot 812, which belongs to S4, so it sends the edit there.
-3. The room takes A7:31 from its queue. It checks Alice's role and the edit's size and format, then makes sure it hasn't already stored the edit. Its head is 1012, so the edit doesn't need to be transformed. The room applies it to its copy in memory, which also checks that its indexes are valid.
-4. The room appends revision 1013 with epoch 307. After two zones have stored it, the room acknowledges A7:31 and sends revision 1013 to the edges for everyone else. Alice's client can now delete its saved copy of A7:31.
-5. Bob's edit, B3:12, arrives with base 1012. The room transforms it past revision 1013, which moves its index from 11 to 14. It then appends the edit as revision 1014.
-6. Alice's client has no unsaved edits, so it applies revision 1014 as received. Bob's client still has B3:12 unsaved when revision 1013 arrives, so it transforms both edits (section 11). Both screens end with `Ship on Friday 5pm`.
-
-The room also has to check that each edit is safe to store. Every client, and every room that loads the document later, will replay it. An insert outside the text or an unknown format could stop the document from opening for anyone (section 21).
-
-### Saving several edits together
-
-An append takes about 10 ms because it waits for another zone. If the room waited for each append before processing the next edit, one document could save only 100 edits a second.
-
-Instead, the room keeps processing edits while one append is running. It transforms each new edit past every earlier revision, including the ones still being saved. Then it applies the edit in memory and gives it the next revision number. When the append finishes, the room saves all the waiting revisions in the next transaction.
-
-![While an append with revision 1013 runs for 10 ms, the room processes three more edits and numbers them 1014 to 1016. Nobody else sees them yet. When the first append commits, the room acknowledges and sends 1013. It then saves 1014 to 1016 in one transaction, and sends them after that commits.](assets/collaborative-editing/04-batched-appends.svg)
-
-With up to 50 edits in each append, the limit rises from 100 to 5,000 edits a second. A hundred people typing 5 characters a second make 500 edits a second, so a busy document's bottleneck is sending updates to its users (section 17).
-
-The room doesn't send a revision to any client until its append commits. If an append fails the epoch or `head_rev` check, the room throws away its copy in memory and closes. Clients reconnect and send any unacknowledged edits again. Those edits keep the same ids, so an edit that had already been committed isn't stored twice.
-
-### When an append times out
-
-A timeout doesn't tell the room whether the append committed. Giving the edit another number could store it twice. The room stops sending acknowledgements. Then it reads the head row and that batch's edit ids from the database primary, because a replica might be behind:
-
-| What the room finds | What it does |
+| Primary read outcome | Room action |
 | --- | --- |
-| Its edits at the expected revisions | The append committed, so it continues. |
-| The old head and its own epoch | It sends the same transaction again. The first request may still be running, but both expect the same head, so only one can commit. If the retry fails the head check, the room reads the rows again before deciding what to do. |
-| A newer epoch | A new room has taken over, so this room closes. |
-| Anything else | It closes, and a new room loads its state from the log. |
+| Batch edit IDs appear at expected revisions | Commit succeeded; acknowledge, broadcast, and continue. |
+| `head_rev` (and owner epoch) unchanged | Retry the exact same transaction; because both require the same `head_rev`, at most one can commit. On a head-check failure, re-read before acting. |
+| Head moved to a different revision or newer owner | Discard memory and close the room; a fresh room reloads cleanly from the log. |
 
-### Why edits are saved before they're shared
+### Client state machine: one in flight, buffer, retries, and offline catch-up
 
-Inkwell could instead share each edit immediately and save it a moment later. Here's the trade-off:
+Bob's client enforces [Google Docs' rule](https://drive.googleblog.com/2010/09/whats-different-about-new-google-docs.html): at most one edit in flight at a time. Any keystrokes typed before that edit is acknowledged compose into a single local buffer. Both the in-flight edit and the buffer persist in browser storage (IndexedDB). If a tab closes with unsent work, another tab acquires a browser lock before recovering that `client_id` so two tabs never reuse the same sequence numbers concurrently.
 
-| | Save first, then share (Inkwell) | Share first, then save |
-| --- | --- | --- |
-| Delay before others see an edit | about 10 ms for the append | no append delay |
-| After a room crash | every edit someone else saw is in the log | some edits others saw may be missing from the log |
-| Work after the crash | clients resend edits that weren't acknowledged | clients can be ahead of the log, so they need a way to undo or recover missing edits |
+![Bob's client state machine across three steps: starting with "Ship Friday 5pm!", B3:12 in flight, and "!" buffered; step 1 transforms incoming rev 1013 ("on ") past both local edits, shifting B3:12 to 14 and buffer to 18; step 2 handles rev 1014 ack for B3:12 by promoting the buffer to B3:13 with base 1014.](assets/collaborative-editing/07-client-states.svg)
 
-With OT, losing a shared revision affects later edits too. Suppose Bob sees revision 1013, but it's lost before it's saved. The indexes in Bob's next edit count the three characters Alice added. The new room doesn't have those characters, so it can't use those indexes without first recovering or undoing the missing edit. An LWW edit sets a whole property value, so it doesn't depend on indexes. A client can resend it if the client still has it and knows it wasn't saved. Inkwell saves before sharing for both documents and boards, and an author never waits for the append to see their own edit.
+**(1) Receiving remote revisions while unacknowledged:** When Alice's revision `1013` arrives, Bob's client transforms `1013` past `B3:12` and then past the buffer before applying it to the screen (`Ship on Friday 5pm!`). At each step it also transforms its own pending edits past `1013`, shifting `B3:12` to `14` and `"!"` to `18`.
 
-Figma [made a different choice](https://www.figma.com/blog/making-multiplayer-more-reliable/). It writes changes to a journal in DynamoDB asynchronously, and its goal was to lose less than 1 second of changes in a crash. Before the journal, a crash could lose up to 60 seconds of changes. In 2022, Figma reported that 95% of edits were saved within 600 ms. The article doesn't say whether other users can see a change before it's saved.
+**(2) Promotion on ack:** When revision `1014` acknowledges `B3:12`, the client promotes the buffer to in-flight `B3:13` with `base: 1014` and empties the buffer. The UI displays `"Saving"` whenever either slot is non-empty and `"Saved"` only when both are empty.
 
-### Latency budget
+Because at most one edit is in flight per client, every sent edit anchors to a revision the server already committed, and the room only needs to store the last committed `client_seq` per `client_id` (rebuilt from the latest snapshot plus newer revisions and retained for at least 30 days):
 
-This is the time until Bob sees one of Alice's edits when they're in the same region:
-
-| Step | Time |
+| Arriving `client_seq` | Room behavior |
 | --- | --- |
-| Alice's client to the edge | 25 ms |
-| Edge to room, checks and transform | 3 ms |
-| Wait for an append that's already running | up to 10 ms |
-| Append committed in two zones | 10 ms |
-| Room to Bob's edge | 2 ms |
-| Edge to Bob's client, and the next frame on screen | 25 ms + up to 16 ms |
+| `last + 1` | Process as a new edit. |
+| `last` | Duplicate retry after lost ack; return `ack` for the existing revision without inserting. |
+| `< last` | Ignore; the client already received that ack before advancing. |
+| `> last + 1` | Reject and instruct the client to catch up. |
 
-That adds up to at most about 91 ms. The 300 ms p99 target leaves time for slow networks and database commits. It also covers an acknowledgement that holds up Alice's next edit, and the 100 ms frames used for busy documents (section 17).
+To drop delayed retransmissions from an older connection, every `open` handshake now assigns a monotonically increasing `session` number per `client_id`; every `edit` carries `session`, and the room rejects messages from older sessions.
 
-### Opening a document
+#### Offline catch-up (`stale_base`) and undo
 
-![With no room open, S4 checks that it owns slot 812, then loads the snapshot at revision 1000 and replays revisions 1001 to 1015. In one step, the room adds the new client and sends it the content at 1015. Revision 1016 arrives later on the same connection.](assets/collaborative-editing/05-open-and-join.svg)
+While offline, the client composes all new typing into its buffer. On reconnect, it reopens the document and resends its in-flight edit (same ID) or its buffer. Rooms keep only the latest `500` revisions in memory to protect hot rooms from expensive server-side transforms. If a returning client's `base` is more than `500` revisions behind, the room returns `reject {reason: stale_base}`, and the client initiates a combined catch-up (`catchup {after: 1012, pending: B3:12}`):
 
-If `d42` doesn't have a room, the server that owns its slot creates one. It makes sure epoch 307 is in the head row, then loads the snapshot at revision 1000 and the 15 revisions after it. Reading the snapshot takes about 50 ms, and reading the revisions takes another 10 ms. Even the most the room normally replays, 500 revisions, takes about 5 ms if each takes 10 µs.
+1. The room checks whether `pending` (`B3:12`) already committed (waiting if it is currently in an in-flight batch). Suppose it committed at revision `N`.
+2. The server composes missed revisions before `N` into one combined edit, and revisions after `N` into a second combined edit (or one combined edit if `pending` never committed).
+3. The client transforms its unsaved local edits past the combined edit(s), marking `pending` acknowledged at `N`, and then sends remaining unsaved work with the current head revision as its base.
 
-After the permission check, the room adds the client to its list and prepares the content at revision 1015 in one step. Nothing else can run between those two actions. The room sends the content, then revision 1016 and every later one, in order on the same connection. If it copied the content before adding the client to the list, revision 1016 could be committed between the two steps and the client would miss it.
-
-A returning client sends its generation and last revision. If the generation matches and the revisions are still available, the room sends only what's missing. For a large board, the client can download a recent snapshot from object storage using a short-lived URL. It then asks the room for later revisions, so the room doesn't have to send tens of megabytes. Clients also check that revision numbers have no gaps. If one is missing, they wait and ask for it.
-
-### Checking that clients match
-
-Clients and rooms must apply and transform edits in exactly the same way. Share one implementation, or run the same test cases against every implementation.
-
-Clients also check the content in production. Every 100 revisions, a client with no unsaved edits sends a hash of its content and its revision number. The room saves its own hash at each of those revisions. If they don't match, the client saves its recent edits for debugging and loads the document again. The mismatch also alerts an engineer, because reloading one client doesn't fix the bug.
-
----
-
-## 11. The client: unsaved edits, retries and offline work
-
-### Typing while an edit is being saved
-
-At revision 1012, Bob's client shows `Ship Friday`. Bob types ` 5pm`, and the client sends B3:12. Before it's acknowledged, Bob types `!`. The client doesn't send a second edit yet. It keeps `!` in its **buffer** and combines any new typing with it. The edit it has sent, B3:12, is **in flight**.
-
-![Bob's client starts with "Ship Friday 5pm!" on screen, insert(11, " 5pm") in flight and insert(15, "!") in the buffer. When revision 1013 inserts "on " at index 5, the two edits move to 14 and 18, and the screen changes to "Ship on Friday 5pm!". After revision 1014 is acknowledged, "!" is sent as B3:13 with base 1014 and becomes revision 1015.](assets/collaborative-editing/06-client-states.svg)
-
-| What happens | Screen | In flight | Buffer |
-| --- | --- | --- | --- |
-| Bob types ` 5pm`, then `!` | `Ship Friday 5pm!` | B3:12 `insert(11, " 5pm")`, base 1012 | `insert(15, "!")` |
-| Revision 1013 arrives: `insert(5, "on ")` | `Ship on Friday 5pm!` | B3:12 `insert(14, " 5pm")` | `insert(18, "!")` |
-| B3:12 is acknowledged as revision 1014, so the buffer is sent | `Ship on Friday 5pm!` | B3:13 `insert(18, "!")`, base 1014 | empty |
-| B3:13 is acknowledged as revision 1015 | `Ship on Friday 5pm!` | empty | empty |
-
-When revision 1013 arrives, the client transforms it past the in-flight edit and then past the buffer. It then applies the result to the screen. At each step, it also transforms its own edit past the incoming revision, so the next pair is written for the same text. If a buffered edit has nothing left to do, the client drops it. It still sends an in-flight edit, even if it no longer changes anything, because it needs an acknowledgement for that id.
-
-With one edit in flight, its base is always a revision the room has stored. [Google described the same rule for Docs](https://drive.googleblog.com/2010/09/whats-different-about-new-google-docs.html) in 2010. The server kept the revision log, but didn't need to track each client's state. On a slow connection, each edit contains everything typed while the previous one was being saved. It doesn't slow down the author's own screen, but other people see those changes later.
-
-### Losing an acknowledgement
-
-Suppose the room stores B3:12 as revision 1014, but Bob loses the connection before the acknowledgement arrives. Bob's client doesn't know that the edit was stored. It reconnects with `have: 1012` and sends B3:12 again with the same id. The room finds it at revision 1014 and doesn't store it again. The client receives 1013, then sees its own id in 1014 and treats that as the acknowledgement. If it had created a new id, everyone would see ` 5pm` twice.
-
-### Working offline
-
-While offline, the client combines new edits into the buffer. It saves the buffer and any in-flight edit in browser storage. When it reconnects, it opens the document again and resends the in-flight edit with the same id and its latest base. If it had nothing in flight, it sends the buffer as the next edit. The room keeps the latest 500 revisions in memory, so it can transform an edit with a recent base.
-
-Each `open` starts a new session, and every edit includes its session number. For each client id, the room accepts edits only from the latest session. This drops any delayed copy from an older one.
-
-If the base is too old, the room rejects the edit with `stale_base`. This protects a busy room from spending its time on one returning client. The client asks for a combined catch-up, and then:
-
-1. The room checks whether it has already stored the client's in-flight edit. If the edit is waiting to be saved, the room waits for that append to finish. If the edit has been stored, the room finds its revision, N.
-2. If the edit has been stored, the server combines the missed revisions before N into one edit and those after N into another. If it hasn't, the server combines all the missed revisions.
-3. The client transforms its unsaved edits past the combined edits. At revision N, it treats its own edit as acknowledged.
-4. The client sends its next unsaved edit with the current revision as its base. If its in-flight edit hasn't been stored, it sends that edit first with the same id.
-
-Suppose a client has 5,000 unsaved edits and has missed 20,000 revisions. Transforming each edit past each revision takes 100 million operations. Combining the edits on each side leaves only two large edits to transform, or three if the server has to split the missed revisions at revision N. The cost depends on how much text and formatting those edits contain.
+Composing both sides turns `5,000` offline edits against `20,000` missed revisions from `100 million` pairwise transforms into two large composed transforms.
 
 > [!CAUTION]
-> A combined catch-up can give a different result from transforming past each revision separately. Start with `ab`. The client's unsaved edit is `insert(0, "X")`. The missed revisions are `insert(1, "Q")` and then `delete(0)`. Transforming past them separately gives `XQb`, but transforming past their combined edit gives `QXb`. The client must update its edit first and then send it with the current base. If the room transformed the old edit itself, the client and server could end up with different text.
+> Composing missed revisions before transforming does not always produce the exact same result as transforming past each revision individually. Starting from `ab`, client edit `insert(0, "X")` transformed sequentially past `insert(1, "Q")` then `delete(0)` produces `XQb`, whereas transforming past their composition produces `QXb`. Therefore, the client must rebase locally and send the rebased edit with the current head as base; the room must never transform an old-base edit against a composed diff behind the client's back, or client and server will diverge.
 
-### When the server can't accept an edit
+Three other rejection cases require preserving user work safely:
 
-- If the person's access has been removed, the room rejects the edit with `not_allowed`. The client makes the document read-only but keeps the unsaved text on the device, where the user can copy it.
-- If the client has been offline for more than 30 days, the revisions it needs may have been deleted. It first saves its unsaved content and the last content it synced. Then it loads the current document and shows what changed between the two saved copies. The person chooses which changes to add as new edits.
-- If an edit is invalid or too large, the client saves a copy of its text, returns to the last server revision, and offers the saved text as a copy.
+- **`not_allowed`:** Switch the view to read-only while keeping unsaved text locally so the user can copy it out.
+- **Offline > 30 days (revisions pruned):** Save local unsaved content and last synced content, load the current server head, and present a diff UI so the user selectively applies changes as fresh edits.
+- **`invalid` or `too_large`:** Reload server head and offer the local text as an exportable copy.
 
-The app shows "Saving" while it has edits in flight or in its buffer. It shows "Saved" only when both are empty.
-
-### Undo
-
-Undo is a new edit. Each client keeps inverse edits for its own recent changes. If Alice undoes A7:31, the client sends an edit that deletes `on `. When another revision arrives, the client transforms these inverse edits past it, so they still refer to the right text. On a board, undo changes a property only if it still has the value that person set. If someone else has changed it since, undo leaves it alone. [CRDTs and Operational Transformation](../09-specialized-structures/04-crdts-and-operational-transformation.md#undo) has a worked example for text.
+For undo, each client records inverse edits for its own recent changes and transforms those inverses past every arriving revision so they always target the author's own text without undoing other people's work ([CRDTs and Operational Transformation](../09-specialized-structures/04-crdts-and-operational-transformation.md#undo)).
 
 ---
 
-## 12. One owner for each document
+## 5. Single-owner routing, leases, and fenced takeover
 
-### Assigning documents to servers
+### Why stateless servers and bare consistent hashing fail
 
-![d42 hashes to slot 812. The placement table assigns slot 812 to S4 with epoch 307. S4 renews one 10-second lease for the whole server, and edges keep a copy of the table. d42's head row also has epoch 307, which the database checks on every append.](assets/collaborative-editing/07-placement.svg)
+Scaling from one Document Server to hundreds introduces three failure modes:
 
-An edge hashes `d42` to slot 812, then finds S4 in its copy of the placement table. If the table has changed but the edge's copy hasn't, S4 replies that it no longer owns the slot. The edge refreshes the table and tries again.
+1. **Split-brain ordering:** Routing Alice's and Bob's edits to two stateless servers lets both assign revision `1013` in memory, forking the document's history.
+2. **Zombie owners during pauses:** Bare consistent hashing lets two servers briefly disagree on cluster membership during a rollout or GC pause. Server `S4` pauses while holding Bob's `B3:14`; server `S9` claims `d42` and moves on; `S4` wakes up and writes a stale revision.
+3. **WebSocket drops on room moves:** Terminating WebSockets directly on Document Servers forces thousands of clients to reconnect every time a room moves or a server deploys, and makes a room send duplicate copies to the same client network.
 
-Each document server renews one 10-second lease every 3 seconds. All its slots depend on that lease. With 400 servers, that's about 130 renewals a second. A lease for every room would need 2.7M a second. When a server's lease expires, the placement service assigns its 164 slots to other servers and gives each slot a new epoch.
+### Separating edges from document servers and slot placement
 
-Hashing can choose a server, but it can't prevent two servers from claiming the same document. During a change, servers can have different lists of which servers are available. Both S4 and S9 could then think they own `d42`. Even when S4's lease expires, the log also needs a way to reject S4's appends. That's why it checks the epoch.
+Inkwell splits connection handling from document ownership using three elements:
 
-### Taking over safely
+- **Edge Servers:** Hold persistent client WebSockets, authenticate sessions, manage send queues, and cache the routing table. When a room moves from `S4` to `S9`, client WebSockets stay open on their Edge Server.
+- **Virtual slots (`65,536`):** Every document maps deterministically to a slot via `hash(doc_id) mod 65,536` (`d42` hashes to slot `812`). Managing `65,536` slots instead of `8 million` individual documents keeps placement metadata small and fast to watch.
+- **Placement Service:** Assigns every slot to one Document Server and mints a globally monotonic `epoch` number on every assignment (`812 -> (S4, 307)`).
 
-S4 owns slot 812 and has saved revision 1015. Bob's next edit, B3:14 `insert(8, "next ")`, is waiting in S4's memory. S4 last renewed its lease at 0 seconds and then pauses:
+#### Placement store and epoch key design
 
-![At 0 seconds, S4 renews its lease and pauses with B3:14 waiting. At 10 seconds, its lease expires. At 10.5 seconds, S9 gets slot 812 with epoch 312. It puts 312 in the head row, reads revisions through 1015, and opens the room. Bob resends B3:14, and S9 saves it as revision 1016. At 15 seconds, S4 wakes and tries to append with epoch 307. No row matches, so nothing is saved and S4 closes its room.](assets/collaborative-editing/08-takeover.svg)
+The Placement Service runs on a strongly consistent coordination store (**etcd** across 3 or 5 availability zones; ZooKeeper or Durable Objects are alternatives, as in [tldraw's sync template](https://tldraw.dev/docs/sync)). It serves a few hundred lease renewals/s, `65,536` slot mappings, and live watch notifications to Edge and Document Servers.
 
-1. S4's lease expires at 10 seconds. At 10.5 seconds, the placement service assigns slot 812 to S9 with epoch 312.
-2. When a client opens `d42` on S9, S9 records epoch 312 in the head row before it reads any revisions. The update is shown below.
-3. After that update commits, S9 reads the latest snapshot and every revision through 1015. No append with epoch 307 can commit after the update.
-4. Bob's client opens `d42` again through its edge and resends B3:14. S9 saves it as revision 1016, and the text becomes `Ship on next Friday 5pm!`.
-5. S4 wakes at 15 seconds and tries to append its copy of B3:14. The head row has epoch 312, so S4's update matches no rows and the transaction rolls back. S4 closes its room.
+![Edge routing, Placement Service storage layout in etcd, and the doc_heads epoch gate. Step 1: 72 Edge Servers cache slot_owner and route d42 (slot 812) to Document Server S4. Step 2: S4 renews one 10-second server_lease every 3 seconds covering all its slots. Step 3: S4 passes epoch 307 to the Revision Log's doc_heads gate on every append.](assets/collaborative-editing/08-placement-and-store.svg)
 
-This is the update from step 2:
+**(1) Edge slot routing:** An Edge hashes `d42` to slot `812`, looks up `S4` in its watched local copy of `slot_owner`, and forwards the message. If its cache is stale, `S4` rejects with `not_owner`, prompting an immediate table refresh.
+
+**(2) One lease per server, not per room:** Each of the `400` Document Servers renews a single `10-second` `server_lease` every `3 seconds` (`~133` renewals/s total, versus `2.7M/s` if each of `8M` rooms held its own lease). All `~164` slots owned by `S4` depend on that one lease.
+
+**(3) Database epoch fencing:** Extend `doc_heads` from Section 4 with an `epoch` column (minted from etcd's single global counter so even moving `d42` to a dedicated server strictly increases `epoch`). Every Revision Log append now enforces:
+
+```sql
+UPDATE doc_heads SET head_rev = 1013
+ WHERE doc_id = 'd42' AND epoch = 307 AND head_rev = 1012;
+```
+
+### Safe takeover from a paused owner
+
+Suppose `S4` owns slot `812` (`epoch 307`), has committed revision `1015`, holds Bob's `B3:14` (`insert(8, "next ")`) in memory, renews its lease at `t = 0 s`, and freezes in a 15-second GC pause:
+
+![Fenced takeover timeline: step 1, S4 freezes at 0 s holding B3:14 until its lease expires at 10 s; step 2, S9 receives slot 812 with epoch 312 at 10.5 s, writes epoch 312 to doc_heads BEFORE reading revisions through 1015; step 3, Bob resends B3:14 and S9 commits rev 1016; step 4, S4 wakes at 15 s and its epoch 307 append matches 0 rows and rolls back.](assets/collaborative-editing/09-takeover.svg)
+
+**(1) Lease expires:** At `10 s`, `S4`'s lease expires. At `10.5 s`, the Placement Service reassigns slot `812` to `S9` with `epoch = 312`.
+
+**(2) Fence before reading:** Before reading any revisions for `d42`, `S9` atomically writes `epoch = 312` into `doc_heads`:
 
 ```sql
 UPDATE doc_heads SET epoch = 312
  WHERE doc_id = 'd42' AND epoch < 312
-RETURNING head_rev;   -- 1015
+ RETURNING head_rev;   -- returns 1015
 ```
 
-If S4's append had committed before S9's update, `head_rev` would be 1016 and S9 would load B3:14 from the log. When Bob resent the edit, S9 would find its id and acknowledge revision 1016. Either way, the log has it once.
+Once that update commits, no stale append from `epoch 307` can ever commit. Only then does `S9` load the latest snapshot and revisions through `1015`. (If the update hits zero rows, `S9` reads `doc_heads`: if it already wrote `312` on an earlier retried attempt, it drains any in-flight local append and proceeds; if `epoch > 312`, a newer owner took over and `S9` aborts.)
 
-The update might return no row. If S9 reads the row and finds epoch 312, it already recorded the epoch before. This can happen if its first response was lost, or if a room is reopening on S9. If the epoch is higher, another server has taken over and S9 doesn't open the room. Before reopening a room with the same epoch, S9 must wait for any append from the old room to finish. If it can't tell, the head check stops the next append, and the room reloads before trying again.
+**(3) Client retry commits once:** Edges notify clients to reopen `d42` on `S9`. Bob's client resends `B3:14`, and `S9` commits it as revision `1016`. (Had `S4` committed `1016` right before step 2, `S9` would have read `1016`, recognized `B3:14`'s ID, and acknowledged `1016` without duplicating it.)
 
-> [!WARNING]
-> S9 must record epoch 312 before reading the log. Otherwise, S4 could commit revision 1016 after S9 has finished reading at 1015. S9's next append would fail, but until then people could see old text in a quiet document. Figma uses a [lock table and conditional journal writes](https://www.figma.com/blog/making-multiplayer-more-reliable/). Its servers use strongly consistent reads, and read the journal only after taking ownership.
-
-### What the lease and epoch each do
-
-| | Lease | Epoch |
-| --- | --- | --- |
-| Stored in | placement service | the document's head row |
-| What it does | Detects that a server has stopped, so its slots can move | Stops a replaced room from saving edits |
-| What it can't do | Stop a paused server whose append arrives later | Detect a failed server, or stop an old room from showing old text |
-
-[Consensus, Leases, and Fencing](../06-consistency/05-consensus-leases-and-fencing.md) explains why clocks and leases can't replace the epoch check.
-
-The epoch check also makes it safe to move a slot before its lease expires. For example, the placement service could move S4's slots if many edges report refused connections. Waiting for the lease avoids moving documents when a server is only briefly slow.
-
-An old room might have no edits to append, so its epoch never gets checked. Each server watches the placement table and closes its rooms in any slot that has moved. A server that can't reach the placement service may miss that change. Once its lease expires, it stops starting rooms. It also checks a room's head row before letting in another client. Rooms with no recent appends check their head rows every 30 seconds. If the epoch has changed, the room closes, and its clients open the document again on the new owner.
-
-### How long a failed server takes to recover
-
-If a server fails just after renewing its lease, that lease takes 10 seconds to expire. Assigning a new owner takes about half a second. The edges then reopen the rooms their clients were using. The failed server's 164 slots move to as many as 164 other servers, with about 122 rooms in each slot. Inkwell spreads these openings over about 2 seconds for each server, and opens rooms with unsaved edits first.
-
-The last of those rooms should open in about 12 to 14 seconds, which is within the 15-second target. During that time, people can keep typing in their clients, but they can't see each other's new edits. Once the rooms reopen, clients send their unsaved edits again.
-
-### Planned moves and deploys
-
-When a server is restarting, its slots move a few at a time. Each old room stops accepting new edits, saves the ones it has already numbered, and tells the edges that it's moving. The placement service gives the slot to the new server with a higher epoch. Edges keep the WebSockets open and tell each client to open the document again. Each client sends its last revision to the new room and resends its unacknowledged edit. The pause is usually under a second. If the old server doesn't answer, the new epoch still makes the move safe.
-
-Only a few servers restart at once, so loading thousands of rooms doesn't slow the log and object storage for everyone.
-
-### When the placement service is down
-
-Servers can't renew their leases during a placement outage. If every room closed when its lease expired, 8M open documents would close at once. Instead, existing rooms keep saving edits because the log still checks every append's epoch. Rooms with no appends check their head rows every 30 seconds. If all 8M rooms did this, they'd make about 270K reads a second, or 1,300 on each log shard. Edges keep using their current placement table.
-
-No rooms can move until the placement service returns. If a document server fails during that time, its documents can't be edited. Servers whose leases have expired don't start new rooms either, so nobody can edit a document that isn't already open. Inkwell can still show one read-only by loading its latest snapshot and revisions from storage. Run the placement service on three or five replicas in different zones, and keep the edit path independent of it once a room is open.
-
----
-
-## 13. Snapshots, version history and restore
-
-![d42's revision log and the snapshot at revision 1000. A room loads that snapshot and then replays revisions 1001 to 1015. To see 3 pm on Tuesday, history replays from the snapshot at 500 to revision 842. To restore revision 1012, the room adds an edit as revision 1016 and keeps the existing revisions.](assets/collaborative-editing/09-history.svg)
-
-### Writing a snapshot
-
-Every 500 committed revisions, the room copies its content and the last edit number for each client. It also writes a snapshot when a document with new revisions closes. Only committed revisions are included, never edits waiting to be saved. The room uploads the file and then adds a row for it in `snapshots`. If the upload succeeds but the row doesn't, a cleanup job deletes the unused file after a week.
-
-A room can write a valid snapshot even after another server takes over, because committed revisions don't change within a generation. If the old owner and the new owner each write a snapshot at revision 1000, both are valid, even if their files have different hashes.
-
-More frequent snapshots make documents faster to open, but they use more storage writes. A snapshot every 500 revisions normally keeps the part to replay to 500 × 200 bytes = 100 KB. If snapshots fail, that part keeps growing. Alert when a document has more than 2,000 revisions since its last snapshot.
-
-### Viewing an older version
-
-To show `d42` at 3 pm on Tuesday, Inkwell finds the last revision with `committed_at` at or before that time. In this example, that's 842. It loads the snapshot at 500 and replays revisions 501 to 842. Each revision has a `user_id`, so the page can show who made each change.
-
-Old snapshots that aren't saved versions are kept for as long as Inkwell keeps the revisions after them. Once it deletes those revisions, people can open only saved versions from that period.
-
-### What to keep
-
-| Age | What's kept | What people can do |
-| --- | --- | --- |
-| Up to 30 days | every revision | open any revision or point in time |
-| Up to 1 year | named versions, plus at most one automatic version a day | open those versions |
-| Over 1 year | named versions, plus one automatic version a month | open those versions |
-
-Inkwell makes an automatic version when an editing session ends, after 10 minutes without changes. It keeps all of them for 30 days, then thins them out as shown in the table. [Google Docs](https://developers.google.com/workspace/drive/api/guides/change-overview) may combine editor revisions too, so its API might not list every change. Before deleting revisions, Inkwell follows the checks in section 7.
-
-### Restoring an older version
-
-Suppose Alice restores revision 1012 from 1015. The current text is `Ship on Friday 5pm!`, and revision 1012 says `Ship Friday`. The room compares the two and creates one edit: keep 5 characters, delete 3, keep 6, and delete 5. It stores the edit as revision 1016, and other clients apply it like any other revision. Revisions 1013 to 1015 stay in the history, so Alice can undo the restore. If another edit arrives with base 1015, it's transformed past 1016 as usual.
-
-Don't restore by changing `head_rev` back to 1012. A later edit would then try to reuse number 1013, while some clients might already have revision 1015.
-
----
-
-## 14. Formatting, comments and structure
-
-Inkwell stores a document as one long sequence. Each character can have attributes such as `bold`. An edit goes through the sequence from the start, keeping, inserting, deleting or formatting runs of characters. In the examples, `insert(8, "next ")` means "keep 8 characters, then insert". `format(5, 14, bold)` makes the characters from index 5 up to, but not including, 14 bold.
-
-### Inserting text in a phrase someone else is making bold
-
-Go back to revision 1015, `Ship on Friday 5pm!`. Alice makes `on Friday` bold with `format(5, 14, bold)`. Concurrently, Bob uses `insert(8, "next ")` to add `next ` before `Friday`. Alice wants the whole phrase to be bold, and the new word is now inside it.
-
-![Bob's insert becomes revision 1016. Without a formatting rule, every screen agrees but "next " isn't bold. If only the range grows, the server makes "on next Friday" bold, but Alice's client doesn't make "next " bold, so the copies differ. With the rule in both directions, every screen makes "on next Friday" bold.](assets/collaborative-editing/10-formatting.svg)
-
-Suppose the room stores Bob's insert first, as revision 1016. There are three possible rules:
-
-| Transform rule | Server, after Alice's format | Alice's client, after Bob's insert |
-| --- | --- | --- |
-| Formatting doesn't apply to concurrent inserts | `next ` isn't bold | `next ` isn't bold |
-| The bold range grows around the insert | all of `on next Friday` is bold | `next ` isn't bold, so the copies differ |
-| The range grows, and an insert strictly inside a formatted range gets its formatting | all of `on next Friday` is bold | all of `on next Friday` is bold |
-
-The first rule meets TP1, but it doesn't do what Alice wanted. [Quill's Delta library](https://github.com/slab/delta) works this way. Google's [2010 description](https://drive.googleblog.com/2010/09/whats-different-about-new-google-docs_22.html) says that a style range grows around an insert: transforming `bold 10-20` past a three-character insert at 15 gives `bold 10-23`. The post doesn't describe the other direction.
-
-The second rule fails because it covers only one direction. The server transforms Alice's format past Bob's insert, and the range grows to `format(5, 19, bold)`. Alice's client has already made the old text bold, so it transforms Bob's insert past Alice's format. If that insert doesn't get the formatting, `next ` isn't bold on Alice's screen and the copies differ. The last rule handles both transforms, so both copies match. A complete editor also needs these rules:
-
-- If text is inserted at the start or end of a formatted range, the transform doesn't change its formatting. When someone types it, their editor chooses the formatting and includes it in the insert.
-- If concurrent edits set different attributes, such as bold and red, the text gets both.
-- If they set the same attribute, such as red and blue, the value in the later revision wins.
+**(4) Zombie fenced out:** At `15 s`, `S4` wakes up and tries to append `B3:14` with `epoch = 307`. `doc_heads` holds `312`, so the update matches `0` rows, rolls back, and `S4` closes its room.
 
 > [!WARNING]
-> Run random tests of TP1 that include formatting, overlapping ranges, deletes, and inserts at both edges of a range. Check the intended formatting separately, because the first rule passes TP1 but leaves `next ` plain.
+> `S9` must record `epoch = 312` in `doc_heads` before reading the Revision Log. If `S9` read `1015` first, `S4` could still commit `1016` right after `S9`'s read, leaving `S9` serving stale text on a quiet document until its next append failed. [Figma](https://www.figma.com/blog/making-multiplayer-more-reliable/) enforces the same order using a lock table and strongly consistent reads taken only after acquiring ownership.
 
-Attaching bold to character ids, as Peritext does, isn't part of Inkwell's OT design because its characters don't have permanent ids. Peritext fits the CRDT version in section 20.
-
-### Comments
-
-Suppose Alice selects `Friday` and adds comment `c7`. Inkwell first saves its text, its author and the quoted text, `Friday`. Alice's client then sends an edit that adds the attribute `comment:c7` to those six characters. This mark moves with the characters, like their formatting. The inside-the-range rule also applies to marks. Each comment has its own attribute, so marks can overlap.
-
-- If the edit that adds the mark is never stored, a cleanup job removes the comment. It waits at least 30 days, so a mark created offline still has time to arrive. The job checks whether the edit was stored, even if no marked text is left.
-- Pasting text removes its comment marks. Otherwise, the copy would point to the original comment.
-- If someone deletes all the marked characters, the comment has no mark left, but it keeps the quoted text. This also happens if Alice adds the comment while Bob deletes the text and Bob's edit is stored first. Alice's mark then has no characters to apply to.
-
-The room checks that a commenter sends only suggested edits and changes to their own comments' marks. Deleting a comment also removes its marks.
-
-### Suggested edits
-
-In suggesting mode, inserted text has an attribute such as `suggest_insert:s3`. Text someone suggests deleting stays in the document with `suggest_delete:s3`. To accept a suggestion, the app deletes the text marked for deletion and removes the mark from the inserted text. To reject it, the app deletes the inserted text and removes the deletion mark.
-
-If one reviewer accepts a suggestion while another rejects it, and both send normal edits, the document can lose both the original text and its replacement. Instead, each client asks the room to resolve `s3`, and the room creates the edit. The first decision wins, and the second reviewer is told that `s3` has already been resolved. The request includes its base. If the suggestion has changed since then, the room asks the reviewer to look at it again.
-
-### Paragraphs, tables and blocks
-
-When Alice presses Enter, Inkwell inserts a line-break character. The text after the break doesn't change, so if Bob is typing there, the normal transform moves the edit.
-
-Some editors make each paragraph a separate object, or **block**, with its own text. If Alice presses Enter in the middle of a block, the second half moves to a new block. An edit Bob makes to that half at the same time may still point to the old one. The editor needs a rule to find the text in the new block. [Notion's CRDT](https://www.notion.com/blog/how-notion-handles-concurrent-editing-with-crdts) keeps an id for the text when a block is split, along with search labels that show which piece of it each block holds.
-
-Tables need ids for their rows, columns and cells. If one person deletes a row while another types in it, the product might let the deletion win and keep the cell text in history. Another choice is to restore the row. Either way, the room uses the same rule whichever edit arrives first.
-
----
-
-## 15. Boards: objects, dragging and large canvases
-
-Board `w9` has a note with id `A7-204`. This section calls it N5, and uses similar short names for other objects. At revision 57, N5 is white, at (100, 80), inside frame F2. For each property, the room keeps the value from the latest revision that set it.
-
-### Last write wins for each property
-
-Alice moves N5 to (400, 120) while Bob makes it yellow. They change `pos` and `color`, so both changes are kept. If Alice and Bob move N5 to different places, the position in the later revision wins. The other position is lost, but the note itself is still there and someone can move it again. Replacing a whole paragraph of text that way would lose too much work.
-
-A property edit doesn't need a base revision because setting `pos` doesn't depend on its old value. The room checks it and gives it a revision number. One edit can update several properties or objects, such as moving 30 selected notes. The whole edit becomes one revision, so nobody sees a partly moved group.
-
-### Showing your own change without flickering
-
-Alice moves N5 to (400, 120). Before that move is saved, Bob's move to (250, 300) becomes revision 58. If Alice's client simply applied each update, N5 would jump to Bob's position and then back again when Alice's move became revision 59.
-
-![Alice's client has two layers. The server layer starts at (100, 80), and the local layer has (400, 120), so Alice sees (400, 120). Revision 58 changes the server layer to (250, 300), but the screen doesn't change. After revision 59 is acknowledged, the server value is (400, 120) and the local layer is empty. If Alice's edit is rejected, the screen shows (250, 300).](assets/collaborative-editing/11-board-layers.svg)
-
-The client keeps two layers for each property. The **server layer** has the latest stored value, and the **local layer** has Alice's value until it's acknowledged. If there's a local value, it's the one shown on screen:
-
-| What happens | Server `pos` | Local `pos` | Alice sees |
+| Mechanism | Stored in | Guarantee provided | Limit |
 | --- | --- | --- | --- |
-| Before the drag | (100, 80) | none | (100, 80) |
-| Alice drops N5 | (100, 80) | (400, 120) | (400, 120) |
-| Revision 58 arrives from Bob | (250, 300) | (400, 120) | (400, 120) |
-| Alice's edit is acknowledged as revision 59 | (400, 120) | none | (400, 120) |
-| If Alice's edit is rejected instead | (250, 300) | none | (250, 300) |
+| Server lease (`10 s`) | Placement Service (etcd) | Detects a stopped server so its slots can move | Cannot stop a paused server whose append arrives late |
+| Monotonic `epoch` | `doc_heads` in Revision Log | Blocks a replaced room from committing any edit | Cannot detect a crashed server, or stop an idle old room from serving stale reads |
 
-If Alice moves N5 again before the first move is acknowledged, that acknowledgement updates the server layer but leaves the newer local value in place. The server still sends values for properties with local changes, so a rejected edit can fall back to the right value. [Figma](https://www.figma.com/blog/how-figmas-multiplayer-technology-works/) also keeps showing unacknowledged changes, and discards incoming values that conflict with them.
+To close the idle-room loophole (where an old room never appends, so `doc_heads` never rejects it), Document Servers watch `slot_owner` and close rooms in moved slots immediately. If a partitioned server misses the watch and its lease expires, it stops opening new rooms, checks `doc_heads` before admitting any new client, and polls `doc_heads` every `30 seconds` for quiet rooms, closing any room whose epoch advanced ([Consensus, Leases, and Fencing](../06-consistency/05-consensus-leases-and-fencing.md)).
 
-### Deletes, parents and layers
+#### Planned deploys and Placement Service outages
 
-- If Alice deletes N5 before Bob's move reaches the room, the room rejects Bob's edit with `object_deleted`. If Bob moved several notes, the room drops only the change to N5 and says so in the acknowledgement. Undoing the delete recreates N5 with the same id, using the values Alice's client kept. In Figma's 2019 design, the client that deletes an object keeps its data for undo.
-- A frame can contain notes and other frames. When the room deletes a frame, it deletes everything inside it in the same revision. If another client adds a note to the frame first, the note is deleted too. If the note arrives after the delete, the room rejects it because its parent is gone.
-- If Alice moves frame F1 into F2 while Bob moves F2 into F1, accepting both would create a loop. The room rejects the second move. Figma's server does the same.
+During a rolling deploy, slots drain a few servers at a time: old rooms stop accepting new edits, flush pending batches, notify edges, and hand off to the new owner with a higher epoch. WebSockets stay open on the Edge and clients pause for under `1 second`.
 
-Each object's `order` is a **fractional index**, a string that sorts between its neighbours. Putting a note between `a` and `b` might give it `aV`. Reordering one note changes only its `place`, not the other notes. If two clients choose the same value under the same parent, the room gives the second note a different value between `aV` and `b`. The acknowledgement includes the new value. Figma's server also [assigns a unique position to the second insert](https://www.figma.com/blog/realtime-editing-of-ordered-sequences/) when two positions would otherwise be identical.
+If the Placement Service itself goes down, Document Servers cannot renew leases. Closing all `8 million` rooms on lease expiry would cause a total outage. Instead, already-open rooms continue committing because `doc_heads` still enforces their epochs; idle rooms continue their 30-second head-row check (`8M / 30 s ≈ 270K reads/s`, or `1,350 reads/s` per shard), and Edges continue routing via their cached table. During the outage, slots cannot move and servers with expired leases refuse to open cold rooms for editing (cold documents still open read-only from storage).
 
-Repeated inserts in the same place make these strings longer. If one gets too long, the room gives all of that parent's children new values in one revision. Two groups of objects added at the same place can also end up mixed together. People can fix that on a board, but it would scramble words in text.
+### Edge and document server fleet sizing
 
-If two people change a note's text as an LWW property, one whole change is lost. When people need to edit a note's text together, give its text the OT rules in this note. Its revisions still go through the board's room.
-
-### Dragging an object
-
-A drag can create 60 positions a second. Saving each one would add 60 revisions a second, but only the final position needs to be saved.
-
-![While Alice drags N5, the client sends its position in presence updates at up to 10 a second. These aren't saved. When Alice drops it, the client sends one edit, set(N5, pos = (400, 120)), which is saved as a revision. If Alice's client disconnects during the drag, the preview expires and everyone sees the last saved position.](assets/collaborative-editing/12-drag.svg)
-
-During the drag, the client sends the current position as a **drag preview**, up to 10 times a second. Previews go through presence (section 16), so a newer position can replace an older one that hasn't been sent. When Alice drops N5, the client sends `set(N5, pos = (400, 120))`. Once that edit commits, other clients remove the preview and show the saved position. If Alice's client disconnects during the drag, the preview expires and everyone sees the last saved position.
-
-### Loading only part of a large board
-
-A board with 100,000 objects at 500 bytes each is about 50 MB. Its snapshot is split into pages and smaller areas. A client first loads the part on screen, plus anything needed to draw it.
-
-![Alice's view includes N5, frame F2, and an arrow to N8. Because the arrow needs N8, the client also loads N8 from outside the view. When N5 moves into view, the room sends the whole note. When N5 moves out, the room tells the client to remove it.](assets/collaborative-editing/13-board-area.svg)
-
-The room keeps a spatial index and a list of the areas each client can see. When a saved move changes N5's position, the room checks whether N5 was visible to the client before and after:
-
-| Before the move | After the move | What the client gets |
-| --- | --- | --- |
-| outside | outside | no object update |
-| inside | inside | the changed property |
-| outside | inside | N5 and everything needed to draw it |
-| inside | outside | a message to remove N5, unless another visible object needs it |
-
-A visible arrow might point to N8 outside the view. The client needs N8's position to draw the arrow, so the room sends N8 and its later changes too. When a move, link or parent changes what the client needs, the room updates that set.
-
-Each message gives the range of revisions it covers, so skipping objects outside the view doesn't look like a gap. When Alice pans to a new area, the room adds it to the client's subscription and reads its state at the current revision in one step. The client gets that state before any later updates. For content checks, it hashes only the objects it has loaded.
-
-Figma's [dynamic page loading](https://www.figma.com/blog/speeding-up-file-load-times-one-page-at-a-time/) uses a graph of what each object depends on to choose which changes to send. It reported a 33% speed-up on its slowest, most complex file loads and 70% fewer nodes in the client's memory. Editors may need more than what's drawn on screen. For example, editing a component can also change its instances on other pages.
-
----
-
-## 16. Presence: cursors, selections and pointers
-
-Presence shows who's here and what they're looking at or doing. It includes cursors, selections, pointers, visible areas and drag previews. The room keeps each client's latest state in memory. It isn't saved as a revision or included in a snapshot, so a late or lost update doesn't affect the document.
-
-### A cursor belongs to a revision
-
-After revision 1015, Bob's cursor is at index 8, just before `Friday`. Bob's client sends `cursor: 8, rev: 1015`. The same index can point somewhere else in another revision. If Alice has already applied Bob's next edit, revision 1016 (`insert(8, "next ")`), the client moves Bob's cursor from 8 to 13.
-
-![Bob's cursor is at index 8 in revision 1015, "Ship on Friday 5pm!". Alice's client has applied revision 1016, which inserts "next ", so it shows Bob's cursor at 13, still before "Friday". If Alice's client were at revision 1014, it would wait for revision 1015 before showing the cursor.](assets/collaborative-editing/14-presence.svg)
-
-- If the cursor is from an older revision, the client transforms its index past the revisions after it. Then it moves the index past its own unsaved edits.
-- If the cursor is from a newer revision, the client waits until it has applied that revision. Meanwhile, it keeps only the latest state from that person.
-- If the client no longer has the revisions it needs, it ignores the cursor and waits for a new one.
-
-This example treats Bob's cursor as attached to `Friday`, the text on its right. If text is inserted exactly at the cursor, the app needs to choose whether to attach the cursor to the text on its left or right. Every client must use the same rule. If Bob selects text, presence sends the start and end. Each client moves both.
-
-### Sending one frame instead of every movement
-
-A **presence frame** combines recent updates and keeps only the latest from each person. A room sends at most one frame every 100 ms. It sends each edge one copy of the frame, and the edge sends it to that document's clients. The table assumes everyone's pointer is moving. It doesn't count messages for joining, leaving or refreshing presence:
-
-| Method | 20 people | 100 people |
-| --- | --- | --- |
-| Each pointer is sent to every other person 60 times a second | 22,800 messages/s | 594,000 messages/s |
-| Each pointer is sent 10 times a second | 3,800 messages/s | 99,000 messages/s |
-| Each client gets 10 combined frames a second | 200 messages/s | 1,000 messages/s |
-
-Frames reduce the number of messages, not the pointer data in them. A frame with 20 bytes for each of 100 people is 2 KB. Sending 10 a second to 100 clients takes about 16 Mbit/s. Show each client only the 50 nearest cursors, and list the other people by name or as a count. Figma allows [up to 200 cursors](https://help.figma.com/hc/en-us/articles/1500006775761). In Inkwell, viewers don't send pointers.
-
-Presence and document edits can share a WebSocket, but use separate queues. Send edits first, while leaving some capacity for presence. If the presence queue is full, replace a person's older state with the new one. If a client's edit queue is full, stop sending, then have the client reconnect and catch up. Don't drop individual revisions.
-
-### When someone leaves
-
-When a client disconnects, its edge tells the room, which removes that client's presence. An edge can crash before sending that message, so clients also refresh their presence every 10 seconds. The room removes a client it hasn't heard from in 30 seconds. [Yjs awareness](https://docs.yjs.dev/api/about-awareness) also marks another client as offline after 30 seconds without an update. If a room moves, clients send their presence again when they open the document on its new server.
-
----
-
-## 17. Scaling bottleneck: busy documents
-
-The company plan, `d7`, has 100 editors and 5,000 viewers. Twenty editors type at once, each sending 5 edits a second. If every edit goes to every client separately:
+Compute fleet size from connections, memory, CPU, and crash blast radius:
 
 ```text
-Edits into the room       20 × 5               = 100/s
-Messages to clients       100 × (100 + 5,000)  = 510,000/s
+Edge Servers
+  10M peak clients ÷ 200K conns/edge           = 50 servers (72 servers at 70% target)
+
+Document Servers (naive CPU & RAM floor)
+  Room memory   8M open rooms × 300 KB         = 2.4 TB (38 servers @ 64 GB room RAM)
+  Transform CPU 1M edits/s × 100 µs            = 100 cores
+
+Document Servers (blast-radius cap: ≤20,000 rooms/server)
+  Active fleet  8M rooms ÷ 20,000 rooms/server = 400 servers (+ spare headroom for deploys)
+  Per server    20,000 rooms, ~6 GB RAM, ~2,500 edits/s peak, ~164 slots
+  Single crash  20,000 rooms reopened over 2 s = 10,000 snapshot reads/s + 10,000 log reads/s
 ```
 
-The room can save 100 edits a second easily (section 10). Sending them to everyone is the bottleneck.
-
-### Combining updates
-
-![The room sends editors' revisions to edges in 100 ms frames, and each edge sends them to its editors. Viewers get one combined update each second. Editors get 1,000 messages/s and viewers get 5,000/s, for a total of 6,000 messages/s instead of 510,000.](assets/collaborative-editing/15-busy-document.svg)
-
-- The room sends each update once to every edge that has clients in the document. The edge sends the same bytes to each client. Even if all 72 edges have clients for `d7`, the room sends 72 copies instead of 5,100.
-- Each editor gets one **frame** every 100 ms. A frame holds every revision since the last one, in order. That makes 100 × 10 = 1,000 messages a second.
-- Viewers have no unsaved edits, so the room combines each second's revisions into one edit for them. That makes 5,000 messages a second.
-
-The total is 6,000 messages a second, 85 times fewer, plus acknowledgements and presence. Frames can delay other people's edits by up to 100 ms, and viewers can be a second behind. Authors still see their own edits immediately, and acknowledgements don't wait for a frame. Frames reduce the number of messages, but the edits still take up the same space, so watch bandwidth too.
-
-Editors need every revision separately to transform their unsaved edits (section 11). If a viewer becomes an editor, the client first catches up and joins the editors' stream.
-
-### Limits for large audiences
-
-More people can have edit access, but anyone who joins after the first 100 editors can only view until one leaves. For an audience much larger than 5,000, publish a read-only copy through a CDN and update it every few seconds. A private copy still needs an access check, such as a short-lived signed link. Google tells people to [publish to the web](https://support.google.com/a/users/answer/9305685) when more than 100 people need to view a file at the same time.
-
-### When a client is slow or sends too much
-
-Each client has a 1 MB send queue on its edge. If the queue fills up, the edge closes the connection. The client reconnects and catches up, so it doesn't miss a revision or slow anyone else down.
-
-Inkwell limits each client to 20 edits a second and 1 MB per edit. A "replace all" goes in one edit, so nobody sees it half done. If it's over the limit, the app asks the user to change a smaller part. If `d7` slows down other documents on S4, the placement service moves it to a dedicated server with a higher epoch (section 12).
-
-### Why a document has only one room
-
-Splitting `d7` between two rooms would give it two separate orders. Moving text between the halves, restoring a version or replacing text everywhere would need a transaction across both rooms. It wouldn't fix the bottleneck either, because clients would still need the same messages.
-
-You can give independent parts, such as a board's pages or a workbook's sheets, their own rooms and logs. Moving an object between pages then becomes a saved, multi-step job that can be retried:
-
-1. Mark the source object as moving, so its room rejects edits to it.
-2. Create a hidden copy on the destination page.
-3. Remove the source object.
-4. Show the copy.
-
-Every step uses the same move id. The object can disappear briefly, but it never appears twice, and no edits to it are lost.
-
-### Large documents
-
-Scanning from the start of a document to find index 800,000 is slow. Store the text in a balanced tree, such as a **rope** or **piece tree**, where each node holds the number of characters below it. The room can then find an index in O(log n) time. Clients draw only the text near the visible part of the page. Inkwell limits documents to 1 million characters and uses linked documents for longer work.
+Packing `210,000` rooms onto 38 machines would pause `210,000` documents on a single crash and hammer storage with `10×` the recovery load. Capping each server at `20,000` rooms spreads crash reads to just `50 reads/s` per Revision Log shard across `200` shards. Adding the `10 s` worst-case lease expiry, `0.5 s` reassignment, and `2 s` staggered reopening (prioritizing rooms with unsaved client edits) brings total server-failure recovery to `12–14 seconds`, inside the `15-second` NFR.
 
 ---
 
-## 18. Access, safety and tenant isolation
+## 6. Snapshots, version history, and derived views
 
-### Checking access
+### Why unbounded log replay and rolling back `head_rev` fail
 
-The permission service checks access when someone opens a document. Their access can change while they have it open, so the room also checks their role on every edit.
+Three storage problems emerge as documents accumulate months of history:
 
-| Role | Can do |
-| --- | --- |
-| Viewer | open the current document |
-| Commenter | also suggest edits, and add and change their own comments |
-| Editor | also edit, and view and restore history |
+1. **Slow cold opens:** Replaying `50,000` revisions on open blows past the `1-second` open target and overloads log shards during server failover.
+2. **Destructive rollback corrupts live clients:** Restoring revision `1012` from `1015` by setting `head_rev = 1012` causes future edits to reuse revision numbers `1013..1015`, which clients already holding `1015` silently skip.
+3. **Unsafe log pruning destroys the source of truth:** Deleting revisions older than 30 days frees expensive database space, yet if the snapshot supposed to replace them was corrupted or never persisted, the document is permanently lost.
 
-When Bob loses edit access, the permission service saves the change and sends an event to `d42`'s room. The room then rejects Bob's edits. If Bob can no longer view the document either, the room stops sending content and presence, and the edge disconnects Bob's clients. Nobody can take back text Bob has already seen or copied.
+### Snapshot and version storage layout
 
-Events normally arrive within 5 seconds. Each access check also expires after 60 seconds. If it can't be renewed, the room stops that client's edits and updates, so a lost event can't keep old access open. Each result has a version number, so an older event can't replace a newer one. Permission caches and group lookups must meet the same deadline. If the permission service is down, nobody can open documents, and existing access ends as the checks expire.
+Snapshots and named versions are stored as immutable blobs in versioned Object Storage, indexed by two lightweight relational metadata tables partitioned by `doc_id`:
 
-A person's access could change while their edit is being saved. That edit can still commit within the 5-second or 60-second window. If that isn't allowed, the permission version must be checked in the same transaction as the append.
+![Revision timeline, point-in-time replay, forward-only restore, and authoritative storage layout for snapshots and versions. Viewing Tuesday 3 pm replays snapshot 500 through rev 842; opening a cold room replays snapshot 1000 through 1015; restoring rev 1012 appends a diff as rev 1016. Below: snapshots keyed by (doc_id, generation, rev, hash) and versions keyed by (doc_id, version_id).](assets/collaborative-editing/10-history-and-snapshots.svg)
 
-### Checking edits
+- **Object key format:** `snapshots/d42/3/1000-9f2c` (encoding document, generation, revision, and hash prefix). Each snapshot blob embeds both the full document state at that revision and the map of each `client_id`'s last committed `client_seq`, so retry deduplication keeps working after older revisions are pruned.
+- **When snapshots are written:** A room writes a snapshot every `500` committed revisions (never including speculative uncommitted edits) and whenever a modified room closes. Uploading the blob happens before inserting the `snapshots` row; orphaned blobs from crashes before the row insert are swept after 7 days. Because committed revisions within a generation are immutable, even an old owner writing a snapshot for `rev 1000` produces a valid snapshot.
+- **Point-in-time history:** To view `d42` at Tuesday 3 pm, the history service finds the last revision with `committed_at <= 3 pm` (`rev 842`), loads snapshot `500`, and replays `501..842` (using `user_id` on each row to attribute edits).
+- **Forward-only restore:** To restore `rev 1012` from `1015`, the room computes a single diff operation changing `Ship on Friday 5pm!` back to `Ship Friday` (`keep 5, delete 3, keep 6, delete 5`) and appends it as `rev 1016`. Concurrent edits at `base: 1015` transform past `1016` normally, and revisions `1013..1015` stay intact so the restore itself can be undone.
 
-Every other client will apply a stored edit, so the room must check each one first. It checks the format, indexes, attributes, object ids and parent links. It also checks the person's role, the edit's size and the document's size. The room must be able to apply the edit in memory before saving it. Clients must treat all text as untrusted and allow only safe kinds of links, so a shared document can't run someone else's script.
+#### Snapshot write sizing
 
-Set limits for each user and tenant on open documents, connections, edits, stored bytes and catch-up work. Check access before returning history, snapshots, comments or images. Image links are short-lived, but one that's already been issued works until it expires.
+```text
+Close snapshots     200M opens/day × 50% modified  = 100M/day
+Periodic snapshots  28B edits/day ÷ 500 revs       =  56M/day
+Total writes        156M snapshots/day ÷ 86,400 s  ≈ 1,800 writes/s average
+```
 
-### Removing sensitive text from history
+At `500` revisions between snapshots, cold opens replay at most `500 × 200 B = 100 KB`. Alert whenever any document exceeds `2,000` revisions past its latest snapshot.
 
-If someone pastes a password into a document and deletes it, the password is still in old revisions, snapshots and saved versions. An administrator can purge it:
+### Verification before pruning, retention tiers, and derived views
 
-1. Stop edits. Create a cleaned snapshot and start a new generation from it.
-2. Delete or rewrite every affected revision, snapshot, version and comment quote. Rebuild search results, previews and exports.
-3. Review offline edits from the old generation before adding them, so they don't bring the password back.
-4. Keep an audit record of the purge without the removed text.
+A snapshot is merely a cache while all prior revisions remain in the Revision Log. The moment those revisions are deleted, that snapshot becomes part of the source of truth. Before pruning any revision past 30 days, an independent verifier replays from an already-checked earlier snapshot through the candidate snapshot's revision, confirms identical content hashes, sets `checked_at`, and keeps the snapshot in versioned object storage until a newer snapshot passes the same check. Inkwell never deletes a revision newer than the latest checked snapshot, even past 30 days.
 
-The purge must also cover Kafka, database backups, and old versions in object storage. If any of these can't delete the data immediately, document when it expires. A legal hold can block a purge, so decide in advance who can approve one.
-
----
-
-## 19. Several regions
-
-People connect to a nearby edge, but each document has one **home region** for its room and log. Suppose `d42`'s home is in Europe, and Alice is in the United States with a 90 ms round trip. Alice still sees their own typing immediately. Other people see it later, and each edit can contain several keystrokes typed while the client waits for an acknowledgement. If most editors move to another region, Inkwell can move the document's home region after a short pause.
-
-### What a region failure can lose
-
-| Replication | Effect on edits | If the home region is lost |
+| Age | Retained data | User capability |
 | --- | --- | --- |
-| Asynchronous (Inkwell) | no wait for another region | The last few seconds of acknowledged edits may be missing. |
-| Wait for a second region | adds about one round trip to each append, often 10 to 20 ms between nearby regions | The second region has every acknowledged edit. |
+| Up to 30 days | Every revision + automatic session versions (created after 10 min idle) | Inspect any revision or exact timestamp; automatic offline merge |
+| 30 days to 1 year | Named versions + at most 1 automatic version/day | Open and restore retained versions |
+| Over 1 year | Named versions + 1 automatic version/month | Open and restore retained versions |
 
-Waiting only delays acknowledgements and what other people see. If a customer can't lose an acknowledged edit when a region fails, use the second option for their documents.
+#### Derived views via CDC and Kafka
 
-Inkwell copies revisions, head rows and snapshots to region B. They can arrive at different times. Region B opens a document only from a snapshot for which it also has every later revision up to its chosen head.
+Full-text search, thumbnails, activity feeds, and mention notifications must never add latency to the live edit path. Change data capture (CDC) tails committed rows from the Revision Log into Kafka, partitioned by `doc_id` for per-document ordering ([Derived Data Failure Modes](../08-async/03-derived-data-failure-modes.md)):
 
-### Preventing two home regions
-
-Region A might be cut off but still running. Region B has its own copy of the head row, so changing that copy's epoch can't stop A's appends. Both regions use a **home-region lease** from a consensus group spread across three regions. Region A's log stops accepting appends early enough for any in progress to finish before the lease ends. Region B waits for the lease to expire, plus a margin for clock error. It then records a new epoch and opens the document. If it can't get the lease, it doesn't take over. [Object Storage](08-object-storage.md#16-replicating-to-another-region) uses the same rule. A region failover takes longer than moving a room, and clients keep new edits locally in the meantime.
-
-### Clients that are ahead of region B
-
-Suppose region A acknowledged revisions 1014 and 1015, but region B has only the revisions through 1013. Alice's and Bob's screens already show 1015.
-
-![Region A saved revisions through 1015, but region B has only 1013. Clients are at generation 3, revision 1015. If region B used 1014 again in generation 3, clients would skip the new edit because they already have a 1014. Region B either recovers 1014 and 1015 from clients and starts generation 4 after 1015, or starts generation 4 after 1013 and keeps the missing edits for review.](assets/collaborative-editing/16-region-failover.svg)
-
-If region B saved a different edit as 1014, those clients would skip it because they already have a 1014. To prevent this, every history has a **generation** number. Clients send their generation and revision when they reconnect, and region B checks both before accepting edits. It starts generation 4 in one of two ways:
-
-1. **Recover the missing revisions from clients.** The room sends each committed revision with a message authentication code (MAC). Servers in both regions have the secret key, but clients don't. The MAC covers the document, generation, revision, edit id, author, time and edit, so a client can't fake or change it. Clients keep the last five minutes of revisions. Each author gets the full stored record in the acknowledgement, in case nobody else had the document open. Region B keeps the document read-only for 30 seconds while clients reconnect. It checks their records and adds the missing revisions in order, stopping at the first gap. Generation 4 starts after the last one it recovers. If that's 1015, clients at 1015 or earlier can keep editing. If it's 1014, clients at 1015 need a review.
-2. **Continue without them.** If nobody can provide a valid revision 1014, generation 4 starts after 1013. A client at 1013 or earlier can switch to generation 4 and keep its unsaved edits. A client ahead of 1013 needs a review.
-
-Recovery isn't guaranteed. The clients that have the missing revisions may be closed, and viewers with combined updates don't have the original revisions. A client that's ahead may have the only copy of an edit, so it must not simply reload. It saves its content, then shows the differences from region B for someone to review. Any edits they choose are sent as new edits with a new client id, because the old id may skip numbers that region B doesn't have. Automatically adding every difference could duplicate someone else's work.
-
-If region A comes back, keep the revisions that region B never received separate, and review them in the same way. Compare edit ids first, because a client may already have resent some of those edits to region B. Don't merge the two logs automatically. [Multi-Region and Disaster Recovery](../05-scaling-data/03-multi-region-and-disaster-recovery.md) covers failover planning.
-
----
-
-## 20. Using a CRDT instead
-
-Use a CRDT when copies must merge without Inkwell's servers, or when the servers mustn't read the text. It can also be the cheaper choice if a library already supports your editor. Two servers can accept CRDT updates for the same document without agreeing on their order first. Once each copy has the same updates, it has the same content. [CRDTs and Operational Transformation](../09-specialized-structures/04-crdts-and-operational-transformation.md#10-ids-for-text-that-never-run-out) explains how text CRDTs work.
-
-| Inkwell with OT | With a CRDT |
-| --- | --- |
-| Each edit has a base revision. | Each copy tracks the updates it has. |
-| The room transforms late edits. | Each copy can merge updates in any order. |
-| Revision numbers set the merge order. | Storage numbers don't affect the merge. |
-| Only the current owner can append. | Several servers can accept updates, as long as they exchange all of them. |
-| The room can read and check each edit directly. | The server needs the CRDT library to read and check updates. |
-
-Yjs clients use a **state vector**, a short summary of the updates they have. In this example, Alice's client hasn't received Bob's latest update, and the server hasn't received Alice's. They exchange state vectors and send only what's missing:
-
-![Alice's client has A7 through 31 and B3 through 11. The server has A7 through 30 and B3 through 12. They exchange state vectors. The client sends A7's missing update, and the server saves it before acknowledging it. The server sends B3's missing update. Both end with A7 through 31 and B3 through 12.](assets/collaborative-editing/17-crdt-sync.svg)
-
-The figure counts edits to keep the example simple, but real Yjs clocks don't. A Yjs state vector doesn't cover deletes, so updates also include a set of deleted ids. [Yjs updates](https://docs.yjs.dev/api/document-updates) can arrive in any order or more than once. If one depends on another that hasn't arrived, Yjs holds it. The server saves an update before acknowledging it. When servers share a document, they must also check for and exchange missing updates. A pub/sub message alone can be lost.
-
-### Storage and history
-
-- Save each update, and periodically merge them into a snapshot. Other servers may add updates while that happens. Record exactly which updates the snapshot includes, and delete only those. A single storage number isn't enough if a smaller one can commit later.
-- [`mergeUpdates`](https://docs.yjs.dev/api/document-updates) removes duplicates, but it doesn't garbage-collect deleted content. You have to load the document to do that. Don't remove a library's deletion markers yourself.
-- Store the Yjs binary data. Rebuilding a live document from JSON gives its text new ids, so merging with an old client can duplicate everything. [Hocuspocus warns about this too](https://tiptap.dev/docs/hocuspocus/guides/persistence).
-- A library may discard deleted content, so keep full saved versions. To restore one, add new updates that change the current document to match it.
-
-### What still needs coordination
-
-Access checks, size limits and rules such as "each title must be unique" still need coordination. If several servers are active, all of them must receive access changes within the same limits. A room is still useful for presence, permissions and storage, even though text can merge without it. [tldraw requires one room per document](https://tldraw.dev/docs/sync), and [Hocuspocus suggests](https://tiptap.dev/docs/hocuspocus/guides/scalability) splitting users between servers by document id.
-
-With end-to-end encryption, the server can check who sent an update and how large it is, but it can't read the text. That means it can't check for comment-only edits, search the text, or make snapshots. Clients must do that work. When someone leaves, the others need a new key for later edits. The person who left can still read anything they could before, and the others need the old keys to read older versions.
-
----
-
-## 21. Failure modes
-
-### A document server stops
-
-Its documents can't save edits. Check when its lease expired, who owns its slots now, and how quickly their rooms are opening. People can keep typing, and their clients resend unacknowledged edits when the rooms open. If recovery takes more than 15 seconds, look for slow snapshot reads, too many rooms opening at once, or rooms replaying far more than 500 revisions.
-
-### Appends with an old epoch are rejected
-
-A few rejections during a move are normal, because they come from the old room. Check that the old room closed and its clients moved. If a slot keeps changing owner, look for long pauses, failed lease renewals or a placement bug. Keep the epoch check on while you investigate.
-
-<details><summary>An old room has people connected, but nobody is typing. How do they reach the new room?</summary>The log can't reject an old room that isn't appending. Edges that get the new placement table move their clients to the new room. If an edge can't get the new table, its clients stay with the old server. That server's lease has expired, so each room without recent appends reads its head row every 30 seconds. It sees the new epoch and closes, and the edge reconnects its clients.</details>
-
-### Text appears twice after someone reconnects
-
-Compare the edit ids on the two revisions. If they're different, the client created a new id for the retry. If they're the same, the uniqueness check failed. Save the id with the unsent edit, and enforce uniqueness when saving the revision. Remove the extra text with a normal delete, not by changing the log.
-
-### One person's text is different
-
-Their content hash doesn't match the room's. Before reloading their client, save its recent revisions and unsaved edits. Find the first revision where the hashes differ, then replay that part with the same client and room versions. Turn off the client version or type of edit that causes it. Reloading fixes one screen, but it doesn't fix the bug.
-
-### A document won't open
-
-Suppose every room fails when it replays revision 1187. First, try the last release that could open the document. If it works, make the new code apply the revision in exactly the same way. Don't edit or delete 1187, because clients and snapshots may already include its effect.
-
-If no release can apply it, show the content at 1186 as read-only and save a copy of the log. Then start a new generation after 1186. Later edits may depend on 1187, so someone needs to review them before adding them. Section 18's checks should have rejected the edit before it was stored.
-
-### Removed people can still see or edit a document
-
-Compare when the permission service saved the change, when the room received it, and when each access check expires. Common causes are checking access only when a document opens, accepting an older result after a newer one, and using old group data from a cache.
-
-### Offline edits stay on "Saving"
-
-Check why the room is rejecting them. For `stale_base`, the client must catch up before sending the edit again. For `not_allowed`, stop sending it and let the person copy their text. If the revisions it needs are gone, show the differences for review. Never clear local edits just because the server rejected them.
-
-### A busy document is slow for everyone
-
-Compare the time spent in the room's queue, in the append, and in the edge queues. If appends are slow, check the log shard and batch sizes. If edge queues are growing, use frames for editors and combined updates for viewers. If the room's CPU is busy, look for large edits or old bases. A dedicated server helps only if other rooms are using the CPU.
-
-### Boards stutter, or an object jumps back and forth
-
-For stuttering, check whether clients send every pointer position, or whether presence uses the same queue as edits. Use 100 ms frames, replace old positions, and limit how many cursors each client sees. If an object jumps back and forth, the client is showing server values over unsaved local ones (section 15).
-
-### Documents take longer and longer to open
-
-Compare each document's head with its latest snapshot. If the gap is growing, snapshot writes are failing. Rooms can still replay from the last good snapshot. Fix the writer, then create snapshots gradually, starting with the largest gaps. Don't delete revisions until a newer snapshot has been checked.
-
-### A deploy pauses many documents
-
-Check how many slots are moving at once, and whether snapshot or log reads are queuing. Move fewer at a time and limit how many rooms open at once. Clients that lose their connection should wait a random time before retrying.
-
-### Recent edits disappear after a region failover
-
-Compare each client's generation and revision with where the new generation starts. Keep the local copies, and use recovery or review from section 19. Never delete a client's local copy just because it has a higher revision number. Check how far behind region B was. If the loss was too large, reduce that delay or wait for a second region on each append.
-
-### What to monitor
-
-| Measure | What it finds |
-| --- | --- |
-| Time from edit to acknowledgement, and to another person's screen | slow appends or delivery |
-| Age of the oldest unsaved edit reported by clients | edits that can't be saved, although offline clients can't report them |
-| Content hash mismatches, with a target of zero | merge or client bugs |
-| Rejected edits and appends, by reason | old owners, removed access, bad clients and long offline sessions |
-| Time to open a room, and revisions since its last snapshot | slow recovery and failed snapshots |
-| Edge queue size and forced reconnects | slow clients or too many updates |
-| Age of access checks | access that lasts too long |
-| How far behind the region B copy is | how much a region failure could lose |
-
-Don't put document text in metrics or normal logs. Debug samples can contain it, so restrict who can see them and delete them after a set time.
-
----
-
-## 22. Migration playbook (S1)
-
-1. Start with one server and one database. Use `(doc_id, rev)` keys, edit ids and the `doc_heads` epoch from the start, even though there's only one owner.
-2. Add snapshots. Compare them with full replays before using them to open documents.
-3. Move connections to separate edge servers, with reconnects and saved client edits.
-4. Add slots, leases and the epoch check. Test paused owners and lost replies before you turn on automatic moves.
-5. Send presence separately and in frames.
-6. Add boards, with LWW properties and their own rules for deletes and parents.
-7. Add saved versions, and then start deleting old revisions after section 7's checks.
-8. Add frames for editors and combined updates for viewers when busy documents need them.
-9. Add a second region, with generations, the home-region lease and recovery for clients that are ahead. Test failover before turning it on.
-10. Add a CRDT for document types that need one.
-
-### Moving from whole-document saves
-
-Give each document a mode, starting with `whole`:
-
-1. Change it to `migrating`. The old save API checks the mode in the same transaction as each save, so no old save can commit after this.
-2. Import the latest content as revision 0, write a snapshot, and compare it with the original.
-3. Change it to `revisions` and open it in the new editor. Old clients must reload. They first save any unsaved work so the user can compare it with the new document.
-
-Before any new edits are saved, you can roll back by changing the mode. After that, stop edits, convert the latest content to the old format, and then change the mode. Don't roll back if the old format can't hold something, such as comments.
-
-### Adding the epoch check
-
-Add an epoch to every append, and log mismatches while there's still only one owner. Once every writer sends the right epoch, make the database enforce it. Turn on automatic failover only after that. If you need to roll back to code that doesn't send an epoch, first turn off failover and make sure there's only one writer.
-
-### Changing the edit format
-
-Suppose format 2 adds tables. First, deploy code that can read both formats to rooms, background jobs, history and clients. When a client opens a document, it lists the formats it supports. A client that doesn't support the document's format must update before it can edit, but it can view a version it's able to display. Then use a separate flag to start writing format 2 in a few documents.
-
-To roll back, turn off that flag but keep the code that reads format 2. Keep support for each format for as long as any revision, snapshot, version or offline client may use it. Code changes must not change how existing revisions are applied.
-
-### Moving a document type from OT to a CRDT
-
-You can't make this change only on the server. OT edits use indexes and revision numbers, while CRDT updates use permanent ids. Clients, rooms, history and export must support both formats before you move any documents. For each document:
-
-1. Stop edits and collect unsaved edits from connected clients. Offline edits will need a review later.
-2. Convert the latest revision once, on the server. Save the CRDT's binary data with its new character ids. If each client did its own conversion, they'd create different ids and their merged text could be duplicated.
-3. Check the text, formatting and comments. Start a new generation in the CRDT format, and then allow edits again.
-4. Keep the OT log for history. Offline OT edits need a review before anyone adds them to the new document.
-
-After CRDT edits have been saved, rolling back means converting the latest content to OT and starting another generation. That loses the CRDT's ids and anything OT can't store, so test it on copies first.
-
----
-
-## 23. Staff-level tradeoffs
-
-### Cost model (S2)
-
-| Component | What sets the cost | At this note's numbers | What changes it |
+| Derived view | Source | Acceptable lag | Rebuild path |
 | --- | --- | --- | --- |
-| Revision log | edits a day, row size, days kept and copies | 28B edits a day, 504 TB on three copies, about 200 shards | how often a client that's alone sends edits |
-| Document servers | open documents, and how many one crash can pause | 8M rooms on 400 servers | rooms per server, and how quickly idle rooms close |
-| Edge servers | connections and bytes sent | 10M clients on 72 servers | idle connections, frames and queue limits |
-| Saved versions | documents, versions and their size | 2 PB before redundancy | how many versions are kept, and whether each one stores only its changes |
-| Snapshots | changed rooms closing, and revisions | 156M writes a day | revisions between snapshots |
-| A busy document | people and messages | 6,000 messages/s instead of 510,000 for `d7` | frames and combined viewer updates |
+| Room in memory | Latest snapshot + tail log | `0` while active | Load checked snapshot + replay tail |
+| Search index & thumbnails | Kafka CDC events (debounced: wait 30 s idle, max 5 min) | Seconds to minutes | Read current document snapshot |
+| Recent files & mention alerts | Kafka CDC events (idempotent on `doc_id, rev`) | Seconds | Replay retained revisions skipping sent IDs |
 
-- A million extra edits a day, kept for 30 days on three copies, take 1M × 200 B × 30 × 3 = 18 GB.
-- Sending every keystroke as its own edit would take 3.6 times as much log storage, or 1.8 PB, and about 700 shards.
-- One more saved version per document takes 2B × 50 KB = 100 TB.
-- Limiting servers to 10,000 rooms would take 800 of them, but a crash would pause half as many documents.
+Skipping CDC events already superseded by a higher processed revision keeps search indexing cheap during active typing bursts.
 
-OT costs engineering time, because every new type of edit needs tested transforms. A CRDT costs storage for ids and deletion markers, and the server needs its library to check edits. Compare both on real documents and your longest offline sessions.
+---
 
-### Team boundaries (S3)
+## 7. Rich text, structured content, and visual boards
 
-| Team | Owns | Contract |
+Inkwell runs both rich text documents (Google Docs) and spatial whiteboards (Figma/Miro) on the same rooms, slots, and revision log, differing only in their in-memory content model and merge rules.
+
+### Rich text formatting, comments, suggestions, and blocks
+
+Inkwell models a text document as a linear sequence of characters carrying attribute maps (such as `{bold: true}`). An edit traverses the sequence keeping, inserting, deleting, or applying attributes to spans (`format(5, 14, bold)` bolds indexes `5` through `13`).
+
+#### Convergence is not enough: the concurrent formatting trap
+
+Starting at revision `1015` (`Ship on Friday 5pm!`), Alice bolds `on Friday` (`format(5, 14, bold)`) while Bob concurrently inserts `next ` before `Friday` (`insert(8, "next ")`, committed first as `rev 1016`). Three transform rules illustrate the gap between convergence and user intention:
+
+![Comparing three OT rules for concurrent bold formatting and insertion on "Ship on Friday 5pm!". Rule 1 (no growth) converges on every screen but leaves "next " plain, losing Alice's intent. Rule 2 (server-only growth) bolds "on next Friday" on the server while leaving "next " plain on Alice's client, breaking TP1 convergence. Rule 3 (bidirectional growth) makes both server and client bold "on next Friday".](assets/collaborative-editing/11-formatting.svg)
+
+1. **No range growth (used by [Quill Delta](https://github.com/slab/delta)):** Satisfies TP1 (every screen matches), yet leaves `next ` unbolded inside Alice's bold phrase.
+2. **One-way range growth:** Growing Alice's `format(5, 14, bold)` to `format(5, 19, bold)` on the server makes `on next Friday` bold there, while Alice's client (which already applied bold and transforms Bob's `insert` past it) leaves `next ` plain. Copies diverge and TP1 breaks.
+3. **Bidirectional rule (Inkwell):** Growing a format range around an interior insert AND attaching that format attribute to an insert transformed strictly inside a formatted range keeps both copies identical and bolds `on next Friday`. (Google's [2010 Docs post](https://drive.googleblog.com/2010/09/whats-different-about-new-google-docs_22.html) describes range expansion; both directions are required for TP1.)
+
+Three companion rules complete rich text OT: inserts at the exact start or end boundary of a range keep the typing editor's own formatting; concurrent different attributes (bold + red) both apply; concurrent conflicting values for the same attribute (red vs blue) resolve to the higher revision. Randomized property tests must verify both TP1 convergence and formatting intent across overlapping ranges, deletes, and boundary inserts.
+
+#### Anchored comments, suggested edits, and blocks
+
+- **Comments:** Inkwell stores comment metadata (`comment_id`, `author`, `quoted_text`, `body`, `resolved_at`) and attaches a distinct attribute `comment:c7` to the selected characters so overlapping comments move with edits automatically. Pasting strips comment marks; deleting all marked text leaves the comment anchored to its `quoted_text`; a cleanup job removes orphaned comments whose mark edit never committed after `30 days` (allowing offline marks to arrive).
+- **Suggested edits:** Suggesting mode tags inserted characters with `suggest_insert:s3` and keeps proposed deletions tagged with `suggest_delete:s3`. If one reviewer accepts `s3` while another rejects `s3` using raw client edits, the document can lose both the original and replacement text. Instead, clients send a `resolve_suggestion(s3, accept|reject, base)` command; the room serializes the resolution, generates the atomic edit once, rejects the second reviewer as already resolved, and rejects stale bases if `s3` changed.
+- **Line breaks, blocks, and tables:** Storing paragraphs via line-break characters lets normal index transforms handle Enter presses seamlessly. Block-tree editors (such as [Notion](https://www.notion.com/blog/how-notion-handles-concurrent-editing-with-crdts)) must carry text identity across block splits so concurrent typing in the second half still routes to the new block. Tables assign stable IDs to rows, columns, and cells so concurrent delete-row vs edit-cell follows one deterministic rule regardless of arrival order.
+
+### Visual boards: per-property LWW, two-layer local state, and large canvases
+
+On board `w9`, sticky note `N5` (`A7-204`, created offline using `client_id + counter`) sits at `(100, 80)` inside frame `F2` at revision `57`.
+
+#### Per-property LWW and atomic compound fields
+
+If Alice moves `N5` (`pos`) while Bob recolours it (`color`), both edits touch distinct properties and both survive. If both move `N5`, the higher revision's `pos` wins. Compound properties that must stay coherent are grouped into single atomic fields: `pos: {x, y}` prevents mixing Alice's `x` with Bob's `y`, and `place: {parent, order}` keeps parent frame and z-order consistent ([Figma](https://www.figma.com/blog/how-figmas-multiplayer-technology-works/)). Moving 30 selected shapes commits as one atomic revision. When users need simultaneous typing inside a sticky note's text, that text field runs OT through the same board room.
+
+#### Preventing flicker with a two-layer client model
+
+Suppose Alice drops `N5` at `(400, 120)`. Before her edit commits as revision `59`, Bob's move to `(250, 300)` arrives as revision `58`. Applying `58` directly to Alice's canvas makes `N5` jump to Bob's spot and snap back 50 ms later.
+
+![Two-layer client state for note N5 on board w9: step 1 puts (400, 120) in Alice's local layer over server (100, 80); step 2 updates server layer to Bob's rev 58 (250, 300) without flickering Alice's screen; step 3a clears local layer on rev 59 ack leaving (400, 120); step 3b clears local layer on rejection, revealing (250, 300).](assets/collaborative-editing/12-board-layers.svg)
+
+Each client maintains a server layer (latest committed value) and a local layer (unacknowledged local edits). Rendering prefers the local layer whenever present; incoming revisions still update the server layer underneath so a rejected edit falls back cleanly to `(250, 300)`. If Alice moves `N5` a second time before `59` commits, `59`'s ack updates the server layer while leaving her newer local move undisturbed.
+
+#### Deletes, parent cycles, and fractional ordering
+
+- **Deletes and cascades:** Editing an already-deleted object returns `object_deleted` (for multi-object batches, the room drops only the deleted object's delta and reports it in the ack). Deleting frame `F2` deletes all its children in the same revision; the deleting client caches the removed subtree locally so undo recreates it under the same IDs.
+- **Preventing parent cycles:** If Alice moves `F1` into `F2` while Bob moves `F2` into `F1`, the room detects the cycle and rejects the second move.
+- **Fractional indexing:** Each child's `order` is a lexicographic string placed between neighbors (such as `"aV"` between `"a"` and `"b"`), so reordering one shape modifies one property. If two clients pick `"aV"` concurrently under the same parent, the room assigns the second a distinct string between `"aV"` and `"b"` and returns it in the ack ([Figma](https://www.figma.com/blog/realtime-editing-of-ordered-sequences/)). If repeated inserts lengthen strings past a threshold, the room rebalances that parent's children in one revision.
+
+#### Ephemeral drag previews and viewport partial loading
+
+Dragging a shape emits `60` positions/s, and a 100,000-object board weighs `~50 MB` (`500 B/object`). Two mechanisms keep boards fast:
+
+![Left: dragging N5 sends lossy presence previews at up to 10/s (0 revision log writes) and commits a single set(N5, pos) revision only on drop. Right: on a 100,000-object board, the room tracks Alice's viewport via a spatial index and streams only visible objects (Frame F2, N5) plus off-screen dependency N8 required to draw an attached arrow, skipping unrelated N41.](assets/collaborative-editing/13-drag-and-viewport.svg)
+
+1. **Drag previews stay out of the log:** During a drag, the client sends ephemeral `preview` coordinates via presence (capped at `10/s`, newest replaces oldest). Dropping `N5` commits one `set(N5, pos = (400, 120))` revision; disconnecting mid-drag expires the preview cleanly back to `(100, 80)`.
+2. **Spatial viewport + dependency graph:** Large board snapshots are partitioned by page and spatial tiles. The room maintains a spatial index and each client's subscribed viewport, sending object state transitions when items cross the boundary (outside→inside sends the full object; inside→outside sends a remove message unless a visible object depends on it). Because a visible arrow on `N5` points to off-screen `N8`, the room includes `N8` in Alice's dependency set (similar to [Figma's dynamic page loading](https://www.figma.com/blog/speeding-up-file-load-times-one-page-at-a-time/), which cut slowest load times by `33%` and client memory nodes by `70%`). Messages carry revision ranges so skipped off-screen edits never look like revision gaps.
+
+---
+
+## 8. Presence, busy documents, and live access control
+
+### Why saving pointers and naive per-edit broadcast saturate the cluster
+
+From Section 2's sizing, two amplification traps hit active rooms:
+
+1. **Pointer storms:** Twenty collaborators moving pointers at `60 Hz` generate `22,800 messages/s` (`594,000/s` with `100` collaborators). Writing pointers to the Revision Log would overwhelm shards with disposable state.
+2. **Busy-document fan-out (`d7`):** With `100` editors (`20` typing at `5 edits/s` = `100 edits/s`) and `5,000` viewers, the room commits `100 edits/s` comfortably via Section 4's batching, yet naive fan-out requires `100 × 5,100 = 510,000 messages/s`.
+
+### Ephemeral presence, revision-anchored cursors, and 100 ms frames
+
+Presence (online roster, text cursors, selections, pointers, viewports, drag previews) lives exclusively in room memory and is never persisted to the Revision Log or snapshots.
+
+In text documents, a cursor index has meaning only relative to a specific revision. Bob's cursor at index `8` in revision `1015` sits just before `Friday`:
+
+![Bob sends cursor 8 anchored to revision 1015 ("Ship on |Friday 5pm!"). Alice has already applied revision 1016 inserting "next " at index 8, so Alice's client transforms Bob's cursor from 8 to 13, keeping it right before "Friday". If Alice were still at 1014, her client would hold the cursor until 1015 arrived.](assets/collaborative-editing/14-presence.svg)
+
+- If an incoming cursor's revision is behind the receiver, the receiver transforms the cursor (and selection endpoints) past intervening committed revisions and its own unsaved local edits using one consistent tie-break side (attach left or right).
+- If the cursor is ahead of the receiver, the client holds only the latest cursor per user until that revision arrives (or drops it if the gap is too wide).
+
+To crush pointer amplification, the room coalesces presence updates (keeping only each user's newest position) and emits at most one presence frame every `100 ms` (`10 Hz`), sent once per Edge Server:
+
+| Presence strategy | 20 active users | 100 active users |
+| --- | ---: | ---: |
+| Naive `60 Hz` pairwise messages | `22,800 msgs/s` | `594,000 msgs/s` |
+| Unframed `10 Hz` pairwise messages | `3,800 msgs/s` | `99,000 msgs/s` |
+| `100 ms` coalesced frames (`10 frames/s`) | `200 msgs/s` | `1,000 msgs/s` |
+
+Even framed, `100` pointers × `20 B` × `10/s` × `100` clients consumes `~16 Mbit/s`, so each client renders at most the `50` nearest cursors (showing the rest as a roster count; viewers never broadcast pointers). Presence shares the WebSocket with edits on a separate lower-priority queue: full presence queues overwrite older positions silently, whereas edits never drop individual revisions. Clients refresh presence every `10 s` and rooms evict silent clients after `30 s` (matching [Yjs awareness](https://docs.yjs.dev/api/about-awareness)) to handle sudden edge crashes.
+
+### Scaling busy documents (`d7`) and large documents
+
+Three levers compress `d7`'s fan-out by `85×` without splitting document order:
+
+![Busy document d7 fan-out compression: step 1 sends one copy per Edge Server (at most 72 copies instead of 5,100); step 2 delivers 100 ms revision frames containing individual revisions to 100 editors (1,000 msgs/s); step 3 delivers 1-second composed diffs to 5,000 viewers (5,000 msgs/s), dropping total outbound traffic from 510,000 to 6,000 msgs/s.](assets/collaborative-editing/15-busy-document.svg)
+
+**(1) One copy per Edge:** The room sends each update once to each Edge hosting at least one client in `d7` (at most `72` copies across the edge fleet); Edges fan out locally to sockets.
+
+**(2) `100 ms` frames for editors (`1,000 msgs/s`):** Editors hold unsaved local edits and must receive every individual revision in order to transform against them. Grouping each `100 ms` window into one WebSocket frame caps delivery at `100 × 10 = 1,000 msgs/s` (author `ack`s bypass framing so typing never stalls).
+
+**(3) `1 s` composed diffs for viewers (`5,000 msgs/s`):** Viewers hold zero unsaved edits, so the room composes each second's revisions into a single diff, cutting viewer delivery to `5,000 × 1 = 5,000 msgs/s`. When a viewer is promoted to editor, the client catches up to the latest revision before joining the editor stream.
+
+Additional guardrails protect noisy and huge documents:
+
+- **Beyond 5,000 viewers:** Cap live editors at `100` (additional editors join read-only until a slot opens). Serve audiences larger than `5,000` via a CDN-cached read-only snapshot refreshed every few seconds (guarded by short-lived signed links for private docs; Google similarly recommends [Publish to the web](https://support.google.com/a/users/answer/9305685) past 100 viewers).
+- **Slow clients and abusive bursts:** Each client gets a `1 MB` edit send queue on its Edge; filling it disconnects the slow client so it reconnects and catches up instead of blocking healthy peers. Rate-limit clients to `20 edits/s` and `1 MB/edit` (large Find-and-Replace stays atomic under `1 MB`). If `d7` crowds neighbors on `S4`, the Placement Service moves `d7` to a dedicated Document Server under a higher epoch.
+- **Why one document stays in one room:** Splitting `d7` across two rooms creates two independent revision orders and forces cross-room distributed transactions for Find-and-Replace, restores, or cross-section moves without reducing client fan-out. Independent sub-documents (board pages or spreadsheet sheets) can own separate rooms; moving an object across pages uses a retryable four-step saga under one `move_id` (mark source locked → create hidden destination copy → delete source → reveal destination).
+- **Large text indexing:** Linear array scans choke at `1 million` characters; rooms store document text in a balanced rope or piece tree (augmented with subtree character counts) for `O(log n)` index lookup and edits, while clients virtualize rendering to the visible viewport.
+
+### Live access revocation, edit validation, and history purge
+
+Checking permissions only at `open` violates the `5-second` revocation NFR. Inkwell combines push invalidation with fail-closed expiring leases:
+
+| Role | Allowed actions |
+| --- | --- |
+| Viewer | Open and receive current document updates |
+| Commenter | Viewer rights + suggested edits + own comment marks |
+| Editor | Commenter rights + direct edits + version history and restore |
+
+When Bob's role changes, the Permission Service commits the change and pushes a versioned invalidation event to `d42`'s room (normally `< 5 s`). The room immediately rejects Bob's edits (or, if view access was revoked, halts updates and instructs Bob's Edge to close the socket). Every cached role check in the room also carries a `60-second` TTL and a monotonic permission version (preventing stale responses from overwriting a newer revocation). If a push event drops or the Permission Service goes down, existing room checks fail closed as their 60-second TTLs expire and new opens are refused. If even a 5-second overlap for an in-flight commit is unacceptable for strict tenants, check the permission version inside the Revision Log append transaction.
+
+Every edit stored in the log will be replayed by every future room and client, so the room validates syntax, index bounds, role permissions, object IDs, parent links, and size limits before committing; clients treat all text and URLs as untrusted to block XSS.
+
+For compliance or secret purges (such as a pasted password that lingers in history): stop edits on the document, write a scrubbed snapshot and start a new generation (Section 9), delete or rewrite affected revisions, snapshots, versions, comment quotes, Kafka topics, object versions, and backups (or document expiry windows where immediate deletion is impossible), rebuild derived views, require manual review for offline old-generation edits so they never re-introduce the secret, and record an audit entry excluding the purged text.
+
+---
+
+## 9. Multi-region failover and the CRDT alternative
+
+### Home regions, async replication, and preventing dual-region writes
+
+Users connect to their nearest Edge Server globally, while each document belongs to one home region (which can migrate with a brief pause if most active editors relocate). Inkwell replicates `doc_heads`, `revisions`, and `snapshots` asynchronously to standby Region B:
+
+| Cross-region replication | Edit latency impact | If Region A is lost |
 | --- | --- | --- |
-| Edge | connections, authentication, routing and send queues | carries messages in order, without changing edits |
-| Editing platform | rooms, presence, ownership, the log, snapshots and regions | `open`, `edit`, `catchup`, `content_at(doc, generation, rev)` |
-| Documents and boards | edit types, merge rules, checks, and the client editor | shared `apply`, `transform` and `validate` code with its tests |
-| History and privacy | versions, retention, restore and purge | `versions(doc)`, `restore(doc, rev)`, `purge(doc)` |
-| Permissions | roles, groups and links | `check(user, doc) → role, version, expiry`, plus change events |
-| Search and notifications | their indexes and delivery | read change events, but never write to the log |
+| Asynchronous (Inkwell default) | `0 ms` added to commits | Up to a few seconds of recently acknowledged edits may be missing in Region B |
+| Synchronous 2-region commit | `+10–20 ms` inter-region RTT per batch | Zero acknowledged edits lost (`RPO = 0`) |
 
-One team owns each merge rule on both the client and the server. If separate teams owned each side, one could release a change before the other and break convergence. Only rooms append edits to the log. Other teams ask a room to make changes, including restores.
+Region B opens a document only from a snapshot for which every subsequent revision up to its replicated head has arrived.
 
-### Consistency by component
+Because Region B holds its own copy of `doc_heads`, bumping Region B's epoch cannot fence a partitioned-but-alive Region A. Both regions therefore share a home-region lease backed by a three-region consensus group (matching [Object Storage](08-object-storage.md#replicating-to-another-region)). Region A stops accepting appends safely before its lease expires; Region B waits for the lease expiry plus a clock-skew margin before recording a new epoch and opening rooms.
 
-| Component | Consistency | When it's down |
+### Generations and recovering clients ahead of Region B
+
+Suppose Region A acknowledged revisions `1014` and `1015` before dying, while Region B received only up to `1013`. Alice and Bob already display `1015`. If Region B simply appends a fresh edit as revision `1014`, Alice and Bob will silently discard it because they already hold a `1014`.
+
+To separate diverged histories cleanly, Inkwell adds a `generations` table (`PK (doc_id, generation) -> base_rev`), tracks `generation` in `doc_heads`, and includes `generation` in every client `open` handshake.
+
+![Multi-region failover from Region A (gen 3, rev 1015) to Region B (replicated up to 1013). Step 1: Region A's 3-region home-region lease expires plus clock skew. Step 2: Region B runs a 30-second read-only recovery window accepting client-cached 1014 and 1015 verified by server-shared MACs. Step 3: if both recover, gen 4 starts after 1015 seamlessly; if a gap remains, gen 4 starts after 1013 and clients ahead of 1013 enter manual diff review.](assets/collaborative-editing/16-region-failover.svg)
+
+**(1) Lease fence:** After Region A's 3-region lease expires plus skew margin, Region B takes ownership with a new epoch.
+
+**(2) 30-second MAC-verified client recovery:** During normal operation, every committed revision broadcast and `ack` includes a full record signed with a message authentication code (MAC) using a secret key shared only between Regions A and B. Clients cache the last 5 minutes of signed revisions. Upon failover, Region B holds the document read-only for `30 seconds` while clients reconnect and submit cached signed records. Region B verifies each MAC (covering doc, generation, rev, edit ID, author, timestamp, and op) and appends valid missing revisions strictly in order, stopping at the first gap.
+
+**(3) Starting generation 4:**
+- **Full recovery:** If both `1014` and `1015` verify, generation `4` starts at `base_rev = 1015` and every connected client resumes editing without data loss.
+- **Partial or no recovery:** If a gap remains (for example, all clients holding `1014` are offline, or only viewers with composed diffs connected), generation `4` starts at `base_rev = 1013`. Clients at `<= 1013` migrate smoothly. Any client ahead of `1013` never discards its screen; it saves its local copy, shows a diff against Region B, and lets the user apply chosen changes as fresh edits under a fresh `client_id` (preventing skipped-sequence rejections).
+
+If Region A later returns, its uncopied tail stays quarantined for manual review (deduplicated by edit ID first) and is never auto-merged into generation `4`.
+
+### When to use a CRDT instead of server-ordered OT
+
+Replace server-ordered OT with a text CRDT (such as Yjs or Notion's RGA/Peritext) when any of three triggers applies: devices must merge peer-to-peer without a central server, document bodies are end-to-end encrypted so servers cannot read them, or a proven CRDT library already integrates with your editor.
+
+| Aspect | Inkwell with OT | With a text CRDT (Yjs model) |
 | --- | --- | --- |
-| Revision log | one order per document, saved on a majority of copies | Edits wait on clients. Open documents can still show their current content until access checks expire. |
-| Room | only the current owner can append, but an old room may briefly show old text | Another server opens a room from the snapshot and log. |
-| Client | its own edits show immediately; it matches the log once it has every revision and no unsaved edits | Keeps unsaved edits on the device. |
-| Viewers' updates | in order, up to about a second behind | Reconnect and catch up. |
-| Placement table | may be old on an edge | Existing rooms keep working, but no documents can move. |
-| Snapshots | exact for one revision, which may be behind the head | Replay more revisions. |
-| Access checks | 5 seconds normally, and 60 at most | Refuse new opens, and end access as checks expire. |
-| Presence | the latest state, with no guarantee | Wait for the next update or a timeout. |
-| Search | seconds to minutes behind | Rebuild it from documents. |
-| Region B copy | normally a few seconds behind | Don't use it until the home-region lease ends and recovery or review is ready. |
+| Sync metadata | Scalar `base` revision number | Compact state vector + delete set |
+| Concurrency rule | Single room transforms late edits in one order | Any peer merges updates in any order |
+| Multi-server writes | Strictly one fenced owner per document | Multiple servers can accept updates if they exchange all of them |
+| Server validation | Direct inspection of compact operations | Requires running the CRDT engine (impossible under E2EE) |
+| Formatting | Bidirectional OT transform rules | Character-ID anchored formatting (such as Peritext) |
+
+![CRDT state-vector sync: step 1 exchanges compact state vectors between Alice (A7:31, B3:11) and Sync Server (A7:30, B3:12); step 2 uploads Alice's missing A7:31, which the server persists durably before acking; step 3 sends Bob's missing B3:12 to Alice so both converge without central revision ordering.](assets/collaborative-editing/17-crdt-sync.svg)
+
+**(1) State-vector exchange:** Alice and the server exchange compact logical-clock summaries (plus delete sets for tombstones in [Yjs](https://docs.yjs.dev/api/document-updates)) to compute exact missing deltas.
+
+**(2) Persist before ack:** The server saves uploaded binary updates durably before acknowledging them; when multiple servers share a document, background anti-entropy must reconcile missed pub/sub messages.
+
+**(3) Binary storage rules:** Store raw CRDT binary snapshots and updates. Never reconstruct a live CRDT from plain JSON, because regenerating fresh character IDs duplicates the entire document when an old client syncs ([Hocuspocus persistence warning](https://tiptap.dev/docs/hocuspocus/guides/persistence)). When compacting updates into a snapshot, track the exact set of merged update IDs before deleting old rows (an earlier storage ID can commit concurrently), and never strip library deletion markers manually.
+
+Even with a CRDT, access revocation, tenant quotas, presence, and E2EE key rotation still need server coordination, which is why systems like [tldraw](https://tldraw.dev/docs/sync) and [Hocuspocus](https://tiptap.dev/docs/hocuspocus/guides/scalability) still route each document to one server room. Under E2EE, servers validate only sender identity and byte size, clients produce encrypted snapshots, and removing a collaborator rotates the encryption key for future edits while older keys remain needed for history.
+
+---
+
+## 10. Full evolved architecture and end-to-end lifecycle
+
+Every component introduced across Sections 3 through 9 now fits into three clean planes:
+
+![Full evolved collaborative editing architecture across three planes. Edge and Client Plane: 10M clients connect via WSS to 72 Edge Servers caching slot maps and splitting edit, viewer-diff, and presence queues. Stateful Rooms and Control Plane: 400 Document Servers (20,000 rooms each) coordinate with etcd Placement Service (65,536 slots, 10 s server leases) and Permission Service (5 s push, 60 s fail-closed TTL). Storage, Derived, and Multi-Region Plane: epoch-fenced appends commit to 200 3-AZ Revision Log shards, checked snapshots and 2 PB versions live in Object Storage, CDC feeds Kafka for derived workers, and async replication plus a 3-region home lease protects Region B failover.](assets/collaborative-editing/18-full-architecture.svg)
+
+**(1) Live edit path:** Alice's client displays `on ` locally in `< 16 ms`, persists `A7:31` in IndexedDB, and sends it over WebSocket to her Edge Server. The Edge hashes `d42` to slot `812`, routes it to `S4`, and `S4`'s room validates Alice's live role, transforms concurrent edits, and queues `A7:31` into its next group-commit batch.
+
+**(2) Fenced durable commit:** `S4` sends a single-shard conditional transaction (`epoch = 307` and expected `head_rev`) through the epoch gate to Revision Log Shard `42` (3-AZ majority commit, `~10 ms`). Once committed, `S4` acknowledges `A7:31` with a MAC-signed record and sends one copy per Edge; Edges emit `100 ms` frames to editors and `1 s` composed diffs to viewers.
+
+**(3) Snapshots, media, and derived pipelines:** Every `500` revisions and on room close, `S4` writes snapshots to Object Storage (media uploads bypass rooms entirely via presigned URLs). Independently, CDC tails committed revisions into Kafka keyed by `doc_id` for debounced search indexing, thumbnails, and mention alerts.
+
+**(4) Failures and failover:** If `S4` crashes, etcd reassigns slot `812` to `S9` under `epoch 312` within `10.5 s`; `S9` fences `doc_heads` before reading the log, recovering all `20,000` rooms within `12–14 s`. If Region A disappears, Region B waits out the 3-region home-region lease, runs the `30 s` MAC-verified recovery window, and opens generation `4`.
+
+### Consistency summary by component
+
+| Component | Guarantee | Behavior during outage |
+| --- | --- | --- |
+| Revision Log | Single total order per doc; 3-AZ majority commit | Edits buffer locally on clients; open rooms serve read-only until role TTLs expire |
+| Document Room | Only current fenced epoch can commit; stale room closes within 30 s | Reopens on healthy server from checked snapshot + log in `12–14 s` |
+| Client | Immediate local echo; exact match once synced with empty local queue | Keeps pending edits durably in IndexedDB |
+| Viewers' stream | Ordered, up to `~1 s` behind head | Reconnect and catch up |
+| Placement table | Eventually consistent cache on Edges; strongly consistent in etcd | Existing rooms keep committing; cold docs open read-only |
+| Snapshots | Exact for one committed revision; verified before log pruning | Replay longer revision tail |
+| Access checks | `≤5 s` push, `≤60 s` hard fail-closed expiry | Refuse new opens; expire active access at 60 s |
+| Presence | Best-effort latest state (`100 ms` frames, `30 s` timeout) | Drops gracefully without affecting document state |
+| Derived search | Seconds to minutes behind committed log | Rebuilds from current snapshots |
+| Region B DR | Asynchronous (`~seconds` lag) unless sync mode enabled | Wait for 3-region lease expiry + MAC recovery + new generation |
+
+---
+
+## 11. Failure modes, evolution, cost model, and team boundaries
+
+### Operational failure modes and runbook
+
+| Observed symptom | First checks | Recovery and prevention |
+| --- | --- | --- |
+| **Document server stops** | Lease expiry time in etcd, slot reassignments, room reopen rate | Clients keep typing and resend unacked edits once rooms reopen (`12–14 s`). If `>15 s`, inspect snapshot latency, reopen concurrency, or tails `>500` revs. |
+| **Stale-epoch append rejections** | Verify old room closed and Edges refreshed `slot_owner` | A few rejections during moves are expected. Continuous flapping points to GC pauses, failed lease renewals, or placement bugs. Never disable the epoch check. |
+| **Duplicate text after reconnect** | Compare `(client_id, client_seq)` on the two committed rows | Different IDs = client bug regenerating ID on retry; identical IDs = missing DB unique index. Fix with a forward delete, never by editing log rows. |
+| **One client's screen diverges** | Content-hash mismatch alert; capture client's recent revs + unsaved edits | Replay from last matching hash with identical client/server builds to find the OT bug; disable faulty client build. Reloading fixes one screen, not the bug. |
+| **Document fails to open (poison rev)** | Identify failing revision (e.g., `rev 1187`) across releases | Try prior release; if compatible, restore deterministic apply semantics. Never delete `1187` in place; if unrecoverable, serve `1186` read-only, archive log, start a new generation after `1186`, and manually review later edits. |
+| **Revoked user keeps editing** | Compare Permission Service commit time, room push receipt, and 60 s TTL | Check for open-only checks, unversioned role caches overwriting revocations, or stale group caches. |
+| **Offline edits stuck on "Saving"** | Inspect `reject` reason (`stale_base`, `not_allowed`, pruned log) | Trigger combined catch-up for `stale_base`, preserve local copy for `not_allowed`, show diff UI past 30 days. Never wipe local edits on rejection. |
+| **Busy document slows everyone** | Break latency into room queue, DB append batch, and Edge queue | Tune group-commit batching, verify `100 ms` editor frames and `1 s` viewer diffs, isolate noisy room onto a dedicated server. |
+| **Boards stutter or shapes jump** | Check pointer rate, edit vs presence queue separation, client layer precedence | Enforce `100 ms` coalesced presence frames and cursor cap (`50`); ensure unacked local layer overrides server layer until ack/reject. |
+| **Document opens grow slower** | Measure `head_rev - latest_snapshot_rev` | Snapshot writer is failing; alert past `2,000` revs, fix writer, backfill largest gaps first, and keep log pruning paused until verified. |
+| **Deploy pauses many documents** | Count slots draining concurrently and log/snapshot read queues | Drain fewer servers at once, pace room reopens, and add jittered client reconnect backoff. |
+| **Edits vanish after region failover** | Compare client `(generation, rev)` against Region B `base_rev` and lag | Run 30 s MAC recovery; send unrecovered clients to manual diff review with new `client_id`. Lower replication lag or enable sync 2-region commits for strict tenants. |
+
+<details><summary>Self-check: An old room has connected viewers, but nobody is typing. How do they reach the new owner if an Edge misses the placement update?</summary>Because nobody appends, `doc_heads` never rejects the old room. However, once the old server's lease expires, every quiet room polls its `doc_heads` row every 30 seconds, observes the higher epoch written by the new owner, and closes itself, forcing the Edge to reconnect those clients to the new owner.</details>
+
+#### Core telemetry
+
+Monitor edit-to-ack and edit-to-collaborator p99 latency, oldest unsaved edit age reported by connected clients, content-hash mismatch count (target `0`), rejected edits/appends by reason, room open latency and revisions-since-snapshot gap, Edge send-queue depth and forced disconnects, cached access-check age, and Region B replication lag. Never log plaintext document content in metrics or standard logs; restrict and auto-expire any captured divergence debug payloads.
+
+### Growth stages and live migrations
+
+Add architectural layers only when measured triggers justify the operational complexity. Keep `(doc_id, rev)`, stable client edit IDs, and the `doc_heads` row from day one so core identifiers never change across stages.
+
+![Four-stage schematic growth staircase: Stage 1 single server and DB upgrades on open latency and crash blast radius to Stage 2 edges, 65K fenced slots, snapshots, and 200 shards; upgrades on 60 Hz pointers and 5K-viewer fan-out to Stage 3 boards, presence frames, viewer diffs, and 5 s auth push; upgrades on regional DR and E2EE to Stage 4 multi-region generations and optional CRDT.](assets/collaborative-editing/19-growth-stages.svg)
+
+#### Four zero-downtime live migrations
+
+1. **Whole-document saves to revision log:** Give each document a `mode` (`whole -> migrating -> revisions`). Flipping to `migrating` stops legacy saves inside the legacy save transaction. Import the latest body as revision `0`, write and verify a snapshot, and switch to `revisions`. Legacy clients save any unsaved local text before reloading so users can compare diffs. Rollback is trivial before the first revision commits; afterward it requires halting edits and exporting back (impossible once revision-only features like comments exist).
+2. **Rolling out `epoch` fencing safely:** Pass `epoch` on every append in log-only mode while single-owner routing is static. Once `100%` of appends carry valid epochs, enforce `AND epoch = ?` in the database update. Enable automated slot failover only after enforcement is live. Rollback requires disabling failover and returning to a single writer first.
+3. **Evolving the edit format (`format` v1 to v2):** Deploy read support for format `2` (such as tables) across rooms, clients, history, and derived jobs first. Clients advertise supported formats on `open`; outdated clients open format-2 documents read-only until upgraded. Gate format-2 writes behind a per-document feature flag; rolling back flips only the write flag while keeping read support permanently for historical logs and offline clients.
+4. **Migrating a document type from OT to CRDT:** Deploy dual-format support across clients, rooms, history, and export. Per document: pause edits and flush connected clients' unsaved work; convert the latest revision once on the server into binary CRDT state (client-side conversion would mint conflicting IDs and duplicate text); verify formatting and comments; start a new generation in CRDT format; retain the old OT log for history and send returning offline OT edits through diff review.
+
+### Cost model
+
+| Component | Primary cost driver | At Inkwell's target scale | Main optimization lever |
+| --- | --- | --- | --- |
+| Revision Log | Daily edits × row size × 30d × 3 AZs | `28B/day`, `504 TB` across `~200` shards | Solo-typing batching (`2 s` cuts log & shards by `3.6×`) |
+| Document Servers | Open rooms ÷ blast-radius cap | `8M` rooms on `400` servers (`20K` each) | Idle-room eviction timeout and per-server room cap |
+| Edge Servers | Peak concurrent WebSockets + egress | `10M` conns on `72` servers | Presence/viewer framing and idle connection timeouts |
+| Saved versions | Stored docs × retained versions × size | `2 PB` logical (before object redundancy) | Retention thinning policy and delta-compressed versions |
+| Snapshots | Changed room closes + periodic interval | `156M` writes/day (`1,800/s`) | Raising revision interval (trades faster writes vs slower opens) |
+| Busy-doc delivery | Active editors + viewers × update rate | `6,000 msgs/s` vs `510,000` on `d7` | Per-edge multicast, `100 ms` editor frames, `1 s` viewer diffs |
+
+Marginal sensitivity numbers:
+
+- Adding `1 million` edits/day kept 30 days across 3 zones adds `1M × 200 B × 30 × 3 = 18 GB`.
+- Disabling solo batching expands the 30-day log `3.6×` to `1.8 PB` and `~700` shards.
+- Keeping one extra `50 KB` saved version per document adds `2B × 50 KB = 100 TB` logical storage.
+- Halving the blast-radius cap to `10,000` rooms/server doubles the Document Server fleet to `800` servers while halving crash impact.
+- OT pays ongoing engineering cost (testing `N²` transform rules for every new feature); a CRDT pays storage and compute overhead for character IDs and tombstones.
+
+### Team boundaries
+
+| Team | Owns | Explicit contract |
+| --- | --- | --- |
+| Edge & Connectivity | Edge servers, TLS/WebSockets, auth handshake, slot cache, send queues | Delivers messages in order per connection; never inspects or mutates edit payloads |
+| Editing Platform | Rooms, presence frames, slot placement, Revision Log, snapshots, multi-region failover | `open`, `edit`, `catchup`, `content_at(doc, generation, rev)` |
+| Editor & Merge Engine | Text/board schemas, OT/LWW rules, edit validation, client editor SDK | Single shared `apply`, `transform`, and `validate` contract + cross-platform TP1 test suite |
+| History & Governance | Saved versions, retention thinning, restore, secret purge | `versions(doc)`, `restore(doc, rev)`, `purge(doc)` |
+| Permissions | Roles, group inheritance, share links, push invalidation | `check(user, doc) -> (role, version, expiry)` + versioned revocation events |
+| Search & Notifications | CDC consumers, search index, thumbnails, mention alerts | Read-only Kafka consumers; zero write access to the Revision Log |
+
+Two hard organizational boundaries protect correctness: one team owns each merge rule on both client and server (splitting them lets asymmetric releases break convergence), and only rooms append to the Revision Log (even restores and purges flow through the room contract).
 
 ### Comparing real systems
 
-| System | How edits merge | Order and ownership | What's stored |
+| System | Merge model | Ordering & ownership | Primary storage |
 | --- | --- | --- | --- |
-| Google Docs, as [described in 2010](https://drive.googleblog.com/2010/09/whats-different-about-new-google-docs.html) | OT | a server revision log, and one unacknowledged change per client | a log of changes |
-| Figma ([2019](https://www.figma.com/blog/how-figmas-multiplayer-technology-works/), [2022](https://www.figma.com/blog/making-multiplayer-more-reliable/)) | LWW per property | one process per file, with a lock checked on each journal write | a DynamoDB journal, and S3 checkpoints every 30 to 60 seconds |
-| Notion ([blocks](https://www.notion.com/blog/data-model-behind-notion), [text](https://www.notion.com/blog/how-notion-handles-concurrent-editing-with-crdts)) | a text CRDT based on RGA, with formatting based on Peritext | the server accepts or rejects a whole transaction in its block model | block records |
-| [Fluid Framework](https://fluidframework.com/docs/concepts/tob/) | clients merge operations | the service gives each operation a number, sends it to clients and stores it | operations, plus [summaries](https://fluidframework.com/docs/concepts/summarizer/) from one elected client |
-| Yjs with [Hocuspocus](https://tiptap.dev/docs/hocuspocus/guides/persistence) | a CRDT | merging needs no server order, and Hocuspocus suggests splitting users between servers by document id | Yjs binary data |
+| Google Docs ([2010](https://drive.googleblog.com/2010/09/whats-different-about-new-google-docs.html)) | OT (growing style ranges) | Central revision log; one unacknowledged edit in flight per client | Revision change log |
+| Figma ([2019](https://www.figma.com/blog/how-figmas-multiplayer-technology-works/), [2022](https://www.figma.com/blog/making-multiplayer-more-reliable/), [2024](https://www.figma.com/blog/speeding-up-file-load-times-one-page-at-a-time/)) | Per-property LWW + fractional indexes + dynamic page loading | Single process per file; lock table checked on journal writes | Async DynamoDB journal + S3 checkpoints every `30–60 s` |
+| Notion ([blocks](https://www.notion.com/blog/data-model-behind-notion), [text](https://www.notion.com/blog/how-notion-handles-concurrent-editing-with-crdts)) | RGA text CRDT + Peritext formatting | Server validates/commits whole block transactions | Block records |
+| Microsoft [Fluid Framework](https://fluidframework.com/docs/concepts/tob/) | Client-side merge over total-order broadcast | Ordering service numbers and broadcasts ops | Operation log + [summaries](https://fluidframework.com/docs/concepts/summarizer/) from an elected client |
+| Yjs + [Hocuspocus](https://tiptap.dev/docs/hocuspocus/guides/persistence) | State-vector CRDT | Order-independent merge; Hocuspocus routes by document ID | Raw Yjs binary updates and snapshots |
 
-These sources are from different years and may not match each product today. Google's posts don't explain how Docs chooses and replaces a document's server. Figma's posts don't say whether other people can see a change before it's in the journal. Present this note's answers as design choices, not as how those products work.
-
----
-
-## 24. Canonical prompts
-
-- **Google Docs**: server-ordered OT, unsaved edits, comments, version history and taking over a document. Sections 10 to 14 cover most of it.
-- **Figma or Miro**: LWW properties, parents and order, dragging, large boards and presence (sections 15 and 16). Decide whether people need to edit text inside objects together.
-- **Notion or a wiki**: a tree of blocks with stable ids. Cover typing in a block while someone splits it, parent loops, access inherited from pages, and offline edits.
-- **A spreadsheet**: give every row and column a permanent id, and store each cell under `(row_id, column_id)`, so adding a row doesn't change other cells' keys. A cell can use LWW. Formulas refer to those ids. The formula engine finds each cell's dependants, recalculates them for a specific revision, and rejects loops.
-- **A code interview editor**: plain text, shared cursors and history. Run code in a separate sandbox, and record which revision it ran.
-- **Overleaf**: each file can have its own log. A build uses a list of exact file revisions, so it never mixes files from different points in time.
-- **Offline notes**: if devices must sync directly with each other, use a CRDT. If everything goes through a server, compare a CRDT with OT on your longest offline sessions.
+Public posts span different years and omit internal details (Google has not published its room placement protocol; Figma's journal post does not state whether collaborators see changes pre-journal). Present Inkwell's design as explicit engineering choices rather than claims about those products' current internals.
 
 ---
 
-## 25. Drill questions
+## 12. Canonical prompts, quick reference, and check yourself
 
-1. Trace Alice's `on ` from the key press to Bob's screen. When is its order final, and when is it safe?
-<details><summary>Answer</summary>Alice's client shows the text immediately, saves A7:31 in browser storage and sends it with base 1012. The room checks it, transforms it if needed, and numbers it 1013 in memory. That order becomes final when the log commits revision 1013 to two of three zones. The same commit makes the edit safe if one zone is lost. Only then does the room acknowledge it and send it to Bob, whose client transforms it past Bob's unsaved edits.</details>
+### Canonical interview prompts
 
-2. Bob's client loses the acknowledgement for B3:12 and the room moves to another server. Why isn't the text added twice?
-<details><summary>Answer</summary>The client keeps B3:12 in browser storage and resends it with the same id. The new room knows the last edit number stored for each client, from its snapshot and later revisions. If B3:12 is revision 1014, the room acknowledges 1014 and doesn't store it again. If it wasn't stored, the room stores it once. The unique index is a second check. The client also recognises its own id when it catches up through 1014.</details>
+| Prompt | How the design adapts |
+| --- | --- |
+| **Google Docs** | Core design in Sections 3–8: server-ordered OT, one edit in flight, bidirectional formatting, comments/suggestions, fenced rooms, and version history. |
+| **Figma / Miro** | Emphasize Section 7–8: per-property LWW, atomic `pos`/`place`, two-layer flicker-free local state, cycle rejection, fractional indexing, 10 Hz drag previews, and viewport/dependency partial loading. |
+| **Notion / Wiki** | Tree of blocks with stable IDs; address concurrent typing during block split, parent cycles, inherited page permissions, and offline CRDT sync. |
+| **Collaborative spreadsheet** | Assign permanent `row_id` and `column_id` so cell keys `(row_id, col_id)` survive row inserts; LWW per cell; formula engine tracks dependency DAG per revision and rejects cycles. |
+| **Code interview editor** | Plain text OT, shared cursors, replay history; execute code inside an isolated sandbox tagged with the exact revision executed. |
+| **Overleaf (multi-file LaTeX)** | Separate revision log per file; every compile pins a manifest of exact file revisions so builds never mix inconsistent timestamps. |
+| **Offline-first notes** | Use a CRDT (Section 9) if devices sync peer-to-peer or with E2EE; if server-mediated, benchmark OT vs CRDT on maximum offline duration. |
 
-3. S4 pauses with Bob's edit waiting to become revision 1016, and S9 takes over with epoch 312. What happens if S4's append arrives before S9 records its epoch, or after? Why must S9 record it before reading the log?
-<details><summary>Answer</summary>If S4's append commits first, the head becomes 1016. S9 then records epoch 312, reads Bob's edit from the log, and acknowledges it when Bob retries. If S9 records its epoch first, S4's append matches no head row and fails. S9 saves Bob's edit as 1016 when Bob retries. If S9 read the log first, S4 could commit 1016 after that read. S9 would then show old text until its next append failed the head check.</details>
+### 90-second recap and key numbers
 
-4. If every append checks the epoch, why do you still need a lease? What happens when the placement service is down?
-<details><summary>Answer</summary>The epoch stops an old owner from saving edits. The lease shows when a server has failed, so its slots can move. If the placement service is down, existing rooms keep saving because the log still checks their epochs. Rooms with no recent appends check their head rows every 30 seconds. Failed servers can't be replaced, and nobody can start editing a document that isn't already open, but it can still be shown read-only.</details>
+Spoken summary: separate WebSocket Edge Servers from stateful Document Servers so each open document runs in one in-memory room routed through `65,536` virtual slots in etcd. Clients echo local typing immediately, keep at most one edit in flight in browser storage, and retry under a stable `(client_id, client_seq)`. The room validates roles and structure, runs server-ordered OT for text (or per-property LWW for boards), pipelines up to `50` edits per `10 ms` 3-AZ transaction into a sharded Revision Log, and commits before acknowledging or broadcasting. Every append checks both `head_rev` and the room's monotonic `epoch`; on server failure, a new owner writes its higher epoch to `doc_heads` before reading the log, fencing paused zombies and recovering within `12–14 s`. Cold opens replay a verified snapshot plus at most `500` tail revisions; restores append a forward diff. Ephemeral presence runs in `100 ms` lossy frames, busy documents split into `100 ms` editor frames and `1 s` viewer diffs (`85×` reduction), access revocation combines `5 s` push with `60 s` fail-closed expiry, and regional failover pairs a 3-region home lease with `30 s` MAC-verified client recovery into a new generation.
 
-5. Each append takes 10 ms. How can one document save more than 100 edits a second without showing people unsaved edits?
-<details><summary>Answer</summary>While one append runs, the room transforms new edits past all earlier revisions, including the ones still being saved. It numbers the edits and keeps them in memory. When the append finishes, it saves up to 50 in one transaction, so the limit is 5,000 edits a second. It acknowledges and shares them only after they commit. If an append fails the epoch or head check, the room discards its copy in memory and closes. Clients resend their edits with the same ids.</details>
+| Parameter | Value in this design |
+| --- | --- |
+| Daily keystrokes → edits | `100B` keystrokes/day → `28B` edits/day (`324K/s` avg, `1M/s` peak with 2 s solo batching) |
+| Connections & Edges | `10M` peak clients on `72` Edge Servers (`200K` conns/edge @ 70% target) |
+| Rooms & Document Servers | `8M` open rooms on `400` servers (`≤20,000` rooms/server for blast radius) |
+| Revision Log | `200 B/row`, `168 TB/copy` (`504 TB` across 3 AZs for 30d), `200` shards |
+| Snapshots & versions | `100 TB` live, `2 PB` saved versions (logical), `156M` snapshot writes/day (`1,800/s`) |
+| Group-commit append | `~10 ms` 3-AZ commit, up to `50` edits/tx (`5,000 edits/s` per doc) |
+| Placement & recovery | `65,536` slots, `10 s` per-server lease (renew `3 s`), `12–14 s` recovery (`15 s` NFR) |
+| Offline window | `30 days`; `stale_base` combined catch-up past `500` revisions |
+| Presence & busy doc `d7` | `100 ms` frames (`≤50` cursors); `d7` drops `510,000 → 6,000 msgs/s` |
+| Access & multi-region | `≤5 s` push / `≤60 s` hard TTL; 3-region lease + `30 s` MAC recovery + generations |
 
-6. An append times out. What should the room do?
-<details><summary>Answer</summary>The append may have committed, so the room must not give the edit another id. It stops sending acknowledgements, then reads the head row and the edit ids in that batch. If the batch is there, it continues. If its epoch and the old head are unchanged, it sends the same transaction again. If the first request arrives late, both expect the same head, so only one can commit. If there's a newer epoch, or the result is still unclear, it closes and a new room loads from the log.</details>
+Pacing a 45-minute interview:
 
-7. Why save an edit before showing it to other people? When could you show it first?
-<details><summary>Answer</summary>If Bob sees an OT revision that's then lost, the indexes in Bob's next edits include characters the new room doesn't have. Saving first prevents this and adds about 10 ms before other people see the edit. Setting a board property doesn't depend on text indexes, so a product might show it first. It would have to accept some loss and let clients recover when they're ahead of the log. Figma writes to its journal asynchronously, but its article doesn't say when other people see a change.</details>
+1. **0–5 min:** Clarify text vs board, server-mediated vs E2EE/P2P, offline duration, busiest audience, and regional RPO.
+2. **5–10 min:** Size edits (solo batching), version storage (`2 PB`), and busy-doc fan-out (`510K/s`), then justify server-ordered OT vs LWW vs CRDT.
+3. **10–20 min:** Draw the 5-component baseline, trace `A7:31` and `B3:12` highlighting commit-before-broadcast, and unpack the `doc_heads`/`revisions` schema plus group-commit batching and 1-in-flight client state machine.
+4. **20–32 min:** Evolve to Edges + 65,536 slots + etcd leases + fence-before-read takeover (`S4` vs `S9`), plus checked snapshots and forward-only restore.
+5. **32–45 min:** Deep dive on the interviewer's focus (rich text formatting vs Figma board layers/viewports, `d7` busy-doc fan-out, live access revocation, or multi-region generations + MAC recovery), closing with cost, migration, and team boundaries.
 
-8. Bob returns after three weeks offline with 5,000 edits and has missed 20,000 revisions. How does Bob's client catch up?
-<details><summary>Answer</summary>Transforming each edit past each revision would take 100 million operations. The client keeps its in-flight edit separate and combines the rest. It opens the document again, which starts a new session, so the room ignores delayed edits from the old one. The room checks whether it stored the in-flight edit, at revision N. The server combines the missed revisions, split at N if needed. The client transforms its unsaved edits past them, and then sends them with the current base. Transforming past each revision separately can give a different result, so the room must not transform the old version of the edit. If the revisions have been deleted, Bob reviews the differences instead.</details>
+### Check yourself
 
-9. Alice makes `on Friday` bold while Bob inserts `next ` before `Friday`. Bob's edit is stored first. What happens if only Alice's bold range grows?
-<details><summary>Answer</summary>The server transforms Alice's format past Bob's insert, so the range grows and "next " becomes bold. Alice's client already has the bold text, so it transforms Bob's insert past the format. If the insert doesn't get the format, "next " isn't bold there and the copies differ, which breaks TP1. Giving bold to inserts strictly inside the range makes both copies match and keeps Alice's intention. If neither rule applied, the copies would match, but "next " wouldn't be bold.</details>
+1. Trace Alice's `on ` from keystroke to Bob's screen. When is its order final, and when is it durable?
+<details><summary>Answer</summary>Alice's client renders `on ` immediately (`~16 ms`), persists `A7:31` in IndexedDB, and sends it with `base: 1012`. The room validates and numbers it `1013` in memory. Both its final order and zone-loss durability are established at the exact moment Shard 42 commits the single-shard transaction across two of three availability zones. Only then does the room acknowledge Alice and broadcast `1013` to Bob.</details>
 
-10. Alice restores revision 1012 while other people are typing. How does it work, and why not set the head back to 1012?
-<details><summary>Answer</summary>The room works out the edit that changes its current content to match revision 1012, and stores it as the next revision. Other clients apply it like any other edit, and concurrent edits are transformed past it. The old revisions stay, so Alice can undo the restore. Setting the head back would reuse revision numbers that clients already have. They would skip the new edits because their numbers look old.</details>
+2. Bob's client misses the `ack` for `B3:12` right as `d42`'s room moves from `S4` to `S9`. Why is ` 5pm` never inserted twice?
+<details><summary>Answer</summary>Bob's client persists `B3:12` in browser storage and retries under the same `(client_id, client_seq)`. `S9` rebuilds each client's last committed sequence number from the latest snapshot plus newer revisions. If `B3:12` already committed at `1014`, `S9` returns `ack` without re-inserting (backed by the database's `UNIQUE (doc_id, client_id, client_seq)` constraint); Bob also recognizes his own edit ID in revision `1014` on catch-up.</details>
 
-11. Alice moves N5 to (400, 120), but Bob's move to (250, 300) becomes revision 58 first. What does Alice see if Alice's edit is accepted next? What if it's rejected?
-<details><summary>Answer</summary>Revision 58 changes the server layer to (250, 300), but Alice still sees (400, 120) from the local layer. If Alice's edit becomes revision 59, the server layer changes to (400, 120) and the local value is removed, so the note doesn't jump. If the edit is rejected, the local value is removed and Alice sees (250, 300). If Alice has moved N5 again in the meantime, the newer local value stays in place.</details>
+3. `S4` pauses holding Bob's `B3:14`, and `S9` claims slot `812` with `epoch 312`. Why must `S9` write `epoch = 312` to `doc_heads` before reading the log?
+<details><summary>Answer</summary>If `S9` read the log first (seeing `1015`), `S4` could still commit `1016` right after `S9`'s read finished, leaving `S9` serving stale text on a quiet document until its next append failed. Writing `epoch = 312` first fences all `epoch 307` transactions so any commit after that point must come from `S9` or a newer owner.</details>
 
-12. A document has 100 editors and 5,000 viewers. What's the bottleneck, and how do you fix it?
-<details><summary>Answer</summary>Twenty people typing make 100 edits a second, which the room can save easily. Sending every edit to 5,100 clients takes 510,000 messages a second. The room sends one copy to each edge. Editors get every revision in 10 frames a second, for 1,000 messages. Viewers get one combined update a second, for 5,000. The total is 6,000, plus acknowledgements and presence. Editors need separate revisions to transform their unsaved edits, but viewers have none. Before a viewer starts editing, the client catches up and joins the editors' stream.</details>
+4. If `doc_heads` checks `epoch` on every append, why do you still need server leases, and what happens if etcd goes down?
+<details><summary>Answer</summary>The `epoch` prevents stale owners from writing; the lease detects crashed servers so slots can be reassigned. During an etcd outage, already-open rooms keep committing because `doc_heads` still verifies their epochs, and idle rooms check `doc_heads` every `30 s`. Slots cannot move and servers with expired leases stop opening cold rooms for editing, though cold documents can still open read-only from storage.</details>
 
-13. Bob loses access while `d42` is open. How quickly does it take effect, and what if the event is lost or arrives late?
-<details><summary>Answer</summary>The event normally reaches the room within 5 seconds. Every access check also expires after 60 seconds, so a lost event can't keep old access open for longer. Results have version numbers, so an old one can't replace a newer one. The caches behind each check must be recent enough to meet the same limit. An edit that's already being saved can still commit within that window. If that isn't allowed, check the permission version in the same transaction as the append.</details>
+5. A 3-AZ commit takes `10 ms`. How does one room commit more than `100 edits/s` without broadcasting uncommitted edits?
+<details><summary>Answer</summary>While one transaction is in flight, the room continues transforming incoming edits speculatively in memory and queues them without sending acks or broadcasts. When the first transaction commits, the room shares it and commits up to `50` queued revisions in the next transaction, reaching `5,000 edits/s` per document. On a head/epoch failure, the room discards memory and closes; clients resend unacked edits under their original IDs.</details>
 
-14. Region A acknowledged revision 1015 before it failed, but region B has only 1013. How do you recover safely?
-<details><summary>Answer</summary>Region B waits for A's home-region lease to expire, with a margin for clock error, so both regions can't append. It records a new epoch and asks reconnecting clients for revisions 1014 and 1015. It accepts only records with valid MACs, in order, up to the first gap. If it recovers both, generation 4 starts after 1015. Otherwise, it starts after the last revision it has, and clients ahead of that keep their copies for review. Edits chosen in a review get a new client id. If A returns, its missing edits are reviewed and never merged automatically.</details>
+6. A Revision Log append times out. Why can the room neither immediately retry with new revision numbers nor immediately assume failure?
+<details><summary>Answer</summary>The transaction may already have committed on the database primary, so assigning new revision numbers would duplicate edits. The room halts acks and reads `doc_heads` plus the batch's `(client_id, client_seq)` rows from the database primary. If present, it continues; if `head_rev` and `epoch` are unchanged, it retries the exact same conditional transaction (at most one can match `head_rev`); if another owner took over, it closes.</details>
 
-15. When would you choose a text CRDT, and what changes in the service?
-<details><summary>Answer</summary>Use one if copies must merge directly or the server can't read the text. It can also be cheaper if a good library already supports your editor. Clients exchange state vectors and missing updates, and no longer send base revisions. Several servers can accept updates, as long as all of them get every update. Storage needs the CRDT's binary data, and cleanup must follow the library's rules. Access, size limits and unique names still need coordination. A room is optional for merging, but it's useful for presence, permissions and storage.</details>
+7. Why does Inkwell commit OT edits before broadcasting them, whereas a board might tolerate async journaling?
+<details><summary>Answer</summary>If Bob sees an uncommitted OT revision that is lost in a crash, Bob's subsequent keystrokes carry character indexes counting missing text, breaking the recovered room unless clients undo or supply the missing edit. Board LWW edits set complete property values without depending on text offsets, so a product willing to accept brief crash loss (like Figma's async journal) can decouple durability from display.</details>
 
-16. Traffic grows ten times. What breaks first?
-<details><summary>Answer</summary>It depends on what grew. Ten times as many edits means about 10M appends a second and 2,000 log shards. Ten times as many open documents means 80M rooms, or 4,000 servers with 20,000 rooms each. Ten times as many saved versions would take 20 PB. If existing documents get ten times as many viewers, the messages sent to clients become the bottleneck. Check the busiest documents and shards, because averages can hide them.</details>
+8. Bob returns after 3 weeks offline with `5,000` local edits and `20,000` missed server revisions. Why must Bob's client transform against the server's composed catch-up locally rather than letting the room transform Bob's old-base edit?
+<details><summary>Answer</summary>Composing both sides avoids `100 million` pairwise transforms, yet transforming past a composed diff can yield a different character order than transforming past each revision one by one (as shown by `ab` yielding `XQb` vs `QXb`). The client therefore applies the composed transform locally and sends the resulting edit anchored to the current server head revision so both sides stay identical.</details>
+
+9. On `Ship on Friday 5pm!`, Alice bolds `on Friday` while Bob inserts `next ` before `Friday`. What goes wrong if only Alice's bold range expands on the server?
+<details><summary>Answer</summary>The server transforms Alice's format past Bob's insert and bolds `on next Friday`, while Alice's client transforms Bob's insert past her format without applying bold, leaving `next ` plain. The screens diverge and violate TP1. Both transform directions must apply the rule so every screen bolds `on next Friday`.</details>
+
+10. Why does restoring revision `1012` from `1015` append revision `1016` instead of setting `head_rev = 1012`?
+<details><summary>Answer</summary>Resetting `head_rev` to `1012` would reuse revision numbers `1013..1015`, causing live clients already at `1015` to ignore new edits as duplicates and destroying the ability to undo the restore. Appending a forward diff as `1016` preserves history and lets concurrent edits at `base: 1015` transform normally.</details>
+
+11. On board `w9`, Alice drops `N5` at `(400, 120)` while Bob's move to `(250, 300)` commits as rev `58` before Alice's rev `59`. How does Alice avoid visual flicker?
+<details><summary>Answer</summary>Alice's client keeps separate server and local layers per property. Rev `58` updates the server layer to `(250, 300)` while the local layer keeps displaying `(400, 120)`. When rev `59` acks, the server layer becomes `(400, 120)` and the local layer clears seamlessly; if Alice's move is rejected, clearing the local layer reveals `(250, 300)`.</details>
+
+12. Document `d7` has `100` editors (`20` typing at `5 edits/s`) and `5,000` viewers. What saturates first and how do you cut traffic by `85×`?
+<details><summary>Answer</summary>Outbound fan-out (`100 × 5,100 = 510,000 msgs/s`) saturates long before room commits (`100/s`). Send one copy per Edge (`≤72`), deliver `100 ms` frames of individual revisions to the `100` editors (`1,000 msgs/s`, required for OT transforms), and deliver `1 s` composed diffs to the `5,000` viewers (`5,000 msgs/s`), totaling `6,000 msgs/s`.</details>
+
+13. Bob's edit access is revoked while `d42` is open. What enforces the 5-second and 60-second targets if the revocation event is dropped?
+<details><summary>Answer</summary>Normally, the Permission Service pushes a versioned revocation event to `d42`'s room within `5 s`. If that event drops, every cached role decision in the room expires after `60 s` and fails closed when it cannot renew (and version numbers prevent a stale cache reply from overwriting a newer revocation).</details>
+
+14. Region A dies after acknowledging `1015` while Region B replicated only `1013`. How does Region B avoid dual writes and silent revision collisions?
+<details><summary>Answer</summary>Region B waits for Region A's 3-region consensus home-region lease to expire plus clock skew before taking ownership. It opens a `30 s` read-only window to recover `1014` and `1015` from reconnecting clients using server-shared MACs, stopping at the first gap. It then starts generation `4` from the last recovered revision; any client ahead of that base keeps its local copy for manual diff review under a fresh `client_id`.</details>
+
+15. When does a text CRDT beat server-ordered OT, and what server problems remain even with a CRDT?
+<details><summary>Answer</summary>Choose a CRDT for peer-to-peer offline sync without central ordering, end-to-end encrypted bodies, or leveraging mature libraries like Yjs. Even then, servers must still store raw binary CRDT state (never rebuilding from JSON), track exact merged updates before GC, and coordinate live access revocation, quotas, presence, and E2EE key rotation.</details>
+
+16. Traffic grows `10×`. Which components break first?
+<details><summary>Answer</summary>It depends on which dimension grows: `10×` edits pushes the Revision Log to `10M/s` (`~2,000` shards); `10×` concurrently open docs pushes Document Servers to `80M` rooms (`4,000` servers at `20K` rooms each); `10×` version history hits `20 PB`; and `10×` viewers on one doc overflows live WebSocket fan-out into CDN-published snapshots.</details>
 
 ### Mistakes that cost points
 
-- Letting a whole-document save replace someone else's edits.
-- Explaining OT or CRDTs without saying who owns the document, or when an edit is safe.
-- Sending an OT edit to other people before it's saved.
-- Giving a retry a new edit id.
-- Using a lease without checking the epoch on every append.
-- Reading the log before recording the new owner's epoch.
-- Restoring an old version by moving the head back.
-- Using one last-write-wins value for text that people edit together.
-- Saving cursor and pointer positions in the log.
-- Checking access only when a document opens.
-- Splitting one document between rooms without keeping one order.
-- Sending combined updates to people with unsaved edits.
-- Reusing revision numbers after a region failover without a new generation.
-- Saying that offline editing always needs a CRDT.
+- Saving the full document on every edit instead of ordered operations, or claiming "use OT/CRDT" without explaining room ownership and durability.
+- Broadcasting OT edits to collaborators before committing them to the Revision Log.
+- Minting a fresh edit ID on client retries or retrying timed-out log appends with new revision numbers.
+- Relying on consistent hashing or server leases alone without checking `epoch` in `doc_heads` on every append.
+- Reading the Revision Log on takeover before writing the new owner's `epoch` into `doc_heads`.
+- Putting 200,000 rooms on one server because CPU/RAM fits, ignoring crash recovery blast radius.
+- Deleting revisions past 30 days without hash-verifying a newer checked snapshot first.
+- Restoring an older version by decrementing `head_rev` instead of appending a forward diff.
+- Persisting 60 Hz mouse pointers or drag previews into the Revision Log, or sending composed viewer diffs to editors who hold unsaved edits.
+- Checking permissions only on document `open`, or assuming offline editing automatically requires a CRDT.
+- Reusing revision numbers after an asynchronous regional failover without incrementing `generation`, or auto-merging a returning failed region.
 
----
+### Related notes and references
 
-## 26. Quick reference
-
-The 90-second answer: each open document has one room, which puts its edits in order. The room commits every revision before it acknowledges or shares it. Each append checks the owner's epoch and the last revision number. Clients show their own edits immediately and keep them until they're acknowledged. They retry with the same id. Text uses OT, and boards use last write wins for each property. If a server fails, its slots move, and each new owner records its epoch before reading the log. Documents open from a snapshot and the revisions after it, and restoring an old version adds a new revision. In busy documents, editors get every revision in frames, while viewers get combined updates. Presence is separate and never saved. Access changes also apply to open documents. After a region failover, a new generation stops clients from confusing old and new revisions.
-
-| Item | Value |
-| --- | --- |
-| Edits | 100B keystrokes a day become 28B edits; about 1M edits/s at peak |
-| Rooms | 8M at peak on 400 servers, at most 20,000 each |
-| Connections | 10M on 72 edge servers |
-| Revision log | 200 B a row; 168 TB per copy for 30 days, or 504 TB for three; about 200 shards |
-| Snapshots and versions | 100 TB of current snapshots and 2 PB of saved versions, before redundancy |
-| Append | about 10 ms; up to 50 edits each, or 5,000 edits/s for one document |
-| Snapshots | every 500 revisions and when a changed room closes; 156M a day |
-| Ownership | 65,536 slots; one lease per server, 10 seconds long and renewed every 3 |
-| Recovery | 12 to 14 seconds after a server fails; target 15 |
-| Offline | 30 days; `stale_base` if the base is more than 500 revisions old |
-| Presence | at most 10 frames/s; clients time out after 30 seconds |
-| Busy document | 100 editors and 5,000 viewers: 6,000 messages/s instead of 510,000 |
-| Access changes | within 5 seconds, or 60 if the event is lost |
-
-The order to present in 45 minutes:
-
-1. Ask about text or objects, direct merging, offline time and the busiest document.
-2. Size edits, rooms and messages to clients, then choose how edits merge.
-3. Draw the edges, rooms, log and snapshots. Follow Alice's and Bob's edits through them.
-4. Cover unsaved edits, lost acknowledgements, and a new owner taking over from a paused one.
-5. Cover formatting and history for documents, or properties, dragging and presence for boards.
-6. Finish with busy documents, access, region failure, cost and the migration plan.
-
----
-
-## 27. Related notes and references
-
-- [CRDTs and Operational Transformation](../09-specialized-structures/04-crdts-and-operational-transformation.md): transforms, TP1 and TP2, text CRDTs and deletion markers.
-- [Consensus, Leases, and Fencing](../06-consistency/05-consensus-leases-and-fencing.md): paused owners, leases and fencing tokens.
-- [WebSockets and SSE](../01-request-path/03-websockets-and-sse.md): send queues, reconnecting and draining edges.
-- [Idempotency Tokens](../06-consistency/04-idempotency-tokens.md): retries after a lost reply.
-- [Partitioning and Sharding](../05-scaling-data/02-partitioning-and-sharding.md): assigning and moving shards.
-- [Multi-Region and Disaster Recovery](../05-scaling-data/03-multi-region-and-disaster-recovery.md): replication delay and failover.
-- [Derived Data Failure Modes](../08-async/03-derived-data-failure-modes.md): CDC, replay and idempotent consumers.
-- [Chat and Presence](03-realtime-messaging.md), [Object Storage](08-object-storage.md) and [Presigned URLs](../02-identity-and-access/08-presigned-urls.md): message delivery, snapshots and image uploads.
-- Nichols and others, *High-Latency, Low-Bandwidth Windowing in the Jupiter Collaboration System* (1995): OT with a central server.
-- Google, [Conflict resolution](https://drive.googleblog.com/2010/09/whats-different-about-new-google-docs_22.html) and [Making collaboration fast](https://drive.googleblog.com/2010/09/whats-different-about-new-google-docs.html) (2010): style ranges that grow, the revision log, and one unacknowledged change per client.
-- Figma, [How Figma's multiplayer technology works](https://www.figma.com/blog/how-figmas-multiplayer-technology-works/) (2019): LWW properties, unacknowledged values, parents, deletes and undo.
-- Figma, [Realtime editing of ordered sequences](https://www.figma.com/blog/realtime-editing-of-ordered-sequences/) (2017): fractional indexes and their limits.
-- Figma, [Making multiplayer more reliable](https://www.figma.com/blog/making-multiplayer-more-reliable/) (2022): the journal, checkpoints and file ownership.
-- Figma, [Speeding up file load times, one page at a time](https://www.figma.com/blog/speeding-up-file-load-times-one-page-at-a-time/) (2024): loading part of a file.
-- Notion, [its block data model](https://www.notion.com/blog/data-model-behind-notion) and [How Notion handles concurrent editing with CRDTs](https://www.notion.com/blog/how-notion-handles-concurrent-editing-with-crdts): grouped changes, text merging and splitting blocks.
-- Yjs, [Document updates](https://docs.yjs.dev/api/document-updates) and [Awareness](https://docs.yjs.dev/api/about-awareness): syncing updates and presence.
-- Microsoft, [Fluid Framework's ordering service](https://fluidframework.com/docs/concepts/tob/): ordering on the server and merging on clients.
-- Litt and others, *Peritext: A CRDT for Collaborative Rich Text Editing* (2022): formatting attached to character ids.
+- [Back-of-the-Envelope Estimation](../00-estimation/01-back-of-the-envelope-estimation.md) and [Number Sense for Scale](../00-estimation/02-number-sense-for-scale.md)
+- [CRDTs and Operational Transformation](../09-specialized-structures/04-crdts-and-operational-transformation.md): TP1, TP2, undo, and text CRDT internals
+- [Consensus, Leases, and Fencing](../06-consistency/05-consensus-leases-and-fencing.md): paused owners, leases, and fencing tokens
+- [WebSockets and SSE](../01-request-path/03-websockets-and-sse.md): edge send queues, reconnects, and connection draining
+- [Idempotency Tokens](../06-consistency/04-idempotency-tokens.md), [Partitioning and Sharding](../05-scaling-data/02-partitioning-and-sharding.md), and [Multi-Region and Disaster Recovery](../05-scaling-data/03-multi-region-and-disaster-recovery.md)
+- [Derived Data Failure Modes](../08-async/03-derived-data-failure-modes.md), [Chat and Presence](03-realtime-messaging.md), [Object Storage](08-object-storage.md), and [Pre-Signed URLs](../02-identity-and-access/08-presigned-urls.md)
+- Nichols et al., *High-Latency, Low-Bandwidth Windowing in the Jupiter Collaboration System* (1995): central-server OT
+- Google, [Conflict resolution](https://drive.googleblog.com/2010/09/whats-different-about-new-google-docs_22.html) and [Making collaboration fast](https://drive.googleblog.com/2010/09/whats-different-about-new-google-docs.html) (2010)
+- Figma, [Realtime editing of ordered sequences](https://www.figma.com/blog/realtime-editing-of-ordered-sequences/) (2017), [How Figma's multiplayer technology works](https://www.figma.com/blog/how-figmas-multiplayer-technology-works/) (2019), [Making multiplayer more reliable](https://www.figma.com/blog/making-multiplayer-more-reliable/) (2022), and [Speeding up file load times, one page at a time](https://www.figma.com/blog/speeding-up-file-load-times-one-page-at-a-time/) (2024)
+- Notion, [The data model behind Notion's flexibility](https://www.notion.com/blog/data-model-behind-notion) and [How Notion handles concurrent editing with CRDTs](https://www.notion.com/blog/how-notion-handles-concurrent-editing-with-crdts)
+- Yjs, [Document updates](https://docs.yjs.dev/api/document-updates) and [Awareness](https://docs.yjs.dev/api/about-awareness); [Hocuspocus persistence](https://tiptap.dev/docs/hocuspocus/guides/persistence) and [scalability](https://tiptap.dev/docs/hocuspocus/guides/scalability)
+- Microsoft [Fluid Framework](https://fluidframework.com/docs/concepts/tob/) and Litt et al., *Peritext: A CRDT for Collaborative Rich Text Editing* (2022)

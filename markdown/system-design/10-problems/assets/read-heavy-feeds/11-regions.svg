@@ -1,0 +1,142 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 458" width="980" height="458" role="img" aria-labelledby="title desc" xml:space="preserve">
+<title id="title">Multi-region replication and fenced graph failover</title>
+<desc id="desc">Ben&#x27;s posts replicate asynchronously from us-east to post replicas in ap-northeast and ap-southeast, where local CDC updates a full recent-post index. Maya&#x27;s graph replicates synchronously from ap-northeast to ap-southeast under a 3-region consensus epoch lease.</desc>
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #272b28; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #535b55; }
+  .okt { fill: #4f6046; }
+  .hlt { fill: #775645; }
+  .newt { fill: #495d6d; }
+  .band { font-size: 12px; font-weight: 700; letter-spacing: 0.7px; fill: #535b55; }
+  .panel { fill: #fafbf9; stroke: #d8dcd6; stroke-width: 1.25; }
+  .box { fill: #ffffff; stroke: #c9cec7; stroke-width: 1.35; }
+  .box-ink { fill: #ffffff; stroke: #272b28; stroke-width: 1.6; }
+  .box-new { fill: #ffffff; stroke: #596d7d; stroke-width: 1.8; }
+  .box-hl { fill: #ffffff; stroke: #775645; stroke-width: 1.8; }
+  .box-ok { fill: #ffffff; stroke: #66765c; stroke-width: 1.8; }
+  .tint-new { fill: #eef1f2; stroke: #596d7d; stroke-width: 1.4; }
+  .tint-hl { fill: #f7f1ee; stroke: #775645; stroke-width: 1.4; }
+  .tint-ok { fill: #f1f4ef; stroke: #66765c; stroke-width: 1.4; }
+  .cell { fill: #f4f5f3; stroke: #d8dcd6; stroke-width: 1; }
+  .cell-new { fill: #eef1f2; stroke: #a8b7c2; stroke-width: 1.1; }
+  .cell-hl { fill: #f7f1ee; stroke: #cbb5a9; stroke-width: 1.1; }
+  .cell-ok { fill: #f1f4ef; stroke: #b1bfa9; stroke-width: 1.1; }
+  .pill { fill: #f1f3f0; stroke: #c9cec7; stroke-width: 1; }
+  .pill-new { fill: #eef1f2; stroke: #a8b7c2; stroke-width: 1.1; }
+  .pill-hl { fill: #f7f1ee; stroke: #cbb5a9; stroke-width: 1.1; }
+  .pill-ok { fill: #f1f4ef; stroke: #b1bfa9; stroke-width: 1.1; }
+  .ln { stroke: #272b28; stroke-width: 1.75; fill: none; }
+  .ln-grey { stroke: #667168; stroke-width: 1.5; fill: none; }
+  .ln-hl { stroke: #775645; stroke-width: 1.85; fill: none; }
+  .ln-new { stroke: #596d7d; stroke-width: 1.85; fill: none; }
+  .ln-ok { stroke: #66765c; stroke-width: 1.85; fill: none; }
+  .ln-dash { stroke: #9aa39b; stroke-width: 1.35; fill: none; stroke-dasharray: 5 5; }
+  .ln-dash-ok { stroke: #66765c; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .ln-dash-hl { stroke: #775645; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .ln-dash-new { stroke: #596d7d; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .axis { stroke: #c9cec7; stroke-width: 1.35; fill: none; }
+  .head { fill: #272b28; }
+  .head-mute { fill: #667168; }
+  .head-hl { fill: #775645; }
+  .head-new { fill: #596d7d; }
+  .head-ok { fill: #66765c; }
+  .dot { fill: #272b28; }
+  .dot-t { fill: #ffffff; font-size: 12px; font-weight: 700; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-mute" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-hl" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-new" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-ok" d="M0,1 L9,5 L0,9 z"/></marker>
+  </defs>
+<rect width="980" height="458" fill="#ffffff"/>
+<text font-size="16" font-weight="700" x="24" y="28">Multi-region replication and fenced graph failover</text>
+<text class="muted" font-size="12" text-anchor="end" x="956" y="28">90 index replicas total (30/region) · 3.6 MB/s events · 18 MB/s full rows</text>
+<rect class="panel" x="24" y="48" width="292" height="338" rx="10"/>
+<text class="band" font-size="14" x="38" y="70">US-EAST</text>
+<text class="muted" font-size="11.5" text-anchor="end" x="302" y="70">Ben's home region</text>
+<rect class="panel" x="344" y="48" width="292" height="338" rx="10"/>
+<text class="band" font-size="14" x="358" y="70">AP-NORTHEAST</text>
+<text class="muted" font-size="11.5" text-anchor="end" x="622" y="70">Maya's home region</text>
+<rect class="panel" x="664" y="48" width="292" height="338" rx="10"/>
+<text class="band" font-size="14" x="678" y="70">AP-SOUTHEAST</text>
+<text class="muted" font-size="11.5" text-anchor="end" x="942" y="70">Maya's graph standby</text>
+<path d="M60,135 L60,181 A110.0,7 0 0,0 280,181 L280,135 Z" fill="#f1f4ef" stroke="#66765c" stroke-width="1.6"/>
+<ellipse cx="170.0" cy="135" rx="110.0" ry="7" fill="#f1f4ef" stroke="#66765c" stroke-width="1.6"/>
+<text font-size="13.5" font-weight="650" text-anchor="middle" x="170.0" y="162.0">Post DB (leader)</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="170.0" y="179.0">Ben's writes</text>
+<path class="ln-grey" d="M170,188 L170,210" marker-end="url(#hm)"/>
+<rect class="box" x="60" y="212" width="220" height="38" rx="6"/>
+<rect x="60" y="212" width="4.5" height="38" rx="2" fill="#596d7d"/>
+<text font-size="14" font-weight="650" text-anchor="middle" x="170.0" y="236.0">Local CDC &amp; Kafka</text>
+<path class="ln-grey" d="M170,250 L170,268" marker-end="url(#hm)"/>
+<rect class="box" x="64" y="270" width="220" height="44" rx="6"/>
+<rect class="box" x="60" y="274" width="220" height="44" rx="6"/>
+<rect class="box" x="56" y="278" width="220" height="44" rx="6"/>
+<rect x="56" y="278" width="4.5" height="44" rx="2" fill="#66765c"/>
+<text font-size="14" font-weight="650" text-anchor="middle" x="166.0" y="295.5">Full Recent-Post Index</text>
+<text class="muted" font-size="12" text-anchor="middle" x="166.0" y="313.5">30 replicas · 7d global</text>
+<path d="M380,135 L380,181 A110.0,7 0 0,0 600,181 L600,135 Z" fill="#ffffff" stroke="#667168" stroke-width="1.6"/>
+<ellipse cx="490.0" cy="135" rx="110.0" ry="7" fill="#ffffff" stroke="#667168" stroke-width="1.6"/>
+<text font-size="13.5" font-weight="650" text-anchor="middle" x="490.0" y="162.0">Post DB (replica)</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="490.0" y="179.0">local read &amp; CDC source</text>
+<path class="ln-grey" d="M490,188 L490,210" marker-end="url(#hm)"/>
+<rect class="box" x="380" y="212" width="220" height="38" rx="6"/>
+<rect x="380" y="212" width="4.5" height="38" rx="2" fill="#596d7d"/>
+<text font-size="14" font-weight="650" text-anchor="middle" x="490.0" y="236.0">Local CDC &amp; Kafka</text>
+<path class="ln-grey" d="M490,250 L490,268" marker-end="url(#hm)"/>
+<rect class="box" x="384" y="270" width="220" height="44" rx="6"/>
+<rect class="box" x="380" y="274" width="220" height="44" rx="6"/>
+<rect class="box" x="376" y="278" width="220" height="44" rx="6"/>
+<rect x="376" y="278" width="4.5" height="44" rx="2" fill="#66765c"/>
+<text font-size="14" font-weight="650" text-anchor="middle" x="486.0" y="295.5">Full Recent-Post Index</text>
+<text class="muted" font-size="12" text-anchor="middle" x="486.0" y="313.5">30 replicas · 7d global</text>
+<path d="M700,135 L700,181 A110.0,7 0 0,0 920,181 L920,135 Z" fill="#ffffff" stroke="#667168" stroke-width="1.6"/>
+<ellipse cx="810.0" cy="135" rx="110.0" ry="7" fill="#ffffff" stroke="#667168" stroke-width="1.6"/>
+<text font-size="13.5" font-weight="650" text-anchor="middle" x="810.0" y="162.0">Post DB (replica)</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="810.0" y="179.0">local read &amp; CDC source</text>
+<path class="ln-grey" d="M810,188 L810,210" marker-end="url(#hm)"/>
+<rect class="box" x="700" y="212" width="220" height="38" rx="6"/>
+<rect x="700" y="212" width="4.5" height="38" rx="2" fill="#596d7d"/>
+<text font-size="14" font-weight="650" text-anchor="middle" x="810.0" y="236.0">Local CDC &amp; Kafka</text>
+<path class="ln-grey" d="M810,250 L810,268" marker-end="url(#hm)"/>
+<rect class="box" x="704" y="270" width="220" height="44" rx="6"/>
+<rect class="box" x="700" y="274" width="220" height="44" rx="6"/>
+<rect class="box" x="696" y="278" width="220" height="44" rx="6"/>
+<rect x="696" y="278" width="4.5" height="44" rx="2" fill="#66765c"/>
+<text font-size="14" font-weight="650" text-anchor="middle" x="806.0" y="295.5">Full Recent-Post Index</text>
+<text class="muted" font-size="12" text-anchor="middle" x="806.0" y="313.5">30 replicas · 7d global</text>
+<path class="ln-dash" d="M170,126 V100 H490 V126" marker-end="url(#hm)"/>
+<path class="ln-dash" d="M490,100 H810 V126" marker-end="url(#hm)"/>
+<text class="muted" font-size="11.5" text-anchor="middle" x="330" y="93">async post replication</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="650" y="93">async post replication</text>
+<circle class="dot" cx="330" cy="114" r="11"/>
+<text class="dot-t" font-size="12" text-anchor="middle" x="330" y="118.2">1</text>
+<rect class="box" x="60" y="334" width="220" height="40" rx="6"/>
+<rect x="60" y="334" width="4.5" height="40" rx="2" fill="#596d7d"/>
+<text font-size="14" font-weight="650" text-anchor="middle" x="170.0" y="359.0">US Feed Service</text>
+<rect class="box" x="356" y="334" width="118" height="40" rx="6"/>
+<rect x="356" y="334" width="4.5" height="40" rx="2" fill="#596d7d"/>
+<text font-size="14" font-weight="650" text-anchor="middle" x="415.0" y="359.0">Feed Svc</text>
+<path d="M486,332.5 L486,371.5 A69.0,6.5 0 0,0 624,371.5 L624,332.5 Z" fill="#f1f4ef" stroke="#66765c" stroke-width="1.6"/>
+<ellipse cx="555.0" cy="332.5" rx="69.0" ry="6.5" fill="#f1f4ef" stroke="#66765c" stroke-width="1.6"/>
+<text font-size="13.5" font-weight="650" text-anchor="middle" x="555.0" y="355.5">Maya Graph</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="555.0" y="372.5">leader</text>
+<path class="ln-grey" d="M474,354 L484,354" marker-end="url(#hm)"/>
+<path d="M736,332.5 L736,371.5 A99.0,6.5 0 0,0 934,371.5 L934,332.5 Z" fill="#f1f4ef" stroke="#66765c" stroke-width="1.6"/>
+<ellipse cx="835.0" cy="332.5" rx="99.0" ry="6.5" fill="#f1f4ef" stroke="#66765c" stroke-width="1.6"/>
+<text font-size="13.5" font-weight="650" text-anchor="middle" x="835.0" y="355.5">Maya Graph (standby)</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="835.0" y="372.5">holds every block</text>
+<path class="ln-ok" d="M624,354 H734" marker-end="url(#hg)"/>
+<circle class="dot" cx="679" cy="354" r="11"/>
+<text class="dot-t" font-size="12" text-anchor="middle" x="679" y="358.2">2</text>
+<polygon points="270,400 710,400 720,410 720,436 710,446 270,446 260,436 260,410" fill="#eef1f2" stroke="#596d7d" stroke-width="1.7"/>
+<text font-size="13.5" font-weight="650" text-anchor="middle" x="490.0" y="421.0">3-Region Consensus Lease (epoch fencing)</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="490.0" y="438.0">raises epoch · waits old lease + skew · keys include epoch</text>
+<circle class="dot" cx="240" cy="423" r="11"/>
+<text class="dot-t" font-size="12" text-anchor="middle" x="240" y="427.2">3</text>
+<path class="ln-dash-new" d="M555,400 L555,380" marker-end="url(#hb)"/>
+<path class="ln-dash-new" d="M720,423 H835 V380" marker-end="url(#hb)"/>
+</svg>

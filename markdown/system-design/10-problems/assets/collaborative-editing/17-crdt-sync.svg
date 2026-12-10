@@ -1,89 +1,87 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 470" width="1200" height="470" role="img" aria-label="The client and server exchange state vectors and send only the updates the other is missing" xml:space="preserve">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 260" width="960" height="260" role="img" aria-labelledby="title desc" xml:space="preserve">
+  <title id="title">CRDT state-vector delta sync between Alice&#x27;s client and server</title>
+  <desc id="desc">Alice holds A7:31 and B3:11 while the server holds A7:30 and B3:12. Exchanging compact state vectors identifies only the missing updates: Alice uploads A7:31 (saved durably before ack) and receives B3:12; both converge without central revision ordering.</desc>
 <style>
-  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2933; white-space: pre; }
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #272b28; white-space: pre; }
   .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
-  .muted { fill: #5b6573; }
-  .okt { fill: #2f8a4a; }
-  .hlt { fill: #c8741f; }
-  .newt { fill: #3b6fd8; }
-  .band { font-size: 13px; font-weight: 600; letter-spacing: 1px; fill: #5b6573; }
-  .panel { fill: #f4f6fa; stroke: #d5dbe6; }
-  .box { fill: #ffffff; stroke: #c9ced6; stroke-width: 1.5; }
-  .box-ink { fill: #ffffff; stroke: #1f2933; stroke-width: 1.5; }
-  .box-new { fill: #ffffff; stroke: #3b6fd8; stroke-width: 2.5; }
-  .box-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
-  .box-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 2; }
-  .cell { fill: #eef0f3; stroke: #c9ced6; }
-  .cell-new { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
-  .cell-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 1.5; }
-  .cell-ok { fill: #e4f4e8; stroke: #2f8a4a; stroke-width: 1.5; }
-  .bar { fill: #e3ecfb; stroke: #3b6fd8; stroke-width: 1.5; }
-  .bar-hl { fill: #fdf3e7; stroke: #c8741f; stroke-width: 2; }
-  .ln { stroke: #1f2933; stroke-width: 2; fill: none; }
-  .ln-grey { stroke: #5b6573; stroke-width: 2; fill: none; }
-  .ln-hl { stroke: #c8741f; stroke-width: 2.5; fill: none; }
-  .ln-new { stroke: #3b6fd8; stroke-width: 2; fill: none; }
-  .ln-ok { stroke: #2f8a4a; stroke-width: 2; fill: none; }
-  .ln-dash { stroke: #5b6573; stroke-width: 1.5; fill: none; stroke-dasharray: 6 5; }
-  .axis { stroke: #c9ced6; stroke-width: 1.5; fill: none; }
-  .head { fill: #1f2933; }
-  .head-mute { fill: #5b6573; }
-  .head-hl { fill: #c8741f; }
-  .head-new { fill: #3b6fd8; }
-  .head-ok { fill: #2f8a4a; }
-  .dot { fill: #1f2933; }
-  .dot-t { fill: #ffffff; font-size: 13px; font-weight: 700; }
+  .muted { fill: #535b55; }
+  .okt { fill: #4f6046; }
+  .hlt { fill: #775645; }
+  .newt { fill: #495d6d; }
+  .band { font-size: 11.5px; font-weight: 700; letter-spacing: 0.75px; fill: #535b55; }
+  .panel { fill: #fafbf9; stroke: #d8dcd6; stroke-width: 1.25; }
+  .box { fill: #ffffff; stroke: #c9cec7; stroke-width: 1.35; }
+  .box-dash { fill: #ffffff; stroke: #9aa39b; stroke-width: 1.35; stroke-dasharray: 5 4; }
+  .box-ink { fill: #ffffff; stroke: #272b28; stroke-width: 1.65; }
+  .box-new { fill: #ffffff; stroke: #596d7d; stroke-width: 1.8; }
+  .box-hl { fill: #ffffff; stroke: #775645; stroke-width: 1.8; }
+  .box-ok { fill: #ffffff; stroke: #66765c; stroke-width: 1.8; }
+  .tint-new { fill: #eef1f2; stroke: #596d7d; stroke-width: 1.45; }
+  .tint-hl { fill: #f7f1ee; stroke: #775645; stroke-width: 1.45; }
+  .tint-ok { fill: #f1f4ef; stroke: #66765c; stroke-width: 1.45; }
+  .cell { fill: #f3f5f2; stroke: #c9cec7; stroke-width: 1.15; }
+  .cell-dash { fill: #f7f8f6; stroke: #a8b0a9; stroke-width: 1.15; stroke-dasharray: 4 3; }
+  .cell-new { fill: #eef1f2; stroke: #8fa2b0; stroke-width: 1.2; }
+  .cell-hl { fill: #f7f1ee; stroke: #b89888; stroke-width: 1.2; }
+  .cell-ok { fill: #f1f4ef; stroke: #8fa185; stroke-width: 1.2; }
+  .pill { fill: #f1f3f0; stroke: #c9cec7; stroke-width: 1; }
+  .pill-new { fill: #eef1f2; stroke: #9fb0bc; stroke-width: 1.1; }
+  .pill-hl { fill: #f7f1ee; stroke: #c4a798; stroke-width: 1.1; }
+  .pill-ok { fill: #f1f4ef; stroke: #9fb095; stroke-width: 1.1; }
+  .ln { stroke: #272b28; stroke-width: 1.75; fill: none; }
+  .ln-grey { stroke: #667168; stroke-width: 1.55; fill: none; }
+  .ln-hl { stroke: #775645; stroke-width: 1.85; fill: none; }
+  .ln-new { stroke: #596d7d; stroke-width: 1.85; fill: none; }
+  .ln-ok { stroke: #66765c; stroke-width: 1.85; fill: none; }
+  .ln-dash { stroke: #9aa39b; stroke-width: 1.35; fill: none; stroke-dasharray: 5 4; }
+  .ln-dash-ok { stroke: #66765c; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .ln-dash-new { stroke: #596d7d; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .ln-dash-hl { stroke: #775645; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .div { stroke: #d8dcd6; stroke-width: 1.1; fill: none; }
+  .head { fill: #272b28; }
+  .head-mute { fill: #667168; }
+  .head-hl { fill: #775645; }
+  .head-new { fill: #596d7d; }
+  .head-ok { fill: #66765c; }
+  .dot { fill: #272b28; }
+  .dot-t { fill: #ffffff; font-size: 11.5px; font-weight: 700; }
 </style>
   <defs>
-    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
-    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-mute" d="M0,0 L10,5 L0,10 z"/></marker>
-    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-hl" d="M0,0 L10,5 L0,10 z"/></marker>
-    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-new" d="M0,0 L10,5 L0,10 z"/></marker>
-    <marker id="hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path class="head-ok" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-mute" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-hl" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-new" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-ok" d="M0,1 L9,5 L0,9 z"/></marker>
   </defs>
-<rect width="1200" height="470" fill="#ffffff"/>
-<rect class="panel" x="40" y="20" width="330" height="430" rx="12"/>
-<text class="band" font-size="15" x="60" y="50">ALICE'S CLIENT</text>
-<rect class="panel" x="830" y="20" width="330" height="430" rx="12"/>
-<text class="band" font-size="15" x="850" y="50">SERVER</text>
-<text class="muted" font-size="13" x="60" y="84">has edits through</text>
-<rect class="cell-new" x="60" y="94" width="136" height="44" rx="5"/>
-<text class="mono" font-size="15" font-weight="600" text-anchor="middle" x="128" y="122">A7: 31</text>
-<rect class="cell-hl" x="206" y="94" width="136" height="44" rx="5"/>
-<text class="mono" font-size="15" font-weight="600" text-anchor="middle" x="274" y="122">B3: 11</text>
-<text class="muted" font-size="13" x="850" y="84">has edits through</text>
-<rect class="cell-hl" x="850" y="94" width="136" height="44" rx="5"/>
-<text class="mono" font-size="15" font-weight="600" text-anchor="middle" x="918" y="122">A7: 30</text>
-<rect class="cell-new" x="996" y="94" width="136" height="44" rx="5"/>
-<text class="mono" font-size="15" font-weight="600" text-anchor="middle" x="1064" y="122">B3: 12</text>
-<text class="hlt" font-size="13" font-weight="600" text-anchor="middle" x="205" y="164">missing B3's edit 12</text>
-<text class="hlt" font-size="13" font-weight="600" text-anchor="middle" x="995" y="164">missing A7's edit 31</text>
-<circle class="dot" cx="392" cy="196" r="11"/>
-<text class="dot-t" font-size="13" text-anchor="middle" x="392" y="200.5">1</text>
-<path class="ln-grey" d="M410,196 H826" marker-end="url(#hm)"/>
-<text class="mono" font-size="14" font-weight="600" text-anchor="middle" x="618" y="186">state vector {A7: 31, B3: 11}</text>
-<path class="ln-grey" d="M826,232 H376" marker-end="url(#hm)"/>
-<text class="mono" font-size="14" font-weight="600" text-anchor="middle" x="601" y="222">state vector {A7: 30, B3: 12}</text>
-<circle class="dot" cx="392" cy="282" r="11"/>
-<text class="dot-t" font-size="13" text-anchor="middle" x="392" y="286.5">2</text>
-<path class="ln-new" d="M410,282 H826" marker-end="url(#hb)"/>
-<text class="newt" font-size="14" font-weight="600" text-anchor="middle" x="618" y="272">A7's update 31</text>
-<rect class="cell-new" x="860" y="260" width="270" height="44" rx="6"/>
-<text font-size="14" font-weight="600" text-anchor="middle" x="995" y="287">save it, then acknowledge</text>
-<circle class="dot" cx="808" cy="330" r="11"/>
-<text class="dot-t" font-size="13" text-anchor="middle" x="808" y="334.5">3</text>
-<path class="ln-new" d="M790,330 H376" marker-end="url(#hb)"/>
-<text class="newt" font-size="14" font-weight="600" text-anchor="middle" x="583" y="320">B3's update 12</text>
-<text class="muted" font-size="13" x="60" y="372">both end with</text>
-<rect class="cell-ok" x="60" y="382" width="136" height="44" rx="5"/>
-<text class="mono" font-size="15" font-weight="600" text-anchor="middle" x="128" y="410">A7: 31</text>
-<rect class="cell-ok" x="206" y="382" width="136" height="44" rx="5"/>
-<text class="mono" font-size="15" font-weight="600" text-anchor="middle" x="274" y="410">B3: 12</text>
-<text class="muted" font-size="13" x="850" y="372">both end with</text>
-<rect class="cell-ok" x="850" y="382" width="136" height="44" rx="5"/>
-<text class="mono" font-size="15" font-weight="600" text-anchor="middle" x="918" y="410">A7: 31</text>
-<rect class="cell-ok" x="996" y="382" width="136" height="44" rx="5"/>
-<text class="mono" font-size="15" font-weight="600" text-anchor="middle" x="1064" y="410">B3: 12</text>
-<text class="okt" font-size="14" text-anchor="middle" x="600" y="388">Updates can arrive in any order, or more than once.</text>
-<text class="okt" font-size="14" text-anchor="middle" x="600" y="412">Both copies end up with the same text.</text>
+<rect width="960" height="260" fill="#ffffff"/>
+<text font-size="18" font-weight="700" x="24" y="30">CRDT alternative: state-vector delta sync (Yjs model)</text>
+<text class="muted" font-size="12.5" x="24" y="50">Updates carry permanent IDs and merge in any order; state vectors ship only what the peer lacks.</text>
+<rect class="box-new" x="24" y="72" width="244" height="118" rx="6"/>
+<rect x="24.7" y="72.7" width="4" height="116.6" rx="2" fill="#596d7d"/>
+<text class="newt" font-size="13.5" font-weight="700" text-anchor="middle" x="146" y="96">Alice's Client (A7)</text>
+<text class="mono" font-size="11.5" font-weight="650" text-anchor="middle" x="146" y="122">state vector: {A7: 31, B3: 11}</text>
+<text class="muted" font-size="11" text-anchor="middle" x="146" y="146">+ delete set (tombstones)</text>
+<rect class="pill-new" x="56" y="158" width="180" height="22" rx="11.0"/>
+<text class="newt" font-size="10.5" font-weight="650" text-anchor="middle" x="146.0" y="173.0">has A7:31 · missing B3:12</text>
+<rect class="box-ok" x="692" y="72" width="244" height="118" rx="6"/>
+<rect x="692.7" y="72.7" width="4" height="116.6" rx="2" fill="#66765c"/>
+<text class="okt" font-size="13.5" font-weight="700" text-anchor="middle" x="814" y="96">Sync Server / Binary Store</text>
+<text class="mono" font-size="11.5" font-weight="650" text-anchor="middle" x="814" y="122">state vector: {A7: 30, B3: 12}</text>
+<text class="muted" font-size="11" text-anchor="middle" x="814" y="146">stores Yjs binary (never JSON)</text>
+<rect class="pill-ok" x="724" y="158" width="180" height="22" rx="11.0"/>
+<text class="okt" font-size="10.5" font-weight="650" text-anchor="middle" x="814.0" y="173.0">has B3:12 · missing A7:31</text>
+<path class="ln-grey" d="M268,98 H690" marker-end="url(#hm)"/>
+<text class="mono muted" font-size="11.5" font-weight="650" text-anchor="middle" x="488" y="91">exchange state vectors</text>
+<circle class="dot" cx="296" cy="98" r="10.5"/>
+<text class="dot-t" font-size="11.5" text-anchor="middle" x="296" y="102">1</text>
+<path class="ln-new" d="M268,136 H690" marker-end="url(#hb)"/>
+<text class="mono newt" font-size="11.5" font-weight="650" text-anchor="middle" x="488" y="129">upload missing update A7:31 → persist before ack</text>
+<circle class="dot" cx="296" cy="136" r="10.5"/>
+<text class="dot-t" font-size="11.5" text-anchor="middle" x="296" y="140">2</text>
+<path class="ln-ok" d="M690,172 H268" marker-end="url(#hg)"/>
+<text class="mono okt" font-size="11.5" font-weight="650" text-anchor="middle" x="472" y="165">send missing update B3:12 (merges in any order)</text>
+<circle class="dot" cx="664" cy="172" r="10.5"/>
+<text class="dot-t" font-size="11.5" text-anchor="middle" x="664" y="176">3</text>
+<rect class="tint-ok" x="24" y="206" width="912" height="38" rx="6"/>
+<text class="mono okt" font-size="11.5" font-weight="650" text-anchor="middle" x="480" y="229">Both converge on {A7: 31, B3: 12}  ·  Auth, quotas, presence &amp; E2EE key rotation still require server coordination</text>
 </svg>

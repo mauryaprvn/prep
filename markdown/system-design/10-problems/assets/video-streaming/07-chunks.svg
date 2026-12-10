@@ -1,0 +1,358 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 595" width="1040" height="595" role="img" aria-labelledby="title desc" xml:space="preserve">
+<title id="title">Chunk 7 encoding from 3:30 to 4:00 and assembly into one rendition file</title>
+<desc id="desc">The original surf-video is split logically into 20 chunks of 30 seconds. Worker for chunk 7 seeks back to keyframe 3:27.4, discards pre-roll frames, decodes once into 480p, 360p, and 240p with 2-second keyframes (15 GOPs, 5 segments 35-39), and assembly joins all 20 chunks into 100 segments.</desc>
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #272b28; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #535b55; }
+  .okt { fill: #4f6046; }
+  .hlt { fill: #775645; }
+  .newt { fill: #495d6d; }
+  .band { font-size: 11.5px; font-weight: 700; letter-spacing: 0.75px; fill: #535b55; }
+  .panel { fill: #fafbf9; stroke: #d8dcd6; stroke-width: 1.25; }
+  .box { fill: #ffffff; stroke: #c9cec7; stroke-width: 1.35; }
+  .box-dash { fill: #ffffff; stroke: #9aa39b; stroke-width: 1.35; stroke-dasharray: 5 4; }
+  .box-ink { fill: #ffffff; stroke: #272b28; stroke-width: 1.65; }
+  .box-new { fill: #ffffff; stroke: #596d7d; stroke-width: 1.8; }
+  .box-hl { fill: #ffffff; stroke: #775645; stroke-width: 1.8; }
+  .box-ok { fill: #ffffff; stroke: #66765c; stroke-width: 1.8; }
+  .tint-new { fill: #eef1f2; stroke: #596d7d; stroke-width: 1.45; }
+  .tint-hl { fill: #f7f1ee; stroke: #775645; stroke-width: 1.45; }
+  .tint-ok { fill: #f1f4ef; stroke: #66765c; stroke-width: 1.45; }
+  .cell { fill: #f3f5f2; stroke: #c9cec7; stroke-width: 1.1; }
+  .cell-new { fill: #eef1f2; stroke: #8fa2b0; stroke-width: 1.15; }
+  .cell-hl { fill: #f7f1ee; stroke: #b89888; stroke-width: 1.15; }
+  .cell-ok { fill: #f1f4ef; stroke: #8fa185; stroke-width: 1.15; }
+  .pill { fill: #f1f3f0; stroke: #c9cec7; stroke-width: 1; }
+  .pill-new { fill: #eef1f2; stroke: #9fb0bc; stroke-width: 1.1; }
+  .pill-hl { fill: #f7f1ee; stroke: #c4a798; stroke-width: 1.1; }
+  .pill-ok { fill: #f1f4ef; stroke: #9fb095; stroke-width: 1.1; }
+  .bar { fill: #eef1f2; stroke: #596d7d; stroke-width: 1.35; }
+  .bar-hl { fill: #f7f1ee; stroke: #775645; stroke-width: 1.45; }
+  .bar-ok { fill: #f1f4ef; stroke: #66765c; stroke-width: 1.45; }
+  .ln { stroke: #272b28; stroke-width: 1.75; fill: none; }
+  .ln-grey { stroke: #667168; stroke-width: 1.5; fill: none; }
+  .ln-hl { stroke: #775645; stroke-width: 1.85; fill: none; }
+  .ln-new { stroke: #596d7d; stroke-width: 1.85; fill: none; }
+  .ln-ok { stroke: #66765c; stroke-width: 1.85; fill: none; }
+  .ln-dash { stroke: #9aa39b; stroke-width: 1.35; fill: none; stroke-dasharray: 5 4; }
+  .ln-dash-ok { stroke: #66765c; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .ln-dash-hl { stroke: #775645; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .ln-dash-new { stroke: #596d7d; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .axis { stroke: #c9cec7; stroke-width: 1.25; fill: none; }
+  .grid { stroke: #e3e6e1; stroke-width: 1; fill: none; }
+  .head { fill: #272b28; }
+  .head-mute { fill: #667168; }
+  .head-hl { fill: #775645; }
+  .head-new { fill: #596d7d; }
+  .head-ok { fill: #66765c; }
+  .dot { fill: #272b28; }
+  .dot-t { fill: #ffffff; font-size: 11.5px; font-weight: 700; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-mute" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-hl" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-new" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-ok" d="M0,1 L9,5 L0,9 z"/></marker>
+  </defs>
+<rect width="1040" height="595" fill="#ffffff"/>
+<text class="mono muted" font-size="11.5" text-anchor="end" x="1010" y="17">originals/surf-video/vireo-upload-1 (object-version-1)</text>
+<text font-size="13.5" font-weight="650" text-anchor="end" x="136" y="44">Stored original</text>
+<text class="muted" font-size="11.5" text-anchor="end" x="136" y="60">20 × 30 s chunks</text>
+<rect class="cell" x="158.0" y="26" width="42.6" height="36" rx="0"/>
+<text font-size="12" text-anchor="middle" x="179.3" y="49">0</text>
+<rect class="cell" x="200.6" y="26" width="42.6" height="36" rx="0"/>
+<text font-size="12" text-anchor="middle" x="221.9" y="49">1</text>
+<rect class="cell" x="243.2" y="26" width="42.6" height="36" rx="0"/>
+<text font-size="12" text-anchor="middle" x="264.5" y="49">2</text>
+<rect class="cell" x="285.8" y="26" width="42.6" height="36" rx="0"/>
+<text font-size="12" text-anchor="middle" x="307.1" y="49">3</text>
+<rect class="cell" x="328.4" y="26" width="42.6" height="36" rx="0"/>
+<text font-size="12" text-anchor="middle" x="349.7" y="49">4</text>
+<rect class="cell" x="371.0" y="26" width="42.6" height="36" rx="0"/>
+<text font-size="12" text-anchor="middle" x="392.3" y="49">5</text>
+<rect class="cell" x="413.6" y="26" width="42.6" height="36" rx="0"/>
+<text font-size="12" text-anchor="middle" x="434.9" y="49">6</text>
+<rect class="cell-new" x="456.2" y="26" width="42.6" height="36" rx="0"/>
+<text class="newt" font-size="12" font-weight="700" text-anchor="middle" x="477.5" y="49">7</text>
+<rect class="cell" x="498.8" y="26" width="42.6" height="36" rx="0"/>
+<text font-size="12" text-anchor="middle" x="520.1" y="49">8</text>
+<rect class="cell" x="541.4" y="26" width="42.6" height="36" rx="0"/>
+<text font-size="12" text-anchor="middle" x="562.7" y="49">9</text>
+<rect class="cell" x="584.0" y="26" width="42.6" height="36" rx="0"/>
+<text font-size="12" text-anchor="middle" x="605.3" y="49">10</text>
+<rect class="cell" x="626.6" y="26" width="42.6" height="36" rx="0"/>
+<text font-size="12" text-anchor="middle" x="647.9" y="49">11</text>
+<rect class="cell" x="669.2" y="26" width="42.6" height="36" rx="0"/>
+<text font-size="12" text-anchor="middle" x="690.5" y="49">12</text>
+<rect class="cell" x="711.8" y="26" width="42.6" height="36" rx="0"/>
+<text font-size="12" text-anchor="middle" x="733.1" y="49">13</text>
+<rect class="cell" x="754.4" y="26" width="42.6" height="36" rx="0"/>
+<text font-size="12" text-anchor="middle" x="775.7" y="49">14</text>
+<rect class="cell" x="797.0" y="26" width="42.6" height="36" rx="0"/>
+<text font-size="12" text-anchor="middle" x="818.3" y="49">15</text>
+<rect class="cell" x="839.6" y="26" width="42.6" height="36" rx="0"/>
+<text font-size="12" text-anchor="middle" x="860.9" y="49">16</text>
+<rect class="cell" x="882.2" y="26" width="42.6" height="36" rx="0"/>
+<text font-size="12" text-anchor="middle" x="903.5" y="49">17</text>
+<rect class="cell" x="924.8" y="26" width="42.6" height="36" rx="0"/>
+<text font-size="12" text-anchor="middle" x="946.1" y="49">18</text>
+<rect class="cell" x="967.4" y="26" width="42.6" height="36" rx="0"/>
+<text font-size="12" text-anchor="middle" x="988.7" y="49">19</text>
+<text class="muted" font-size="12" text-anchor="middle" x="158" y="78">0:00</text>
+<text class="newt" font-size="12" font-weight="650" text-anchor="middle" x="456.2" y="78">3:30</text>
+<text class="newt" font-size="12" font-weight="650" text-anchor="middle" x="498.8" y="78">4:00</text>
+<text class="muted" font-size="12" text-anchor="middle" x="1010" y="78">10:00</text>
+<circle class="dot" cx="154" cy="24" r="10.5"/>
+<text class="dot-t" font-size="11.5" text-anchor="middle" x="154" y="28">1</text>
+<path class="ln-dash" d="M456.2,82 L250.0,126"/>
+<path class="ln-dash" d="M498.8,82 L770.0,126"/>
+<text font-size="13.5" font-weight="650" text-anchor="end" x="136" y="152">Source read</text>
+<rect class="cell-hl" x="204.9" y="128" width="45.1" height="38" rx="0"/>
+<rect class="cell-new" x="250.0" y="128" width="520" height="38" rx="0"/>
+<text class="newt" font-size="13" font-weight="650" text-anchor="middle" x="510.0" y="152">Decoded pictures kept for chunk 7  [3:30, 4:00)</text>
+<text class="hlt" font-size="11.5" font-weight="650" text-anchor="middle" x="204.9" y="120">K 3:27.4</text>
+<circle class="dot" cx="227.4" cy="147" r="10.5"/>
+<text class="dot-t" font-size="11.5" text-anchor="middle" x="227.4" y="151">2</text>
+<circle class="dot" cx="272.0" cy="147" r="10.5"/>
+<text class="dot-t" font-size="11.5" text-anchor="middle" x="272.0" y="151">3</text>
+<rect class="box" x="794" y="108" width="216" height="68" rx="6"/>
+<rect x="794.6" y="108.6" width="4.2" height="66.8" rx="2" fill="#596d7d"/>
+<text font-size="13.5" font-weight="650" text-anchor="middle" x="902.0" y="128.5">SD first-pass task</text>
+<text class="muted" font-size="12" text-anchor="middle" x="902.0" y="146.0">source-1 · chunk 7</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="902.0" y="163.0">480p · 360p · 240p</text>
+<text class="muted" font-size="11.5" font-weight="600" text-anchor="middle" x="250.0" y="194">3:30</text>
+<path class="ln-dash" d="M250.0,200 V394"/>
+<text class="muted" font-size="11.5" font-weight="600" text-anchor="middle" x="354.0" y="194">3:36</text>
+<path class="axis" d="M354.0,200 V394"/>
+<text class="muted" font-size="11.5" font-weight="600" text-anchor="middle" x="458.0" y="194">3:42</text>
+<path class="axis" d="M458.0,200 V394"/>
+<text class="muted" font-size="11.5" font-weight="600" text-anchor="middle" x="562.0" y="194">3:48</text>
+<path class="axis" d="M562.0,200 V394"/>
+<text class="muted" font-size="11.5" font-weight="600" text-anchor="middle" x="666.0" y="194">3:54</text>
+<path class="axis" d="M666.0,200 V394"/>
+<text class="muted" font-size="11.5" font-weight="600" text-anchor="middle" x="770.0" y="194">4:00</text>
+<path class="ln-dash" d="M770.0,200 V394"/>
+<text font-size="13.5" font-weight="650" text-anchor="end" x="136" y="228">Keyframes</text>
+<rect class="cell-new" x="251.5" y="206" width="31.666666666666664" height="34" rx="3"/>
+<rect class="tint-ok" x="251.5" y="206" width="14" height="34" rx="2"/>
+<text class="okt" font-size="10.5" font-weight="700" text-anchor="middle" x="258.5" y="227">K</text>
+<rect class="cell-new" x="286.2" y="206" width="31.666666666666664" height="34" rx="3"/>
+<rect class="tint-ok" x="286.2" y="206" width="14" height="34" rx="2"/>
+<text class="okt" font-size="10.5" font-weight="700" text-anchor="middle" x="293.2" y="227">K</text>
+<rect class="cell-new" x="320.8" y="206" width="31.666666666666664" height="34" rx="3"/>
+<rect class="tint-ok" x="320.8" y="206" width="14" height="34" rx="2"/>
+<text class="okt" font-size="10.5" font-weight="700" text-anchor="middle" x="327.8" y="227">K</text>
+<rect class="cell-new" x="355.5" y="206" width="31.666666666666664" height="34" rx="3"/>
+<rect class="tint-ok" x="355.5" y="206" width="14" height="34" rx="2"/>
+<text class="okt" font-size="10.5" font-weight="700" text-anchor="middle" x="362.5" y="227">K</text>
+<rect class="cell-new" x="390.2" y="206" width="31.666666666666664" height="34" rx="3"/>
+<rect class="tint-ok" x="390.2" y="206" width="14" height="34" rx="2"/>
+<text class="okt" font-size="10.5" font-weight="700" text-anchor="middle" x="397.2" y="227">K</text>
+<rect class="cell-new" x="424.8" y="206" width="31.666666666666664" height="34" rx="3"/>
+<rect class="tint-ok" x="424.8" y="206" width="14" height="34" rx="2"/>
+<text class="okt" font-size="10.5" font-weight="700" text-anchor="middle" x="431.8" y="227">K</text>
+<rect class="cell-new" x="459.5" y="206" width="31.666666666666664" height="34" rx="3"/>
+<rect class="tint-ok" x="459.5" y="206" width="14" height="34" rx="2"/>
+<text class="okt" font-size="10.5" font-weight="700" text-anchor="middle" x="466.5" y="227">K</text>
+<rect class="cell-new" x="494.2" y="206" width="31.666666666666664" height="34" rx="3"/>
+<rect class="tint-ok" x="494.2" y="206" width="14" height="34" rx="2"/>
+<text class="okt" font-size="10.5" font-weight="700" text-anchor="middle" x="501.2" y="227">K</text>
+<rect class="cell-new" x="528.8" y="206" width="31.666666666666664" height="34" rx="3"/>
+<rect class="tint-ok" x="528.8" y="206" width="14" height="34" rx="2"/>
+<text class="okt" font-size="10.5" font-weight="700" text-anchor="middle" x="535.8" y="227">K</text>
+<rect class="cell-new" x="563.5" y="206" width="31.666666666666664" height="34" rx="3"/>
+<rect class="tint-ok" x="563.5" y="206" width="14" height="34" rx="2"/>
+<text class="okt" font-size="10.5" font-weight="700" text-anchor="middle" x="570.5" y="227">K</text>
+<rect class="cell-new" x="598.2" y="206" width="31.666666666666664" height="34" rx="3"/>
+<rect class="tint-ok" x="598.2" y="206" width="14" height="34" rx="2"/>
+<text class="okt" font-size="10.5" font-weight="700" text-anchor="middle" x="605.2" y="227">K</text>
+<rect class="cell-new" x="632.8" y="206" width="31.666666666666664" height="34" rx="3"/>
+<rect class="tint-ok" x="632.8" y="206" width="14" height="34" rx="2"/>
+<text class="okt" font-size="10.5" font-weight="700" text-anchor="middle" x="639.8" y="227">K</text>
+<rect class="cell-new" x="667.5" y="206" width="31.666666666666664" height="34" rx="3"/>
+<rect class="tint-ok" x="667.5" y="206" width="14" height="34" rx="2"/>
+<text class="okt" font-size="10.5" font-weight="700" text-anchor="middle" x="674.5" y="227">K</text>
+<rect class="cell-new" x="702.2" y="206" width="31.666666666666664" height="34" rx="3"/>
+<rect class="tint-ok" x="702.2" y="206" width="14" height="34" rx="2"/>
+<text class="okt" font-size="10.5" font-weight="700" text-anchor="middle" x="709.2" y="227">K</text>
+<rect class="cell-new" x="736.8" y="206" width="31.666666666666664" height="34" rx="3"/>
+<rect class="tint-ok" x="736.8" y="206" width="14" height="34" rx="2"/>
+<text class="okt" font-size="10.5" font-weight="700" text-anchor="middle" x="743.8" y="227">K</text>
+<circle class="dot" cx="776.0" cy="206" r="10.5"/>
+<text class="dot-t" font-size="11.5" text-anchor="middle" x="776.0" y="210">4</text>
+<text font-size="12.5" font-weight="600" x="794.0" y="220">K every 2 s (60 frames)</text>
+<text class="muted" font-size="12" x="794.0" y="238">900 / 60 = 15 closed GOPs</text>
+<path class="ln-grey" d="M253.0,246 v6 H351.0 v-6"/>
+<text class="muted" font-size="11" font-weight="600" text-anchor="middle" x="302.0" y="265">3 GOPs</text>
+<path class="ln-grey" d="M357.0,246 v6 H455.0 v-6"/>
+<text class="muted" font-size="11" font-weight="600" text-anchor="middle" x="406.0" y="265">3 GOPs</text>
+<path class="ln-grey" d="M461.0,246 v6 H559.0 v-6"/>
+<text class="muted" font-size="11" font-weight="600" text-anchor="middle" x="510.0" y="265">3 GOPs</text>
+<path class="ln-grey" d="M565.0,246 v6 H663.0 v-6"/>
+<text class="muted" font-size="11" font-weight="600" text-anchor="middle" x="614.0" y="265">3 GOPs</text>
+<path class="ln-grey" d="M669.0,246 v6 H767.0 v-6"/>
+<text class="muted" font-size="11" font-weight="600" text-anchor="middle" x="718.0" y="265">3 GOPs</text>
+<text font-size="13.5" font-weight="650" text-anchor="end" x="136" y="326">Worker outputs</text>
+<text class="muted" font-size="11.5" text-anchor="end" x="136" y="342">5 segments each</text>
+<text font-size="12.5" font-weight="650" text-anchor="end" x="238" y="299">480p</text>
+<rect class="cell-ok" x="252.0" y="276" width="100.0" height="34" rx="4"/>
+<text class="okt" font-size="12" font-weight="600" text-anchor="middle" x="302.0" y="298">seg 35</text>
+<rect class="cell-ok" x="356.0" y="276" width="100.0" height="34" rx="4"/>
+<text class="okt" font-size="12" font-weight="600" text-anchor="middle" x="406.0" y="298">seg 36</text>
+<rect class="cell-ok" x="460.0" y="276" width="100.0" height="34" rx="4"/>
+<text class="okt" font-size="12" font-weight="600" text-anchor="middle" x="510.0" y="298">seg 37</text>
+<rect class="cell-ok" x="564.0" y="276" width="100.0" height="34" rx="4"/>
+<text class="okt" font-size="12" font-weight="600" text-anchor="middle" x="614.0" y="298">seg 38</text>
+<rect class="cell-ok" x="668.0" y="276" width="100.0" height="34" rx="4"/>
+<text class="okt" font-size="12" font-weight="600" text-anchor="middle" x="718.0" y="298">seg 39</text>
+<text font-size="12.5" font-weight="650" text-anchor="end" x="238" y="339">360p</text>
+<rect class="cell-ok" x="252.0" y="316" width="100.0" height="34" rx="4"/>
+<text class="okt" font-size="12" font-weight="600" text-anchor="middle" x="302.0" y="338">seg 35</text>
+<rect class="cell-ok" x="356.0" y="316" width="100.0" height="34" rx="4"/>
+<text class="okt" font-size="12" font-weight="600" text-anchor="middle" x="406.0" y="338">seg 36</text>
+<rect class="cell-ok" x="460.0" y="316" width="100.0" height="34" rx="4"/>
+<text class="okt" font-size="12" font-weight="600" text-anchor="middle" x="510.0" y="338">seg 37</text>
+<rect class="cell-ok" x="564.0" y="316" width="100.0" height="34" rx="4"/>
+<text class="okt" font-size="12" font-weight="600" text-anchor="middle" x="614.0" y="338">seg 38</text>
+<rect class="cell-ok" x="668.0" y="316" width="100.0" height="34" rx="4"/>
+<text class="okt" font-size="12" font-weight="600" text-anchor="middle" x="718.0" y="338">seg 39</text>
+<text font-size="12.5" font-weight="650" text-anchor="end" x="238" y="379">240p</text>
+<rect class="cell-ok" x="252.0" y="356" width="100.0" height="34" rx="4"/>
+<text class="okt" font-size="12" font-weight="600" text-anchor="middle" x="302.0" y="378">seg 35</text>
+<rect class="cell-ok" x="356.0" y="356" width="100.0" height="34" rx="4"/>
+<text class="okt" font-size="12" font-weight="600" text-anchor="middle" x="406.0" y="378">seg 36</text>
+<rect class="cell-ok" x="460.0" y="356" width="100.0" height="34" rx="4"/>
+<text class="okt" font-size="12" font-weight="600" text-anchor="middle" x="510.0" y="378">seg 37</text>
+<rect class="cell-ok" x="564.0" y="356" width="100.0" height="34" rx="4"/>
+<text class="okt" font-size="12" font-weight="600" text-anchor="middle" x="614.0" y="378">seg 38</text>
+<rect class="cell-ok" x="668.0" y="356" width="100.0" height="34" rx="4"/>
+<text class="okt" font-size="12" font-weight="600" text-anchor="middle" x="718.0" y="378">seg 39</text>
+<circle class="dot" cx="776.0" cy="278" r="10.5"/>
+<text class="dot-t" font-size="11.5" text-anchor="middle" x="776.0" y="282">5</text>
+<text class="okt" font-size="12.5" font-weight="650" x="794.0" y="312">1 decode -&gt; 3 encoders</text>
+<text class="muted" font-size="12" x="794.0" y="332">SD pass: 3 × 5 = 15 segs</text>
+<text class="muted" font-size="12" x="794.0" y="350">HD pass: 2 × 5 = 10 segs</text>
+<path class="ln" d="M510.0,398 L510.0,426" marker-end="url(#h)"/>
+<rect class="box-ink" x="390.0" y="428" width="240" height="40" rx="6"/>
+<text font-size="13.5" font-weight="650" text-anchor="middle" x="510.0" y="452.5">Assembly (all 20 chunks)</text>
+<circle class="dot" cx="630.0" cy="428" r="10.5"/>
+<text class="dot-t" font-size="11.5" text-anchor="middle" x="630.0" y="432">6</text>
+<path class="ln" d="M510.0,470 L510.0,494" marker-end="url(#h)"/>
+<text font-size="13.5" font-weight="650" text-anchor="end" x="136" y="514">One fMP4 file</text>
+<text class="muted" font-size="11.5" text-anchor="end" x="136" y="530">per rendition</text>
+<rect class="cell" x="158.0" y="496" width="42.6" height="38" rx="0"/>
+<rect class="cell" x="200.6" y="496" width="42.6" height="38" rx="0"/>
+<rect class="cell" x="243.2" y="496" width="42.6" height="38" rx="0"/>
+<rect class="cell" x="285.8" y="496" width="42.6" height="38" rx="0"/>
+<rect class="cell" x="328.4" y="496" width="42.6" height="38" rx="0"/>
+<rect class="cell" x="371.0" y="496" width="42.6" height="38" rx="0"/>
+<rect class="cell" x="413.6" y="496" width="42.6" height="38" rx="0"/>
+<rect class="cell" x="456.2" y="496" width="42.6" height="38" rx="0"/>
+<rect class="cell" x="498.8" y="496" width="42.6" height="38" rx="0"/>
+<rect class="cell" x="541.4" y="496" width="42.6" height="38" rx="0"/>
+<rect class="cell" x="584.0" y="496" width="42.6" height="38" rx="0"/>
+<rect class="cell" x="626.6" y="496" width="42.6" height="38" rx="0"/>
+<rect class="cell" x="669.2" y="496" width="42.6" height="38" rx="0"/>
+<rect class="cell" x="711.8" y="496" width="42.6" height="38" rx="0"/>
+<rect class="cell" x="754.4" y="496" width="42.6" height="38" rx="0"/>
+<rect class="cell" x="797.0" y="496" width="42.6" height="38" rx="0"/>
+<rect class="cell" x="839.6" y="496" width="42.6" height="38" rx="0"/>
+<rect class="cell" x="882.2" y="496" width="42.6" height="38" rx="0"/>
+<rect class="cell" x="924.8" y="496" width="42.6" height="38" rx="0"/>
+<rect class="cell" x="967.4" y="496" width="42.6" height="38" rx="0"/>
+<rect class="cell-ok" x="456.2" y="496" width="42.6" height="38" rx="0"/>
+<path class="axis" d="M166.5,496 v38"/>
+<path class="axis" d="M175.0,496 v38"/>
+<path class="axis" d="M183.6,496 v38"/>
+<path class="axis" d="M192.1,496 v38"/>
+<path class="axis" d="M209.1,496 v38"/>
+<path class="axis" d="M217.6,496 v38"/>
+<path class="axis" d="M226.2,496 v38"/>
+<path class="axis" d="M234.7,496 v38"/>
+<path class="axis" d="M251.7,496 v38"/>
+<path class="axis" d="M260.2,496 v38"/>
+<path class="axis" d="M268.8,496 v38"/>
+<path class="axis" d="M277.3,496 v38"/>
+<path class="axis" d="M294.3,496 v38"/>
+<path class="axis" d="M302.8,496 v38"/>
+<path class="axis" d="M311.4,496 v38"/>
+<path class="axis" d="M319.9,496 v38"/>
+<path class="axis" d="M336.9,496 v38"/>
+<path class="axis" d="M345.4,496 v38"/>
+<path class="axis" d="M354.0,496 v38"/>
+<path class="axis" d="M362.5,496 v38"/>
+<path class="axis" d="M379.5,496 v38"/>
+<path class="axis" d="M388.0,496 v38"/>
+<path class="axis" d="M396.6,496 v38"/>
+<path class="axis" d="M405.1,496 v38"/>
+<path class="axis" d="M422.1,496 v38"/>
+<path class="axis" d="M430.6,496 v38"/>
+<path class="axis" d="M439.2,496 v38"/>
+<path class="axis" d="M447.7,496 v38"/>
+<path class="axis" d="M464.7,496 v38"/>
+<path class="axis" d="M473.2,496 v38"/>
+<path class="axis" d="M481.8,496 v38"/>
+<path class="axis" d="M490.3,496 v38"/>
+<path class="axis" d="M507.3,496 v38"/>
+<path class="axis" d="M515.8,496 v38"/>
+<path class="axis" d="M524.4,496 v38"/>
+<path class="axis" d="M532.9,496 v38"/>
+<path class="axis" d="M549.9,496 v38"/>
+<path class="axis" d="M558.4,496 v38"/>
+<path class="axis" d="M567.0,496 v38"/>
+<path class="axis" d="M575.5,496 v38"/>
+<path class="axis" d="M592.5,496 v38"/>
+<path class="axis" d="M601.0,496 v38"/>
+<path class="axis" d="M609.6,496 v38"/>
+<path class="axis" d="M618.1,496 v38"/>
+<path class="axis" d="M635.1,496 v38"/>
+<path class="axis" d="M643.6,496 v38"/>
+<path class="axis" d="M652.2,496 v38"/>
+<path class="axis" d="M660.7,496 v38"/>
+<path class="axis" d="M677.7,496 v38"/>
+<path class="axis" d="M686.2,496 v38"/>
+<path class="axis" d="M694.8,496 v38"/>
+<path class="axis" d="M703.3,496 v38"/>
+<path class="axis" d="M720.3,496 v38"/>
+<path class="axis" d="M728.8,496 v38"/>
+<path class="axis" d="M737.4,496 v38"/>
+<path class="axis" d="M745.9,496 v38"/>
+<path class="axis" d="M762.9,496 v38"/>
+<path class="axis" d="M771.4,496 v38"/>
+<path class="axis" d="M780.0,496 v38"/>
+<path class="axis" d="M788.5,496 v38"/>
+<path class="axis" d="M805.5,496 v38"/>
+<path class="axis" d="M814.0,496 v38"/>
+<path class="axis" d="M822.6,496 v38"/>
+<path class="axis" d="M831.1,496 v38"/>
+<path class="axis" d="M848.1,496 v38"/>
+<path class="axis" d="M856.6,496 v38"/>
+<path class="axis" d="M865.2,496 v38"/>
+<path class="axis" d="M873.7,496 v38"/>
+<path class="axis" d="M890.7,496 v38"/>
+<path class="axis" d="M899.2,496 v38"/>
+<path class="axis" d="M907.8,496 v38"/>
+<path class="axis" d="M916.3,496 v38"/>
+<path class="axis" d="M933.3,496 v38"/>
+<path class="axis" d="M941.8,496 v38"/>
+<path class="axis" d="M950.4,496 v38"/>
+<path class="axis" d="M958.9,496 v38"/>
+<path class="axis" d="M975.9,496 v38"/>
+<path class="axis" d="M984.4,496 v38"/>
+<path class="axis" d="M993.0,496 v38"/>
+<path class="axis" d="M1001.5,496 v38"/>
+<text class="muted" font-size="11.5" font-weight="650" text-anchor="middle" x="162.3" y="550">0</text>
+<text class="okt" font-size="11.5" font-weight="650" text-anchor="middle" x="456.2" y="550">35</text>
+<text class="okt" font-size="11.5" font-weight="650" text-anchor="middle" x="498.8" y="550">40</text>
+<text class="muted" font-size="11.5" font-weight="650" text-anchor="middle" x="1005.7" y="550">99</text>
+<rect class="cell-hl" x="158" y="566" width="20" height="14" rx="3"/>
+<text class="muted" font-size="11.5" x="184" y="578">pre-roll decoded &amp; discarded</text>
+<rect class="cell-new" x="366" y="566" width="20" height="14" rx="3"/>
+<text class="muted" font-size="11.5" x="392" y="578">chunk 7 window</text>
+<rect class="cell-ok" x="504" y="566" width="20" height="14" rx="3"/>
+<text class="muted" font-size="11.5" x="530" y="578">chunk 7 segments (35–39)</text>
+<rect class="cell" x="694" y="566" width="20" height="14" rx="3"/>
+<text class="muted" font-size="11.5" x="720" y="578">other chunks/segments</text>
+</svg>

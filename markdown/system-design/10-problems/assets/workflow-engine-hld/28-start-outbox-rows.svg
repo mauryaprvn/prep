@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="936" height="260" viewBox="0 0 936 260" role="img" aria-labelledby="title desc">
+<title id="title">ClusterService acceptance and delivery rows</title>
+<desc id="desc">Cluster c123 and its outbox row are inserted together. After StartWorkflow accepts req88421, a conditional update records r123 and marks the start delivered.</desc>
+<defs>
+<marker id="line" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7Z" fill="#667168"/></marker>
+<marker id="active" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7Z" fill="#66765c"/></marker>
+<marker id="derived" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7Z" fill="#596d7d"/></marker>
+</defs>
+<style>text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }</style>
+<rect x="0" y="0" width="936" height="260" rx="0" fill="#ffffff" stroke="none" stroke-dasharray=""/>
+<text x="20" y="23" font-size="16" font-weight="700" fill="#272b28" text-anchor="start" class="mono">clusters</text>
+<text x="916" y="23" font-size="13" font-weight="400" fill="#535b55" text-anchor="end" class="sans">PK (cluster_id) · UNIQUE (tenant, customer_key)</text>
+<rect x="20" y="32" width="896" height="54" rx="3" fill="#ffffff" stroke="#d8dcd6" stroke-dasharray=""/>
+<rect x="21" y="33" width="894" height="25" rx="0" fill="#f5f6f4" stroke="none" stroke-dasharray=""/>
+<rect x="21" y="59" width="894" height="26" rx="0" fill="#eff2eb" stroke="none" stroke-dasharray=""/>
+<path d="M20 59h896" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="29" y="78" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">c123</text>
+<text x="143" y="78" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">pune-team</text>
+<text x="269" y="78" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">customer-51</text>
+<text x="431" y="78" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">CREATING</text>
+<text x="581" y="78" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">Mumbai</text>
+<text x="29" y="51" font-size="13" font-weight="650" fill="#272b28" text-anchor="start" class="mono">cluster_id</text>
+<path d="M134 32v54" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="143" y="51" font-size="13" font-weight="650" fill="#272b28" text-anchor="start" class="mono">tenant</text>
+<path d="M260 32v54" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="269" y="51" font-size="13" font-weight="650" fill="#272b28" text-anchor="start" class="mono">customer_key</text>
+<path d="M422 32v54" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="431" y="51" font-size="13" font-weight="650" fill="#272b28" text-anchor="start" class="mono">status</text>
+<path d="M572 32v54" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="581" y="51" font-size="13" font-weight="650" fill="#272b28" text-anchor="start" class="mono">region</text>
+<text x="20" y="113" font-size="16" font-weight="700" fill="#272b28" text-anchor="start" class="mono">start_outbox</text>
+<text x="916" y="113" font-size="13" font-weight="400" fill="#535b55" text-anchor="end" class="sans">PK and FK (cluster_id) · successive views of one row</text>
+<rect x="20" y="122" width="896" height="108" rx="3" fill="#ffffff" stroke="#d8dcd6" stroke-dasharray=""/>
+<rect x="21" y="123" width="894" height="25" rx="0" fill="#f5f6f4" stroke="none" stroke-dasharray=""/>
+<path d="M20 149h896" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="29" y="168" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">c123</text>
+<text x="139" y="168" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">cluster:c123:create</text>
+<text x="330" y="168" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">req88421</text>
+<text x="431" y="168" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">0</text>
+<text x="524" y="168" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">09:00:00Z</text>
+<text x="653" y="168" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">PENDING</text>
+<text x="799" y="168" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">NULL</text>
+<rect x="21" y="176" width="894" height="26" rx="0" fill="#eef1f2" stroke="none" stroke-dasharray=""/>
+<path d="M20 176h896" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="29" y="195" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">c123</text>
+<text x="139" y="195" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">cluster:c123:create</text>
+<text x="330" y="195" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">req88421</text>
+<text x="431" y="195" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">1</text>
+<text x="524" y="195" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">09:00:30Z</text>
+<text x="653" y="195" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">PENDING</text>
+<text x="799" y="195" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">NULL</text>
+<rect x="21" y="203" width="894" height="26" rx="0" fill="#eff2eb" stroke="none" stroke-dasharray=""/>
+<path d="M20 203h896" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="29" y="222" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">c123</text>
+<text x="139" y="222" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">cluster:c123:create</text>
+<text x="330" y="222" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">req88421</text>
+<text x="431" y="222" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">1</text>
+<text x="524" y="222" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">NULL</text>
+<text x="653" y="222" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">DELIVERED</text>
+<text x="799" y="222" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">r123</text>
+<text x="29" y="141" font-size="13" font-weight="650" fill="#272b28" text-anchor="start" class="mono">cluster_id</text>
+<path d="M130 122v108" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="139" y="141" font-size="13" font-weight="650" fill="#272b28" text-anchor="start" class="mono">workflow_id</text>
+<path d="M321 122v108" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="330" y="141" font-size="13" font-weight="650" fill="#272b28" text-anchor="start" class="mono">start_key</text>
+<path d="M422 122v108" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="431" y="141" font-size="13" font-weight="650" fill="#272b28" text-anchor="start" class="mono">claim_gen</text>
+<path d="M515 122v108" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="524" y="141" font-size="13" font-weight="650" fill="#272b28" text-anchor="start" class="mono">next_try_at</text>
+<path d="M644 122v108" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="653" y="141" font-size="13" font-weight="650" fill="#272b28" text-anchor="start" class="mono">state</text>
+<path d="M790 122v108" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="799" y="141" font-size="13" font-weight="650" fill="#272b28" text-anchor="start" class="mono">run_id</text>
+<text x="30" y="247" font-size="14" font-weight="400" fill="#535b55" text-anchor="start" class="mono">PENDING index  (next_try_at, cluster_id)   ·   Saved start input omitted</text>
+</svg>

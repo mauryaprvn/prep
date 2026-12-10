@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 368" width="1180" height="368" role="img" aria-label="Four ascending zero-downtime migration stages separated by workload trigger milestones" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #272b28; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #535b55; }
+  .okt { fill: #4f6046; }
+  .hlt { fill: #775645; }
+  .newt { fill: #495d6d; }
+  .band { font-size: 12px; font-weight: 700; letter-spacing: 0.8px; fill: #535b55; }
+  .panel { fill: #fafbf9; stroke: #d8dcd6; stroke-width: 1.25; }
+  .box { fill: #ffffff; stroke: #c9cec7; stroke-width: 1.35; }
+  .box-ink { fill: #ffffff; stroke: #272b28; stroke-width: 1.65; }
+  .box-new { fill: #ffffff; stroke: #596d7d; stroke-width: 1.85; }
+  .box-hl { fill: #ffffff; stroke: #775645; stroke-width: 1.85; }
+  .box-ok { fill: #ffffff; stroke: #66765c; stroke-width: 1.85; }
+  .tint-new { fill: #eef1f2; stroke: #596d7d; stroke-width: 1.55; }
+  .tint-hl { fill: #f7f1ee; stroke: #775645; stroke-width: 1.55; }
+  .tint-ok { fill: #f1f4ef; stroke: #66765c; stroke-width: 1.55; }
+  .cell-new { fill: #eef1f2; stroke: #a8b7c2; stroke-width: 1.15; }
+  .cell-hl { fill: #f7f1ee; stroke: #cbb5a9; stroke-width: 1.15; }
+  .cell-ok { fill: #f1f4ef; stroke: #b1bfa9; stroke-width: 1.15; }
+  .pill { fill: #f1f3f0; stroke: #c9cec7; stroke-width: 1; }
+  .pill-new { fill: #eef1f2; stroke: #a8b7c2; stroke-width: 1.1; }
+  .pill-hl { fill: #f7f1ee; stroke: #cbb5a9; stroke-width: 1.1; }
+  .pill-ok { fill: #f1f4ef; stroke: #b1bfa9; stroke-width: 1.1; }
+  .ln { stroke: #272b28; stroke-width: 1.75; fill: none; }
+  .ln-grey { stroke: #667168; stroke-width: 1.55; fill: none; }
+  .ln-hl { stroke: #775645; stroke-width: 1.85; fill: none; }
+  .ln-new { stroke: #596d7d; stroke-width: 1.85; fill: none; }
+  .ln-ok { stroke: #66765c; stroke-width: 1.85; fill: none; }
+  .ln-dash { stroke: #9aa39b; stroke-width: 1.35; fill: none; stroke-dasharray: 5 5; }
+  .ln-dash-ok { stroke: #66765c; stroke-width: 1.55; fill: none; stroke-dasharray: 5 4; }
+  .head { fill: #272b28; }
+  .head-mute { fill: #667168; }
+  .head-hl { fill: #775645; }
+  .head-new { fill: #596d7d; }
+  .head-ok { fill: #66765c; }
+  .dot { fill: #272b28; }
+  .dot-t { fill: #ffffff; font-size: 12px; font-weight: 700; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-mute" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-hl" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-new" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-ok" d="M0,1 L9,5 L0,9 z"/></marker>
+  </defs>
+<rect width="1180" height="368" fill="#ffffff"/>
+<text font-size="21.5" font-weight="700" x="24" y="34">Phased rollout: ascending architecture under load</text>
+<text class="muted" font-size="13.5" x="24" y="56">Climb each step only when measured storage, PUT cost, JS text loss, or latency crosses its trigger</text>
+<path class="ln-dash" d="M24,336 H1156"/>
+<text class="muted" font-size="12" x="24" y="354">Schematic order of architectural stages  →  step height shows sequence, not proportional cost</text>
+<rect class="box" x="24" y="196" width="256" height="140" rx="8"/>
+<rect x="24.7" y="196.7" width="4" height="138.6" rx="2" fill="#9aa39b"/>
+<circle class="dot" cx="264" cy="196" r="10.5"/>
+<text class="dot-t" font-size="12" text-anchor="middle" x="264" y="200.1">1</text>
+<text font-size="14.5" font-weight="700" text-anchor="middle" x="152" y="228">1. Single-node</text>
+<text font-size="12.5" text-anchor="middle" x="152" y="256">Local RocksDB + heap</text>
+<text class="muted" font-size="12" text-anchor="middle" x="152" y="278">Baseline politeness</text>
+<text class="muted" font-size="12" text-anchor="middle" x="152" y="302">Measure queue age</text>
+<rect class="box" x="312" y="158" width="256" height="178" rx="8"/>
+<rect x="312.7" y="158.7" width="4" height="176.6" rx="2" fill="#596d7d"/>
+<circle class="dot" cx="552" cy="158" r="10.5"/>
+<text class="dot-t" font-size="12" text-anchor="middle" x="552" y="162.1">2</text>
+<text font-size="14.5" font-weight="700" text-anchor="middle" x="440" y="190">2. Host shards</text>
+<text font-size="12.5" text-anchor="middle" x="440" y="218">Partition by hash(host)</text>
+<text class="muted" font-size="12" text-anchor="middle" x="440" y="240">Drain → move whole hosts</text>
+<text class="muted" font-size="12" text-anchor="middle" x="440" y="264">Zero politeness gap</text>
+<rect class="box" x="600" y="120" width="256" height="216" rx="8"/>
+<rect x="600.7" y="120.7" width="4" height="214.6" rx="2" fill="#66765c"/>
+<circle class="dot" cx="840" cy="120" r="10.5"/>
+<text class="dot-t" font-size="12" text-anchor="middle" x="840" y="124.1">3</text>
+<text font-size="14.5" font-weight="700" text-anchor="middle" x="728" y="152">3. WARC packs</text>
+<text font-size="12.5" text-anchor="middle" x="728" y="180">Dual-format readers first</text>
+<text class="muted" font-size="12" text-anchor="middle" x="728" y="202">Canary replay, then pack</text>
+<text class="okt" font-size="12" font-weight="650" text-anchor="middle" x="728" y="226">$50K → $1.25 PUTs</text>
+<rect class="box" x="888" y="82" width="256" height="254" rx="8"/>
+<rect x="888.7" y="82.7" width="4" height="252.6" rx="2" fill="#596d7d"/>
+<circle class="dot" cx="1128" cy="82" r="10.5"/>
+<text class="dot-t" font-size="12" text-anchor="middle" x="1128" y="86.1">4</text>
+<text font-size="14.5" font-weight="700" text-anchor="middle" x="1016" y="114">4. Browsers &amp; regions</text>
+<text font-size="12.5" text-anchor="middle" x="1016" y="142">Bounded JS worker pool</text>
+<text class="muted" font-size="12" text-anchor="middle" x="1016" y="164">Regional epoch CAS</text>
+<text class="muted" font-size="12" text-anchor="middle" x="1016" y="188">Dual-lookup canonicalizer</text>
+<path class="ln-grey" d="M280,232 H296 V182 H312" marker-end="url(#hm)"/>
+<rect class="pill-new" x="238" y="146" width="116" height="24" rx="12.0"/>
+<text class="newt" font-size="10.5" font-weight="700" text-anchor="middle" x="296.0" y="162.0">&gt; 1 TB SSD</text>
+<path class="ln-grey" d="M568,194 H584 V144 H600" marker-end="url(#hm)"/>
+<rect class="pill-new" x="526" y="108" width="116" height="24" rx="12.0"/>
+<text class="newt" font-size="10.5" font-weight="700" text-anchor="middle" x="584.0" y="124.0">&gt; 100M PUTs</text>
+<path class="ln-grey" d="M856,156 H872 V106 H888" marker-end="url(#hm)"/>
+<rect class="pill-new" x="814" y="70" width="116" height="24" rx="12.0"/>
+<text class="newt" font-size="10.5" font-weight="700" text-anchor="middle" x="872.0" y="86.0">&gt; 5% JS / geo</text>
+<rect class="pill" x="42" y="162" width="116" height="24" rx="12.0"/>
+<text class="muted" font-size="10.5" font-weight="700" text-anchor="middle" x="100.0" y="178.0">&lt; 500M URLs</text>
+</svg>

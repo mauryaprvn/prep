@@ -1,0 +1,174 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1060 610" width="1060" height="610" role="img" aria-labelledby="title desc" xml:space="preserve">
+<title id="title">Full evolved three-plane Pixie architecture</title>
+<desc id="desc">Complete three-plane synthesis architecture: Plane 1 handles client gateway, post and graph writes, and presigned media; Plane 2 orchestrates feed serving, in-memory recent-post index replicas, Home recommendations and ranking, ranked lists, daily Bloom filters, and leased caches; Plane 3 holds author-sharded post databases with outbox CDC and Kafka, viewer-sharded graph databases, and multi-region consensus leases.</desc>
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #272b28; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #535b55; }
+  .okt { fill: #4f6046; }
+  .hlt { fill: #775645; }
+  .newt { fill: #495d6d; }
+  .band { font-size: 12px; font-weight: 700; letter-spacing: 0.7px; fill: #535b55; }
+  .panel { fill: #fafbf9; stroke: #d8dcd6; stroke-width: 1.25; }
+  .box { fill: #ffffff; stroke: #c9cec7; stroke-width: 1.35; }
+  .box-ink { fill: #ffffff; stroke: #272b28; stroke-width: 1.6; }
+  .box-new { fill: #ffffff; stroke: #596d7d; stroke-width: 1.8; }
+  .box-hl { fill: #ffffff; stroke: #775645; stroke-width: 1.8; }
+  .box-ok { fill: #ffffff; stroke: #66765c; stroke-width: 1.8; }
+  .tint-new { fill: #eef1f2; stroke: #596d7d; stroke-width: 1.4; }
+  .tint-hl { fill: #f7f1ee; stroke: #775645; stroke-width: 1.4; }
+  .tint-ok { fill: #f1f4ef; stroke: #66765c; stroke-width: 1.4; }
+  .cell { fill: #f4f5f3; stroke: #d8dcd6; stroke-width: 1; }
+  .cell-new { fill: #eef1f2; stroke: #a8b7c2; stroke-width: 1.1; }
+  .cell-hl { fill: #f7f1ee; stroke: #cbb5a9; stroke-width: 1.1; }
+  .cell-ok { fill: #f1f4ef; stroke: #b1bfa9; stroke-width: 1.1; }
+  .pill { fill: #f1f3f0; stroke: #c9cec7; stroke-width: 1; }
+  .pill-new { fill: #eef1f2; stroke: #a8b7c2; stroke-width: 1.1; }
+  .pill-hl { fill: #f7f1ee; stroke: #cbb5a9; stroke-width: 1.1; }
+  .pill-ok { fill: #f1f4ef; stroke: #b1bfa9; stroke-width: 1.1; }
+  .ln { stroke: #272b28; stroke-width: 1.75; fill: none; }
+  .ln-grey { stroke: #667168; stroke-width: 1.5; fill: none; }
+  .ln-hl { stroke: #775645; stroke-width: 1.85; fill: none; }
+  .ln-new { stroke: #596d7d; stroke-width: 1.85; fill: none; }
+  .ln-ok { stroke: #66765c; stroke-width: 1.85; fill: none; }
+  .ln-dash { stroke: #9aa39b; stroke-width: 1.35; fill: none; stroke-dasharray: 5 5; }
+  .ln-dash-ok { stroke: #66765c; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .ln-dash-hl { stroke: #775645; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .ln-dash-new { stroke: #596d7d; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .axis { stroke: #c9cec7; stroke-width: 1.35; fill: none; }
+  .head { fill: #272b28; }
+  .head-mute { fill: #667168; }
+  .head-hl { fill: #775645; }
+  .head-new { fill: #596d7d; }
+  .head-ok { fill: #66765c; }
+  .dot { fill: #272b28; }
+  .dot-t { fill: #ffffff; font-size: 12px; font-weight: 700; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-mute" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-hl" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-new" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-ok" d="M0,1 L9,5 L0,9 z"/></marker>
+  </defs>
+<rect width="1060" height="610" fill="#ffffff"/>
+<text font-size="16" font-weight="700" x="24" y="26">Full evolved architecture (single-region serving with multi-region replication)</text>
+<text class="muted" font-size="12" text-anchor="end" x="1036" y="26">Every component earned in Sections 3 through 10</text>
+<rect class="panel" x="20" y="44" width="1020" height="112" rx="10"/>
+<text class="band" font-size="14" x="36" y="64">PLANE 1 · CLIENTS, GATEWAY, WRITE &amp; MEDIA INGRESS</text>
+<rect class="box" x="44" y="78" width="134" height="54" rx="6"/>
+<rect class="box" x="40" y="82" width="134" height="54" rx="6"/>
+<rect class="box" x="36" y="86" width="134" height="54" rx="6"/>
+<rect x="36" y="86" width="4.5" height="54" rx="2" fill="#272b28"/>
+<text font-size="14" font-weight="650" text-anchor="middle" x="103.0" y="108.5">Client Apps</text>
+<text class="muted" font-size="12" text-anchor="middle" x="103.0" y="126.5">Following · Home</text>
+<rect class="box" x="218" y="82" width="136" height="58" rx="6"/>
+<rect x="218" y="82" width="4.5" height="58" rx="2" fill="#596d7d"/>
+<text font-size="14" font-weight="650" text-anchor="middle" x="286.0" y="106.5">API Gateway</text>
+<text class="muted" font-size="12" text-anchor="middle" x="286.0" y="124.5">auth · rate limits</text>
+<rect class="box" x="406" y="82" width="152" height="58" rx="6"/>
+<rect x="406" y="82" width="4.5" height="58" rx="2" fill="#66765c"/>
+<text font-size="14" font-weight="650" text-anchor="middle" x="482.0" y="106.5">Post Service</text>
+<text class="muted" font-size="12" text-anchor="middle" x="482.0" y="124.5">Snowflake ID · dedup</text>
+<rect class="box" x="602" y="82" width="154" height="58" rx="6"/>
+<rect x="602" y="82" width="4.5" height="58" rx="2" fill="#66765c"/>
+<text font-size="14" font-weight="650" text-anchor="middle" x="679.0" y="106.5">Graph Service</text>
+<text class="muted" font-size="12" text-anchor="middle" x="679.0" y="124.5">2-shard v-blocks</text>
+<path d="M806,81 L806,135 A108.0,7 0 0,0 1022,135 L1022,81 Z" fill="#ffffff" stroke="#667168" stroke-width="1.6"/>
+<ellipse cx="914.0" cy="81" rx="108.0" ry="7" fill="#ffffff" stroke="#667168" stroke-width="1.6"/>
+<text font-size="13.5" font-weight="650" text-anchor="middle" x="914.0" y="112.0">Media Object Store + CDN</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="914.0" y="129.0">presigned uploads · async purge</text>
+<path class="ln" d="M178,111 L216,111" marker-end="url(#h)"/>
+<path class="ln-ok" d="M354,111 L404,111" marker-end="url(#hg)"/>
+<circle class="dot" cx="379" cy="96" r="11"/>
+<text class="dot-t" font-size="12" text-anchor="middle" x="379" y="100.2">1</text>
+<path class="ln-grey" d="M302,140 V150 H656 V142" marker-end="url(#hm)"/>
+<path class="ln-dash" d="M103,78 V70 H914 V73" marker-end="url(#hm)"/>
+<text class="muted" font-size="11" text-anchor="middle" x="682" y="65">direct media upload &amp; CDN fetch</text>
+<rect class="panel" x="20" y="184" width="1020" height="236" rx="10"/>
+<text class="band" font-size="14" x="36" y="205">PLANE 2 · FEED SERVING, RECENT-POST INDEX, RANKING &amp; LEASED CACHES</text>
+<rect class="box" x="44" y="232" width="168" height="84" rx="6"/>
+<rect class="box" x="40" y="236" width="168" height="84" rx="6"/>
+<rect class="box" x="36" y="240" width="168" height="84" rx="6"/>
+<rect x="36" y="240" width="4.5" height="84" rx="2" fill="#66765c"/>
+<text font-size="14" font-weight="650" text-anchor="middle" x="120.0" y="277.5">Feed Service</text>
+<text class="muted" font-size="12" text-anchor="middle" x="120.0" y="295.5">1 s hot cache · cursors</text>
+<text class="muted" font-size="11" font-weight="600" text-anchor="end" x="210" y="228">stateless fleet</text>
+<polygon points="54,342 194,342 204,352 204,384 194,394 54,394 44,384 44,352" fill="#f1f4ef" stroke="#66765c" stroke-width="1.7"/>
+<text font-size="13.5" font-weight="650" text-anchor="middle" x="124.0" y="366.0">Visibility Gate</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="124.0" y="383.0">author + orig author</text>
+<path class="ln-ok" d="M124,324 L124,340"/>
+<rect class="box" x="274" y="232" width="212" height="66" rx="6"/>
+<rect class="box" x="270" y="236" width="212" height="66" rx="6"/>
+<rect class="box" x="266" y="240" width="212" height="66" rx="6"/>
+<rect x="266" y="240" width="4.5" height="66" rx="2" fill="#66765c"/>
+<text font-size="14" font-weight="650" text-anchor="middle" x="372.0" y="268.5">Recent-Post Index</text>
+<text class="muted" font-size="12" text-anchor="middle" x="372.0" y="286.5">140 GB · k-way merge</text>
+<text class="muted" font-size="11" font-weight="600" text-anchor="end" x="484" y="228">60/reg (30 in 3-reg)</text>
+<rect class="box" x="266" y="336" width="212" height="66" rx="6"/>
+<rect x="266" y="336" width="4.5" height="66" rx="2" fill="#596d7d"/>
+<text font-size="14" font-weight="650" text-anchor="middle" x="372.0" y="355.0">Leased Redis Caches</text>
+<text class="muted" font-size="12" text-anchor="middle" x="372.0" y="373.0">Viewer (900 GB) · Post · Acct</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="372.0" y="390.0">Lua same-slot tokens</text>
+<rect class="box" x="534" y="232" width="216" height="74" rx="6"/>
+<rect x="534" y="232" width="4.5" height="74" rx="2" fill="#596d7d"/>
+<text font-size="14" font-weight="650" text-anchor="middle" x="642.0" y="255.0">Recommendations &amp; ML</text>
+<text class="muted" font-size="12" text-anchor="middle" x="642.0" y="273.0">52M scores/s · 150 ms cap</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="642.0" y="290.0">fallback: newest-first</text>
+<rect class="box" x="534" y="336" width="216" height="66" rx="6"/>
+<rect x="534" y="336" width="4.5" height="66" rx="2" fill="#596d7d"/>
+<text font-size="14" font-weight="650" text-anchor="middle" x="642.0" y="355.0">Session &amp; Seen Stores</text>
+<text class="muted" font-size="12" text-anchor="middle" x="642.0" y="373.0">Ranked lists (212 GB, 10m)</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="642.0" y="390.0">3 daily Bloom filters (810 GB)</text>
+<rect class="box" x="806" y="232" width="216" height="74" rx="6"/>
+<rect x="806" y="232" width="4.5" height="74" rx="2" fill="#667168"/>
+<text font-size="14" font-weight="650" text-anchor="middle" x="914.0" y="255.0">Snapshotter Replica</text>
+<text class="muted" font-size="12" text-anchor="middle" x="914.0" y="273.0">hourly 140 GB + offsets</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="914.0" y="290.0">warms new replicas</text>
+<rect class="box" x="806" y="336" width="216" height="66" rx="6"/>
+<rect x="806" y="336" width="4.5" height="66" rx="2" fill="#775645"/>
+<text font-size="14" font-weight="650" text-anchor="middle" x="914.0" y="355.0">Floor Fallback Path</text>
+<text class="muted" font-size="12" text-anchor="middle" x="914.0" y="373.0">posts &gt; 7d -&gt; Post Shards</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="914.0" y="390.0">concurrency-capped</text>
+<path class="ln-ok" d="M212,272 L264,272" marker-end="url(#hg)"/>
+<circle class="dot" cx="238" cy="256" r="11"/>
+<text class="dot-t" font-size="12" text-anchor="middle" x="238" y="260.2">4</text>
+<path class="ln-new" d="M212,302 H238 V369 H264" marker-end="url(#hb)"/>
+<path class="ln-new" d="M124,232 V216 H642 V230" marker-end="url(#hb)"/>
+<path class="ln-grey" d="M642,306 L642,334" marker-end="url(#hm)"/>
+<circle class="dot" cx="664" cy="320" r="11"/>
+<text class="dot-t" font-size="12" text-anchor="middle" x="664" y="324.2">5</text>
+<path class="ln-dash" d="M478,369 H532" marker-end="url(#hm)"/>
+<path class="ln-dash-hl" d="M204,386 H238 V412 H914 V404" marker-end="url(#ho)"/>
+<rect class="panel" x="20" y="448" width="1020" height="144" rx="10"/>
+<text class="band" font-size="14" x="36" y="468">PLANE 3 · AUTHORITATIVE STORAGE, CDC STREAMS &amp; MULTI-REGION FENCING</text>
+<path d="M36,495.5 L36,562.5 A112.0,7.5 0 0,0 260,562.5 L260,495.5 Z" fill="#f1f4ef" stroke="#66765c" stroke-width="1.6"/>
+<ellipse cx="148.0" cy="495.5" rx="112.0" ry="7.5" fill="#f1f4ef" stroke="#66765c" stroke-width="1.6"/>
+<text font-size="13.5" font-weight="650" text-anchor="middle" x="148.0" y="533.5">Post DB (256 shards)</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="148.0" y="550.5">by author_id · posts+idem+outbox</text>
+<rect class="box" x="308" y="496" width="146" height="68" rx="6"/>
+<rect x="308" y="496" width="4.5" height="68" rx="2" fill="#596d7d"/>
+<text font-size="14" font-weight="650" text-anchor="middle" x="381.0" y="525.5">CDC + Kafka</text>
+<text class="muted" font-size="12" text-anchor="middle" x="381.0" y="543.5">256 partitions + hb</text>
+<path d="M508,495.5 L508,562.5 A112.0,7.5 0 0,0 732,562.5 L732,495.5 Z" fill="#f1f4ef" stroke="#66765c" stroke-width="1.6"/>
+<ellipse cx="620.0" cy="495.5" rx="112.0" ry="7.5" fill="#f1f4ef" stroke="#66765c" stroke-width="1.6"/>
+<text font-size="13.5" font-weight="650" text-anchor="middle" x="620.0" y="533.5">Graph DB (sharded)</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="620.0" y="550.5">by viewer_id · sync 2-region</text>
+<polygon points="798,494 1012,494 1022,504 1022,554 1012,564 798,564 788,554 788,504" fill="#eef1f2" stroke="#596d7d" stroke-width="1.7"/>
+<text font-size="13.5" font-weight="650" text-anchor="middle" x="905.0" y="527.0">3-Region Consensus Lease</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="905.0" y="544.0">epoch fencing · failover</text>
+<path class="ln-ok" d="M272,140 V170 H88 V230" marker-end="url(#hg)"/>
+<circle class="dot" cx="180" cy="170" r="11"/>
+<text class="dot-t" font-size="12" text-anchor="middle" x="180" y="174.2">3</text>
+<path class="ln-ok" d="M482,140 V170 H498 V440 H148 V486" marker-end="url(#hg)"/>
+<circle class="dot" cx="498" cy="320" r="11"/>
+<text class="dot-t" font-size="12" text-anchor="middle" x="498" y="324.2">2</text>
+<path class="ln-ok" d="M260,530 L306,530" marker-end="url(#hg)"/>
+<path class="ln-ok" d="M372,496 V428 H250 V288 H264" marker-end="url(#hg)"/>
+<path class="ln-dash" d="M410,496 V434 H1032 V269 H1024" marker-end="url(#hm)"/>
+<path class="ln-ok" d="M679,140 V170 H774 V440 H646 V486" marker-end="url(#hg)"/>
+<path class="ln-dash" d="M372,402 V422 H590 V486" marker-end="url(#hm)"/>
+<path class="ln-dash-new" d="M732,530 L786,530" marker-end="url(#hb)"/>
+<circle class="dot" cx="759" cy="514" r="11"/>
+<text class="dot-t" font-size="12" text-anchor="middle" x="759" y="518.2">6</text>
+</svg>

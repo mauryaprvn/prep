@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="189" viewBox="0 0 940 189" role="img" aria-labelledby="title desc" xml:space="preserve">
+<title id="title">Nested document and a multikey index</title>
+<desc id="desc">A nested-field index entry shoe-red leads to receipt p18. Its total and line items are embedded. One document is the boundary for an atomic document update.</desc>
+<style>
+text { font: 15px ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; fill: #272b28; white-space: pre; }
+.heading { font-size: 17px; font-weight: 650; }
+.muted { fill: #535b55; }
+.mono { font-family: ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace; }
+.warn { fill: #775645; }
+.mark { fill: #fff; font-size: 12px; font-weight: 650; }
+</style>
+<defs>
+<marker id="main" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#66765c"/></marker>
+<marker id="other" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#596d7d"/></marker>
+<marker id="late" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#775645"/></marker>
+</defs>
+<rect width="940" height="189" fill="#fff"/>
+<circle cx="30" cy="28" r="10" fill="#272b28" stroke="none"/>
+<text x="30" y="32" class="mark" text-anchor="middle">1</text>
+<text x="48" y="33" class="heading" text-anchor="start">Index on items.sku</text>
+<text x="48" y="83" class="mono" text-anchor="start">shoe-red → p18</text>
+<text x="48" y="114" class="mono muted" text-anchor="start">laces    → p19</text>
+<path d="M189 78 H350" fill="none" stroke="#66765c" stroke-width="1.6" marker-end="url(#main)"/>
+<circle cx="355" cy="28" r="10" fill="#272b28" stroke="none"/>
+<text x="355" y="32" class="mark" text-anchor="middle">2</text>
+<text x="373" y="33" class="heading" text-anchor="start">Document p18 · one atomic update boundary</text>
+<rect x="353" y="52" width="540" height="114" rx="6" fill="#fff" stroke="#66765c"/>
+<text x="372" y="83" class="mono" text-anchor="start">_id: p18</text>
+<text x="372" y="110" class="mono" text-anchor="start">total: 40</text>
+<rect x="523" y="65" width="348" height="79" rx="4" fill="#eef1ec" stroke="#66765c"/>
+<text x="540" y="91" class="mono muted" text-anchor="start">items[0]</text>
+<text x="540" y="120" class="mono" text-anchor="start">{sku: shoe-red, amount: 40}</text>
+</svg>

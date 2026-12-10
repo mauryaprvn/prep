@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="936" height="195" viewBox="0 0 936 195" role="img" aria-labelledby="title desc">
+<title id="title">Rows for start deduplication and logical identity</title>
+<desc id="desc">The workflow head and start receipt share the namespace and logical workflow ID. An idempotent retry can return r123 pinned to version 17.</desc>
+<defs>
+<marker id="line" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7Z" fill="#667168"/></marker>
+<marker id="active" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7Z" fill="#66765c"/></marker>
+<marker id="derived" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7Z" fill="#596d7d"/></marker>
+</defs>
+<style>text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }</style>
+<rect x="0" y="0" width="936" height="195" rx="0" fill="#ffffff" stroke="none" stroke-dasharray=""/>
+<text x="20" y="24" font-size="16" font-weight="700" fill="#272b28" text-anchor="start" class="mono">workflow_head</text>
+<text x="916" y="24" font-size="13" font-weight="400" fill="#535b55" text-anchor="end" class="sans">PK (ns, workflow_id)</text>
+<rect x="20" y="33" width="896" height="54" rx="3" fill="#ffffff" stroke="#d8dcd6" stroke-dasharray=""/>
+<rect x="21" y="34" width="894" height="25" rx="0" fill="#f5f6f4" stroke="none" stroke-dasharray=""/>
+<rect x="21" y="60" width="894" height="26" rx="0" fill="#eff2eb" stroke="none" stroke-dasharray=""/>
+<path d="M20 60h896" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="29" y="79" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">ns</text>
+<text x="89" y="79" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">cluster:c123:create</text>
+<text x="334" y="79" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">r123</text>
+<text x="29" y="52" font-size="13" font-weight="650" fill="#272b28" text-anchor="start" class="mono">ns</text>
+<path d="M80 33v54" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="89" y="52" font-size="13" font-weight="650" fill="#272b28" text-anchor="start" class="mono">workflow_id</text>
+<path d="M325 33v54" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="334" y="52" font-size="13" font-weight="650" fill="#272b28" text-anchor="start" class="mono">current_run_id</text>
+<text x="20" y="121" font-size="16" font-weight="700" fill="#272b28" text-anchor="start" class="mono">start_receipts</text>
+<text x="916" y="121" font-size="13" font-weight="400" fill="#535b55" text-anchor="end" class="sans">PK (ns, workflow_id, start_key)</text>
+<rect x="20" y="130" width="896" height="54" rx="3" fill="#ffffff" stroke="#d8dcd6" stroke-dasharray=""/>
+<rect x="21" y="131" width="894" height="25" rx="0" fill="#f5f6f4" stroke="none" stroke-dasharray=""/>
+<rect x="21" y="157" width="894" height="26" rx="0" fill="#eff2eb" stroke="none" stroke-dasharray=""/>
+<path d="M20 157h896" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="29" y="176" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">ns</text>
+<text x="89" y="176" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">cluster:c123:create</text>
+<text x="334" y="176" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">req88421</text>
+<text x="444" y="176" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">…395c</text>
+<text x="574" y="176" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">r123</text>
+<text x="664" y="176" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">17</text>
+<text x="750" y="176" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">D+7 09:00:00Z</text>
+<text x="29" y="149" font-size="13" font-weight="650" fill="#272b28" text-anchor="start" class="mono">ns</text>
+<path d="M80 130v54" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="89" y="149" font-size="13" font-weight="650" fill="#272b28" text-anchor="start" class="mono">workflow_id</text>
+<path d="M325 130v54" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="334" y="149" font-size="13" font-weight="650" fill="#272b28" text-anchor="start" class="mono">start_key</text>
+<path d="M435 130v54" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="444" y="149" font-size="13" font-weight="650" fill="#272b28" text-anchor="start" class="mono">request_hash</text>
+<path d="M565 130v54" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="574" y="149" font-size="13" font-weight="650" fill="#272b28" text-anchor="start" class="mono">run_id</text>
+<path d="M655 130v54" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="664" y="149" font-size="13" font-weight="650" fill="#272b28" text-anchor="start" class="mono">version</text>
+<path d="M741 130v54" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="750" y="149" font-size="13" font-weight="650" fill="#272b28" text-anchor="start" class="mono">expires_at</text>
+</svg>

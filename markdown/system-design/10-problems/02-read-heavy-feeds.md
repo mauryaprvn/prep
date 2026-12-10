@@ -1,604 +1,164 @@
 # Social Media News Feed (X, Instagram, Facebook)
 
-Maya opens Pixie, a photo-sharing app, at 10:45. She follows 300 accounts. Pixie has to find their recent posts, leave out anything she isn't allowed to see, and return the first page in under a second. At peak, it does this 300,000 times a second.
+## Understanding the problem
 
-![Posts by nova, ben and priya are merged newest first. p914 is dropped because it reposts lee, whom Maya blocked. Her page is p915, p912, p909 and p907.](assets/read-heavy-feeds/01-home-feed.svg)
+A social media news feed combines recent posts from the accounts a person follows, removes anything that person is not allowed to see, and returns a page in a fraction of a second. Here, Maya opens Pixie, a photo-sharing app, at 10:45. She follows 300 accounts, including Nova (40 million followers), Ben (400 followers), and Priya (2,000 followers). At 10:35, Maya blocked Lee. When Ben reposts Lee's `p903` as `p914`, Pixie must drop `p914` and return Maya's first page (`p915`, `p912`, `p909`, and `p907`) cleanly while serving hundreds of thousands of page loads every second.
 
-The figure shows three of the 300 accounts. ben has 400 followers, priya has 2,000 and nova has 40 million. Maya's page is a merge of their posts, newest first. `p914` is left out because in it ben reposted `p903` by lee, an account Maya blocked at 10:35. Names such as `p912` stand for 64-bit ids that sort by creation time (section 4).
+![Posts by Nova, Ben, and Priya are merged newest first and filtered against Maya's visibility rules. p914 is hidden because it reposts Lee, whom Maya blocked at 10:35. Her page shows p915, p912, p909, and p907.](assets/read-heavy-feeds/00-overview.svg)
 
-## 1. When to build the page
+The figure shows three of Maya's 300 followed accounts with a four-post page for clarity. Post names such as `p912` represent unique time-ordered identifiers. Even in this small slice, two competing pressures appear: a single post by Nova must reach 40 million followers without stalling ordinary authors, and every page load by Maya must check her current follows, blocks, mutes, and deletes before showing a post.
 
-**Fanout on read** (pull) does the merge when Maya opens the app. **Fanout on write** (push) works ahead of time. When an author posts, workers add the post's id to a stored timeline for each follower, and Maya's page is one lookup in her own timeline.
+> [!NOTE]
+> Bound the work of every page load regardless of how many accounts a viewer follows, bound the work of every publish regardless of how many followers its author has, and verify current visibility rules before returning any post.
 
-Each has an expensive case. With push, one post by nova becomes 40 million writes, and other authors' posts wait behind them. With pull from a database, each of Maya's page loads needs 300 index lookups. The usual answer is a hybrid that pushes posts from most authors and pulls from accounts like nova. Section 10 shows how to build one without losing posts.
+---
 
-A hybrid makes sense when pulling from an author means a database or network read. Merging needs only a few bytes for each post, though, and section 3 shows that a week of those entries fits in one server's memory. The 300 lookups then happen inside one process, so Pixie can pull from every author, including nova.
-
-> [!IMPORTANT]
-> Limit the work for each page load, whoever the viewer follows, and for each post, however many followers its author has. Copies used to find posts can be a few seconds late. Before returning a post, check that this viewer is allowed to see it, using current follows, blocks and mutes. Section 2 sets how quickly a delete must apply.
-
-Use this design when each page combines posts from many authors, a few accounts have millions of followers, and reads far outnumber posts. If everyone sees the same page, start with [caching](../07-read-path/01-caching-and-read-scaling.md). If each message belongs to a conversation, use [Realtime Messaging](03-realtime-messaging.md).
-
-## 2. Requirements
+## 1. Requirements and scope
 
 ### Functional requirements
 
-- Publish a post with text and media, repost another post, or delete your own.
-- Read **Following**, which shows every visible post from followed accounts, newest first.
-- Read **Home**, which ranks posts from followed accounts together with recommended posts.
-- Read one account's profile.
-- Follow, unfollow, block and mute accounts. The owner of a private account approves its followers.
-- Scroll through Following without repeats or gaps while new posts arrive.
+- Publish a post with text and attached media, repost an existing post, or delete your own post.
+- Read the Following feed, showing every visible post from followed accounts in reverse chronological order.
+- Read the Home feed, blending posts from followed accounts with recommended posts from outside the follow list, ordered by relevance.
+- Read one account's profile timeline subject to the same visibility rules.
+- Follow, unfollow, block, and mute accounts. Private account owners approve or reject incoming follow requests.
+- Scroll and refresh the Following feed without duplicate posts or skipped posts while new posts arrive.
 
 ### Non-functional requirements
 
-| Requirement | Target |
+| Requirement | Target or guarantee (assumptions marked) |
 | --- | --- |
-| Following, and Home after its first page | p99 under 300 ms at the server, not counting media. |
-| First Home page | p99 under 800 ms, because it includes ranking. |
-| New posts | In followers' feeds within 5 s of the commit at p99. The app shows authors their own posts right away. |
-| The viewer's own follow, unfollow, block or mute | Applies to their next request. |
-| A block by someone else | Once the request succeeds, it applies to both people's next requests. |
-| Deletes | Once the request succeeds, the post stops appearing within 5 s, unless a region is cut off. |
-| Failures | If ranking or recommendations fail, Home shows followed accounts' posts, newest first. If the viewer's blocks can't be read, the request fails and the app keeps its last page. |
-| Durability | Confirmed posts survive losing a zone, but losing a region can lose the last few seconds of them. Confirmed follows, blocks and mutes survive losing a region, so saving one needs two regions to be available. |
+| Following and later Home pages | p99 under `300 ms` measured at the server entry point, excluding media downloads (assumed). |
+| First Home page | p99 under `800 ms` measured at the server entry point because it includes ranking (assumed). |
+| New-post freshness | Visible in followers' feeds within `5 seconds` of a confirmed publish at p99 (assumed). Authors see their own new post immediately in the app. |
+| Own graph changes | A viewer's own follow, unfollow, block, or mute applies to their very next feed request. |
+| Reciprocal block | Once a block request succeeds, neither person sees the other's posts or reposts on their next request. |
+| Delete propagation | Once a delete succeeds, the post stops appearing in feeds within `5 seconds`, unless a geographic region is partitioned from the rest of the system (assumed). |
+| Degraded behavior | If ranking or recommendations fail or time out, Home falls back to followed accounts' posts newest first. If a viewer's block list cannot be verified, the request fails rather than showing blocked content, and the app keeps displaying its last page. |
+| Durability | Confirmed posts survive losing a server or availability zone; losing an entire geographic region may lose the last few seconds of posts (assumed). Confirmed follows, blocks, and mutes survive losing a geographic region, so saving one requires two regions to be available (assumed). |
 
-### Clarifying questions (S5)
+### Out of scope
 
-| Ask | Assume here | What the answer changes |
+| Responsibility | Why it belongs elsewhere |
+| --- | --- |
+| Recommendation and ranking models | Model features, training pipelines, and scoring iterations change weekly and belong in a dedicated [Recommendation System](15-recommendation-system.md). Pixie calls those services with strict deadlines and enforces visibility independently. |
+| Media transcoding and delivery | Large image and video bytes dominate bandwidth and follow different caching rules; [Object Storage](08-object-storage.md) and [Video Streaming](05-video-streaming.md) handle upload processing and CDN delivery. |
+| Live feed push over open sockets | Users refresh or reopen the app to check for new posts, so Pixie avoids holding hundreds of millions of persistent connections. |
+| Simultaneous global visibility | Followers can see a new post a few seconds apart without hurting the product, removing the need for cross-region read coordination. |
+| Ads, comments, search, DMs, and push alerts | Each carries distinct consistency or indexing rules: [Inverted Index](../09-specialized-structures/03-inverted-index.md) covers search, [Realtime Messaging](03-realtime-messaging.md) covers conversations, and [Notification System](10-notification-system.md) covers push alerts. |
+
+Use this design when every viewer gets a personalized combination of many authors' posts, a few accounts have millions of followers, and reads heavily outnumber posts. When every viewer sees the same page, start with [Caching and Read Scaling](../07-read-path/01-caching-and-read-scaling.md).
+
+### Clarifying questions
+
+Ask three or four product questions that materially change fan-out, retention, or consistency before sketching a design:
+
+| Question | Assumed here | How the answer changes the design |
 | --- | --- | --- |
-| Is the feed ranked, newest first, or both? | Both | Ranking needs hundreds of candidates for each new list. Newest first needs complete pages. |
-| Are follows one-way, and is there a limit? | One-way, up to 5,000 accounts | This limits the work for a pull. If friendships were mutual and capped, the cap would also limit the work for a push. |
-| How far back must pages be fast? | 7 days | It sets how many days of posts stay in memory. |
-| How soon must blocks and deletes apply? | The targets above | It decides which checks run on every request. |
-| Who can see a post? | Everyone, or the followers of a private account | A close-friends list adds a check against the authors who have added this viewer. |
-| What can a region failure lose? | A few seconds of posts, but no confirmed blocks | It decides which writes wait for another region. |
+| Is the feed reverse chronological, ranked, or both? | Both (Following and Home) | Ranking needs hundreds of candidates per new session; Following needs complete, gap-free pages. |
+| Are follows one-way, and is there a cap per viewer? | One-way, capped at `5,000` followed accounts | Caps how many authors one page load must inspect. Mutual capped friendships would also cap how many followers one post can reach. |
+| How far back must page loads stay fast? | `7 days` | Sets the hot freshness window that must meet the fast latency target versus older scrollback. |
+| How quickly must blocks and deletes take effect? | Immediate on next request for blocks; within `5 seconds` for deletes | Determines whether visibility checks must run on every read rather than trusting pre-assembled feeds. |
+| Who can see a post? | Public accounts, or approved followers of private accounts | Custom audience lists (such as close friends) add another per-viewer membership check on every candidate. |
+| May a regional outage lose confirmed posts or blocks? | Last few seconds of posts yes; confirmed blocks no | Decides which mutations must wait for cross-region durability before acknowledging the client. |
 
-### Out of scope (S4)
+---
 
-- How posts are recommended and ranked. This design calls those services with a deadline and handles failures. [Recommendation System](15-recommendation-system.md) covers how they work.
-- Ads, comments, [search](../09-specialized-structures/03-inverted-index.md), direct messages and [push notifications](10-notification-system.md).
-- Media processing and delivery. [Object Storage](08-object-storage.md) and [Video Streaming](05-video-streaming.md) cover these.
-- Updating an open feed live. The app checks for posts when it opens or someone refreshes, so it doesn't need a permanent connection.
-- Showing a new post to every follower at the same instant. Feeds can be a few seconds apart, so reads don't need to coordinate.
+## 2. Back-of-the-envelope sizing
 
-## 3. Sizing (S2)
+Derive daily volumes, peak request rates, lookup ceilings, fan-out skew, and logical storage directly from the product targets before choosing databases, queues, or caching tiers.
 
-Assume 300M people use Pixie each day. They each load 30 pages, and together they create 500M posts, including replies and reposts. Peak traffic is about three times the average. The average page load comes from someone who follows 300 accounts, like Maya.
+Assume `300 million` daily active users (DAU), each loading `30` feed pages per day (`25` posts per page), and together creating `500 million` posts per day (including replies and reposts). Assume a `3×` peak-to-average multiplier, an average follow list of `300` accounts (like Maya), an average post payload of `1 KB` (text, IDs, and metadata, excluding media bytes), and roughly `3 KB` per active user for follows, blocks, and mutes (`300` IDs × `8 bytes` = `2.4 KB` plus blocks, mutes, and flags).
+
+![Four scale ceilings derived from 300M DAU and 500M daily posts: 312K/s peak page loads vs 18K/s posts, 94M/s naive author lookups vs 10M/s skewed follower deliveries, 3.5B posts in the 7-day window and 183 TB/yr storage, and 7.8M/s post reads with a 900 GB active viewer graph.](assets/read-heavy-feeds/01-problem-sizing.svg)
+
+Use `100,000 seconds/day` for the first-pass mental check and `86,400 seconds/day` for capacity arithmetic ([Back-of-the-Envelope Estimation](../00-estimation/01-back-of-the-envelope-estimation.md) · [Number Sense for Scale](../00-estimation/02-number-sense-for-scale.md)):
 
 ```text
-posts        500M / 86,400 s        ≈ 6K/s on average, 18K/s at peak
-page loads   300M × 30 = 9B a day   ≈ 104K/s on average, 300K/s at peak
+Daily posts          500M posts / day
+  Mental average     500M / 100,000 s                   = 5K/s    (15K/s at 3× peak)
+  Exact average      500M / 86,400 s                    ≈ 5.8K/s
+  Exact peak (3×)    5.79K × 3                          ≈ 17.4K/s (plan for 18K/s)
+
+Daily page loads     300M DAU × 30 pages                = 9B pages / day
+  Mental average     9B / 100,000 s                     = 90K/s   (270K/s at 3× peak)
+  Exact average      9B / 86,400 s                      ≈ 104K/s
+  Exact peak (3×)    104.2K × 3                         ≈ 312K/s
+
+Naive read lookups   312K pages/s × 300 authors         ≈ 94M author lookups/s at peak
+Post content reads   312K pages/s × 25 posts/page       = 7.8M post reads/s at peak
+
+Logical storage (1 copy, excluding raw media):
+  7-day hot window   500M/day × 7 days                  = 3.5B posts (3.5 TB full rows)
+  Daily growth       500M × 1 KB                        = 500 GB/day
+  Annual growth      500 GB × 365                       ≈ 183 TB/yr (~550 TB/yr at 3 copies)
+  Active graph       300M DAU × 3 KB                    = 900 GB
 ```
 
-### Pulling from a database
+### Why average follower counts understate delivery work
 
-At peak, 300K page loads × 300 authors is 90M author lookups a second. Grouping them by shard reduces network calls, but the database still has to search its index for each author.
+Multiplying `500M` daily posts by an average of `200` followers gives `100B` deliveries per day. That shortcut treats every account equally, even though each post requires one delivery per follower of its author and follower counts are heavily skewed. Group daily posts by author follower tier instead (treat these shares as illustrative inputs and measure your own traffic):
 
-### Pushing to every follower
-
-If each account had 200 followers, 500M posts would need 100B inserts a day. That estimate gives every account the same weight, but each post needs one insert for every follower of its author. Group posts by their author's follower count instead. These groups are an example, so measure your own:
-
-| Author's followers | Share of posts | Posts a day | Average followers | Inserts a day |
+| Author's followers | Share of posts | Posts per day | Average followers | Deliveries per day |
 | --- | ---: | ---: | ---: | ---: |
 | Under 10K | 99.5% | 497.5M | 150 | 75B |
 | 10K to 100K | 0.45% | 2.25M | 25K | 56B |
 | 100K to 1M | 0.045% | 225K | 250K | 56B |
 | Over 1M | 0.005% | 25K | 4M | 100B |
+| Total | 100% | 500M | | 287B |
 
-The total is 287B inserts a day, or 3.3M/s on average and 10M/s at peak. Authors with at least 100K followers make 0.05% of the posts but need 54% of the inserts. A push design needs another way to deliver their posts.
+Dividing `287B` deliveries by `86,400` seconds gives `3.3M/s` on average and `10M/s` at `3×` peak, nearly three times the naive `100B/day` estimate. Authors with at least `100K` followers create `0.05%` of posts (`250K/day`) yet produce `54%` of all deliveries (`156B/day`), and a single post from Nova requires `40M` deliveries on its own.
 
-### Keeping recent posts in memory
+Four design consequences follow directly from these ceilings:
 
-To merge posts, Pixie needs each post's id and flags, such as whether it's a reply. For a repost, it also needs the original post's id and author. Together, those fields take 32 bytes. Each author has one list, so entries don't need to repeat the author's id.
+**(1) Direct per-author queries fail at `94M` lookups/s:** Looking up 300 authors per page load against disk-backed indexes collapses long before `18K` posts/s does (Sections 3 and 5).
 
-```text
-entries      500M a day × 7 days           = 3.5B
-entry data   3.5B × 32 bytes               = 112 GB
-author map   100M recent authors × 48 B    ≈ 5 GB
-index        117 GB + 20% for list growth  ≈ 140 GB
-```
+**(2) Unbounded per-follower delivery fails at `10M` writes/s:** Writing a copy of every post to every follower's feed lets one post by Nova block thousands of ordinary authors behind `40M` writes (Sections 5 and 9).
 
-This **recent-post index** fits on a server with 256 GB of memory. Each replica holds the whole index, so a page load needs one call to one replica.
+**(3) `3.5B` posts in 7 days is small enough to rethink read-time merging:** Full post rows consume `183 TB/yr`, yet the 7-day hot window holds `3.5B` post IDs, which affects where candidate merging can live (Section 5).
 
-The number of replicas depends on page loads. Assume a load test shows that each one can handle 8,000 requests a second within its latency target. That's the default limit in X's [published code](https://github.com/xai-org/x-algorithm/blob/main/thunder/args.rs) for a similar store. It's a setting in the code and may differ from what X runs, so test your own servers.
+**(4) Loading `7.8M` posts/s and checking `900 GB` of graph state dominate read work:** Fetching post content, author profiles, and current blocks cleanly on every page makes reads far heavier than writes (Section 7).
 
-```text
-replicas needed at peak           300K / 8K      = 38
-replicas per zone (2 of 3 left)   38 / 2         = 19
-replicas in 3 zones               19 × 3         = 57
-index memory                      57 × 140 GB    ≈ 8 TB
-list updates at peak              57 × 18K/s     ≈ 1M/s
-```
+---
 
-This assumes every page load reads the index, but later Home pages use a saved list (section 9). It also puts all the traffic in one region. Section 11 splits it across three.
+## 3. Minimal baseline and core feed flow
 
-### Loading the rest of the page
+Start with the smallest working design in a single region: five components with one relational database storing posts, accounts, follows, blocks, and mutes, and object storage holding uploaded media.
 
-| Work | Estimate |
+![Minimal five-component baseline: Client App uploads media to Object Storage via presigned URL, calls Post and Graph Service to save p912 into Core SQL DB, and calls Feed Service to run a LATERAL join over Maya's 300 followed accounts before returning p915, p912, p909, and p907.](assets/read-heavy-feeds/02-baseline.svg)
+
+**(1) Publish and graph writes:** Ben's app uploads his photo directly to Object Storage using a [presigned URL](../02-identity-and-access/08-presigned-urls.md) so media bytes stay off application servers. Once media processing completes, Ben sends `POST /v1/posts` with the media ID to the Post and Graph Service, which assigns a time-ordered ID (`p912`) and writes the post to Core SQL DB. Follow, block, and mute actions go through the same service.
+
+**(2) Feed request:** At 10:45, Maya's app sends `GET /v1/feed/following` (with her pagination cursor on subsequent pages) to the stateless Feed Service.
+
+**(3) Database merge and visibility filter:** The Feed Service queries Core SQL DB for the newest posts from accounts Maya actively follows, removes blocked, muted, suspended, private, or deleted posts (including checking the original author on reposts such as `p914`), and takes the top 25 visible posts.
+
+**(4) Page response:** The Feed Service returns Maya's page (`p915`, `p912`, `p909`, `p907` in our four-post illustration) along with an opaque cursor for the next page.
+
+### Public API
+
+| Endpoint | Contract |
 | --- | --- |
-| Posts | 25 a page is 7.5M cache lookups a second at peak. Author profiles and like counts need similar numbers of lookups. Group them by cache shard. |
-| Follows, blocks and mutes | 300 account ids take 2.4 KB. At about 3 KB for each person, one copy for all daily users takes 900 GB. |
-| Ranking | If one in three page loads starts a new list, ranking 500 posts for each takes 50M scores a second at peak. |
-| Post storage | 500M posts × 1 KB is 500 GB a day, or about 180 TB a year for each copy. This doesn't include media. |
-
-Ranking could cost the most, depending on the model, so measure its cost for each new list.
-
-## 4. API and data model
-
-### API
-
-| Endpoint | What it does |
-| --- | --- |
-| `POST /v1/posts` | Takes an `Idempotency-Key`, plus text and processed media ids, or the post being reposted. Returns the author and post ids. |
-| `DELETE /v1/posts/{author_id}/{post_id}` | Returns 204 once the delete is saved and removed from the home region's post cache. If it's saved but the cache can't be updated, returns 202 while a worker retries. |
-| `GET /v1/feed/following` · `GET /v1/feed/home` | Returns up to 25 posts and a signed cursor for the next page. A page can be short. A Following refresh also sends `known_top`, the newest post id the app already has. The response says when the refresh has caught up. |
-| `GET /v1/users/{user_id}/posts` | Returns one account's posts after the same visibility checks. |
-| `PUT` or `DELETE` on `/v1/following/{id}`, `/v1/blocks/{id}` or `/v1/mutes/{id}` | Sending the same request again changes nothing. Following a private account asks its owner for approval. A block or unblock returns 200 once it's complete for both people. Until then it returns 202, and a worker keeps trying. |
-| `POST /v1/impressions` | Records posts that appeared on screen, in batches. For Home, each event includes the list id returned with its page. |
-
-The app creates the idempotency key before its first attempt. If the reply is lost, retrying with the same key returns the same post. Reusing the key with different content returns 409. [Idempotency Tokens](../06-consistency/04-idempotency-tokens.md)
-
-Send ids as JSON strings. JavaScript can't represent every integer above 2^53, and these ids soon pass that.
-
-### Source of truth and keys
-
-| Record | Sharded by | Key and contents |
-| --- | --- | --- |
-| Post | Author | `(author_id, post_id)`: text, media ids, original author and post for a repost, state and version |
-| Post request | Author | `(author_id, idempotency_key)`: a hash of the request and the post id |
-| Post outbox | Author | Changes that need to be published |
-| Follow | Follower | `(user_id, account_id)`: pending or active |
-| Block | Person who blocked | `blocks(user_id, target_id)`: active and version |
-| Copy of the block | Person who was blocked | `blocked_by(user_id, blocker_id)`: active and version |
-| Mute | Viewer | `(user_id, target_id)` |
-| Graph outbox | Person who blocked | Block changes to apply to the other person's shard |
-| Account | Account | Profile, whether it's private, and whether it's active or suspended |
-
-Both the post and graph databases use sharded PostgreSQL or MySQL. Sharding posts by author lets one transaction save the post, its request and its outbox row. It also lets a profile page read one range:
-
-```sql
-SELECT * FROM posts
-WHERE author_id = :author AND post_id < :cursor AND state = 'live'
-ORDER BY post_id DESC
-LIMIT 25;
-```
-
-Post links include both ids, so opening a post goes straight to the author's shard. ScyllaDB or Cassandra could also handle 18K posts a second. At this rate, saving those three rows in one transaction matters more to Pixie than extra write capacity.
-
-Sharding the graph by viewer keeps Maya's follows, mutes, blocks and the blocks against her on one shard. Together they make up her **viewer record**. The feed doesn't need a list of nova's 40 million followers.
-
-### Post ids
-
-A post id is a [Snowflake id](../05-scaling-data/06-unique-id-generation.md): 41 bits of milliseconds since a custom epoch, 10 bits for the machine and 12 bits for a sequence. Sorting by id sorts by creation time, apart from differences between machine clocks. The id is created before the transaction commits, so a slow commit can add an older post after newer ones have appeared in feeds. Section 7 handles this.
-
-### Derived data
-
-| Copy | What it holds | How it's replaced |
-| --- | --- | --- |
-| Recent-post index | The last 7 days of entries, grouped by author | Load a snapshot and replay newer events |
-| Post cache | Post contents, state and version | Read the post database |
-| Viewer cache | Each viewer's record | Read the graph database |
-| Ranked lists | The ordered posts for one Home session | Rank again |
-| Seen filters | Posts each viewer has already seen | Start empty, so some posts may repeat |
-
-[Counters and Analytics](13-counters-and-analytics.md) covers like and view counts.
-
-## 5. High-level design
-
-![Posts are saved with an outbox row, then published through change data capture and Kafka to every index replica. The feed service combines the viewer record, index and recommendations, then ranks, loads and checks the page.](assets/read-heavy-feeds/02-architecture.svg)
-
-### Publishing a post
-
-1. The app uploads media directly to object storage using a [presigned URL](../02-identity-and-access/08-presigned-urls.md). After processing finishes, it sends the post with the media ids.
-2. The post service creates an id. On the author's shard, one transaction saves the request, post and outbox row. It replies after the commit is safe in two zones.
-3. **Change data capture** (CDC) reads each shard's commit log in order and publishes the outbox row to Kafka. Pixie has 256 logical post shards and one Kafka partition for each, so each author's changes stay in order. CDC can send a change again after a restart.
-4. Every index replica reads all 256 partitions and adds the new entry to its author's list. Adding it again has no effect. The replicas don't share a [consumer group](../14-kafka/03-consumer-groups-and-offsets.md), because each one needs every post.
-
-Posts by ben and nova take the same path. Each needs one transaction, one event and one entry in each replica, however many followers the author has. Saving the outbox row with the post also means a crash can't save the post and lose its event. [Derived Data Failure Modes](../08-async/03-derived-data-failure-modes.md)
-
-### Reading a feed
-
-These numbers match the lower half of the figure.
-
-1. The feed service loads Maya's viewer record.
-2. It sends the accounts she follows to one index replica, which returns up to 200 entries for Following or 500 for Home. For Home, the feed service asks for recommendations at the same time.
-3. It uses the viewer record to remove posts Maya can't see. Home then ranks the rest, and Following keeps them newest first.
-4. It loads the posts and their authors from cache, checks their current state, and returns the page. If a check removes a post, the next candidate takes its place.
-
-Maya's own account is part of the index lookup too. When she publishes, the app adds her post straight away and keeps it until a response includes it, or for up to a minute. Her other devices get it through the feed.
-
-### Latency budget
-
-| Step | Following | First Home page |
-| --- | ---: | ---: |
-| Load the viewer record | 15 ms | 15 ms |
-| Get candidates | 40 ms | 150 ms |
-| Filter and rank | 5 ms | 350 ms |
-| Load and check posts | 60 ms | 60 ms |
-| Total | 120 ms | 575 ms |
-| Left for queuing, retries and other overhead | 180 ms | 225 ms |
-
-These are deadlines for each step. Measure p99 for the whole request, because you can't add up each step's p99. For Home, the index and recommendation calls run in parallel, and recommendations that miss the 150 ms deadline are left out.
-
-## 6. Reading recent posts from memory
-
-![A map points to each author's list. The heap starts with p915, p914 and p909. After taking p915, it adds nova's next post, p907. The merged order is p915, p914, p912, p909, p907 and p901.](assets/read-heavy-feeds/03-index-merge.svg)
-
-### Merging the lists
-
-Each replica has a hash map from author id to a list of entries, ordered from oldest to newest. New posts usually go at the end. To build Maya's page, the replica does the following:
-
-1. Look up each account she follows. Skip accounts with no recent posts.
-2. Find each author's newest entry before the cursor. On the first page it's the last entry, and on later pages a binary search finds it.
-3. Put these entries in a max-heap ordered by post id.
-4. Take the newest entry and replace it with the same author's next older one. Repeat until there are enough entries.
-
-In the figure, the heap starts with `p915`, `p914` and `p909`. After taking `p915`, it adds nova's next post, `p907`. The next entry it takes is `p914`, which brings in ben's `p912`. The index returns `p914` too, and the visibility check in section 8 removes it.
-
-Home takes at most 50 entries from each author, so one busy account can't fill the candidate list. Following can't have that limit, because it would skip posts.
-
-A Go test on one core of an Apple M1 Pro measured this merge with 4M authors and 61.6M entries (2 GB). It used Home's limits of 50 entries from each author and 500 in total. About one in three followed accounts had no recent posts. After a warm-up pass, the typical times were:
-
-| Accounts followed | Time to merge |
-| ---: | ---: |
-| 300 | about 50 µs |
-| 1,000 | about 115 µs |
-| 5,000 | about 465 µs |
-
-The test doesn't include network calls, encoding or new posts arriving. A 140 GB index will also miss the CPU caches more often. Use these times to compare list sizes, and load-test a full replica to plan capacity. In one of two runs without a warm-up pass, merging 300 accounts took 779 µs on average, so warm up new replicas before they serve traffic.
-
-### Keeping each replica current
-
-- If a post arrives late, insert it in id order. If its id is already there, ignore it.
-- For a delete, remove the entry and remember its id for at least as long as the index or log could bring it back. A replayed create event then can't restore it.
-- Every few minutes, remove entries more than 7 days old. Return the oldest covered id, called the **floor**, with each response.
-- Make each update appear all at once, so a reader never sees part of a change.
-
-The router also needs to know how current each replica is. Each post shard writes a heartbeat row with its current time once a second. CDC reads the commit log in order, so a replica that reads the 10:45:07 heartbeat already has everything that shard committed before it. The replica's **applied-through time** is the oldest of its latest heartbeats across all partitions. Section 7 uses this when another replica takes over a scroll.
-
-The router compares replicas one partition at a time. It stops using a replica if any partition is more than 5 seconds behind the same partition on the most current replica. If CDC stops for one shard, that partition falls behind everywhere by the same amount. The replicas keep serving, and an alert reports the delay. Comparing only applied-through times would miss this problem, because the stopped partition sets the same time for every replica. It would hide a replica that's also behind on another partition.
-
-### Starting a replica
-
-A replica that doesn't serve traffic saves a snapshot every hour, along with its offset in each partition. A new replica loads the snapshot, replays the log from those offsets and warms its index. It joins once every partition is within 5 seconds of the most current serving replica. If none is serving, it must first reach the latest offset in every partition.
-
-Loading 140 GB at 1 GB/s takes 140 seconds. If it can apply 200K events a second, replaying an average hour (21M events) takes about 2 minutes. A peak hour (65M events) takes about 6, including posts that arrive during the replay. Replaying all 7 days would take about 5 hours. Keep several snapshots, and keep the log back to the oldest one you might need.
-
-### Reading posts older than 7 days
-
-The index can return fewer posts than requested because it has reached its floor. The feed service then gets older posts from the database. It groups Maya's followed accounts by shard and asks each shard for its newest 25 posts before the cursor, with ids below the floor. The newest 25 across all shards must be in those results. Each replica can have a different floor, so use the one returned with that response.
-
-This can need an index lookup for each followed account, so limit how many of these reads run at once. Someone who follows a few quiet accounts may need one on their first page. Track how often page loads need older posts. If it happens often, keep more days in memory if you can afford it.
-
-## 7. Paging while posts arrive
-
-### Moving past hidden posts
-
-An offset such as "skip 4" repeats posts when new ones arrive at the top. Pixie's cursor stores the last post id it examined, even if that post was hidden. With four posts on each page, Maya's requests look like this:
-
-| Request | Posts examined | Posts returned | Next cursor |
-| --- | --- | --- | --- |
-| First page | `p915`, `p914`, `p912`, `p909`, `p907` | `p915`, `p912`, `p909`, `p907` | `p907` |
-| Next page | `p901`, then older posts | `p901`, then older visible posts | The last post examined |
-
-Suppose none of the 200 entries from the index can be shown. Pixie moves the cursor to the 200th entry and tries again. If the cursor held the last post shown, it wouldn't move, and the next request would get the same 200 entries.
-
-In a test with 600 hidden posts at the top, a cursor on the last shown post still hadn't passed them after 20 requests. A cursor on the last examined post filled a page of 25 in four. If Pixie can't fill the page before its deadline, it returns a short or empty page with the new cursor, and the app keeps going.
-
-### Continuing on another replica
-
-Replicas can be at different points in the log. Suppose replica A has a post that should appear on Maya's next page, but B doesn't have it yet. If B serves that page, the cursor moves past the post and she never sees it.
-
-The cursor therefore also stores which replica served the page, a number that changes when that replica restarts, and the time the read finished. The next page goes back to the same replica, which still has everything it had before. If that replica is unavailable or has restarted, another can take over only when its applied-through time is later than that read, plus an allowance for clock differences. Everything A had was committed before its read finished, so B has it too.
-
-Comparing the replicas' applied-through times isn't enough. A's time follows its slowest partition, and A may have newer posts from the others. B can report a later time and still be missing one of them.
-
-A test with eight partitions compared these rules. The replicas could be up to 9 seconds behind, much more than normal:
-
-| Rule for using another replica | Pages served | Pages with a gap | Requests refused |
-| --- | ---: | ---: | ---: |
-| No rule | 6,000 | 1,136 | 0 |
-| B's applied-through time is at least A's | 5,809 | 934 | 191 |
-| B's applied-through time is at least the previous read time | 2,006 | 0 | 3,994 |
-
-Staying on the same replica left no gaps in 6,000 pages. The last rule refuses many requests when replicas are far behind, so use it only when the original replica isn't available. If no replica is current enough, wait briefly, then return an error the app can retry with the same cursor. If one partition's CDC has stopped, no replica can pass the read time until it recovers. Viewers on a replica that stays up can keep scrolling, and the others can refresh.
-
-### Refreshing the feed
-
-![priya's p930 gets its id at 11:10:00 but commits at 11:10:09. Asking only for ids above p931 misses it. Reading down to 60 seconds before p931 finds it.](assets/read-heavy-feeds/04-late-post.svg)
-
-Later, at 11:10, priya's `p930` gets its id but takes 9 seconds to commit. `p931`, created 2 seconds after it, commits first and becomes the top post in Maya's app. If her next refresh asks only for ids above `p931`, it can never return `p930`.
-
-The refresh starts at the newest post and sends `known_top=p931`. The app follows the cursors until the server has examined everything down to 60 seconds before `p931`. The cursors carry `known_top`, so the server knows when it gets there and returns `caught_up: true`. The app adds any posts it doesn't have, using their ids to avoid duplicates. After a long break, it can show the first page with a **Show more posts** button, and load the rest of the missing posts when Maya taps it.
-
-In 4,000 simulated refreshes, 3% of posts took 1 to 20 seconds to commit. Asking only for newer ids missed at least one post in 2,723 refreshes. Reading back 60 seconds missed none, because no post was more than 20 seconds late.
-
-Choose this overlap based on the longest delay between creating an id and adding its post to the index. To keep that delay short, a post transaction should roll back and start again with a new id if it isn't ready to commit within 10 seconds. The commit and CDC can still be slow, so alert when the total delay passes 30 seconds. A post more than 60 seconds late may not appear until the app reloads that part of the feed. Track these posts as missed by the refresh.
-
-## 8. Checking who can see a post
-
-> [!IMPORTANT]
-> For a repost, check both the account that reposted it and the original author.
-
-| Check | Where the data comes from |
-| --- | --- |
-| In Following, and for Home posts from followed accounts, Maya follows the account that posted or reposted it, or it's her own. | Viewer record |
-| Neither author has a block with Maya in either direction, and she hasn't muted either one. | Viewer record |
-| Both accounts are active. If either is private, Maya must follow it, unless it's her own. | Account and viewer records |
-| The post and any original are live and allowed in Maya's country. If Home recommended the post, it and its author must still be allowed in recommendations. | Post and account records |
-
-Maya follows ben, who reposted lee's `p903` as `p914`. Checking only ben would let the post through, even though she blocked lee. People can't repost from a private account, but an account can become private later. The third check covers that.
-
-The first two checks run on candidates before ranking. All four run on every page, including pages from a saved ranked list. Load a few extra posts with each page, so most pages don't need a second read when a check removes something.
-
-If the viewer record can't be read, return an error. Using an old copy could show Maya an account she's just blocked. If a post or account record can't be read, leave out that post. If it's in Following, return an error instead, because the cursor would move past a post Maya may be allowed to see.
-
-### Blocking an account
-
-![Maya's block first changes her shard, saving the block and removing her follow of lee. A second transaction saves the copy on lee's shard and removes lee's follow of Maya. Both viewer caches are cleared before success.](assets/read-heavy-feeds/05-block.svg)
-
-When Maya blocks lee, each person's shard needs to change:
-
-1. One transaction on Maya's shard saves the block with a new version. It also removes her follow of lee and adds an outbox row for lee's shard.
-2. One transaction on lee's shard saves `blocked_by(lee, maya)` if its version is newer, and removes lee's follow of Maya.
-3. Pixie removes both cached viewer records and returns 200.
-
-If step 2 or 3 doesn't finish in time, the API returns 202 and a worker keeps trying. Until it succeeds, lee may still see Maya's posts, so the app shows the block as pending. Unblocking follows the same steps with a higher version, so a late retry can't bring the old block back. It doesn't restore either follow.
-
-lee might try to follow Maya during the block. Checking for a block and saving the follow happen in one transaction on lee's shard. That transaction and step 2 both start by locking lee's user row. If the follow goes first, step 2 removes it. If step 2 goes first, the follow is refused. Maya's follows and the first step use her user row the same way. Approving a follow request locks the follower's row too, and it only changes a request that's still pending.
-
-With a separate check and save, and separate steps to remove the follow and save the block, lee still followed Maya in 4 of the 6 possible orders. With one transaction for each action, neither order left a follow.
-
-### Deleting a post
-
-When ben deletes `p912`, one transaction marks it as deleted, raises its version and adds an outbox row. The post service then removes `p912` from the cache in ben's home region. Feed servers could still save an old copy:
-
-![Without a lease, a feed server reads p912 as live, ben deletes it, and the server saves the old copy. With a lease, the delete invalidates the server's token, so the cache refuses the old copy.](assets/read-heavy-feeds/06-delete-and-cache.svg)
-
-1. A feed server doesn't find `p912` in the cache, so it reads the live post from the database.
-2. ben's delete commits, and the post service removes `p912` from the cache.
-3. The feed server saves its old copy, so the deleted post is back in the cache.
-
-A **lease** prevents this. When a key isn't in the cache, the cache gives a reader a one-time token. The reader needs that token to save the value. Removing the key also cancels its token, so the cache refuses the old copy. Facebook's [Memcache paper](https://www.usenix.org/system/files/conference/nsdi13/nsdi13-final170_update.pdf) describes this method. In Redis, keep the value and token in the same hash slot. One script can then check the token and save the value, and another can remove both. The viewer cache uses leases too and reads from the graph database's leader after a miss.
-
-A lease can't help if the database copy itself is old. In the author's home region, a cache miss reads from the post database's leader. Other regions read from a local replica, which may not have the delete yet. Their caches are cleared by CDC from that replica's commit log, so the replica has already applied the delete. If a region has several replicas, cache misses must read the one that CDC follows, or one that's at least as current. Clearing a cache right after the leader commits would be too soon, because the next miss could read the old post and get a valid lease to save it.
-
-Checking every possible order of these steps gave these results:
-
-| How the cache is filled and cleared | Orders that kept the deleted post |
-| --- | ---: |
-| Save without a lease | 1 of 10 |
-| Use a lease and read the leader | 0 of 10 |
-| Read a replica, and clear the cache after the leader commits | 2 of 40 |
-| Read a replica, and clear the cache after the replica applies the delete | 0 of 20 |
-
-Each feed server also keeps very popular posts in its own memory for up to one second. That second counts toward the 5-second target. Keep retrying failed cache updates, and alert if a region's CDC is more than 3 seconds behind. A region that's cut off can't receive deletes. For an urgent legal removal, contact each region directly and track which ones have confirmed it. The media service removes files and clears the CDN separately. Track that work until it's done too.
-
-A delayed delete in the index doesn't expose the post, because every page checks the post record. That check is only as current as the post cache, so the steps above still matter.
-
-## 9. Ranking Home
-
-![Home combines 500 index entries with up to 500 recommendations, removes duplicate, hidden and seen posts, and selects up to 500 to rank. It saves the best 200 and checks visibility again on each page.](assets/read-heavy-feeds/07-ranked-home.svg)
-
-### Building and saving the list
-
-1. Get up to 500 posts from followed accounts and up to 500 recommended posts. Up to 100 of the recommended posts are in a separate exploration pool.
-2. Remove posts that are more than 48 hours old, that Maya can't see, or that she's already seen. If several accounts shared the same post, keep one copy and credit the accounts Maya can see.
-3. Use a fast score to choose up to 500 posts to rank. It could use post age and how often Maya interacts with the author. Keep the exploration pool separate, so this step doesn't remove it.
-4. Rank those posts with the main model.
-5. Apply rules such as limiting how often the same author appears, and fill any exploration slots. Save up to 200 posts as a **ranked list**, with each post's author id, post id and source.
-
-The source is followed or recommended. On later pages, Pixie applies the follow check only to followed posts. If Maya unfollows ben, his followed posts disappear, but recommended posts from other accounts don't. If a post came from both, save it as followed so that unfollowing its author still removes it.
-
-Scores change as posts get likes and comments. Ranking again for each page could move posts between pages, so some would repeat and others would be missed. The cursor instead holds the saved list's id and Maya's position in it. The list lasts 10 minutes, and refreshing starts a new one. If it expires while Maya is scrolling, Pixie creates another without the posts she's seen.
-
-With 100K new lists a second at peak, 10 minutes of lists is 60M. Each holds 200 posts at 17 bytes each: two 8-byte ids and one byte for the source. That's 3.4 KB for each list, or about 204 GB for all of them before overhead and replicas.
-
-Saving the order and source doesn't save permission to see the posts. If Maya blocks lee after the first page, the checks on the next page still remove lee's posts.
-
-### Skipping posts Maya has seen
-
-The app reports posts that appear on screen. Pixie adds their ids to a daily [Bloom filter](../09-specialized-structures/01-bloom-filters.md) for each viewer. Three daily filters cover the 48 hours of posts that Home can use.
-
-For 750 posts a day (30 pages × 25 posts) and 1% false positives, each filter takes about 900 bytes. Three take 2.7 KB, or about 810 GB for 300M viewers. A false positive can hide a post Maya hasn't seen. Checking all three raises that chance to about 3%. Home can skip a few posts, but Following can't, so it doesn't use these filters. Use larger filters for people who see more posts. Otherwise the false positive rate rises.
-
-Reports can take a few seconds to reach the filter, so the app also sends recently seen ids when it refreshes. X's [published Home pipeline](https://github.com/xai-org/x-algorithm) also removes posts more than 48 hours old, along with posts already seen or served.
-
-### When something is slow
-
-| Problem | What Pixie does |
-| --- | --- |
-| Recommendations miss their deadline | Rank posts from followed accounts. |
-| Ranking misses its deadline | Show followed accounts' posts, newest first. |
-| The index is unavailable | Try another replica. If that fails, Home uses recommendations, and Following returns an error the app can retry. |
-| The viewer record can't be read | Return an error. |
-
-Count how often Pixie uses each fallback. The page may look normal to Maya, so request errors won't reveal the problem.
-
-A new model can start with 1% of viewers and be turned off without rebuilding any timelines. LinkedIn [gave this as one reason](https://engineering.linkedin.com/blog/2016/03/followfeed--linkedin-s-feed-made-faster-and-smarter) for building its feeds at read time.
-
-## 10. Storing a timeline for each reader
-
-Stored timelines are the main alternative to the recent-post index. An interviewer may ask you to design them, and they fit some workloads better.
-
-### Combining push and pull
-
-Fanout workers push posts by authors with fewer than 100K followers into `timeline:{user}`. For larger accounts, they add posts to one shared list, such as `recent:{nova}`. When Maya opens her feed, Pixie merges her stored timeline with the shared lists of the large accounts she follows. It then applies the same checks as in section 8.
-
-In the section 3 example, authors below 100K followers need 131B inserts a day. That's 1.5M/s on average and 4.5M/s at peak. If 40% of followers haven't opened the app for 30 days and don't have a stored timeline, this falls to 0.9M/s on average and 2.7M/s at peak. Pixie still needs a separate list of each account's followers. Split it across shards, and let workers process up to 5,000 followers at a time. Put large jobs on separate Kafka partitions, so they don't hold up small ones.
-
-Choose the 100K limit by testing. If it's too high, large jobs delay other posts. If it's too low, each page needs too many shared lists. Watch the longest fanout job, the p99 delivery delay and the p99 number of shared lists read for each page.
-
-Each stored timeline is a Redis sorted set with up to 800 posts:
-
-```text
-key      timeline:{user_id}
-member   post id + author id, 16 bytes; reposts add the original's two ids
-score    creation time in milliseconds
-```
-
-Adding the same member again doesn't create a duplicate, so a worker can retry an insert safely. Don't use the post id as the score. Redis stores scores as doubles, which can't represent every integer above 2^53. A Snowflake id passes 2^53 about 25 days after its epoch. Near 2^60, doubles are 256 apart, so different ids can get the same score. A time in milliseconds fits exactly. Put the post id first in the member, with its most significant byte first. Posts with the same time then sort by id.
-
-In Redis's compact [listpack](https://github.com/antirez/listpack/blob/master/listpack.md) format, a post without a repost takes 28 bytes: 18 for its member and 10 for its score. A list of 800 takes about 22.4 KB, and the memory allocator rounds that up to 24 KB. For 500M monthly users, that's about 12 TB, or 24 TB with one replica. Reposts add 16 bytes each, and this total excludes other overhead and spare capacity. The index in section 3 uses 8 TB for the same traffic.
-
-> [!CAUTION]
-> By default, Redis stops using the compact format when a sorted set has more than 128 members. Each entry then takes over 100 bytes ([Redis Memory Layout](../13-redis/03-how-a-key-is-stored-in-memory.md)). Raise `zset-max-listpack-entries` above 800, with room for an insert before the trim. Measure CPU use, because each insert then scans a longer list.
-
-### Avoiding missed posts
-
-> [!IMPORTANT]
-> Start delivering new posts before you copy old ones. A post may arrive both ways, but the sorted set keeps only one copy.
-
-**A new follower.** Sam starts following ben just as ben publishes `p912`:
-
-![If Pixie copies ben's old posts before saving Sam's follower row, p912 can be missed by both the copy and fanout. Saving the row first means at least one of them includes p912.](assets/read-heavy-feeds/08-follow-race.svg)
-
-If Pixie copies ben's posts before adding Sam to ben's follower list, `p912` can commit after the copy. Fanout can then read the follower list before Sam is added. Neither step delivers the post to Sam.
-
-Add Sam to the list before copying the posts. If fanout doesn't see Sam, it must have read the list before Sam was added. Fanout reads the list only after `p912` commits, so the copy will include `p912`. Both reads must use current data, such as the shard's leader. Copying first missed the post in 7 of 20 possible orders. Running the two steps independently missed it in 10 of 60. Adding Sam first missed it in none of 20.
-
-**A returning reader.** Pixie removed Sam's timeline after 30 days away, so it has to rebuild it:
-
-1. Mark the timeline as `building`. From now on, fanout adds new posts to it.
-2. Read older posts by the accounts Sam follows.
-3. Add those posts to the sorted set without replacing it.
-4. Mark it as `ready`. Until then, build Sam's pages with pull.
-
-Keep the marker in the same Redis hash slot as the timeline, and use one script to check the marker and insert a post. If the marker is missing, fanout skips the insert, so a timeline with one new post can't look complete. If the rebuild replaced the set, it would erase posts added in the meantime. Remove the marker and timeline together, so an old `ready` marker can't make a missing timeline look complete.
-
-Don't choose recipients from a list of active users that workers reload each hour. If Sam returned at 10:05, fanout could skip new posts until 11:00, even after the rebuild. That missed the new post in 3 of 6 possible orders. The marker method missed it in none of 15.
-
-**An account that moves to pull.** When nova passes 100K followers, choose a post id where the **pull period** starts. Then switch in this order:
-
-1. Each feed server starts reading `recent:{nova}` for posts from that id onwards, as well as stored timelines. Take any server that doesn't confirm the change out of service.
-2. Workers add posts from that id onwards only to `recent:{nova}`. They still push older posts, even if those jobs run late. A worker that doesn't have the change yet can keep pushing, because feed servers read both places.
-
-If workers switch first, feed servers that haven't changed miss nova's new posts. Switching at a time can also miss posts. A late job could add an older post only to `recent:{nova}`, where feed servers don't look for posts that old.
-
-To move nova back to push, the workers go first:
-
-1. Every worker starts pushing her posts and keeps adding them to `recent:{nova}`. Stop any worker that doesn't confirm the change.
-2. After they've all confirmed, choose a future post id where the pull period ends. Feed servers stop using the list for posts from that id onwards. Once they've all confirmed, workers can stop adding posts from that id onwards to the list.
-
-These are the results of checking every possible order, with two workers and each read split into two steps:
-
-| Switch | Orders that missed a post |
-| --- | ---: |
-| To pull, workers first | 14 of 420 |
-| To pull, feed servers first, with workers switching at a time | 32 of 840 |
-| To pull, feed servers first, with workers switching at a post id | 0 of 840 |
-| Back to push, feed servers first | 120 of 672 |
-| Back to push, workers first, then a future post id | 0 of 504 |
-
-Save the first post id and end id of every pull period. When a page overlaps one, read those posts from the shared list or the post database. Stopping after a few days isn't enough, because a reader who follows few accounts may have a timeline that goes back months. The shared list is also limited, so use the database when a page goes past its oldest entry. Remove duplicates, because a post near either end may be in both places.
-
-**A Redis failover.** A promoted replica may be missing recent inserts that workers have already marked as finished. Find a point in the Kafka log before any of those inserts could have been lost. Replay from there for readers on that shard. If you can't find a safe point, mark its timelines as not ready and rebuild them. Until the repair finishes, build their pages with pull. [Redis Replication and Failover](../13-redis/07-replication-and-failover.md)
-
-### Choosing a design
-
-| | Recent-post index | Stored timelines with push and pull |
-| --- | --- | --- |
-| Main memory in one region | 8 TB across 57 replicas | 24 TB, plus overhead and shared lists |
-| Work for new posts | 1M list updates/s across all replicas at peak | 2.7M inserts/s at peak, plus shared lists |
-| Work for a page | One call that searches up to 5,000 authors' lists in memory | One timeline read, plus a shared list for each large account followed |
-| What can delay a post | The log and each replica's update | The queue and the job ahead of it |
-| History before using the database | 7 days | Up to 800 posts per reader, plus the shared lists' history |
-| After losing a region | Use another region's full index | Rebuild timelines, or pay to keep copies |
-| Extra data to keep correct | Each replica's position in the log | Follower lists, rebuild markers, pull periods and inserts lost in a failover |
-
-Choose stored timelines when:
-
-- the index needs too many servers to be affordable
-- each reader needs their own data on each item, such as whether a notification has been read
-- people often read far back, and the database can't handle those reads
-
-These products use different designs:
-
-| Product | Published design |
-| --- | --- |
-| [LinkedIn](https://engineering.linkedin.com/blog/2016/03/followfeed--linkedin-s-feed-made-faster-and-smarter) (2016) | Builds feeds at read time. In its tests, push needed 62 times as much data. Every data centre has all the timeline data. |
-| [Facebook](https://engineering.fb.com/2015/03/10/production-engineering/serving-facebook-multifeed-efficiency-performance-gains-through-redesign/) (2015) | Usually has 20 in-memory servers in each full copy of recent activity. Other servers query, combine, filter and rank it. |
-| [X](https://github.com/xai-org/x-algorithm/tree/main/thunder) (published code, checked in December 2026) | Keeps recent posts in memory, for 48 hours by default. When set to serve traffic, it catches up with Kafka before reporting that it's ready. |
-| [Bluesky](https://jazco.dev/2025/02/19/imperfection/) (2025) | Pushes to stored timelines. Above a set limit, accounts that follow more people keep a smaller share of inserts: `min(limit / accounts followed, 1)`. |
-
-The 2010 [Feeding Frenzy paper](https://sns.cs.princeton.edu/assets/papers/2010-sigmod-silberstein.pdf) has a rule for choosing between push and pull for each reader and author. It applies to feeds that show recent posts from each author:
-
-```text
-push when   reader's page loads / author's posts  >=  cost of one push / cost of one pull
-```
-
-Maya loads 30 pages a day and ben posts twice, so their ratio is 15. If a push and a pull cost the same, the limit is 1, so ben's posts should be pushed. For a news account that posts 100 times a day, the ratio is 0.3, so its posts should be pulled.
-
-If the in-memory index made each pull 50 times cheaper than a push, the limit would be 50. ben's posts would then be pulled too. Push could still be cheaper for an account that posts once a month, with a ratio of about 900. This rule leaves out memory, shared calls and keeping the extra data correct. For Pixie, those favor the index.
-
-## 11. Scaling and regions
-
-### When the index is too large for one server
-
-With five times as many posts, the 7-day index would need about 700 GB if the author map also grew five times. Split it by author into several shards. Maya follows 300 accounts, so almost every page would call every shard. Splitting today's index into four shards would use about 35 GB on each server, but each page would need four calls. Measure the extra CPU and network cost first.
-
-For Following, each shard returns its newest 200 entries before the cursor. The newest 200 overall must be among them. If one shard doesn't reply, try another replica of that shard. If that also fails, return an error the app can retry. Otherwise the cursor could move past that shard's posts. Home can leave out a shard that misses its deadline.
-
-Keep the replica and read time for each shard in the cursor, and check each shard using the rule from section 7. Posts below any shard's floor may be missing from that shard, so use the highest floor as the limit for the combined result. Read all older posts from the database.
-
-More shards also make slow pages more common. If each call has a 1% chance of being slow, independently of the others, a page that uses 20 shards has an 18% chance of waiting for at least one (`1 − 0.99^20`). Once a call takes longer than its usual p95, send it to another replica too. Limit these extra calls to 5% of traffic, so they don't overload slow servers.
-
-### Busy posts and long follow lists
-
-nova's posts don't create a busy author list, because every replica has a copy and readers are spread across them. Loading her post can still overload one cache key. If each feed server keeps the post in memory for one second and combines requests that arrive at the same time, 1,000 feed servers make about 1,000 reads a second for that post. The number of readers doesn't change that. Her post's counts are updated separately, as described in [Counters and Analytics](13-counters-and-analytics.md).
-
-Merging 5,000 accounts took about nine times as long as 300 in the test, 465 µs compared with 50 µs. Limit both the requests a replica handles and the accounts it looks up each second. Otherwise, a few people with long lists could slow everyone else down.
-
-### Using several regions
-
-![Maya's viewer record is in ap-northeast, with a synchronous copy in ap-southeast. Post changes from us-east reach each region's post replica before its local CDC updates a full index.](assets/read-heavy-feeds/09-regions.svg)
-
-Each user has a **home region**, which has the leaders for their post and graph data and serves their feed. The figure shows Maya in ap-northeast and ben in us-east.
-
-Each region has a full index. ben's `p912` is copied to the post database in ap-northeast, and CDC from that local database updates the local index. The local database therefore has the post before the index does. At peak, 18K post events a second × 200 bytes is 3.6 MB/s to send to each region, not counting full posts or media.
-
-If any two of three regions must handle the peak, each needs capacity for 150K page loads a second. That's 19 replicas. To lose a zone as well, each region needs 10 in each of its three zones, or 30 in total. Across three regions, 90 replicas use 12.6 TB. Stored timelines would still use about 24 TB if a failed region's timelines were rebuilt, and about 48 TB if each region's timelines were also copied elsewhere.
-
-Posts are copied to other regions asynchronously. If a region fails, the last few seconds of confirmed posts may be lost. Follow, block and mute transactions commit in two regions before they succeed. When Maya blocks lee, both shards' transactions wait for a second region. This makes blocks slower, and they can't finish if the second region is down. In return, losing one region can't undo a confirmed block.
-
-If ap-southeast fails, Maya's graph changes can't finish until another region has a complete copy. Her feed keeps working. If ap-northeast fails, move Maya to ap-southeast:
-
-1. A consensus group with members in all three regions raises the ownership number, or **epoch**, for Maya's graph data. ap-southeast then refuses changes from the old epoch. The old leader can't commit anything else without that copy.
-2. Wait until the old leader's lease ends, allowing for clock differences. Feed servers in ap-northeast must stop using its graph data and viewer cache by then, so they can't keep serving old blocks. [Consensus, Leases, and Fencing](../06-consistency/05-consensus-leases-and-fencing.md)
-3. Make the ap-southeast copy the new leader. Send Maya's requests there, with the new epoch in her viewer-cache key so old records aren't reused.
-4. Let viewers back in gradually, because their first requests read the graph database. Reads can start now, but new graph changes wait until another region has a complete copy.
-
-ap-southeast already has a full index, so it doesn't need to rebuild any timelines. Posts are different, because the old post leader can commit without a second region. Before ap-southeast takes over posts whose home was ap-northeast, wait until that leader's write lease has ended. [Multi-Region and Disaster Recovery](../05-scaling-data/03-multi-region-and-disaster-recovery.md)
-
-A new region can't use cursors from the old one, because each stores an old index replica and read time. Following can continue when a local replica's applied-through time passes the previous read. If the region's failure lost posts, the app has to refresh instead. Home starts a new ranked list.
-
-## 12. Failures and recovery
-
-| Problem | What to check | What to do |
-| --- | --- | --- |
-| New posts appear late | Each partition's progress on every replica, then its CDC and Kafka delays | If one replica is behind, replace it. If all replicas are behind on the same partition, fix its CDC or Kafka path. Existing posts still load. |
-| Every replica stops at the same event | The event's offset, format and index version | Roll back if the new version caused it. Otherwise, save the event for repair and skip it. Use its id to add the post from the database, or rebuild the index from a snapshot. Release new versions to one replica first. |
-| A deleted post still appears | Its versions in the database and cache, regional CDC delay and in-process cache | Clear the cache again after the local replica applies the delete. Check whether something is saving without a lease. |
-| A blocked account still appears | Both block records, any 202 response, the viewer cache and a repost's original author | Finish the block on both shards and clear both viewer records. Check that cache misses read the leader. |
-| Following skips a post | When it committed, when it was indexed, and the cursor's replica and read time | Check whether the post arrived more than 60 seconds late or a different replica was used too early. |
-| Index requests slow down | Requests and account lookups per replica, warm-up status and p99 | Reduce Home's candidates first, reject extra requests and add warm replicas. Don't shorten Following's results without moving its cursor correctly. |
-| Home gets worse without errors | How often each fallback is used | Fix the service that's missing its deadline. Compare results by model and app version. |
-
-Use a test account in each region to publish a post regularly. Measure how long it takes to appear in a follower's feed. For a sample of Following pages, compare the ids with a database merge. Use the same viewer record and a range of older posts that every region has applied. This can find missing posts that latency and error rates won't show. Investigate each difference, because someone may have deleted a post or changed their privacy between the two reads.
-
-## 13. Rollout, cost and ownership
-
-### Growing the system (S1)
-
-Start with one PostgreSQL database and build each page when someone asks for it. The primary keys on `following` and `posts` support this query:
+| `POST /v1/posts` | Accepts an `Idempotency-Key`, text, processed media IDs, or a repost target `(orig_author_id, orig_post_id)`. Returns `(author_id, post_id)`. |
+| `DELETE /v1/posts/{author_id}/{post_id}` | Returns `204 No Content` once the delete is durable and live views are cleared, or `202 Accepted` if the delete is durable and background cleanup is still retrying. |
+| `GET /v1/feed/following` | Returns up to `25` visible posts newest first and a signed cursor. A page may be shorter than `25`. Refresh requests also send `known_top` (the newest ID the app holds) and receive `caught_up: true` once complete. |
+| `GET /v1/feed/home` | Returns up to `25` ranked visible posts and a signed cursor for that Home session. |
+| `GET /v1/users/{user_id}/posts` | Returns one account's profile posts after the same visibility checks. |
+| `PUT` or `DELETE` on `/v1/following/{id}`, `/v1/blocks/{id}`, `/v1/mutes/{id}` | Idempotent mutations. Following a private account creates a pending request until approved. A block or unblock returns `200 OK` once applied for both accounts, or `202 Accepted` while background sync finishes. |
+| `POST /v1/impressions` | Records batches of posts displayed on screen (for Home, includes the session ID returned with the page). |
+
+The client generates `Idempotency-Key` before its first publish attempt. If the response drops on a mobile network, retrying with the same key returns the already created post rather than duplicating it; reusing a key with different content returns `409 Conflict` ([Idempotency Tokens](../06-consistency/04-idempotency-tokens.md)). Encode every 64-bit ID as a JSON string from day one, because JavaScript numbers lose integer precision above `2^53`.
+
+### Baseline query and request trace
+
+With primary keys `(user_id, account_id)` on `following` and `(author_id, post_id DESC)` on `posts`, one PostgreSQL query merges candidates for Maya's Following page:
 
 ```sql
 SELECT p.*
 FROM following f
 CROSS JOIN LATERAL (
   SELECT * FROM posts
-  WHERE author_id = f.account_id AND post_id < :cursor
+  WHERE author_id = f.account_id AND post_id < :cursor AND state = 'live'
   ORDER BY post_id DESC
   LIMIT 25
 ) p
@@ -607,94 +167,715 @@ ORDER BY p.post_id DESC
 LIMIT 25;
 ```
 
-This finds candidates, and the checks in section 8 still apply. Include Maya's own account in the same way as the accounts she follows. Then grow in this order, when each change is needed:
+The query includes Maya's own account alongside the accounts she follows (in addition, when Maya publishes, her app displays the new post locally right away and keeps it pinned until a feed response includes it, or for up to one minute). Filtering blocks, mutes, private accounts, and repost original authors runs on the returned rows before building the response.
 
-1. When these lookups become too expensive, add the outbox, CDC and index. Compare index results with the database for a range both have applied. Explain every difference, then move viewers over in small groups.
-2. When one database can't keep up, move posts and graph data into shards. Copy one logical shard, catch up on its changes, block writes to the old copy and switch. [Partitioning and Sharding](../05-scaling-data/02-partitioning-and-sharding.md)
-3. Add Home ranking. Test it without showing the results, then give it to a small group of viewers. Keep newest first as a fallback.
-4. If the index gets too large or takes too long to start, build a sharded version beside it. Compare both, move viewers gradually, and keep the old one updated so you can switch back.
-5. Add regions. Copy the data, build each index and test a failover before moving people to a new home region.
+This five-component baseline is simple, strongly consistent, and handles modest traffic cleanly. At `312K` page loads/s, `18K` posts/s, `183 TB/yr`, `94M` author lookups/s, ML ranking for Home, and multi-region failover, concrete bottlenecks force it to evolve. Sections 4 through 8 build Pixie's primary read-time index design one bottleneck at a time, Section 9 develops the hybrid stored-timeline alternative in full, and Section 10 extends the primary design to sharded indexes, hot keys, and multi-region failover.
 
-After the index takes over, the database can't handle all 90M author lookups a second at peak. To roll back an index version, use the previous index, and keep it running until the new one has handled a peak. Keep the database path for older posts and small comparisons.
+---
 
-### What drives the cost (S2)
+## 4. Deep dive: authoritative post store, sharding, and the event pipeline
 
-| Cost | What increases it | How to reduce it |
-| --- | --- | --- |
-| Index | Peak requests, accounts per request and days kept | Keep fewer days or leave out replies. More shards use less memory per server but more calls. |
-| Ranking | New lists × posts ranked × model cost | Filter more posts first, or rank fewer. |
-| Caches | Page loads, post size and active viewers | Use smaller records and group lookups by shard. Keep busy posts in memory briefly. |
-| Post database and media | Posts, file sizes and downloads | Move old posts to cheaper storage and keep media in a CDN. |
+### Why one database, random IDs, and dual writes fail
 
-```text
-cost per 1,000 page loads = hourly cost of feed, index, ranking and cache servers
-                            / page loads per hour × 1,000
+Three failures appear as soon as write volume, storage growth, and downstream read indexes enter the picture:
+
+1. **One database cannot hold `183 TB/yr` or serve `18K` writes/s alongside reads:** Even after moving feed merges off the database, `500 GB/day` of new posts (`~550 TB/yr` at 3 copies) and `18K` peak writes/s exceed one relational primary.
+2. **Auto-increment IDs serialize globally, while random UUIDs scatter author timelines:** A single global sequence bottlenecks writes across shards, whereas random UUIDs cannot sort an author's posts chronologically on disk or paginate by ID.
+3. **Writing to the database and publishing to a message broker separately loses posts:** If the Post Service commits Ben's `p912` to the database and crashes before publishing the event, `p912` exists on Ben's profile yet never reaches any downstream feed view ([Derived Data Failure Modes](../08-async/03-derived-data-failure-modes.md)).
+
+### Post IDs and commit ordering
+
+Pixie assigns every post a 64-bit [Snowflake ID](../05-scaling-data/06-unique-id-generation.md): `41` bits for milliseconds since a custom epoch, `10` bits for the generator machine ID, and `12` bits for a per-millisecond sequence. Sorting descending by `post_id` orders posts newest first across shards without a central counter, apart from small clock differences across machines.
+
+Because the Post Service mints `post_id` before starting the database transaction, a slow transaction can commit *after* a slightly newer ID has already committed and appeared in feeds. Section 6 handles that late-commit race during refreshes.
+
+### Post database and key design
+
+Pixie stores authoritative posts in sharded PostgreSQL or MySQL split into `256` logical shards partitioned by `author_id`. Each logical shard replicates synchronously across availability zones so confirmed posts survive losing a machine or zone.
+
+Sharding by `author_id` instead of `post_id` gives two concrete wins. First, all of an author's state sits on one shard, so publishing `p912` commits three tables in one local ACID transaction with zero distributed coordination. Second, reading Ben's profile (`GET /v1/users/ben/posts`) becomes a single-shard primary-key range scan. Post URLs carry both IDs (`/v1/posts/{author_id}/{post_id}`) so direct post lookups route straight to the author's shard.
+
+![Author-sharded post database on Shard 19 for Ben showing posts, post_idempotency, and post_outbox committed in one ACID transaction. CDC tails the commit log and publishes events plus 1-second heartbeats to Kafka partition 19.](assets/read-heavy-feeds/03-post-store-schema.svg)
+
+**(1) Single-shard atomic commit (`Shard 19`):** One ACID transaction inserts the request receipt in `post_idempotency`, the post row in `posts`, and the change event in `post_outbox`. Because `posts` uses primary key `(author_id, post_id DESC)`, Ben's recent posts stay contiguous on disk.
+
+**(2) Write-ahead log capture:** Change data capture (CDC) tails each shard's commit log (WAL or binlog) in strict commit order rather than polling the outbox table, ensuring a crash after commit never loses an event.
+
+**(3) Partition-per-shard publishing:** CDC publishes each logical shard's outbox rows to a dedicated Kafka partition (`256` partitions for `256` logical shards). Every create and delete for Ben stays strictly ordered inside partition `19`.
+
+**(4) Ordered downstream consumption and heartbeats:** Each post shard writes a lightweight heartbeat row with its current timestamp once per second into the same commit log. Any downstream consumer that reads the `10:45:07` heartbeat on partition `19` knows it has received every write Shard 19 committed before `10:45:07`.
+
+Publishing Ben's `p912` executes one single-shard transaction:
+
+```sql
+BEGIN;
+  -- 1. Check idempotency key on the author's shard
+  SELECT request_hash, post_id FROM post_idempotency
+   WHERE author_id = 'ben' AND idem_key = 'k88';
+  -- Same hash -> return existing post_id; different hash -> ROLLBACK and return 409.
+
+  -- 2. Save receipt, authoritative post, and outbox event atomically
+  --    PK (author_id, idem_key) blocks concurrent duplicate inserts; on conflict,
+  --    roll back and re-read post_idempotency to return the winner's post_id or 409.
+  INSERT INTO post_idempotency (author_id, idem_key, request_hash, post_id)
+       VALUES ('ben', 'k88', '9a4c', 'p912');
+  INSERT INTO posts (author_id, post_id, body, media_ids, orig_author_id, orig_post_id, state, version)
+       VALUES ('ben', 'p912', 'Sunset', ARRAY['m4'], NULL, NULL, 'live', 1);
+  INSERT INTO post_outbox (author_id, outbox_id, post_id, event_type, flags, version)
+       VALUES ('ben', 401, 'p912', 'CREATE', 0, 1);
+COMMIT;
 ```
 
-Cutting the index from 7 days to 2 reduces each replica from 140 GB to 44 GB. With 57 replicas, the total falls from 8 TB to about 2.5 TB. Pixie still needs 57 replicas if each one can handle only 8,000 requests a second, so this mainly saves memory. Compare that with the cost of more database reads for older posts.
+Profile reads run one index range scan on the author's shard:
 
-### Team responsibilities (S3)
+```sql
+SELECT * FROM posts
+WHERE author_id = :author AND post_id < :cursor AND state = 'live'
+ORDER BY post_id DESC
+LIMIT 25;
+```
 
-| Team | What it runs | What other teams can rely on |
-| --- | --- | --- |
-| Posts | Posts, requests, outbox, CDC and post cache | Retries return the same post. Each author's events stay in order. Delete status is clear. |
-| Social graph | Follows, blocks, mutes and viewer records | Viewer records include completed changes. Block status is clear. |
-| Index | Index replicas, snapshots and routing information | `Recent(accounts, before, limit)` returns entries, the floor, replica id, restart number, read time and applied-through time. |
-| Feed | Pages, cursors, fallbacks and final visibility checks | Every returned post has passed the checks in section 8. |
-| Recommendations and ranking | Candidates, features and models | It responds before the deadline, and the feed team still decides who can see each post. |
+> [!TIP]
+> ScyllaDB or Cassandra could absorb far more than `18K` writes/s, yet at Pixie's post rate, committing `posts`, `post_idempotency`, and `post_outbox` in one local relational transaction avoids dual-write repair complexity while keeping profile range scans sequential.
 
-The feed team checks visibility for every source, so adding a recommendation source can't skip those checks.
+### Post store sizing and trade-offs
 
-### Main tradeoffs
+At `18K` peak posts/s across `256` logical shards, each logical shard handles roughly `70` publish transactions/s (`~715 GB/yr` per logical shard, 1 copy). Packing `8` to `16` logical shards per physical database primary needs `16` to `32` primaries (`~600` to `1,100` write tx/s each), leaving ample headroom for deletes, profile queries, and older-post fallback reads while keeping shard splits straightforward as storage grows.
 
-| Choice | Alternative | When to change it |
-| --- | --- | --- |
-| A full index on every replica | Split it by author, which uses less memory per server but needs several calls for each page | The index no longer fits, or new replicas take too long to start |
-| Return an error if the viewer record can't be read | Use an old viewer record, which might ignore a recent block | The product allows that risk for a stated time |
-| Graph changes wait for a second region, but posts don't | Also wait for posts, so publishing is slower and needs both regions | Losing a few seconds of posts is no longer acceptable |
-| Save 200 ranked posts for each Home list | Rank smaller groups while the viewer scrolls, excluding posts already shown | The model needs to respond to what the viewer just did |
+CDC delivers at least once: after a relay restart, it can republish an outbox event it already sent. Downstream consumers must therefore treat create and delete events as idempotent.
 
-## 14. Canonical prompts
+---
 
-| Prompt | What changes |
+## 5. Deep dive: in-memory recent-post index and read-time merge
+
+### Why database pulls and fanout-on-write both break
+
+Sharding the Post DB solves write throughput and storage growth, yet it leaves the feed read bottleneck untouched. Two classic approaches both break at Pixie's scale:
+
+1. **Fanout on read (pull from the database):** Grouping Maya's `300` followed accounts by shard reduces network round trips, yet the database shards still execute `94M` B-tree index lookups/s at peak (`312K` pages/s × `300` authors).
+2. **Fanout on write (push to per-follower timelines):** Pushing each post to every follower's stored timeline requires `10M` inserts/s at peak (Section 2), and a single post from Nova turns into `40M` writes that delay ordinary authors behind it.
+
+The common compromise is a hybrid that pushes posts for small authors and pulls posts for large accounts such as Nova (Section 9 builds that alternative in full). A hybrid is necessary when pulling from an author requires a network hop or disk lookup. Merging recent posts, however, needs only `32` bytes per post, not the `1 KB` post body. Over the `7-day` hot window (`3.5B` posts), that entire metadata set fits inside one server's memory. Moving the `300` author lookups inside one server's RAM lets Pixie pull from *every* author, including Nova, in microseconds with zero per-follower write amplification.
+
+### Index layout and k-way max-heap merge
+
+Every replica of the recent-post index holds all `7` days of recent post entries in memory. Each entry is `32` bytes: `post_id` (`8 B`), `orig_post_id` (`8 B`, zero unless repost), `orig_author_id` (`8 B`, zero unless repost), and `flags` (`8 B`, indicating reply, repost, and metadata bits). Because entries live inside their author's list, they do not repeat `author_id`.
+
+![32-byte index entry strip above an author hash map pointing to oldest-to-newest arrays for Nova, Ben, and Priya. On the right, a binary max-heap starts with p915, p914, and p909, pops p915 and adds p907, returning candidates p915, p914, p912, p909, p907, and p901.](assets/read-heavy-feeds/04-index-merge.svg)
+
+**(1) Per-author sorted lists:** A hash map maps each active `author_id` to an append-ordered array of 32-byte entries (`oldest -> newest`). Accounts with no posts in the last 7 days are omitted. On the first page, each followed author's rightmost entry seeds the merge; on later pages, binary search locates the newest entry strictly below the cursor.
+
+**(2) K-way max-heap merge:** The replica inserts one candidate per active followed account into a binary max-heap ordered by `post_id`. In the figure, the heap begins with `p915`, `p914`, and `p909`. Popping the root (`p915`) emits Nova's post and pushes Nova's next older entry (`p907`). Popping `p914` next pushes Ben's `p912`.
+
+**(3) Candidate output:** The replica repeats until it collects `200` entries for Following or `500` entries for Home. Notice `p914` still appears in the index output because the index holds no per-viewer block state; Section 7's visibility gate removes `p914` before returning the page. Home caps each author at `50` entries so one busy account cannot crowd out the rest of the candidate pool; Following applies no per-author cap because skipping posts violates completeness.
+
+A Go benchmark on one core of an Apple M1 Pro measured this merge over `4M` authors and `61.6M` entries (`2 GB`) using Home's limits (`50` per author, `500` total, roughly one-third of followed accounts quiet):
+
+| Accounts followed | Typical merge time (warm cache) |
+| ---: | ---: |
+| 300 | ~50 µs |
+| 1,000 | ~115 µs |
+| 5,000 | ~465 µs |
+
+This benchmark excludes network RPC, serialization, and concurrent writes, and a `140 GB` working set misses CPU caches more often than a `2 GB` test. Use these timings to compare list sizes, and load-test a full `140 GB` replica for provisioning. In one of two cold-start runs without a warm-up pass, merging `300` accounts averaged `779 µs`, so new replicas must run warm-up queries before receiving live traffic.
+
+### Keeping replicas current, snapshots, and older posts
+
+Every index replica consumes *all* `256` Kafka partitions independently rather than sharing a [consumer group](../14-kafka/03-consumer-groups-and-offsets.md), because every replica must hold the complete 7-day dataset. Publishing a post by Ben or Nova does the exact same work: one database commit, one Kafka event, and one in-memory append per replica, regardless of follower count.
+
+Four maintenance rules keep each replica accurate:
+
+- **Idempotent ordered updates:** A late-arriving post inserts at its sorted `post_id` position; a replayed `post_id` is ignored. Each update publishes atomically (for example, via copy-on-write slice swap or lock-free snapshot pointers) so concurrent readers never observe half-written arrays.
+- **Delete tombstones:** Deleting a post removes its entry and records a short-lived tombstone ID for at least as long as Kafka replay or snapshot reload could re-deliver the original create event.
+- **Rolling 7-day trim and floor:** Every few minutes, a background sweep drops entries older than `7 days` and advances the replica's `floor` (the oldest `post_id` guaranteed covered). Every query response returns that replica's current `floor`.
+- **Per-partition lag routing:** Each replica tracks the latest `1-second` heartbeat received on each of the `256` partitions; the minimum across all `256` is its `applied_through` time. The router compares replicas *one partition at a time* and removes a replica from service if any partition lags the freshest replica's same partition by more than `5 seconds`. Comparing only global `applied_through` fails when one shard's CDC halts: that halted partition pins every replica to the same global timestamp and hides a broken replica that is also lagging on another partition.
+
+#### Bootstrapping a new replica
+
+A dedicated non-serving snapshotter replica writes a full `140 GB` memory snapshot to object storage every hour along with its `256` Kafka offsets. A new replica loads the latest snapshot, replays Kafka from those offsets, warms its caches, and joins the serving pool once every partition is within `5 seconds` of the freshest serving replica (or reaches the latest offset on every partition if bootstrapping an empty cluster):
+
+```text
+Load snapshot          140 GB ÷ 1 GB/s             = 140 s (~2.3 min)
+Replay average hour    21M events ÷ 200K/s         ≈ 105 s (~2 min)
+Replay peak hour       62.5M ÷ (200K - 18K)/s      ≈ 343 s (~6 min, including live arrivals)
+Replay full 7 days     3.5B ÷ 200K/s               ≈ 5 hours (why hourly snapshots are mandatory)
+```
+
+Keep multiple recent snapshots and retain Kafka partitions back to the oldest snapshot you might recover from.
+
+#### Reading posts older than 7 days
+
+When a reader scrolls past the index's `floor` (or follows only quiet accounts), the index returns fewer entries than requested along with its `floor`. The Feed Service groups the viewer's followed accounts by logical post shard and asks each shard for its newest `25` posts below `min(cursor, floor)`. The global newest `25` must lie within those per-shard top `25` sets. Because different replicas trim slightly asynchronously, always use the `floor` returned by the replica that served the request. Enforce a concurrency cap on these database fallback reads and monitor their rate; if too many pages hit the database, extending the in-memory window is cheaper than scaling SQL primaries.
+
+### Index memory and fleet sizing
+
+Size one replica's memory directly from the `3.5B` 7-day post count in Section 2:
+
+```text
+Entry array data      3.5B entries × 32 B               = 112 GB
+Author hash map       100M active authors × 48 B        ≈   5 GB
+Total + 20% slack     117 GB × 1.20                     ≈ 140 GB  (fits on 256 GB host)
+```
+
+Replica count is governed by peak page-load throughput rather than memory. Assume load testing shows each replica handles `8,000` requests/s within latency targets (matching the default concurrency limit in X's [published Thunder code](https://github.com/xai-org/x-algorithm/blob/main/thunder/args.rs); always load-test your own hardware and follow-list distribution):
+
+```text
+Active peak replicas  ceil(312K / 8K)                   = 39 replicas
+Per zone (N-1 zones)  ceil(39 / 2)                      = 20 replicas per zone
+Total in 3 zones      20 × 3 zones                      = 60 replicas
+Fleet index RAM       60 × 140 GB                       = 8.4 TB
+Fleet list appends    60 × 18K posts/s                  ≈ 1.08M in-memory appends/s
+```
+
+This single-region estimate assumes every page load reads the index; later Home pages read a saved session list (Section 8), and Section 10 distributes capacity across three regions.
+
+> [!TIP]
+> Replicating a compact 32-byte index onto every serving replica turns `94M` remote author lookups/s into one local RPC per page and eliminates celebrity fan-out spikes. The trade-off is duplicating `140 GB` of RAM on every replica until 7-day post volume outgrows one host (Section 10).
+
+---
+
+## 6. Deep dive: gap-free pagination, replica handoff, and late-commit refresh
+
+### Why offsets, shown-post cursors, and unguarded failover lose posts
+
+Even with an accurate recent-post index, four pagination mistakes drop or repeat posts in Following:
+
+1. **Offset pagination (`OFFSET 25`) shifts under arrivals:** If three new posts arrive while Maya reads page 1, `OFFSET 25` returns the bottom three posts of page 1 a second time.
+2. **A cursor pointing to the last *shown* post loops forever on hidden stretches:** If the next `200` candidates are muted, blocked, or deleted, returning `last_shown_id` sends the next request back to the exact same `200` hidden entries.
+3. **Switching index replicas mid-scroll skips posts:** If Replica A served page 1 and Replica B lags behind A on even one partition, routing page 2 to B moves the cursor past posts B has not yet applied.
+4. **Asking for `post_id > known_top` on refresh misses late-committing posts:** Because Snowflake IDs are minted before commit, a post with an older ID can commit after a newer ID already topped Maya's feed.
+
+### Examined-post signed cursor
+
+Pixie's cursor records `last_examined_id` (the oldest candidate ID inspected, even if hidden), alongside `replica_id`, `replica_epoch` (a generation counter incremented on restart), `read_time`, and optional `known_top`. The server HMAC-signs the cursor so clients cannot forge routing metadata.
+
+With four posts per page, Maya's first two requests advance as follows:
+
+| Request | Candidates examined | Posts shown | Next cursor (`last_examined_id`) |
+| --- | --- | --- | --- |
+| Page 1 | `p915`, `p914` (hidden), `p912`, `p909`, `p907` | `p915`, `p912`, `p909`, `p907` | `p907` |
+| Page 2 | `p901`, then older entries | `p901`, then older visible posts | Oldest entry examined on page 2 |
+
+If all `200` candidates returned by the index are hidden, Pixie advances the cursor to the 200th entry and fetches another batch within its request deadline. In a test with `600` consecutive hidden posts at the top of a feed, a last-shown cursor remained stuck after `20` requests, whereas a last-examined cursor filled a 25-post page in `4` iterations. If the request approaches its deadline before filling `25` posts, Pixie returns a short or empty page with the advanced cursor so the app continues cleanly.
+
+### Sticky routing and safe replica handoff
+
+Page 2 routes back to the cursor's `replica_id` whenever that replica is healthy and its `replica_epoch` still matches. Because Replica A retains every entry it held during page 1 (above its floor), continuing on A produces zero gaps.
+
+When Replica A restarts or fails, picking a replacement Replica B requires care. Checking whether `B.applied_through >= A.applied_through` is *not* safe:
+
+![Aligned per-partition progress on Replica A and Replica B. Replica A holds partition 19 up to 10:45:08 and partition 7 at 10:45:02 (applied_through :02). Replica B holds partition 19 at :05 and partition 7 at :04 (applied_through :04), creating a gap on partition 19 even though B reports a newer applied_through time.](assets/read-heavy-feeds/05-replica-handoff.svg)
+
+**(1) Replica A's global timestamp hides faster partitions:** When A served page 1 at `10:45:08`, partition `7` lagged at `10:45:02`, pinning `A.applied_through` to `:02` even though A already held Ben's partition `19` posts up to `:08`.
+
+**(2) Replica B passes the naive check while missing posts:** Replica B's slowest partition is `:04`, so `B.applied_through (:04) >= A.applied_through (:02)`. Yet B's partition `19` is only at `:05`, missing Ben's posts between `:05` and `:08`.
+
+**(3) Safe handoff condition:** Allow B to take over only when `B.applied_through > A.read_time + clock_skew_margin`. Because every entry A could have seen on any partition committed before `A.read_time`, passing `A.read_time` across *all* `256` partitions guarantees B holds every post A saw.
+
+An 8-partition simulation with exaggerated lag (up to `9 seconds`) compared these rules:
+
+| Handoff rule when switching replicas | Pages served | Pages with a gap | Requests refused |
+| --- | ---: | ---: | ---: |
+| No check | 6,000 | 1,136 | 0 |
+| `B.applied_through >= A.applied_through` | 5,809 | 934 | 191 |
+| `B.applied_through > A.read_time` | 2,006 | 0 | 3,994 |
+
+Staying sticky on Replica A produced `0` gaps across all `6,000` pages. Because the strict failover rule refuses requests when all replicas lag heavily, use it strictly as a fallback when A is unavailable or restarted. If no replica qualifies, wait briefly and return a retryable error carrying the same cursor. If one shard's CDC stalls completely, sticky sessions continue scrolling while newly disconnected sessions refresh from the top.
+
+### Refreshing across late-committing posts
+
+At 11:10, Priya's `p930` receives its Snowflake ID at `11:10:00` yet takes `9 seconds` to commit. Nova's `p931` gets its ID at `11:10:02` and commits at `11:10:03`. Maya opens Pixie at `11:10:05`, so `p931` becomes her `known_top`.
+
+![Gantt timeline showing Priya's p930 minted at 11:10:00 and committing at 11:10:09, after Nova's p931 commits at 11:10:03. Below, asking only for IDs above p931 misses p930 forever, whereas reading down to 60 seconds before p931 catches p930 and deduplicates by ID.](assets/read-heavy-feeds/06-late-post.svg)
+
+**(1) Out-of-order commit:** `p930` enters Kafka and the index at `11:10:09` with an ID numerically smaller than `p931`.
+
+**(2) Naive refresh stops too early:** Asking for `post_id > p931` at `11:10:20` never inspects below `p931`, skipping `p930` permanently.
+
+**(3) Overlap window catches late commits:** Maya's refresh starts from the newest post and sends `known_top = p931`. Cursors carry `known_top` across pages until the server examines every entry down to `timestamp(p931) - 60 seconds` (`11:09:02`), then returns `caught_up: true`. The client merges responses and deduplicates by `post_id`. After a long break with hundreds of unread posts, the app shows the newest page with a "Show more posts" button and fetches the middle gap only if Maya taps it.
+
+In `4,000` simulated refreshes where `3%` of posts committed `1` to `20 seconds` late, querying strictly above `known_top` missed at least one post in `2,723` refreshes, while a `60-second` overlap window missed `0`.
+
+Keep commit-to-index delay bounded inside that `60-second` overlap: abort and retry a publish transaction with a fresh Snowflake ID if it cannot commit within `10 seconds`, alert when total mint-to-index delay exceeds `30 seconds`, and record posts arriving more than `60 seconds` late as missed-refresh anomalies.
+
+---
+
+## 7. Deep dive: social graph, visibility checks, blocks, and delete caching
+
+### Why unverified index results, naive blocks, and plain caches leak content
+
+Three correctness failures break privacy and moderation if visibility is treated as an afterthought:
+
+1. **The index cannot enforce repost or privacy visibility:** The recent-post index returns `p914` because Maya follows Ben. Without inspecting Ben's repost target (`Lee`'s `p903`) against Maya's current blocks, or verifying whether a previously public author switched to private, Pixie leaks hidden content.
+2. **Blocking spans two users on different shards and races with follows:** Maya's block of Lee must update both Maya's and Lee's viewer records. If Lee submits a follow request concurrently without serialization, Lee can end up following Maya *after* Maya blocked him.
+3. **Cache-aside misses resurrect deleted posts:** Deleting `p912` and calling `DEL` on cache still allows an in-flight cache miss that read live `p912` a millisecond earlier to overwrite the cache with the deleted post. Even with a cache lease, reading from a lagging database replica refills the cache with the stale live copy.
+
+### Social graph database and key design
+
+Pixie stores the social graph in sharded PostgreSQL or MySQL partitioned by viewer (`user_id`). Grouping `following`, `blocks`, `blocked_by`, `mutes`, `users`, and `graph_outbox` on the viewer's shard ensures Maya's complete viewer record loads in one single-shard query and avoids maintaining or scanning Nova's 40-million-follower list anywhere on the feed path.
+
+![Authoritative social graph sharded by viewer across Maya's Shard and Lee's Shard. Step 1 locks users(maya), saves blocks(maya, lee) v5, deletes following(maya, lee), and writes graph_outbox. Step 2 locks users(lee), conditionally saves blocked_by(lee, maya) v5, and deletes following(lee, maya). Step 3 clears both viewer caches before returning 200 OK.](assets/read-heavy-feeds/07-graph-store-schema.svg)
+
+**(1) Maya's shard transaction (version `v5`):** The Graph Service acquires `SELECT ... FOR UPDATE` on `users(maya)`, saves `blocks(maya, lee)` with monotonic version `v5`, deletes `following(maya, lee)`, and inserts a `graph_outbox` row targeting Lee's shard in one ACID transaction.
+
+**(2) Lee's shard transaction (version-guarded):** On Lee's shard, a second transaction acquires `SELECT ... FOR UPDATE` on `users(lee)`, writes `blocked_by(lee, maya, active=true, v5)` only if `v5` exceeds any stored version, and deletes `following(lee, maya)`. Every incoming follow request (and private-account approval) also locks the follower's `users` row before checking blocks and writing `following`. If Lee's follow runs first, step 2 removes it; if step 2 runs first, the follow is rejected.
+
+**(3) Cache invalidation and status:** Once both shards commit, Pixie invalidates both Maya's and Lee's cached viewer records and returns `200 OK`. If step 2 or cache clearing misses the request deadline, the API returns `202 Accepted` while an outbox worker retries asynchronously, and the app displays the block as pending until confirmed. Unblocking runs the exact same two-shard protocol with a higher version (`v6`) so a delayed `v5` retry can never resurrect a removed block (unblocking does not automatically restore deleted follows).
+
+In an exhaustive interleaving test, splitting the block check from the follow save (and splitting follow removal from block creation) left Lee still following Maya in `4` of `6` possible orders. Locking the user row inside one transaction per shard reduced that to `0` of `2`.
+
+### Four-step visibility gate
+
+> [!IMPORTANT]
+> For every repost, run all visibility checks against both the account that reposted it and the original author.
+
+| Check | Data source |
 | --- | --- |
-| X or Threads | Reposts and replies matter more. Decide which replies to include, and group posts from the same conversation. |
-| Facebook News Feed | Posts come from friends, groups and pages. Custom audiences need their own visibility check. |
-| Instagram | Photos and videos make media delivery a larger part of the work. Stories need an expiry check on every read. |
-| LinkedIn | A connection's comment or like can make a post a candidate. Store that activity in the index by the person who did it. |
-| Reddit | Index posts by community. Ranking also needs vote counts and post age. |
-| TikTok's For You | Most posts come from accounts the viewer doesn't follow, so recommendations matter more than the followed-account index. |
-| Notification inbox | Each person needs their own read status, so a stored list for each recipient fits well. [Notification System](10-notification-system.md) |
+| 1. Follow match (Following, and followed-source Home posts): Maya follows the posting/reposting account, or it is her own account. | Viewer record |
+| 2. Block and mute check: neither author has an active block with Maya in either direction, and Maya has not muted either author. | Viewer record |
+| 3. Account status and privacy: both accounts are active (not suspended); if either is private, Maya must actively follow it (unless it is her own). | Account cache + Viewer record |
+| 4. Post state and policy: both the post and any original post are `live` and allowed in Maya's country (and eligible for recommendations if recommended in Home). | Post cache + Account cache |
 
-## 15. Interview drill
+Checks 1 and 2 run on index candidates *before* Home ranking; all four run on *every* returned page, including pages sliced from a saved Home list. To avoid a second round trip whenever a post fails a check, the Feed Service over-fetches a small buffer (for example, `30` to `35` post IDs for a `25`-post page).
 
-Try the question before reading the answers below. For a 45-minute drill, spend 4 minutes on scope, 5 on the data and API, 13 on the main design, 19 on one or two deep dives and 4 on a recap. Start the deep dives with the index size and merge, or the visibility checks. Follow the interviewer's lead if they choose another topic. The [interview layout](../12-curriculum/05-interview-and-foundation-layouts.md) has a 60-minute version.
+Failure rules stay strict:
+- **Viewer record unavailable:** Fail closed and return an error. Serving a stale cached copy could expose an account Maya just blocked.
+- **Post or account record unavailable:** In Home, omit that single post and backfill from the next candidate. In Following, return a retryable error instead, because advancing the cursor past an unreadable post could permanently hide a visible post.
 
-<details><summary>Draw and explain the design in 90 seconds.</summary>Save a post and its outbox row in one transaction on the author's shard. CDC sends the change through Kafka to every index replica. Each replica keeps 7 days of small entries in memory, grouped by author. To build a page, load the viewer record and merge followed authors' entries in one replica. For Home, add recommendations and save a ranked list. Check every post before returning it. Two important failures are a replica falling behind, which can cause gaps between pages, and an old cache write that brings back a deleted post. A common mistake is to check only the person who reposted something, and not its original author.</details>
+### Post hydration, cache leases, and replica-safe deletes
 
-<details><summary>nova has 40 million followers. How many index updates does her post need?</summary>One in each replica, the same as ben's. In this design, that's 57 updates in one region. The number of followers doesn't change it. Loading nova's popular post can still overload one cache key, so feed servers briefly keep a copy in memory.</details>
+When Ben deletes `p912`, one transaction on Shard 19 marks `p912` as `deleted`, increments its `version`, and appends an outbox row. The Post Service then removes `p912` from the home region's Post Cache. Without coordination, a concurrent cache miss still puts the deleted post back in cache:
 
-<details><summary>Why is 500M posts × 200 followers too low an estimate for push?</summary>It gives every account the same weight, but posts from accounts with more followers need more inserts. Count posts by their author's followers. In the example, the total is 287B inserts a day. Authors with at least 100K followers make 0.05% of the posts and need 54% of the inserts.</details>
+![Sequence diagram comparing delete invalidation without a lease versus with a same-slot Lua lease. Without a lease, a concurrent miss reads live p912 before the delete and writes it back after DEL p912. With a lease token t1, DEL p912 cancels t1 so the stale SET is rejected.](assets/read-heavy-feeds/08-delete-and-cache.svg)
 
-<details><summary>Maya follows ben, who reposts lee. She blocked lee. Why must Pixie check both accounts?</summary>Maya follows ben, so checking only ben would show the repost. lee is the original author, and Maya's block must hide lee's post too. Pixie also checks that both accounts and posts are active and visible to her.</details>
+A lease (as described in Facebook's [Memcache paper](https://www.usenix.org/system/files/conference/nsdi13/nsdi13-final170_update.pdf)) prevents stale fills. On a cache miss, Redis returns a one-time lease token (`t1`) stored in the same hash slot as the post key (`{post:p912}`). Deleting `p912` executes a single Lua script that removes the value and cancels `t1` atomically. When the slow Feed Server tries to write its stale copy with `t1`, the Lua set script sees `t1` is gone and rejects the write. The Viewer Cache uses the exact same lease mechanism and reads the Graph DB leader on misses.
 
-<details><summary>Replica B's applied-through time is later than A's. Can B serve Maya's next page?</summary>Not based on that alone. A's time follows its slowest partition, so A may have newer posts from other partitions that B doesn't have. Stay on A if it's available and hasn't restarted. Otherwise, B's applied-through time must be later than the previous page's read time, plus an allowance for clock differences.</details>
+Leases alone fail if a subsequent cache miss reads a lagging database replica. Two rules close that gap:
+- **Author's home region:** Cache misses read the Post DB leader, so any miss after delete commits observes `deleted`.
+- **Remote regions:** Cache misses read a local database replica, and cache invalidations fire from local CDC tailing that exact replica's commit log (never directly after the remote leader commits). If a region has multiple replicas, cache misses must read the replica CDC follows or one at least as current.
 
-<details><summary>A post gets its id before p931 but commits after p931 appears. Why can a refresh miss it?</summary>If the refresh asks only for ids above p931, it skips the older id. Start at the newest post and read down to 60 seconds before p931. Remove duplicates by id. Posts more than 60 seconds late can still be missed, so measure and alert on the delay.</details>
+Exhaustively enumerating every interleaving of misses, deletes, invalidations, and replica lag confirms both rules:
 
-<details><summary>Why can a cache lease still save a deleted post?</summary>A lease rejects a reader who started before the key was removed. A later reader can get a new lease, then read an old post from a lagging replica. In the home region, read the leader. In other regions, clear the cache after the local replica applies the delete.</details>
+| Cache fill and invalidation strategy | Interleavings that retained deleted post |
+| --- | ---: |
+| Cache-aside set without a lease | 1 of 10 |
+| Lease + read from leader | 0 of 10 |
+| Lease + read replica, clear immediately on leader commit | 2 of 40 |
+| Lease + read replica, clear via local replica CDC | 0 of 20 |
 
-<details><summary>Sam follows ben while ben publishes. In a push design, why add Sam to the follower list first?</summary>If fanout misses Sam, it read the list before Sam was added. ben's post had already committed by then, so the copy that follows will include it. Both reads need current data. Fanout and the copy might both add the post, but the sorted set keeps only one copy.</details>
+Each Feed Server also caches very popular posts in its own process memory for at most `1 second` (Section 10). That `1 second` counts inside the `5-second` delete target, so alert whenever regional CDC lag crosses `3 seconds` and keep retrying failed cache deletes. A partitioned region cannot receive normal replication; for urgent legal takedowns, push direct invalidation commands to every reachable region and track per-region acknowledgments. Media deletion and CDN cache purges run on a separate tracked workflow.
 
-<details><summary>You keep 2 days of posts instead of 7. What happens to the replica count?</summary>Each replica uses about 44 GB instead of 140 GB. If its limit is still 8,000 requests a second, Pixie still needs 57 replicas. The change mainly saves memory, but more pages may need the database for older posts. Measure both costs.</details>
+Notice that delayed delete propagation in the recent-post index never leaks a deleted post because every page hydrates and verifies current post state through the Post Cache.
 
-<details><summary>When would you use stored timelines instead?</summary>Use them when the index needs too many servers to be affordable, each item needs its own state for each reader, or people often read far back and the database can't handle those reads. Include the cost of memory and inserts, plus the work to keep follower lists, rebuilds and pull periods correct.</details>
+### Cache sizing and lookup batching
 
-<details><summary>You move nova to pull in a push design. Who changes first, and how do workers decide where each post goes?</summary>Feed servers start reading her shared list first, and any that don't confirm leave service. Workers then use the post id: posts before the start id are still pushed, and later ones go only to the list. If workers switched at a time, a late job could put an older post where feed servers don't look. To go back, every worker starts pushing before anyone chooses the end id.</details>
+- **Post and account caches:** At `312K` pages/s × `25` posts = `7.8M` post lookups/s at peak (roughly `10M/s` including over-fetch buffer and repost originals, plus similar counts for author profiles and engagement counters from [Counters and Analytics](13-counters-and-analytics.md)). Batch and pipeline multi-gets grouped by Redis shard to keep p99 hydration under `60 ms`.
+- **Viewer cache:** `300M` DAU × `~3 KB` = `900 GB` of working set (`~1.8 TB` with one replica), keyed by `viewer:{user_id}:{epoch}` (Section 10 adds `epoch` for multi-region fencing).
 
-## 16. Related notes
+---
 
-- [Indexes, Copies, and Caches](../03-data-modeling/02-indexes-copies-and-caches.md) introduces push and pull, and [Caching and Read Scaling](../07-read-path/01-caching-and-read-scaling.md) covers busy keys.
-- [Kafka Topics, Partitions, and the Log](../14-kafka/01-topics-partitions-and-the-log.md) explains the order of events. [Derived Data Failure Modes](../08-async/03-derived-data-failure-modes.md) covers outboxes, replay and repair.
-- [Unique ID Generation](../05-scaling-data/06-unique-id-generation.md) explains Snowflake ids and clock problems.
-- [The Architecture Twitter Uses to Deal with 150M Active Users](https://highscalability.com/the-architecture-twitter-uses-to-deal-with-150m-active-users/) (2013) describes timelines of up to 800 entries in Redis. A post could take up to 5 minutes to reach all 31 million of Lady Gaga's followers.
+## 8. Deep dive: Home ranking, session lists, and seen-post filtering
+
+### Why re-ranking every page and naive impression tracking break Home
+
+Following returns every post chronologically, yet Home faces three extra problems:
+
+1. **Re-ranking on every page scrambles pagination:** Like and comment counts shift every second. Re-running the ML model for page 2 reshuffles scores, repeating posts from page 1 and pushing unread posts above the cursor.
+2. **Exact 48-hour seen sets consume terabytes of memory:** Recording exact 64-bit IDs for every post seen by `300M` users over `48 hours` (`~1,500` IDs × `8 B` + hash-set overhead) multiplies memory and lookup cost.
+3. **Slow ML or recommendation calls blow the latency target:** Home has `800 ms` at p99, leaving no room for unbounded model inference or synchronous stalls.
+
+### Candidate funnel, ranked session lists, and seen Bloom filters
+
+When Maya opens or refreshes Home, Pixie builds a temporary ranked list for her session in a five-stage funnel, then slices `25` posts at a time as she scrolls:
+
+![Home ranking funnel and per-page serving. Once per session, up to 500 followed index entries and 500 recommendations merge, filter posts older than 48 hours, seen, duplicate, or hidden, pre-score to 500, run the ML ranker with author diversity, and save up to 200 entries for 10 minutes. On every page, Pixie slices 25+ IDs, hydrates posts, and re-runs the visibility gate.](assets/read-heavy-feeds/09-ranked-home.svg)
+
+**(1) Parallel retrieval and pre-filtering:** Pixie queries the recent-post index (`≤500` followed entries, capped at `50` per author) and the Recommendation Service (`≤500` out-of-network entries, with up to `100` reserved in a protected exploration pool) in parallel, imposing a `150 ms` deadline on recommendations. It then discards posts older than `48 hours`, posts failing visibility checks 1 and 2, and posts already marked seen. Duplicate shares of the same original post collapse into one candidate credited to the visible sharers.
+
+**(2) Two-stage scoring and session snapshot:** A fast lightweight pre-scorer (using post age and Maya's interaction affinity with the author) narrows regular candidates to `≤500` while keeping the exploration pool separate. The main ML ranker scores those candidates, applies business rules (such as spacing repeated authors and placing exploration slots), and persists the top `200` entries as a ranked list in Redis with a `10-minute` TTL. Each entry takes `17` bytes: `author_id` (`8 B`), `post_id` (`8 B`), and `source` (`1 B`: `followed` or `recommended`; posts appearing in both are tagged `followed`).
+
+**(3) Per-page hydration and live visibility checks:** Subsequent pages pass `(list_id, pos)` in the cursor, slice the next `25+` entries without re-ranking, hydrate posts and authors, and re-run all four visibility checks. Saving the ranked list caches *order*, never *permission*: if Maya blocks Lee or unfollows Ben after page 1, page 2 drops Lee's posts and drops Ben's `followed`-source posts immediately. If the `10-minute` list expires mid-scroll, Pixie builds a fresh ranked list excluding posts already marked seen.
+
+#### Skipping seen posts with daily rotating Bloom filters
+
+Clients send batched impression events (`POST /v1/impressions`) as posts appear on screen. Pixie records seen `post_id` values in per-user daily [Bloom filters](../09-specialized-structures/01-bloom-filters.md) and checks the last three daily filters (`today`, `yesterday`, `two days ago`) so a `48-hour` lookback stays intact across midnight rollovers.
+
+At `750` posts viewed per day (`30` pages × `25`) and a `1%` target false positive rate (`~9.6` bits per item), each daily filter occupies `~900 bytes` (`7,189` bits). Checking three filters raises the false positive chance to `1 - 0.99^3 ≈ 3%`. Home can safely skip a small fraction of unseen posts; Following requires complete pages and never checks Bloom filters. Power users who scroll thousands of posts per day receive larger filters so their false positive rate stays bounded. Because impression batches lag by a few seconds, the app also sends its recently displayed IDs on refresh. X's [published Home pipeline](https://github.com/xai-org/x-algorithm) applies the same `48-hour` age cutoff and seen-post filter.
+
+### Fallbacks, latency budget, and ranking sizing
+
+| Failure | Graceful behavior |
+| --- | --- |
+| Recommendations miss `150 ms` deadline | Rank followed accounts' posts only. |
+| ML ranker misses `350 ms` deadline | Return followed accounts' posts newest first. |
+| Index replica unavailable | Retry another replica; if still failing, Home serves recommendations while Following returns a retryable error. |
+| Viewer record unavailable | Fail closed (return error) for both Home and Following. |
+
+Track fallback invocation rates as first-class alerts: degraded Home feeds still return HTTP `200 OK`, so error-rate alarms will not catch a dead ranker. Because ranking happens on demand rather than writing into stored timelines, new ML models can roll out to `1%` of viewers and revert instantly with zero backfill (a benefit [LinkedIn highlighted](https://engineering.linkedin.com/blog/2016/03/followfeed--linkedin-s-feed-made-faster-and-smarter) when moving to read-time assembly).
+
+Now that every serving step is defined, set explicit per-step deadlines (measure end-to-end p99 under load, because per-step p99s do not add linearly):
+
+| Serving step | Following deadline | First Home page deadline |
+| --- | ---: | ---: |
+| Load viewer record | `15 ms` | `15 ms` |
+| Fetch candidates (index ∥ recommendations) | `40 ms` | `150 ms` |
+| Filter and rank | `5 ms` | `350 ms` |
+| Hydrate posts, authors, and run visibility gate | `60 ms` | `60 ms` |
+| Step deadline sum | `120 ms` | `575 ms` |
+| Headroom (queuing, GC, retries, network) | `180 ms` | `225 ms` |
+| End-to-end server p99 target | `< 300 ms` | `< 800 ms` |
+
+Size ranking compute, session memory, and Bloom filters assuming `1` in `3` page loads initiates a new Home session (`312K / 3 = 104K` new lists/s at peak):
+
+```text
+ML scoring rate       104K lists/s × 500 candidates     = 52M scores/s at peak
+Live ranked lists     104K lists/s × 600 s (10 min)     = 62.4M live lists
+Ranked list payload   62.4M × (200 × 17 B = 3.4 KB)     = 212 GB raw (before overhead/replicas)
+Daily Bloom filters   300M DAU × (3 × 900 B = 2.7 KB)   = 810 GB raw (1 copy)
+```
+
+Depending on model size, `52M` scores/s is frequently the largest single infrastructure bill in the system. Always measure compute cost per new ranked list.
+
+---
+
+## 9. Deep dive: stored timelines with hybrid push and pull
+
+Pre-materialized per-reader timelines (fanout on write for ordinary authors combined with read-time pull for celebrities) are the main alternative to the recent-post index. Interviewers routinely ask for this design, and it wins for specific workloads.
+
+### Hybrid fan-out layout and Redis key design
+
+Fan-out workers consume Kafka post events and split authors at an empirically tuned follower threshold (here, `100K` followers):
+
+- **Authors under `100K` followers (push):** Workers read the author's follower list (stored in a separate `author_id`-sharded follower table, paged in chunks of `5,000`) and insert the post into each active follower's `timeline:{user_id}` sorted set. Route larger push jobs (for example, `10K` to `100K` followers) onto dedicated Kafka topics or partitions so they do not head-of-line block ordinary users.
+- **Authors at or above `100K` followers (pull):** Workers append Nova's post only to one shared list `recent:{nova}`. When Maya loads her feed, the Feed Service merges `timeline:{maya}` with the `recent:{author}` lists of the high-follower accounts she follows, then runs Section 7's visibility gate.
+
+Using Section 2's skewed follower table, authors under `100K` followers generate `131B` inserts/day (`1.5M/s` average, `4.5M/s` peak). Skipping the `40%` of followers who have not opened Pixie in `30` days drops fan-out to `0.9M/s` average and `2.7M/s` peak. Tune the `100K` cutoff by watching three metrics together: longest fan-out job duration, p99 post delivery lag, and p99 count of celebrity `recent:{author}` lists merged per page.
+
+Each stored timeline is a bounded Redis sorted set capped at `800` posts:
+
+```text
+key      timeline:{user_id}
+member   post_id (8 B big-endian) + author_id (8 B)  [+ 16 B original IDs for reposts]
+score    created_at_ms (integer milliseconds)
+```
+
+Using a sorted set makes retried worker inserts idempotent. Never store the 64-bit Snowflake `post_id` as the Redis score: Redis scores are IEEE-754 doubles, which lose exact integer precision above `2^53` (a Snowflake ID crosses `2^53` roughly `25 days` after its epoch, and near `2^60` adjacent representable doubles sit `256` apart, causing distinct IDs to collide on score). Store `created_at_ms` as the score (exact for millennia) and place big-endian `post_id` at the start of the member bytes so Redis breaks same-millisecond ties lexicographically by `post_id`.
+
+In Redis's compact [listpack](https://github.com/antirez/listpack/blob/master/listpack.md) encoding, one non-repost entry takes `28 bytes` (`18 B` member + `10 B` score). An `800`-entry timeline occupies `22.4 KB`, which jemalloc rounds to a `24 KB` slab. Across `500M` monthly active users, timelines require `12 TB` primary RAM, or `24 TB` with one replica (excluding repost extras, shared lists, and headroom), compared with `8.4 TB` for Section 5's single-region index.
+
+> [!CAUTION]
+> By default, Redis converts a sorted set out of compact listpack format once it exceeds `128` entries (`zset-max-listpack-entries`), inflating memory to more than `100 bytes` per entry ([Redis Memory Layout](../13-redis/03-how-a-key-is-stored-in-memory.md)). Raise `zset-max-listpack-entries` above `800` (plus slack for insert-before-trim) and benchmark CPU because longer listpacks scan linearly on write.
+
+### Closing the four race conditions that lose posts
+
+> [!IMPORTANT]
+> Start delivering new posts before backfilling old ones. Overlapping deliveries deduplicate harmlessly inside the sorted set; a gap between backfill and delivery loses posts permanently.
+
+**(1) New follower race (Sam follows Ben while Ben publishes `p912`):**
+
+![Before-and-after swimlane for Sam following Ben concurrently with Ben publishing p912. Copying Ben's posts before saving Sam's follower row misses p912 in 7 of 20 interleavings; saving Sam's follower row first guarantees either fan-out or the leader-backed backfill includes p912 in 0 of 20 misses.](assets/read-heavy-feeds/10-follow-race.svg)
+
+If Pixie backfills Ben's recent posts into `timeline:{sam}` *before* committing Sam into Ben's follower table, `p912` can commit after the backfill while fan-out reads Ben's follower list before Sam is added. Saving Sam's follower row *first* closes the hole: if fan-out missed Sam, fan-out must have read the follower list before Sam's row committed, meaning `p912` had already committed before Sam's backfill began, so reading current state (such as the post shard leader) guarantees the backfill captures `p912`. Exhaustive interleaving checks confirmed `7` of `20` misses when copying first, `10` of `60` when running concurrently, and `0` of `20` when saving the follower row first.
+
+**(2) Returning inactive reader (Sam returns after 30 days away):**
+Pixie evicted Sam's timeline after `30 days` of inactivity. Rebuilding it safely uses a state marker (`missing -> building -> ready`) stored in the *same Redis hash slot* as `timeline:{sam}` via hash tag `{sam}`:
+1. Set marker to `building`. A Lua script lets fan-out workers append new posts only when the marker is `building` or `ready` (skipping `missing` so a single stray push never makes an empty timeline look populated).
+2. Read recent posts from Sam's followed accounts and `ZADD` them into `timeline:{sam}` *without* replacing the key (replacing would wipe posts pushed during step 1).
+3. Flip marker to `ready`. Serve Sam via pull while `building`. Delete marker and timeline together on eviction.
+
+Never drive fan-out eligibility from an hourly cached active-user list: a user returning at 10:05 misses new posts until 11:00 (`3` of `6` interleavings missed a post vs `0` of `15` with the same-slot marker).
+
+**(3) Author crossing the 100K threshold (Nova switches between push and pull):**
+- **Push to Pull:** Pick a cutover `start_post_id`. First, roll out the config to every Feed Server so all servers read `recent:{nova}` for `post_id >= start_post_id` (remove any unconfirmed server from service). Second, instruct fan-out workers to route `post_id >= start_post_id` exclusively to `recent:{nova}` while still pushing any delayed jobs with `post_id < start_post_id`. Switching workers on *wall-clock time* instead of `post_id` still loses posts when a delayed job writes an older post into `recent:{nova}` where feed servers do not look.
+- **Pull to Push:** Workers switch *first* (dual-writing to both followers' timelines and `recent:{nova}`; fence any unconfirmed worker). Once all workers confirm, pick a future `end_post_id`, tell Feed Servers to stop consulting `recent:{nova}` above `end_post_id`, and only after all Feed Servers confirm let workers stop writing to `recent:{nova}`.
+
+Exhaustive two-worker interleaving tests verified every transition:
+
+| Threshold transition | Orders that missed a post |
+| --- | ---: |
+| Push → Pull, workers switched first | 14 of 420 |
+| Push → Pull, feed servers first, workers switch on wall-clock time | 32 of 840 |
+| Push → Pull, feed servers first, workers switch on `start_post_id` | 0 of 840 |
+| Pull → Push, feed servers switched first | 120 of 672 |
+| Pull → Push, workers first, then future `end_post_id` | 0 of 504 |
+
+Persist every historical `[start_post_id, end_post_id]` pull interval for Nova so deep scrollback merges `recent:{nova}` (or Post DB past its cap) whenever a page overlaps a pull interval, deduplicating boundary posts by `post_id`.
+
+**(4) Redis failover losing acknowledged inserts:**
+Because Redis replicates asynchronously, promoting a replica can drop recent `ZADD` writes that Kafka workers already committed as processed ([Redis Replication and Failover](../13-redis/07-replication-and-failover.md)). Either replay Kafka from a safe offset preceding the replication window for users on that Redis shard, or clear the shard's `ready` markers so affected users fall back to pull while rebuilding.
+
+### Comparing both designs and industry practice
+
+| Dimension | Recent-post index (Sections 5 to 8) | Hybrid push-pull stored timelines (Section 9) |
+| --- | --- | --- |
+| Single-region RAM | `8.4 TB` across `60` replicas | `24 TB` (`500M` MAU, 1 replica) + shared lists |
+| Peak publish write work | `1.08M` in-memory appends/s across replicas | `2.7M` Redis inserts/s (active) + shared lists |
+| Page read work | `1` RPC merging `≤5,000` lists in RAM | `1` timeline read + `1` shared list per followed celebrity |
+| Delivery delay source | WAL/CDC/Kafka lag | Fan-out queue backlog and job ahead of it |
+| Fast history window | `7 days` globally | `≤800` posts per reader + shared-list retention |
+| Regional outage recovery | Fail over to another region's full index | Rebuild timelines or pay `2×` RAM for cross-region copies |
+| Correctness state to maintain | Per-partition Kafka offsets and heartbeats | Follower shards, rebuild markers, pull intervals, failover replay |
+
+Choose stored timelines when the in-memory index requires too many replicas to afford, when every item carries per-viewer state (such as read/unread flags in a notification inbox), or when readers routinely scroll months back past the 7-day window and SQL fallback reads cannot carry the load.
+
+Real production feeds reflect these trade-offs:
+
+| Product | Published architecture |
+| --- | --- |
+| [LinkedIn FollowFeed](https://engineering.linkedin.com/blog/2016/03/followfeed--linkedin-s-feed-made-faster-and-smarter) (2016) | Read-time assembly; tests showed push required `62×` as much data. Each data center holds full recent timeline data. |
+| [Facebook Multifeed](https://engineering.fb.com/2015/03/10/production-engineering/serving-facebook-multifeed-efficiency-performance-gains-through-redesign/) (2015) | Leaf servers hold full copies of recent activity in memory (typically `20` shards per copy); aggregators query, filter, and rank. |
+| [X Thunder](https://github.com/xai-org/x-algorithm/tree/main/thunder) (published code) | Keeps recent posts in memory (`48 hours` default); catches up with Kafka before reporting ready to serve. |
+| [Bluesky](https://jazco.dev/2025/02/19/imperfection/) (2025) | Pushes to stored timelines; above a threshold, accounts following many users retain a sampled fraction `min(limit / follows, 1)`. |
+
+The 2010 [Feeding Frenzy paper](https://sns.cs.princeton.edu/assets/papers/2010-sigmod-silberstein.pdf) captures the per-pair push-versus-pull threshold cleanly:
+
+```text
+push when   reader page loads / author posts   >=   cost(1 push) / cost(1 pull)
+```
+
+Maya loads `30` pages/day and Ben posts `2` times/day (ratio `15`). At equal push and pull costs (`threshold = 1`), Ben is pushed while a news account posting `100` times/day (ratio `0.3`) is pulled. When an in-memory index makes a pull `50×` cheaper than a push (`threshold = 50`), Ben flips to pull as well. That pair rule excludes RAM footprint, shared batch calls, and race-condition bookkeeping, all of which favor the recent-post index for Pixie.
+
+---
+
+## 10. Deep dive: scaling beyond one server, hot keys, and multi-region failover
+
+### Sharding the recent-post index by author
+
+If post volume grows `5×`, the `7-day` index grows to `~700 GB` and no longer fits on one `256 GB` host (and bootstrap snapshots take `5×` longer). Partition the index by `author_id` across `S` shards (similar to Facebook Multifeed's leaf tier):
+
+- **Scatter-gather reads:** Because Maya follows `300` authors spread across shards, almost every page contacts all `S` shards. Each shard returns its top `200` entries before the cursor (guaranteeing the global top `200` sits in their union). Measure extra network and CPU overhead before sharding; splitting today's `140 GB` across `4` shards saves RAM per host (`35 GB`) at the cost of `4×` RPCs per page.
+- **Following vs. Home failure semantics:** If one shard times out, retry another replica of that shard. If it still fails, Home can proceed with the remaining shards, whereas Following must return a retryable error rather than advancing the cursor past that shard's posts.
+- **Per-shard cursor and combined floor:** Store `(replica_id, epoch, read_time)` per shard inside the signed cursor and apply Section 6's handoff check independently per shard. Because any post below *any* shard's floor may have been trimmed on that shard, set the merged floor to `max(shard_floors)` and fetch older posts from SQL shards.
+- **Tail-latency amplification and hedged requests:** If each shard has an independent `1%` chance of running slow, querying `20` shards raises the chance of a slow page to `1 - 0.99^20 ≈ 18%`. Whenever a shard call passes its typical p95, issue a hedged duplicate to another replica of that shard, capping hedged traffic at `5%` of total load to prevent cascading overload.
+
+### Hot posts and long follow lists
+
+Even though Nova's `40M` followers never hotspot the index (every replica holds a full copy and traffic spreads evenly across `60` replicas), hydrating Nova's viral post still pounds one Redis key in the Post Cache. Adding a `1-second` in-process micro-cache with singleflight request coalescing on every Feed Server bounds Redis load to at most one fetch per second per Feed Server (`1,000` Feed Servers generate at most `~1,000` Redis reads/s for Nova's post whether `10,000` or `10,000,000` viewers load it at once). Engagement counters update through a separate sharded pipeline ([Counters and Analytics](13-counters-and-analytics.md)).
+
+Merging `5,000` followed accounts took `9×` longer than `300` in Section 5's benchmark (`465 µs` vs `50 µs`). Rate-limit every index replica on *both* `requests/s` and `author_lookups/s` so a cluster of `5,000`-follow accounts cannot starve ordinary viewers.
+
+### Multi-region homing and fenced failover
+
+Assign every user a home region that hosts the database leaders for their posts and social graph and serves their feed requests. In the figure below, Ben's home is `us-east` and Maya's home is `ap-northeast`, with a synchronous standby copy of Maya's graph in `ap-southeast`:
+
+![Multi-region deployment across us-east, ap-northeast, and ap-southeast. Ben's post leader in us-east replicates asynchronously to post replicas in both APAC regions, where local CDC and Kafka update each region's 30-replica full index. Maya's graph leader in ap-northeast replicates synchronously to ap-southeast under a 3-region consensus epoch lease.](assets/read-heavy-feeds/11-regions.svg)
+
+**(1) Asynchronous post replication and local indexing:** Ben's `p912` replicates asynchronously from `us-east` to regional Post DB replicas in `ap-northeast` and `ap-southeast`. Each region runs local CDC and Kafka off its own local Post DB replica to update its local full recent-post index. That guarantees `ap-northeast`'s Post DB replica contains `p912` *before* `ap-northeast`'s index exposes it, so local cache misses never fail to find an indexed post. Cross-region bandwidth is modest: `18K` peak posts/s × `200 B` compact events is `3.6 MB/s` per region (`18 MB/s` for `1 KB` full post rows, excluding media).
+
+**(2) Asymmetric durability for posts vs. graph:** Losing `us-east` can lose the last few seconds of Ben's asynchronous posts, matching the NFR. Follow, block, and mute transactions commit synchronously across two regions (`ap-northeast` and `ap-southeast`) before acknowledging success, so losing `ap-northeast` never undoes a confirmed block. Under 2-of-2 synchronous replication, losing the standby (`ap-southeast`) pauses new graph writes until another standby catches up while Maya's feed continues serving reads; upgrading graph shards to a 2-of-3 quorum across three nearby regions keeps graph writes available through any single-region outage at the cost of a third replica or witness.
+
+**(3) Fenced failover (`ap-northeast` -> `ap-southeast`):** When `ap-northeast` fails, move Maya's home region in four fenced steps ([Consensus, Leases, and Fencing](../06-consistency/05-consensus-leases-and-fencing.md) · [Multi-Region and Disaster Recovery](../05-scaling-data/03-multi-region-and-disaster-recovery.md)):
+1. A three-region consensus group increments the ownership `epoch` for Maya's graph shard so `ap-southeast` rejects writes from the old `ap-northeast` leader.
+2. Wait until the old leader's lease expires (plus clock-skew allowance). Feed servers in `ap-northeast` stop trusting their local Viewer Cache before that lease expires, preventing stale block reads during a split-brain partition.
+3. Promote `ap-southeast` as leader and route Maya there with the new `epoch` embedded in her Viewer Cache key (`viewer:maya:{epoch}`) so stale cached records are ignored.
+4. Ramp failed-over viewers gradually so cold Viewer Cache misses do not overload `ap-southeast`'s graph database.
+
+Because `ap-southeast` already runs a complete local recent-post index, failover requires zero timeline rebuilds. Before promoting post leaders from `ap-northeast`, wait for the old post leader's write lease to expire so no dual-leader writes split an author's shard. Old Following cursors cannot stay sticky across regions; `ap-southeast` continues a cursor once a local index replica's `applied_through` passes the cursor's `read_time` (or asks the app to refresh if the outage dropped un-replicated posts), while Home starts a fresh ranked list.
+
+#### Multi-region index sizing
+
+To survive losing any one of three regions at full global peak (`312K` pages/s), each surviving region must carry `156K` pages/s (`ceil(156K / 8K) = 20` active replicas). Adding N-1 zone survivability inside each region needs `10` replicas per zone × `3` zones = `30` replicas per region, or `90` replicas globally (`90 × 140 GB = 12.6 TB` RAM). Stored timelines require `24 TB` even if a failed region's timelines rebuild from scratch, or `~48 TB` if replicated across regions for instant failover.
+
+---
+
+## 11. Full evolved architecture and end-to-end lifecycle
+
+Every component motivated across Sections 3 through 10 now composes into three planes separated by ingress, serving/indexing, and durable authority.
+
+![Full three-plane evolved architecture. Plane 1 holds Client Apps, API Gateway, Post Service, Graph Service, and Media Object Store plus CDN. Plane 2 holds Feed Service with Visibility Gate, Recent-Post Index replicas, Leased Redis Caches, Recommendations and ML Ranker, Session and Seen Stores, Snapshotter, and Floor Fallback. Plane 3 holds 256-shard Post DB, CDC plus Kafka, Viewer-Sharded Graph DB, and 3-Region Consensus Lease.](assets/read-heavy-feeds/12-evolved-architecture.svg)
+
+**(1) Publish and graph ingress (Plane 1):** Media uploads bypass API servers via presigned URLs to Object Storage and CDN. `POST /v1/posts` enters the API Gateway and Post Service (minting Snowflake `p912`), while follow/block/mute calls route to the Graph Service.
+
+**(2) Durable commit and ordered stream (Plane 1 → Plane 3 → Plane 2):** The Post Service commits `posts`, `post_idempotency`, and `post_outbox` in one ACID transaction on Ben's shard (`Shard 19`). Local CDC tails the WAL into Kafka partition `19` alongside `1-second` heartbeats, and every Recent-Post Index replica plus the hourly Snapshotter independently consumes all `256` partitions.
+
+**(3) Feed request orchestration (Plane 1 → Plane 2):** Maya's `GET /v1/feed/home` or `/following` hits the stateless Feed Service, which loads her viewer record through the Leased Viewer Cache (failing closed on error).
+
+**(4) Candidate merge and fallback (Plane 2):** The Feed Service sends Maya's `300` followed IDs and signed cursor to one sticky Recent-Post Index replica (merging `140 GB` of 7-day entries in ~50 µs), running Floor Fallback queries to Post DB shards only past `7 days`.
+
+**(5) Home ranking and seen filtering (Plane 2):** For new Home sessions, the Feed Service fetches Recommendations in parallel (`150 ms` cap), filters `>48 h`, blocked, and Bloom-seen posts, scores `≤500` candidates (`52M` scores/s peak), saves up to `200` entries for `10 minutes`, and hydrates each page through Leased Post/Account Caches plus the `1-second` hot-post micro-cache before passing every post through the Visibility Gate (author + original author).
+
+**(6) Multi-region graph fencing (Plane 3):** Graph writes commit synchronously across two regions under the `3-Region Consensus Lease`, fencing regional failover by `epoch` so confirmed blocks never revert.
+
+### Summary of authoritative and derived stores
+
+| Store | Role | Authority | Sharding / key | Consistency & durability | Rebuild / outage impact |
+| --- | --- | --- | --- | --- | --- |
+| Post DB (`256` logical shards) | `posts`, `post_idempotency`, `post_outbox` | Authoritative | `author_id`; PK `(author_id, post_id DESC)` | Sync across zones; async across regions | Affected shards fail writes & >7d reads; recent feeds keep serving |
+| Graph DB (sharded SQL) | `users`, `following`, `blocks`, `blocked_by`, `mutes`, `graph_outbox` | Authoritative | `viewer_id`; PK `(user_id, target_id)` | Sync across zones and `2` regions; `epoch` fenced | Cache misses fail closed; existing cached reads obey lease |
+| Recent-Post Index (`60` / `90` replicas) | `7 days` of 32-byte entries (`140 GB`/host) | Derived | Full copy per replica (or `author_id` sharded later) | Eventual (`<5 s`); per-partition heartbeats | Load hourly snapshot + Kafka replay (~8 min) |
+| Post & Account Caches (`Redis`) | Post bodies, state, versions, profiles | Derived | `{post_id}` / `{account_id}` with Lua lease slot | Lease-guarded; home reads leader, remote clears via local CDC | Misses fall through to DB leader/local replica |
+| Viewer Cache (`Redis`) | Per-viewer follows, blocks, mutes (`900 GB`) | Derived | `viewer:{user_id}:{epoch}` with Lua lease slot | Lease-guarded; reads Graph leader on miss | Fail closed if both cache and Graph DB unreachable |
+| Ranked List Store (`Redis`) | `≤200` `(author, post, source)` per Home session (`212 GB`) | Derived | `list:{list_id}` (`10 min` TTL) | Ephemeral session order; visibility re-checked per page | Re-rank on miss, skipping Bloom-seen posts |
+| Seen Filters (`Redis`) | `3` rolling daily Bloom filters/user (`810 GB`) | Derived | `seen:{user_id}:{day}` | Eventual (`~3%` combined FPR); Home only | Start empty; minor temporary repeats in Home |
+
+---
+
+## 12. Reliability, evolution, cost, and ownership
+
+### Failure modes and operational runbook
+
+| Observed symptom | First checks | Recovery and prevention |
+| --- | --- | --- |
+| New posts appear late | Check per-partition lag across every index replica, then CDC and Kafka partition lag. | If one replica lags, eject and replace it. If all replicas lag on one partition, repair that shard's CDC/Kafka path; existing posts continue serving. |
+| Every index replica crashes on the same event | Inspect the failing Kafka offset, event schema, and latest index release version. | Roll back a bad index binary immediately. Otherwise quarantine the malformed event, skip it, repair via DB backfill or snapshot rebuild, and canary new releases on one replica first. |
+| A deleted post still appears | Compare `version` in Post DB vs Post Cache, check regional CDC delay, and verify the `1 s` feed micro-cache TTL. | Re-run cache invalidation after the local replica applies the delete; audit for any code path writing to cache without a lease token. |
+| A blocked account still appears | Inspect both shards' `blocks` / `blocked_by` versions, pending `202` outbox rows, Viewer Cache, and repost original-author checks. | Drain pending outbox jobs to complete both shards, invalidate both viewer caches, and confirm Viewer Cache misses read the Graph leader. |
+| Following skips a post | Compare post mint time, commit time, index arrival time, and the cursor's `(replica_id, read_time)`. | Verify whether the post committed `>60 s` late (tune transaction abort threshold) or a failover bypassed `B.applied_through > A.read_time`. |
+| Index latency spikes | Check `requests/s` and `author_lookups/s` per replica, recent un-warmed joins, and p99 GC/CPU. | Reduce Home candidate limits first, shed excess traffic, warm new replicas before joining, and never silently truncate Following without advancing the examined cursor. |
+| Home quality degrades with zero HTTP errors | Inspect fallback counters (recommendations timeout, ranker timeout, index fallback) by model and app version. | Repair the timed-out downstream service; treat rising fallback rates as paging alerts. |
+
+Run a synthetic canary account in every region that publishes on a fixed cadence and measures end-to-end time until appearance in a follower's feed. In addition, sample Following pages and shadow-compare returned IDs against a direct Post DB merge over a settled historical window using the same viewer record; this catches silent missing-post bugs that latency and error dashboards never show (accounting for concurrent deletes or privacy flips between the two reads).
+
+### Growth stages and live migrations
+
+Adopt each layer only when its measured operational trigger hits, keeping Snowflake post IDs and `Idempotency-Key` from Stage 1 so identifiers never require renumbering:
+
+![Five-stage schematic growth staircase: Stage 1 single PostgreSQL LATERAL join upgrades past 50K lookups/s to Stage 2 outbox, CDC, Kafka, and full in-memory index; past 1 DB primary to Stage 3 sharded post and graph DBs with leased Redis caches; on ranking launch to Stage 4 Home ML ranker, 10-minute session lists, and 3 daily Bloom filters; and past 1 host RAM or global RPO to Stage 5 author-sharded index and 3-region fenced failover.](assets/read-heavy-feeds/13-growth-stages.svg)
+
+1. **Stage 1 → 2 (Introduce recent-post index):** Deploy `post_outbox`, CDC, Kafka, and index replicas in shadow mode while SQL still serves live feeds. Diff index output against SQL merges across a settled window until every discrepancy is explained, then migrate viewers in small cohorts. Once live traffic moves off SQL, remember that the database can no longer survive `94M` lookups/s: roll back bad index releases to the *previous* index fleet (kept warm across one full peak), retaining SQL strictly for `>7-day` floor fallbacks and small audits.
+2. **Stage 2 → 3 (Shard posts by author and graph by viewer):** Copy logical shards via logical replication, catch up replication lag, briefly pause writes to the source range, flip shard routing, and resume (clients retry paused publishes safely under `Idempotency-Key`). Add leased Redis caches beside the sharded stores.
+3. **Stage 3 → 4 (Launch Home ranking):** Run the ranking funnel in shadow mode logging candidate scores without altering user feeds, then ramp live traffic from `1%` upward while keeping chronological Following as the automatic fallback.
+4. **Stage 4 → 5 (Shard the index and expand globally):** Stand up the author-sharded index alongside the full-copy fleet, shadow-compare outputs, shift traffic gradually, and keep the old fleet fed until rollback is no longer needed. For each new region, seed post and graph replicas, build the local full index, and rehearse a full fenced epoch failover before homing users there.
+
+### Cost model
+
+| Component | Primary cost driver | At Pixie's scale | Main optimization lever |
+| --- | --- | --- | --- |
+| Recent-Post Index | Peak RPS (`8K/host`), follows/req, retention days | `60` hosts (`8.4 TB` 1-reg) · `90` (`12.6 TB` 3-reg) | Drop replies from index or shorten window; shard only when RAM/bootstrap forces it |
+| Home Ranking | New lists/s × candidates × model cost | `104K` lists/s × `500` = `52M` scores/s | Stronger cheap pre-filter; shorter candidate count; cache session lists `10 min` |
+| Redis Caches & Filters | Page loads, post size, DAU | `7.8M+` post reads/s; `900 GB` viewer; `810 GB` Bloom; `212 GB` lists | Compact binary records, hash-slot batching, `1 s` hot-post micro-cache |
+| Post DB & Media | Daily posts, row size, media egress | `183 TB/yr` logical posts (`550 TB` 3×) + CDN | Tier old posts to cheaper storage; serve media from CDN |
+
+```text
+cost per 1,000 page loads = hourly cost of feed, index, ranking, and cache fleets
+                            ÷ (page loads per hour ÷ 1,000)
+```
+
+Trimming the in-memory index from `7 days` to `2 days` cuts each replica from `140 GB` to `44 GB` (total fleet RAM drops from `8.4 TB` to `2.6 TB`). Because replica count is still bound by `8,000` requests/s per host, Pixie still needs `60` replicas: cutting retention saves RAM per host while increasing `>2-day` SQL fallback reads, so compare both bills before shrinking the window.
+
+### Team boundaries
+
+| Team | Owns | Service contract |
+| --- | --- | --- |
+| Posts | Post Service, `256` Post DB shards, idempotency, outbox, CDC, Post Cache | Retries return identical posts; per-author Kafka order holds; delete status propagates cleanly. |
+| Social Graph | Graph Service, viewer-sharded Graph DB, dual-shard blocks, Viewer Cache | Viewer records reflect completed mutations; block `200` vs `202` state is explicit. |
+| Index | Recent-Post Index fleet, Snapshotter, per-partition lag routing | `Recent(accounts, before, limit)` returns entries, `floor`, `replica_id`, `epoch`, `read_time`, `applied_through`. |
+| Feed | Feed Service, cursors, Home session lists, fallbacks, final Visibility Gate | Every post returned to clients passes all four visibility checks regardless of source. |
+| Recommendations & Ranking | Candidate generation, features, ML ranker, Bloom impression store | Responds inside `150 ms` / `350 ms` deadlines; never bypasses Feed visibility checks. |
+
+Keeping the final Visibility Gate strictly inside the Feed team ensures that launching a new recommendation model or external content source can never accidentally expose a blocked, private, or deleted post.
+
+### Key architectural trade-offs
+
+| Chosen design | Viable alternative | Trigger to switch |
+| --- | --- | --- |
+| Full `7-day` index per replica | Author-sharded index (less RAM/host, more RPCs + tail latency) | 7-day index exceeds one server's RAM or bootstrap takes too long |
+| Fail closed when viewer record is unreachable | Serve stale cached viewer record (higher uptime, block-leak risk) | Product policy explicitly tolerates bounded block staleness |
+| Sync 2-region graph writes, async post replication | Sync 2-region post replication (slower publishes, lower write availability) | Product cannot lose even a few seconds of posts in a regional failure |
+| Persist `200` ranked posts per `10-min` Home session | Re-rank small batches on every scroll (excluding already shown IDs) | Model must adapt in real time to likes/skips from the previous page |
+
+---
+
+## 13. Canonical prompts, quick reference, and check yourself
+
+### Canonical interview variants
+
+| Prompt | How Pixie adapts |
+| --- | --- |
+| X or Threads | Reposts and reply threads dominate; decide which replies enter feeds and group posts by conversation root ID. |
+| Facebook News Feed | Merge posts from friends, groups, and pages; add custom-audience visibility checks alongside blocks and privacy. |
+| Instagram | Photos and video dominate bandwidth and CDN work; ephemeral Stories require an expiry check on every read. |
+| LinkedIn | A connection's like or comment creates a feed candidate; index engagement activities keyed by the acting connection. |
+| Reddit | Index posts by community (`subreddit_id`) rather than author; ranking leans heavily on vote velocity and post age. |
+| TikTok For You | Most items come from unfollowed accounts, making out-of-network retrieval and real-time session re-ranking primary over the follow index. |
+| Notification inbox | Every item carries per-recipient read/unread state, making per-user stored timelines the right fit ([Notification System](10-notification-system.md)). |
+
+### 90-second recap, key numbers, and interview pacing
+
+Spoken summary: shard authoritative posts by `author_id` across `256` relational shards so publishing commits `posts`, `post_idempotency`, and `post_outbox` in one ACID transaction with a Snowflake `post_id`. CDC tails each shard's commit log into `256` Kafka partitions alongside `1-second` heartbeats. Every Recent-Post Index replica independently consumes all `256` partitions and keeps `7 days` of `32-byte` entries (`140 GB`) grouped by author in RAM, eliminating celebrity fan-out spikes (`Nova`'s `40M` followers require one in-memory append per replica, the same as `Ben`). On a read, the Feed Service loads Maya's viewer record from a viewer-sharded Graph DB via a leased Viewer Cache, merges her `300` followed authors on one sticky index replica via a k-way max-heap (`~50 µs`), and uses examined-post signed cursors, `B.applied_through > A.read_time` failover checks, and a `60-second` refresh overlap for late commits. For Home, it fetches recommendations in parallel (`150 ms` cap), filters `>48 h` and daily Bloom-seen posts, ranks `500` candidates, and saves `200` for `10 minutes`. Every page hydrates posts through lease-guarded caches (home reads leader, remote regions invalidate via local replica CDC) plus a `1-second` hot-post micro-cache, and checks visibility on *both* reposter and original author.
+
+| Parameter | Value in this design |
+| --- | --- |
+| Traffic | `300M` DAU · `9B` pages/day (`104K/s` avg, `312K/s` peak) · `500M` posts/day (`5.8K/s` avg, `18K/s` peak) |
+| Naive ceilings | `94M` DB author lookups/s · `10M` skewed push inserts/s (`0.05%` authors ≥100K drive `54%`) |
+| Post DB & Kafka | `256` logical author shards (`183 TB/yr` logical, 1 copy) · `256` Kafka partitions + `1 s` heartbeats |
+| Recent-Post Index | `3.5B` × `32 B` + map + slack = `140 GB`/host · `8K` req/s/host · `60` hosts (`8.4 TB` 1-reg) / `90` hosts (`12.6 TB` 3-reg) |
+| Caches & Home | `7.8M` post reads/s · `900 GB` Viewer Cache · `104K` Home lists/s (`52M` scores/s, `212 GB` lists) · `810 GB` Bloom filters |
+| Stored-timeline alt | `2.7M` active push inserts/s (`<100K` cutoff) · `800`-entry listpacks (`24 KB` slab) · `24 TB` replicated (`500M` MAU) |
+
+Pacing a 45-minute interview (see [Interview and Foundation Layouts](../12-curriculum/05-interview-and-foundation-layouts.md) for a 60-minute variant):
+1. **0–4 min:** Scope Following vs. Home, follow cap, 7-day freshness window, block/delete SLAs, and regional RPO.
+2. **4–9 min:** Size `312K` reads/s, `18K` posts/s, `94M` naive lookups/s, skewed `10M/s` push fan-out, and `3.5B` 7-day posts.
+3. **9–22 min:** Sketch the 5-component baseline, evolve to author-sharded Post DB + outbox/CDC/Kafka + `140 GB` Recent-Post Index + viewer-sharded Graph DB + Visibility Gate.
+4. **22–41 min:** Pick two deep dives with the interviewer (index sizing & k-way merge, examined cursors & late-commit overlap, dual-shard blocks & lease-guarded deletes, Home ranking & Bloom filters, or hybrid stored-timeline races).
+5. **41–45 min:** Recap trade-offs, failure modes, growth stages, cost levers, and team boundaries.
+
+### Check yourself
+
+Try answering before expanding each block.
+
+1. Nova has `40 million` followers. How many index updates does her post trigger?
+<details><summary>Answer</summary>One in-memory append per index replica, identical to Ben's post: `60` appends across a single 3-zone region (`90` across three regions), independent of follower count. Hydrating Nova's popular post can still overload one Post Cache key, which each Feed Server protects with a `1-second` in-process micro-cache and singleflight coalescing.</details>
+
+2. Why does multiplying `500M` posts by `200` average followers drastically understate fanout-on-write load?
+<details><summary>Answer</summary>It weights every account equally, whereas each post generates one insert per follower of its author. Grouping by follower tier yields `287B` inserts/day (`10M/s` at peak), with the `0.05%` of posts from authors above `100K` followers driving `54%` of all inserts.</details>
+
+3. Maya follows Ben, who reposts Lee's `p903` as `p914`. Maya blocked Lee. Why must Pixie check both accounts?
+<details><summary>Answer</summary>Checking only Ben lets `p914` pass because Maya follows Ben. Checking both the reposter and the original author catches Maya's block on Lee (and catches whether either account is muted, suspended, or became private after the repost).</details>
+
+4. Replica B reports a newer `applied_through` timestamp than Replica A. Why is routing Maya's page 2 to Replica B still unsafe?
+<details><summary>Answer</summary>A's `applied_through` reflects only its single slowest partition, so A may have served newer posts from faster partitions that B has not ingested yet. Stay sticky on A while healthy; on failover, route to B only once `B.applied_through > A.read_time + clock_skew_margin`.</details>
+
+5. Priya's `p930` gets its Snowflake ID before Nova's `p931` yet commits `9 seconds` later. Why does a `post_id > p931` refresh miss `p930`?
+<details><summary>Answer</summary>Because `p930 < p931`, querying strictly above `known_top = p931` stops before inspecting `p930`. A refresh must scan backward down to `timestamp(p931) - 60 seconds`, return `caught_up: true`, and let the app deduplicate by `post_id`. Transactions taking longer than `10 seconds` abort and re-mint a fresh ID so commits stay inside the overlap window.</details>
+
+6. Why can a cache lease still write a deleted post back into Redis?
+<details><summary>Answer</summary>A lease only rejects a reader whose miss occurred *before* invalidation. A brand-new miss arriving *after* invalidation receives a fresh valid lease, and if it reads a lagging database replica that has not applied the delete yet, it caches the old live copy. Home-region misses must read the Post DB leader; remote regions invalidate via local CDC tailing the replica their misses read.</details>
+
+7. Why does Maya's block lock `users(lee)` on Lee's shard in the same transaction that removes Lee's follow?
+<details><summary>Answer</summary>Because concurrent follow requests from Lee also lock `users(lee)` before checking blocks and inserting `following(lee, maya)`. Serializing on `users(lee)` ensures either the follow commits first and is immediately deleted by the block, or the block commits first and rejects the follow (`0` of `2` leaked follows vs `4` of `6` unlocked).</details>
+
+8. Cutting the recent-post index from `7 days` to `2 days` shrinks each replica from `140 GB` to `44 GB`. Does the replica count drop?
+<details><summary>Answer</summary>No, not if each replica remains capped at `8,000` requests/s: `312K` peak pages/s still requires `60` replicas in a 3-zone region (`2.6 TB` instead of `8.4 TB` RAM). It saves memory per server while pushing more pages onto SQL floor fallbacks.</details>
+
+9. In a stored-timeline design, Sam follows Ben concurrently with Ben publishing `p912`. Why save Sam's follower row before copying Ben's old posts?
+<details><summary>Answer</summary>If fan-out misses Sam, it read Ben's follower list before Sam's row committed. Because fan-out runs only after `p912` commits, `p912` is already committed when Sam's backfill reads the Post DB leader afterward, guaranteeing at least one path delivers `p912` (`0` of `20` missed; the sorted set deduplicates overlaps).</details>
+
+10. When moving Nova from push to pull in a stored-timeline design, who switches first and why switch on a `post_id` instead of wall-clock time?
+<details><summary>Answer</summary>Feed Servers switch first (removing any server that fails to confirm) so they read `recent:{nova}` from `start_post_id` onward before workers stop pushing. Switching workers on wall-clock time allows a delayed job for an older post (`< start_post_id`) to land only in `recent:{nova}` where Feed Servers do not look for IDs that old (`32` of `840` missed vs `0` of `840` switching on `start_post_id`).</details>
+
+11. Why does Pixie use `created_at_ms` as the Redis sorted-set score instead of the Snowflake `post_id`?
+<details><summary>Answer</summary>Redis stores sorted-set scores as IEEE-754 doubles, which lose integer precision above `2^53` (~`25 days` after a Snowflake epoch, with gaps of `256` near `2^60`), causing distinct posts to collide. Millisecond timestamps stay exact, and putting big-endian `post_id` first in the member breaks same-millisecond ties deterministically.</details>
+
+12. When the recent-post index is sharded across `20` author shards, how do you compute the merged `floor`, and why can Following not skip one timed-out shard?
+<details><summary>Answer</summary>Use `max(shard_floors)` across all `20` shards because posts older than any single shard's floor may be missing from that shard; fetch older posts from SQL. Following cannot omit a timed-out shard because advancing the examined cursor past that shard's range permanently skips its posts on subsequent pages.</details>
+
+### Mistakes that cost points
+
+- Estimating fanout-on-write with `posts × average followers` instead of bucketing by follower skew.
+- Putting the visibility check only on the posting/reposting author and forgetting the original author of a repost.
+- Advancing a pagination cursor using the last *shown* post instead of the last *examined* post (infinite loop over hidden stretches).
+- Failing over a scrolling user to another index replica based only on `B.applied_through >= A.applied_through` rather than `A.read_time`.
+- Refreshing with `post_id > known_top` and missing late-committing Snowflake IDs.
+- Invalidating remote-region caches immediately on leader commit instead of via local replica CDC, letting leases cache stale replica reads.
+- Storing Snowflake 64-bit IDs as JSON numbers or Redis sorted-set double scores (both break above `2^53`).
+- Leaving Redis `zset-max-listpack-entries` at `128` for `800`-post stored timelines (`4×` memory blow-up).
+- Treating the database as a live rollback target after the recent-post index takes over `94M` lookups/s.
+
+### Related notes and references
+
+- [Back-of-the-Envelope Estimation](../00-estimation/01-back-of-the-envelope-estimation.md) and [Number Sense for Scale](../00-estimation/02-number-sense-for-scale.md)
+- [Indexes, Copies, and Caches](../03-data-modeling/02-indexes-copies-and-caches.md) and [Worked Key Designs](../03-data-modeling/04-worked-key-designs.md)
+- [Partitioning and Sharding](../05-scaling-data/02-partitioning-and-sharding.md), [Multi-Region and Disaster Recovery](../05-scaling-data/03-multi-region-and-disaster-recovery.md), and [Unique ID Generation](../05-scaling-data/06-unique-id-generation.md)
+- [Idempotency Tokens](../06-consistency/04-idempotency-tokens.md) and [Consensus, Leases, and Fencing](../06-consistency/05-consensus-leases-and-fencing.md)
+- [Caching and Read Scaling](../07-read-path/01-caching-and-read-scaling.md), [Pre-Signed URLs](../02-identity-and-access/08-presigned-urls.md), and [Bloom Filters](../09-specialized-structures/01-bloom-filters.md)
+- [Derived Data Failure Modes](../08-async/03-derived-data-failure-modes.md), [Kafka Topics, Partitions, and the Log](../14-kafka/01-topics-partitions-and-the-log.md), and [Kafka Consumer Groups and Offsets](../14-kafka/03-consumer-groups-and-offsets.md)
+- [Redis Memory Layout](../13-redis/03-how-a-key-is-stored-in-memory.md) and [Redis Replication and Failover](../13-redis/07-replication-and-failover.md)
+- [Recommendation System](15-recommendation-system.md), [Counters and Analytics](13-counters-and-analytics.md), [Realtime Messaging](03-realtime-messaging.md), [Notification System](10-notification-system.md), [Object Storage](08-object-storage.md), and [Video Streaming](05-video-streaming.md)
+- Nishtala et al., [Scaling Memcache at Facebook](https://www.usenix.org/system/files/conference/nsdi13/nsdi13-final170_update.pdf) (NSDI 2013): cache leases and stale-set prevention
+- Silberstein et al., [Feeding Frenzy: Selectively Materializing Users' Event Feeds](https://sns.cs.princeton.edu/assets/papers/2010-sigmod-silberstein.pdf) (SIGMOD 2010): push-vs-pull cost ratio
+- Facebook Engineering, [Serving Facebook Multifeed: Efficiency, Performance Gains Through Redesign](https://engineering.fb.com/2015/03/10/production-engineering/serving-facebook-multifeed-efficiency-performance-gains-through-redesign/) (2015)
+- LinkedIn Engineering, [FollowFeed: LinkedIn's Feed Made Faster and Smarter](https://engineering.linkedin.com/blog/2016/03/followfeed--linkedin-s-feed-made-faster-and-smarter) (2016)
+- X Engineering, [x-algorithm / Thunder](https://github.com/xai-org/x-algorithm/tree/main/thunder) (in-memory recent-post store and Home pipeline)
+- Bluesky Engineering, [Imperfection](https://jazco.dev/2025/02/19/imperfection/) (2025)
+- High Scalability, [The Architecture Twitter Uses to Deal with 150M Active Users](https://highscalability.com/the-architecture-twitter-uses-to-deal-with-150m-active-users/) (2013)

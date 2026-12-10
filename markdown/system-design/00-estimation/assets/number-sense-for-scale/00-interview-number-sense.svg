@@ -1,76 +1,149 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1040" viewBox="0 0 1440 1040" role="img" aria-labelledby="title desc" xml:space="preserve">
-<title id="title">Number Sense for Scale: Interview Reference</title>
-<desc id="desc">A compact monochrome reference for number conversions, choosing workload counts, separate upload control and byte rates, burst and backlog calculations, and capacity after a server failure.</desc>
-<style>
-text { white-space: pre; fill: #171717; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
-.title { font-size: 30px; font-weight: 700; }
-.h { font-size: 20px; font-weight: 650; }
-.b { font-size: 18px; }
-.m { font-size: 18.5px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
-.n { font-size: 16.5px; fill: #454545; }
-.rule { stroke: #aaa; stroke-width: 1; }
-.sep { stroke: #dedede; stroke-width: 1; }
-</style>
-<rect width="1440" height="1040" fill="white"/>
-<text x="32" y="40" class="title">Number Sense for Scale</text>
-<text x="32" y="69" class="n">Interview recall after Back-of-the-Envelope Estimation · decimal byte units</text>
-<line x1="32" y1="86" x2="1408" y2="86" class="rule"/>
-<text x="32" y="117" class="h">Number names</text>
-<text x="506" y="117" class="h">Daily counts → per second</text>
-<text x="980" y="117" class="h">Byte units</text>
-<text x="32" y="148" class="m">1 lakh = 10⁵; 1 crore = 10⁷</text>
-<text x="32" y="176" class="m">1 million = 10 lakh</text>
-<text x="32" y="204" class="m">1 billion = 100 crore</text>
-<text x="506" y="148" class="m">1 day = 86,400 s ≈ 100,000 s</text>
-<text x="506" y="176" class="m">1 lakh/day ≈ 1/s; 1 crore/day ≈ 100/s</text>
-<text x="506" y="204" class="m">1 billion/day ≈ 10,000/s</text>
-<text x="980" y="148" class="m">1 B = 8 bits; 1 kB = 1,000 B</text>
-<text x="980" y="176" class="m">10⁶ × 1 kB = 1 GB</text>
-<text x="980" y="204" class="m">10⁶ × 1 MB = 1 TB</text>
-<line x1="484" y1="105" x2="484" y2="213" class="sep"/>
-<line x1="958" y1="105" x2="958" y2="213" class="sep"/>
-<text x="32" y="235" class="n">The 100,000-second shortcut gives rates 13.6% low. Use 86,400 when checking a capacity limit or deadline.</text>
-<line x1="32" y1="252" x2="1408" y2="252" class="rule"/>
-<text x="32" y="284" class="h">Choose the population and count the work</text>
-<text x="32" y="313" class="b">Daily active users (DAU) × actions/user → daily work; accounts → stored profiles; API rate × DB ops/call → DB work.</text>
-<text x="32" y="342" class="m">Average online = DAU × minutes per user per day ÷ 1,440. State peak connections separately.</text>
-<line x1="32" y1="362" x2="1408" y2="362" class="rule"/>
-<text x="32" y="394" class="h">Direct uploads: keep control requests and file bytes separate</text>
-<text x="32" y="423" class="b">Example: 10,000 completed files/day · 100 MB/file · 2 control calls/file (authorize + complete) · 30-day retention.</text>
-<text x="32" y="450" class="n">Assume a 10× control peak and, independently, a 4× byte peak. These peaks need not coincide.</text>
-<text x="32" y="483" class="h">Control API</text>
-<text x="506" y="483" class="h">Object transfer</text>
-<text x="980" y="483" class="h">Retained payload</text>
-<text x="32" y="514" class="m">20,000 calls/day ÷ 86,400</text>
-<text x="32" y="542" class="m">= 0.231 calls/s average</text>
-<text x="32" y="570" class="m">× 10 = 2.31 calls/s peak</text>
-<text x="506" y="514" class="m">1 TB/day ÷ 86,400</text>
-<text x="506" y="542" class="m">= 11.6 MB/s average</text>
-<text x="506" y="570" class="m">× 4 = 46.3 MB/s peak</text>
-<text x="980" y="514" class="m">10,000 × 100 MB × 30 days</text>
-<text x="980" y="542" class="m">= 30 TB logical payload</text>
-<text x="980" y="570" class="n">Budget versions and extra copies.</text>
-<line x1="484" y1="472" x2="484" y2="578" class="sep"/>
-<line x1="958" y1="472" x2="958" y2="578" class="sep"/>
-<text x="32" y="600" class="n">These counts assume successful uploads. Count failed attempts, retries, database work and storage events separately.</text>
-<line x1="32" y1="617" x2="1408" y2="617" class="rule"/>
-<text x="32" y="649" class="h">Bursts: choose the busy window</text>
-<text x="744" y="649" class="h">Live backlog: subtract new arrivals</text>
-<text x="32" y="680" class="m">600k/min = 10k/s; 240k in 4 s = 60k/s</text>
-<text x="32" y="708" class="m">At 50k/s, ≥40k remain queued after 4 s.</text>
-<text x="32" y="737" class="n">Shorter windows and hot records can change the design.</text>
-<text x="744" y="680" class="m">Backlog 1M; process 150/s; arrive 100/s</text>
-<text x="744" y="708" class="m">Drain = 150 − 100 = 50/s</text>
-<text x="744" y="736" class="m">Catch-up = 1M ÷ 50 = 20,000 s ≈ 5.6 h</text>
-<text x="744" y="764" class="n">Processing ≤ arrivals → no sustained catch-up.</text>
-<line x1="712" y1="636" x2="712" y2="768" class="sep"/>
-<line x1="32" y1="784" x2="1408" y2="784" class="rule"/>
-<text x="32" y="816" class="h">Capacity that remains after a failure</text>
-<text x="32" y="846" class="m">survivors = round up max(peak rate ÷ (rate/server), peak connections ÷ (connections/server))</text>
-<text x="32" y="875" class="m">configured servers = survivors + allowed failed servers</text>
-<text x="32" y="905" class="b">Assumed safe joint budget/server: 500 requests/s with 6,000 connections. Peaks: 900/s and 9,000 connections.</text>
-<text x="32" y="934" class="m">round up max(900/500, 9,000/6,000) + 1 failed server = 3 configured servers</text>
-<text x="32" y="963" class="n">Use budgets for the tested workload, latency target and maintenance load. This example assumes even distribution.</text>
-<line x1="32" y1="982" x2="1408" y2="982" class="rule"/>
-<text x="32" y="1013" class="n">Atomicity, acknowledged-write survival and fresh reads require their own contracts; rates and bytes do not establish them.</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="792" viewBox="0 0 1200 792" role="img" aria-labelledby="title desc">
+  <title id="title">Number Sense for Scale</title>
+  <desc id="desc">Each step on the daily volume ruler is tenfold. One upload workload shows control requests and file bytes as separate rates, peak multipliers as bars, and retained bytes. A rate plot compares excess arrivals with spare processing capacity. Two normalized bars show how server capacity compares with peak bytes and connections.</desc>
+  <defs>
+    <pattern id="multiples" width="20" height="20" patternUnits="userSpaceOnUse" x="704" y="353">
+      <rect width="17" height="18" y="1" rx="2" fill="#eff1f2"/>
+    </pattern>
+    <pattern id="multiples-filled" width="20" height="20" patternUnits="userSpaceOnUse" x="704" y="353">
+      <rect width="17" height="18" y="1" rx="2" fill="#748494"/>
+    </pattern>
+  </defs>
+  <style>
+    text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #292c30 }
+    .title { font-size: 35px; font-weight: 700 }
+    .section { font-size: 23px; font-weight: 680 }
+    .label { font-size: 17px; font-weight: 610; fill: #555b61 }
+    .small { font-size: 16px; fill: #555b61 }
+    .value { font: 670 22px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace }
+    .body { font-size: 20px }
+    .strong { font-weight: 730 }
+    .number { font-size: 14px; font-weight: 650; text-anchor: middle }
+    .rule { stroke: #dcdfe2 }
+  </style>
+  <rect width="1200" height="792" fill="#fff"/>
+  <text class="title" x="30" y="52">Number Sense for Scale</text>
+
+  <!-- Each adjacent tick denotes a factor of ten. -->
+  <circle cx="44" cy="97" r="11" fill="none" stroke="#a4abb2"/><text class="number" x="44" y="103">1</text>
+  <text class="section" x="65" y="105">Daily volume → average per second</text>
+  <text class="label" x="582" y="103">Each step right is ×10</text>
+  <path d="M211 153H805" stroke="#a4abb2" stroke-width="2"/>
+  <g stroke="#a4abb2" stroke-width="2">
+    <path d="M211 146V160M359 146V160M507 146V160M655 146V160M803 146V160"/>
+  </g>
+  <text class="label" x="30" y="137">Per day</text>
+  <text class="label" x="30" y="196">Average /s</text>
+  <g text-anchor="middle">
+    <path d="M211 146V160" stroke="#748494" stroke-width="3"/>
+    <text class="value" x="211" y="139">100k</text>
+    <text class="value" x="359" y="139">1M</text>
+    <text class="value" x="507" y="139">10M</text>
+    <text class="value" x="655" y="139">100M</text>
+    <text class="value" x="803" y="139">1B</text>
+    <text class="small" x="211" y="177">1 lakh</text>
+    <text class="small" x="359" y="177">10 lakh</text>
+    <text class="small" x="507" y="177">1 crore</text>
+    <text class="small" x="655" y="177">10 crore</text>
+    <text class="small" x="803" y="177">100 crore</text>
+    <text class="value" x="211" y="201">≈1</text>
+    <text class="value" x="359" y="201">≈10</text>
+    <text class="value" x="507" y="201">≈100</text>
+    <text class="value" x="655" y="201">≈1k</text>
+    <text class="value" x="803" y="201">≈10k</text>
+  </g>
+  <text class="small" x="30" y="231">Divide by <tspan class="strong">100,000 s/day</tspan> for mental math. Exact day = 86,400 s.</text>
+
+  <path d="M875 96V229" class="rule"/>
+  <text class="label" x="895" y="113">Decimal byte units</text>
+  <text class="small" x="895" y="145">1 kB = 1,000 B · 1 B = 8 bits</text>
+  <text class="small" x="895" y="175">1M × 1 kB = <tspan class="strong">1 GB</tspan></text>
+  <text class="small" x="895" y="205">1M × 1 MB = <tspan class="strong">1 TB</tspan></text>
+
+  <path d="M30 251H1170" class="rule"/>
+  <circle cx="44" cy="280" r="11" fill="none" stroke="#a4abb2"/><text class="number" x="44" y="286">2</text>
+  <text class="section" x="65" y="288">Direct uploads</text>
+  <text class="body" x="293" y="287">20k daily users × 5 uploads/user/day</text>
+  <text class="value" x="700" y="287">= 100k uploads/day</text>
+
+  <text class="label" x="30" y="330">Work per file</text>
+  <text class="label" x="285" y="330">Daily total</text>
+  <text class="label" x="530" y="330">Average /s</text>
+  <text class="label" x="704" y="330">Peak ÷ average</text>
+  <text class="label" x="980" y="330">Peak /s</text>
+
+  <text class="body strong" x="30" y="365">2 API calls</text>
+  <text class="small" x="30" y="385">authorize + complete</text>
+  <text class="value" x="285" y="372">200k calls</text>
+  <text class="small" x="430" y="371">÷100k s →</text>
+  <text class="value" x="530" y="372">≈2 calls/s</text>
+  <rect x="704" y="353" width="200" height="20" fill="url(#multiples-filled)"/>
+  <text class="label" x="917" y="370">×10</text>
+  <text class="value" x="980" y="372">≈20 calls/s</text>
+
+  <path d="M30 397H1170" class="rule"/>
+  <text class="body strong" x="30" y="428">10 MB of file data</text>
+  <text class="value" x="285" y="428">1 TB</text>
+  <text class="small" x="430" y="427">÷100k s →</text>
+  <text class="value" x="530" y="428">≈10 MB/s</text>
+  <rect x="704" y="413" width="200" height="20" fill="url(#multiples)"/>
+  <rect x="704" y="413" width="80" height="20" fill="url(#multiples-filled)"/>
+  <text class="label" x="917" y="427">×4</text>
+  <text class="value" x="980" y="428">≈40 MB/s</text>
+  <text class="small" x="704" y="454">One segment = 1× that row’s average</text>
+
+  <text class="body" x="30" y="488">1 TB/day × 30 days = <tspan class="strong">30 TB retained</tspan></text>
+  <text class="body" x="525" y="488">20k × 30 min/day ÷ 1,440 min ≈ <tspan class="strong">420 online on average</tspan></text>
+
+  <path d="M30 511H1170M730 531V765" class="rule"/>
+  <circle cx="44" cy="541" r="11" fill="none" stroke="#a4abb2"/><text class="number" x="44" y="547">3</text>
+  <text class="section" x="65" y="549">Burst and catch-up</text>
+  <text class="small" x="30" y="580">Burst rate = 240 MB ÷ 4 s = 60 MB/s</text>
+
+  <rect x="91" y="601" width="259" height="33" fill="#eef0f2"/>
+  <rect x="350" y="634" width="259" height="33" fill="#eef0f2"/>
+  <path d="M91 601H350V667H609" fill="none" stroke="#657888" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M91 634H609" fill="none" stroke="#636970" stroke-width="2" stroke-dasharray="6 4"/>
+  <g class="label" text-anchor="end">
+    <text x="81" y="607">60</text>
+    <text x="81" y="640">50</text>
+    <text x="81" y="673">40</text>
+  </g>
+  <g class="label" text-anchor="middle">
+    <text x="220" y="623">+40 MB queued</text>
+    <text x="480" y="658">−40 MB queued</text>
+  </g>
+  <text class="small" x="620" y="607">arrivals</text>
+  <path d="M596 601H612" stroke="#657888" stroke-width="3"/>
+  <text class="small" x="620" y="640">capacity</text>
+  <g class="small" text-anchor="middle">
+    <text x="91" y="693">0 s</text>
+    <text x="350" y="693">4 s</text>
+    <text x="609" y="693">8 s</text>
+  </g>
+  <text class="body" x="30" y="729">(60 − 50) MB/s × 4 s = <tspan class="strong">40 MB queued</tspan></text>
+  <text class="body" x="30" y="760">40 MB ÷ (50 − 40) MB/s = <tspan class="strong">4 s to clear</tspan></text>
+
+  <circle cx="772" cy="541" r="11" fill="none" stroke="#a4abb2"/><text class="number" x="772" y="547">4</text>
+  <text class="section" x="793" y="549">Capacity after one loss</text>
+  <text class="small" x="756" y="580">Peak demand ÷ tested capacity of one server</text>
+  <text class="small" x="756" y="609">40 MB/s ÷ 25 MB/s</text>
+  <text class="small" x="756" y="644">900 conn. ÷ 600 conn.</text>
+  <rect x="962" y="596" width="190" height="14" rx="3" fill="#eff1f2"/>
+  <rect x="962" y="631" width="190" height="14" rx="3" fill="#eff1f2"/>
+  <rect x="962" y="596" width="152" height="14" rx="3" fill="#748494"/>
+  <rect x="962" y="631" width="142.5" height="14" rx="3" fill="#748494"/>
+  <path d="M1057 590V657" stroke="#636970" stroke-dasharray="3 3"/>
+  <text class="label" x="1123" y="609">1.6×</text>
+  <text class="label" x="1114" y="644">1.5×</text>
+  <text class="small" x="1057" y="675" text-anchor="middle">1 server</text>
+  <text class="label" x="756" y="706">ceil(max(1.6, 1.5)) + 1 = <tspan class="strong">3 servers</tspan></text>
+  <rect x="756" y="726" width="137" height="34" rx="3" fill="none" stroke="#a4abb2"/>
+  <rect x="902" y="726" width="137" height="34" rx="3" fill="none" stroke="#a4abb2"/>
+  <rect x="1048" y="726" width="122" height="34" rx="3" fill="none" stroke="#a4abb2" stroke-dasharray="5 3"/>
+  <g class="label" text-anchor="middle">
+    <text x="824" y="748">1 required</text>
+    <text x="970" y="748">1 required</text>
+  </g>
+  <text class="label" x="1109" y="748" text-anchor="middle">1 spare</text>
 </svg>

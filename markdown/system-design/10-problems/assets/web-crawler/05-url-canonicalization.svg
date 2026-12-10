@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 344" width="1180" height="344" role="img" aria-label="Three URL variants for the Raft leases post collapse through a normalization funnel into one canonical URL and one contiguous host range on Shard 14" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #272b28; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #535b55; }
+  .okt { fill: #4f6046; }
+  .hlt { fill: #775645; }
+  .newt { fill: #495d6d; }
+  .band { font-size: 12px; font-weight: 700; letter-spacing: 0.8px; fill: #535b55; }
+  .panel { fill: #fafbf9; stroke: #d8dcd6; stroke-width: 1.25; }
+  .box { fill: #ffffff; stroke: #c9cec7; stroke-width: 1.35; }
+  .box-ink { fill: #ffffff; stroke: #272b28; stroke-width: 1.65; }
+  .box-new { fill: #ffffff; stroke: #596d7d; stroke-width: 1.85; }
+  .box-hl { fill: #ffffff; stroke: #775645; stroke-width: 1.85; }
+  .box-ok { fill: #ffffff; stroke: #66765c; stroke-width: 1.85; }
+  .tint-new { fill: #eef1f2; stroke: #596d7d; stroke-width: 1.55; }
+  .tint-hl { fill: #f7f1ee; stroke: #775645; stroke-width: 1.55; }
+  .tint-ok { fill: #f1f4ef; stroke: #66765c; stroke-width: 1.55; }
+  .cell-new { fill: #eef1f2; stroke: #a8b7c2; stroke-width: 1.15; }
+  .cell-hl { fill: #f7f1ee; stroke: #cbb5a9; stroke-width: 1.15; }
+  .cell-ok { fill: #f1f4ef; stroke: #b1bfa9; stroke-width: 1.15; }
+  .pill { fill: #f1f3f0; stroke: #c9cec7; stroke-width: 1; }
+  .pill-new { fill: #eef1f2; stroke: #a8b7c2; stroke-width: 1.1; }
+  .pill-hl { fill: #f7f1ee; stroke: #cbb5a9; stroke-width: 1.1; }
+  .pill-ok { fill: #f1f4ef; stroke: #b1bfa9; stroke-width: 1.1; }
+  .ln { stroke: #272b28; stroke-width: 1.75; fill: none; }
+  .ln-grey { stroke: #667168; stroke-width: 1.55; fill: none; }
+  .ln-hl { stroke: #775645; stroke-width: 1.85; fill: none; }
+  .ln-new { stroke: #596d7d; stroke-width: 1.85; fill: none; }
+  .ln-ok { stroke: #66765c; stroke-width: 1.85; fill: none; }
+  .ln-dash { stroke: #9aa39b; stroke-width: 1.35; fill: none; stroke-dasharray: 5 5; }
+  .ln-dash-ok { stroke: #66765c; stroke-width: 1.55; fill: none; stroke-dasharray: 5 4; }
+  .head { fill: #272b28; }
+  .head-mute { fill: #667168; }
+  .head-hl { fill: #775645; }
+  .head-new { fill: #596d7d; }
+  .head-ok { fill: #66765c; }
+  .dot { fill: #272b28; }
+  .dot-t { fill: #ffffff; font-size: 12px; font-weight: 700; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-mute" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-hl" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-new" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-ok" d="M0,1 L9,5 L0,9 z"/></marker>
+  </defs>
+<rect width="1180" height="344" fill="#ffffff"/>
+<text font-size="21.5" font-weight="700" x="24" y="34">Canonicalization and host-based shard routing</text>
+<text class="muted" font-size="13.5" x="24" y="56">Multiple surface spellings collapse through one normalizer into a single contiguous host range on Shard 14</text>
+<rect class="panel" x="24" y="78" width="444" height="126" rx="8"/>
+<text class="band" font-size="14" x="40" y="100">DISCOVERED VARIANTS (HN, RSS, BLOG INDEX)</text>
+<text class="mono" font-size="11" x="40" y="127">https://BLOG.syseng.example:443/posts/raft-leases?utm_source=hn</text>
+<text class="mono" font-size="11" x="40" y="156">https://blog.syseng.example/posts/raft-leases#comments</text>
+<text class="mono muted" font-size="11" x="40" y="185">/posts/raft-leases   (relative link on homepage)</text>
+<polygon class="tint-new" points="468.0,84.0 586.0,114.0 586.0,168.0 468.0,198.0"/>
+<text class="newt" font-size="13" font-weight="700" text-anchor="middle" x="520" y="138">Normalize</text>
+<text class="muted" font-size="10.5" text-anchor="middle" x="520" y="155">drop port,</text>
+<text class="muted" font-size="10.5" text-anchor="middle" x="520" y="168">#frag, utm_*</text>
+<circle class="dot" cx="482" cy="86" r="10.5"/>
+<text class="dot-t" font-size="12" text-anchor="middle" x="482" y="90.1">1</text>
+<path class="ln-new" d="M586,141 H624" marker-end="url(#hb)"/>
+<rect class="box-new" x="624" y="112" width="316" height="58" rx="29"/>
+<text class="newt" font-size="13" font-weight="700" text-anchor="middle" x="782" y="134">One canonical URL</text>
+<text class="mono" font-size="11" text-anchor="middle" x="782" y="153">https://blog.syseng.example/posts/raft-leases</text>
+<path class="ln-grey" d="M940,141 H986" marker-end="url(#hm)"/>
+<circle class="box" cx="1058" cy="141" r="66"/>
+<circle class="dot" cx="1004" cy="88" r="10.5"/>
+<text class="dot-t" font-size="12" text-anchor="middle" x="1004" y="92.1">2</text>
+<text font-size="13" font-weight="700" text-anchor="middle" x="1058" y="127">hash(host)</text>
+<text class="mono newt" font-size="12" font-weight="600" text-anchor="middle" x="1058" y="147">p14 → Shard 14</text>
+<text class="muted" font-size="10.5" text-anchor="middle" x="1058" y="166">whole host moves</text>
+<path class="ln-ok" d="M1058,207 V266 H852" marker-end="url(#hg)"/>
+<circle class="dot" cx="36" cy="232" r="10.5"/>
+<text class="dot-t" font-size="12" text-anchor="middle" x="36" y="236.1">3</text>
+<text class="okt" font-size="14" font-weight="700" x="56" y="237">Contiguous RocksDB range on Shard 14  ·  KEY = (host, url_hash)</text>
+<rect class="panel" x="24" y="248" width="146" height="42" rx="0"/>
+<text class="mono muted" font-size="11.5" text-anchor="middle" x="97.0" y="274">... earlier hosts</text>
+<rect class="box" x="170" y="248" width="200" height="42" rx="0"/>
+<text class="mono" font-size="11.5" text-anchor="middle" x="270.0" y="274">(syseng, h01)  /</text>
+<rect class="cell-ok" x="370" y="248" width="282" height="42" rx="0"/>
+<text class="mono okt" font-size="11.5" font-weight="600" text-anchor="middle" x="511.0" y="274">(syseng, h42)  /posts/raft-leases</text>
+<rect class="box" x="652" y="248" width="200" height="42" rx="0"/>
+<text class="mono" font-size="11.5" text-anchor="middle" x="752.0" y="274">(syseng, h99)  /rfc</text>
+<text class="muted" font-size="12" x="24" y="314">Adjacent keys speed up host prefix compression and partition splits; full canonical_url breaks hash collisions.</text>
+<text font-size="12.5" font-weight="650" x="874" y="290">All syseng rows sit</text>
+<text class="muted" font-size="12.5" x="874" y="308">side by side on SSD.</text>
+</svg>

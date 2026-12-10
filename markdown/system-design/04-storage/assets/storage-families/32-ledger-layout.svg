@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="190" viewBox="0 0 940 190" role="img" aria-labelledby="title desc" xml:space="preserve">
+<title id="title">Two entries for one transfer</title>
+<desc id="desc">Transfer t7 contains a minus 40 entry on A and a plus 40 entry on B. Both commit together. Starting balances 100 and zero finish at 60 and 40.</desc>
+<style>
+text { font: 15px ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; fill: #272b28; white-space: pre; }
+.heading { font-size: 17px; font-weight: 650; }
+.muted { fill: #535b55; }
+.mono { font-family: ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace; }
+.warn { fill: #775645; }
+.mark { fill: #fff; font-size: 12px; font-weight: 650; }
+</style>
+<defs>
+<marker id="main" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#66765c"/></marker>
+<marker id="other" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#596d7d"/></marker>
+<marker id="late" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#775645"/></marker>
+</defs>
+<rect width="940" height="190" fill="#fff"/>
+<circle cx="30" cy="25" r="10" fill="#272b28" stroke="none"/>
+<text x="30" y="29" class="mark" text-anchor="middle">1</text>
+<text x="48" y="30" class="heading" text-anchor="start">Transfer t7 · one commit</text>
+<rect x="46" y="52" width="365" height="111" rx="5" fill="#fff" stroke="#66765c"/>
+<text x="67" y="76" class="mono muted" text-anchor="start">account     change (USD)</text>
+<text x="67" y="106" class="mono" text-anchor="start">A           −40</text>
+<text x="67" y="137" class="mono" text-anchor="start">B           +40</text>
+<path d="M419 109 H530" fill="none" stroke="#66765c" stroke-width="1.6" marker-end="url(#main)"/>
+<circle cx="544" cy="25" r="10" fill="#272b28" stroke="none"/>
+<text x="544" y="29" class="mark" text-anchor="middle">2</text>
+<text x="562" y="30" class="heading" text-anchor="start">Balance after posting</text>
+<text x="548" y="76" class="mono muted" text-anchor="start">account     before   after</text>
+<text x="548" y="106" class="mono" text-anchor="start">A              100      60</text>
+<text x="548" y="137" class="mono" text-anchor="start">B                0      40</text>
+<text x="265" y="181" class="mono" text-anchor="middle">−40 + 40 = 0</text>
+</svg>

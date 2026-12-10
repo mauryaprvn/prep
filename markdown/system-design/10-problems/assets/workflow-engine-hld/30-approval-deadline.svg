@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="906" height="184" viewBox="0 0 906 184" role="img" aria-labelledby="title desc">
+<title id="title">Approval acceptance around deadline for w8</title>
+<desc id="desc">Two timelines show an approval checked before the deadline and a late approval rejected while a delayed scanner has yet to process the timeout.</desc>
+<defs>
+<marker id="line" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7Z" fill="#667168"/></marker>
+<marker id="active" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7Z" fill="#66765c"/></marker>
+<marker id="derived" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7Z" fill="#596d7d"/></marker>
+</defs>
+<style>text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }</style>
+<rect x="0" y="0" width="906" height="184" rx="0" fill="#ffffff" stroke="none" stroke-dasharray=""/>
+<text x="18" y="52" font-size="16" font-weight="650" fill="#272b28" text-anchor="start" class="sans">Approval in time</text>
+<text x="18" y="116" font-size="16" font-weight="650" fill="#272b28" text-anchor="start" class="sans">Scanner delayed</text>
+<path d="M175 46H865 M175 110H865" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<path d="M510 29V146" fill="none" stroke="#775645" stroke-width="1.45" stroke-dasharray="5 5"/>
+<text x="510" y="20" font-size="14" font-weight="650" fill="#775645" text-anchor="middle" class="sans">10:00:00Z deadline</text>
+<circle cx="375" cy="46" r="6" fill="#66765c"/>
+<text x="375" y="33" font-size="14" font-weight="400" fill="#272b28" text-anchor="middle" class="mono">09:59:59Z</text>
+<path d="M375 46H864" fill="none" stroke="#66765c" stroke-width="2" marker-end="url(#active)"/>
+<text x="375" y="72" font-size="16" font-weight="650" fill="#66765c" text-anchor="middle" class="mono">APPROVED</text>
+<text x="718" y="72" font-size="14" font-weight="400" fill="#535b55" text-anchor="middle" class="sans">Timer sees resolved wait</text>
+<text x="620" y="99" font-size="14" font-weight="400" fill="#272b28" text-anchor="middle" class="mono">10:00:01Z</text>
+<text x="620" y="116" font-size="16" font-weight="750" fill="#775645" text-anchor="middle" class="sans">×</text>
+<text x="620" y="134" font-size="14" font-weight="400" fill="#775645" text-anchor="middle" class="sans">Callback rejected</text>
+<text x="790" y="99" font-size="14" font-weight="400" fill="#272b28" text-anchor="middle" class="mono">10:00:03Z</text>
+<circle cx="790" cy="110" r="6" fill="#66765c"/>
+<path d="M790 110H864" fill="none" stroke="#66765c" stroke-width="2" marker-end="url(#active)"/>
+<text x="790" y="134" font-size="16" font-weight="650" fill="#66765c" text-anchor="middle" class="mono">TIMED_OUT</text>
+<text x="18" y="169" font-size="14" font-weight="400" fill="#535b55" text-anchor="start" class="sans">Times checked under the run lock</text>
+</svg>

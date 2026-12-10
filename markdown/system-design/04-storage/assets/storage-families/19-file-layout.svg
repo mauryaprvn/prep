@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="182" viewBox="0 0 940 182" role="img" aria-labelledby="title desc" xml:space="preserve">
+<title id="title">File path, inode, and data blocks</title>
+<desc id="desc">The path receipts/p18.pdf resolves to inode 88. Its illustrated extent maps file blocks zero to three onto volume blocks 300 to 303. Offset 8192 selects block 302.</desc>
+<style>
+text { font: 15px ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; fill: #272b28; white-space: pre; }
+.heading { font-size: 17px; font-weight: 650; }
+.muted { fill: #535b55; }
+.mono { font-family: ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace; }
+.warn { fill: #775645; }
+.mark { fill: #fff; font-size: 12px; font-weight: 650; }
+</style>
+<defs>
+<marker id="main" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#66765c"/></marker>
+<marker id="other" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#596d7d"/></marker>
+<marker id="late" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#775645"/></marker>
+</defs>
+<rect width="940" height="182" fill="#fff"/>
+<circle cx="28" cy="27" r="10" fill="#272b28" stroke="none"/>
+<text x="28" y="31" class="mark" text-anchor="middle">1</text>
+<text x="46" y="32" class="heading" text-anchor="start">Directory entries</text>
+<text x="46" y="66" class="mono" text-anchor="start">📁 receipts/</text>
+<path d="M63 75 V130 H76 M63 99 H76" fill="none" stroke="#596d7d" stroke-width="1.25"/>
+<text x="84" y="104" class="mono" text-anchor="start">📄 p18.pdf</text>
+<text x="84" y="135" class="mono muted" text-anchor="start">📄 p17.pdf</text>
+<path d="M198 99 H281" fill="none" stroke="#66765c" stroke-width="1.6" marker-end="url(#main)"/>
+<text x="288" y="80" class="mono" text-anchor="start">inode 88</text>
+<text x="288" y="104" class="mono muted" text-anchor="start">file blocks 0–3</text>
+<path d="M428 99 H494" fill="none" stroke="#66765c" stroke-width="1.6" marker-end="url(#main)"/>
+<circle cx="509" cy="27" r="10" fill="#272b28" stroke="none"/>
+<text x="509" y="31" class="mark" text-anchor="middle">2</text>
+<text x="527" y="32" class="heading" text-anchor="start">Extent on the volume</text>
+<text x="563" y="71" class="mono muted" text-anchor="middle">0</text>
+<rect x="521.5" y="83" width="83" height="34" rx="0" fill="#fff" stroke="#d8dcd6"/>
+<text x="563.0" y="105.0" class="mono" text-anchor="middle">300</text>
+<text x="646" y="71" class="mono muted" text-anchor="middle">1</text>
+<rect x="604.5" y="83" width="83" height="34" rx="0" fill="#fff" stroke="#d8dcd6"/>
+<text x="646.0" y="105.0" class="mono" text-anchor="middle">301</text>
+<text x="729" y="71" class="mono muted" text-anchor="middle">2</text>
+<rect x="687.5" y="83" width="83" height="34" rx="0" fill="#eef1ec" stroke="#66765c"/>
+<text x="729.0" y="105.0" class="mono" text-anchor="middle">302</text>
+<text x="812" y="71" class="mono muted" text-anchor="middle">3</text>
+<rect x="770.5" y="83" width="83" height="34" rx="0" fill="#fff" stroke="#d8dcd6"/>
+<text x="812.0" y="105.0" class="mono" text-anchor="middle">303</text>
+<text x="729" y="146" class="mono" text-anchor="middle">File offset 8,192 B</text>
+<path d="M729 121 V128" fill="none" stroke="#66765c" stroke-width="1.25"/>
+</svg>

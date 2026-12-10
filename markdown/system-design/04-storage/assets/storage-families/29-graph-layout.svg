@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="220" viewBox="0 0 940 220" role="img" aria-labelledby="title desc" xml:space="preserve">
+<title id="title">Adjacency records and hop distance</title>
+<desc id="desc">A has outgoing edges to B and C. B and C both point to D. D points back to already visited A. B and C are one hop away and D is two hops away.</desc>
+<style>
+text { font: 15px ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; fill: #272b28; white-space: pre; }
+.heading { font-size: 17px; font-weight: 650; }
+.muted { fill: #535b55; }
+.mono { font-family: ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace; }
+.warn { fill: #775645; }
+.mark { fill: #fff; font-size: 12px; font-weight: 650; }
+</style>
+<defs>
+<marker id="main" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#66765c"/></marker>
+<marker id="other" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#596d7d"/></marker>
+<marker id="late" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#775645"/></marker>
+</defs>
+<rect width="940" height="220" fill="#fff"/>
+<circle cx="31" cy="27" r="10" fill="#272b28" stroke="none"/>
+<text x="31" y="31" class="mark" text-anchor="middle">1</text>
+<text x="48" y="32" class="heading" text-anchor="start">Outgoing adjacency</text>
+<text x="52" y="72" class="mono" text-anchor="start">A → B, C</text>
+<text x="52" y="106" class="mono" text-anchor="start">B → D</text>
+<text x="52" y="140" class="mono" text-anchor="start">C → D</text>
+<text x="52" y="174" class="mono" text-anchor="start">D → A</text>
+<path d="M185 50 V182" fill="none" stroke="#d8dcd6" stroke-width="1.25"/>
+<circle cx="247" cy="27" r="10" fill="#272b28" stroke="none"/>
+<text x="247" y="31" class="mark" text-anchor="middle">2</text>
+<text x="265" y="32" class="heading" text-anchor="start">Traversal from A</text>
+<circle cx="425" cy="123" r="81" fill="none" stroke="#d8dcd6"/>
+<circle cx="425" cy="123" r="44" fill="none" stroke="#d8dcd6"/>
+<path d="M434 115 L448 99" fill="none" stroke="#66765c" stroke-width="1.6" marker-end="url(#main)"/>
+<path d="M434 131 L448 147" fill="none" stroke="#66765c" stroke-width="1.6" marker-end="url(#main)"/>
+<path d="M467 94 L495 115" fill="none" stroke="#66765c" stroke-width="1.6" marker-end="url(#main)"/>
+<path d="M467 151 L495 131" fill="none" stroke="#66765c" stroke-width="1.6" marker-end="url(#main)"/>
+<path d="M503 112 C495 43 366 51 419 112" fill="none" stroke="#596d7d" stroke-width="1.6" stroke-dasharray="4 4" marker-end="url(#other)"/>
+<circle cx="425" cy="123" r="11" fill="#fff" stroke="#66765c"/>
+<text x="425" y="128" class="mono" text-anchor="middle">A</text>
+<circle cx="456" cy="91" r="11" fill="#fff" stroke="#66765c"/>
+<text x="456" y="96" class="mono" text-anchor="middle">B</text>
+<circle cx="456" cy="154" r="11" fill="#fff" stroke="#66765c"/>
+<text x="456" y="159" class="mono" text-anchor="middle">C</text>
+<circle cx="506" cy="123" r="11" fill="#fff" stroke="#66765c"/>
+<text x="506" y="128" class="mono" text-anchor="middle">D</text>
+<text x="581" y="83" class="mono" text-anchor="start">B, C · 1 hop</text>
+<text x="581" y="115" class="mono" text-anchor="start">D · 2 hops · visit once</text>
+<text x="581" y="147" class="mono muted" text-anchor="start">D → A · already visited</text>
+</svg>

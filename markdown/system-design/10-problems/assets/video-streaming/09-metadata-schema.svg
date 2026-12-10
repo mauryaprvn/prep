@@ -1,0 +1,162 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1060 476" width="1060" height="476" role="img" aria-labelledby="title desc" xml:space="preserve">
+<title id="title">Authoritative metadata database schema and object storage pointers</title>
+<desc id="desc">Sharded relational SQL partitioned by hash(video_id) stores Video, Package, Media, and Source rows for surf-video on one shard so upload completion and package publishing commit locally, referencing immutable S3 objects by key and version.</desc>
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #272b28; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #535b55; }
+  .okt { fill: #4f6046; }
+  .hlt { fill: #775645; }
+  .newt { fill: #495d6d; }
+  .band { font-size: 11.5px; font-weight: 700; letter-spacing: 0.75px; fill: #535b55; }
+  .panel { fill: #fafbf9; stroke: #d8dcd6; stroke-width: 1.25; }
+  .box { fill: #ffffff; stroke: #c9cec7; stroke-width: 1.35; }
+  .box-dash { fill: #ffffff; stroke: #9aa39b; stroke-width: 1.35; stroke-dasharray: 5 4; }
+  .box-ink { fill: #ffffff; stroke: #272b28; stroke-width: 1.65; }
+  .box-new { fill: #ffffff; stroke: #596d7d; stroke-width: 1.8; }
+  .box-hl { fill: #ffffff; stroke: #775645; stroke-width: 1.8; }
+  .box-ok { fill: #ffffff; stroke: #66765c; stroke-width: 1.8; }
+  .tint-new { fill: #eef1f2; stroke: #596d7d; stroke-width: 1.45; }
+  .tint-hl { fill: #f7f1ee; stroke: #775645; stroke-width: 1.45; }
+  .tint-ok { fill: #f1f4ef; stroke: #66765c; stroke-width: 1.45; }
+  .cell { fill: #f3f5f2; stroke: #c9cec7; stroke-width: 1.1; }
+  .cell-new { fill: #eef1f2; stroke: #8fa2b0; stroke-width: 1.15; }
+  .cell-hl { fill: #f7f1ee; stroke: #b89888; stroke-width: 1.15; }
+  .cell-ok { fill: #f1f4ef; stroke: #8fa185; stroke-width: 1.15; }
+  .pill { fill: #f1f3f0; stroke: #c9cec7; stroke-width: 1; }
+  .pill-new { fill: #eef1f2; stroke: #9fb0bc; stroke-width: 1.1; }
+  .pill-hl { fill: #f7f1ee; stroke: #c4a798; stroke-width: 1.1; }
+  .pill-ok { fill: #f1f4ef; stroke: #9fb095; stroke-width: 1.1; }
+  .bar { fill: #eef1f2; stroke: #596d7d; stroke-width: 1.35; }
+  .bar-hl { fill: #f7f1ee; stroke: #775645; stroke-width: 1.45; }
+  .bar-ok { fill: #f1f4ef; stroke: #66765c; stroke-width: 1.45; }
+  .ln { stroke: #272b28; stroke-width: 1.75; fill: none; }
+  .ln-grey { stroke: #667168; stroke-width: 1.5; fill: none; }
+  .ln-hl { stroke: #775645; stroke-width: 1.85; fill: none; }
+  .ln-new { stroke: #596d7d; stroke-width: 1.85; fill: none; }
+  .ln-ok { stroke: #66765c; stroke-width: 1.85; fill: none; }
+  .ln-dash { stroke: #9aa39b; stroke-width: 1.35; fill: none; stroke-dasharray: 5 4; }
+  .ln-dash-ok { stroke: #66765c; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .ln-dash-hl { stroke: #775645; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .ln-dash-new { stroke: #596d7d; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .axis { stroke: #c9cec7; stroke-width: 1.25; fill: none; }
+  .grid { stroke: #e3e6e1; stroke-width: 1; fill: none; }
+  .head { fill: #272b28; }
+  .head-mute { fill: #667168; }
+  .head-hl { fill: #775645; }
+  .head-new { fill: #596d7d; }
+  .head-ok { fill: #66765c; }
+  .dot { fill: #272b28; }
+  .dot-t { fill: #ffffff; font-size: 11.5px; font-weight: 700; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-mute" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-hl" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-new" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-ok" d="M0,1 L9,5 L0,9 z"/></marker>
+  </defs>
+<rect width="1060" height="476" fill="#ffffff"/>
+<circle class="dot" cx="34" cy="28" r="10.5"/>
+<text class="dot-t" font-size="11.5" text-anchor="middle" x="34" y="32">1</text>
+<text font-size="15" font-weight="700" x="52" y="33">Metadata DB · sharded relational SQL (PostgreSQL / MySQL)</text>
+<text class="muted" font-size="12" x="52" y="51">Partition key: hash(video_id) keeps all rows for surf-video on one shard</text>
+<circle class="dot" cx="778" cy="28" r="10.5"/>
+<text class="dot-t" font-size="11.5" text-anchor="middle" x="778" y="32">2</text>
+<text font-size="15" font-weight="700" x="796" y="33">Object Storage · S3</text>
+<text class="mono muted" font-size="11.5" x="796" y="51">media/surf-video/source-1/</text>
+<text font-size="14" font-weight="650" x="36" y="74">Video  (PK: video_id)</text>
+<rect class="panel" x="36" y="82" width="616" height="25" rx="0"/>
+<rect class="box" x="36" y="107" width="616" height="29" rx="0"/>
+<text class="mono muted" font-size="11" font-weight="600" x="43" y="98.5">video_id</text>
+<text class="mono" font-size="11.5" x="43" y="125.5">surf-video</text>
+<path class="grid" d="M160,82 V136"/>
+<text class="mono muted" font-size="11" font-weight="600" x="167" y="98.5">source_id</text>
+<text class="mono" font-size="11.5" x="167" y="125.5">source-1</text>
+<rect class="cell-ok" x="264" y="107" width="136" height="29" rx="0"/>
+<path class="grid" d="M264,82 V136"/>
+<text class="mono muted" font-size="11" font-weight="600" x="271" y="98.5">package_id</text>
+<text class="mono" font-size="11.5" x="271" y="125.5">hd-package</text>
+<path class="grid" d="M400,82 V136"/>
+<text class="mono muted" font-size="11" font-weight="600" x="407" y="98.5">pkg_seq</text>
+<text class="mono" font-size="11.5" x="407" y="125.5">2</text>
+<path class="grid" d="M492,82 V136"/>
+<text class="mono muted" font-size="11" font-weight="600" x="499" y="98.5">sd_package_id</text>
+<text class="mono" font-size="11.5" x="499" y="125.5">sd-package</text>
+<text font-size="14" font-weight="650" x="36" y="176">Package  (PK: package_id)</text>
+<rect class="panel" x="36" y="184" width="616" height="25" rx="0"/>
+<rect class="box" x="36" y="209" width="616" height="29" rx="0"/>
+<rect class="cell-new" x="36" y="209" width="118" height="29" rx="0"/>
+<text class="mono muted" font-size="11" font-weight="600" x="43" y="200.5">package_id</text>
+<text class="mono" font-size="11.5" x="43" y="227.5">hd-package</text>
+<path class="grid" d="M154,184 V238"/>
+<text class="mono muted" font-size="11" font-weight="600" x="161" y="200.5">source_id</text>
+<text class="mono" font-size="11.5" x="161" y="227.5">source-1</text>
+<path class="grid" d="M256,184 V238"/>
+<text class="mono muted" font-size="11" font-weight="600" x="263" y="200.5">seq</text>
+<text class="mono" font-size="11.5" x="263" y="227.5">2</text>
+<path class="grid" d="M310,184 V238"/>
+<text class="mono muted" font-size="11" font-weight="600" x="317" y="200.5">playlist_key</text>
+<text class="mono" font-size="11.5" x="317" y="227.5">hd-pkg/main.m3u8</text>
+<rect class="cell-new" x="494" y="209" width="158" height="29" rx="0"/>
+<path class="grid" d="M494,184 V238"/>
+<text class="mono muted" font-size="11" font-weight="600" x="501" y="200.5">media_keys</text>
+<text class="mono" font-size="11.5" x="501" y="227.5">720p MP4 + ...</text>
+<path class="ln-grey" d="M332,136 V154 H16 V222 H34" marker-end="url(#hm)"/>
+<text class="muted" font-size="11" text-anchor="middle" x="192" y="150">current package_id</text>
+<text font-size="14" font-weight="650" x="36" y="278">Media  (PK: media_key)</text>
+<rect class="panel" x="36" y="286" width="616" height="25" rx="0"/>
+<rect class="box" x="36" y="311" width="616" height="29" rx="0"/>
+<rect class="cell-ok" x="36" y="311" width="254" height="29" rx="0"/>
+<text class="mono muted" font-size="11" font-weight="600" x="43" y="302.5">media_key</text>
+<text class="mono" font-size="11.5" x="43" y="329.5">renditions/720p-&lt;id&gt;.mp4</text>
+<path class="grid" d="M290,286 V340"/>
+<text class="mono muted" font-size="11" font-weight="600" x="297" y="302.5">index_key</text>
+<text class="mono" font-size="11.5" x="297" y="329.5">renditions/720p-&lt;id&gt;.json</text>
+<rect class="cell-ok" x="548" y="311" width="104" height="29" rx="0"/>
+<path class="grid" d="M548,286 V340"/>
+<text class="mono muted" font-size="11" font-weight="600" x="555" y="302.5">state</text>
+<text class="mono" font-size="11.5" x="555" y="329.5">live</text>
+<path class="ln-grey" d="M572,238 V256 H16 V324 H34" marker-end="url(#hm)"/>
+<text class="muted" font-size="11" text-anchor="middle" x="320" y="252">references live Media rows</text>
+<text font-size="14" font-weight="650" x="36" y="376">Source  (PK: source_id)</text>
+<rect class="panel" x="36" y="384" width="616" height="25" rx="0"/>
+<rect class="box" x="36" y="409" width="616" height="29" rx="0"/>
+<text class="mono muted" font-size="11" font-weight="600" x="43" y="400.5">source_id</text>
+<text class="mono" font-size="11" x="43" y="427.5">source-1</text>
+<path class="grid" d="M122,384 V438"/>
+<text class="mono muted" font-size="11" font-weight="600" x="129" y="400.5">video_id</text>
+<text class="mono" font-size="11" x="129" y="427.5">surf-video</text>
+<path class="grid" d="M218,384 V438"/>
+<text class="mono muted" font-size="11" font-weight="600" x="225" y="400.5">num</text>
+<text class="mono" font-size="11" x="225" y="427.5">1</text>
+<rect class="cell-new" x="262" y="409" width="132" height="29" rx="0"/>
+<path class="grid" d="M262,384 V438"/>
+<text class="mono muted" font-size="11" font-weight="600" x="269" y="400.5">object_version</text>
+<text class="mono" font-size="11" x="269" y="427.5">object-version-1</text>
+<path class="grid" d="M394,384 V438"/>
+<text class="mono muted" font-size="11" font-weight="600" x="401" y="400.5">object_key</text>
+<text class="mono" font-size="11" x="401" y="427.5">originals/surf-video/vireo-upload-1</text>
+<rect class="box" x="770" y="182" width="272" height="60" rx="6"/>
+<rect x="770.6" y="182.6" width="4.2" height="58.8" rx="2" fill="#596d7d"/>
+<text font-size="13" font-weight="650" x="784" y="201">Published playlists</text>
+<text class="mono" font-size="11" x="784" y="219">hd-package-&lt;id&gt;/main.m3u8</text>
+<text class="mono muted" font-size="11" x="784" y="234">hd-package-&lt;id&gt;/720p.m3u8</text>
+<rect class="box" x="770" y="284" width="272" height="60" rx="6"/>
+<rect x="770.6" y="284.6" width="4.2" height="58.8" rx="2" fill="#66765c"/>
+<text font-size="13" font-weight="650" x="784" y="303">Encoded rendition &amp; index</text>
+<text class="mono" font-size="11" x="784" y="321">renditions/720p-&lt;id&gt;.mp4</text>
+<text class="mono muted" font-size="11" x="784" y="336">renditions/720p-&lt;id&gt;.json</text>
+<rect class="box" x="770" y="382" width="272" height="60" rx="6"/>
+<rect x="770.6" y="382.6" width="4.2" height="58.8" rx="2" fill="#272b28"/>
+<text font-size="13" font-weight="650" x="784" y="401">Uploaded original</text>
+<text class="mono" font-size="11" x="784" y="419">originals/surf-video/vireo-upload-1</text>
+<text class="mono muted" font-size="11" x="784" y="434">version: object-version-1</text>
+<path class="ln-new" d="M402,184 V168 H726 V212 H768" marker-end="url(#hb)"/>
+<text class="newt" font-size="11" font-weight="600" text-anchor="middle" x="574" y="163">playlist_key</text>
+<path class="ln-ok" d="M654,313 H768" marker-end="url(#hg)"/>
+<text class="okt" font-size="11" font-weight="600" text-anchor="middle" x="711" y="305">MP4 + JSON</text>
+<path class="ln-grey" d="M654,412 H768" marker-end="url(#hm)"/>
+<text class="muted" font-size="11" text-anchor="middle" x="711" y="404">key + version</text>
+<text class="muted" font-size="11.5" x="36" y="464">Upload, Job, Task, and Outbox rows for surf-video live on the same shard; Request rows shard by user_id.</text>
+</svg>

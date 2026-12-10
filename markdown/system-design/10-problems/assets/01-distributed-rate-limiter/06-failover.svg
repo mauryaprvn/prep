@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 850 335" role="img" aria-labelledby="title desc">
+<title id="title">Acknowledged debit missing after failover</title>
+<desc id="desc">A spends on the primary. The promoted replica has the old refill timestamp, which makes one token available again for B.</desc>
+<style>text{font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace}</style>
+<defs><marker id="grey" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#667168"/></marker><marker id="olive" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#66765c"/></marker><marker id="clay" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#775645"/></marker><marker id="slate" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#596d7d"/></marker></defs>
+<rect width="850" height="335" fill="#ffffff"/>
+<text x="115" y="34" text-anchor="middle" fill="#272b28" font-size="17" font-weight="650">Gateway A</text>
+<polyline points="115,47 115,297" fill="none" stroke="#d8dcd6" stroke-width="1.6" stroke-dasharray="5 5"/>
+<text x="333" y="34" text-anchor="middle" fill="#272b28" font-size="17" font-weight="650">Old primary</text>
+<polyline points="333,47 333,176" fill="none" stroke="#d8dcd6" stroke-width="1.6" stroke-dasharray="5 5"/>
+<text x="572" y="34" text-anchor="middle" fill="#272b28" font-size="17" font-weight="650">Replica → primary</text>
+<polyline points="572,47 572,297" fill="none" stroke="#d8dcd6" stroke-width="1.6" stroke-dasharray="5 5"/>
+<text x="755" y="34" text-anchor="middle" fill="#272b28" font-size="17" font-weight="650">Gateway B</text>
+<polyline points="755,47 755,297" fill="none" stroke="#d8dcd6" stroke-width="1.6" stroke-dasharray="5 5"/>
+<circle cx="39" cy="91" r="12" fill="#272b28"/>
+<text x="39" y="96" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="650">1</text>
+<polyline points="117,89 329,89" fill="none" stroke="#667168" stroke-width="1.6" marker-end="url(#grey)"/>
+<text x="219" y="79" text-anchor="middle" fill="#272b28" font-size="15" font-weight="400">Check and consume</text>
+<text x="347" y="79" text-anchor="start" fill="#66765c" font-size="17" font-weight="400" class="mono">1 → 0</text>
+<polyline points="330,114 119,114" fill="none" stroke="#66765c" stroke-width="1.6" marker-end="url(#olive)" stroke-dasharray="5 5"/>
+<text x="219" y="138" text-anchor="middle" fill="#66765c" font-size="15" font-weight="400" class="mono">ALLOW</text>
+<polyline points="336,147 512,147" fill="none" stroke="#775645" stroke-width="1.6" stroke-dasharray="5 5"/>
+<text x="520" y="153" text-anchor="middle" fill="#775645" font-size="17" font-weight="650">×</text>
+<text x="347" y="169" text-anchor="start" fill="#775645" font-size="15" font-weight="400">Debit fails to reach replica</text>
+<text x="333" y="194" text-anchor="middle" fill="#775645" font-size="17" font-weight="650">×  crash</text>
+<circle cx="39" cy="227" r="12" fill="#272b28"/>
+<text x="39" y="232" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="650">2</text>
+<polyline points="47,204 808,204" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="559" y="226" text-anchor="end" fill="#775645" font-size="15" font-weight="650">Promoted with old refill time</text>
+<polyline points="752,248 575,248" fill="none" stroke="#667168" stroke-width="1.6" marker-end="url(#grey)"/>
+<text x="664" y="241" text-anchor="middle" fill="#272b28" font-size="15" font-weight="400">Check and consume</text>
+<text x="557" y="255" text-anchor="end" fill="#66765c" font-size="17" font-weight="400" class="mono">1 → 0</text>
+<polyline points="575,275 751,275" fill="none" stroke="#66765c" stroke-width="1.6" marker-end="url(#olive)" stroke-dasharray="5 5"/>
+<text x="663" y="297" text-anchor="middle" fill="#66765c" font-size="15" font-weight="400" class="mono">ALLOW</text>
+</svg>

@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 368" width="960" height="368" role="img" aria-labelledby="title desc" xml:space="preserve">
+  <title id="title">Range partition split and stale-epoch routing retry</title>
+  <desc id="desc">The ordered object index splits into 10 GB LSM+Raft partitions. After P2 splits between keys into P2a and P2b at epoch 4, a front end with a stale epoch-3 map hits P2a, gets rejected by the epoch gate, refreshes its map, and commits PUT u42/sunset.jpg on P2b at epoch 4.</desc>
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #272b28; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #535b55; }
+  .okt { fill: #4f6046; }
+  .hlt { fill: #775645; }
+  .newt { fill: #495d6d; }
+  .band { font-size: 11.5px; font-weight: 700; letter-spacing: 0.75px; fill: #535b55; }
+  .panel { fill: #fafbf9; stroke: #d8dcd6; stroke-width: 1.25; }
+  .box { fill: #ffffff; stroke: #c9cec7; stroke-width: 1.35; }
+  .box-dash { fill: #ffffff; stroke: #9aa39b; stroke-width: 1.35; stroke-dasharray: 5 4; }
+  .box-ink { fill: #ffffff; stroke: #272b28; stroke-width: 1.65; }
+  .box-new { fill: #ffffff; stroke: #596d7d; stroke-width: 1.8; }
+  .box-hl { fill: #ffffff; stroke: #775645; stroke-width: 1.8; }
+  .box-ok { fill: #ffffff; stroke: #66765c; stroke-width: 1.8; }
+  .tint-new { fill: #eef1f2; stroke: #596d7d; stroke-width: 1.45; }
+  .tint-hl { fill: #f7f1ee; stroke: #775645; stroke-width: 1.45; }
+  .tint-ok { fill: #f1f4ef; stroke: #66765c; stroke-width: 1.45; }
+  .cell { fill: #f3f5f2; stroke: #c9cec7; stroke-width: 1.15; }
+  .cell-dash { fill: #f7f8f6; stroke: #a8b0a9; stroke-width: 1.15; stroke-dasharray: 4 3; }
+  .cell-new { fill: #eef1f2; stroke: #8fa2b0; stroke-width: 1.2; }
+  .cell-hl { fill: #f7f1ee; stroke: #b89888; stroke-width: 1.2; }
+  .cell-ok { fill: #f1f4ef; stroke: #8fa185; stroke-width: 1.2; }
+  .pill { fill: #f1f3f0; stroke: #c9cec7; stroke-width: 1; }
+  .pill-new { fill: #eef1f2; stroke: #9fb0bc; stroke-width: 1.1; }
+  .pill-hl { fill: #f7f1ee; stroke: #c4a798; stroke-width: 1.1; }
+  .pill-ok { fill: #f1f4ef; stroke: #9fb095; stroke-width: 1.1; }
+  .ln { stroke: #272b28; stroke-width: 1.75; fill: none; }
+  .ln-grey { stroke: #667168; stroke-width: 1.55; fill: none; }
+  .ln-hl { stroke: #775645; stroke-width: 1.85; fill: none; }
+  .ln-new { stroke: #596d7d; stroke-width: 1.85; fill: none; }
+  .ln-ok { stroke: #66765c; stroke-width: 1.85; fill: none; }
+  .ln-dash { stroke: #9aa39b; stroke-width: 1.35; fill: none; stroke-dasharray: 5 4; }
+  .ln-dash-ok { stroke: #66765c; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .ln-dash-new { stroke: #596d7d; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .ln-dash-hl { stroke: #775645; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .div { stroke: #d8dcd6; stroke-width: 1.1; fill: none; }
+  .head { fill: #272b28; }
+  .head-mute { fill: #667168; }
+  .head-hl { fill: #775645; }
+  .head-new { fill: #596d7d; }
+  .head-ok { fill: #66765c; }
+  .dot { fill: #272b28; }
+  .dot-t { fill: #ffffff; font-size: 11.5px; font-weight: 700; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-mute" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-hl" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-new" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-ok" d="M0,1 L9,5 L0,9 z"/></marker>
+  </defs>
+<rect width="960" height="368" fill="#ffffff"/>
+<text font-size="19" font-weight="700" x="24" y="32">Ordered range partitions: splitting between keys with epoch fencing</text>
+<text class="muted" font-size="13" x="24" y="52">Each ~10 GB partition runs an LSM tree replicated across 3 zones with Raft</text>
+<text class="band" font-size="13.5" x="24" y="80">ORDERED KEY SPACE</text>
+<rect class="box" x="24" y="92" width="180" height="66" rx="6"/>
+<text font-size="13" font-weight="700" text-anchor="middle" x="114" y="118">Partition P1</text>
+<text class="mono muted" font-size="11.5" text-anchor="middle" x="114" y="138">b00 .. b41</text>
+<rect class="panel" x="218" y="92" width="514" height="66" rx="6"/>
+<text class="band" font-size="13.5" text-anchor="middle" x="475" y="80">P2 SPLIT BETWEEN KEYS (NEVER INSIDE ONE KEY'S VERSIONS)</text>
+<rect class="box" x="228" y="102" width="238" height="46" rx="6"/>
+<rect x="228.7" y="102.7" width="4" height="44.6" rx="2" fill="#775645"/>
+<text class="hlt" font-size="12.5" font-weight="700" x="244" y="122">P2a · epoch 4</text>
+<text class="mono muted" font-size="11" x="244" y="140">b42/a .. b42/u41  (3× Raft)</text>
+<rect class="box" x="482" y="102" width="238" height="46" rx="6"/>
+<rect x="482.7" y="102.7" width="4" height="44.6" rx="2" fill="#66765c"/>
+<text class="okt" font-size="12.5" font-weight="700" x="498" y="122">P2b · epoch 4</text>
+<text class="mono muted" font-size="11" x="498" y="140">b42/u42 .. b42/z  (3× Raft)</text>
+<rect class="box" x="746" y="92" width="190" height="66" rx="6"/>
+<text font-size="13" font-weight="700" text-anchor="middle" x="841" y="118">Partition P3</text>
+<text class="mono muted" font-size="11.5" text-anchor="middle" x="841" y="138">b43 .. bFF</text>
+<rect class="box-new" x="24" y="218" width="200" height="74" rx="6"/>
+<text class="newt" font-size="13.5" font-weight="650" text-anchor="middle" x="124.0" y="241.5">Front End</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="124.0" y="259.5">cached map: P2 @ epoch 3</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="124.0" y="277.5">(stale after split)</text>
+<polygon class="tint-hl" points="310.0,194.0 464.0,194.0 474.0,204.0 474.0,236.0 464.0,246.0 310.0,246.0 300.0,236.0 300.0,204.0"/>
+<text class="hlt" font-size="12.5" font-weight="700" text-anchor="middle" x="387.0" y="216.0">P2a epoch gate</text>
+<text class="muted" font-size="11" text-anchor="middle" x="387.0" y="233.0">sees 3 &lt; 4 → reject</text>
+<path class="ln-hl" d="M226,226 H296" marker-end="url(#ho)"/>
+<circle class="dot" cx="260" cy="212" r="10.5"/>
+<text class="dot-t" font-size="11.5" text-anchor="middle" x="260" y="216">1</text>
+<text class="mono hlt" font-size="11" font-weight="650" text-anchor="middle" x="260" y="194">PUT (ep 3)</text>
+<path class="ln-dash-hl" d="M387,192 V152"/>
+<rect class="box" x="300" y="294" width="174" height="46" rx="6"/>
+<text font-size="12.5" font-weight="650" text-anchor="middle" x="387.0" y="312.5">Partition Map</text>
+<text class="muted" font-size="11" text-anchor="middle" x="387.0" y="330.5">P2a, P2b @ epoch 4</text>
+<path class="ln-new" d="M298,316 H124 V296" marker-end="url(#hb)"/>
+<circle class="dot" cx="212" cy="316" r="10.5"/>
+<text class="dot-t" font-size="11.5" text-anchor="middle" x="212" y="320">2</text>
+<text class="newt" font-size="11.5" font-weight="650" text-anchor="middle" x="212" y="338">refresh map (epoch 4)</text>
+<rect class="tint-ok" x="548" y="224" width="236" height="74" rx="6"/>
+<text class="okt" font-size="13.5" font-weight="650" text-anchor="middle" x="666.0" y="247.5">P2b Leader (epoch 4)</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="666.0" y="265.5">verifies epoch 4 == 4</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="666.0" y="283.5">commits u42/sunset.jpg ✓</text>
+<path class="ln-dash-ok" d="M666,222 V152"/>
+<path class="ln-ok" d="M226,268 H544" marker-end="url(#hg)"/>
+<circle class="dot" cx="506" cy="268" r="10.5"/>
+<text class="dot-t" font-size="11.5" text-anchor="middle" x="506" y="272">3</text>
+<text class="mono okt" font-size="11" font-weight="650" text-anchor="middle" x="506" y="288">retry (ep 4)</text>
+<text class="muted" font-size="11.5" font-weight="650" x="808" y="246">Rule: splits never</text>
+<text class="muted" font-size="11.5" x="808" y="264">divide one key's</text>
+<text class="muted" font-size="11.5" x="808" y="282">versions (&lt;100K/key).</text>
+</svg>

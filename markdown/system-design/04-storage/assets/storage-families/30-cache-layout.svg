@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="188" viewBox="0 0 940 188" role="img" aria-labelledby="title desc" xml:space="preserve">
+<title id="title">Cache entry and the miss path</title>
+<desc id="desc">A hit on receipt:p18 returns the in-memory value 40 at version 1. An absent or expired entry sends the request to the authoritative store and can fill the cache again.</desc>
+<style>
+text { font: 15px ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; fill: #272b28; white-space: pre; }
+.heading { font-size: 17px; font-weight: 650; }
+.muted { fill: #535b55; }
+.mono { font-family: ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace; }
+.warn { fill: #775645; }
+.mark { fill: #fff; font-size: 12px; font-weight: 650; }
+</style>
+<defs>
+<marker id="main" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#66765c"/></marker>
+<marker id="other" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#596d7d"/></marker>
+<marker id="late" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#775645"/></marker>
+</defs>
+<rect width="940" height="188" fill="#fff"/>
+<circle cx="30" cy="27" r="10" fill="#272b28" stroke="none"/>
+<text x="30" y="31" class="mark" text-anchor="middle">1</text>
+<text x="48" y="32" class="heading" text-anchor="start">RAM lookup</text>
+<rect x="44" y="57" width="189" height="37" rx="0" fill="#eef1ec" stroke="#66765c"/>
+<text x="138.5" y="80.5" class="mono" text-anchor="middle">receipt:p18</text>
+<path d="M236 75 H300" fill="none" stroke="#66765c" stroke-width="1.6" marker-end="url(#main)"/>
+<rect x="302" y="54" width="258" height="77" rx="5" fill="#eef1ec" stroke="#66765c"/>
+<text x="316" y="83" class="mono" text-anchor="start">amount 40 · source v1</text>
+<text x="316" y="109" class="mono muted" text-anchor="start">expires at 12:01:00</text>
+<path d="M570 74 H658" fill="none" stroke="#66765c" stroke-width="1.6" marker-end="url(#main)"/>
+<text x="675" y="79" class="" text-anchor="start">Hit → return cached value</text>
+<circle cx="30" cy="154" r="10" fill="#272b28" stroke="none"/>
+<text x="30" y="158" class="mark" text-anchor="middle">2</text>
+<text x="48" y="159" class="muted" text-anchor="start">Miss or expiry</text>
+<path d="M176 154 H567" fill="none" stroke="#596d7d" stroke-width="1.6" marker-end="url(#other)"/>
+<path d="M590 147 q8 -6 16 0 v10 q-8 6 -16 0 Z M590 147 q8 6 16 0" fill="none" stroke="#596d7d" stroke-width="1.25"/>
+<text x="615" y="159" class="" text-anchor="start">Authoritative store</text>
+<path d="M715 141 V119 H574" fill="none" stroke="#596d7d" stroke-width="1.6" stroke-dasharray="4 4" marker-end="url(#other)"/>
+</svg>

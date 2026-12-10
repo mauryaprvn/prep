@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="193" viewBox="0 0 760 193" role="img" aria-labelledby="title desc">
+  <title id="title">One transaction per recurring occurrence</title>
+  <desc id="desc">Schedule s1 advances to Tuesday while Monday&#x27;s unique 03:30 UTC receipt and job j3 commit together.</desc>
+  <defs><marker id="gray" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L7 3.5 0 7Z" fill="#667168"/></marker><marker id="olive" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L7 3.5 0 7Z" fill="#66765c"/></marker><marker id="clay" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L7 3.5 0 7Z" fill="#775645"/></marker><marker id="slate" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L7 3.5 0 7Z" fill="#596d7d"/></marker></defs>
+  <style>
+    text { font: 15px ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #272b28; }
+    .strong { font-weight: 650; } .small { font-size: 13px; fill: #535b55; }
+    .mono { font: 14px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .num { font-size: 12px; fill: white; font-weight: 650; } .clay { fill: #775645; }
+  </style>
+  <rect width="760" height="193" fill="#fff"/>
+  <text x="13" y="24" class="strong" text-anchor="start">Schedule before and after</text><text x="401" y="24" class="strong" text-anchor="start">Monday’s occurrence receipt</text><rect x="13" y="35" width="370" height="126" rx="6" fill="#fff" stroke="#d8dcd6"/><rect x="400" y="35" width="348" height="126" rx="6" fill="#fff" stroke="#d8dcd6"/><text x="27" y="59" class="mono" text-anchor="start">(pune-foods, s1) · Asia/Kolkata</text><text x="27" y="82" class="small" text-anchor="start">next_fire_at</text><text x="51" y="107" class="mono" text-anchor="start">Mon 07 Dec · 09:00 IST</text><text x="51" y="139" class="mono" text-anchor="start">Tue 08 Dec · 09:00 IST</text><path d="M33 103V134H46" fill="none" stroke="#66765c" stroke-width="2" marker-end="url(#olive)"/><text x="412" y="57" class="small" text-anchor="start">Unique key</text><text x="412" y="81" class="mono" text-anchor="start">(pune-foods, s1, 2026-12-07T03:30Z)</text><text x="412" y="111" class="small" text-anchor="start">Job</text><text x="412" y="138" class="mono" text-anchor="start">j3</text><text x="13" y="181" class="small" text-anchor="start">One commit stores the occurrence, new job j3, and Tuesday cursor.</text>
+</svg>

@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="200" viewBox="0 0 940 200" role="img" aria-labelledby="title desc" xml:space="preserve">
+<title id="title">Term postings and the searchable version</title>
+<desc id="desc">The intersection of red and shoes in the current merchant-42 search view contains p18. When a refresh publishes p18 version 2 with blue shoes, the old posting stops matching p18.</desc>
+<style>
+text { font: 15px ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; fill: #272b28; white-space: pre; }
+.heading { font-size: 17px; font-weight: 650; }
+.muted { fill: #535b55; }
+.mono { font-family: ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace; }
+.warn { fill: #775645; }
+.mark { fill: #fff; font-size: 12px; font-weight: 650; }
+</style>
+<defs>
+<marker id="main" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#66765c"/></marker>
+<marker id="other" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#596d7d"/></marker>
+<marker id="late" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#775645"/></marker>
+</defs>
+<rect width="940" height="200" fill="#fff"/>
+<circle cx="29" cy="27" r="10" fill="#272b28" stroke="none"/>
+<text x="29" y="31" class="mark" text-anchor="middle">1</text>
+<text x="47" y="32" class="heading" text-anchor="start">Postings for merchant 42&#x27;s receipts</text>
+<text x="49" y="84" class="mono" text-anchor="start">red</text>
+<text x="49" y="122" class="mono" text-anchor="start">shoes</text>
+<rect x="128" y="62" width="69" height="30" rx="0" fill="#fff" stroke="#d8dcd6"/>
+<text x="162.5" y="82.0" class="mono" text-anchor="middle">p16</text>
+<rect x="197" y="62" width="69" height="30" rx="0" fill="#eef1ec" stroke="#66765c"/>
+<text x="231.5" y="82.0" class="mono" text-anchor="middle">p18</text>
+<rect x="128" y="100" width="69" height="30" rx="0" fill="#fff" stroke="#d8dcd6"/>
+<text x="162.5" y="120.0" class="mono" text-anchor="middle">p17</text>
+<rect x="197" y="100" width="69" height="30" rx="0" fill="#eef1ec" stroke="#66765c"/>
+<text x="231.5" y="120.0" class="mono" text-anchor="middle">p18</text>
+<path d="M231 134 V150" fill="none" stroke="#66765c" stroke-width="1.25"/>
+<text x="230" y="173" class="mono" text-anchor="middle">AND → p18</text>
+<path d="M373 48 V175" fill="none" stroke="#d8dcd6" stroke-width="1.25"/>
+<circle cx="416" cy="27" r="10" fill="#272b28" stroke="none"/>
+<text x="416" y="31" class="mark" text-anchor="middle">2</text>
+<text x="433" y="32" class="heading" text-anchor="start">Published search view</text>
+<text x="433" y="75" class="muted" text-anchor="start">Before refresh</text>
+<text x="616" y="75" class="mono" text-anchor="start">segment A · p18 v1 · red shoes</text>
+<path d="M433 95 H891" fill="none" stroke="#d8dcd6" stroke-width="1.25"/>
+<text x="433" y="121" class="muted" text-anchor="start">After refresh</text>
+<text x="616" y="121" class="mono" text-anchor="start">segment B · p18 v2 · blue shoes</text>
+<text x="616" y="153" class="mono" text-anchor="start">red AND shoes → 0 matches</text>
+</svg>

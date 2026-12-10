@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="936" height="413" viewBox="0 0 936 413" role="img" aria-labelledby="title desc">
+<title id="title">Rows changed by a successful network activity</title>
+<desc id="desc">A before and after view of PostgreSQL execution rows. The event cursor moves from 7 to 9, activity a41 succeeds with net7, and activity a42 becomes ready.</desc>
+<defs>
+<marker id="line" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7Z" fill="#667168"/></marker>
+<marker id="active" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7Z" fill="#66765c"/></marker>
+<marker id="derived" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7Z" fill="#596d7d"/></marker>
+</defs>
+<style>text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }</style>
+<rect x="0" y="0" width="936" height="413" rx="0" fill="#ffffff" stroke="none" stroke-dasharray=""/>
+<text x="20" y="23" font-size="16" font-weight="700" fill="#272b28" text-anchor="start" class="mono">runs</text>
+<text x="916" y="23" font-size="13" font-weight="400" fill="#535b55" text-anchor="end" class="sans">PK (ns, run_id)</text>
+<rect x="20" y="32" width="896" height="54" rx="3" fill="#ffffff" stroke="#d8dcd6" stroke-dasharray=""/>
+<rect x="21" y="33" width="894" height="25" rx="0" fill="#f5f6f4" stroke="none" stroke-dasharray=""/>
+<rect x="21" y="59" width="894" height="26" rx="0" fill="#eff2eb" stroke="none" stroke-dasharray=""/>
+<path d="M20 59h896" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="29" y="78" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">ns</text>
+<text x="84" y="78" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">r123</text>
+<text x="163" y="78" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">cluster:c123:create</text>
+<text x="361" y="78" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">create_cluster</text>
+<text x="521" y="78" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">17</text>
+<text x="631" y="78" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">RUNNING</text>
+<text x="750" y="78" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">7 → 9</text>
+<text x="29" y="51" font-size="13" font-weight="650" fill="#272b28" text-anchor="start" class="mono">ns</text>
+<path d="M75 32v54" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="84" y="51" font-size="13" font-weight="650" fill="#272b28" text-anchor="start" class="mono">run_id</text>
+<path d="M154 32v54" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="163" y="51" font-size="13" font-weight="650" fill="#272b28" text-anchor="start" class="mono">workflow_id</text>
+<path d="M352 32v54" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="361" y="51" font-size="13" font-weight="650" fill="#272b28" text-anchor="start" class="mono">workflow_type</text>
+<path d="M512 32v54" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="521" y="51" font-size="13" font-weight="650" fill="#272b28" text-anchor="start" class="mono">version</text>
+<path d="M622 32v54" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="631" y="51" font-size="13" font-weight="650" fill="#272b28" text-anchor="start" class="mono">state</text>
+<path d="M741 32v54" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="750" y="51" font-size="13" font-weight="650" fill="#272b28" text-anchor="start" class="mono">last_event_id</text>
+<text x="20" y="113" font-size="16" font-weight="700" fill="#272b28" text-anchor="start" class="mono">activities</text>
+<text x="916" y="113" font-size="13" font-weight="400" fill="#535b55" text-anchor="end" class="sans">PK (ns, run_id, activity_id)</text>
+<rect x="20" y="122" width="896" height="108" rx="3" fill="#ffffff" stroke="#d8dcd6" stroke-dasharray=""/>
+<rect x="21" y="123" width="894" height="25" rx="0" fill="#f5f6f4" stroke="none" stroke-dasharray=""/>
+<path d="M20 149h896" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="29" y="168" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">ns</text>
+<text x="84" y="168" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">r123</text>
+<text x="157" y="168" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">a41</text>
+<text x="273" y="168" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">CreateNetwork</text>
+<text x="457" y="168" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">network.v1</text>
+<text x="589" y="168" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">LEASED</text>
+<text x="732" y="168" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">1</text>
+<text x="811" y="168" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">NULL</text>
+<rect x="21" y="176" width="894" height="26" rx="0" fill="#eff2eb" stroke="none" stroke-dasharray=""/>
+<path d="M20 176h896" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="29" y="195" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">ns</text>
+<text x="84" y="195" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">r123</text>
+<text x="157" y="195" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">a41</text>
+<text x="273" y="195" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">CreateNetwork</text>
+<text x="457" y="195" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">network.v1</text>
+<text x="589" y="195" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">SUCCEEDED</text>
+<text x="732" y="195" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">1</text>
+<text x="811" y="195" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">net7</text>
+<rect x="21" y="203" width="894" height="26" rx="0" fill="#eff2eb" stroke="none" stroke-dasharray=""/>
+<path d="M20 203h896" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="29" y="222" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">ns</text>
+<text x="84" y="222" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">r123</text>
+<text x="157" y="222" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">a42</text>
+<text x="273" y="222" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">CreateControlPlane</text>
+<text x="457" y="222" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">cp.create.v1</text>
+<text x="589" y="222" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">READY</text>
+<text x="732" y="222" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">0</text>
+<text x="811" y="222" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">NULL</text>
+<text x="29" y="141" font-size="13" font-weight="650" fill="#272b28" text-anchor="start" class="mono">ns</text>
+<path d="M75 122v108" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="84" y="141" font-size="13" font-weight="650" fill="#272b28" text-anchor="start" class="mono">run_id</text>
+<path d="M148 122v108" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="157" y="141" font-size="13" font-weight="650" fill="#272b28" text-anchor="start" class="mono">activity_id</text>
+<path d="M264 122v108" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="273" y="141" font-size="13" font-weight="650" fill="#272b28" text-anchor="start" class="mono">step</text>
+<path d="M448 122v108" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="457" y="141" font-size="13" font-weight="650" fill="#272b28" text-anchor="start" class="mono">queue</text>
+<path d="M580 122v108" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="589" y="141" font-size="13" font-weight="650" fill="#272b28" text-anchor="start" class="mono">status</text>
+<path d="M723 122v108" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="732" y="141" font-size="13" font-weight="650" fill="#272b28" text-anchor="start" class="mono">attempt</text>
+<path d="M802 122v108" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="811" y="141" font-size="13" font-weight="650" fill="#272b28" text-anchor="start" class="mono">result</text>
+<text x="30" y="250" font-size="14" font-weight="400" fill="#535b55" text-anchor="start" class="sans">Row 1 before the commit · Rows 2 and 3 after the commit</text>
+<text x="30" y="273" font-size="14" font-weight="400" fill="#66765c" text-anchor="start" class="mono">READY index  (ns, queue, ready_at, run_id, activity_id)</text>
+<text x="20" y="308" font-size="16" font-weight="700" fill="#272b28" text-anchor="start" class="mono">run_events</text>
+<text x="916" y="308" font-size="13" font-weight="400" fill="#535b55" text-anchor="end" class="sans">PK (ns, run_id, event_id)</text>
+<rect x="20" y="317" width="896" height="81" rx="3" fill="#ffffff" stroke="#d8dcd6" stroke-dasharray=""/>
+<rect x="21" y="318" width="894" height="25" rx="0" fill="#f5f6f4" stroke="none" stroke-dasharray=""/>
+<rect x="21" y="344" width="894" height="26" rx="0" fill="#eff2eb" stroke="none" stroke-dasharray=""/>
+<path d="M20 344h896" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="29" y="363" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">ns</text>
+<text x="89" y="363" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">r123</text>
+<text x="177" y="363" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">8</text>
+<text x="271" y="363" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">ActivityCompleted</text>
+<text x="517" y="363" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">activity=a41   attempt=1   result=net7</text>
+<rect x="21" y="371" width="894" height="26" rx="0" fill="#eff2eb" stroke="none" stroke-dasharray=""/>
+<path d="M20 371h896" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="29" y="390" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">ns</text>
+<text x="89" y="390" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">r123</text>
+<text x="177" y="390" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">9</text>
+<text x="271" y="390" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">ActivityScheduled</text>
+<text x="517" y="390" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">activity=a42   network_id=net7</text>
+<text x="29" y="336" font-size="13" font-weight="650" fill="#272b28" text-anchor="start" class="mono">ns</text>
+<path d="M80 317v81" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="89" y="336" font-size="13" font-weight="650" fill="#272b28" text-anchor="start" class="mono">run_id</text>
+<path d="M168 317v81" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="177" y="336" font-size="13" font-weight="650" fill="#272b28" text-anchor="start" class="mono">event_id</text>
+<path d="M262 317v81" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="271" y="336" font-size="13" font-weight="650" fill="#272b28" text-anchor="start" class="mono">type</text>
+<path d="M508 317v81" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="517" y="336" font-size="13" font-weight="650" fill="#272b28" text-anchor="start" class="mono">selected payload fields</text>
+</svg>

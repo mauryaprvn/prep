@@ -173,15 +173,14 @@
 [data-skin="blueprint"] body.study-reader .doc .table-wide tr > :first-child { box-shadow: none; }
 [data-skin="blueprint"] body.study-reader .doc .table-hint { font-family: var(--mono); font-size: 10.5px; letter-spacing: .06em; border-top: 0; }
 
-/* Figures are numbered drawings, captioned in the drawing-label style. */
+/* Figures sit directly on the grid and are captioned in the drawing-label style. */
 [data-skin="blueprint"] body.study-reader .doc[data-topic] { counter-reset: bp-dwg; }
 [data-skin="blueprint"] body.study-reader .doc .figure {
   counter-increment: bp-dwg;
-  border: 1px solid var(--line-2); background: var(--panel);
 }
 [data-skin="blueprint"] body.study-reader .doc .mermaid-figure { border: 1px solid var(--line-2); background: var(--panel); }
 [data-skin="blueprint"] body.study-reader .doc .figure figcaption {
-  border-top: 1px solid var(--line-2); background: var(--panel-2);
+  border-top: 1px solid var(--line);
   font-family: var(--mono); font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted);
 }
 [data-skin="blueprint"] body.study-reader .doc .figure figcaption::before {

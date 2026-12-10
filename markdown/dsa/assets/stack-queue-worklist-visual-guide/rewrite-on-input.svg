@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="480" viewBox="0 0 1080 480" role="img" aria-labelledby="title desc">
+  <title id="title">How one input changes the saved list</title>
+  <desc id="desc">A closing bracket replaces the working string using the newest saved frame. A left-moving asteroid stays active through two pops before it is destroyed. A ping joins at the back before an old ping expires from the front.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 10 5 0 10z" fill="#78716c"/></marker>
+  </defs>
+  <style>
+    text { font: 18px ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #292524 }
+    .heading { font-size: 21px; font-weight: 650 }
+    .small { font-size: 14px; fill: #57534e; text-anchor: middle }
+    .code { font: 16px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace }
+    .number { font-size: 14px; font-weight: 700; text-anchor: middle; fill: white }
+    .state { fill: #fff; stroke: #a8a29e }
+    .current { fill: #a3402b; font-weight: 650 }
+    .result { fill: #436846; font-weight: 650 }
+    .rule { stroke: #e7e5e4 }
+    .arrow { stroke: #78716c; marker-end: url(#arrow) }
+  </style>
+  <rect width="1080" height="480" fill="#fff"/>
+  <text class="heading" x="30" y="36">How one input changes the saved list</text>
+
+  <circle cx="32" cy="83" r="13" fill="#385271"/><text class="number" x="32" y="88">1</text>
+  <text x="58" y="90">Decode String</text>
+  <rect class="state" x="31" y="107" width="290" height="59" rx="7"/>
+  <text class="code" x="45" y="130">[("",3), ("a",2)]</text>
+  <text class="code" x="45" y="153">cur = "c" · <tspan class="current">]</tspan></text>
+  <line class="arrow" x1="330" x2="410" y1="138" y2="138"/><text class="small" x="370" y="126">pop newest</text>
+  <rect class="state" x="424" y="107" width="230" height="59" rx="7"/>
+  <text class="code" x="438" y="130">[("",3)]</text>
+  <text class="code" x="438" y="153">cur = <tspan class="result">"acc"</tspan> · <tspan class="current">]</tspan></text>
+  <line class="arrow" x1="663" x2="749" y1="138" y2="138"/><text class="small" x="706" y="126">pop newest</text>
+  <rect class="state" x="763" y="107" width="286" height="59" rx="7"/>
+  <text class="code" x="777" y="130">[]</text>
+  <text class="code result" x="777" y="153">"accaccacc"</text>
+  <line class="rule" x1="30" x2="1050" y1="190" y2="190"/>
+
+  <circle cx="32" cy="219" r="13" fill="#385271"/><text class="number" x="32" y="224">2</text>
+  <text x="58" y="226">Asteroid Collision</text>
+  <rect class="state" x="31" y="243" width="290" height="59" rx="7"/>
+  <text class="code" x="45" y="266">[10, 2, 3]</text>
+  <text class="code" x="45" y="289">active = <tspan class="current">−5</tspan></text>
+  <line class="arrow" x1="330" x2="410" y1="274" y2="274"/><text class="small" x="370" y="262">pop 3, then 2</text>
+  <rect class="state" x="424" y="243" width="230" height="59" rx="7"/>
+  <text class="code" x="438" y="266">[10]</text>
+  <text class="code" x="438" y="289">active = <tspan class="current">−5</tspan></text>
+  <line class="arrow" x1="663" x2="749" y1="274" y2="274"/><text class="small" x="706" y="262">discard −5</text>
+  <rect class="state" x="763" y="243" width="286" height="59" rx="7"/>
+  <text class="code result" x="777" y="278">[10]</text>
+  <line class="rule" x1="30" x2="1050" y1="326" y2="326"/>
+
+  <circle cx="32" cy="355" r="13" fill="#385271"/><text class="number" x="32" y="360">3</text>
+  <text x="58" y="362">Recent Counter</text>
+  <rect class="state" x="31" y="379" width="290" height="59" rx="7"/>
+  <text class="code" x="45" y="402">[1, 100, 3001]</text>
+  <text class="code" x="45" y="425">ping(<tspan class="current">3002</tspan>)</text>
+  <line class="arrow" x1="330" x2="410" y1="410" y2="410"/><text class="small" x="370" y="398">append</text>
+  <rect class="state" x="424" y="379" width="230" height="59" rx="7"/>
+  <text class="code" x="438" y="402">[1, 100, 3001, 3002]</text>
+  <text class="code" x="438" y="425">cutoff = 2</text>
+  <line class="arrow" x1="663" x2="749" y1="410" y2="410"/><text class="small" x="706" y="398">expire front</text>
+  <rect class="state" x="763" y="379" width="286" height="59" rx="7"/>
+  <text class="code" x="777" y="402">[100, 3001, 3002]</text>
+  <text class="code result" x="777" y="425">return 3</text>
+</svg>

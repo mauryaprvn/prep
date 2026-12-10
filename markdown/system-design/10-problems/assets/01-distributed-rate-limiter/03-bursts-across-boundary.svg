@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 870 290" role="img" aria-labelledby="title desc">
+<title id="title">Two bursts across a minute boundary</title>
+<desc id="desc">The fixed window admits 10 at each timestamp. The exact sliding window and token bucket admit 10 and then zero.</desc>
+<style>text{font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace}</style>
+<defs><marker id="grey" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#667168"/></marker><marker id="olive" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#66765c"/></marker><marker id="clay" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#775645"/></marker><marker id="slate" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#596d7d"/></marker></defs>
+<rect width="870" height="290" fill="#ffffff"/>
+<rect x="472" y="16" width="370" height="252" rx="0" fill="#eef1f2" stroke="#eef1f2"/>
+<polyline points="472,16 472,268" fill="none" stroke="#596d7d" stroke-width="1.6" stroke-dasharray="5 5"/>
+<text x="482" y="38" text-anchor="start" fill="#596d7d" font-size="15" font-weight="650">New clock minute</text>
+<text x="385" y="65" text-anchor="middle" fill="#272b28" font-size="17" font-weight="650" class="mono">12:00:59</text>
+<text x="554" y="65" text-anchor="middle" fill="#272b28" font-size="17" font-weight="650" class="mono">12:01:00</text>
+<text x="385" y="90" text-anchor="middle" fill="#272b28" font-size="15" font-weight="400">10 attempts</text>
+<text x="554" y="90" text-anchor="middle" fill="#272b28" font-size="15" font-weight="400">10 attempts</text>
+<text x="635" y="90" text-anchor="start" fill="#535b55" font-size="15" font-weight="650">Next admission</text>
+<polyline points="23,154 842,154" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<circle cx="37" cy="125" r="12" fill="#272b28"/>
+<text x="37" y="130" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="650">1</text>
+<text x="61" y="130" text-anchor="start" fill="#272b28" font-size="17" font-weight="650">Fixed window</text>
+<text x="385" y="130" text-anchor="middle" fill="#66765c" font-size="17" font-weight="650" class="mono">10 pass</text>
+<text x="554" y="130" text-anchor="middle" fill="#66765c" font-size="17" font-weight="650" class="mono">10 pass</text>
+<text x="636" y="130" text-anchor="start" fill="#272b28" font-size="17" font-weight="400" class="mono">12:02:00</text>
+<polyline points="23,206 842,206" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<circle cx="37" cy="177" r="12" fill="#272b28"/>
+<text x="37" y="182" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="650">2</text>
+<text x="61" y="182" text-anchor="start" fill="#272b28" font-size="17" font-weight="650">Exact sliding window</text>
+<text x="385" y="182" text-anchor="middle" fill="#66765c" font-size="17" font-weight="650" class="mono">10 pass</text>
+<text x="554" y="182" text-anchor="middle" fill="#775645" font-size="17" font-weight="650" class="mono">0 pass</text>
+<text x="636" y="182" text-anchor="start" fill="#272b28" font-size="17" font-weight="400" class="mono">12:01:59</text>
+<polyline points="23,258 842,258" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<circle cx="37" cy="229" r="12" fill="#272b28"/>
+<text x="37" y="234" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="650">3</text>
+<text x="61" y="234" text-anchor="start" fill="#272b28" font-size="17" font-weight="650">Token bucket</text>
+<text x="385" y="234" text-anchor="middle" fill="#66765c" font-size="17" font-weight="650" class="mono">10 pass</text>
+<text x="554" y="234" text-anchor="middle" fill="#775645" font-size="17" font-weight="650" class="mono">0 pass</text>
+<text x="636" y="234" text-anchor="start" fill="#272b28" font-size="17" font-weight="400" class="mono">12:01:01</text>
+<text x="60" y="271" text-anchor="start" fill="#535b55" font-size="14" font-weight="400">Assumes no more attempts after the second burst.</text>
+</svg>

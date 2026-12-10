@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="156" viewBox="0 0 940 156" role="img" aria-labelledby="title desc">
+  <title id="title">Payload bytes read across one billion payments</title>
+  <desc id="desc">A full-row scan has 200 GB of payload. Reading only the amount column has 8 GB. The bar lengths follow the same linear scale. The full rows hold 25 times as many payload bytes.</desc>
+  <style>
+    text { font: 15px ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #272b28; }
+    .muted { fill: #535b55; }
+    .value { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .axis { fill: none; stroke: #667168; stroke-width: 1; }
+  </style>
+  <rect width="940" height="156" fill="#fff"/>
+  <text x="25" y="43">Full rows</text>
+  <text class="muted" x="25" y="62">200 B each</text>
+  <text x="25" y="90">Amount only</text>
+  <text class="muted" x="25" y="109">8 B each</text>
+  <rect x="195" y="35" width="640" height="11" fill="#adb4aa"/>
+  <rect x="195" y="82" width="25.6" height="11" fill="#66765c"/>
+  <text class="value" x="850" y="46">200 GB</text>
+  <text class="value" x="234" y="93">8 GB</text>
+  <text class="muted" x="835" y="91" text-anchor="end">25× payload ratio</text>
+  <path class="axis" d="M195 108 V116 H835 V108 M355 108 V116 M515 108 V116 M675 108 V116"/>
+  <g class="muted value" text-anchor="middle">
+    <text x="195" y="138">0</text>
+    <text x="355" y="138">50</text>
+    <text x="515" y="138">100</text>
+    <text x="675" y="138">150</text>
+    <text x="835" y="138">200 GB</text>
+  </g>
+</svg>

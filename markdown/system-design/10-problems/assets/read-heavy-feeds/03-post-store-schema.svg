@@ -1,0 +1,134 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 408" width="980" height="408" role="img" aria-labelledby="title desc" xml:space="preserve">
+<title id="title">Author-sharded post database schema and outbox CDC pipeline</title>
+<desc id="desc">Ben&#x27;s posts live on Shard 19 across three tables committed in one transaction: posts, post_idempotency, and post_outbox. CDC reads the commit log in order and writes to Kafka partition 19.</desc>
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #272b28; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #535b55; }
+  .okt { fill: #4f6046; }
+  .hlt { fill: #775645; }
+  .newt { fill: #495d6d; }
+  .band { font-size: 12px; font-weight: 700; letter-spacing: 0.7px; fill: #535b55; }
+  .panel { fill: #fafbf9; stroke: #d8dcd6; stroke-width: 1.25; }
+  .box { fill: #ffffff; stroke: #c9cec7; stroke-width: 1.35; }
+  .box-ink { fill: #ffffff; stroke: #272b28; stroke-width: 1.6; }
+  .box-new { fill: #ffffff; stroke: #596d7d; stroke-width: 1.8; }
+  .box-hl { fill: #ffffff; stroke: #775645; stroke-width: 1.8; }
+  .box-ok { fill: #ffffff; stroke: #66765c; stroke-width: 1.8; }
+  .tint-new { fill: #eef1f2; stroke: #596d7d; stroke-width: 1.4; }
+  .tint-hl { fill: #f7f1ee; stroke: #775645; stroke-width: 1.4; }
+  .tint-ok { fill: #f1f4ef; stroke: #66765c; stroke-width: 1.4; }
+  .cell { fill: #f4f5f3; stroke: #d8dcd6; stroke-width: 1; }
+  .cell-new { fill: #eef1f2; stroke: #a8b7c2; stroke-width: 1.1; }
+  .cell-hl { fill: #f7f1ee; stroke: #cbb5a9; stroke-width: 1.1; }
+  .cell-ok { fill: #f1f4ef; stroke: #b1bfa9; stroke-width: 1.1; }
+  .pill { fill: #f1f3f0; stroke: #c9cec7; stroke-width: 1; }
+  .pill-new { fill: #eef1f2; stroke: #a8b7c2; stroke-width: 1.1; }
+  .pill-hl { fill: #f7f1ee; stroke: #cbb5a9; stroke-width: 1.1; }
+  .pill-ok { fill: #f1f4ef; stroke: #b1bfa9; stroke-width: 1.1; }
+  .ln { stroke: #272b28; stroke-width: 1.75; fill: none; }
+  .ln-grey { stroke: #667168; stroke-width: 1.5; fill: none; }
+  .ln-hl { stroke: #775645; stroke-width: 1.85; fill: none; }
+  .ln-new { stroke: #596d7d; stroke-width: 1.85; fill: none; }
+  .ln-ok { stroke: #66765c; stroke-width: 1.85; fill: none; }
+  .ln-dash { stroke: #9aa39b; stroke-width: 1.35; fill: none; stroke-dasharray: 5 5; }
+  .ln-dash-ok { stroke: #66765c; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .ln-dash-hl { stroke: #775645; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .ln-dash-new { stroke: #596d7d; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .axis { stroke: #c9cec7; stroke-width: 1.35; fill: none; }
+  .head { fill: #272b28; }
+  .head-mute { fill: #667168; }
+  .head-hl { fill: #775645; }
+  .head-new { fill: #596d7d; }
+  .head-ok { fill: #66765c; }
+  .dot { fill: #272b28; }
+  .dot-t { fill: #ffffff; font-size: 12px; font-weight: 700; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-mute" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-hl" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-new" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-ok" d="M0,1 L9,5 L0,9 z"/></marker>
+  </defs>
+<rect width="980" height="408" fill="#ffffff"/>
+<text font-size="16" font-weight="700" x="24" y="28">Authoritative post store (sharded by author_id) and CDC pipeline</text>
+<text class="muted" font-size="12" text-anchor="end" x="956" y="28">256 logical shards · 1 Kafka partition per shard</text>
+<rect class="panel" x="24" y="48" width="526" height="340" rx="10"/>
+<text class="band" font-size="14" x="40" y="70">POST SHARD 19  (author_id = ben)</text>
+<rect class="pill-ok" x="390" y="53" width="146" height="22" rx="11.0"/>
+<text class="okt" font-size="11" font-weight="600" text-anchor="middle" x="463.0" y="68.0">1 ACID transaction</text>
+<rect class="box" x="40" y="82" width="494" height="90" rx="6"/>
+<rect x="40" y="82" width="4.5" height="90" rx="2" fill="#66765c"/>
+<text class="mono" font-size="13" font-weight="700" x="52" y="100">posts</text>
+<text class="muted" font-size="11" text-anchor="end" x="524" y="100">PK (author_id, post_id DESC)</text>
+<path class="axis" d="M46,108 L528,108"/>
+<rect class="cell-hl" x="50" y="114" width="474" height="21" rx="4"/>
+<text class="mono" font-size="11.5" font-weight="500" x="56" y="128.5">(ben, p914)</text>
+<text class="mono hlt" font-size="11.5" font-weight="600" text-anchor="end" x="518" y="128.5">repost -&gt; lee/p903 · live · v1</text>
+<rect class="cell-ok" x="50" y="138" width="474" height="21" rx="4"/>
+<text class="mono" font-size="11.5" font-weight="500" x="56" y="152.5">(ben, p912)</text>
+<text class="mono okt" font-size="11.5" font-weight="600" text-anchor="end" x="518" y="152.5">"Sunset" · media m4 · live · v1</text>
+<rect class="box" x="40" y="184" width="494" height="66" rx="6"/>
+<rect x="40" y="184" width="4.5" height="66" rx="2" fill="#596d7d"/>
+<text class="mono" font-size="13" font-weight="700" x="52" y="202">post_idempotency</text>
+<text class="muted" font-size="11" text-anchor="end" x="524" y="202">PK (author_id, idem_key)</text>
+<path class="axis" d="M46,210 L528,210"/>
+<rect class="cell-new" x="50" y="216" width="474" height="21" rx="4"/>
+<text class="mono" font-size="11.5" font-weight="500" x="56" y="230.5">(ben, k88)</text>
+<text class="mono newt" font-size="11.5" font-weight="600" text-anchor="end" x="518" y="230.5">req_hash=9a4c -&gt; p912</text>
+<rect class="box" x="40" y="262" width="494" height="90" rx="6"/>
+<rect x="40" y="262" width="4.5" height="90" rx="2" fill="#66765c"/>
+<text class="mono" font-size="13" font-weight="700" x="52" y="280">post_outbox</text>
+<text class="muted" font-size="11" text-anchor="end" x="524" y="280">PK (author_id, outbox_id)</text>
+<path class="axis" d="M46,288 L528,288"/>
+<rect class="cell-ok" x="50" y="294" width="474" height="21" rx="4"/>
+<text class="mono" font-size="11.5" font-weight="500" x="56" y="308.5">(ben, 401)</text>
+<text class="mono okt" font-size="11.5" font-weight="600" text-anchor="end" x="518" y="308.5">CREATE p912 · flags=0 · v1</text>
+<text class="mono" font-size="11.5" font-weight="500" x="56" y="332.5">(shard19, hb)</text>
+<text class="mono muted" font-size="11.5" text-anchor="end" x="518" y="332.5">HEARTBEAT 10:45:07</text>
+<circle class="dot" cx="26" cy="134" r="11"/>
+<text class="dot-t" font-size="12" text-anchor="middle" x="26" y="138.2">1</text>
+<path class="ln-ok" d="M550,218 H602" marker-end="url(#hg)"/>
+<circle class="dot" cx="576" cy="202" r="11"/>
+<text class="dot-t" font-size="12" text-anchor="middle" x="576" y="206.2">2</text>
+<rect class="box" x="606" y="182" width="126" height="72" rx="6"/>
+<rect x="606" y="182" width="4.5" height="72" rx="2" fill="#596d7d"/>
+<text font-size="14" font-weight="650" text-anchor="middle" x="669.0" y="213.5">CDC Relay</text>
+<text class="muted" font-size="12" text-anchor="middle" x="669.0" y="231.5">tails shard WAL</text>
+<path class="ln" d="M732,218 H782" marker-end="url(#h)"/>
+<circle class="dot" cx="757" cy="202" r="11"/>
+<text class="dot-t" font-size="12" text-anchor="middle" x="757" y="206.2">3</text>
+<rect class="panel" x="786" y="48" width="170" height="340" rx="10"/>
+<text class="band" font-size="11.5" x="802" y="70">KAFKA (256)</text>
+<circle class="dot" cx="938" cy="66" r="11"/>
+<text class="dot-t" font-size="12" text-anchor="middle" x="938" y="70.2">4</text>
+<text class="mono muted" font-size="11.5" x="802" y="106">P0  (shard 0)</text>
+<rect class="cell" x="802" y="112" width="44" height="24" rx="4"/>
+<text class="mono" font-size="11" font-weight="600" text-anchor="middle" x="824.0" y="128">p898</text>
+<rect class="cell" x="850" y="112" width="44" height="24" rx="4"/>
+<text class="mono" font-size="11" font-weight="600" text-anchor="middle" x="872.0" y="128">hb</text>
+<text class="mono okt" font-size="11.5" font-weight="650" x="802" y="170">P19 (ben)</text>
+<rect class="cell-ok" x="802" y="176" width="44" height="24" rx="4"/>
+<text class="mono" font-size="11" font-weight="600" text-anchor="middle" x="824.0" y="192">p912</text>
+<rect class="cell-ok" x="850" y="176" width="44" height="24" rx="4"/>
+<text class="mono" font-size="11" font-weight="600" text-anchor="middle" x="872.0" y="192">p914</text>
+<rect class="cell-ok" x="898" y="176" width="44" height="24" rx="4"/>
+<text class="mono" font-size="11" font-weight="600" text-anchor="middle" x="920.0" y="192">hb</text>
+<text class="mono muted" font-size="11.5" x="802" y="234">P72 (priya)</text>
+<rect class="cell" x="802" y="240" width="44" height="24" rx="4"/>
+<text class="mono" font-size="11" font-weight="600" text-anchor="middle" x="824.0" y="256">p901</text>
+<rect class="cell" x="850" y="240" width="44" height="24" rx="4"/>
+<text class="mono" font-size="11" font-weight="600" text-anchor="middle" x="872.0" y="256">p909</text>
+<rect class="cell" x="898" y="240" width="44" height="24" rx="4"/>
+<text class="mono" font-size="11" font-weight="600" text-anchor="middle" x="920.0" y="256">hb</text>
+<text class="mono muted" font-size="11.5" x="802" y="298">P204 (nova)</text>
+<rect class="cell-new" x="802" y="304" width="44" height="24" rx="4"/>
+<text class="mono" font-size="11" font-weight="600" text-anchor="middle" x="824.0" y="320">p907</text>
+<rect class="cell-new" x="850" y="304" width="44" height="24" rx="4"/>
+<text class="mono" font-size="11" font-weight="600" text-anchor="middle" x="872.0" y="320">p915</text>
+<rect class="cell-new" x="898" y="304" width="44" height="24" rx="4"/>
+<text class="mono" font-size="11" font-weight="600" text-anchor="middle" x="920.0" y="320">hb</text>
+<rect class="pill-ok" x="800" y="354" width="142" height="22" rx="11.0"/>
+<text class="okt" font-size="11" font-weight="600" text-anchor="middle" x="871.0" y="369.0">ordered per author</text>
+</svg>

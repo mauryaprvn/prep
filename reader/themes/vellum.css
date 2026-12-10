@@ -1,0 +1,111 @@
+/* Glass & Vellum: liquid-glass chrome paired with a calm matte editorial canvas.
+   Warm alabaster / deep obsidian ground, Newsreader display headings, Geist / IBM Plex
+   Sans body prose, and quiet Alabaster-inspired syntax highlighting. */
+
+[data-skin="vellum"] {
+  --bg: #f9f8f5; --panel: #ffffff; --panel-2: #f1efe9;
+  --ink: #1e1e1c; --ink-2: #3c3b37; --muted: #6c6a63;
+  --line: #e6e3db; --line-2: #d3cec3;
+  --accent: #3d6b59; --accent-bg: #e7f0ec;
+  --caution: #b0462e;
+  --alert-note: #3f6687; --alert-tip: #3d6b59; --alert-important: #665294;
+  --alert-warning: #9a651d; --alert-caution: #b0462e;
+
+  --t-system-design: #3d6b59;
+  --t-dsa: #4d58a8;
+  --t-lld: #9b6724;
+  --t-ai: #b5543a;
+  --t-golang: #2a7085;
+  --t-interview-prep: #96495c;
+
+  --slab: #f3f1eb; --slab-ink: #242320; --slab-line: #e4e0d6; --slab-chip: #747169;
+  --copy-ink: #56534c; --copy-bg: #f9f8f5; --copy-line: #d6d1c6;
+
+  /* Alabaster-inspired quiet syntax: strings, comments, and definitions stand out gently. */
+  --hl-comment: #858278; --hl-keyword: #3a3935; --hl-type: #2c6473;
+  --hl-string: #3f6a46; --hl-number: #794e87; --hl-function: #8f4a32;
+  --hl-variable: #242320; --hl-params: #4d4b45; --hl-meta: #6e6b63; --hl-property: #395e7d;
+  --hl-deletion: #b0462e; --hl-diff-add: #3f6a46; --hl-diff-add-bg: #3f6a4618;
+  --hl-diff-del: #b0462e; --hl-diff-del-bg: #b0462e18;
+
+  --serif: 'Geist', 'IBM Plex Sans', system-ui, sans-serif;
+  --sans: 'Geist', 'IBM Plex Sans', system-ui, sans-serif;
+  --mono: 'Geist Mono', 'IBM Plex Mono', ui-monospace, monospace;
+  --casual: 'Geist', 'IBM Plex Sans', system-ui, sans-serif;
+
+  --study-prose: var(--sans);
+  --study-sans: var(--sans);
+  --study-ui-font: var(--sans);
+  --study-mono: var(--mono);
+  --study-h-font: 'Newsreader', Georgia, serif;
+  --study-h-weight: 500;
+  --study-h-scale: 1.12;
+  --study-h-tracking: -.02em;
+  --study-h1-tracking: -.03em;
+  --study-leading: 1.76;
+  --study-radius: 12px;
+  --study-callout-radius: 11px;
+  --study-marker-size: 14px;
+  --study-marker-width: 36px;
+
+  --glass-bg: rgb(255 255 255 / 66%);
+  --glass-bg-strong: rgb(255 255 255 / 82%);
+  --glass-edge: rgb(255 255 255 / 92%);
+  --glass-inner: rgb(255 255 255 / 55%);
+  --glass-shadow: 0 18px 48px -24px rgba(24, 24, 22, .18), 0 1px 3px rgba(24, 24, 22, .05);
+  --shadow: 0 24px 60px -24px rgba(24, 24, 22, .22), 0 2px 6px rgba(24, 24, 22, .06);
+  color-scheme: light;
+}
+
+[data-skin="vellum"][data-theme="dark"] {
+  --bg: #141416; --panel: #1b1b1e; --panel-2: #242428;
+  --ink: #efede8; --ink-2: #c9c6be; --muted: #928f87;
+  --line: #2a2a30; --line-2: #3d3d46;
+  --accent: #7ec4a8; --accent-bg: #1b2f28;
+  --caution: #e8846c;
+  --alert-note: #8bb4d9; --alert-tip: #7ec4a8; --alert-important: #bca3df;
+  --alert-warning: #e0b46c; --alert-caution: #e8846c;
+
+  --t-system-design: #7ec4a8;
+  --t-dsa: #a3abf2;
+  --t-lld: #e0b46c;
+  --t-ai: #e48a70;
+  --t-golang: #76c5d8;
+  --t-interview-prep: #dc94a8;
+
+  --slab: #101012; --slab-ink: #e4e2dc; --slab-line: #27272d; --slab-chip: #8b8880;
+  --copy-ink: #bfbcb4; --copy-bg: #222226; --copy-line: #383840;
+
+  --hl-comment: #7d7b74; --hl-keyword: #d8d5ce; --hl-type: #7ec4d1;
+  --hl-string: #94c79a; --hl-number: #cfa6de; --hl-function: #e5997d;
+  --hl-variable: #e4e2dc; --hl-params: #bcb9b1; --hl-meta: #8e8b84; --hl-property: #93b9db;
+  --hl-deletion: #e8846c; --hl-diff-add: #94c79a; --hl-diff-add-bg: #94c79a1c;
+  --hl-diff-del: #e8846c; --hl-diff-del-bg: #e8846c1c;
+
+  --glass-bg: rgb(30 30 35 / 62%);
+  --glass-bg-strong: rgb(32 32 38 / 80%);
+  --glass-edge: rgb(255 255 255 / 16%);
+  --glass-inner: rgb(255 255 255 / 8%);
+  --glass-shadow: 0 24px 64px -22px rgba(0, 0, 0, .72), 0 1px 2px rgba(255, 255, 255, .06);
+  --shadow: 0 24px 64px -20px rgba(0, 0, 0, .82), 0 2px 8px rgba(0, 0, 0, .42);
+  color-scheme: dark;
+}
+
+[data-skin="vellum"] body.study-reader .doc-head h1,
+[data-skin="vellum"] body.study-reader .doc h2,
+[data-skin="vellum"] body.study-reader .doc h3 {
+  font-weight: 500;
+  font-optical-sizing: auto;
+}
+[data-skin="vellum"] body.study-reader .doc .callout {
+  border: 1px solid color-mix(in srgb, var(--tone) 20%, var(--line));
+  border-left: 3px solid var(--tone);
+  border-radius: 11px;
+}
+
+.skin-prev[data-skin="vellum"] .sp-h {
+  font-family: 'Newsreader', Georgia, serif;
+  font-weight: 500;
+  font-size: 16px;
+}
+.skin-prev[data-skin="vellum"] .sp-kick { color: var(--accent); }

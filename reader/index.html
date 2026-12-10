@@ -6,18 +6,24 @@
 <title>Prep Reader</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600;7..72,700&family=Inter+Tight:wght@500;600;700&family=Recursive:CASL,wght@0..1,400..700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="app.css?v=20261117-one-rail-1">
-<link rel="stylesheet" href="themes/paper.css?v=20261103-four-themes-3">
-<link rel="stylesheet" href="themes/marginalia.css?v=20261103-four-themes-7">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Literata:opsz,wght@7..72,400;7..72,600;7..72,700&family=Inter+Tight:wght@500;600;700&family=Recursive:CASL,wght@0..1,400..700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css?v=track-ux-1">
+<link rel="stylesheet" href="themes/paper.css?v=20261210-polish-1">
+<link rel="stylesheet" href="themes/marginalia.css?v=20261210-seamless-fig-1">
 <link rel="stylesheet" href="themes/letterpress.css?v=20261103-four-themes-7">
-<link rel="stylesheet" href="themes/blueprint.css?v=20261103-blueprint-2">
-<link rel="stylesheet" href="notebook.css?v=20261117-one-rail-1">
+<link rel="stylesheet" href="themes/blueprint.css?v=20261210-seamless-fig-1">
+<link rel="stylesheet" href="notebook.css?v=20261210-polish-1">
 <link rel="stylesheet" href="fonts.css?v=20261103-journal-1">
-<link rel="stylesheet" href="lab-notebook.css?v=20261117-one-rail-1">
-<link rel="stylesheet" href="themes/cut-paste.css?v=20261117-one-rail-1">
-<link rel="stylesheet" href="themes/night-journal.css?v=20261117-one-rail-1">
+<link rel="stylesheet" href="lab-notebook.css?v=figure-viewer-3">
+<link rel="stylesheet" href="themes/vellum.css?v=track-ux-1">
+<link rel="stylesheet" href="themes/eink.css?v=track-ux-1">
+<link rel="stylesheet" href="themes/obsidian.css?v=track-ux-1">
+<link rel="stylesheet" href="themes/press.css?v=20261210-press-1">
+<link rel="stylesheet" href="themes/cut-paste.css?v=20261210-seamless-fig-1">
+<link rel="stylesheet" href="themes/night-journal.css?v=20261210-seamless-fig-1">
 <link rel="stylesheet" href="themes/chalk.css?v=20261117-one-rail-1">
+<link rel="stylesheet" href="surfaces.css?v=4">
+<link rel="stylesheet" href="experience.css?v=lg-anim-1">
 <script>
   // Set the theme before first paint so the page never flashes the wrong ground.
   (function () {
@@ -28,15 +34,14 @@
       : (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
     // Light and dark hold different theme sets; see SKINS in app.js, which
     // keeps its own copy of these lists and must agree with them.
-    var sets = { light: ['paper', 'marginalia', 'letterpress', 'blueprint', 'cut-paste'],
-                 dark: ['paper', 'marginalia', 'letterpress', 'night-journal', 'chalk'] };
-    var retired = { classic: 'paper', notebook: 'paper', nordic: 'paper', pastel: 'paper',
-                    minimal: 'paper', workbook: 'marginalia', sepia: 'marginalia',
+    var sets = { light: ['vellum', 'eink', 'press', 'paper', 'marginalia', 'letterpress', 'blueprint', 'cut-paste'],
+                 dark: ['vellum', 'obsidian', 'eink', 'press', 'paper', 'marginalia', 'letterpress', 'night-journal', 'chalk'] };
+    var retired = { classic: 'vellum', notebook: 'vellum', nordic: 'vellum', pastel: 'vellum',
+                    minimal: 'vellum', studio: 'vellum', workbook: 'marginalia', sepia: 'marginalia',
                     ink: 'letterpress', swiss: 'letterpress', console: 'blueprint',
                     tokyo: 'blueprint', terminal: 'chalk' };
     var skin = null;
-    try { skin = localStorage.getItem('prep.skin.' + shade) || localStorage.getItem('prep.skin'); } catch (e) {}
-    try { if (localStorage.getItem('prep.design') !== 'lab-notebook-1') skin = null; } catch (e) { skin = null; }
+    try { skin = localStorage.getItem('prep.skin.' + shade); } catch (e) {}
     if (retired[skin]) skin = retired[skin];
     if (sets[shade].indexOf(skin) < 0) skin = sets[shade][0];
     document.documentElement.dataset.skin = skin;
@@ -50,25 +55,72 @@
 <div id="shell">
 
   <header class="topbar">
-    <button class="tool panel-btn" id="t-rail" title="Show or hide the library (\)" aria-pressed="true"><svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><path d="M6 2.5v11"/></svg></button>
-    <div class="wordmark">PREP<span>.</span></div>
+    <button type="button" class="tool panel-btn" id="t-rail" title="Show or hide the library (\)" aria-label="Library sidebar" aria-controls="rail" aria-expanded="true"><svg viewBox="0 0 16 16" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><path d="M6 2.5v11"/></svg></button>
+    <button type="button" class="wordmark" id="t-home" title="Library home">Prep</button>
+    <div class="topbar-sep" aria-hidden="true"></div>
     <div class="crumb" id="crumb">Loading the library…</div>
     <div class="tools">
-      <button class="tool" id="t-smaller" title="Smaller text">A−</button>
-      <button class="tool" id="t-bigger" title="Larger text">A+</button>
-      <button class="tool icon-tool" id="t-width" title="Reading width (w)" aria-label="Reading width"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h12M5 5 2 8l3 3m6-6 3 3-3 3"/></svg></button>
-      <div class="tool-sep"></div>
-      <button class="tool icon-tool" id="t-skins" title="Choose a palette (y)" aria-label="Choose a palette"><span class="theme-swatch" aria-hidden="true"></span></button>
-      <button class="tool icon-tool" id="t-theme" title="Appearance (t)" aria-label="Appearance: Auto">◐</button>
-      <button class="tool icon-tool" id="t-recall" title="Recall mode (r) — hide answers until clicked" aria-label="Recall mode" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8s2.3-3.5 6-3.5S14 8 14 8s-2.3 3.5-6 3.5S2 8 2 8Z"/><circle cx="8" cy="8" r="1.7"/><path d="M2 14 14 2"/></svg></button>
+      <button type="button" class="tool icon-tool" id="t-search" title="Search notes" aria-label="Search notes"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg></button>
+      <div class="reading-tools" role="group" aria-label="Reading controls">
+      <div class="contents-wrap" id="note-contents-wrap" hidden>
+        <button type="button" class="tool tool-pill" id="t-note-contents" title="Contents (o)" aria-label="Contents" aria-controls="note-contents" aria-expanded="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4h7M6 8h7M6 12h7M3 4h.1M3 8h.1M3 12h.1"/></svg><span>Contents</span></button>
+        <nav class="appear-pop contents-pop" id="note-contents" aria-label="On this page" hidden>
+          <p class="contents-label">On this page</p>
+          <div class="contents-list" id="note-contents-list"></div>
+        </nav>
+      </div>
+      <div class="appear-wrap">
+        <button class="tool tool-pill" id="t-appear" title="Reading options (t / y / w)" aria-label="Reading options" aria-controls="appear-pop" aria-expanded="false"><span class="theme-swatch" aria-hidden="true"></span><span>Aa</span></button>
+        <div class="appear-pop" id="appear-pop" role="dialog" aria-label="Reading appearance" hidden>
+          <div class="ap-row">
+            <span class="ap-label">Appearance</span>
+            <div class="ap-seg" id="ap-mode" role="group" aria-label="Color mode">
+              <button type="button" data-mode="light">Light</button>
+              <button type="button" data-mode="dark">Dark</button>
+              <button type="button" data-mode="auto">Auto</button>
+            </div>
+          </div>
+          <div class="ap-row">
+            <div class="ap-head">
+              <span class="ap-label">Theme</span>
+              <button type="button" class="ap-link" id="t-skins">Gallery</button>
+            </div>
+            <div class="ap-themes" id="ap-themes"></div>
+          </div>
+          <div class="ap-row ap-inline">
+            <span class="ap-label">Text size</span>
+            <div class="ap-stepper">
+              <button type="button" id="t-smaller" title="Smaller text" aria-label="Smaller text">A−</button>
+              <span class="ap-val" id="ap-fs">18px</span>
+              <button type="button" id="t-bigger" title="Larger text" aria-label="Larger text">A+</button>
+            </div>
+          </div>
+          <div class="ap-row">
+            <span class="ap-label">Width</span>
+            <div class="ap-seg" id="ap-width" role="group" aria-label="Reading width">
+              <button type="button" data-width="narrow">Narrow</button>
+              <button type="button" data-width="normal">Standard</button>
+              <button type="button" data-width="wide">Wide</button>
+            </div>
+          </div>
+          <div class="ap-foot">
+            <button type="button" class="ap-link" id="ap-keys">Shortcuts <kbd>?</kbd></button>
+            <button type="button" class="tool tool-pill" id="t-recall" title="Recall mode (r)" aria-pressed="false">Recall</button>
+          </div>
+        </div>
+      </div>
       <button class="tool icon-tool" id="t-focus" title="Focus mode (f) — hide sidebars" aria-label="Focus mode" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 2H2v3m9-3h3v3M2 11v3h3m9-3v3h-3"/></svg></button>
+      </div>
       <button class="tool panel-btn" id="t-outline" title="Show or hide the contents (o)" aria-pressed="true"><svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><path d="M10 2.5v11"/></svg></button>
     </div>
     <div class="progress"><i id="progress-bar"></i></div>
   </header>
 
+  <div class="rail-scrim" id="rail-scrim" aria-hidden="true"></div>
   <nav class="rail" id="rail" aria-label="Library">
+    <div id="rail-track-head" class="rail-track-head" hidden></div>
     <button class="searchbtn" id="open-palette">
+      <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg>
       <span id="search-label">Search notes</span>
       <kbd>⌘K</kbd>
     </button>
@@ -91,9 +143,21 @@
 
 <div class="palette-veil" id="palette-veil" hidden>
   <div class="palette" role="dialog" aria-label="Search">
-    <input id="palette-input" type="text" placeholder="Search notes and sections, or type a command like “recall”…"
-           autocomplete="off" spellcheck="false">
-    <div class="results" id="palette-results"></div>
+    <div class="palette-query">
+      <input id="palette-input" type="text" role="combobox" aria-label="Search the library" aria-autocomplete="list" aria-controls="palette-results" aria-expanded="false" placeholder="Search the library…"
+             autocomplete="off" spellcheck="false">
+      <button type="button" class="tool icon-tool" id="palette-close" aria-label="Close search" title="Close search (Esc)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"/></svg></button>
+    </div>
+    <div class="ap-seg palette-filters" id="palette-filters" role="group" aria-label="Search scope">
+      <button type="button" data-scope="all" aria-pressed="true">All</button>
+      <button type="button" data-scope="notes" aria-pressed="false">Notes</button>
+      <button type="button" data-scope="sections" aria-pressed="false">Sections</button>
+      <button type="button" data-scope="code" aria-pressed="false">Code</button>
+      <button type="button" data-scope="text" aria-pressed="false">Full text</button>
+      <button type="button" data-scope="actions" aria-pressed="false">Actions</button>
+    </div>
+    <div class="results" id="palette-results" role="listbox" aria-label="Search results"></div>
+    <span class="palette-status" id="palette-status" role="status"></span>
     <div class="foot">
       <span>↑↓ move</span><span>↵ open</span><span>esc close</span><span><kbd>?</kbd> shortcuts</span>
       <span id="palette-scope">titles &amp; sections</span>
@@ -108,7 +172,7 @@
       <button type="button" class="skins-auto" id="skins-auto" aria-pressed="false">Match system</button>
     </div>
     <div class="skins-grid" id="skins-grid"></div>
-    <div class="foot"><span>The content stays the same. esc to close</span></div>
+    <div class="foot"><span>Esc to close</span></div>
   </div>
 </div>
 
@@ -132,6 +196,7 @@
       <div class="key"><span>Mark this note complete, or undo</span><span><kbd>m</kbd></span></div>
       <div class="key"><span>Copy a section link</span><span>hover a heading, click #</span></div>
       <p class="sec">Pictures</p>
+      <div class="key"><span>Open a diagram</span><span>double-click or focus and press <kbd>Enter</kbd></span></div>
       <div class="key"><span>Zoom in / out / fit</span><span><kbd>+</kbd><kbd>−</kbd><kbd>0</kbd></span></div>
     </div>
     <div class="foot"><span><kbd>?</kbd> or esc to close</span></div>
@@ -141,7 +206,7 @@
 <div class="lightbox" id="lightbox" role="dialog" aria-label="Picture viewer" hidden>
   <div class="lightbox-tools">
     <button class="tool" data-zoom="-1" title="Zoom out (−)">−</button>
-    <button class="tool" data-zoom="0" id="lb-scale" title="Fit to screen (0)">100%</button>
+    <button class="tool" data-zoom="0" title="Fit to screen (0)">Fit</button>
     <button class="tool" data-zoom="1" title="Zoom in (+)">+</button>
     <button class="tool" data-close title="Close (esc)">✕</button>
   </div>
@@ -167,7 +232,7 @@
 <script src="vendor/hljs-lang/c.min.js"></script>
 <script src="vendor/hljs-lang/javascript.min.js"></script>
 <script src="vendor/hljs-lang/typescript.min.js"></script>
-<script src="app.js?v=20261117-one-rail-1"></script>
+<script src="app.js?v=lg-anim-1"></script>
 
 </body>
 </html>

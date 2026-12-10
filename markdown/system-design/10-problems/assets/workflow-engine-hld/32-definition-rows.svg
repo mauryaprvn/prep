@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="936" height="388" viewBox="0 0 936 388" role="img" aria-labelledby="title desc">
+<title id="title">Definition versions, alias, and worker contracts</title>
+<desc id="desc">Version 17 and version 18 coexist. The prod alias moves from generation 41 to 42, while run r123 retains version 17 and its handler contract.</desc>
+<defs>
+<marker id="line" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7Z" fill="#667168"/></marker>
+<marker id="active" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7Z" fill="#66765c"/></marker>
+<marker id="derived" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7Z" fill="#596d7d"/></marker>
+</defs>
+<style>text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }</style>
+<rect x="0" y="0" width="936" height="388" rx="0" fill="#ffffff" stroke="none" stroke-dasharray=""/>
+<text x="20" y="24" font-size="16" font-weight="700" fill="#272b28" text-anchor="start" class="mono">definitions</text>
+<text x="916" y="24" font-size="13" font-weight="400" fill="#535b55" text-anchor="end" class="sans">PK (ns, workflow_type, version)</text>
+<rect x="20" y="33" width="896" height="81" rx="3" fill="#ffffff" stroke="#d8dcd6" stroke-dasharray=""/>
+<rect x="21" y="34" width="894" height="25" rx="0" fill="#f5f6f4" stroke="none" stroke-dasharray=""/>
+<rect x="21" y="60" width="894" height="26" rx="0" fill="#eff2eb" stroke="none" stroke-dasharray=""/>
+<path d="M20 60h896" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="29" y="79" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">ns</text>
+<text x="89" y="79" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">create_cluster</text>
+<text x="251" y="79" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">17</text>
+<text x="338" y="79" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">…a904</text>
+<text x="475" y="79" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">ReserveCapacity</text>
+<path d="M20 87h896" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="29" y="106" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">ns</text>
+<text x="89" y="106" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">create_cluster</text>
+<text x="251" y="106" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">18</text>
+<text x="338" y="106" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">…34bf</text>
+<text x="475" y="106" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">ReserveCapacity</text>
+<text x="29" y="52" font-size="13" font-weight="650" fill="#272b28" text-anchor="start" class="mono">ns</text>
+<path d="M80 33v81" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="89" y="52" font-size="13" font-weight="650" fill="#272b28" text-anchor="start" class="mono">workflow_type</text>
+<path d="M242 33v81" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="251" y="52" font-size="13" font-weight="650" fill="#272b28" text-anchor="start" class="mono">version</text>
+<path d="M329 33v81" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="338" y="52" font-size="13" font-weight="650" fill="#272b28" text-anchor="start" class="mono">plan_hash</text>
+<path d="M466 33v81" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="475" y="52" font-size="13" font-weight="650" fill="#272b28" text-anchor="start" class="mono">entry_step</text>
+<text x="20" y="140" font-size="16" font-weight="700" fill="#272b28" text-anchor="start" class="mono">definition_aliases</text>
+<text x="916" y="140" font-size="13" font-weight="400" fill="#535b55" text-anchor="end" class="sans">PK (ns, workflow_type, alias) · FK (ns, workflow_type, version)</text>
+<rect x="20" y="149" width="896" height="54" rx="3" fill="#ffffff" stroke="#d8dcd6" stroke-dasharray=""/>
+<rect x="21" y="150" width="894" height="25" rx="0" fill="#f5f6f4" stroke="none" stroke-dasharray=""/>
+<rect x="21" y="176" width="894" height="26" rx="0" fill="#eef1f2" stroke="none" stroke-dasharray=""/>
+<path d="M20 176h896" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="29" y="195" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">ns</text>
+<text x="89" y="195" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">create_cluster</text>
+<text x="251" y="195" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">prod</text>
+<text x="331" y="195" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">17 → 18</text>
+<text x="418" y="195" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">41 → 42</text>
+<text x="29" y="168" font-size="13" font-weight="650" fill="#272b28" text-anchor="start" class="mono">ns</text>
+<path d="M80 149v54" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="89" y="168" font-size="13" font-weight="650" fill="#272b28" text-anchor="start" class="mono">workflow_type</text>
+<path d="M242 149v54" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="251" y="168" font-size="13" font-weight="650" fill="#272b28" text-anchor="start" class="mono">alias</text>
+<path d="M322 149v54" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="331" y="168" font-size="13" font-weight="650" fill="#272b28" text-anchor="start" class="mono">version</text>
+<path d="M409 149v54" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="418" y="168" font-size="13" font-weight="650" fill="#272b28" text-anchor="start" class="mono">generation</text>
+<text x="20" y="233" font-size="16" font-weight="700" fill="#272b28" text-anchor="start" class="mono">queue_contracts</text>
+<text x="916" y="233" font-size="13" font-weight="400" fill="#535b55" text-anchor="end" class="sans">PK (ns, queue) · contract excerpt</text>
+<rect x="20" y="242" width="896" height="81" rx="3" fill="#ffffff" stroke="#d8dcd6" stroke-dasharray=""/>
+<rect x="21" y="243" width="894" height="25" rx="0" fill="#f5f6f4" stroke="none" stroke-dasharray=""/>
+<rect x="21" y="269" width="894" height="26" rx="0" fill="#eff2eb" stroke="none" stroke-dasharray=""/>
+<path d="M20 269h896" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="29" y="288" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">ns</text>
+<text x="89" y="288" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">cp.create.v1</text>
+<text x="251" y="288" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">CreateControlPlaneV1</text>
+<text x="496" y="288" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">controlplane-v1</text>
+<path d="M20 296h896" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="29" y="315" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">ns</text>
+<text x="89" y="315" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">cp.create.v2</text>
+<text x="251" y="315" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">CreateControlPlaneV2</text>
+<text x="496" y="315" font-size="14" font-weight="400" fill="#272b28" text-anchor="start" class="mono">controlplane-v2</text>
+<text x="29" y="261" font-size="13" font-weight="650" fill="#272b28" text-anchor="start" class="mono">ns</text>
+<path d="M80 242v81" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="89" y="261" font-size="13" font-weight="650" fill="#272b28" text-anchor="start" class="mono">queue</text>
+<path d="M242 242v81" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="251" y="261" font-size="13" font-weight="650" fill="#272b28" text-anchor="start" class="mono">handler_contract</text>
+<path d="M487 242v81" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="496" y="261" font-size="13" font-weight="650" fill="#272b28" text-anchor="start" class="mono">worker_group</text>
+<text x="20" y="355" font-size="14" font-weight="650" fill="#272b28" text-anchor="start" class="sans">Execution database</text>
+<text x="180" y="355" font-size="14" font-weight="400" fill="#66765c" text-anchor="start" class="mono">runs[ns, r123].version = 17</text>
+</svg>

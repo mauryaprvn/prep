@@ -1,0 +1,1344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Monotonic Stack &amp; Queue — 2D Staircase Swiss-Knife Visualizer</title>
+<style>
+  :root {
+    --bg: #fafaf9;
+    --card: #ffffff;
+    --panel: #f5f5f4;
+    --ink: #292524;
+    --ink-soft: #44403c;
+    --muted: #78716c;
+    --rule: #d6d3d1;
+    --grid: #e7e5e4;
+    --terra: #c96f4a;
+    --terra-d: #9a4d30;
+    --terra-bg: #fdf0ea;
+    --sage: #6f8c75;
+    --sage-d: #506b56;
+    --sage-bg: #edf3ee;
+    --sage-t: #3f5745;
+    --sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: var(--sans);
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.5;
+    padding: 20px 24px 48px;
+  }
+  .wrap { max-width: 1240px; margin: 0 auto; }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    border-bottom: 1.5px solid var(--rule);
+    padding-bottom: 12px;
+    margin-bottom: 16px;
+  }
+  header h1 { font-size: 21px; font-weight: 700; color: var(--ink); letter-spacing: -0.2px; }
+  header p { font-size: 13px; color: var(--muted); }
+  .pill-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 14px;
+  }
+  .group-tag {
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.7px;
+    text-transform: uppercase;
+    color: var(--muted);
+    align-self: center;
+    margin: 0 4px 0 8px;
+  }
+  .group-tag:first-child { margin-left: 0; }
+  .pill {
+    border: 1px solid var(--rule);
+    background: var(--card);
+    color: var(--ink-soft);
+    font-family: var(--sans);
+    font-size: 12.5px;
+    font-weight: 500;
+    padding: 5px 11px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all 0.12s ease;
+  }
+  .pill:hover { border-color: var(--ink-soft); }
+  .pill.active {
+    background: var(--ink);
+    color: #fff;
+    border-color: var(--ink);
+    font-weight: 600;
+  }
+  .meta-strip {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .meta-box {
+    background: var(--card);
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+    padding: 9px 12px;
+  }
+  .meta-box .k {
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 2px;
+  }
+  .meta-box .v {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .meta-box .v.terra { color: var(--terra-d); }
+  .meta-box .v.sage { color: var(--sage-t); }
+
+  .stage {
+    display: grid;
+    grid-template-columns: 1.38fr 1fr;
+    gap: 16px;
+    align-items: start;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--rule);
+    border-radius: 10px;
+    padding: 16px;
+  }
+  .card-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+    gap: 10px;
+  }
+  .card-title {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.7px;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  button.ctrl {
+    border: 1px solid var(--rule);
+    background: var(--panel);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 12.5px;
+    font-weight: 600;
+    padding: 5px 11px;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  button.ctrl:hover { border-color: var(--ink-soft); background: #eceae7; }
+  button.ctrl.primary { background: var(--terra); border-color: var(--terra-d); color: #fff; }
+  button.ctrl.primary:hover { background: var(--terra-d); }
+  .step-count {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--muted);
+    margin-left: 4px;
+  }
+
+  #plot-svg {
+    width: 100%;
+    height: auto;
+    display: block;
+    user-select: none;
+  }
+
+  .event-banner {
+    margin-top: 10px;
+    padding: 10px 13px;
+    border-radius: 7px;
+    border: 1px solid var(--rule);
+    background: var(--panel);
+    font-size: 13px;
+    color: var(--ink);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+  }
+  .event-banner.terra { background: var(--terra-bg); border-color: var(--terra); color: var(--terra-d); }
+  .event-banner.sage { background: var(--sage-bg); border-color: var(--sage); color: var(--sage-t); }
+  .badge-inline {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--ink);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+
+  .code-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-bottom: 14px;
+  }
+  .code-row {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 7px 10px;
+    border-radius: 6px;
+    border: 1px solid transparent;
+    background: var(--panel);
+    font-family: var(--mono);
+    font-size: 12.5px;
+    color: var(--ink-soft);
+    transition: all 0.14s ease;
+    white-space: pre-wrap;
+  }
+  .code-row.hl-terra {
+    background: var(--terra-bg);
+    border-color: var(--terra);
+    color: var(--terra-d);
+    font-weight: 600;
+  }
+  .code-row.hl-sage {
+    background: var(--sage-bg);
+    border-color: var(--sage);
+    color: var(--sage-t);
+    font-weight: 600;
+  }
+  .code-row.hl-ink {
+    background: #e7e5e4;
+    border-color: var(--ink-soft);
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .code-row .bspace { width: 22px; flex-shrink: 0; display: flex; justify-content: center; }
+
+  .state-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .state-row {
+    background: var(--panel);
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    padding: 8px 11px;
+  }
+  .state-row .sk {
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+  .chips { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; min-height: 24px; }
+  .chip {
+    font-family: var(--mono);
+    font-size: 12px;
+    padding: 2px 7px;
+    border-radius: 5px;
+    border: 1px solid var(--rule);
+    background: #fff;
+    color: var(--ink);
+  }
+  .chip.front { background: var(--sage-bg); border-color: var(--sage-d); color: var(--sage-t); font-weight: 700; }
+  .chip.back { background: var(--terra-bg); border-color: var(--terra-d); color: var(--terra-d); font-weight: 700; }
+  .chip.ans { background: var(--ink); border-color: var(--ink); color: #fff; font-weight: 700; }
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    margin-top: 10px;
+    font-size: 12px;
+    color: var(--muted);
+    align-items: center;
+  }
+  .leg-item { display: inline-flex; align-items: center; gap: 5px; }
+  .leg-dot { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
+  .leg-dot.alive { background: var(--sage); border: 1.5px solid var(--sage-d); }
+  .leg-dot.new { background: var(--terra); border: 1.5px solid var(--terra-d); }
+  .leg-dot.dead { background: #fff; border: 1.5px dashed var(--muted); }
+  .kbd {
+    font-family: var(--mono);
+    font-size: 11px;
+    background: var(--panel);
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    padding: 1px 5px;
+    color: var(--ink-soft);
+  }
+
+  .summary-table-wrap {
+    margin-top: 22px;
+    background: var(--card);
+    border: 1px solid var(--rule);
+    border-radius: 10px;
+    padding: 16px;
+    overflow-x: auto;
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 8px; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--grid); }
+  th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted); background: var(--panel); }
+  td code { font-family: var(--mono); font-size: 11.8px; color: var(--ink); }
+  tr.clickable { cursor: pointer; }
+  tr.clickable:hover td { background: var(--panel); }
+
+  @media (max-width: 960px) {
+    .stage { grid-template-columns: 1fr; }
+    .meta-strip { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>2D Dominance Staircase — Interactive Swiss Knife</h1>
+      <p>Pick any problem, step through the 2D plot, and watch each geometric event light up its exact Go line.</p>
+    </div>
+    <div style="font-size:12px;color:var(--muted);">
+      Shortcuts: <span class="kbd">←</span> <span class="kbd">→</span> step · <span class="kbd">Space</span> play/pause · <span class="kbd">R</span> reset
+    </div>
+  </header>
+
+  <div class="pill-bar" id="pill-bar"></div>
+
+  <div class="meta-strip">
+    <div class="meta-box"><div class="k">1. Y-Axis &amp; Winner</div><div class="v" id="m-winner"></div></div>
+    <div class="meta-box"><div class="k">2. Staircase Direction</div><div class="v sage" id="m-dir"></div></div>
+    <div class="meta-box"><div class="k">3. Left Cutoff</div><div class="v" id="m-left"></div></div>
+    <div class="meta-box"><div class="k">4. Answer Hook</div><div class="v terra" id="m-hook"></div></div>
+  </div>
+
+  <div class="stage">
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title" id="plot-heading">2D Plot</div>
+        <div class="controls">
+          <button class="ctrl" id="btn-reset">Reset</button>
+          <button class="ctrl" id="btn-prev">← Prev</button>
+          <button class="ctrl primary" id="btn-next">Next →</button>
+          <button class="ctrl" id="btn-play">Play</button>
+          <span class="step-count" id="step-count">0 / 0</span>
+        </div>
+      </div>
+      <svg id="plot-svg" viewBox="0 0 680 390" xmlns="http://www.w3.org/2000/svg"></svg>
+      <div class="event-banner" id="event-banner"></div>
+      <div class="legend">
+        <span class="leg-item"><span class="leg-dot alive"></span> survivor on staircase</span>
+        <span class="leg-item"><span class="leg-dot new"></span> current arrival i</span>
+        <span class="leg-item"><span class="leg-dot dead"></span> dominated / retired</span>
+        <span class="leg-item"><span class="badge-inline" style="width:16px;height:16px;font-size:10px;">1</span> matches active Go line</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title">Go Core Lines Signalled by Graph</div>
+        <span id="prob-io" style="font-family:var(--mono);font-size:11.5px;color:var(--muted);"></span>
+      </div>
+      <div class="code-list" id="code-list"></div>
+      <div class="state-grid">
+        <div class="state-row">
+          <div class="sk" id="struct-label">Staircase (left = front/bottom -> right = back/top)</div>
+          <div class="chips" id="struct-chips"></div>
+        </div>
+        <div class="state-row">
+          <div class="sk">Running Answer</div>
+          <div class="chips" id="ans-chips"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="summary-table-wrap">
+    <div class="card-title">Swiss-Knife Quick Map (click any row to load its 2D walkthrough)</div>
+    <table>
+      <thead>
+        <tr>
+          <th>Problem</th>
+          <th>Y-Axis &amp; Winner</th>
+          <th>Left Cutoff</th>
+          <th>Hook</th>
+          <th>2-Line Signal</th>
+        </tr>
+      </thead>
+      <tbody id="summary-body"></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+// ==================== TRACE GENERATORS FOR ALL 11 PROBLEMS ====================
+
+function buildNGE() {
+  const a = [2, 1, 2, 4, 3];
+  const st = [];
+  const dead = new Set();
+  const ans = Array(a.length).fill(-1);
+  const steps = [];
+  steps.push({ i: -1, st: [...st], dead: new Set(dead), ans: [...ans], hl: [], badge: null, tone: "", msg: "Initial empty staircase. Bigger wins -> downward staircase; answers write on DEATH." });
+  for (let i = 0; i < a.length; i++) {
+    while (st.length > 0 && a[st[st.length - 1]] < a[i]) {
+      const j = st.pop();
+      dead.add(j);
+      ans[j] = a[i];
+      steps.push({
+        i, st: [...st], dead: new Set(dead), ans: [...ans],
+        killZone: { x: i, y: a[i], mode: "below" },
+        focusKill: j,
+        hl: [1], badge: 1, tone: "terra",
+        msg: `i=${i} (val ${a[i]}) kills j=${j} (val ${a[j]}) in its below-left kill zone -> ans[${j}] = ${a[i]}.`
+      });
+    }
+    st.push(i);
+    steps.push({
+      i, st: [...st], dead: new Set(dead), ans: [...ans],
+      hl: [2], badge: 2, tone: "sage",
+      msg: `No weaker top left. Push (${i}, ${a[i]}) onto right end of downward staircase.`
+    });
+  }
+  return {
+    id: "nge", group: "Stack", label: "LC 496 Next Greater",
+    io: "a=[2,1,2,4,3] -> [4,2,4,-1,-1]",
+    winner: "a[j], Bigger wins", dir: "Downward (big -> small)", left: "None (Stack)", hook: "Death (inside pop, <)",
+    ruleShort: "for a[top] < a[i] { ans[pop()] = a[i] }",
+    arr: a, yMax: 5, yMin: 0, xLabels: ["0","1","2","3","4"], yTitle: "a[j]",
+    code: [
+      { b: 1, t: "for len(st)>0 && a[top] < a[i] { j := pop(); ans[j] = a[i] }", cls: "hl-terra" },
+      { b: 2, t: "st = append(st, i)  // leftovers keep default -1", cls: "hl-sage" }
+    ],
+    steps
+  };
+}
+
+function buildPrevGreater() {
+  const a = [2, 1, 2, 4, 3];
+  const st = [];
+  const dead = new Set();
+  const ans = Array(a.length).fill(-1);
+  const steps = [];
+  steps.push({ i: -1, st: [...st], dead: new Set(dead), ans: [...ans], hl: [], badge: null, tone: "", msg: "Bigger wins -> downward staircase. Pop <= to clear equal blockers, then read surviving top on BIRTH." });
+  for (let i = 0; i < a.length; i++) {
+    while (st.length > 0 && a[st[st.length - 1]] <= a[i]) {
+      const j = st.pop();
+      dead.add(j);
+      steps.push({
+        i, st: [...st], dead: new Set(dead), ans: [...ans],
+        killZone: { x: i, y: a[i], mode: "below" }, focusKill: j,
+        hl: [1], badge: 1, tone: "terra",
+        msg: `i=${i} (val ${a[i]}) discards j=${j} (val ${a[j]} <= ${a[i]}) — cannot be a strictly taller left wall.`
+      });
+    }
+    const surv = st.length > 0 ? st[st.length - 1] : -1;
+    ans[i] = surv >= 0 ? a[surv] : -1;
+    steps.push({
+      i, st: [...st], dead: new Set(dead), ans: [...ans],
+      birthLink: surv >= 0 ? [i, surv] : null,
+      hl: [2], badge: 2, tone: "sage",
+      msg: surv >= 0
+        ? `BIRTH at i=${i}: right-end survivor is (${surv}, ${a[surv]}) -> ans[${i}] = ${a[surv]}.`
+        : `BIRTH at i=${i}: staircase empty -> no taller bar on left, ans[${i}] = -1.`
+    });
+    st.push(i);
+    steps.push({
+      i, st: [...st], dead: new Set(dead), ans: [...ans],
+      hl: [3], badge: 3, tone: "",
+      msg: `Push (${i}, ${a[i]}) onto right end.`
+    });
+  }
+  return {
+    id: "prev", group: "Stack", label: "Prev Greater",
+    io: "a=[2,1,2,4,3] -> [-1,2,-1,-1,4]",
+    winner: "a[j], Bigger wins", dir: "Downward (big -> small)", left: "None (Stack)", hook: "Birth (after pop, <=)",
+    ruleShort: "for a[top] <= a[i] { pop() }; ans[i] = a[top]",
+    arr: a, yMax: 5, yMin: 0, xLabels: ["0","1","2","3","4"], yTitle: "a[j]",
+    code: [
+      { b: 1, t: "for len(st)>0 && a[top] <= a[i] { pop() }  // discard <= blockers", cls: "hl-terra" },
+      { b: 2, t: "if len(st)>0 { ans[i] = a[st[top]] }       // BIRTH: read survivor", cls: "hl-sage" },
+      { b: 3, t: "st = append(st, i)", cls: "hl-ink" }
+    ],
+    steps
+  };
+}
+
+function buildCircular() {
+  const base = [1, 2, 1];
+  const n = base.length;
+  const a = [1, 2, 1, 1, 2, 1];
+  const st = [];
+  const dead = new Set();
+  const ans = Array(n).fill(-1);
+  const steps = [];
+  steps.push({ i: -1, st: [], dead: new Set(), ans: [...ans], lapX: 2.5, hl: [], badge: null, tone: "", msg: "Stretch x-axis to 2n. Lap 1 pushes real dots; Lap 2 only kills leftover waiters." });
+  for (let i = 0; i < 2 * n; i++) {
+    const idx = i % n;
+    while (st.length > 0 && a[st[st.length - 1]] < a[i]) {
+      const j = st.pop();
+      dead.add(j);
+      ans[j] = a[i];
+      steps.push({
+        i, st: [...st], dead: new Set(dead), ans: [...ans], lapX: 2.5,
+        killZone: { x: i, y: a[i], mode: "below" }, focusKill: j,
+        hl: [1], badge: 1, tone: "terra",
+        msg: `Lap ${i < n ? 1 : 2}: pos ${i} (val ${a[i]}) kills j=${j} -> ans[${j}] = ${a[i]}.`
+      });
+    }
+    if (i < n) {
+      st.push(idx);
+      steps.push({
+        i, st: [...st], dead: new Set(dead), ans: [...ans], lapX: 2.5,
+        hl: [2], badge: 2, tone: "sage",
+        msg: `Lap 1 (i=${i} < ${n}): push (${i}, ${a[i]}) onto staircase.`
+      });
+    } else {
+      steps.push({
+        i, st: [...st], dead: new Set(dead), ans: [...ans], lapX: 2.5,
+        hl: [2], badge: 2, tone: "",
+        msg: `Lap 2 (i=${i} >= ${n}): kill-only lap, do NOT push.`
+      });
+    }
+  }
+  return {
+    id: "circ", group: "Stack", label: "LC 503 Circular",
+    io: "a=[1,2,1] -> [2,-1,2]",
+    winner: "a[i%n], Bigger wins", dir: "Downward (2n timeline)", left: "None (Stack)", hook: "Death (push only i<n)",
+    ruleShort: "for i<2*n { pop < a[i%n]; if i<n { push(i) } }",
+    arr: a, yMax: 3, yMin: 0, xLabels: ["0","1","2","3(0)","4(1)","5(2)"], yTitle: "a[i%n]",
+    code: [
+      { b: 1, t: "for len(st)>0 && a[top] < a[i%n] { ans[pop()] = a[i%n] }", cls: "hl-terra" },
+      { b: 2, t: "if i < n { st = append(st, i) }  // push on lap 1 only", cls: "hl-sage" }
+    ],
+    steps
+  };
+}
+
+function buildStockSpan() {
+  const a = [100, 80, 60, 70, 60, 75, 85];
+  const st = []; // {idx, span}
+  const dead = new Set();
+  const ans = [];
+  const steps = [];
+  steps.push({ i: -1, st: [], dead: new Set(), ans: [], spans: {}, hl: [], badge: null, tone: "", msg: "Downward staircase of (price, span). Each killed dot hands its accumulated day count to its killer." });
+  const spans = {};
+  for (let i = 0; i < a.length; i++) {
+    let sp = 1;
+    while (st.length > 0 && a[st[st.length - 1]] <= a[i]) {
+      const j = st.pop();
+      dead.add(j);
+      sp += spans[j];
+      steps.push({
+        i, st: [...st], dead: new Set(dead), ans: [...ans], spans: {...spans},
+        killZone: { x: i, y: a[i], mode: "below" }, focusKill: j,
+        hl: [1], badge: 1, tone: "terra",
+        msg: `Day ${i} (${a[i]}) absorbs day ${j} (${a[j]}, span ${spans[j]}) -> today's span = ${sp}.`
+      });
+    }
+    spans[i] = sp;
+    st.push(i);
+    ans.push(sp);
+    steps.push({
+      i, st: [...st], dead: new Set(dead), ans: [...ans], spans: {...spans},
+      hl: [2], badge: 2, tone: "sage",
+      msg: `Push (${i}, ${a[i]}·span ${sp}). Return span = ${sp}.`
+    });
+  }
+  return {
+    id: "span", group: "Stack", label: "LC 901 Stock Span",
+    io: "[100,80,60,70,60,75,85] -> [1,1,1,2,1,4,6]",
+    winner: "price, Bigger wins", dir: "Downward (absorbed runs)", left: "None (Stack)", hook: "Birth (sum popped spans)",
+    ruleShort: "for top.price <= p { span += pop().span }; push",
+    arr: a, yMax: 110, yMin: 50, xLabels: ["0","1","2","3","4","5","6"], yTitle: "price",
+    code: [
+      { b: 1, t: "span := 1; for top.price <= p { span += pop().span }", cls: "hl-terra" },
+      { b: 2, t: "st = append(st, entry{p, span}); return span", cls: "hl-sage" }
+    ],
+    steps
+  };
+}
+
+function buildHistogram() {
+  const h = [2, 1, 5, 6, 2, 3, 0];
+  const st = [];
+  const dead = new Set();
+  let best = 0;
+  const steps = [];
+  steps.push({ i: -1, st: [], dead: new Set(), ans: ["best=0"], hl: [], badge: null, tone: "", msg: "Shorter bar breaks taller rectangle -> SMALLER wins (upward staircase). Virtual 0 at i=6 flushes survivors." });
+  for (let i = 0; i < h.length; i++) {
+    while (st.length > 0 && h[st[st.length - 1]] > h[i]) {
+      const top = st.pop();
+      dead.add(top);
+      const left = st.length > 0 ? st[st.length - 1] : -1;
+      const w = i - left - 1;
+      const area = h[top] * w;
+      if (area > best) best = area;
+      steps.push({
+        i, st: [...st], dead: new Set(dead), ans: [`best=${best}`, `area=${h[top]}x${w}=${area}`],
+        killZone: { x: i, y: h[i], mode: "above" }, focusKill: top,
+        histRect: { left, right: i, height: h[top], label: `${h[top]} x ${w} = ${area}` },
+        hl: [1, 2], badge: 1, tone: "terra",
+        msg: `DEATH of (${top}, h=${h[top]}): left wall=${left}, right wall=${i} -> width=${w}, area=${area} (best=${best}).`
+      });
+    }
+    st.push(i);
+    steps.push({
+      i, st: [...st], dead: new Set(dead), ans: [`best=${best}`],
+      hl: [3], badge: 2, tone: "sage",
+      msg: i === h.length - 1 ? `Flush complete. Best rectangle area = ${best}.` : `Push (${i}, h=${h[i]}) onto upward staircase.`
+    });
+  }
+  return {
+    id: "hist", group: "Two Walls", label: "LC 84 Histogram",
+    io: "h=[2,1,5,6,2,3] -> 10",
+    winner: "h[j], Smaller wins", dir: "Upward (small -> tall)", left: "None (Stack + 0 flush)", hook: "Death: left & right walls",
+    ruleShort: "for h[top] > curr { best = max(best, h[top]*(i-left-1)) }",
+    arr: h, yMax: 7, yMin: 0, xLabels: ["0","1","2","3","4","5","6(0)"], yTitle: "h[j]",
+    code: [
+      { b: 1, t: "for len(st)>0 && h[top] > curr { top := pop()", cls: "hl-terra" },
+      { b: 1, t: "  best = max(best, h[top] * (i - left - 1)) }", cls: "hl-terra" },
+      { b: 2, t: "st = append(st, i)  // walk i = 0..n with curr=0 at n", cls: "hl-sage" }
+    ],
+    steps
+  };
+}
+
+function buildRainWater() {
+  const h = [4, 2, 0, 3, 2, 5];
+  const st = [];
+  const dead = new Set();
+  const layers = [];
+  let total = 0;
+  const steps = [];
+  steps.push({ i: -1, st: [], dead: new Set(), layers: [], ans: ["total=0"], hl: [], badge: null, tone: "", msg: "Taller walls trap water over lower floors -> BIGGER wins (downward staircase). Each pop fills one horizontal layer." });
+  for (let i = 0; i < h.length; i++) {
+    while (st.length > 0 && h[st[st.length - 1]] < h[i]) {
+      const fl = st.pop();
+      dead.add(fl);
+      if (st.length === 0) {
+        steps.push({
+          i, st: [...st], dead: new Set(dead), layers: [...layers], ans: [`total=${total}`],
+          focusKill: fl, hl: [1], badge: 1, tone: "",
+          msg: `Popped (${fl}, h=${h[fl]}), but stack is empty -> no left wall, water spills; break.`
+        });
+        break;
+      }
+      const left = st[st.length - 1];
+      const w = i - left - 1;
+      const topH = Math.min(h[left], h[i]);
+      const depth = topH - h[fl];
+      total += w * depth;
+      if (depth > 0) layers.push({ left, right: i, yBot: h[fl], yTop: topH, label: `${depth}x${w}` });
+      steps.push({
+        i, st: [...st], dead: new Set(dead), layers: [...layers], ans: [`total=${total}`, `+${w*depth}`],
+        focusKill: fl,
+        hl: [1, 2], badge: 1, tone: "terra",
+        msg: `Pop floor (${fl}, h=${h[fl]}): walls (${left}, h=${h[left]}) & (${i}, h=${h[i]}) -> layer ${depth} x ${w} = ${w*depth} (total=${total}).`
+      });
+    }
+    st.push(i);
+    steps.push({
+      i, st: [...st], dead: new Set(dead), layers: [...layers], ans: [`total=${total}`],
+      hl: [3], badge: 2, tone: "sage",
+      msg: `Push (${i}, h=${h[i]}) onto downward staircase.`
+    });
+  }
+  return {
+    id: "rain", group: "Two Walls", label: "LC 42 Rain Water",
+    io: "h=[4,2,0,3,2,5] -> 9",
+    winner: "h[j], Taller wins", dir: "Downward (tall -> low)", left: "None (Stack, no flush)", hook: "Death: horizontal layer",
+    ruleShort: "for h[top] < h[i] { total += (i-left-1)*(min(walls)-h[fl]) }",
+    arr: h, yMax: 6, yMin: 0, xLabels: ["0","1","2","3","4","5"], yTitle: "h[j]", drawBars: true,
+    code: [
+      { b: 1, t: "for h[top] < h[i] { fl := pop(); if empty { break }", cls: "hl-terra" },
+      { b: 1, t: "  total += (i - left - 1) * (min(h[left], h[i]) - h[fl]) }", cls: "hl-terra" },
+      { b: 2, t: "st = append(st, i)", cls: "hl-sage" }
+    ],
+    steps
+  };
+}
+
+function buildSubarrayMins() {
+  const a = [3, 1, 2, 4, 0];
+  const n = 4;
+  const st = [];
+  const dead = new Set();
+  let ans = 0;
+  const steps = [];
+  steps.push({ i: -1, st: [], dead: new Set(), ans: ["sum=0"], hl: [], badge: null, tone: "", msg: "Smaller breaks minimum -> upward staircase. Pop on >= (plus i==n flush) so ties never double-count." });
+  for (let i = 0; i <= n; i++) {
+    while (st.length > 0 && (i === n || a[st[st.length - 1]] >= a[i])) {
+      const top = st.pop();
+      dead.add(top);
+      const left = st.length > 0 ? st[st.length - 1] : -1;
+      const starts = top - left;
+      const ends = i - top;
+      const add = a[top] * starts * ends;
+      ans += add;
+      steps.push({
+        i, st: [...st], dead: new Set(dead), ans: [`sum=${ans}`, `+${a[top]}x${starts}x${ends}=${add}`],
+        focusKill: top,
+        contrib: { left, top, right: i, starts, ends },
+        hl: [1, 2], badge: 1, tone: "terra",
+        msg: `Pop (${top}, val=${a[top]}): left wall=${left} (starts=${starts}), right wall=${i} (ends=${ends}) -> +${add} (sum=${ans}).`
+      });
+    }
+    st.push(i);
+    steps.push({
+      i, st: [...st], dead: new Set(dead), ans: [`sum=${ans}`],
+      hl: [3], badge: 2, tone: "sage",
+      msg: i === n ? `Flush complete. Total sum of subarray minimums = ${ans}.` : `Push (${i}, ${a[i]}) onto upward staircase.`
+    });
+  }
+  return {
+    id: "submin", group: "Two Walls", label: "LC 907 Subarray Mins",
+    io: "a=[3,1,2,4] -> 17",
+    winner: "a[j], Smaller wins", dir: "Upward (>= breaks ties)", left: "None (Stack + i==n flush)", hook: "Death: starts x ends",
+    ruleShort: "for i==n || a[top]>=a[i] { ans += a[top]*(top-left)*(i-top) }",
+    arr: a, yMax: 5, yMin: 0, xLabels: ["0","1","2","3","4(end)"], yTitle: "a[j]",
+    code: [
+      { b: 1, t: "for len(st)>0 && (i==n || a[top] >= a[i]) { top := pop()", cls: "hl-terra" },
+      { b: 1, t: "  ans += a[top] * (top - left) * (i - top) }", cls: "hl-terra" },
+      { b: 2, t: "st = append(st, i)", cls: "hl-sage" }
+    ],
+    steps
+  };
+}
+
+function buildRemoveK() {
+  const a = [1, 4, 3, 2, 2, 1, 9];
+  let k = 3;
+  const st = [];
+  const dead = new Set();
+  const steps = [];
+  steps.push({ i: -1, st: [], dead: new Set(), ans: ["k=3", "st=[]"], hl: [], badge: null, tone: "", msg: "Smaller digit wins (upward staircase), gated by budget k=3. The SURVIVING staircase itself is the answer." });
+  for (let i = 0; i < a.length; i++) {
+    while (st.length > 0 && k > 0 && a[st[st.length - 1]] > a[i]) {
+      const j = st.pop();
+      dead.add(j);
+      k--;
+      steps.push({
+        i, st: [...st], dead: new Set(dead), ans: [`k=${k}`, `st=${st.map(x=>a[x]).join("")||"-"}`],
+        killZone: { x: i, y: a[i], mode: "above" }, focusKill: j,
+        gateLocked: k === 0,
+        hl: [1], badge: 1, tone: "terra",
+        msg: `Digit ${a[i]} kills bigger digit ${a[j]} at pos ${j}. Remaining budget k = ${k}${k===0 ? " (GATE LOCKED!)" : ""}.`
+      });
+    }
+    st.push(i);
+    steps.push({
+      i, st: [...st], dead: new Set(dead), ans: [`k=${k}`, `out="${st.map(x=>a[x]).join("")}"`],
+      gateLocked: k === 0,
+      hl: [2], badge: 2, tone: "sage",
+      msg: `Push (${i}, ${a[i]}). ${k===0 ? "Budget k=0, so earlier 2 survives." : ""} Surviving staircase: "${st.map(x=>a[x]).join("")}".`
+    });
+  }
+  steps.push({
+    i: a.length - 1, st: [...st], dead: new Set(dead), ans: [`result="1219"`],
+    gateLocked: true, hl: [3], badge: 3, tone: "sage",
+    msg: `SURVIVAL: k=0 (nothing left to trim). Surviving staircase "1219" is the smallest number.`
+  });
+  return {
+    id: "remk", group: "Survival", label: "LC 402 Remove K Digits",
+    io: 'num="1432219", k=3 -> "1219"',
+    winner: "digit, Smaller wins", dir: "Upward (gated by k > 0)", left: "None (Stack)", hook: "Survival (return stack)",
+    ruleShort: "for k>0 && top>d { pop(); k-- }; trim st[:len-k]",
+    arr: a, yMax: 10, yMin: 0, xLabels: ["0","1","2","3","4","5","6"], yTitle: "digit",
+    code: [
+      { b: 1, t: "for len(st)>0 && k>0 && st[top] > d { pop(); k-- }", cls: "hl-terra" },
+      { b: 2, t: "st = append(st, d)", cls: "hl-sage" },
+      { b: 3, t: "st = st[:len(st)-k]  // SURVIVAL: leftover st = answer", cls: "hl-sage" }
+    ],
+    steps
+  };
+}
+
+function buildSlidingMax() {
+  const a = [7, 4, 2, 5, 3];
+  const k = 3;
+  const dq = [];
+  const dead = new Set();
+  const ans = [];
+  const steps = [];
+  steps.push({ i: -1, st: [], dead: new Set(), ans: [], hl: [], badge: null, tone: "", msg: "Bigger wins -> downward staircase + moving VERTICAL glass box of width k=3. Leftmost dot inside box is always max." });
+  for (let i = 0; i < a.length; i++) {
+    const wl = Math.max(0, i - k + 1);
+    while (dq.length > 0 && dq[0] <= i - k) {
+      const old = dq.shift();
+      dead.add(old);
+      steps.push({
+        i, st: [...dq], dead: new Set(dead), ans: [...ans],
+        winBox: [i - k + 1, i], focusFront: old,
+        hl: [1], badge: 1, tone: "sage",
+        msg: `LEFT WALL moved to ${i-k+1}: (${old}, ${a[old]}) fell outside the box -> pop from FRONT.`
+      });
+    }
+    while (dq.length > 0 && a[dq[dq.length - 1]] <= a[i]) {
+      const j = dq.pop();
+      dead.add(j);
+      steps.push({
+        i, st: [...dq], dead: new Set(dead), ans: [...ans],
+        winBox: [wl, i], killZone: { x: i, y: a[i], mode: "below" }, focusKill: j,
+        hl: [2], badge: 2, tone: "terra",
+        msg: `RIGHT WALL: (${i}, ${a[i]}) kills weaker backup (${j}, ${a[j]}) -> pop from BACK.`
+      });
+    }
+    dq.push(i);
+    if (i >= k - 1) ans.push(a[dq[0]]);
+    steps.push({
+      i, st: [...dq], dead: new Set(dead), ans: [...ans],
+      winBox: [wl, i], readFront: i >= k - 1 ? dq[0] : null,
+      hl: [3], badge: 3, tone: "sage",
+      msg: i >= k - 1
+        ? `Push (${i}, ${a[i]}). Full window [${wl}..${i}] -> read LEFTMOST dot (${dq[0]}, ${a[dq[0]]}) = ${a[dq[0]]}.`
+        : `Push (${i}, ${a[i]}). Window [${wl}..${i}] still warming up (size ${i+1} < ${k}).`
+    });
+  }
+  return {
+    id: "swm", group: "Deque", label: "LC 239 Window Max",
+    io: "a=[7,4,2,5,3], k=3 -> [7,5,5]",
+    winner: "a[j], Bigger wins", dir: "Downward (max at left)", left: "Vertical wall (dq[0] <= i-k)", hook: "Front read: a[dq[0]]",
+    ruleShort: "popFront <= i-k; popBack <= a[i]; ans += a[dq[0]]",
+    arr: a, yMax: 8, yMin: 0, xLabels: ["0","1","2","3","4"], yTitle: "a[j]", isDeque: true,
+    code: [
+      { b: 1, t: "for len(dq)>0 && dq[0] <= i-k { dq = dq[1:] }   // vertical wall", cls: "hl-sage" },
+      { b: 2, t: "for len(dq)>0 && a[back] <= a[i] { popBack() }  // kill backups", cls: "hl-terra" },
+      { b: 3, t: "dq = append(dq, i); if i>=k-1 { ans = append(ans, a[dq[0]]) }", cls: "hl-sage" }
+    ],
+    steps
+  };
+}
+
+function buildShortestK() {
+  const P = [0, 2, 1, 3, 4]; // nums = [2, -1, 2, 1], K = 3
+  const K = 3;
+  const dq = [];
+  const dead = new Set();
+  let best = Infinity;
+  const steps = [];
+  steps.push({ i: -1, st: [], dead: new Set(), ans: ["best=∞"], hl: [], badge: null, tone: "", msg: "Plot prefix sums P=[0,2,1,3,4]. Smaller P[j] wins (upward staircase). Horizontal cutoff line y = P[i] - 3 harvests valid starts from LEFT." });
+  for (let i = 0; i < P.length; i++) {
+    const cutY = P[i] - K;
+    while (dq.length > 0 && P[i] - P[dq[0]] >= K) {
+      const f = dq.shift();
+      dead.add(f);
+      const len = i - f;
+      if (len < best) best = len;
+      steps.push({
+        i, st: [...dq], dead: new Set(dead), ans: [`best=${best}`, `len=${len}`],
+        horizCut: cutY, focusFront: f,
+        hl: [1], badge: 1, tone: "sage",
+        msg: `HORIZONTAL LINE P[j] <= ${cutY}: front (${f}, P=${P[f]}) clears K=${K}! len = ${i}-${f} = ${len}, retire from FRONT forever.`
+      });
+    }
+    while (dq.length > 0 && P[dq[dq.length - 1]] >= P[i]) {
+      const j = dq.pop();
+      dead.add(j);
+      steps.push({
+        i, st: [...dq], dead: new Set(dead), ans: [`best=${best===Infinity?"∞":best}`],
+        horizCut: cutY, killZone: { x: i, y: P[i], mode: "above" }, focusKill: j,
+        hl: [2], badge: 2, tone: "terra",
+        msg: `RIGHT BACK-POP: (${i}, P=${P[i]}) is later AND <= (${j}, P=${P[j]}) -> kill (${j}, P=${P[j]}).`
+      });
+    }
+    dq.push(i);
+    steps.push({
+      i, st: [...dq], dead: new Set(dead), ans: [`best=${best===Infinity?"∞":best}`],
+      horizCut: i > 0 ? cutY : null,
+      hl: [3], badge: 3, tone: "",
+      msg: `Push start (${i}, P=${P[i]}) onto upward prefix staircase.`
+    });
+  }
+  return {
+    id: "lc862", group: "Deque", label: "LC 862 Shortest >= K",
+    io: "nums=[2,-1,2,1], K=3 -> 2",
+    winner: "P[j], Smaller wins", dir: "Upward (smallest P at left)", left: "Horizontal line P[j] <= P[i]-K", hook: "Front retire with for loop",
+    ruleShort: "for P[i]-P[front]>=K { best=min; popFront }; popBack >= P[i]",
+    arr: P, yMax: 5, yMin: -1, xLabels: ["0","1","2","3","4"], yTitle: "P[j]", isDeque: true,
+    code: [
+      { b: 1, t: "for len(dq)>0 && P[i]-P[dq[0]] >= K { best=min(best,i-dq[0]); popFront }", cls: "hl-sage" },
+      { b: 2, t: "for len(dq)>0 && P[back] >= P[i] { popBack() }  // upward kill zone", cls: "hl-terra" },
+      { b: 3, t: "dq = append(dq, i)", cls: "hl-ink" }
+    ],
+    steps
+  };
+}
+
+function buildDPDeque() {
+  const nums = [10, 2, -10, 5, 20];
+  const k = 2;
+  const dp = [10, 12, 2, 17, 37]; // final plotted values for y-axis consistency, revealed as i progresses
+  const dq = [];
+  const dead = new Set();
+  let best = -Infinity;
+  const steps = [];
+  steps.push({ i: -1, st: [], dead: new Set(), revealed: -1, ans: ["best=-"], hl: [], badge: null, tone: "", msg: "Swap y-axis to dp[j]. Predecessors sit in [i-k..i-1] -> strict vertical wall dq[0] < i-k." });
+  for (let i = 0; i < nums.length; i++) {
+    const wl = Math.max(0, i - k);
+    if (dq.length > 0 && dq[0] < i - k) {
+      const old = dq.shift();
+      dead.add(old);
+      steps.push({
+        i, st: [...dq], dead: new Set(dead), revealed: i - 1, ans: [`best=${best}`],
+        winBox: [i - k, i - 1], focusFront: old,
+        hl: [1], badge: 1, tone: "sage",
+        msg: `LEFT WALL < i-k (${i-k}): predecessor (${old}, dp=${dp[old]}) is too far -> pop from FRONT.`
+      });
+    }
+    const frontVal = dq.length > 0 ? dp[dq[0]] : 0;
+    const used = Math.max(0, frontVal);
+    best = Math.max(best, dp[i]);
+    steps.push({
+      i, st: [...dq], dead: new Set(dead), revealed: i, ans: [`dp[${i}]=${dp[i]}`, `best=${best}`],
+      winBox: i > 0 ? [wl, i - 1] : null, readFront: dq.length > 0 ? dq[0] : null,
+      hl: [2], badge: 2, tone: "sage",
+      msg: `Read front dp=${frontVal} -> dp[${i}] = nums[${i}](${nums[i]}) + max(0, ${frontVal}) = ${dp[i]} (best=${best}).`
+    });
+    while (dq.length > 0 && dp[dq[dq.length - 1]] <= dp[i]) {
+      const j = dq.pop();
+      dead.add(j);
+      steps.push({
+        i, st: [...dq], dead: new Set(dead), revealed: i, ans: [`dp[${i}]=${dp[i]}`, `best=${best}`],
+        killZone: { x: i, y: dp[i], mode: "below" }, focusKill: j,
+        hl: [3], badge: 3, tone: "terra",
+        msg: `dp[${i}]=${dp[i]} kills weaker older state (${j}, dp=${dp[j]}) -> pop from BACK.`
+      });
+    }
+    dq.push(i);
+    steps.push({
+      i, st: [...dq], dead: new Set(dead), revealed: i, ans: [`best=${best}`],
+      hl: [4], badge: 4, tone: "",
+      msg: `Push (${i}, dp=${dp[i]}) onto downward dp staircase.`
+    });
+  }
+  return {
+    id: "lc1425", group: "Deque", label: "LC 1425 DP Deque",
+    io: "nums=[10,2,-10,5,20], k=2 -> 37",
+    winner: "dp[j], Bigger wins", dir: "Downward (best dp at left)", left: "Strict wall (dq[0] < i-k)", hook: "Front feeds dp[i]",
+    ruleShort: "popFront < i-k; dp[i]=nums[i]+max(0,dp[dq[0]]); popBack <= dp[i]",
+    arr: dp, yMax: 40, yMin: 0, xLabels: ["0","1","2","3","4"], yTitle: "dp[j]", isDeque: true, progressive: true,
+    code: [
+      { b: 1, t: "if len(dq)>0 && dq[0] < i-k { dq = dq[1:] }    // strict < i-k", cls: "hl-sage" },
+      { b: 2, t: "dp[i] = nums[i] + max(0, dp[dq[0]])           // read front", cls: "hl-sage" },
+      { b: 3, t: "for len(dq)>0 && dp[back] <= dp[i] { popBack() }", cls: "hl-terra" },
+      { b: 4, t: "dq = append(dq, i); best = max(best, dp[i])", cls: "hl-ink" }
+    ],
+    steps
+  };
+}
+
+const PROBLEMS = [
+  buildNGE(), buildPrevGreater(), buildCircular(), buildStockSpan(),
+  buildHistogram(), buildRainWater(), buildSubarrayMins(),
+  buildRemoveK(),
+  buildSlidingMax(), buildShortestK(), buildDPDeque()
+];
+
+// ==================== RENDERING ENGINE ====================
+
+let curProb = PROBLEMS[0];
+let curStep = 0;
+let playTimer = null;
+
+function svgEl(tag, attrs, textContent) {
+  const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [k, v] of Object.entries(attrs || {})) el.setAttribute(k, v);
+  if (textContent !== undefined) el.textContent = textContent;
+  return el;
+}
+
+function renderSVG() {
+  const svg = document.getElementById("plot-svg");
+  svg.innerHTML = "";
+  const p = curProb;
+  const s = p.steps[curStep];
+  const W = 680, H = 390;
+  const x0 = 64, y0 = 36, pw = 576, ph = 300;
+  const yb = y0 + ph;
+  const n = p.arr.length;
+
+  // Defs
+  const defs = svgEl("defs");
+  const mk = (id, col) => {
+    const m = svgEl("marker", { id, viewBox: "0 0 10 10", refX: "8.5", refY: "5", markerWidth: "7", markerHeight: "7", orient: "auto-start-reverse" });
+    m.appendChild(svgEl("path", { d: "M0 1 L9 5 L0 9 z", fill: col }));
+    return m;
+  };
+  defs.appendChild(mk("ah", "#78716c"));
+  defs.appendChild(mk("aht", "#9a4d30"));
+  defs.appendChild(mk("ahs", "#506b56"));
+  defs.appendChild(mk("ahk", "#292524"));
+  svg.appendChild(defs);
+
+  const padL = 34, padR = 38;
+  const stepX = n > 1 ? (pw - padL - padR) / (n - 1) : 0;
+  const px = (idx) => x0 + padL + idx * stepX;
+  const py = (val) => yb - 16 - ((val - p.yMin) / Math.max(1e-6, p.yMax - p.yMin)) * (ph - 32);
+
+  // Grid & axes
+  const tickCount = 4;
+  for (let t = 0; t <= tickCount; t++) {
+    const v = Math.round(p.yMin + (p.yMax - p.yMin) * (t / tickCount));
+    const yy = py(v);
+    svg.appendChild(svgEl("line", { x1: x0, y1: yy, x2: x0 + pw, y2: yy, stroke: "#e7e5e4", "stroke-width": 1 }));
+    svg.appendChild(svgEl("text", { x: x0 - 10, y: yy + 4, "text-anchor": "end", fill: "#78716c", "font-family": "var(--mono)", "font-size": 11.5 }, v));
+  }
+  svg.appendChild(svgEl("line", { x1: x0, y1: yb, x2: x0 + pw + 10, y2: yb, stroke: "#78716c", "stroke-width": 1.6, "marker-end": "url(#ah)" }));
+  svg.appendChild(svgEl("line", { x1: x0, y1: yb, x2: x0, y2: y0 - 10, stroke: "#78716c", "stroke-width": 1.6, "marker-end": "url(#ah)" }));
+  svg.appendChild(svgEl("text", { x: x0 - 10, y: y0 - 12, "text-anchor": "end", fill: "#78716c", "font-size": 12 }, p.yTitle));
+  svg.appendChild(svgEl("text", { x: x0 + pw + 10, y: yb + 20, "text-anchor": "end", fill: "#78716c", "font-size": 12 }, "idx"));
+  for (let i = 0; i < n; i++) {
+    const xx = px(i);
+    svg.appendChild(svgEl("line", { x1: xx, y1: yb, x2: xx, y2: yb + 5, stroke: "#78716c", "stroke-width": 1.2 }));
+    svg.appendChild(svgEl("text", { x: xx, y: yb + 20, "text-anchor": "middle", fill: "#78716c", "font-family": "var(--mono)", "font-size": 11.5 }, p.xLabels[i]));
+  }
+
+  // Optional bars (Rain Water)
+  if (p.drawBars) {
+    const bw = 28;
+    for (let i = 0; i < n; i++) {
+      if (p.arr[i] > 0) {
+        svg.appendChild(svgEl("rect", { x: px(i) - bw / 2, y: py(p.arr[i]), width: bw, height: yb - py(p.arr[i]), fill: "#ffffff", stroke: "#a8a29e", "stroke-width": 1.2, rx: 2 }));
+      }
+    }
+  }
+
+  // Sliding window vertical glass box
+  if (s.winBox) {
+    const [wl, wr] = s.winBox;
+    if (wl <= wr) {
+      const bx1 = px(wl) - 20, bx2 = px(wr) + 20;
+      svg.appendChild(svgEl("rect", { x: bx1, y: y0 + 2, width: bx2 - bx1, height: yb - y0 - 2, fill: "#edf3ee", "fill-opacity": 0.65, stroke: "#506b56", "stroke-width": 2, rx: 5 }));
+      svg.appendChild(svgEl("text", { x: (bx1 + bx2) / 2, y: y0 + 18, "text-anchor": "middle", fill: "#3f5745", "font-size": 11.5, "font-weight": 700 }, `window [${wl}..${wr}]`));
+    }
+  }
+
+  // Horizontal cutoff line (LC 862)
+  if (s.horizCut !== undefined && s.horizCut !== null) {
+    const cy = Math.min(yb, Math.max(y0, py(s.horizCut)));
+    svg.appendChild(svgEl("rect", { x: x0 + 1, y: cy, width: pw - 1, height: yb - cy, fill: "#edf3ee", "fill-opacity": 0.5 }));
+    svg.appendChild(svgEl("line", { x1: x0, y1: cy, x2: x0 + pw, y2: cy, stroke: "#9a4d30", "stroke-width": 2.2, "stroke-dasharray": "6 4" }));
+    svg.appendChild(svgEl("text", { x: x0 + pw - 4, y: cy - 7, "text-anchor": "end", fill: "#9a4d30", "font-size": 12, "font-weight": 700 }, `cutoff P[j] <= ${s.horizCut}`));
+  }
+
+  // Lap divider (Circular)
+  if (s.lapX !== undefined) {
+    const lx = (px(Math.floor(s.lapX)) + px(Math.ceil(s.lapX))) / 2;
+    svg.appendChild(svgEl("line", { x1: lx, y1: y0, x2: lx, y2: yb, stroke: "#c96f4a", "stroke-width": 1.8, "stroke-dasharray": "5 4" }));
+    svg.appendChild(svgEl("text", { x: lx - 8, y: y0 + 14, "text-anchor": "end", fill: "#78716c", "font-size": 11 }, "lap 1 (push)"));
+    svg.appendChild(svgEl("text", { x: lx + 8, y: y0 + 14, fill: "#9a4d30", "font-size": 11, "font-weight": 700 }, "lap 2 (kill only)"));
+  }
+
+  // Kill zone shaded rectangle
+  if (s.killZone) {
+    const kx = px(s.killZone.x), ky = py(s.killZone.y);
+    if (s.killZone.mode === "below") {
+      svg.appendChild(svgEl("rect", { x: x0 + 1, y: ky, width: Math.max(0, kx - x0 - 1), height: Math.max(0, yb - ky), fill: "#fdf0ea", "fill-opacity": 0.72, stroke: "#c96f4a", "stroke-width": 1.3, "stroke-dasharray": "5 4" }));
+    } else {
+      svg.appendChild(svgEl("rect", { x: x0 + 1, y: y0 + 2, width: Math.max(0, kx - x0 - 1), height: Math.max(0, ky - y0 - 2), fill: "#fdf0ea", "fill-opacity": 0.72, stroke: "#c96f4a", "stroke-width": 1.3, "stroke-dasharray": "5 4" }));
+    }
+  }
+
+  // Histogram rectangle highlight
+  if (s.histRect) {
+    const { left, right, height, label } = s.histRect;
+    const rx1 = left < 0 ? px(0) - 20 : (px(left) + px(left + 1)) / 2;
+    const rx2 = (px(right - 1) + px(right)) / 2;
+    const ry = py(height);
+    svg.appendChild(svgEl("rect", { x: rx1, y: ry, width: rx2 - rx1, height: yb - ry, fill: "#edf3ee", stroke: "#506b56", "stroke-width": 2.2, rx: 3 }));
+    svg.appendChild(svgEl("text", { x: (rx1 + rx2) / 2, y: (ry + yb) / 2 + 4, "text-anchor": "middle", fill: "#3f5745", "font-size": 14, "font-weight": 700 }, label));
+  }
+
+  // Rain Water horizontal layers
+  if (s.layers && s.layers.length > 0) {
+    s.layers.forEach((L, idx) => {
+      const lx1 = px(L.left) + 14, lx2 = px(L.right) - 14;
+      const y1 = py(L.yTop), y2 = py(L.yBot);
+      const isLatest = idx === s.layers.length - 1 && s.tone === "terra";
+      svg.appendChild(svgEl("rect", {
+        x: lx1, y: y1, width: Math.max(6, lx2 - lx1), height: Math.max(4, y2 - y1),
+        fill: isLatest ? "#fdf0ea" : "#edf3ee", stroke: isLatest ? "#9a4d30" : "#506b56", "stroke-width": 1.8, rx: 2
+      }));
+      svg.appendChild(svgEl("text", { x: (lx1 + lx2) / 2, y: (y1 + y2) / 2 + 4, "text-anchor": "middle", fill: isLatest ? "#9a4d30" : "#3f5745", "font-size": 11.5, "font-weight": 700 }, L.label));
+    });
+  }
+
+  // Contribution brackets (LC 907)
+  if (s.contrib) {
+    const { left, top, right, starts, ends } = s.contrib;
+    const yLine = yb - 12;
+    const lx = left < 0 ? x0 + 6 : px(left);
+    const tx = px(top), rx = px(right);
+    svg.appendChild(svgEl("line", { x1: lx, y1: yLine, x2: tx, y2: yLine, stroke: "#9a4d30", "stroke-width": 3 }));
+    svg.appendChild(svgEl("line", { x1: tx, y1: yLine, x2: rx, y2: yLine, stroke: "#506b56", "stroke-width": 3 }));
+    svg.appendChild(svgEl("text", { x: (lx + tx) / 2, y: yLine - 8, "text-anchor": "middle", fill: "#9a4d30", "font-size": 12, "font-weight": 700 }, `starts=${starts}`));
+    svg.appendChild(svgEl("text", { x: (tx + rx) / 2, y: yLine - 8, "text-anchor": "middle", fill: "#3f5745", "font-size": 12, "font-weight": 700 }, `ends=${ends}`));
+  }
+
+  // Staircase connecting line through alive dots in s.st
+  if (s.st.length > 1) {
+    const dStr = s.st.map((idx, k) => `${k === 0 ? "M" : "L"} ${px(idx).toFixed(1)},${py(p.arr[idx]).toFixed(1)}`).join(" ");
+    svg.appendChild(svgEl("path", { d: dStr, fill: "none", stroke: "#506b56", "stroke-width": 2.6 }));
+  }
+
+  // Birth link arrow (Prev Greater)
+  if (s.birthLink) {
+    const [from, to] = s.birthLink;
+    svg.appendChild(svgEl("line", { x1: px(from) - 9, y1: py(p.arr[from]) - 4, x2: px(to) + 10, y2: py(p.arr[to]) + 4, stroke: "#292524", "stroke-width": 2, "marker-end": "url(#ahk)" }));
+  }
+
+  // Kill arrow
+  if (s.focusKill !== undefined && s.focusKill !== null && s.i >= 0) {
+    svg.appendChild(svgEl("line", {
+      x1: px(s.i) - 8, y1: py(p.arr[s.i]),
+      x2: px(s.focusKill) + 9, y2: py(p.arr[s.focusKill]),
+      stroke: "#9a4d30", "stroke-width": 1.8, "stroke-dasharray": "4 3", "marker-end": "url(#aht)"
+    }));
+  }
+
+  // Draw all data points
+  const aliveSet = new Set(s.st);
+  for (let idx = 0; idx < n; idx++) {
+    const cx = px(idx), cy = py(p.arr[idx]);
+    const hiddenFuture = p.progressive && idx > s.revealed;
+    if (hiddenFuture) {
+      svg.appendChild(svgEl("circle", { cx, cy: yb - 16, r: 5, fill: "#fff", stroke: "#d6d3d1", "stroke-width": 1.5, "stroke-dasharray": "3 2" }));
+      continue;
+    }
+    const isNew = idx === s.i;
+    const isAlive = aliveSet.has(idx);
+    const isDead = s.dead.has(idx);
+    const isFront = p.isDeque && s.st.length > 0 && s.st[0] === idx;
+
+    if (isFront || s.readFront === idx) {
+      svg.appendChild(svgEl("circle", { cx, cy, r: 15, fill: "none", stroke: "#506b56", "stroke-width": 2, "stroke-dasharray": "4 3" }));
+    }
+
+    if (isNew && !isDead) {
+      svg.appendChild(svgEl("circle", { cx, cy, r: 8.5, fill: "#c96f4a", stroke: "#9a4d30", "stroke-width": 2.5 }));
+    } else if (isAlive) {
+      svg.appendChild(svgEl("circle", { cx, cy, r: 7.5, fill: "#6f8c75", stroke: "#506b56", "stroke-width": 2 }));
+    } else if (isDead) {
+      svg.appendChild(svgEl("circle", { cx, cy, r: 7, fill: "#ffffff", stroke: "#a8a29e", "stroke-width": 1.5, "stroke-dasharray": "3 2" }));
+      svg.appendChild(svgEl("line", { x1: cx - 4.5, y1: cy - 4.5, x2: cx + 4.5, y2: cy + 4.5, stroke: "#9a4d30", "stroke-width": 2 }));
+      svg.appendChild(svgEl("line", { x1: cx + 4.5, y1: cy - 4.5, x2: cx - 4.5, y2: cy + 4.5, stroke: "#9a4d30", "stroke-width": 2 }));
+    } else {
+      svg.appendChild(svgEl("circle", { cx, cy, r: 6.5, fill: "#ffffff", stroke: "#a8a29e", "stroke-width": 1.8 }));
+    }
+
+    const lbl = s.spans && s.spans[idx] ? `${p.arr[idx]}·${s.spans[idx]}` : `${p.arr[idx]}`;
+    const ly = cy < y0 + 26 ? cy + 20 : cy - 13;
+    svg.appendChild(svgEl("text", {
+      x: cx, y: ly, "text-anchor": "middle",
+      fill: isNew ? "#9a4d30" : isAlive ? "#3f5745" : "#78716c",
+      "font-family": "var(--mono)", "font-size": 12, "font-weight": isNew || isAlive ? 700 : 400
+    }, lbl));
+  }
+
+  // Active numbered callout badge on the 2D graph
+  if (s.badge !== null) {
+    let bx = x0 + pw - 22, by = y0 + 22;
+    if (s.focusKill !== undefined && s.focusKill !== null) {
+      bx = (px(s.i) + px(s.focusKill)) / 2;
+      by = (py(p.arr[s.i]) + py(p.arr[s.focusKill])) / 2 - 16;
+    } else if (s.focusFront !== undefined && s.focusFront !== null) {
+      bx = px(s.focusFront) + 22;
+      by = py(p.arr[s.focusFront]) - 12;
+    } else if (s.readFront !== undefined && s.readFront !== null) {
+      bx = px(s.readFront) - 24;
+      by = py(p.arr[s.readFront]);
+    } else if (s.i >= 0) {
+      bx = px(s.i) + 24;
+      by = py(p.arr[s.i]) - 4;
+    }
+    bx = Math.max(x0 + 18, Math.min(x0 + pw - 16, bx));
+    by = Math.max(y0 + 16, Math.min(yb - 16, by));
+    svg.appendChild(svgEl("circle", { cx: bx, cy: by, r: 12, fill: "#292524", stroke: "#ffffff", "stroke-width": 2 }));
+    svg.appendChild(svgEl("text", { x: bx, y: by + 4, "text-anchor": "middle", fill: "#ffffff", "font-size": 12, "font-weight": 700 }, s.badge));
+  }
+}
+
+function renderAll() {
+  const p = curProb;
+  const s = p.steps[curStep];
+
+  document.getElementById("m-winner").textContent = p.winner;
+  document.getElementById("m-dir").textContent = p.dir;
+  document.getElementById("m-left").textContent = p.left;
+  document.getElementById("m-hook").textContent = p.hook;
+  document.getElementById("plot-heading").textContent = `2D Plot — ${p.label}`;
+  document.getElementById("prob-io").textContent = p.io;
+  document.getElementById("step-count").textContent = `${curStep} / ${p.steps.length - 1}`;
+
+  // Code lines with synced highlights
+  const codeBox = document.getElementById("code-list");
+  codeBox.innerHTML = "";
+  p.code.forEach((line, idx) => {
+    const row = document.createElement("div");
+    const active = s.hl.includes(idx + 1);
+    row.className = "code-row" + (active ? " " + line.cls : "");
+    const bsp = document.createElement("span");
+    bsp.className = "bspace";
+    if (line.b !== null) {
+      const b = document.createElement("span");
+      b.className = "badge-inline";
+      b.style.opacity = active ? "1" : "0.45";
+      b.textContent = line.b;
+      bsp.appendChild(b);
+    }
+    const txt = document.createElement("span");
+    txt.textContent = line.t;
+    row.appendChild(bsp);
+    row.appendChild(txt);
+    codeBox.appendChild(row);
+  });
+
+  // Event banner
+  const ban = document.getElementById("event-banner");
+  ban.className = "event-banner" + (s.tone ? " " + s.tone : "");
+  ban.innerHTML = "";
+  if (s.badge !== null) {
+    const b = document.createElement("span");
+    b.className = "badge-inline";
+    b.textContent = s.badge;
+    ban.appendChild(b);
+  }
+  const msgSpan = document.createElement("span");
+  msgSpan.textContent = s.msg;
+  ban.appendChild(msgSpan);
+
+  // Stack / Deque chips
+  const sc = document.getElementById("struct-chips");
+  sc.innerHTML = "";
+  if (s.st.length === 0) {
+    sc.innerHTML = '<span style="font-size:12px;color:var(--muted);">empty</span>';
+  } else {
+    s.st.forEach((idx, pos) => {
+      const ch = document.createElement("span");
+      let cls = "chip";
+      if (pos === 0 && p.isDeque) cls += " front";
+      if (pos === s.st.length - 1) cls += " back";
+      ch.className = cls;
+      const val = s.spans && s.spans[idx] ? `${p.arr[idx]}·${s.spans[idx]}` : p.arr[idx];
+      ch.textContent = `i${idx}:${val}`;
+      sc.appendChild(ch);
+    });
+  }
+
+  // Answer chips
+  const ac = document.getElementById("ans-chips");
+  ac.innerHTML = "";
+  if (s.ans.length === 0) {
+    ac.innerHTML = '<span style="font-size:12px;color:var(--muted);">—</span>';
+  } else {
+    s.ans.forEach((v) => {
+      const ch = document.createElement("span");
+      ch.className = "chip ans";
+      ch.textContent = String(v);
+      ac.appendChild(ch);
+    });
+  }
+
+  renderSVG();
+}
+
+function selectProblem(id) {
+  stopPlay();
+  curProb = PROBLEMS.find((x) => x.id === id) || PROBLEMS[0];
+  curStep = 0;
+  document.querySelectorAll(".pill").forEach((el) => el.classList.toggle("active", el.dataset.id === curProb.id));
+  renderAll();
+}
+
+function stopPlay() {
+  if (playTimer) {
+    clearInterval(playTimer);
+    playTimer = null;
+    document.getElementById("btn-play").textContent = "Play";
+  }
+}
+
+function togglePlay() {
+  if (playTimer) {
+    stopPlay();
+    return;
+  }
+  if (curStep >= curProb.steps.length - 1) curStep = 0;
+  document.getElementById("btn-play").textContent = "Pause";
+  playTimer = setInterval(() => {
+    if (curStep < curProb.steps.length - 1) {
+      curStep++;
+      renderAll();
+    } else {
+      stopPlay();
+    }
+  }, 1150);
+}
+
+// Init pills & summary table
+const pillBar = document.getElementById("pill-bar");
+const tbody = document.getElementById("summary-body");
+let lastGroup = "";
+PROBLEMS.forEach((p) => {
+  if (p.group !== lastGroup) {
+    const gt = document.createElement("span");
+    gt.className = "group-tag";
+    gt.textContent = p.group;
+    pillBar.appendChild(gt);
+    lastGroup = p.group;
+  }
+  const btn = document.createElement("button");
+  btn.className = "pill";
+  btn.dataset.id = p.id;
+  btn.textContent = p.label;
+  btn.onclick = () => selectProblem(p.id);
+  pillBar.appendChild(btn);
+
+  const tr = document.createElement("tr");
+  tr.className = "clickable";
+  tr.onclick = () => { selectProblem(p.id); window.scrollTo({ top: 0, behavior: "smooth" }); };
+  tr.innerHTML = `<td><strong>${p.label}</strong></td><td>${p.winner}</td><td>${p.left}</td><td>${p.hook}</td><td><code>${p.ruleShort}</code></td>`;
+  tbody.appendChild(tr);
+});
+
+document.getElementById("btn-prev").onclick = () => { stopPlay(); if (curStep > 0) { curStep--; renderAll(); } };
+document.getElementById("btn-next").onclick = () => { stopPlay(); if (curStep < curProb.steps.length - 1) { curStep++; renderAll(); } };
+document.getElementById("btn-reset").onclick = () => { stopPlay(); curStep = 0; renderAll(); };
+document.getElementById("btn-play").onclick = togglePlay;
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "ArrowRight") { stopPlay(); if (curStep < curProb.steps.length - 1) { curStep++; renderAll(); } }
+  else if (e.key === "ArrowLeft") { stopPlay(); if (curStep > 0) { curStep--; renderAll(); } }
+  else if (e.key === " ") { e.preventDefault(); togglePlay(); }
+  else if (e.key === "r" || e.key === "R") { stopPlay(); curStep = 0; renderAll(); }
+});
+
+selectProblem("nge");
+</script>
+</body>
+</html>

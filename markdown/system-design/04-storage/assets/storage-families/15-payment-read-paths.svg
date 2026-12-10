@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="170" viewBox="0 0 940 170" role="img" aria-labelledby="title desc">
+  <title id="title">Two paths to the latest two payments</title>
+  <desc id="desc">PostgreSQL seeks merchant 42 in its B-tree and fetches rows from the heap. Cassandra routes to replicas by merchant 42 and reads rows in clustering order. Both return p18, then p17.</desc>
+  <style>
+    text { font: 15px ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #272b28; }
+    .engine { font-weight: 650; }
+    .muted { fill: #535b55; }
+    .value { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .path { fill: none; stroke: #66765c; stroke-width: 2; }
+    .stop { fill: #fff; stroke: #66765c; stroke-width: 1.7; }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 8 8" markerWidth="7" markerHeight="7" refX="7" refY="4" orient="auto">
+      <path d="M0 0 L8 4 L0 8 Z" fill="#66765c"/>
+    </marker>
+  </defs>
+  <rect width="940" height="170" fill="#fff"/>
+  <g class="path">
+    <path d="M127 85 C155 85 158 59 192 59 H739 C766 59 768 85 789 85"/>
+    <path d="M127 85 C155 85 158 111 192 111 H739 C766 111 768 85 789 85"/>
+    <path d="M789 85 H819" marker-end="url(#arrow)"/>
+  </g>
+  <circle class="stop" cx="127" cy="85" r="4"/>
+  <circle class="stop" cx="404" cy="59" r="4"/>
+  <circle class="stop" cx="596" cy="59" r="4"/>
+  <circle class="stop" cx="404" cy="111" r="4"/>
+  <circle class="stop" cx="596" cy="111" r="4"/>
+  <text x="24" y="82">Merchant 42</text>
+  <text class="muted" x="24" y="104">Latest two</text>
+  <text class="engine" x="192" y="42">PostgreSQL</text>
+  <text class="muted" x="404" y="42" text-anchor="middle">Seek merchant in B-tree</text>
+  <text class="muted" x="596" y="42" text-anchor="middle">Fetch rows by address</text>
+  <text class="engine" x="192" y="139">Cassandra</text>
+  <text class="muted" x="404" y="139" text-anchor="middle">Route by merchant ID</text>
+  <text class="muted" x="596" y="139" text-anchor="middle">Read in clustering order</text>
+  <text class="value" x="836" y="90">p18, p17</text>
+</svg>

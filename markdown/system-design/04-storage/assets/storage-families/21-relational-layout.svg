@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="192" viewBox="0 0 940 192" role="img" aria-labelledby="title desc" xml:space="preserve">
+<title id="title">Primary-key B-tree and heap row</title>
+<desc id="desc">The primary-key B-tree chooses the p11 through p19 leaf. The p18 entry points to heap page 1842 slot 1, which contains merchant 42 and amount 40.</desc>
+<style>
+text { font: 15px ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; fill: #272b28; white-space: pre; }
+.heading { font-size: 17px; font-weight: 650; }
+.muted { fill: #535b55; }
+.mono { font-family: ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace; }
+.warn { fill: #775645; }
+.mark { fill: #fff; font-size: 12px; font-weight: 650; }
+</style>
+<defs>
+<marker id="main" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#66765c"/></marker>
+<marker id="other" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#596d7d"/></marker>
+<marker id="late" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#775645"/></marker>
+</defs>
+<rect width="940" height="192" fill="#fff"/>
+<circle cx="30" cy="27" r="10" fill="#272b28" stroke="none"/>
+<text x="30" y="31" class="mark" text-anchor="middle">1</text>
+<text x="48" y="32" class="heading" text-anchor="start">B-tree on payment_id</text>
+<text x="48" y="82" class="mono" text-anchor="start">seek p18</text>
+<path d="M130 77 H213" fill="none" stroke="#66765c" stroke-width="1.6" marker-end="url(#main)"/>
+<rect x="219" y="61" width="102" height="31" rx="0" fill="#eef1ec" stroke="#66765c"/>
+<text x="270.0" y="81.5" class="mono" text-anchor="middle">p11–p19</text>
+<path d="M270 95 V123" fill="none" stroke="#66765c" stroke-width="1.6" marker-end="url(#main)"/>
+<rect x="164" y="127" width="210" height="34" rx="0" fill="#eef1ec" stroke="#66765c"/>
+<text x="269.0" y="149.0" class="mono" text-anchor="middle">p18 → (1842, 1)</text>
+<path d="M376 144 H510 V120 H570" fill="none" stroke="#66765c" stroke-width="1.6" marker-end="url(#main)"/>
+<circle cx="573" cy="27" r="10" fill="#272b28" stroke="none"/>
+<text x="573" y="31" class="mark" text-anchor="middle">2</text>
+<text x="591" y="32" class="heading" text-anchor="start">Heap page 1842</text>
+<rect x="573" y="49" width="308" height="116" rx="5" fill="#fff" stroke="#d8dcd6"/>
+<text x="591" y="75" class="mono muted" text-anchor="start">slot   id   merchant   amount</text>
+<rect x="585" y="103" width="282" height="31" rx="0" fill="#eef1ec" stroke="#66765c"/>
+<text x="591" y="124" class="mono" text-anchor="start">1      p18  42         40</text>
+<text x="591" y="152" class="mono" text-anchor="start">2      p19  99         25</text>
+</svg>

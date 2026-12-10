@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 266" role="img" aria-labelledby="title desc">
+<title id="title">Aravali’s rights for the 14:00 IST hour</title>
+<desc id="desc">The fourth thousand Mumbai rights become free only after Mumbai durably closes at three thousand spends.</desc>
+<style>text{font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace}</style>
+<defs><marker id="grey" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#667168"/></marker><marker id="olive" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#66765c"/></marker><marker id="clay" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#775645"/></marker><marker id="slate" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#596d7d"/></marker></defs>
+<rect width="880" height="266" fill="#ffffff"/>
+<text x="22" y="30" text-anchor="start" fill="#272b28" font-size="17" font-weight="650">Aravali · 14:00–15:00 IST</text>
+<polyline points="270,58 270,239" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="270" y="54" text-anchor="middle" fill="#272b28" font-size="14" font-weight="400" class="mono">0k</text>
+<polyline points="438,58 438,239" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="438" y="54" text-anchor="middle" fill="#272b28" font-size="14" font-weight="400" class="mono">3k</text>
+<polyline points="494,58 494,239" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="494" y="54" text-anchor="middle" fill="#272b28" font-size="14" font-weight="400" class="mono">4k</text>
+<polyline points="718,58 718,239" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="718" y="54" text-anchor="middle" fill="#272b28" font-size="14" font-weight="400" class="mono">8k</text>
+<polyline points="830,58 830,239" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="830" y="54" text-anchor="middle" fill="#272b28" font-size="14" font-weight="400" class="mono">10k</text>
+<circle cx="36" cy="85" r="12" fill="#272b28"/>
+<text x="36" y="90" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="650">1</text>
+<text x="59" y="91" text-anchor="start" fill="#272b28" font-size="16" font-weight="650">Grants issued</text>
+<rect x="270" y="65" width="224" height="40" rx="0" fill="#eef1f2" stroke="#667168"/>
+<text x="382.0" y="91" text-anchor="middle" fill="#272b28" font-size="14" font-weight="400">Mumbai 4k</text>
+<rect x="494" y="65" width="224" height="40" rx="0" fill="#eff3eb" stroke="#667168"/>
+<text x="606.0" y="91" text-anchor="middle" fill="#272b28" font-size="14" font-weight="400">Hyderabad 4k</text>
+<rect x="718" y="65" width="112" height="40" rx="0" fill="#ffffff" stroke="#667168"/>
+<text x="774.0" y="91" text-anchor="middle" fill="#272b28" font-size="14" font-weight="400">Free 2k</text>
+<circle cx="36" cy="145" r="12" fill="#272b28"/>
+<text x="36" y="150" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="650">2</text>
+<text x="59" y="151" text-anchor="start" fill="#272b28" font-size="16" font-weight="650">Mumbai disconnected</text>
+<rect x="270" y="125" width="168" height="40" rx="0" fill="#eef1f2" stroke="#667168"/>
+<text x="354.0" y="151" text-anchor="middle" fill="#272b28" font-size="14" font-weight="400">Reported 3k</text>
+<rect x="438" y="125" width="56" height="40" rx="0" fill="#f7f1ee" stroke="#775645"/>
+<text x="466.0" y="151" text-anchor="middle" fill="#775645" font-size="14" font-weight="400">1k held</text>
+<rect x="494" y="125" width="224" height="40" rx="0" fill="#eff3eb" stroke="#667168"/>
+<text x="606.0" y="151" text-anchor="middle" fill="#272b28" font-size="14" font-weight="400">Hyderabad 4k</text>
+<rect x="718" y="125" width="112" height="40" rx="0" fill="#ffffff" stroke="#667168"/>
+<text x="774.0" y="151" text-anchor="middle" fill="#272b28" font-size="14" font-weight="400">Free 2k</text>
+<circle cx="36" cy="205" r="12" fill="#272b28"/>
+<text x="36" y="210" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="650">3</text>
+<text x="59" y="211" text-anchor="start" fill="#272b28" font-size="16" font-weight="650">Mumbai durably closed</text>
+<rect x="270" y="185" width="168" height="40" rx="0" fill="#eef1f2" stroke="#667168"/>
+<text x="354.0" y="211" text-anchor="middle" fill="#272b28" font-size="14" font-weight="400">Final spend 3k</text>
+<rect x="438" y="185" width="56" height="40" rx="0" fill="#ffffff" stroke="#667168"/>
+<text x="466.0" y="211" text-anchor="middle" fill="#272b28" font-size="14" font-weight="400">1k free</text>
+<rect x="494" y="185" width="224" height="40" rx="0" fill="#eff3eb" stroke="#667168"/>
+<text x="606.0" y="211" text-anchor="middle" fill="#272b28" font-size="14" font-weight="400">Hyderabad 4k</text>
+<rect x="718" y="185" width="112" height="40" rx="0" fill="#ffffff" stroke="#667168"/>
+<text x="774.0" y="211" text-anchor="middle" fill="#272b28" font-size="14" font-weight="400">Free 2k</text>
+<text x="270" y="255" text-anchor="start" fill="#535b55" font-size="14" font-weight="400">After close, total free = 3k.</text>
+</svg>

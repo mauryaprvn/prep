@@ -1,0 +1,144 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1056" height="510" viewBox="0 0 1056 510" role="img" aria-labelledby="title desc">
+  <title id="title">Choosing a diagram layout</title>
+  <desc id="desc">Nine small storage diagrams. A pipeline transforms data. A funnel narrows one candidate set. Swimlanes show who acts when. Nested outlines show containment. A tree shows parentage. A star shows fan-out. Rings show distance from a start. A loop shows a returning state. Repeated outlines compare peer replicas.</desc>
+  <style>
+    text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; fill: #272b28; }
+    .title { font-size: 17px; font-weight: 650; }
+    .muted { fill: #535b55; }
+    .value { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .rule { fill: none; stroke: #d8dcd6; stroke-width: 1; }
+    .edge { fill: none; stroke: #667168; stroke-width: 1.5; }
+    .outline { fill: #fff; stroke: #8b958b; stroke-width: 1.15; }
+    .accent { fill: #66765c; }
+    .different { fill: #775645; }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto">
+      <path d="M0 0 L8 4 L0 8 Z" fill="#667168"/>
+    </marker>
+  </defs>
+  <rect width="1056" height="510" fill="#fff"/>
+  <path class="rule" d="M28 170 H1028 M28 337 H1028"/>
+
+  <g transform="translate(28 20)">
+    <text class="title" y="17">Pipeline</text>
+    <text class="muted" y="40">One input changes through stages</text>
+    <g text-anchor="middle">
+      <text x="43" y="103">Read chunks</text>
+      <text x="154" y="103">Decode</text>
+      <text x="264" y="103">Sum</text>
+    </g>
+    <path class="edge" d="M91 98 H117" marker-end="url(#arrow)"/>
+    <path class="edge" d="M187 98 H235" marker-end="url(#arrow)"/>
+  </g>
+
+  <g transform="translate(373 20)">
+    <text class="title" y="17">Funnel</text>
+    <text class="muted" y="40">Successive stages narrow one set</text>
+    <g fill="#66765c">
+      <rect x="12" y="66" width="100" height="5"/>
+      <rect x="42" y="93" width="40" height="5"/>
+      <rect x="57" y="120" width="10" height="5"/>
+    </g>
+    <g class="value" text-anchor="end">
+      <text x="158" y="73">100</text>
+      <text x="158" y="100">40</text>
+      <text x="158" y="127">10</text>
+    </g>
+    <text x="174" y="73">term matches</text>
+    <text x="174" y="100">after filters</text>
+    <text x="174" y="127">returned</text>
+  </g>
+
+  <g transform="translate(718 20)">
+    <text class="title" y="17">Swimlanes</text>
+    <text class="muted" y="40">Who acts at each point in time</text>
+    <text x="0" y="88">Client</text>
+    <text x="0" y="123">Store</text>
+    <path class="rule" d="M51 83 H306 M51 118 H306"/>
+    <path class="edge" d="M84 83 L145 118" marker-end="url(#arrow)"/>
+    <path class="edge" d="M168 118 L237 83" marker-end="url(#arrow)"/>
+    <circle class="accent" cx="84" cy="83" r="3.2"/>
+    <circle class="accent" cx="156" cy="118" r="3.2"/>
+    <circle class="accent" cx="237" cy="83" r="3.2"/>
+    <text class="muted" x="64" y="70">Send</text>
+    <text class="muted" x="201" y="70">Receive ACK</text>
+    <text class="muted" x="132" y="140">Commit</text>
+  </g>
+
+  <g transform="translate(28 185)">
+    <text class="title" y="17">Nested outlines</text>
+    <text class="muted" y="40">Contents share one boundary</text>
+    <rect class="outline" x="12" y="61" width="269" height="76" rx="7"/>
+    <text x="26" y="84">SSTable</text>
+    <rect class="outline" x="25" y="95" width="83" height="29" rx="4"/>
+    <rect class="outline" x="117" y="95" width="150" height="29" rx="4"/>
+    <text x="66.5" y="115" text-anchor="middle">Index</text>
+    <text x="192" y="115" text-anchor="middle">Data blocks</text>
+  </g>
+
+  <g transform="translate(373 185)">
+    <text class="title" y="17">Hierarchy</text>
+    <text class="muted" y="40">Follow a parent–child structure</text>
+    <text x="146" y="73" text-anchor="middle">Database directory</text>
+    <path class="edge" d="M146 82 V96 H71 V107 M146 96 H221 V107"/>
+    <text x="71" y="127" text-anchor="middle">Heap files</text>
+    <text x="221" y="127" text-anchor="middle">Index files</text>
+  </g>
+
+  <g transform="translate(718 185)">
+    <text class="title" y="17">Star</text>
+    <text class="muted" y="40">One coordinator contacts several replicas</text>
+    <text x="150" y="106" text-anchor="middle">Coordinator</text>
+    <path class="edge" d="M105 96 L63 79" marker-end="url(#arrow)"/>
+    <path class="edge" d="M195 96 L237 79" marker-end="url(#arrow)"/>
+    <path class="edge" d="M150 113 V125" marker-end="url(#arrow)"/>
+    <g class="value" text-anchor="middle">
+      <text x="48" y="79">A</text>
+      <text x="252" y="79">B</text>
+      <text x="150" y="144">C</text>
+    </g>
+  </g>
+
+  <g transform="translate(28 352)">
+    <text class="title" y="17">Concentric rings</text>
+    <text class="muted" y="40">Distance from a meaningful start</text>
+    <circle class="rule" cx="76" cy="105" r="23"/>
+    <circle class="rule" cx="76" cy="105" r="43"/>
+    <circle class="accent" cx="76" cy="105" r="3.2"/>
+    <circle class="accent" cx="96" cy="93" r="3.2"/>
+    <circle class="accent" cx="119" cy="105" r="3.2"/>
+    <text class="value" x="67" y="120">A</text>
+    <text class="value" x="102" y="93">B</text>
+    <text class="value" x="126" y="111">D</text>
+    <text x="175" y="95">1 hop from A</text>
+    <text x="175" y="123">2 hops from A</text>
+  </g>
+
+  <g transform="translate(373 352)">
+    <text class="title" y="17">Loop</text>
+    <text class="muted" y="40">A state can recur</text>
+    <text x="39" y="106">Clean</text>
+    <text x="228" y="106">Dirty</text>
+    <path class="edge" d="M85 94 Q154 57 218 94" marker-end="url(#arrow)"/>
+    <path class="edge" d="M218 108 Q151 145 85 108" marker-end="url(#arrow)"/>
+    <text class="muted" x="152" y="71" text-anchor="middle">Write</text>
+    <text class="muted" x="152" y="145" text-anchor="middle">Flush</text>
+  </g>
+
+  <g transform="translate(718 352)">
+    <text class="title" y="17">Repeated outlines</text>
+    <text class="muted" y="40">Compare the same fields across peers</text>
+    <g text-anchor="middle">
+      <rect class="outline" x="9" y="67" width="78" height="62" rx="7"/>
+      <rect class="outline" x="103" y="67" width="78" height="62" rx="7"/>
+      <rect x="197" y="67" width="78" height="62" rx="7" fill="#f7f1ee" stroke="#a1877a" stroke-width="1.15"/>
+      <text class="muted" x="48" y="92">A</text>
+      <text class="muted" x="142" y="92">B</text>
+      <text class="muted" x="236" y="92">C</text>
+      <text class="value" x="48" y="114">v8</text>
+      <text class="value" x="142" y="114">v8</text>
+      <text class="value different" x="236" y="114">v7</text>
+    </g>
+  </g>
+</svg>

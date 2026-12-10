@@ -10,7 +10,7 @@ This page aggregates every bucket's **Canonical Prompts** (Beat 12 in [adr.md](0
 
 1. Find the prompt below (skim by invariant, or use the [alphabetical lookup](#fast-alphabetical-lookup)).
 2. Open the routed node — bucket, foundation, or drill.
-3. Answer it with the **13 writing beats** ([decision record](01-adr.md)) and **staff signals S1–S5** ([rubric.md](02-rubric.md)). A composite prompt (see below) pulls in more than one node.
+3. Answer it using the [writing beats](01-adr.md#bucket-writing-beats) and [staff signals S1–S5](02-rubric.md). A composite prompt pulls in more than one node.
 
 ## Status legend
 

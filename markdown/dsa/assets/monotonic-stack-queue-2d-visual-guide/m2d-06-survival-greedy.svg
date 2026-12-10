@@ -1,0 +1,150 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="1200" height="478" viewBox="0 0 1200 478" role="img" aria-labelledby="title desc">
+  <title id="title">Survival Hook: Budget-Gated Kills Keep the Staircase as Output</title>
+  <desc id="desc">Side-by-side 2D upward staircase plots for LC 402 Remove K Digits and LC 316 Remove Duplicate Letters.</desc>
+  <defs>
+    <style>
+  text { white-space: pre; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #44403c; }
+  .h { font-size: 17px; font-weight: 600; fill: #44403c; }
+  .sub { font-size: 13px; fill: #78716c; }
+  .band { font-size: 12px; font-weight: 700; letter-spacing: 0.7px; fill: #57534e; }
+  .lab { font-size: 13px; fill: #57534e; }
+  .lab-b { font-size: 13px; font-weight: 600; fill: #44403c; }
+  .small { font-size: 11.5px; fill: #78716c; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; fill: #44403c; }
+  .mono-b { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; font-weight: 700; fill: #292524; }
+  .mono-m { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11.5px; fill: #78716c; }
+  .mono-t { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; font-weight: 600; fill: #9a4d30; }
+  .mono-s { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; font-weight: 600; fill: #3f5745; }
+  .res { font-size: 13px; font-weight: 700; fill: #9a4d30; }
+  .ok { font-size: 13px; font-weight: 700; fill: #3f5745; }
+  .badge-t { font-size: 12px; font-weight: 700; fill: #ffffff; text-anchor: middle; dominant-baseline: central; }
+</style>
+    <marker id="ah" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 1 L9 5 L0 9 z" fill="#78716c"/>
+    </marker>
+    <marker id="aht" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 1 L9 5 L0 9 z" fill="#9a4d30"/>
+    </marker>
+    <marker id="ahs" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 1 L9 5 L0 9 z" fill="#506b56"/>
+    </marker>
+    <marker id="ahk" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 1 L9 5 L0 9 z" fill="#44403c"/>
+    </marker>
+  </defs>
+  <text class="h" x="40.0" y="36.0">Survival Hook: Budget-Gated Kills Keep the Staircase as Output</text>
+  <text class="sub" x="40.0" y="58.0">Pop bigger values from the right end while budget or future supply allows. Return the surviving staircase.</text>
+  <line x1="600.0" y1="88.0" x2="600.0" y2="458.0" stroke="#d6d3d1" stroke-width="1.2"/>
+  <text class="band" x="40.0" y="96.0">LC 402 REMOVE K DIGITS   num = &quot;1432219&quot;,  k = 3</text>
+  <line x1="80.0" y1="326.0" x2="575.0" y2="326.0" stroke="#78716c" stroke-width="1.6" marker-end="url(#ah)"/>
+  <line x1="80.0" y1="326.0" x2="80.0" y2="118.0" stroke="#78716c" stroke-width="1.6" marker-end="url(#ah)"/>
+  <text class="small" x="575.0" y="344.0" text-anchor="end">pos</text>
+  <text class="small" x="72.0" y="125.0" text-anchor="end">digit</text>
+  <line x1="81.0" y1="310.0" x2="565.0" y2="310.0" stroke="#e7e5e4" stroke-width="1"/>
+  <text class="mono-m" x="72.0" y="314.0" text-anchor="end">0</text>
+  <line x1="81.0" y1="254.0" x2="565.0" y2="254.0" stroke="#e7e5e4" stroke-width="1"/>
+  <text class="mono-m" x="72.0" y="258.0" text-anchor="end">3</text>
+  <line x1="81.0" y1="198.0" x2="565.0" y2="198.0" stroke="#e7e5e4" stroke-width="1"/>
+  <text class="mono-m" x="72.0" y="202.0" text-anchor="end">6</text>
+  <line x1="81.0" y1="142.0" x2="565.0" y2="142.0" stroke="#e7e5e4" stroke-width="1"/>
+  <text class="mono-m" x="72.0" y="146.0" text-anchor="end">9</text>
+  <line x1="114.0" y1="326.0" x2="114.0" y2="330.0" stroke="#78716c" stroke-width="1.2"/>
+  <text class="mono-m" x="114.0" y="344.0" text-anchor="middle">0</text>
+  <line x1="181.2" y1="326.0" x2="181.2" y2="330.0" stroke="#78716c" stroke-width="1.2"/>
+  <text class="mono-m" x="181.2" y="344.0" text-anchor="middle">1</text>
+  <line x1="248.3" y1="326.0" x2="248.3" y2="330.0" stroke="#78716c" stroke-width="1.2"/>
+  <text class="mono-m" x="248.3" y="344.0" text-anchor="middle">2</text>
+  <line x1="315.5" y1="326.0" x2="315.5" y2="330.0" stroke="#78716c" stroke-width="1.2"/>
+  <text class="mono-m" x="315.5" y="344.0" text-anchor="middle">3</text>
+  <line x1="382.7" y1="326.0" x2="382.7" y2="330.0" stroke="#78716c" stroke-width="1.2"/>
+  <text class="mono-m" x="382.7" y="344.0" text-anchor="middle">4</text>
+  <line x1="449.8" y1="326.0" x2="449.8" y2="330.0" stroke="#78716c" stroke-width="1.2"/>
+  <text class="mono-m" x="449.8" y="344.0" text-anchor="middle">5</text>
+  <line x1="517.0" y1="326.0" x2="517.0" y2="330.0" stroke="#78716c" stroke-width="1.2"/>
+  <text class="mono-m" x="517.0" y="344.0" text-anchor="middle">6</text>
+  <path d="M 114.0,291.3 L 315.5,272.7 L 449.8,291.3 L 517.0,142.0" fill="none" stroke="#506b56" stroke-width="2.4"/>
+  <circle cx="114.0" cy="291.3" r="7" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mono-s" x="114.0" y="278.3" text-anchor="middle">1</text>
+  <circle cx="181.2" cy="235.3" r="7" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="3 2"/>
+  <line x1="176.7" y1="230.8" x2="185.7" y2="239.8" stroke="#9a4d30" stroke-width="2"/>
+  <line x1="185.7" y1="230.8" x2="176.7" y2="239.8" stroke="#9a4d30" stroke-width="2"/>
+  <text class="mono-m" x="181.2" y="222.3" text-anchor="middle">4</text>
+  <circle cx="248.3" cy="254.0" r="7" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="3 2"/>
+  <line x1="243.8" y1="249.5" x2="252.8" y2="258.5" stroke="#9a4d30" stroke-width="2"/>
+  <line x1="252.8" y1="249.5" x2="243.8" y2="258.5" stroke="#9a4d30" stroke-width="2"/>
+  <text class="mono-m" x="248.3" y="241.0" text-anchor="middle">3</text>
+  <circle cx="315.5" cy="272.7" r="7" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mono-s" x="315.5" y="258.7" text-anchor="middle">2</text>
+  <circle cx="382.7" cy="272.7" r="7" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="3 2"/>
+  <line x1="378.2" y1="268.2" x2="387.2" y2="277.2" stroke="#9a4d30" stroke-width="2"/>
+  <line x1="387.2" y1="268.2" x2="378.2" y2="277.2" stroke="#9a4d30" stroke-width="2"/>
+  <text class="mono-m" x="382.7" y="289.7" text-anchor="middle">2</text>
+  <circle cx="449.8" cy="291.3" r="8" fill="#c96f4a" stroke="#9a4d30" stroke-width="2.5"/>
+  <text class="mono-t" x="449.8" y="308.3" text-anchor="middle">1</text>
+  <circle cx="517.0" cy="142.0" r="7" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mono-s" x="517.0" y="129.0" text-anchor="middle">9</text>
+  <line x1="352.4" y1="226.0" x2="352.4" y2="304.4" stroke="#9a4d30" stroke-width="2" stroke-dasharray="4 3"/>
+  <text class="res" x="352.4" y="212.9" text-anchor="middle" font-size="11.5">k = 0: gate locks!</text>
+  <circle cx="352.4" cy="250.3" r="11.5" fill="#292524" stroke="#ffffff" stroke-width="2"/>
+  <text class="badge-t" x="352.4" y="250.3">1</text>
+  <circle cx="483.0" cy="183.1" r="11.5" fill="#292524" stroke="#ffffff" stroke-width="2"/>
+  <text class="badge-t" x="483.0" y="183.1">2</text>
+  <circle cx="214.8" cy="300.7" r="11.5" fill="#292524" stroke="#ffffff" stroke-width="2"/>
+  <text class="badge-t" x="214.8" y="300.7">3</text>
+  <rect x="45.0" y="356.0" width="520.0" height="92.0" rx="7" fill="#f5f5f4" stroke="#d6d3d1" stroke-width="1.2"/>
+  <circle cx="65.0" cy="376.0" r="11.5" fill="#292524" stroke="#ffffff" stroke-width="2"/>
+  <text class="badge-t" x="65.0" y="376.0">1</text>
+  <text class="mono-t" x="85.0" y="380.0">for len(st)&gt;0 &amp;&amp; k&gt;0 &amp;&amp; st[top]&gt;d { pop(); k-- }</text>
+  <circle cx="65.0" cy="400.0" r="11.5" fill="#292524" stroke="#ffffff" stroke-width="2"/>
+  <text class="badge-t" x="65.0" y="400.0">2</text>
+  <text class="mono-b" x="85.0" y="404.0">st = st[:len(st)-k] // trim leftovers if k &gt; 0</text>
+  <circle cx="65.0" cy="424.0" r="11.5" fill="#292524" stroke="#ffffff" stroke-width="2"/>
+  <text class="badge-t" x="65.0" y="424.0">3</text>
+  <text class="mono-s" x="85.0" y="428.0">return stripLeadingZeros(st) // &quot;1219&quot;</text>
+  <text class="band" x="635.0" y="96.0">LC 316 REMOVE DUPLICATE LETTERS   s = &quot;bcabc&quot;</text>
+  <line x1="685.0" y1="326.0" x2="1170.0" y2="326.0" stroke="#78716c" stroke-width="1.6" marker-end="url(#ah)"/>
+  <line x1="685.0" y1="326.0" x2="685.0" y2="118.0" stroke="#78716c" stroke-width="1.6" marker-end="url(#ah)"/>
+  <text class="small" x="1170.0" y="344.0" text-anchor="end">pos</text>
+  <text class="small" x="677.0" y="125.0" text-anchor="end">a..c</text>
+  <line x1="686.0" y1="310.0" x2="1160.0" y2="310.0" stroke="#e7e5e4" stroke-width="1"/>
+  <text class="mono-m" x="677.0" y="314.0" text-anchor="end">1</text>
+  <line x1="686.0" y1="226.0" x2="1160.0" y2="226.0" stroke="#e7e5e4" stroke-width="1"/>
+  <text class="mono-m" x="677.0" y="230.0" text-anchor="end">2</text>
+  <line x1="686.0" y1="142.0" x2="1160.0" y2="142.0" stroke="#e7e5e4" stroke-width="1"/>
+  <text class="mono-m" x="677.0" y="146.0" text-anchor="end">3</text>
+  <line x1="733.0" y1="326.0" x2="733.0" y2="330.0" stroke="#78716c" stroke-width="1.2"/>
+  <text class="mono-m" x="733.0" y="344.0" text-anchor="middle">0</text>
+  <line x1="827.8" y1="326.0" x2="827.8" y2="330.0" stroke="#78716c" stroke-width="1.2"/>
+  <text class="mono-m" x="827.8" y="344.0" text-anchor="middle">1</text>
+  <line x1="922.5" y1="326.0" x2="922.5" y2="330.0" stroke="#78716c" stroke-width="1.2"/>
+  <text class="mono-m" x="922.5" y="344.0" text-anchor="middle">2</text>
+  <line x1="1017.2" y1="326.0" x2="1017.2" y2="330.0" stroke="#78716c" stroke-width="1.2"/>
+  <text class="mono-m" x="1017.2" y="344.0" text-anchor="middle">3</text>
+  <line x1="1112.0" y1="326.0" x2="1112.0" y2="330.0" stroke="#78716c" stroke-width="1.2"/>
+  <text class="mono-m" x="1112.0" y="344.0" text-anchor="middle">4</text>
+  <path d="M 922.5,310.0 L 1017.2,226.0 L 1112.0,142.0" fill="none" stroke="#506b56" stroke-width="2.4"/>
+  <circle cx="733.0" cy="226.0" r="7" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="3 2"/>
+  <line x1="728.5" y1="221.5" x2="737.5" y2="230.5" stroke="#9a4d30" stroke-width="2"/>
+  <line x1="737.5" y1="221.5" x2="728.5" y2="230.5" stroke="#9a4d30" stroke-width="2"/>
+  <text class="mono-m" x="743.0" y="213.0" text-anchor="start">b (last=3)</text>
+  <circle cx="827.8" cy="142.0" r="7" fill="#ffffff" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="3 2"/>
+  <line x1="823.2" y1="137.5" x2="832.2" y2="146.5" stroke="#9a4d30" stroke-width="2"/>
+  <line x1="832.2" y1="137.5" x2="823.2" y2="146.5" stroke="#9a4d30" stroke-width="2"/>
+  <text class="mono-m" x="827.8" y="129.0" text-anchor="middle">c (last=4)</text>
+  <circle cx="922.5" cy="310.0" r="8" fill="#c96f4a" stroke="#9a4d30" stroke-width="2.5"/>
+  <text class="mono-t" x="940.5" y="314.0" text-anchor="start">a</text>
+  <circle cx="1017.2" cy="226.0" r="7" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mono-s" x="1017.2" y="213.0" text-anchor="middle">b</text>
+  <circle cx="1112.0" cy="142.0" r="7" fill="#6f8c75" stroke="#506b56" stroke-width="2"/>
+  <text class="mono-s" x="1112.0" y="129.0" text-anchor="middle">c</text>
+  <path d="M 914.5,305.0 L 834.8,149.0" fill="none" stroke="#9a4d30" stroke-width="1.7" stroke-dasharray="4 3" marker-end="url(#aht)"/>
+  <path d="M 913.5,308.0 L 742.0,230.0" fill="none" stroke="#9a4d30" stroke-width="1.7" stroke-dasharray="4 3" marker-end="url(#aht)"/>
+  <circle cx="842.0" cy="247.0" r="11.5" fill="#292524" stroke="#ffffff" stroke-width="2"/>
+  <text class="badge-t" x="842.0" y="247.0">4</text>
+  <rect x="635.0" y="356.0" width="520.0" height="92.0" rx="7" fill="#f5f5f4" stroke="#d6d3d1" stroke-width="1.2"/>
+  <text class="mono-m" x="675.0" y="380.0">if inSt[c] { continue }</text>
+  <circle cx="655.0" cy="400.0" r="11.5" fill="#292524" stroke="#ffffff" stroke-width="2"/>
+  <text class="badge-t" x="655.0" y="400.0">4</text>
+  <text class="mono-t" x="675.0" y="404.0">for len(st)&gt;0 &amp;&amp; st[top]&gt;c &amp;&amp; last[st[top]]&gt;i { pop() }</text>
+  <text class="mono-s" x="675.0" y="428.0">push(c); inSt[c] = true // leftover st = &quot;abc&quot;</text>
+</svg>

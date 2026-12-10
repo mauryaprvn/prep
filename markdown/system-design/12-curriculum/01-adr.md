@@ -120,27 +120,27 @@ Study order for the core nodes: F4, F17, F1, F2, F3, F5, F6, F7, F8, F9, F10. F4
 
 ## Bucket Writing Beats
 
-Every bucket note must follow this structure:
+Open with a concrete example under **Understanding the problem**, then move into problem-domain requirements. Summarise any opening trap, invariant, or recognition cue in plain terms using the [compact opening format](../AGENTS.md#note-structure), and explain how the design enforces the guarantee where that mechanism appears.
+
+The beats below are a **coverage checklist**, not a fixed upfront section order. Sequence the note incrementally according to [AGENTS.md](../AGENTS.md#note-structure) and [Interview and Foundation Layouts](05-interview-and-foundation-layouts.md): problem-domain scope and initial sizing, then minimal baseline architecture and core interface, then incremental deep dives (placing source of truth, key design, derived views, scaling, and local sizing beside the mechanism that needs each), then the full synthesis architecture, followed by failure modes, staff trade-offs, canonical prompts, and drills.
 
 ```text
-1. Interview Trap
-2. Dominant Invariant
-3. Recognition Signal
-4. Access Patterns
-5. Source of Truth
-6. Derived Views / Indexes / Caches
-7. Key Design
-8. Baseline Architecture
-9. Scaling Bottleneck
-10. Failure Modes
-11. Staff-Level Tradeoffs
-12. Canonical Prompts
-13. Drill Questions
+- Scope and Requirements (problem language only)
+- Access Patterns and Public Interface
+- Minimal Baseline Architecture
+- Source of Truth (co-located with the mechanism it serves)
+- Key Design (co-located with the storage or routing choice it serves)
+- Derived Views / Indexes / Caches (co-located with the read or dedup path)
+- Scaling Bottlenecks and Full Synthesis Architecture
+- Failure Modes
+- Staff-Level Tradeoffs
+- Canonical Prompts
+- Drill Questions
 ```
 
 ## Staff Signals
 
-Every bucket writeup must also include:
+Every bucket writeup must cover these signals in substance without placing rubric codes like `(S1)` to `(S5)` in reader-facing headings:
 
 ```text
 [S1] Migration playbook: how the system evolves under load without downtime
@@ -150,7 +150,7 @@ Every bucket writeup must also include:
 [S5] Clarifying-question checklist: questions that materially change the design
 ```
 
-If a bucket has the 13 beats but misses S1-S5, treat it as senior-level work, not staff-level work.
+Staff-level coverage requires the writing beats and S1–S5.
 
 ## Consequences
 

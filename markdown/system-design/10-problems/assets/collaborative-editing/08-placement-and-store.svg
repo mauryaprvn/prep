@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 330" width="960" height="330" role="img" aria-labelledby="title desc" xml:space="preserve">
+  <title id="title">Edge routing, slot placement store, and doc_heads epoch fencing</title>
+  <desc id="desc">Clients hold WebSockets to stateless Edge Servers. Edges hash d42 to slot 812, consult their cached copy of Placement Service&#x27;s slot_owner table to route to Document Server S4 (epoch 307), and S4 passes epoch 307 to the doc_heads gate on every append.</desc>
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #272b28; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #535b55; }
+  .okt { fill: #4f6046; }
+  .hlt { fill: #775645; }
+  .newt { fill: #495d6d; }
+  .band { font-size: 11.5px; font-weight: 700; letter-spacing: 0.75px; fill: #535b55; }
+  .panel { fill: #fafbf9; stroke: #d8dcd6; stroke-width: 1.25; }
+  .box { fill: #ffffff; stroke: #c9cec7; stroke-width: 1.35; }
+  .box-dash { fill: #ffffff; stroke: #9aa39b; stroke-width: 1.35; stroke-dasharray: 5 4; }
+  .box-ink { fill: #ffffff; stroke: #272b28; stroke-width: 1.65; }
+  .box-new { fill: #ffffff; stroke: #596d7d; stroke-width: 1.8; }
+  .box-hl { fill: #ffffff; stroke: #775645; stroke-width: 1.8; }
+  .box-ok { fill: #ffffff; stroke: #66765c; stroke-width: 1.8; }
+  .tint-new { fill: #eef1f2; stroke: #596d7d; stroke-width: 1.45; }
+  .tint-hl { fill: #f7f1ee; stroke: #775645; stroke-width: 1.45; }
+  .tint-ok { fill: #f1f4ef; stroke: #66765c; stroke-width: 1.45; }
+  .cell { fill: #f3f5f2; stroke: #c9cec7; stroke-width: 1.15; }
+  .cell-dash { fill: #f7f8f6; stroke: #a8b0a9; stroke-width: 1.15; stroke-dasharray: 4 3; }
+  .cell-new { fill: #eef1f2; stroke: #8fa2b0; stroke-width: 1.2; }
+  .cell-hl { fill: #f7f1ee; stroke: #b89888; stroke-width: 1.2; }
+  .cell-ok { fill: #f1f4ef; stroke: #8fa185; stroke-width: 1.2; }
+  .pill { fill: #f1f3f0; stroke: #c9cec7; stroke-width: 1; }
+  .pill-new { fill: #eef1f2; stroke: #9fb0bc; stroke-width: 1.1; }
+  .pill-hl { fill: #f7f1ee; stroke: #c4a798; stroke-width: 1.1; }
+  .pill-ok { fill: #f1f4ef; stroke: #9fb095; stroke-width: 1.1; }
+  .ln { stroke: #272b28; stroke-width: 1.75; fill: none; }
+  .ln-grey { stroke: #667168; stroke-width: 1.55; fill: none; }
+  .ln-hl { stroke: #775645; stroke-width: 1.85; fill: none; }
+  .ln-new { stroke: #596d7d; stroke-width: 1.85; fill: none; }
+  .ln-ok { stroke: #66765c; stroke-width: 1.85; fill: none; }
+  .ln-dash { stroke: #9aa39b; stroke-width: 1.35; fill: none; stroke-dasharray: 5 4; }
+  .ln-dash-ok { stroke: #66765c; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .ln-dash-new { stroke: #596d7d; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .ln-dash-hl { stroke: #775645; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .div { stroke: #d8dcd6; stroke-width: 1.1; fill: none; }
+  .head { fill: #272b28; }
+  .head-mute { fill: #667168; }
+  .head-hl { fill: #775645; }
+  .head-new { fill: #596d7d; }
+  .head-ok { fill: #66765c; }
+  .dot { fill: #272b28; }
+  .dot-t { fill: #ffffff; font-size: 11.5px; font-weight: 700; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-mute" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-hl" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-new" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-ok" d="M0,1 L9,5 L0,9 z"/></marker>
+  </defs>
+<rect width="960" height="330" fill="#ffffff"/>
+<text font-size="18" font-weight="700" x="24" y="30">Single-owner routing, Placement Service store, and epoch gate</text>
+<text class="muted" font-size="12.5" x="24" y="50">Decoupling WebSocket Edges from 400 Document Servers keeps connections alive when a slot moves.</text>
+<rect class="box" x="24" y="90" width="122" height="56" rx="6"/>
+<text font-size="13.5" font-weight="650" text-anchor="middle" x="85.0" y="113.5">Clients</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="85.0" y="131.5">10M WebSockets</text>
+<path class="ln-grey" d="M146,118 H182" marker-end="url(#hm)"/>
+<rect class="panel" x="192" y="82" width="162" height="68" rx="6"/>
+<rect class="box" x="188" y="86" width="162" height="68" rx="6"/>
+<rect class="box-new" x="184" y="90" width="162" height="68" rx="6"/>
+<text class="newt" font-size="13.5" font-weight="650" text-anchor="middle" x="265.0" y="110.5">Edge Servers (72)</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="265.0" y="128.5">200K conns/edge</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="265.0" y="146.5">caches slot_owner map</text>
+<circle class="dot" cx="265" cy="68" r="10.5"/>
+<text class="dot-t" font-size="11.5" text-anchor="middle" x="265" y="72">1</text>
+<path class="ln-ok" d="M354,124 H454" marker-end="url(#hg)"/>
+<text class="mono okt" font-size="11" font-weight="650" text-anchor="middle" x="404" y="114">slot 812 → S4</text>
+<rect class="panel" x="464" y="82" width="190" height="68" rx="6"/>
+<rect class="box" x="460" y="86" width="190" height="68" rx="6"/>
+<rect class="box-ok" x="456" y="90" width="190" height="68" rx="6"/>
+<text class="okt" font-size="13.5" font-weight="650" text-anchor="middle" x="551.0" y="110.5">Doc Server S4 (of 400)</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="551.0" y="128.5">≤20,000 rooms/server</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="551.0" y="146.5">d42 · epoch 307</text>
+<circle class="dot" cx="551" cy="68" r="10.5"/>
+<text class="dot-t" font-size="11.5" text-anchor="middle" x="551" y="72">2</text>
+<path class="ln-ok" d="M654,124 H692" marker-end="url(#hg)"/>
+<polygon class="tint-ok" points="704.0,92.0 798.0,92.0 808.0,102.0 808.0,146.0 798.0,156.0 704.0,156.0 694.0,146.0 694.0,102.0"/>
+<text class="okt" font-size="12.5" font-weight="700" text-anchor="middle" x="751.0" y="120.0">EPOCH GATE</text>
+<text class="muted" font-size="11" text-anchor="middle" x="751.0" y="137.0">epoch = 307</text>
+<path class="ln-ok" d="M808,124 H838" marker-end="url(#hg)"/>
+<path d="M840,98.0 V150.0 A49.0,8.0 0 0,0 938,150.0 V98.0 Z" fill="#f1f4ef" stroke="#66765c" stroke-width="1.8"/>
+<ellipse cx="889.0" cy="98.0" rx="49.0" ry="8.0" fill="#f1f4ef" stroke="#66765c" stroke-width="1.8"/>
+<text class="okt" font-size="12.5" font-weight="700" text-anchor="middle" x="889.0" y="127.0">Rev Log</text>
+<text class="muted" font-size="11" text-anchor="middle" x="889.0" y="144.0">doc_heads</text>
+<circle class="dot" cx="751" cy="68" r="10.5"/>
+<text class="dot-t" font-size="11.5" text-anchor="middle" x="751" y="72">3</text>
+<rect class="panel" x="24" y="192" width="912" height="122" rx="6"/>
+<text class="band" font-size="13.5" x="40" y="214">PLACEMENT SERVICE STORAGE LAYOUT (etcd · 3 OR 5 ZONES · 65,536 VIRTUAL SLOTS)</text>
+<rect class="box" x="40" y="224" width="330" height="78" rx="6"/>
+<text font-size="12.5" font-weight="700" x="52" y="242">slot_owner</text>
+<rect class="pill-new" x="134" y="228" width="178" height="19" rx="9.5"/>
+<text class="mono newt" font-size="10" font-weight="650" text-anchor="middle" x="223.0" y="241.5">slot = hash(doc_id) % 65536</text>
+<line class="div" x1="40" y1="251" x2="370" y2="251"/>
+<text class="mono muted" font-size="11" font-weight="650" x="52" y="267">slot    server   epoch  (global counter)</text>
+<rect class="cell-ok" x="48" y="273" width="314" height="21" rx="6"/>
+<text class="mono okt" font-size="11" font-weight="650" x="54" y="288">812     S4       307    (d42 lives here)</text>
+<rect class="box" x="390" y="224" width="260" height="78" rx="6"/>
+<text font-size="12.5" font-weight="700" x="402" y="242">server_lease</text>
+<rect class="pill-new" x="496" y="228" width="144" height="19" rx="9.5"/>
+<text class="newt" font-size="10" font-weight="650" text-anchor="middle" x="568.0" y="241.5">10 s TTL · renew 3 s</text>
+<line class="div" x1="390" y1="251" x2="650" y2="251"/>
+<text class="mono muted" font-size="11" font-weight="650" x="402" y="267">server   lease_expires_at</text>
+<rect class="cell" x="398" y="273" width="244" height="21" rx="6"/>
+<text class="mono" font-size="11" x="404" y="288">S4       15:04:10Z  (~130/s total)</text>
+<rect class="box" x="670" y="224" width="250" height="78" rx="6"/>
+<text font-size="12.5" font-weight="700" x="682" y="242">doc_heads (+ epoch)</text>
+<line class="div" x1="670" y1="251" x2="920" y2="251"/>
+<text class="mono muted" font-size="11" font-weight="650" x="682" y="267">doc_id  epoch  head_rev</text>
+<rect class="cell-ok" x="678" y="273" width="234" height="21" rx="6"/>
+<text class="mono okt" font-size="11" font-weight="650" x="684" y="288">d42     307    1015</text>
+<path class="ln-dash-new" d="M281,192 V156" marker-end="url(#hb)"/>
+<text class="newt" font-size="10.5" x="289" y="179">watch map</text>
+<path class="ln-dash" d="M549,154 V190" marker-end="url(#hm)"/>
+<text class="muted" font-size="10.5" x="557" y="179">renew 1 lease/server</text>
+</svg>

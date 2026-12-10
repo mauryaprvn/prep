@@ -1,0 +1,157 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 566" width="1180" height="566" role="img" aria-label="A tapering URL deduplication funnel drops 160K/s repeats in an LRU cache before RocksDB Bloom filters; 6-block SimHash catches a syndicated Raft post" xml:space="preserve">
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #272b28; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #535b55; }
+  .okt { fill: #4f6046; }
+  .hlt { fill: #775645; }
+  .newt { fill: #495d6d; }
+  .band { font-size: 12px; font-weight: 700; letter-spacing: 0.8px; fill: #535b55; }
+  .panel { fill: #fafbf9; stroke: #d8dcd6; stroke-width: 1.25; }
+  .box { fill: #ffffff; stroke: #c9cec7; stroke-width: 1.35; }
+  .box-ink { fill: #ffffff; stroke: #272b28; stroke-width: 1.65; }
+  .box-new { fill: #ffffff; stroke: #596d7d; stroke-width: 1.85; }
+  .box-hl { fill: #ffffff; stroke: #775645; stroke-width: 1.85; }
+  .box-ok { fill: #ffffff; stroke: #66765c; stroke-width: 1.85; }
+  .tint-new { fill: #eef1f2; stroke: #596d7d; stroke-width: 1.55; }
+  .tint-hl { fill: #f7f1ee; stroke: #775645; stroke-width: 1.55; }
+  .tint-ok { fill: #f1f4ef; stroke: #66765c; stroke-width: 1.55; }
+  .cell-new { fill: #eef1f2; stroke: #a8b7c2; stroke-width: 1.15; }
+  .cell-hl { fill: #f7f1ee; stroke: #cbb5a9; stroke-width: 1.15; }
+  .cell-ok { fill: #f1f4ef; stroke: #b1bfa9; stroke-width: 1.15; }
+  .pill { fill: #f1f3f0; stroke: #c9cec7; stroke-width: 1; }
+  .pill-new { fill: #eef1f2; stroke: #a8b7c2; stroke-width: 1.1; }
+  .pill-hl { fill: #f7f1ee; stroke: #cbb5a9; stroke-width: 1.1; }
+  .pill-ok { fill: #f1f4ef; stroke: #b1bfa9; stroke-width: 1.1; }
+  .ln { stroke: #272b28; stroke-width: 1.75; fill: none; }
+  .ln-grey { stroke: #667168; stroke-width: 1.55; fill: none; }
+  .ln-hl { stroke: #775645; stroke-width: 1.85; fill: none; }
+  .ln-new { stroke: #596d7d; stroke-width: 1.85; fill: none; }
+  .ln-ok { stroke: #66765c; stroke-width: 1.85; fill: none; }
+  .ln-dash { stroke: #9aa39b; stroke-width: 1.35; fill: none; stroke-dasharray: 5 5; }
+  .ln-dash-ok { stroke: #66765c; stroke-width: 1.55; fill: none; stroke-dasharray: 5 4; }
+  .head { fill: #272b28; }
+  .head-mute { fill: #667168; }
+  .head-hl { fill: #775645; }
+  .head-new { fill: #596d7d; }
+  .head-ok { fill: #66765c; }
+  .dot { fill: #272b28; }
+  .dot-t { fill: #ffffff; font-size: 12px; font-weight: 700; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-mute" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-hl" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-new" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-ok" d="M0,1 L9,5 L0,9 z"/></marker>
+  </defs>
+<rect width="1180" height="566" fill="#ffffff"/>
+<text font-size="21.5" font-weight="700" x="24" y="34">Two-layer deduplication: 200K links/s funnel and 64-bit SimHash</text>
+<text class="muted" font-size="13.5" x="24" y="56">Volume tapers physically through RAM LRU and Bloom stages; 6-block SimHash shrinks 50B docs to ~12 candidates</text>
+<rect class="panel" x="24" y="72" width="1132" height="206" rx="10"/>
+<text class="band" font-size="14" x="42" y="95">A. URL DEDUPLICATION FUNNEL (200,000 CANDIDATE LINKS/S)</text>
+<rect class="panel" x="50" y="120" width="134" height="72" rx="6"/>
+<rect class="box" x="46" y="124" width="134" height="72" rx="6"/>
+<rect class="box" x="42" y="128" width="134" height="72" rx="6"/>
+<text font-size="13.5" font-weight="650" text-anchor="middle" x="109.0" y="150.5">Parser output</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="109.0" y="168.5">200K links/s</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="109.0" y="186.5">80–95% repeat</text>
+<path class="ln" d="M184,160 H224" marker-end="url(#h)"/>
+<polygon class="tint-ok" points="224.0,102.0 476.0,128.0 476.0,192.0 224.0,218.0"/>
+<circle class="dot" cx="236" cy="106" r="10.5"/>
+<text class="dot-t" font-size="12" text-anchor="middle" x="236" y="110.1">1</text>
+<text class="okt" font-size="14" font-weight="700" text-anchor="middle" x="350" y="149">Hot-URL LRU Cache</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="350" y="168">RAM (Zipf nav / blog indexes)</text>
+<text class="okt" font-size="11.5" font-weight="650" text-anchor="middle" x="350" y="185">Drops ~160K/s locally (80%)</text>
+<path class="ln-ok" d="M350,206 V242" marker-end="url(#hg)"/>
+<rect class="pill-ok" x="258" y="242" width="184" height="24" rx="12.0"/>
+<text class="okt" font-size="11" font-weight="700" text-anchor="middle" x="350.0" y="258.0">160K/s dropped in RAM</text>
+<path class="ln" d="M476,160 H538" marker-end="url(#h)"/>
+<text font-size="12" text-anchor="middle" x="507" y="150">~40K/s</text>
+<polygon class="tint-new" points="538.0,128.0 796.0,141.0 796.0,179.0 538.0,192.0"/>
+<circle class="dot" cx="550" cy="130" r="10.5"/>
+<text class="dot-t" font-size="12" text-anchor="middle" x="550" y="134.1">2</text>
+<text class="newt" font-size="13" font-weight="700" text-anchor="middle" x="667" y="156">Per-file Bloom filters</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="667" y="173">Negative → skip that file</text>
+<path class="ln-new" d="M667,186 V242" marker-end="url(#hb)"/>
+<rect class="pill-new" x="548" y="242" width="238" height="24" rx="12.0"/>
+<text class="newt" font-size="11" font-weight="700" text-anchor="middle" x="667.0" y="258.0">~20K/s new URLs to add</text>
+<path class="ln-hl" d="M796,160 H878" marker-end="url(#ho)"/>
+<text class="hlt" font-size="11.5" text-anchor="middle" x="837" y="150">~20.2K/s</text>
+<path d="M878,122.5 V199.5 A128.0,8.5 0 0,0 1134,199.5 V122.5 Z" fill="#f7f1ee" stroke="#775645" stroke-width="1.9"/>
+<ellipse cx="1006.0" cy="122.5" rx="128.0" ry="8.5" fill="#f7f1ee" stroke="#775645" stroke-width="1.9"/>
+<text class="hlt" font-size="13.5" font-weight="700" text-anchor="middle" x="1006.0" y="155.5">RocksDB Exact Key Check</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="1006.0" y="173.5">~20K/s cold repeats + ~200/s FP</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="1006.0" y="190.5">SSD reads depend on cache hits</text>
+<text class="muted" font-size="12" x="878" y="254">Never drop on Bloom positive alone.</text>
+<rect class="panel" x="24" y="294" width="1132" height="256" rx="10"/>
+<text class="band" font-size="14" x="42" y="317">B. CONTENT DEDUPLICATION: EXACT HASH + 64-BIT SIMHASH (SYSENG VS DEVNEWS REPRINT)</text>
+<rect class="box" x="42" y="336" width="186" height="46" rx="6"/>
+<text font-size="13.5" font-weight="650" text-anchor="middle" x="135.0" y="354.5">Strip HTML chrome</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="135.0" y="372.5">Drop nav, sidebars, ads</text>
+<circle class="dot" cx="54" cy="336" r="10.5"/>
+<text class="dot-t" font-size="12" text-anchor="middle" x="54" y="340.1">3</text>
+<path class="ln-grey" d="M228,359 H266" marker-end="url(#hm)"/>
+<rect class="box" x="266" y="336" width="206" height="46" rx="6"/>
+<text font-size="13.5" font-weight="650" text-anchor="middle" x="369.0" y="354.5">Exact SHA-256 text</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="369.0" y="372.5">Catches verbatim mirrors</text>
+<path class="ln-grey" d="M472,359 H510" marker-end="url(#hm)"/>
+<rect class="box-new" x="510" y="336" width="232" height="46" rx="6"/>
+<text class="newt" font-size="13.5" font-weight="650" text-anchor="middle" x="626.0" y="354.5">64-bit SimHash (shingles)</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="626.0" y="372.5">Similar text → ≤ 3 bits differ</text>
+<path class="ln-grey" d="M742,359 H780" marker-end="url(#hm)"/>
+<rect class="box" x="780" y="336" width="356" height="46" rx="6"/>
+<text font-size="13.5" font-weight="650" text-anchor="middle" x="958.0" y="354.5">Group duplicate · still extract links</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="958.0" y="372.5">Link devnews copy to syseng; keep outbound links</text>
+<rect class="panel" x="42" y="402" width="870" height="28" rx="0"/>
+<rect class="box" x="42" y="430" width="870" height="34" rx="0"/>
+<text class="mono muted" font-size="12" font-weight="600" x="52" y="421">Article</text>
+<text class="mono" font-size="13" x="52" y="452">syseng post</text>
+<path class="ln-dash" d="M204,402 V464"/>
+<text class="mono muted" font-size="12" font-weight="600" x="214" y="421">Block 1</text>
+<text class="mono" font-size="13" x="214" y="452">10110100110</text>
+<rect class="cell-new" x="322" y="430" width="118" height="34" rx="0"/>
+<path class="ln-dash" d="M322,402 V464"/>
+<text class="mono muted" font-size="12" font-weight="600" x="332" y="421">Block 2</text>
+<text class="mono" font-size="13" x="332" y="452">10010011010</text>
+<path class="ln-dash" d="M440,402 V464"/>
+<text class="mono muted" font-size="12" font-weight="600" x="450" y="421">Block 3</text>
+<text class="mono" font-size="13" x="450" y="452">01111001011</text>
+<rect class="cell-new" x="558" y="430" width="118" height="34" rx="0"/>
+<path class="ln-dash" d="M558,402 V464"/>
+<text class="mono muted" font-size="12" font-weight="600" x="568" y="421">Block 4</text>
+<text class="mono" font-size="13" x="568" y="452">10000110101</text>
+<rect class="cell-new" x="676" y="430" width="118" height="34" rx="0"/>
+<path class="ln-dash" d="M676,402 V464"/>
+<text class="mono muted" font-size="12" font-weight="600" x="686" y="421">Block 5</text>
+<text class="mono" font-size="13" x="686" y="452">10100011110</text>
+<rect class="cell-new" x="794" y="430" width="118" height="34" rx="0"/>
+<path class="ln-dash" d="M794,402 V464"/>
+<text class="mono muted" font-size="12" font-weight="600" x="804" y="421">Block 6</text>
+<text class="mono" font-size="13" x="804" y="452">100101111</text>
+<rect class="box" x="42" y="464" width="870" height="32" rx="0"/>
+<path class="ln-dash" d="M204,464 V496"/>
+<path class="ln-dash" d="M322,464 V496"/>
+<path class="ln-dash" d="M440,464 V496"/>
+<path class="ln-dash" d="M558,464 V496"/>
+<path class="ln-dash" d="M676,464 V496"/>
+<path class="ln-dash" d="M794,464 V496"/>
+<text class="mono" font-size="12" x="52" y="485">devnews copy</text>
+<text class="mono hlt" font-size="12" x="214" y="485">10110101110</text>
+<text class="mono newt" font-size="12" x="332" y="485">10010011010</text>
+<text class="mono hlt" font-size="12" x="450" y="485">01111001001</text>
+<text class="mono newt" font-size="12" x="568" y="485">10000110101</text>
+<text class="mono newt" font-size="12" x="686" y="485">10100011110</text>
+<text class="mono newt" font-size="12" x="804" y="485">100101111</text>
+<circle class="dot" cx="922" cy="412" r="10.5"/>
+<text class="dot-t" font-size="12" text-anchor="middle" x="922" y="416.1">4</text>
+<rect class="box" x="934" y="402" width="202" height="94" rx="6"/>
+<text class="muted" font-size="11.5" font-weight="700" x="948" y="422">Avg candidates (50B docs)</text>
+<text class="muted" font-size="10.5" x="948" y="442">4×16b chunks</text>
+<text class="mono hlt" font-size="11" font-weight="700" text-anchor="end" x="1122" y="442">~770K</text>
+<rect class="cell-hl" x="948" y="447" width="174" height="10" rx="2"/>
+<text font-size="10.5" font-weight="600" x="948" y="474">6-blk C(6,3)=20</text>
+<text class="mono okt" font-size="11.5" font-weight="700" text-anchor="end" x="1122" y="474">~12</text>
+<rect class="cell-ok" x="948" y="479" width="8" height="10" rx="2"/>
+<text class="muted" font-size="12.5" x="42" y="528">Pigeonhole rule for k ≤ 3 differing bits: split 64 bits into 6 blocks; ≥ 3 blocks match (slate) → ~32-bit key shrinks 50B docs to ~12 candidates.</text>
+</svg>

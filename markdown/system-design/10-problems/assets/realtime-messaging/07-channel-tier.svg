@@ -1,0 +1,165 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 440" width="980" height="440" role="img" aria-labelledby="title desc" xml:space="preserve">
+  <title id="title">Channel tier delivery for a 2M-member community</title>
+  <desc id="desc">Bob posts #general:9001 in rustlang. Message Service commits only the channel log with zero inbox writes. The Community Process updates channel_heads and sends one copy per relay; 14 relays push live to 20K active sessions and batched unread summaries to 180K passive sessions. When passive Carol opens rustlang, she checks channel_heads and reads #general through a request-coalesced history cache.</desc>
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #272b28; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #535b55; }
+  .okt { fill: #4f6046; }
+  .hlt { fill: #775645; }
+  .newt { fill: #495d6d; }
+  .band { font-size: 11.5px; font-weight: 700; letter-spacing: 0.75px; fill: #535b55; }
+  .panel { fill: #fafbf9; stroke: #d8dcd6; stroke-width: 1.25; }
+  .box { fill: #ffffff; stroke: #c9cec7; stroke-width: 1.35; }
+  .box-dash { fill: #ffffff; stroke: #9aa39b; stroke-width: 1.35; stroke-dasharray: 5 4; }
+  .box-ink { fill: #ffffff; stroke: #272b28; stroke-width: 1.65; }
+  .box-new { fill: #ffffff; stroke: #596d7d; stroke-width: 1.8; }
+  .box-hl { fill: #ffffff; stroke: #775645; stroke-width: 1.8; }
+  .box-ok { fill: #ffffff; stroke: #66765c; stroke-width: 1.8; }
+  .tint-new { fill: #eef1f2; stroke: #596d7d; stroke-width: 1.45; }
+  .tint-hl { fill: #f7f1ee; stroke: #775645; stroke-width: 1.45; }
+  .tint-ok { fill: #f1f4ef; stroke: #66765c; stroke-width: 1.45; }
+  .cell { fill: #f3f5f2; stroke: #c9cec7; stroke-width: 1.15; }
+  .cell-new { fill: #eef1f2; stroke: #8fa2b0; stroke-width: 1.2; }
+  .cell-hl { fill: #f7f1ee; stroke: #b89888; stroke-width: 1.2; }
+  .cell-ok { fill: #f1f4ef; stroke: #8fa185; stroke-width: 1.2; }
+  .pill { fill: #f1f3f0; stroke: #c9cec7; stroke-width: 1; }
+  .pill-new { fill: #eef1f2; stroke: #9fb0bc; stroke-width: 1.1; }
+  .pill-hl { fill: #f7f1ee; stroke: #c4a798; stroke-width: 1.1; }
+  .pill-ok { fill: #f1f4ef; stroke: #9fb095; stroke-width: 1.1; }
+  .ln { stroke: #272b28; stroke-width: 1.75; fill: none; }
+  .ln-grey { stroke: #667168; stroke-width: 1.5; fill: none; }
+  .ln-hl { stroke: #775645; stroke-width: 1.8; fill: none; }
+  .ln-new { stroke: #596d7d; stroke-width: 1.8; fill: none; }
+  .ln-ok { stroke: #66765c; stroke-width: 1.85; fill: none; }
+  .ln-dash { stroke: #9aa39b; stroke-width: 1.35; fill: none; stroke-dasharray: 5 4; }
+  .ln-dash-ok { stroke: #66765c; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .ln-dash-new { stroke: #596d7d; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .ln-dash-hl { stroke: #775645; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .div { stroke: #d8dcd6; stroke-width: 1.1; fill: none; }
+  .head { fill: #272b28; }
+  .head-mute { fill: #667168; }
+  .head-hl { fill: #775645; }
+  .head-new { fill: #596d7d; }
+  .head-ok { fill: #66765c; }
+  .dot { fill: #272b28; }
+  .dot-t { fill: #ffffff; font-size: 11.5px; font-weight: 700; }
+  .pt-on { fill: #66765c; }
+  .pt-off { fill: #c9cec7; }
+  .pt-new { fill: #596d7d; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-mute" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-hl" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-new" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-ok" d="M0,1 L9,5 L0,9 z"/></marker>
+  </defs>
+<rect width="980" height="440" fill="#ffffff"/>
+<text font-size="18" font-weight="700" x="24" y="30">Channel tier: rustlang (2M members, 200K online, zero inbox writes)</text>
+<text class="muted" font-size="12.5" x="24" y="50">Work scales with ~20K active viewers via relays instead of 2M per-member inbox appends.</text>
+<rect class="box" x="24" y="78" width="124" height="60" rx="6"/>
+<rect x="24.8" y="78.8" width="4" height="58.4" rx="2" fill="#9aa39b"/>
+<text font-size="13.5" font-weight="650" text-anchor="middle" x="86.0" y="103.5">Bob</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="86.0" y="121.5">#general post</text>
+<path class="ln" d="M148,108 H178" marker-end="url(#h)"/>
+<rect class="box" x="182" y="78" width="166" height="60" rx="6"/>
+<rect x="182.8" y="78.8" width="4" height="58.4" rx="2" fill="#66765c"/>
+<text font-size="13.5" font-weight="650" text-anchor="middle" x="265.0" y="94.5">Message Service</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="265.0" y="112.5">log #general:9001</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="265.0" y="130.5">tier = channel</text>
+<path class="ln-ok" d="M348,108 H378" marker-end="url(#hg)"/>
+<rect class="tint-new" x="382" y="68" width="198" height="80" rx="6"/>
+<rect x="382.8" y="68.8" width="4" height="78.4" rx="2" fill="#596d7d"/>
+<text font-size="13.5" font-weight="650" text-anchor="middle" x="481.0" y="94.5">Community Process</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="481.0" y="112.5">rustlang · 2M members</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="481.0" y="130.5">200K sessions tracked</text>
+<rect class="pill-hl" x="188" y="146" width="152" height="22" rx="11.0"/>
+<text class="hlt" font-size="11" font-weight="650" text-anchor="middle" x="264.0" y="161.0">× 0 inbox writes</text>
+<circle class="dot" cx="602" cy="108" r="10.5"/>
+<text class="dot-t" font-size="11.5" text-anchor="middle" x="602" y="112">1</text>
+<path class="ln-new" d="M580,108 C610,108 614,86 636,86" marker-end="url(#hb)"/>
+<rect class="box" x="640" y="66" width="128" height="40" rx="6"/>
+<text font-size="12" font-weight="650" text-anchor="middle" x="704.0" y="81.5">relay 1</text>
+<text class="muted" font-size="10.5" text-anchor="middle" x="704.0" y="99.5">≤15K sessions</text>
+<line class="div" x1="768" y1="86" x2="784" y2="86"/>
+<circle class="pt-on" cx="794" cy="86" r="5.5"/>
+<circle class="pt-off" cx="812" cy="86" r="5.5"/>
+<circle class="pt-off" cx="830" cy="86" r="5.5"/>
+<circle class="pt-off" cx="848" cy="86" r="5.5"/>
+<circle class="pt-off" cx="866" cy="86" r="5.5"/>
+<circle class="pt-off" cx="884" cy="86" r="5.5"/>
+<circle class="pt-off" cx="902" cy="86" r="5.5"/>
+<circle class="pt-off" cx="920" cy="86" r="5.5"/>
+<circle class="pt-off" cx="938" cy="86" r="5.5"/>
+<path class="ln-new" d="M580,108 C610,108 614,140 636,140" marker-end="url(#hb)"/>
+<rect class="box" x="640" y="120" width="128" height="40" rx="6"/>
+<text font-size="12" font-weight="650" text-anchor="middle" x="704.0" y="135.5">relay 2</text>
+<text class="muted" font-size="10.5" text-anchor="middle" x="704.0" y="153.5">≤15K sessions</text>
+<line class="div" x1="768" y1="140" x2="784" y2="140"/>
+<circle class="pt-on" cx="794" cy="140" r="5.5"/>
+<circle class="pt-off" cx="812" cy="140" r="5.5"/>
+<circle class="pt-off" cx="830" cy="140" r="5.5"/>
+<circle class="pt-off" cx="848" cy="140" r="5.5"/>
+<circle class="pt-off" cx="866" cy="140" r="5.5"/>
+<circle class="pt-off" cx="884" cy="140" r="5.5"/>
+<circle class="pt-off" cx="902" cy="140" r="5.5"/>
+<circle class="pt-off" cx="920" cy="140" r="5.5"/>
+<circle class="pt-off" cx="938" cy="140" r="5.5"/>
+<path class="ln-new" d="M580,108 C610,108 614,208 636,208" marker-end="url(#hb)"/>
+<rect class="box" x="640" y="188" width="128" height="40" rx="6"/>
+<text font-size="12" font-weight="650" text-anchor="middle" x="704.0" y="203.5">relay 14</text>
+<text class="muted" font-size="10.5" text-anchor="middle" x="704.0" y="221.5">≤15K sessions</text>
+<line class="div" x1="768" y1="208" x2="784" y2="208"/>
+<circle class="pt-on" cx="794" cy="208" r="5.5"/>
+<circle class="pt-off" cx="812" cy="208" r="5.5"/>
+<circle class="pt-off" cx="830" cy="208" r="5.5"/>
+<circle class="pt-off" cx="848" cy="208" r="5.5"/>
+<circle class="pt-off" cx="866" cy="208" r="5.5"/>
+<circle class="pt-off" cx="884" cy="208" r="5.5"/>
+<circle class="pt-off" cx="902" cy="208" r="5.5"/>
+<circle class="pt-off" cx="920" cy="208" r="5.5"/>
+<circle class="pt-off" cx="938" cy="208" r="5.5"/>
+<text class="muted" font-size="12" text-anchor="middle" x="704" y="178">⋮  14 relays</text>
+<text class="muted" font-size="15" text-anchor="middle" x="866" y="178">⋮</text>
+<circle class="pt-on" cx="648" cy="244" r="5.5"/>
+<text class="okt" font-size="11.5" font-weight="600" x="660" y="248">active (~20K): open channel pushed live</text>
+<circle class="pt-off" cx="648" cy="266" r="5.5"/>
+<text class="muted" font-size="11.5" x="660" y="270">passive (~180K): batched unread summary</text>
+<path class="ln-new" d="M481,148 V192" marker-end="url(#hb)"/>
+<circle class="dot" cx="462" cy="170" r="10.5"/>
+<text class="dot-t" font-size="11.5" text-anchor="middle" x="462" y="174">2</text>
+<path d="M382,203.5 V258.5 A99.0,7.5 0 0,0 580,258.5 V203.5 Z" fill="#f1f4ef" stroke="#66765c" stroke-width="1.75"/>
+<ellipse cx="481.0" cy="203.5" rx="99.0" ry="7.5" fill="#f1f4ef" stroke="#66765c" stroke-width="1.75"/>
+<text class="okt" font-size="12.5" font-weight="700" text-anchor="middle" x="481.0" y="226.0">Channel Heads</text>
+<text class="muted" font-size="10.5" text-anchor="middle" x="481.0" y="242.0">#general → 9001</text>
+<text class="muted" font-size="10.5" text-anchor="middle" x="481.0" y="258.0">everyone_seq → 9001</text>
+<rect class="box" x="24" y="186" width="324" height="78" rx="6"/>
+<rect x="24.8" y="186.8" width="4" height="76.4" rx="2" fill="#66765c"/>
+<text font-size="12.5" font-weight="700" x="40" y="208">Cost per message in #general</text>
+<text class="mono okt" font-size="11" font-weight="650" x="40" y="228">Channel tier: ~20K pushes + 1 head</text>
+<text class="mono hlt" font-size="11" x="40" y="247">Push tier:    2M inbox writes (40M/s)</text>
+<rect class="panel" x="24" y="286" width="932" height="134" rx="8"/>
+<text class="band" font-size="13.5" x="40" y="308">PASSIVE CAROL OPENS RUSTLANG</text>
+<rect class="box" x="40" y="322" width="236" height="80" rx="6"/>
+<rect x="40.8" y="322.8" width="4" height="78.4" rx="2" fill="#596d7d"/>
+<text font-size="13.5" font-weight="650" text-anchor="middle" x="158.0" y="348.5">Read channel_heads</text>
+<text class="mono muted" font-size="11.5" text-anchor="middle" x="158.0" y="366.5">#general → 9001</text>
+<text class="mono muted" font-size="11.5" text-anchor="middle" x="158.0" y="384.5">#help → 412</text>
+<circle class="dot" cx="40" cy="322" r="10.5"/>
+<text class="dot-t" font-size="11.5" text-anchor="middle" x="40" y="326">3</text>
+<path class="ln-new" d="M276,362 H320" marker-end="url(#hb)"/>
+<rect class="tint-ok" x="324" y="322" width="266" height="80" rx="6"/>
+<rect x="324.8" y="322.8" width="4" height="78.4" rx="2" fill="#66765c"/>
+<text font-size="13.5" font-weight="650" text-anchor="middle" x="457.0" y="348.5">Compare with read positions</text>
+<text class="mono muted" font-size="11.5" text-anchor="middle" x="457.0" y="366.5">#general 8990 &lt; 9001 (unread)</text>
+<text class="mono muted" font-size="11.5" text-anchor="middle" x="457.0" y="384.5">#help    412 = 412  (read)</text>
+<path class="ln-ok" d="M590,362 H634" marker-end="url(#hg)"/>
+<rect class="box" x="638" y="322" width="302" height="80" rx="6"/>
+<rect x="638.8" y="322.8" width="4" height="78.4" rx="2" fill="#66765c"/>
+<text font-size="13.5" font-weight="650" text-anchor="middle" x="789.0" y="348.5">Coalesced History Cache</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="789.0" y="366.5">routed by channel_id (consistent hash)</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="789.0" y="384.5">50K opens → 1 DB read · subscribe active</text>
+<circle class="dot" cx="638" cy="322" r="10.5"/>
+<text class="dot-t" font-size="11.5" text-anchor="middle" x="638" y="326">4</text>
+</svg>

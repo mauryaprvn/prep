@@ -1,569 +1,352 @@
 # Workflow Engine as a Service
 
-A customer asks ClusterService to create a Kubernetes cluster. ClusterService saves cluster `c123` as `CREATING` and returns `202 Accepted`. The request may take minutes to finish. A workflow engine runs the steps that reserve capacity, create the network and control plane, provision node pools, and check health.
+## Understanding the problem
 
-![ClusterService saves c123 as CREATING. The workflow engine advances run r123 through provisioning and health checks. ClusterService marks c123 ACTIVE after the checks pass.](assets/workflow-engine-hld/01-one-cluster.svg)
+A team in Pune asks ClusterService to create Kubernetes cluster `c123` in Mumbai. It gets `202 Accepted` and a request ID it can check while capacity, networking, and the control plane come up. A workflow engine records which steps succeeded and decides what can run next. If a worker restarts during provisioning, the engine can continue from the recorded progress. [OCI asynchronous work requests](https://docs.oracle.com/en-us/iaas/Content/API/Concepts/workrequests.htm)
 
-**(1)** ClusterService saves the customer-visible cluster and a durable request to start the workflow. **(2)** The engine opens run `r123` using an immutable definition, `create_cluster:v17`. It records which steps have finished and which work can run next. **(3)** ClusterService workers call the capacity, network, and Kubernetes APIs. **(4)** The last worker writes `ACTIVE` to the cluster record and reports completion to the engine.
+![A request creates cluster c123 in CREATING, proceeds through capacity, network, control plane, node pools and health checks, and ends with c123 ACTIVE or a failure with a reason.](assets/workflow-engine-hld/25-cluster-request.svg)
 
-ClusterService owns the cluster and its status. The engine owns the run and its progress. The client can poll the service for the status of the long-running operation. OCI uses this pattern in its public CreateCluster example, which returns a work request ID with `202 Accepted`. [OCI asynchronous work requests](https://docs.oracle.com/en-us/iaas/Content/API/Concepts/workrequests.htm)
+## 1. Requirements and scope
 
-## 1. What a queue leaves uncertain
+### Functional requirements
 
-The worker creates the Kubernetes control plane and crashes before acknowledging its message. The queue can redeliver that message. The new worker still needs to know whether the provider created the control plane, and the engine needs to know whether it can start creating node pools.
+- Publish versions of a plan. A run is one execution of that plan. It can take different branches, run steps in parallel, and wait for the required branches to finish.
+- Start a run, retry a lost start response without creating a second run, and read its status and history by ID. Operators can search recent runs by team, status, and time.
+- Let a team's workers request work, report progress, and submit results. Retry eligible failures within a budget. Report an uncertain result when the engine cannot safely repeat an operation.
+- Start recurring runs and let an active run wait for a deadline, a provider result, or an approval. Accept a cancellation request and run any required cleanup.
 
-The engine records the intent before giving work to a worker. Once it has an accepted result, it records that result and the next eligible work in one commit. If a worker loses its response from the provider, the activity resolves the uncertainty through a stable request token or a provider lookup. A queue can still deliver the work. The execution record gives the engine the context to decide what happens next.
+### Non-functional requirements
 
-> [!IMPORTANT]
-> Dispatch only work backed by committed intent. Advance a run only from a committed outcome. The execution store accepts a single outcome for each logical step, even when workers make several attempts.
+- Assume p99 below 200 ms from receipt of a valid engine start request to durable acknowledgement within the home region. The cluster creation API has a separate acknowledgement. Provider completion is measured separately from both.
+- Assume p99 below 2 s from a step becoming eligible to assignment, when compatible workers have free slots and the tenant is within quota. Target p99 below 5 s from a deadline becoming due to recording that it fired. Measure worker shortages and overdue waits separately.
+- Target 99.95% monthly availability for start and by-ID status in the home region, including loss of one availability zone. An acknowledged start, result, or approval survives that zone loss. Region loss is a separate recovery decision.
+- By-ID reads reflect committed progress. Search may lag by up to 30 s in normal operation. Keep 30 days of completed-run history available and retain active-run history until the run ends. Limit access to approved team identities and constrain how much work each team can submit.
 
-Use this design when a process spans services, deployments, or long waits and must resume from completed steps. For a daily job that just starts at 02:00, a scheduler and queue may be enough. Once the job has downstream dependencies, a callback, and a compensating action, the platform must retain the state of those decisions.
+### Out-of-scope responsibilities
 
-## 2. Requirements
+- ClusterService owns decisions about valid cluster configurations, provider permissions, and which resources may be deleted. The engine owns when a step is eligible and which result can advance the run.
+- Teams host their own workers. Hosting arbitrary team code would require a separate isolation, secrets, and resource management model.
+- The first design uses plans whose steps and decisions the engine can interpret. Supporting general-purpose workflow code adds compatibility requirements for replay. A visual editor adds an authoring product to the same execution problem.
+- One region owns a run at a time. Simultaneous writes in multiple regions would require coordination on every decision about the run. Add regional recovery if the product has a recovery target that requires it.
 
-A **namespace** groups a team's definitions, runs, worker permissions, and quotas. ClusterService uses `cluster-vending-prod`.
+### Clarifying questions
 
-### What callers need
-
-- Publish versioned definitions with branches, parallel activities, joins, waits, retries, and compensation. An **activity** is a step that a worker performs, such as creating one node pool.
-- Start a run idempotently. Read its status and history by ID, search recent runs, and send an external signal or callback. Support cancellation, pause and resume, and explicit operator redrive of eligible failed work.
-- Let service-owned workers poll task queues, report progress, and submit results. Provide approved HTTP, event, and cloud connectors as managed activities where several teams need them.
-- Start runs from schedules and let workflows sleep or wait for an external result without holding a worker.
-- Keep tenant data and work isolated. Limit starts, open executions, dispatch, retries, and payload sizes.
-
-### Availability and consistency
-
-Use one region with three zones for the first deployment. Make accepted starts, signals, and activity outcomes durable within the cell. A run's writes and its by-ID status read go to the authoritative execution store. Search can lag. Keep the run's definition available until the run closes and its supported recovery window ends.
-
-As planning targets, aim for p99 start acknowledgement below 200 ms and p99 schedule-to-start below 2 s while eligible workers have capacity. Measure timer lag separately. A cluster can spend minutes waiting on a provider even when the engine meets its targets. Start and status availability, work dispatch latency, and workflow completion rate need separate measurements.
-
-### Clarifying questions (S5)
-
-| Question | Design decision |
+| Question | Why the answer changes the design |
 | --- | --- |
-| Are definitions declarative, or do teams need replayable workflow code? | A declarative plan can run inside the engine. Replayable code needs a deterministic runtime and compatible worker code. |
-| Who hosts workers, and can they reach the engine? | Service-owned workers can poll over a private connection and use their own scoped privileges. Managed workers add runtime isolation and secret handling. |
-| How long can runs wait, and how much fan-out is typical? | Duration sizes active state and timer retention. Fan-out sizes per-run contention and queue bursts. |
-| Can providers deduplicate or look up a request after a timeout? | The answer determines whether a worker can retry automatically or must reconcile before proceeding. |
-| What happens during a region loss? | Choose a recovery point objective for possible state loss and a recovery time objective for how long progress can pause. |
-| Which data may appear in history or search? | Limit what is stored inline, indexed, retained, or exposed to operators. |
+| Can the provider confirm which resource a timed-out request created? | That determines which steps can retry automatically and which need operator review. |
+| How long can a run wait, and how many branches can it start at once? | An approval can keep a run open for days. Thousands of branch results can arrive in seconds. They stress different parts of the service. |
+| When an approval reaches the engine near its deadline, which timestamp decides? | A deadline based on recorded acceptance has different outcomes from one based on the sender's timestamp. |
+| Can an operator recover a failed run, and for how long? | Recovery extends the time the original definition, worker contract, and result records must remain usable. |
+| How long can progress stop during a regional outage? How many acknowledged changes can be lost? | These determine whether restoration from backups is sufficient or whether progress must be copied continuously across regions. |
 
-### Scope (S4)
+## 2. Back-of-the-envelope sizing
 
-Start with declarative plans and customer-owned handlers. Defer arbitrary user-code hosting, a visual editor, and active-active execution of one run. Put customer business logic in activities. Use a durable sequence of activities for cross-service changes, with explicit cleanup when a business operation can be reversed.
+Assume 1,000 teams average 1,000 runs per day across provisioning, maintenance, and other internal automation. That gives 1 million runs per day across the platform. The Mumbai example is one type of run in that mix. For a first pass, assume a run stays open for an hour, executes eight worker steps including branches, and records about 30 small events at 1 KB each. Start with a peak three times the daily average for clustered deployments and scheduled work. Check the assumption against the busiest start and completion intervals independently. [Back-of-the-envelope estimation](../00-estimation/01-back-of-the-envelope-estimation.md) · [Number sense for scale](../00-estimation/02-number-sense-for-scale.md)
 
-## 3. Sizing (S2)
-
-Start with **100 million workflow starts per day** across the platform. For quick calculations, a day is about 100,000 seconds. Assume peak starts reach about 10 times the daily average. The typical run in this estimate takes 3 hours, executes about five activities, commits roughly ten state-changing transactions, and records about 50 events. Validate those multipliers using a sample of real definitions.
-
-| Quantity | Calculation | What it sizes |
+| Quantity | Derivation | Design use |
 | --- | --- | --- |
-| Start rate | `100M / 100K ≈ 1K/s` average, `10K/s` peak | Start admission and start deduplication |
-| Open runs | `1K/s × 3 hours ≈ 10M` | Active state, waits, and open-run quotas |
-| Transition writes | `10K starts/s × ~10 transactions/run ≈ 100K/s` | Execution store throughput if the steady peak mix holds |
-| Claims | `10K starts/s × ~5 activities/run ≈ 50K/s` | Matching and worker capacity before retries |
-| Event appends | `10K starts/s × ~50 events/run ≈ 500K/s` | Rows appended, including events grouped in one transaction |
-| History | `100M runs/day × 50 events × 2 KB ≈ 10 TB/day` | About 300 TB for 30 days before copies and indexes |
+| Starts | `1M ÷ 100,000 s ≈ 10/s` average, `≈ 30/s` peak. With `86,400 s`, use `11.6/s` average and `35/s` peak. | Start admission and acceptance load |
+| Open runs | `1M / 24 h × 1 h ≈ 42,000` at the mean arrival rate | Number of executions that can hold unfinished state |
+| Worker steps | `11.6 runs/s × 8 ≈ 93 steps/s` average, about `280/s` at a sustained peak with the same mix | Dispatch and result reporting before retries |
+| History | `1M × 30 × 1 KB = 30 GB/day`, about `900 GB` for 30 days | Retention before indexes, replicas, or large payloads |
 
-A lease heartbeat is another write path. A million leased tasks sending a heartbeat every 30 seconds generate about 30,000 updates per second. Many open runs are waiting on timers or signals and have no active lease. Retrying during a provider outage can raise the claim rate even as new starts fall. Measure these maxima independently and test mixed load under a zone or shard failure.
+If the average run waits four hours, about 167,000 runs are open at the same arrival rate. Assignments per second stay the same if the number of steps stays the same. If 50,000 runs receive an approval at 09:00 and each enables four branches, the service has 200,000 new eligible steps even if nobody starts a run at 09:00. Size the normal path from the first estimate and the recovery and burst paths from outstanding work and the desired drain time.
 
-Doubling average run duration at the same arrival rate doubles the open inventory. Doubling the number of steps increases the work on storage and workers. The two changes lead to different capacity investments. [Back-of-the-envelope estimation](../00-estimation/01-back-of-the-envelope-estimation.md)
+## 3. Baseline execution
 
-## 4. APIs and access patterns
+A **definition** lists the steps and which result enables each next step. A worker performs an **activity**, one instance of a definition step. A **queue** is a named group of eligible activities that workers poll. The baseline uses the preinstalled definition `create_cluster:v17`, an engine API, one replicated relational database, and ClusterService workers. A **namespace** is the team boundary for authorization and workload accounting. ClusterService uses `cluster-vending-prod`.
 
-| Actor | Operation | Access pattern |
-| --- | --- | --- |
-| Deployment automation | Publish a definition, register worker permissions, move a release alias | Validate and commit a version or configuration change |
-| ClusterService | Start a run with a logical workflow ID and an idempotency key | Write to the run's shard, return a stable run ID |
-| Application or operator | Describe a run, page through its history, or search by status | Point read and ordered scan from execution storage. Search uses a projection. |
-| Application or operator | Signal, cancel, pause, resume, or redrive | Command to the authoritative run with an idempotency key |
-| Worker | Long-poll a queue, heartbeat, complete, or fail | Match by namespace and queue. Record lease and outcome on the run shard. |
-| External system | Complete a callback | Consume a scoped token for one waiting step |
+![ClusterService starts or reads a run through the engine. Workers request eligible activities and submit results through the same engine. The engine stores definitions and run progress in PostgreSQL. Workers call provider APIs.](assets/workflow-engine-hld/26-baseline.svg)
 
-The caller's `workflow_id` names the logical process, `cluster:c123:create`. The returned `run_id` names one execution, `r123`. The `idempotency_key` identifies one start request and lets the engine return the same response after a timeout. Retrying that request with changed input returns a conflict. A new request to rerun the logical workflow follows a separate reuse policy.
+### Public interface
 
-Customer-facing cluster reads still come from ClusterService. The engine can report `SUCCEEDED` for `r123` and retain the steps that led to it. The cluster's own database answers whether `c123` is active now. See [API and SDK examples](#api-and-sdk-examples) for request shapes.
-
-## 5. Source of truth
-
-The service has a **control plane database** for definitions and a **data plane execution database** for runs. The order of the run's history is durable. The engine also stores a current-state row so it can advance a run without replaying every event on every request.
-
-![A definition row pins create_cluster to v17. Data plane storage holds the execution row for r123, ordered history, and pending transfer work. ClusterService stores the cluster row for c123 in its own database.](assets/workflow-engine-hld/02-stored-records.svg)
-
-**(1)** The control plane publishes `create_cluster:v17`. An alias such as `prod` is a separate row that can move to a different version. **(2)** The data plane stores `r123`, its resolved version, and the event history for that run. The same transactional boundary covers current state and pending work, including activity intent, timer intent, and internal outbox entries. **(3)** ClusterService stores `c123`, its status, and its correlation to `r123` in its own database.
-
-The execution history can reconstruct orchestration state. The durable work records carry live details such as a lease deadline or a pending delivery. A heartbeat can update its lease without appending a full history event. Rebuilding the current-state cache from history therefore still requires the live lease, timer, and delivery records. This matters when a shard moves or a standby region is promoted.
-
-Large inputs, results, and artifacts live in protected object storage. Commit a reference only after the blob is durable. Keep it for as long as a run, replay, or audit still refers to it. The run store records a checksum and the reference. See [storage rows](#storage-rows) for sample records and keys.
-
-## 6. Queues, caches, and searchable status
-
-The engine can rebuild its dispatch queues from pending work and transfer records. A match entry tells a worker that work may be available. The run shard decides whether the task can still be leased. A stale queue item is safe to discard after checking the run.
-
-The visibility projector reads committed events and updates a search document keyed by `(namespace, run_id)`. It applies updates by event sequence and ignores older deliveries. Operators can search by workflow type, status, owner, time, and allowlisted attributes. Exact outcomes and activity attempts come from the by-ID execution and history APIs.
-
-Data plane cells cache immutable plans by version. Cache entries for namespace permissions and aliases carry a configuration generation. An existing run only needs its pinned plan and a usable policy snapshot. A start that cannot verify the required definition or authorization returns an error. A stale search result never grants permission to read history.
-
-## 7. Keys and partitions
-
-The service places a run's history, current state, activities, waits, and transfer records on the same logical shard. That makes one run transition one transaction. Assign each namespace a cell. Within the cell, hash `(namespace, workflow_id)` to a stable virtual shard. All starts for that logical workflow reach the same shard, so the engine can check the start receipt and the workflow's reuse policy together. A run ID or routing entry identifies that shard for later calls.
-
-| Lookup | Key or access path |
+| Operation | Contract |
 | --- | --- |
-| Pinned definition | `(namespace, workflow_type, version)` |
-| History page | `(namespace, run_id, event_id)` in increasing event order |
-| Start receipt | `(namespace, workflow_id, idempotency_key)` on the workflow's shard |
-| Activity | `(namespace, run_id, activity_id)` with latest attempt and lease |
-| Matching | `(namespace, queue_name, partition)` with tenant and priority admission |
-| Due timers | Time bucket plus shard subpartition. The pending timer still belongs to its run. |
+| `StartWorkflow(namespace, workflow_id, start_key, definition, input)` | Returns the run ID and resolved definition version after commit. Repeating the same request returns its original receipt. Reusing its key with a different request returns a conflict. |
+| `DescribeRun(namespace, run_id)` | Reads current state and the reason progress is paused from the authoritative database. |
+| `GetHistory(namespace, run_id, after_event_id, limit)` | Reads events after an exclusive cursor, in increasing event order. |
+| `PollTask(namespace, queue)`, `ReportOutcome(task_token, outcome)` | A worker requests an eligible activity from an authorized queue. It submits an outcome for its assignment. |
 
-An activity ID identifies one visit to a step, including an iteration or branch key when applicable. An attempt identifies one try of that activity. Retries advance the attempt without changing the identity of the logical work. This lets the engine reject stale attempts without asking the external system to treat each retry as a new operation.
+`cluster:c123:create` is the caller's logical workflow ID. The start key `req88421` identifies one request. `r123` identifies the run the engine creates. A release alias such as `prod` is a name that points to the definition version serving new starts. ClusterService shows whether `c123` is currently active. The engine shows how far `r123` progressed.
 
-## 8. Control plane and data plane
+### From an accepted start to the next activity
 
-![The control plane publishes validated definitions and policy to a regional data plane cell. The cell routes start, signal, and query calls to execution shards. A dispatcher sends tasks to matching and timers. Service workers poll matching and return outcomes to the cell.](assets/workflow-engine-hld/03-two-planes.svg)
+1. ClusterService calls `StartWorkflow` with `cluster:c123:create`, `req88421`, definition selector `create_cluster:prod`, and input containing `cluster_id=c123` and `region=Mumbai`. The engine commits run `r123`, pins `v17`, records the start receipt, and marks `ReserveCapacity` ready. Only then does the engine acknowledge the start.
+2. A worker polls its capacity queue. The engine claims the ready row in a short transaction and returns the assignment after commit. The worker reserves capacity and reports the reservation ID.
+3. The engine checks the assignment, records the result, and creates the ready row for `CreateNetwork` in one transaction. Workers continue until health checks pass and `MarkReady` updates ClusterService. The engine records the final result and closes `r123`.
 
-**(1)** The control plane onboards the namespace, assigns its cell, registers queues and worker identities, and validates the workflow definition. It stores immutable versions, aliases, quotas, retention rules, connector permissions, and an audit trail of configuration changes.
+A queue can redeliver the capacity assignment after a crash. The recorded reservation and next-step intent tell the engine whether to advance past it. The recovery path also needs a way to learn what happened at the provider if the worker died before reporting.
 
-**(2)** A versioned configuration bundle delivers the compiled definition, queue contracts, and policy to the cell. The control plane makes `prod` resolvable to `v17` after the serving cell confirms the plan is installed. Publish verifies input and output schemas, legal state transitions, retry limits, and the availability of compatible workers before routing production starts.
+## 4. Execution database and keys
 
-**(3)** The data plane routes start, callback, signal, and query requests. The execution shard applies state transitions. A dispatcher hands pending work to task matching or the timer index. A visibility projector builds search from committed events. A control plane interruption can delay publishes or policy changes. Runs in a healthy cell continue with their pinned plans while the required policy data remains valid.
+Suppose `CreateNetwork` creates `net7` and the worker reports success. If the engine saves the success and dies before making `CreateControlPlane` eligible, the run can stop with no next activity to claim. Put both writes in the same transaction, alongside the run progress that describes them.
 
-**(4)** Workers long-poll the queues they are authorized to use. ClusterService deploys and scales those workers and owns their provider credentials. A managed connector follows the same activity and lease rules.
+### Run, event, and activity rows
 
-OCI WFaaS documents service-owned workers that poll for assignments and report results. Its dashboard groups launch with the control plane APIs and tracks worker dispatch separately. This design places `StartWorkflow` in the data plane because it creates execution state. [OCI WFaaS assignment dashboard, Confluence](https://confluence.oraclecorp.com/confluence/pages/viewpage.action?pageId=20558832653)
+Use PostgreSQL for the run, its append-only history, and its live work. The run row holds current status and the highest event ID. Those values serve by-ID reads and let the engine apply a transition without reading the whole history. The activity stores the work a worker can claim and its current attempt. The diagram shows one commit, with unrelated earlier rows omitted.
 
-### How the engine advances a run
+![Execution tables around network completion. For r123 the last event moves from 7 to 9. Activity a41 changes from LEASED to SUCCEEDED with net7, a42 is inserted as READY, and events 8 and 9 record both changes. Primary keys and the queue-ready index are shown.](assets/workflow-engine-hld/27-execution-rows.svg)
 
-![Starts, worker results, signals, and timers enter the run shard. The shard reads the pinned plan and current state, then commits history, state, and pending work together. A dispatcher sends ready work to matching, and the worker result or due timer returns to the shard.](assets/workflow-engine-hld/12-transition-loop.svg)
+`ns` in the layouts means `cluster-vending-prod`. The primary key `(ns, run_id, event_id)` gives history pagination an ordered range scan. The activity primary key `(ns, run_id, activity_id)` distinguishes `a41` and `a42`. Allocate event IDs under the run's lock. If an input is rejected or the transaction rolls back, the event cursor, activity outcome, and next work stay at their previous committed values.
 
-**(1)** A start, worker result, signal, or timer reaches the run shard. **(2)** The shard evaluates that input against the pinned definition and current state. In one transaction it records what happened, updates the run, and records any work that became eligible. **(3)** Dispatch and timer services act on those work records. An activity result or a due timer supplies the next input. The run stays on disk between inputs, and a timer or callback wait can last for hours without keeping an activity assigned to a worker.
+To claim work, select a candidate from a partial index on ready activities, ordered by `(ns, queue, ready_at, run_id, activity_id)`. Treat the selected row as a candidate. Lock the run and then the activity in that order, check eligibility again, and record the attempt with its deadline. Completions and deadline checks use the same lock order. Keep the transaction short and do provider I/O after the commit. A worker that loses the poll response leaves a saved assignment that can expire. [PostgreSQL row locks](https://www.postgresql.org/docs/current/explicit-locking.html#LOCKING-ROWS)
 
-### Creating and publishing a definition
+Serve authoritative reads from the writer. Replicate accepted writes synchronously to a failover-eligible standby in another zone before returning success. Promotion must choose a replica that includes acknowledged commits and fence the old writer. [PostgreSQL synchronous replication](https://www.postgresql.org/docs/current/warm-standby.html#SYNCHRONOUS-REPLICATION)
 
-`v17` calls `ReserveCapacity`, `CreateNetwork`, and `CreateControlPlane` in order. It starts work for the requested node pools, waits for the successful branches, installs add-ons, checks health, and marks the cluster ready. Each activity declares its queue, deadline, retry policy, input and output contract, and cleanup action where one exists. A branch can only depend on captured inputs and recorded outcomes. Activities perform external calls.
+### Start deduplication and concurrent requests
 
-The service team authors the plan in YAML or uses a typed SDK that emits the same artifact. The control plane checks the graph, data mappings, and worker contracts, then compiles and stores an immutable version. Install that version in the cell and test it with compatible workers before routing production starts to it. A code-first engine also needs a replay runtime that uses recorded time, signals, and activity outcomes. [Definition construction and fields](#definition-and-worker-contract) · [Temporal workflow replay](https://docs.temporal.io/workflows)
+Two requests can check for `cluster:c123:create` before either sees a run. Use `workflow_head` with primary key `(ns, workflow_id)`. Insert that row if absent and lock it during start. Check the receipt keyed by `(ns, workflow_id, start_key)` under that lock. The receipt stores the request fingerprint, original `run_id`, version, and expiry. The fingerprint covers the requested definition selector and inputs. It excludes the alias's current value.
 
-## 9. From a cluster request to a durable run
+![The workflow head and the start receipt share cluster:c123:create. The receipt for req88421 stores the request fingerprint, r123 and version 17.](assets/workflow-engine-hld/35-start-receipt-rows.svg)
 
-![ClusterService commits c123 and its start request together. It can then return 202. The workflow nanny retries StartWorkflow until the engine commits r123 or returns its previous start receipt.](assets/workflow-engine-hld/04-start-outbox.svg)
+On a matching retry, return the original receipt before resolving the selector again. A different key for an existing create intent returns a conflict containing the existing run ID if the caller may read it. This example retains the logical ID for the lifetime of the create intent even after the receipt expires. A separately authorized attempt to provision again gets its own logical ID. For example, keep receipts for seven days and cap automatic source retries at 24 hours. An authorized lookup by logical ID can reconcile an older request with an ambiguous outcome.
 
-**(1)** ClusterService authenticates the request and checks the cluster name, quota, region, and shape. In one database transaction it creates `c123` as `CREATING` and a pending outbox row for `cluster:c123:create`. An **outbox** is stored work that another process can deliver after the transaction. Retry of the customer request returns the same resource and request receipt within its documented window.
+Once the logical workload needs multiple databases, route the head, receipt, run, and work for a logical ID together. [Execution shards](#10-execution-shards-and-tenant-capacity) covers physical placement.
 
-**(2)** The service returns `202` after the local commit. The **workflow nanny** is a ClusterService process that scans and claims pending start requests. It sends `StartWorkflow` with a stable idempotency key. If the process crashes, another nanny reclaims the row after its claim expires. A lost response leads to the same call with the same key. [Transactional outbox pattern](https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/transactional-outbox.html)
+### Transaction and storage load
 
-**(3)** The execution shard checks the start receipt before resolving the latest alias again. For a new request it pins `v17`, stores `r123` and `WorkflowStarted`, records the first activity intent, and commits the start receipt. The next delivery of the same key returns `r123` even if `prod` now points to `v18`. The nanny records the returned run ID and marks its outbox row delivered.
+Each baseline run costs one start commit plus eight claims and eight outcomes, or `17 commits/run`. The peak estimate gives `35 × 17 ≈ 595 commits/s` before retries, heartbeats, timeouts, and extra control actions. The 30-event estimate adds about `35 × 30 ≈ 1,050 history inserts/s` at that peak. Inserts can share a transaction. Capacity depends on commit latency under replication, index maintenance, and contention on the busiest run as well as aggregate throughput. Benchmark that mix with a zone unavailable before deciding the first database is too small.
 
-A `202` from ClusterService means its request was stored. A successful `StartWorkflow` means the engine stored the run. An overdue start row belongs to ClusterService. An overdue timer or lost dispatch for `r123` belongs to the engine's reconciler. Retry temporary admission failures with backoff. For a permanent rejection, ClusterService records the reason and marks the request failed. [Nanny claim and recovery](#workflow-nanny)
+Cap inline payloads at an assumed 16 KiB. For larger results, write a protected object first and commit its reference and checksum with the result. A failed transaction can leave an unreferenced object. Garbage collection needs a grace period and a check for committed references before deletion. Pin referenced objects for the required execution and recovery windows.
 
-## 10. From a queued activity to the next step
+## 5. Accepting a cluster request before the run exists
 
-### Scheduling and matching
+If ClusterService commits `c123` as `CREATING` and crashes before calling the engine, the customer can wait indefinitely. Calling the engine first can start provisioning before there is a cluster record for the result. ClusterService needs a durable instruction to start `r123` as part of the same commit as the new cluster.
 
-![Run r123 commits the intent for activity a42 and a transfer row. The dispatcher publishes the ready entry. Matching proposes it to a polling worker and the run shard commits the worker lease.](assets/workflow-engine-hld/05-commit-and-dispatch.svg)
+### ClusterService database and start outbox
 
-**(1)** The previous activity records network creation. In the same transaction, the shard schedules `CreateControlPlane` as `a42` and writes a transfer entry naming queue `cluster.controlplane.create.v1`. The transfer entry is the engine's outbox.
+An **outbox** is a table of work a service has committed for later delivery. In its own relational database, ClusterService creates `c123` and the start outbox row together. It associates the cluster with the customer's request key in that commit. Afterward it can return `202`. A launcher, sometimes called a workflow nanny, reads due rows and calls `StartWorkflow` with the saved input and key. The engine acknowledges its own commit independently. [Transactional outbox](https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/transactional-outbox.html)
 
-**(2)** The dispatcher sends the entry to matching and acknowledges delivery only after matching stores it. If the dispatcher loses the acknowledgement, it can send again. The ready entry is identified by the activity and its dispatch generation. Matching long-polls serve workers when there is compatible work and available concurrency. The shard can reissue a ready entry if processing stalls.
+![The ClusterService cluster and start_outbox tables have matching c123 IDs. The outbox row keeps req88421, a claim version and a due time. Its state changes from pending to delivered with run_id r123.](assets/workflow-engine-hld/28-start-outbox-rows.svg)
 
-**(3)** Before answering a poll, the data plane asks the run shard to claim `a42`. The shard checks that the activity is still ready and grants attempt 1 with a lease token and deadline. A lost poll response can leave a valid lease with no active worker. The recorded deadline gives the engine a way to recover it.
+Use an index on `(next_try_at, cluster_id)` for pending rows. Claim a bounded batch by incrementing `claim_gen` and moving `next_try_at` to the claim expiry. End that transaction before the remote call. PostgreSQL's `FOR UPDATE SKIP LOCKED` lets multiple launchers claim different due rows. The update that saves `r123` and marks the row delivered requires the same claim generation. A launcher that loses its claim may still call the engine, so every delivery uses `req88421`. [PostgreSQL locking clauses](https://www.postgresql.org/docs/current/sql-select.html#SQL-FOR-UPDATE-SHARE)
 
-A **lease** is permission to report progress and results for a specified attempt before a deadline. A heartbeat extends the lease within the overall activity deadline. It can also record a checkpoint for the next worker. Work performed by a timed-out process can finish at the provider, so the activity needs an external request identity too. [Temporal task polling and activity attempts](https://docs.temporal.io/tasks)
+If the engine commits and the response is lost, the next launcher gets `r123` from the start receipt. Back off on temporary failures and alert on the oldest pending row. Record permanent rejection on the cluster request so the client can see it. After the automatic retry window, look up the logical workflow ID before acting on an unresolved row. ClusterService owns recovery until the engine has accepted the run.
 
-### Worker capacity and health
+## 6. Worker leases and provider retries
 
-A worker registers the handler versions it can run and polls only when it has a free execution slot. Matching checks namespace, queue, and handler compatibility before the run shard grants a lease. A worker with every slot occupied can be healthy and have no poll in flight. During a rollout the old worker stops polling, keeps heartbeats going for its existing work, and drains within its shutdown deadline.
+Worker A claims `a42`, creates the control plane, and loses the provider response. The engine still sees an assigned activity. It needs a deadline after which it may give the work to another worker. The replacement also needs a way to recover the provider's result.
 
-Process health, polling capacity, and progress on one activity answer different questions. A responsive process can still have one handler stuck. The run shard uses that activity's recorded heartbeat deadline to decide when another attempt is eligible. Check oldest eligible work, compatible pollers, free slots, and heartbeat age together. [Worker polling and health checks](#worker-polling-and-health)
+### Assignment and result checks
 
-### Completion and retry after lease expiry
+A **lease** grants one attempt permission to report until a deadline. Claiming `a42` increments `attempt` and sets `status=LEASED`, a token hash, and the expiry on the activity row. The worker gets the token and the deadlines. A heartbeat extends a live lease, up to the absolute attempt deadline. It can save a checkpoint, such as a provider work request ID, so a later attempt can finish checking the same request.
 
-![Attempt 1 creates the control plane but loses its response. The lease expires. Attempt 2 uses the same provider request key and recovers the resource ID. A late completion from attempt 1 is rejected.](assets/workflow-engine-hld/06-expired-lease.svg)
-
-**(1)** Attempt 1 sends the provider key `c123:control-plane:create`. The provider creates a control plane, but the engine receives no completion. **(2)** The lease expires. The shard records the attempt's timeout and a retry deadline. After backoff, it grants attempt 2 a new token.
-
-**(3)** Attempt 2 uses the same provider key. If the provider supports this key, the request returns the previous resource or the worker looks up the operation by its recorded identity. A late `Complete` from attempt 1 fails the shard's attempt and lease checks. **(4)** The accepted completion records the resource ID, closes `a42`, and schedules work for the node pools in one transaction. Retry of that same accepted completion can return the recorded receipt.
-
-A request timeout at the provider leaves an unknown outcome. A retry key only protects the operation for as long as the provider honors it. For providers that lack deduplication, use a unique resource identity with a reliable lookup, or mark the activity for reconciliation when the outcome remains uncertain. If the provider returns an asynchronous work request, save its ID and verify its terminal result before enabling dependent work. Compensation needs an identified resource and ownership check before deleting it. The engine's lease protects its own writes. Provider-side idempotency or fencing protects the side effect. [Idempotency across external effects](../06-consistency/06-idempotency-for-external-effects.md)
-
-## 11. Timers, callbacks, and operator actions
-
-### Durable waits and retries
-
-A workflow can spend hours waiting for a provider without holding a worker. After a retryable health probe failure, `r123` records a timer ID, its deadline, and the action to take when it fires. A scanner reads due timers from a time index and asks the owning shard to fire them. The shard verifies that the timer is still pending and checks its generation and deadline. In one commit it consumes the timer, appends the fact that it fired, and makes the next probe eligible. A repeated scan finds the timer already consumed.
-
-Use exponential backoff, jitter, and a maximum number of attempts. An expired heartbeat, an activity that ran too long, and a task that waited too long in the queue are different failures. Record them separately so operators can distinguish a dead worker from insufficient capacity. Put a deadline on the whole run and on callback waits as well.
-
-For periodic runs, assign each planned occurrence a stable start key derived from the schedule ID and intended fire time. Store the next due occurrence and choose a catch-up policy such as skip missed occurrences, run one, or run a bounded backlog. Set an overlap policy for runs that last longer than the interval. Throttle due work after a restart so timers and retries do not flood the same worker pool.
-
-### Callbacks and signals
-
-Some tenants require approval before provisioning. Use a saved wait in that variant of the definition.
-
-![The shard commits approval wait w8 and its deadline. The approval callback and the deadline both attempt to resolve w8. The shard accepts the first valid resolution and records one next state.](assets/workflow-engine-hld/07-callback-race.svg)
-
-**(1)** The engine commits wait `w8` and its deadline, then gives the approver a scoped callback token. **(2)** A callback and a timer may both arrive at the shard near the deadline. The shard checks the current wait, expiry, and token scope in its transaction. **(3)** If approval wins, the transaction consumes the token, records the outcome, and enables the next step. If time runs out first, the timeout path owns that transition. Retrying a consumed callback can return its recorded receipt.
-
-A signal is an authenticated event addressed to a run. Give it a sender-provided event ID and record it before acknowledging. Define whether a signal received before a matching wait is buffered, refused, or handled by a different branch. Scope callback tokens to the tenant, run, wait, and expiry. Store a token hash and keep the token out of logs. [Step Functions callback task tokens](https://docs.aws.amazon.com/step-functions/latest/dg/connect-to-resource.html#connect-wait-token)
-
-### Cancellation, pause, and redrive
-
-Cancellation records an operator or client request and stops scheduling ordinary new work. Workers already holding leases get a cooperative cancellation request. The owning service checks the provider before declaring an uncertain resource gone. If the plan requires cleanup, the engine schedules it as activities with their own timeouts and retry policies.
-
-A pause stops new dispatch for the run. It can still receive results from work that was already leased. Choose and document how absolute deadlines behave while paused. A force termination closes the run and can leave resources to reconcile. A redrive is an explicit request to resume eligible failed work from recorded progress. It checks the pinned definition, the state of any external effects, and the age of the recovery record. A replay reconstructs engine state from recorded history. [Step Functions redrive](https://docs.aws.amazon.com/step-functions/latest/dg/redrive-executions.html)
-
-## 12. Parallel steps and compensation
-
-![The provisioner starts the system and apps node pools as separate branch activities. The join opens only after both branches succeed, then schedules InstallAddons.](assets/workflow-engine-hld/08-fanout-join.svg)
-
-**(1)** After `a42` completes, the run records one branch per requested node pool. Use stable keys for `system` and `apps`. Limit how many branch tasks can be eligible at once. **(2)** The shard records each branch outcome by branch ID. A duplicate success for `system` still leaves `apps` pending. **(3)** When every required branch has succeeded, the shard closes the join and schedules `InstallAddons` in one transaction. The join can open once.
-
-The example handles a small number of pools in the parent run. Large fan-out can generate thousands of completions for one shard. Group work into bounded child runs and join summaries when individually tracking every result in the parent would overload it.
-
-![The apps pool fails permanently after the system pool succeeds. Cleanup deletes the known system pool, control plane, and network, then releases capacity.](assets/workflow-engine-hld/09-compensation.svg)
-
-**(1)** Suppose `apps` fails permanently after `system` succeeds. Before cleanup, check the state of any other leased branch whose result is unknown. **(2)** The engine schedules actions for the resources known to exist. It deletes the successful pool, then the control plane and network, and finally releases capacity. This order follows the resource dependencies. **(3)** ClusterService records `FAILED` after cleanup, or `CLEANUP_REQUIRED` if an action still needs attention.
-
-A **compensation** is a new operation that reverses or mitigates an earlier effect. It has its own stable request identity and a durable result. Some effects can only be mitigated. If a delete cannot finish, keep the affected resource ID and cleanup status available for repair. Operators need to see the original failure and the current cleanup state together. [Saga pattern](https://learn.microsoft.com/en-us/azure/architecture/reference-architectures/saga/saga)
-
-## 13. Shards, cells, and backpressure
-
-![A namespace routes to Cell A, which contains independent execution shards, matching partitions, and timer scanners. Cell B serves another namespace. When Cell A's shard moves to a new owner, storage checks the new epoch.](assets/workflow-engine-hld/10-cells-and-shards.svg)
-
-**(1)** The namespace catalog assigns each namespace to a regional **cell**, an independently deployed slice of the engine. Each cell has its own router, execution storage, dispatch path, and timer processing. A large tenant can get a dedicated cell. Workflows in Cell B can continue when Cell A's execution store is down.
-
-**(2)** Execution shards serialize writes for their runs. Matching partitions scale by queue and tenant independently of the execution shards. A busy queue can spread ready work across partitions, while each claim and outcome still goes to the corresponding run shard. Due timers are scanned by deadline and subpartition, so no single timer owner has to scan every active run.
-
-**(3)** Shard ownership is leased. When an owner changes, it gets a higher epoch. The storage service verifies that epoch on every mutation. A restarted owner reloads current state and resumes pending transfers and timers from durable records and checkpoints. A worker token guards one activity attempt. The shard epoch guards writes by an execution owner. The two checks solve different races. [Consensus, leases, and fencing](../06-consistency/05-consensus-leases-and-fencing.md)
-
-### Find the first saturated resource
-
-| Symptom | Likely constraint | Response |
+| Time limit | Starts at | On expiry |
 | --- | --- | --- |
-| State commits slow across every queue in a cell | Storage latency, hot shard, or retry write load | Check commit latency and per-shard writes. Spread virtual shards or move the tenant. |
-| A single run cannot accept completions fast enough | Contention on one run | Bound fan-out. Use child runs or aggregate progress. |
-| One queue's oldest eligible task grows while commits stay healthy | Worker capacity, matching, or provider concurrency | Compare poll throughput, available worker slots, claim latency, and provider errors. Split or allocate capacity at the saturated layer. |
-| Timer lag spikes after an outage | Too many overdue waits in one partition or too little scanner capacity | Spread time buckets, limit catch-up, and reserve capacity for current deadlines. |
-| Search gets slower with stable by-ID reads | Visibility projector or search index | Check the projection watermark and recover the index independently. |
+| Schedule-to-start | Activity becomes eligible | Report queue delay or missing compatible capacity. Apply any explicit queue deadline. |
+| Heartbeat lease | Claim or last accepted heartbeat | Another attempt can become eligible after timeout handling and backoff. |
+| Start-to-close | Claim | Bounds one attempt even if it still heartbeats. |
+| Overall activity deadline | First scheduling of the activity | Ends further attempts, including ones waiting in backoff. |
 
-Apply tenant quotas to starts, open runs, state writes, dispatch and payload size. Share worker slots fairly across tenants within a queue. Reserve capacity for accepted work, including results and heartbeats, before accepting more starts. Use a retry budget per dependency and probe the dependency gradually after an outage. Surface the quota reason and a retry hint when admission refuses a request.
+Serialize renewal, expiry, and outcome acceptance on the run and activity rows. Read database time after obtaining the locks, so a completion that waited for a lock past its deadline is stale. In PostgreSQL, `clock_timestamp()` reads current wall time. `now()` uses the start of the transaction. Run deadline and lease comparisons need a trusted, monitored database clock. [PostgreSQL time functions](https://www.postgresql.org/docs/current/functions-datetime.html#FUNCTIONS-DATETIME-CURRENT)
 
-Measure event growth per run and cap inline payload size. Archive closed history after its supported online recovery period. Keep history and blobs for active runs. For a run that grows without a natural end, use an explicit continuation checkpoint that saves the state needed for a successor run. Publish the successor and preserve enough identity to deduplicate external operations across the boundary.
+Record a fingerprint and token hash with the accepted result. A partial unique index on outcome events keyed by `(ns, run_id, activity_id, attempt)` lets an exact retry return its receipt even after the lease is gone. A different payload for an already accepted attempt is a conflict. If there is no receipt, the engine requires the current attempt, a matching token, and a live lease before it records an outcome and enables more work. Engine-generated timeout events have a separate type. Workers can fail an attempt, and that accepted failure also has a receipt.
 
-## 14. Failure modes and recovery
+### An expired attempt can still change the provider
 
-| Failure | Expected behavior | Evidence to inspect |
+![Attempt 1 sends the stable provider key and loses its response. After the lease deadline and backoff, attempt 2 sends the same key and recovers cp7. The engine rejects the late completion for attempt 1.](assets/workflow-engine-hld/29-lease-timeline.svg)
+
+**(1)** Attempt 1 sends `c123:control-plane:create`. The provider creates `cp7`. The worker never records that outcome at the engine.
+
+**(2)** The lease expires and the retry policy schedules attempt 2 after backoff. The second worker sends the same provider key and gets `cp7` back. The provider must honor the key across both requests.
+
+**(3)** A late outcome from attempt 1 has no accepted receipt and its lease is invalid. Attempt 2 records `cp7` and enables the node-pool activities.
+
+Scope provider keys to a resource, action, and logical operation. Keep the key across attempts and across a migration that continues the same operation. Use a new key for a deliberately new effect. Automatic retries can use exponential backoff with jitter up to the attempt budget and deadline. Stop before the provider's deduplication window ends unless there is another reliable way to establish the outcome. If a provider exposes a lookup by operation identity, confirm the result through that lookup. If neither guarantee is available and the outcome remains uncertain, hold the activity for reconciliation. Workers should stop issuing new calls when they learn they have lost the lease. Calls already in flight can still finish. [Idempotency for external effects](../06-consistency/06-idempotency-for-external-effects.md) · [Temporal activity idempotency](https://docs.temporal.io/activity-definition)
+
+### Heartbeats and worker capacity
+
+If a step occupies a worker slot for 30 s on average, the steady peak requires `280 steps/s × 30 s ≈ 8,400 slots`. At a 15 s heartbeat interval that is roughly `560 heartbeat writes/s` if every occupied slot renews on that cadence. A worker waiting in an idle poll holds no activity lease. A workflow waiting for hours should have no occupied slot. If a provider returns a work request ID, persist the ID with the transition and schedule a later probe or wait for its callback. Free the worker while the provider runs.
+
+Workers poll only with a reserved free slot. A draining worker stops polling and renews existing leases until its shutdown deadline. To explain an old eligible task, compare worker free slots, compatible polls, assignment RPC latency, and heartbeat age. A healthy process can be fully occupied or have one stalled handler.
+
+## 7. Durable deadlines and external events
+
+An approver may take hours to answer. Holding a worker or relying on a process timer ties the wait to that process. Store each wait and its deadline with the run so another engine process can pick it up after a restart.
+
+### Wait rows and due-time index
+
+Some cluster requests require approval before reserving capacity. In that variant, the approval wait `w8` lives in the same PostgreSQL database as `r123`. It stores the deadline and a hash of the token the approver presents. Approval removes the wait from the due index and stores a receipt.
+
+![The waits table holds w8 for r123. The pending row appears in the due index until a callback resolves the wait and saves its receipt.](assets/workflow-engine-hld/34-wait-rows.svg)
+
+Write the pending `w8` and record that the run is waiting in one commit. A scanner reads pending waits due at or before the database time. It submits `FireTimer(r123, w8, generation=1)` as a candidate. The owning transaction checks that the wait is still pending, its generation matches, and its deadline has passed. It consumes the wait and records the next action together. Late or duplicated scans are harmless. A retry backoff uses the same mechanism with a timer whose action makes an activity ready again. A separate partial index on `(lease_until, ns, run_id, activity_id)` finds expired leases. An expiry command checks the observed attempt and its current deadline again because a heartbeat may have renewed it after the scan.
+
+### Callback racing its deadline
+
+Deliver the scoped token only after committing `w8` and its token hash. Bind it to the namespace, run, wait, generation, and expiry. If delivery is lost, an authorized token reissue increments the generation and replaces the hash while the wait is still pending. The scanner can find the new generation at the same deadline. Approval and timeout lock the same run and wait. A callback can win at a database time strictly before `10:00:00Z`. At or after the deadline only timeout can resolve the pending wait, even when the scanner is late. An exact callback retry gets its saved receipt while the caller is authorized and the receipt is retained.
+
+![Two possible schedules for wait w8. Approval checked at 09:59:59Z resolves it before the deadline. In the second schedule an approval at 10:00:01Z is rejected and a delayed timer resolves the wait at 10:00:03Z.](assets/workflow-engine-hld/30-approval-deadline.svg)
+
+General signals are authenticated events addressed to a run. Use a sender and event ID to deduplicate them on the run. In the first version, reject an event with no eligible handler. Buffering early events would require retention and a rule for which later step consumes them. [Callback task tokens in Step Functions](https://docs.aws.amazon.com/step-functions/latest/dg/connect-to-resource.html#connect-wait-token)
+
+### Recurring runs
+
+A schedule needs a saved next occurrence because the scheduler can crash after starting one. Keep it in the relational database for team configuration. Key `schedules` by `(ns, schedule_id)` and index `next_fire_at` to find due rows. Store the time zone, catch-up policy, and whether an outstanding run causes the next occurrence to be skipped.
+
+Before calling the engine, materialize the occurrence under `(ns, schedule_id, fire_at_utc)` with the start inputs and selector. An edit to the schedule leaves that saved request intact. Derive the logical ID and start key from the same occurrence key. Advance `next_fire_at` only after confirming that occurrence's start or recording a deliberate skip, and update only if it still points to the processed occurrence. A second scanner can reuse the same request safely. Bound catch-up admission separately from new work.
+
+## 8. Parallel branches and cleanup
+
+After the control plane succeeds, the `system` and `apps` node pools can be created in parallel. A counter decremented on every reported success would let a retransmitted `system` result release the join before `apps` exists.
+
+### Branch and join rows
+
+Allocate activity IDs for stable branch keys. In the same transaction that creates the two branch activities, create `joins(ns, run_id, join_id, remaining, state)` with primary key `(ns, run_id, join_id)`. Both branch rows reference `jPools` within `r123`. Lock the run before changing a branch. An accepted branch's first transition to `SUCCEEDED` decrements `remaining`. The transaction that changes it from 1 to 0 also changes the join to `RELEASED` and schedules `InstallAddons`. An accepted outcome retry returns its receipt without changing the counter.
+
+![The join for r123 starts with two pending branches. The first system result takes remaining from 2 to 1, a duplicate leaves it at 1, and the apps result takes it to 0 and schedules InstallAddons.](assets/workflow-engine-hld/31-join-rows.svg)
+
+For a small graph, count two stored successful branches directly. A materialized counter avoids rescanning a larger branch set on every result at the cost of maintaining it in the same transaction. A counter still uses the run's lock. If 10,000 branch results reach one run and testing shows it can commit only 200 results/s, recording all of them takes at least 50 s. Bound active branches first. If that still misses the target, use child runs with their own transactions and join their summaries in the parent. Pass a stable child ID when creating a child and a stable child result ID when reporting back.
+
+### Permanent failures and cancellation
+
+Suppose `system` succeeds and `apps` fails permanently. The engine records the original error and stops issuing ordinary work. Reconcile any branch request still in flight before choosing what to delete. Use recorded resource IDs and ownership checks. Delete the successful pool before deleting `cp7`, then delete `net7` and release capacity. These new activities are **compensation**. Each has its own retry budget, stable provider key, and recorded result. If cleanup exhausts its budget, leave the failed run visible with a cleanup reason and the unresolved resource IDs. [Saga compensation](https://learn.microsoft.com/en-us/azure/architecture/reference-architectures/saga/saga)
+
+A cancellation can race the last activity, `MarkReady`. ClusterService serializes the decision on the cluster row. Cancellation claims `CREATING → CANCELLING`. `MarkReady` conditionally changes `CREATING → ACTIVE` and records the operation identity so a retry can recognize its own success. If activation wins, cancellation returns a conflict and the client can make a separate cluster delete request. If cancellation wins, the same ClusterService transaction stores an instruction to send an idempotent cancel command to the engine. `MarkReady` then sees `CANCELLING` and stops. The run can accept results from valid in-flight attempts so it can find resources to clean up. A final idempotent update records the cancelled or cleanup-required outcome in ClusterService.
+
+If the start is in flight when cancellation arrives, the launcher resolves the start using `req88421` and then delivers the cancel command to that run. A missing start response is insufficient evidence that provisioning never began.
+
+An operator can pause new claims while outstanding leases drain. Absolute deadlines continue to apply. To recover a failed run, use **redrive**, an audited request to resume an eligible step from recorded progress. Verify the original worker contract and reconcile external effects before making the step ready with a new recovery deadline. The next claim gets a new attempt number and token. Replaying history to reconstruct state uses recorded outcomes and invokes no providers. [Step Functions redrive](https://docs.aws.amazon.com/step-functions/latest/dg/redrive-executions.html)
+
+## 9. Publishing and routing definitions
+
+If a team replaces the definition in place, a worker could finish a step started under `v17` and hand its result to rules from `v18`. Keep the plan immutable and record which version every run uses.
+
+### Definition and alias database
+
+The **control plane** handles configuration changes such as definition publication, worker permissions, and schedules. Keep those in a relational configuration database. The **data plane** serves starts, worker assignments, and run transitions. It installs a durable local copy of each serving definition and the namespace's current routing and authorization configuration.
+
+![The configuration database has immutable definition rows for create_cluster versions 17 and 18, a prod alias whose generation advances from 41 to 42, and route rows for the two compatible handler contracts. Run r123 keeps its pinned version 17.](assets/workflow-engine-hld/32-definition-rows.svg)
+
+A definition contains the entry step, typed inputs and outputs, permitted transitions, deadlines, and policies for retry and cleanup. For `CreateControlPlane`, `v17` takes the recorded network ID `net7` and the cluster's region, routes to queue `cp.create.v1`, and requires a result containing the control plane ID. Compile the plan from YAML or an SDK representation. Check that all referenced steps exist, that mappings match the declared contracts, and that retry, fan-out, and run duration have bounds. Store a content hash under the immutable version key. Declarative decisions depend on recorded inputs and results. External calls run inside activities. Replay-based code has an additional constraint because replay must reproduce decisions made by the earlier code. [Step Functions definition versions](https://docs.aws.amazon.com/step-functions/latest/dg/concepts-state-machine-version.html) · [Temporal workflow determinism](https://docs.temporal.io/workflow-definition)
+
+To move `prod` from `v17` to `v18`, install the candidate and deploy workers for `cp.create.v2`. Run a canary by explicit version. Change the alias with a compare-and-set on its generation, then wait for the serving routers to install that generation before declaring rollout complete. Starts in the propagation interval can use either installed version. Store the resolved version in the start receipt. The plan is immutable, so a cache hit by version is safe. Cells can use installed plans during a control plane outage while their authorization data remains usable. Alias and authorization updates carry generations. A known revocation takes priority over a cached allow, and an expired authorization snapshot cannot authorize a request.
+
+Keep workers for `cp.create.v1` while `r123` can still reach that step. Changing `prod` back to `v17` changes new starts. Runs already on `v18` need their own compatible handlers. Retire a worker contract only after checking running, waiting, and recoverable runs against it.
+
+## 10. Execution shards and tenant capacity
+
+A shared database can meet aggregate targets and still miss them for tenants sharing a busy writer. First measure per-tenant write load, storage commit latency, and contention on individual runs. Use the results to decide whether to add physical writers, isolate a tenant, or change the shape of one workflow.
+
+### Placement and recovery of an execution shard
+
+A **virtual shard** is a stable unit of database placement. Hash `(ns, workflow_id)` to one, then look up its physical PostgreSQL cluster. The logical workflow head, start receipts, run, activity, wait, and join rows move together. Include the virtual shard ID in an opaque run handle so a by-run command can route directly. `r123` is the display shorthand used here. Keep its namespace in all row keys and authorize each request even if the handle is valid.
+
+A **cell** is an independently deployed copy of the execution service and storage for a set of namespaces. Start with one regional cell. Split when a tenant's load or the outage impact justifies separate capacity. Within a cell, give each shard one current owner when it needs a dedicated processor for ready queues and timers. Persist its epoch with the shard. Mutations verify ownership in the same storage transaction, using a shared lock on the epoch row or a storage-enforced equivalent that conflicts with handoff. Changing the epoch waits out old transactions and prevents later writes by the old owner. A task lease still governs the worker's result. [Consensus, leases, and fencing](../06-consistency/05-consensus-leases-and-fencing.md)
+
+On an owner crash, reacquire ownership, reload authoritative rows, and resume scanning ready activities and due deadlines. History can reconstruct business progress if its events are complete. Heartbeat checkpoints and lease expiry are live activity fields and may be absent from history. Recovery that needs those fields must restore the operational tables too.
+
+### Polling across shards
+
+A worker polling 20 shards for a single assignment can spend most of its time on empty queries. When poll amplification becomes material, add **matching**, a service that holds long polls and routes workers toward known ready work. A dispatcher reads committed ready rows and sends hints keyed by `(ns, queue, run_id, activity_id, ready_gen)`. The activity row increments `ready_gen` when it becomes eligible again. Index ready rows by their next notification time and periodically send hints again while they remain ready. Duplicate or lost hints are tolerable because the authoritative claim still checks readiness, generation, and contract. Rebuild matching from ready rows after losing its in-memory state. Pace re-announcement and spread busy queues across matching partitions.
+
+One hot run still serializes its transitions. More matching partitions help an overloaded queue, while child runs help an overloaded parent. Rate-limit starts, fan-out, and retries by tenant and dependency. Reserve write and worker capacity for current assignments, completions, and due waits before admitting more new runs.
+
+### Writer capacity
+
+At the sustained peak, the planning mix contains about 595 baseline commits/s and up to 560 heartbeat writes/s at the assumed cadence. If each renewal commits independently, that is about 1,155 commits/s before retries, timer work, and dispatch bookkeeping. Suppose failover testing finds 500 commits/s per writer for this mix at the latency target. With a planned 70% utilization ceiling, budget `500 × 0.70 = 350 commits/s/writer` and start the partitioning estimate at `ceil(1,155 ÷ 350) = 4 writers`. The 500 figure is an example benchmark result. Measure the real limit and account for uneven placement, history I/O, and spikes. Each writer here is a replicated database cluster with standby capacity sized for promotion.
+
+A burst of 200,000 newly eligible steps with a ten-minute drain target needs about `200,000 ÷ 600 ≈ 333 additional assignments/s`, before any results or follow-up work. If providers cannot absorb that burst, enforce bounded release and expose the expected delay. Measure overdue work from eligibility, including work delayed by that policy.
+
+## 11. Run search and history retention
+
+An operator looking for failed Mumbai runs would otherwise query every shard. Frequent scans could compete with claims and completions. Keep by-ID status and history on the owning shard. Build a separate, derived search view from committed run changes.
+
+### Search key and rebuild
+
+Use a search document keyed by `(ns, run_id)` with state, version, workflow type, region, and update time. The projector consumes committed changes from each shard and upserts a full run summary with its event sequence. Apply an update only if its sequence exceeds the indexed one. Full snapshots make this check safe when updates arrive out of order. Retain a change-stream position per shard. If a consumer falls behind the stream's retention, rebuild from a consistent database snapshot and resume from its corresponding position. Measure lag against the source position and display freshness in the search UI.
+
+Filter searches by authenticated namespace and index only approved fields. Fetch authoritative details by ID and check current permissions there too. Keep closed history online for the promised 30 days. If a longer audit window is needed, place older history in protected object storage and document how to retrieve it. Retain blobs, versioned plans, and recovery receipts as long as the advertised execution or recovery behavior needs them. Publish versioned deletions for expired search results and rebuild only from records still within the retention window.
+
+## 12. Full architecture and request lifecycle
+
+![The control plane installs definitions and route generations in the Mumbai cell. ClusterService retries its committed start outbox through the engine API. The execution store holds run history and live work. Matching routes hints to workers, deadline scans submit due commands, and the search projector updates its derived index. Workers call the providers and report results to the engine API.](assets/workflow-engine-hld/33-evolved-architecture.svg)
+
+**(1)** Deployment installs `v17` and verifies compatible workers. ClusterService commits `c123` with `req88421` in its outbox and acknowledges the customer.
+
+**(2)** The launcher retries the recorded start. The engine stores `r123`, its pinned plan, and eligible work on the owning shard. The start receipt survives a lost response.
+
+**(3)** Matching routes ready activity hints to workers. The engine commits a lease before assigning `a42`. The worker recovers `cp7` with the same provider key after its first attempt times out.
+
+**(4)** Deadline scans turn pending waits into commands. Worker results or due commands advance the run under the same transaction rules. The node-pool join enables add-ons and health checks. `MarkReady` updates `c123`, and the engine records its accepted outcome.
+
+**(5)** The customer reads cluster status from ClusterService. Operators read exact run progress from the engine by ID or use the search view to find runs to inspect.
+
+## 13. Operations and recovery
+
+### Failure symptoms and first checks
+
+| Symptom | First check | Recovery |
 | --- | --- | --- |
-| ClusterService returns `202` and its workflow nanny stops | The pending local outbox survives. The next nanny sends the same start request. | Oldest pending start, request receipt, cluster-to-run link |
-| Engine start commits and the response is lost | Same start key returns `r123` and its original pinned version. | Start receipt and `WorkflowStarted` |
-| Execution owner crashes after committing the next activity | New owner resumes pending transfer delivery. The same activity generation can be matched again. | Owner epoch, transfer backlog, ready age |
-| Worker disappears or replies late | Lease timeout permits a retry. Stale results are rejected. A provider result may still require reconciliation. | Attempt, heartbeat age, deadline, downstream request ID |
-| Timer or callback is delivered twice | The run shard accepts one resolution of the pending wait. | Timer ID, wait generation, callback receipt |
-| Control plane is down | Healthy cells serve installed versions and valid policy snapshots. Publishing and changes that require fresh policy wait. | Config generation, authorization freshness, plan availability |
-| Visibility store is down | By-ID status and history remain available through execution storage. Search may lag. | Projection watermark, history commit rate |
-| A task repeatedly fails validation or hits a provider bug | The retry budget ends. Run state and failed work are available for operator action. | Error class, attempt history, failed-task view |
-| A bad definition or worker is released | Shift new traffic to a compatible version and inspect affected runs. Diagnose in-flight runs against the versions they actually pinned. | Failure rate by definition, queue, and worker version |
+| `c123` stays `CREATING` and there is no run ID | Age of the ClusterService outbox row and its last rejection | Resume delivery with `req88421`. If the result is ambiguous beyond the retry window, look up the logical ID. |
+| `a42` has been ready for a long time | Ready age by queue and contract, compatible polls, and claim latency | Recover ready hints or add capacity where it is missing. Keep serving already leased work. |
+| Many workers lose leases together | Renewal errors, database load, clock health, and provider outliers | Restore renewal capacity, throttle retries, and reconcile uncertain effects. |
+| Approvals time out late | Due-to-fire lag per shard and the count of due waits | Bound overdue scans and reserve capacity for current deadlines. Deadline checks still reject late callbacks. |
+| By-ID reads work but search misses recent runs | Projection positions and lag | Resume or rebuild the index independently. |
+| Starts pin an unexpected version | Alias generation installed at the serving router and the start receipt | Roll back the alias for future starts. Recover existing runs with the versions they actually pinned. |
 
-Track start latency, schedule-to-start age, lease expiry rate, retry rate by dependency, timer lag, and history commit latency. Record operator actions and configuration changes for audit. A working status view should identify whether a run is waiting for a worker, a timer, a callback, or explicit operator action. Inspect the run's history and the owning service's resource records before changing business state. The reconciler repairs delivery from committed work records and sends its repairs back through the run shard. [Run and attempt states](#run-and-activity-states) · [Rebuilding lost dispatch](#reconciliation-and-fault-tolerance) · [OCI WFaaS assignment dashboard, Confluence](https://confluence.oraclecorp.com/confluence/pages/viewpage.action?pageId=20558832653)
+### Regional failure
 
-### Region loss
+A three-zone deployment still loses its serving region if Mumbai is unreachable. Use backup and restore when the allowed recovery time permits it. When the business needs a short pause, a warm standby in Hyderabad can follow a transactionally consistent stream from each Mumbai shard. The **recovery point objective** bounds the acceptable loss of acknowledged progress. The **recovery time objective** bounds the pause before the service can make progress again.
 
-![Region A owns writes for the namespace. A standby in Region B follows committed state. After write authority in A ends, B restores to its durable checkpoint, reconciles uncertain work, and starts dispatching.](assets/workflow-engine-hld/11-region-recovery.svg)
+Fence Mumbai before enabling writes in Hyderabad. An authority lease with a bounded lifetime can work if both regions enforce it on storage mutations and clock uncertainty has an explicit bound. The old region must lose write authority even if it can still reach clients. Restore the run and live work tables, receipts, pinned plans, and referenced payloads to a consistent point. Rebuild matching and scanners, verify worker credentials and capacity, then reopen dispatch. Use the last applied checkpoint to bound uncertain provider work. Leases from Mumbai may still have provider calls in flight, so recover their effects with stable identities before issuing new requests. [Multi-region and disaster recovery](../05-scaling-data/03-multi-region-and-disaster-recovery.md)
 
-**(1)** A namespace has one active region. A warm standby receives consistent replication of history, current state, start receipts, and pending work, along with the pinned plans and access to referenced blobs. Record a checkpoint through which the replica can reconstruct a run. That checkpoint determines how much recent progress is at risk.
+An asynchronous standby can lose acknowledged writes that fell beyond the checkpoint. A start in that interval might have reached the provider even though Hyderabad cannot find its receipt. Reconcile against ClusterService's committed request and provider operation identities before recreating the run. If the requirement is to preserve every acknowledged transition through region loss, the acknowledgement must depend on durable replication across the required failure boundary. This adds network latency to commits and can stop progress when the regions cannot coordinate.
 
-**(2)** End the source region's write authority before promotion. Use a mechanism that both regions enforce, such as an authority lease that expires within a bounded interval and makes the source fail closed. The standby takes a new epoch only after the old authority has ended. Moving traffic alone leaves the old writer able to accept work during a partition.
+### Moving a live shard or run
 
-**(3)** Rebuild matching and due timer indexes at the checkpoint. Revalidate leases. Some provider operations may have finished in the missing tail, so reconcile uncertain effects using stable provider keys and resource identities before redispatching them. Confirm worker capacity, credentials, and routing before resuming. Reconcile the old region before any failback.
+For a planned shard move, copy state while the source serves traffic. Catch up from its change stream. Briefly stop new source commits for that shard, drain in-flight transactions, and apply through a verified checkpoint. Fence the source before routing the stable shard ID to the destination. Accepted work and request receipts move with it. Other shards continue serving. If callers see timeouts during handoff, they can retry with the same keys. For storage format changes, deploy readers that understand both formats before enabling new writes. Test history reconstruction and rebuild before removing the old format.
 
-Use backup and restore for workloads that can wait longer, and a warm standby where the recovery objectives justify it. Replicate acknowledged state synchronously if the requirement is to tolerate region loss without losing the latest accepted transition. The write path then depends on cross-region latency and connectivity. [Multi-region and disaster recovery](../05-scaling-data/03-multi-region-and-disaster-recovery.md)
+Move an individual run to a new definition only at a checkpoint whose state can be translated. For example, pause `r123` after `net7` is saved and before `a42` is leased. Preserve completed resource IDs and provider keys. Verify outstanding waits and expire or reissue any affected callback tokens. In one shard transaction, record the migration request ID, close `r123` as migrated, create its successor pinned to `v18`, and move the workflow head. The old run keeps the successor link. An unmappable state is a reason to keep serving the original plan.
 
-## 15. Rollouts, cost, and ownership
+## 14. Cost and ownership
 
-### Definition and engine migration (S1)
+### Cost per million runs
 
-Publish `v18` as another immutable definition. Deploy a compatible worker before routing `v18` work to it. Validate input and output contracts, queue names, and required policies, and run a canary through the actual dispatch path. Shift new starts through the `prod` alias only after the cell has acknowledged the compiled plan. Runs already pinned to `v17` keep their plan and a compatible worker pool for as long as they can execute or be redriven.
+The base estimate yields 17 million execution commits and about 30 GB of logical history per million runs. A three-copy deployment puts those uncompressed history bytes near 90 GB across replicas before row overhead, indexes, backups, or payload objects. At a 30 s average worker occupancy per activity, eight steps per run add `8M × 30 s ÷ 3,600 ≈ 66,700 slot-hours` per million runs. Slot occupancy measures concurrency. Measure CPU and memory separately when valuing worker compute.
 
-An alias rollback affects future starts. Identify runs already opened on `v18` through their stored definition version and keep a compatible worker available. For a run that must change versions, stop it at an explicit checkpoint, verify that its results and resource IDs can carry forward, then link it to a successor in one shard transaction. For execution-store upgrades, deploy readers that understand the new event and row formats before the engine writes them. Test replay before migration. For a cell move, copy history and pending work, catch up through a verified checkpoint, fence the old owner, and open the new owner under a higher epoch. [Version routing and run migration](#version-routing-and-migration) · [OCI WFaaS major-version upgrade notes, Confluence](https://confluence.oraclecorp.com/confluence/pages/viewpage.action?pageId=17682282251)
+Multiply measured transactions, stored GB-months, and worker resources by the corresponding unit costs. Do the same for heartbeat traffic, index writes, payloads, and cross-region replication if used. Attribute provider requests and worker compute to the workflow owner. A provider outage can raise retry and reconciliation cost while successful completions fall. Break down the bill by attempt and dependency as well as by completed run.
 
-### Cost (S2)
+### Team responsibilities
 
-Model cost per million runs as execution-store transactions, history bytes retained, queue claims, heartbeat writes, matching connections, timer processing, visibility indexing, and blob storage. Report worker CPU and provider calls separately so a team can see what the orchestration service costs and what its own work costs.
-
-At the example scale, one million runs produce around 10 million transaction commits and 100 GB of history before replication and indexing. A retry storm raises claims and provider calls even if the same number of runs finish. Hot storage should cover active history and the online recovery window. Compress and archive closed history. Measure recovery time from an archive before deciding what can leave the hot store.
-
-### Ownership and trust (S3)
-
-| Owner | Responsibilities |
+| Owner | Responsible for |
 | --- | --- |
-| Workflow platform | Definition validation and publication, namespace routing, run history, leases, retries, dispatch, and recovery |
-| ClusterService | Customer API and cluster status, activity code and its provider permissions, idempotency or reconciliation, cleanup decisions |
-| Shared infrastructure | Replicated databases and blob storage, network and identity services |
-| Operator | Authorized redrive, termination, or compensation review. Store who acted, why, and which run or resource changed. |
+| Workflow platform | Namespace admission, the run API, plan installation, durable transitions, assignment checks, timers, and dispatch recovery |
+| ClusterService | Customer acceptance and status, reliable delivery of starts, handler contracts, provider credentials, effect identity, and cleanup decisions |
+| Operators and infrastructure teams | Restore exercises, database failover, audited redrive and reconciliation, and verification before regional promotion |
 
-Authenticate each caller as a service identity and scope its operations to a namespace. Grant worker groups only the queues they can poll. Treat a task or callback token as a capability for one attempt or wait. Apply least-privilege provider credentials to activities and managed connectors. Store references to secrets and protected payloads. Limit search to allowlisted fields and redact sensitive data in diagnostics.
+Worker identities have access only to specified queues and operations. Task and callback tokens authorize only their attempt or wait. The engine validates tenant scope before checking a receipt. Log who authorized redrive, migration, or termination and which version and resource IDs were affected. Keep secrets and callback tokens out of history and logs.
 
-### Choosing an existing engine
+If the workload is mainly recurring independent jobs, a scheduler and queue may suffice. Choose an existing workflow service if its tenant, recovery, retention, and worker deployment contracts fit the requirements. A workflow-as-code service fits teams prepared to maintain compatible replay code. A Kubernetes-native controller fits a workload composed mainly of Pods and artifacts. [Argo-flavored workflow engine](12-workflow-engine-argo-flavor.md)
 
-A managed state machine fits when the platform already has the connectors and runtime guarantees the service needs. A workflow-as-code engine fits teams that want a replayable activity-driven program and can maintain compatible workflow code. A Kubernetes-native controller fits when work is mainly a graph of Pods and the deployment model values Kubernetes reconciliation. Build an engine if tenancy, policy, retention, or integration requirements make operating a custom execution store worthwhile. [Step Functions workflow types](https://docs.aws.amazon.com/step-functions/latest/dg/choosing-workflow-type.html) · [Temporal workflows](https://docs.temporal.io/workflows) · [Argo workflow design](12-workflow-engine-argo-flavor.md)
+## 15. Canonical prompts and practice
 
-## 16. Canonical prompts
-
-| Prompt | Decision to emphasize |
+| Prompt | Exercise |
 | --- | --- |
-| Provision cloud resources across several APIs | Durable acceptance, provider idempotency, and cleanup of partially created resources |
-| Start an ML or batch DAG | Bounded fan-out, child runs, artifact storage, and queue partitioning |
-| Run a human approval process | Durable waits, a scoped callback, timeout policy, and audit |
-| Schedule recurring maintenance | Occurrence identity, overlap, catch-up, and capacity protection |
-| Coordinate payment and fulfillment | Externally idempotent operations, explicit compensation, and business reconciliation |
+| Provision a cluster across multiple providers | Draw the two acceptance commits and explain how the next worker finds a control plane created before a timeout. |
+| Run a batch DAG with thousands of tasks | Derive release rate, show how one join counts results, and test whether the parent run needs child runs. |
+| Wait for a human approval | Pick a deadline rule, show the callback and timer updates, and explain how an exact retry gets its result. |
+| Run recurring maintenance | Derive a stable occurrence key and choose catch-up and overlap behavior. |
 
-## 17. Drill questions
+Take 45 minutes. Spend 5 on requirements, 5 on sizing, and 10 drawing the baseline and the run transaction. Spend 15 tracing a lost provider response and an approval deadline. Use the last 10 to diagnose a bottleneck, describe how to migrate its state, and name the team that owns recovery.
 
-1. ClusterService commits its outbox, the engine starts `r123`, and the response is lost. What does the next workflow nanny do?
-<details><summary>Answer</summary>Retry with the same logical workflow ID and start idempotency key. The shard returns the stored receipt for r123. The nanny stores the run ID and marks the outbox delivered.</details>
+1. ClusterService times out after the engine commits the start. What happens on the next call, if `prod` now points to `v18`?
 
-2. A timed-out worker creates a resource. How can the second worker finish the activity without creating another resource?
-<details><summary>Answer</summary>Use the same provider key or confirm the resource through a reliable lookup. The engine accepts completion from the current lease only. If the provider result remains uncertain, stop automatic retries and reconcile.</details>
+   <details><summary>Answer</summary>The receipt for req88421 returns r123 and its pinned v17 before the engine resolves prod. ClusterService saves r123 and marks the outbox delivered.</details>
 
-3. The timer fires at the same time as an approval callback. Why does the run advance once?
-<details><summary>Answer</summary>Both commands check the same pending wait on the run shard. The first valid transaction consumes it and records the result. The later command sees the consumed wait or a stale generation.</details>
+2. A callback reaches the API at 09:59:59Z but waits for the run lock until 10:00:01Z. The timer scanner is late. Which path can advance the run?
 
-4. The `prod` alias moves to `v18` and the original worker pool is retired. Why can a `v17` run still fail?
-<details><summary>Answer</summary>A pinned definition preserves the plan, but its existing activities still require compatible workers. Deploy the new pool before routing new starts. Keep the old pool until old runs finish or reach an explicit migration boundary.</details>
+   <details><summary>Answer</summary>Only timeout can resolve w8. The transaction checks database time after taking the lock. A callback already accepted before the deadline could still retrieve its receipt.</details>
 
-5. A warm standby has the latest timer row, but the latest history and start receipts are missing. What needs to happen before dispatch resumes?
-<details><summary>Answer</summary>Recover to a consistent checkpoint that includes the run, pending work, and receipts. Fence the previous region, rebuild dispatch from that checkpoint, and reconcile external operations whose outcomes may be in the missing tail.</details>
+3. Attempt 1 reports success after attempt 2 has claimed `a42`. What protects engine state, and how does the provider avoid a second control plane?
 
-For a 45-minute interview, establish the API and scope, draw the two planes, and trace `r123` from the outbox to a completed activity. Use the worker-crash case to test correctness. Use one waiting or fan-out example and one scaling or regional failure to show what changes when the service grows.
+   <details><summary>Answer</summary>The current lease check rejects attempt 1. The provider must honor the same operation key or offer a reliable lookup. If the result is uncertain and neither is available, reconcile before retrying.</details>
 
-## 18. Related reading
+4. Search finds no failed runs after promotion, and Hyderabad recovered to a checkpoint 40 s behind Mumbai. What would you inspect?
 
-- The [original workflow engine note](11-workflow-engine-as-a-service.md) includes the longer SDK examples and reference scan. The [Argo variant](12-workflow-engine-argo-flavor.md) uses a Kubernetes controller and Pods.
-- The [notification system](10-notification-system.md) covers asynchronous delivery and subscriber policies. [Distributed transactions](../06-consistency/03-distributed-transactions.md) explains the boundaries of transactions across stores.
-- The cell storage model, lease claims, API examples, and capacity assumptions are design choices for this exercise. OCI WFaaS documents the operating experience behind assignment dispatch and worker compatibility. [Assignment dashboard, Confluence](https://confluence.oraclecorp.com/confluence/pages/viewpage.action?pageId=20558832653) · [Major-version upgrade notes, Confluence](https://confluence.oraclecorp.com/confluence/pages/viewpage.action?pageId=17682282251)
+   <details><summary>Answer</summary>Inspect the consistent recovery checkpoint, authoritative run rows, projection lag, and ClusterService's start receipts and outbox. Provider effects may exist beyond the restored tail. Recover those effects before repeating uncertain operations.</details>
 
-## 19. Appendix
+## 16. Related reading
 
-<a id="storage-rows"></a>
-
-### Storage rows
-
-![Database rows show the published v17 definition, the prod alias, and the worker contract that accepts control-plane work.](assets/workflow-engine-hld/13-control-plane-rows.svg)
-
-The control plane stores the **definition**, the **alias**, and the **worker contract** in distinct tables. Publishing `v18` adds a definition row. Promoting it updates the alias in a new configuration generation. A worker group authorizes an identity for particular queues and handler contracts. The namespace catalog also stores region, cell, quotas, and retention. Schedule rows store the recurrence and version selection for future starts.
-
-![Five metadata rows for run r123 show its pinned version, ordered event, current activity attempt, transfer record, and start receipt.](assets/workflow-engine-hld/14-execution-rows.svg)
-
-The data plane keeps the run data on one shard. These rows show `r123` after it grants attempt 1 of `a42`. The `ActivityScheduled` event records the decision to run `a42`. The activity row records the current lease and its deadline. The transfer row records delivery to matching. If matching loses its index later, the shard uses the current activity row to decide whether that transfer should be sent again.
-
-Wait rows carry `timer_id` or `wait_id`, purpose, deadline, generation, and status. Callback rows carry a token hash. A completion receipt is keyed by `(namespace, run_id, activity_id, attempt)` and stores the accepted result and the request fingerprint. A start receipt keeps the logical workflow ID, input fingerprint, original run ID, and expiry. The application still needs a reuse policy for that logical workflow after the request receipt expires.
-
-<a id="api-and-sdk-examples"></a>
-
-### API and SDK calls
-
-![Three callers use different API groups. Deployment publishes and promotes definitions. ClusterService starts and queries runs. Workers poll, heartbeat, and submit outcomes.](assets/workflow-engine-hld/15-api-boundaries.svg)
-
-Deployment automation publishes definitions, configures schedules and worker groups, and changes aliases. ClusterService calls `StartWorkflow` and may send a signal or cancellation. Operators can read history, search runs, and issue authorized resume, redrive, or termination commands. Workers use `PollTask`, `Heartbeat`, `CompleteTask`, and `FailTask`.
-
-```json
-{
-  "namespace": "cluster-vending-prod",
-  "workflow_type": "create_cluster",
-  "alias": "prod",
-  "workflow_id": "cluster:c123:create",
-  "idempotency_key": "create:c123:request-88421",
-  "input": {
-    "cluster_id": "c123",
-    "region": "us-ashburn-1",
-    "node_pools": [{"pool_name": "system"}, {"pool_name": "apps"}]
-  }
-}
-```
-
-The response records `run_id=r123` and `definition_version=17`. A retry with the same key and request returns that receipt. The worker SDK manages transport retries, poll cancellation, and heartbeat delivery. The handler executes the business operation and resolves uncertain provider results.
-
-<a id="definition-and-worker-contract"></a>
-
-### Definition construction and fields
-
-![Definition creation starts with YAML or a typed SDK plan. The control plane validates and compiles it, stores an immutable candidate, installs it in the cell, and promotes the alias after a canary with compatible workers.](assets/workflow-engine-hld/16-definition-publish.svg)
-
-**(1)** The ClusterService team defines the plan and implements its handlers. A typed SDK can build the same plan as YAML. The author chooses the entry step and names each step and edge. **(2)** The control plane checks reachability, the schemas at each boundary, allowed queues, and limits on deadlines, retries, loops, and fan-out. It also checks that failure paths and terminal states are defined. Normalize the plan, hash its content, and publish it as immutable `v17`. Publishing the same content under an existing version can return the existing artifact. A conflicting checksum needs a new version.
-
-**(3)** The target cell installs the compiled plan and reports its generation. Deployment checks authorized workers can still serve the required contracts. **(4)** Start a canary by explicit version and exercise the real claim, handler, and completion path. Promote `prod` only after the canary and readiness checks pass. Step Functions also publishes immutable versions and accepts version or alias at start. [Step Functions state machine versions](https://docs.aws.amazon.com/step-functions/latest/dg/concepts-state-machine-version.html)
-
-![A v17 definition and its CreateControlPlane step show the input schema, entry step, step ID, handler contract, input and output, next step, retry and timeout, and compensation.](assets/workflow-engine-hld/17-definition-fields.svg)
-
-The **definition** carries identity, version, input schema, entry step, and run deadline. A **step** carries a stable ID, type, queue or capability, typed input and output mappings, allowed next states, and policies. The policies cover timeout, retryable outcomes, backoff, retry limits, and compensation. For fan-out, also record the collection expression, branch identity, parallelism limit, and join rule. Use secret references for credentials.
-
-In the example, `CreateControlPlane` reads `cluster_id` and `region` from the run input. `ControlPlaneResultV1` returns the provider resource ID that the next steps use. `cluster.controlplane.create.v1` selects workers compatible with that contract. The engine resolves defaults when it compiles the plan so retries use the same settings throughout the run. Authorization and revocation still follow live policy.
-
-```yaml
-namespace: cluster-vending-prod
-workflow: create_cluster
-version: 17
-input_schema: CreateClusterInput
-start_at: ReserveCapacity
-run_timeout: 3h
-steps:
-  - id: ReserveCapacity
-    queue: cluster.capacity.reserve.v1
-    compensate: ReleaseCapacity
-    next: CreateNetwork
-  - id: CreateNetwork
-    queue: cluster.network.create.v1
-    output_schema: NetworkResultV1
-    compensate: DeleteNetwork
-    next: CreateControlPlane
-  - id: CreateControlPlane
-    type: activity
-    queue: cluster.controlplane.create.v1
-    handler_contract: CreateControlPlaneV1
-    input_schema: ControlPlaneRequestV1
-    input:
-      cluster_id: input.cluster_id
-      region: input.region
-    output_schema: ControlPlaneResultV1
-    start_to_close_timeout: 45m
-    heartbeat_timeout: 60s
-    retry:
-      max_attempts: 3
-      initial_backoff: 10s
-      max_backoff: 5m
-      jitter: true
-    compensate: DeleteControlPlane
-    next: CreateNodePools
-  - id: CreateNodePools
-    type: foreach
-    for_each: input.node_pools
-    branch_key: pool_name
-    max_parallelism: 20
-    join: all_successful
-    queue: cluster.nodepool.create.v1
-    compensate: DeleteNodePool
-    next: InstallAddons
-  - id: InstallAddons
-    queue: cluster.addons.install.v1
-    next: WaitForHealthy
-  - id: WaitForHealthy
-    probe_queue: cluster.health.probe.v1
-    retry_on: NOT_READY
-    next: MarkReady
-  - id: MarkReady
-    queue: cluster.status.mark-ready.v1
-    end: true
-```
-
-<a id="version-routing-and-migration"></a>
-
-### Version routing and run migration
-
-![After prod routes new starts to v18, r123 stays on v17 and reaches v1-compatible workers. A new run r200 uses v18 and v2-compatible workers. A separate checkpoint path links r123 to v18 successor r124 only if its state can be carried forward.](assets/workflow-engine-hld/18-version-and-migration.svg)
-
-**(1)** Move `prod` from `v17` to `v18` only after compatible workers and the candidate plan are ready. Suppose `v18` requires a new `network_id` field in the control plane handler request. Register `CreateControlPlaneV2` on `cluster.controlplane.create.v2`. **(2)** Existing `r123` keeps `v17` and can still reach workers for contract 1. A new `r200` pins `v18` and uses contract 2. A compatible binary may advertise both. The stored definition version controls the plan, and the handler contract controls which workers can execute a task.
-
-An alias rollback routes future starts back to `v17`. Keep contract 2 workers available for runs already on `v18`. Track eligibility and oldest ready age by definition and handler contract. To retire an old pool, check running and waiting runs, outstanding leases, and runs that can still be redriven. OCI WFaaS rollout guidance documents launch-time pinning and proposes readiness gates, controlled routing, and explicit drain checks. [OCI WFaaS version rollout, Confluence](https://confluence.oraclecorp.com/confluence/pages/viewpage.action?pageId=20577565180)
-
-**(3)** Migrate an existing run only when the team can describe a checkpoint and a mapping for its state. For `r123`, a possible checkpoint is after network creation and before the control plane task is leased. Persist the intent to pause dispatch. Drain or resolve outstanding attempts and reconcile uncertain provider effects. Map the completed network step's result into the new `network_id` input. Carry forward resource IDs and stable effect keys. Verify pending callbacks, waits, and retries can move under the new plan, or leave the run on `v17`.
-
-On the same logical workflow shard, atomically write an audited checkpoint, close `r123` as `MIGRATED`, and create `r124` pinned to `v18`. Move the current-run pointer and schedule the successor from the verified checkpoint in that transaction. Deduplicate on `migration_id`. `DescribeRun(r123)` exposes the successor so a caller with the old ID can find it. An operator can resume the original if validation fails before the handoff. After the handoff, reconcile `r124` before any further move.
-
-<a id="worker-polling-and-health"></a>
-
-### Worker polling and health
-
-![The worker manager advertises a free slot and a compatible queue contract. Matching proposes a ready task, the run shard commits a lease, and the worker sends heartbeats and a completion while holding that lease.](assets/workflow-engine-hld/19-worker-polling.svg)
-
-**(1)** On startup the manager loads handlers and credentials. Its poll requests carry the worker identity, namespace, queue, and supported contracts. It reserves a local slot before opening a long poll and releases the slot after a no-work response or a finished assignment. Idle long polls can expire normally. Back off with jitter on transport errors or throttles.
-
-**(2)** Matching finds an eligible ready entry. The run shard checks the current activity and commits the attempt and lease before the poll returns. An assignment carries `run_id`, `activity_id`, `attempt`, lease token, input reference, heartbeat deadline, and absolute activity deadline. A lost response leaves an assignment that its timer can expire.
-
-**(3)** The worker runs the handler. For the example's 60-second heartbeat timeout, a 15-second heartbeat interval leaves time for a delayed renewal. Tune those values with measured network and worker delays, expected recovery time, and step deadlines. A heartbeat can record a checkpoint, such as a provider work request ID. The shard extends the deadline up to the absolute limit. Stop making new external calls once lease loss is known, then reconcile any provider operation already in flight. OCI WFaaS guidance discusses the trade-off between renewal load, detection time, and duplicate work. [OCI WFaaS operational best practices, Confluence](https://confluence.oraclecorp.com/confluence/pages/viewpage.action?pageId=13302809589)
-
-![A worker process moves from starting to serving to draining to stopped. Process probes, poll capacity, and activity heartbeats are three different health signals.](assets/workflow-engine-hld/20-worker-state-health.svg)
-
-A worker's process state belongs to the worker manager. In `SERVING` it can be busy enough to have zero free slots. In `DRAINING` it cancels outstanding polls and keeps renewing existing valid assignments while they finish. At its shutdown deadline it stops. A released or expired lease is handled by the run shard.
-
-| Health question | Evidence | What it tells you |
-| --- | --- | --- |
-| Is the process alive and ready? | Process probe and handler initialization | The manager is running and can serve its configured contracts. |
-| Is a queue getting compatible capacity? | Matching pollers, free and occupied slots, oldest eligible task | Whether workers are missing, saturated, or polling the wrong queue or contract |
-| Is this assignment still healthy? | Lease deadline, last heartbeat, progress checkpoint, provider operation status | Whether one attempt may need to time out or reconcile |
-
-Worker gauges can be stale. Assignment ownership comes from the lease row. A healthy worker can have one hung handler. A rapidly growing backlog with free slots and zero compatible polls points to routing or rollout before it points to fleet size.
-
-<a id="workflow-nanny"></a>
-
-### Workflow nanny
-
-![The workflow nanny claims a pending row from the ClusterService outbox, sends StartWorkflow with a stable key, and records r123 in the source database. If it crashes, a new claim retries the same key.](assets/workflow-engine-hld/21-workflow-nanny.svg)
-
-**(1)** The ClusterService API commits the business row and the start outbox together. The outbox stores the immutable start payload, start key, due time, and delivery state. **(2)** A nanny claims a bounded batch of due rows using a claim deadline and a generation. Its transaction ends before the remote call. The nanny sends `StartWorkflow` and treats a confirmed start receipt as success. **(3)** It records `r123` and marks the row delivered only if it still owns the claim. If a call timed out or the process died, the next claim sends the same key. A stale nanny cannot overwrite a newer claim's result.
-
-When the engine throttles a tenant, set a later due time and reduce its launch concurrency. Track the age of the oldest pending row, claim expiries, and permanent rejections. Retry within the start-receipt window. For a much older ambiguous row, first look up the stable workflow ID or reconcile the request with the owner. Sending it with a new key can create another run.
-
-OCI's service framework shows a service-specific nanny implemented as a workflow whose launch step delegates to a launcher library. The Network Load Balancer control plane documents queue scans and a proposal for bounded parallel launches while preserving launch identity. A team that runs the nanny as a recurring workflow needs an external bootstrap or schedule and an alert when scans stop. The row-claim scheme above runs the nanny in ClusterService's worker deployment. The engine has its own repair processes for timers and transfers of already-started runs. [OCI framework nanny launcher, Confluence](https://confluence.oraclecorp.com/confluence/pages/viewpage.action?pageId=11817791701) · [OCI Network Load Balancer workflow improvements, Confluence](https://confluence.oraclecorp.com/confluence/pages/viewpage.action?pageId=20922803078)
-
-<a id="run-and-activity-states"></a>
-
-### Run and activity states
-
-![A run starts in RUNNING and may succeed, compensate, or close with a terminal reason. An activity is READY, LEASED, completed, parked for retry, or held for reconciliation.](assets/workflow-engine-hld/22-run-and-activity-states.svg)
-
-The **run** is the business process. It can remain `RUNNING` with a wait reason while a timer, signal, or activity is outstanding. A pause blocks new ordinary dispatch. Compensation can have its own activities and waits. Record the terminal reason and any unresolved resources. A terminated run can still need provider reconciliation.
-
-The **activity** tracks one logical step, and **attempt** tracks one try. `a42` becomes `READY` when eligible, then `LEASED` when claimed. A successful attempt closes the activity and may enable the next step. A retryable failure waits until its backoff timer makes another attempt ready. If a provider effect is uncertain and automatic retry is unsafe, record that reason and wait for reconciliation. The operator can submit verified evidence or choose an allowed next action. Each accepted outcome, timer, cancellation, or redrive uses the same run transaction rules.
-
-<a id="reconciliation-and-fault-tolerance"></a>
-
-### Reconciliation and fault tolerance
-
-![The reconciler reads durable READY, LEASED, and WAIT records. It repairs lost delivery or submits due timeout and timer commands through the current run owner.](assets/workflow-engine-hld/23-durable-recovery.svg)
-
-**(1)** After a shard owner crashes, the replacement acquires a higher epoch. It reloads the durable current state and pending work. If the current-state cache is missing, it rebuilds it from committed history and the live work records. Recovery reuses recorded results and does not call the providers through a history replay.
-
-**(2)** The repair process finds ready activities without usable delivery, expired leases, and overdue waits. It can replay pending transfers or recreate the ready index for an activity that still needs a worker. Retain a sharded checkpoint for scans and bound their batch and replay rates. If a visibility index is lost, rebuild it independently from history. A lagged search view never authorizes a repair.
-
-**(3)** A repair goes back through the current run owner and checks the current epoch, state, and record generation. If an old repair races a successful completion, the current record decides. A lease expiry can make another attempt eligible according to policy. A timed-out worker's provider call can still finish, so resolve uncertain effects before recovering into a new non-idempotent call.
-
-| What failed | Repair starts from |
-| --- | --- |
-| Service nanny after client acceptance | Pending start outbox and stable start key |
-| Matcher or its queue | Durable ready activities and transfer records |
-| Worker process or heartbeat path | Current activity lease and the provider request identity |
-| Timer scanner or due index | Pending timer rows and saved deadlines |
-| History owner | Committed history, live work records, and a newly fenced owner |
-| Entire region | Consistent standby checkpoint, authority fencing, and reconciliation of the missing tail |
-
-<a id="assignment-and-timer-checks"></a>
-
-### Assignment, completion, and timer checks
-
-![Result and timer commands both enter the run shard. The shard checks its epoch and the relevant lease or timer generation, then makes one durable state transition.](assets/workflow-engine-hld/24-fenced-mutations.svg)
-
-**(1)** The shard checks ownership on all writes. **(2)** Completion checks the attempt token and deadline. A timer command checks its pending flag, generation, and deadline. An exact duplicate of an accepted completion returns its stored receipt. **(3)** The accepted command commits history, current state, and next work together.
-
-```text
-complete(request):
-    begin transaction on the run shard
-        check current owner epoch
-        if receipt matches this accepted completion:
-            return saved result
-        check leased activity, attempt, token, and deadline
-        append ActivityCompleted
-        close the activity and save the receipt
-        record the next eligible tasks or waits
-    commit
-
-fire(timer):
-    begin transaction on the run shard
-        check current owner epoch
-        check timer generation, pending status, and due time
-        consume the timer and append TimerFired
-        record the work made eligible
-    commit
-```
-
-Use datastore time for deadline checks. A heartbeat can renew a live attempt and save progress in its lease row. A timeout command can replace an attempt only after checking the same row. This keeps renewal, timeout, completion, and retry consistent even when multiple servers send the commands.
+- [Workflow Engine as a Service, earlier design note](11-workflow-engine-as-a-service.md) · [Argo-flavored workflow engine](12-workflow-engine-argo-flavor.md)
+- [Distributed transactions](../06-consistency/03-distributed-transactions.md) · [Idempotency tokens](../06-consistency/04-idempotency-tokens.md)

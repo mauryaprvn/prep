@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="207" viewBox="0 0 940 207" role="img" aria-labelledby="title desc" xml:space="preserve">
+<title id="title">Vector candidates and filtered top two</title>
+<desc id="desc">An HNSW search descends from a sparse layer to a denser graph. In the distance example, global top two are A and B. Filtering those to project Y leaves B, though the exact project-Y top two are B and D.</desc>
+<style>
+text { font: 15px ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; fill: #272b28; white-space: pre; }
+.heading { font-size: 17px; font-weight: 650; }
+.muted { fill: #535b55; }
+.mono { font-family: ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace; }
+.warn { fill: #775645; }
+.mark { fill: #fff; font-size: 12px; font-weight: 650; }
+</style>
+<defs>
+<marker id="main" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#66765c"/></marker>
+<marker id="other" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#596d7d"/></marker>
+<marker id="late" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#775645"/></marker>
+</defs>
+<rect width="940" height="207" fill="#fff"/>
+<circle cx="29" cy="28" r="10" fill="#272b28" stroke="none"/>
+<text x="29" y="32" class="mark" text-anchor="middle">1</text>
+<text x="47" y="33" class="heading" text-anchor="start">HNSW · schematic layers</text>
+<path d="M95 80 H276 M95 143 H147 L208 155 L276 126 M147 143 L276 126 M95 80 V139" fill="none" stroke="#596d7d" stroke-width="1.25"/>
+<path d="M61 79 H90" fill="none" stroke="#66765c" stroke-width="1.6" marker-end="url(#main)"/>
+<text x="49" y="66" class="muted" text-anchor="start">entry</text>
+<circle cx="95" cy="80" r="10" fill="#fff" stroke="#66765c"/>
+<text x="95" y="85" class="mono" text-anchor="middle">A</text>
+<circle cx="276" cy="80" r="10" fill="#fff" stroke="#66765c"/>
+<text x="276" y="85" class="mono" text-anchor="middle">D</text>
+<circle cx="95" cy="143" r="10" fill="#fff" stroke="#66765c"/>
+<text x="95" y="148" class="mono" text-anchor="middle">A</text>
+<circle cx="147" cy="143" r="10" fill="#fff" stroke="#66765c"/>
+<text x="147" y="148" class="mono" text-anchor="middle">B</text>
+<circle cx="208" cy="155" r="10" fill="#fff" stroke="#66765c"/>
+<text x="208" y="160" class="mono" text-anchor="middle">C</text>
+<circle cx="276" cy="126" r="10" fill="#fff" stroke="#66765c"/>
+<text x="276" y="131" class="mono" text-anchor="middle">D</text>
+<circle cx="369" cy="28" r="10" fill="#272b28" stroke="none"/>
+<text x="369" y="32" class="mark" text-anchor="middle">2</text>
+<text x="387" y="33" class="heading" text-anchor="start">Toy distances from the query</text>
+<text x="391" y="69" class="mono" text-anchor="start">A · X</text>
+<rect x="462" y="59" width="44" height="10" rx="0" fill="#d8dcd6" stroke="none"/>
+<text x="518" y="69" class="mono" text-anchor="start">1</text>
+<text x="391" y="98" class="mono" text-anchor="start">B · Y</text>
+<rect x="462" y="88" width="88" height="10" rx="0" fill="#66765c" stroke="none"/>
+<text x="562" y="98" class="mono" text-anchor="start">2</text>
+<text x="391" y="127" class="mono" text-anchor="start">C · X</text>
+<rect x="462" y="117" width="132" height="10" rx="0" fill="#d8dcd6" stroke="none"/>
+<text x="606" y="127" class="mono" text-anchor="start">3</text>
+<text x="391" y="156" class="mono" text-anchor="start">D · Y</text>
+<rect x="462" y="146" width="176" height="10" rx="0" fill="#66765c" stroke="none"/>
+<text x="650" y="156" class="mono" text-anchor="start">4</text>
+<text x="701" y="84" class="mono" text-anchor="start">Global top 2: A, B</text>
+<text x="701" y="114" class="mono warn" text-anchor="start">Then filter Y: B</text>
+<text x="701" y="144" class="mono" text-anchor="start">Exact within Y: B, D</text>
+</svg>

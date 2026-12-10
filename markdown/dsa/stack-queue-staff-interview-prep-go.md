@@ -303,6 +303,20 @@ Same loop again. The frame is now a small struct, because a close needs several 
 - [LC 227](https://leetcode.com/problems/basic-calculator-ii/) Basic Calculator II (`+ - * /`, no parens)
 - [LC 772](https://leetcode.com/problems/basic-calculator-iii/) Basic Calculator III (`+ - * /` and parens)
 - [LC 736](https://leetcode.com/problems/parse-lisp-expression/) Parse Lisp Expression
+- [LC 1106](https://leetcode.com/problems/parsing-a-boolean-expression/) Parsing A Boolean Expression
+
+#### Deriving frame fields from Example 1
+
+To avoid guessing struct fields from scratch, cut a nested sample at every opener and read the fields directly off one saved slice.
+
+![Deriving frame fields by cutting Example 1 at every opener](assets/stack-queue-staff-interview-prep-go/frame-fields-from-sample-cuts.svg)
+
+- **(1)** Take a nested sample and stop right before an inner closer (`]` or `)`), collapsing any already-finished flat pair inside it (such as `()` -> `1` in LC 856).
+- **(2)** Cut the prefix at every opener (`[` or `(`). Each piece to the left of an opener is a saved outer slice; the rightmost terracotta piece is the active inner level `cur`.
+- **(3)** Read the value types sitting inside one saved slice: those are the fields of `type frame struct`. Every slice in LC 394 holds text and a count (`{prev, k}`); every slice in LC 224 holds a running total and a sign (`{sum, sign}`).
+- **(4)** On each closer, pop the top saved slice and fold the active inner result `cur` back into it.
+- **(5)** Escape hatch A (raw token stack): push opener markers (`'('`, `'['`) directly onto one token stack; on a closer, pop back to the nearest marker, evaluate the chunk, and push the result back.
+- **(6)** Escape hatch B (recursive `parse(s, &i)`): for complex parsers (LC 394, LC 772, LC 736, LC 1106), advance a shared index pointer `*i`, recurse on an opener, and return on a closer; Go's call stack saves every local variable without a manual struct.
 
 **Problem ([LC 394 Decode String](https://leetcode.com/problems/decode-string/)):** `k[encoded]` means the substring `encoded` repeated `k` times. Decode the whole string.
 
@@ -314,7 +328,7 @@ Input:  s = "3[a]2[bc]"
 Output: "aaabcbc"
 ```
 
-LC 1190 closes every box the same way, so its frame only needs the letters. Here the close needs a count, and the count arrives before the `[`. The simplest stack that keeps all of this is a stack of charac	ters: push everything except `]`. On `3[a2[c]]`, the left column shows the stack just before the first `]` runs:
+LC 1190 closes every box the same way, so its frame only needs the letters. Here the close needs a count, and the count arrives before the `[`. The simplest stack that keeps all of this is a stack of characters: push everything except `]`. On `3[a2[c]]`, the left column shows the stack just before the first `]` runs:
 
 ![Decode String: just before the first closing bracket runs, the character stack splits at each opening bracket into segments of letters and a count, which become frames holding prev and k, each waiting for the text of the open box](assets/stack-queue-staff-interview-prep-go/decode-fields-from-char-stack.svg)
 
@@ -1703,6 +1717,25 @@ func deckRevealedIncreasing(deck []int) []int {
 The queue's rotation mirrors the reveal-and-bottom rotation of the actual procedure. Once you see the inverse, it takes about five lines.
 
 ---
+
+## Choosing what state to keep
+
+For one bracket type, a depth counter can validate a string. Increment on `(`, decrement on `)`, reject a negative depth, and require zero at the end. Add square brackets and try the same state. The prefixes `(` and `[` both leave depth 1. Give both the same next character, `)`. One string is valid and the other is invalid. The depth counter lost the opener type. A stack keeps the unmatched types in order, so a closer can check the most recent one.
+
+Use the same test when choosing fields for a solution. Start with the smallest state you could keep. Find two histories that produce that state, then supply the same next event to both. If the correct outputs differ, keep the information that distinguishes the histories.
+
+| Problem | Two histories with the same proposed state | Same next event | What the result tells you to keep |
+| --- | --- | --- | --- |
+| Decode String (S3) | `2[` and `3[` both leave one open group. | Read `a]`. | `aa` and `aaa` differ. Store the multiplier with its open group. |
+| Min Stack (S6) | Bottom to top, `[5, 2]` and `[3, 2]` both have top and minimum 2. | Pop, then ask for the minimum. | The answers are 5 and 3. Cache the minimum at each depth so pop reveals it in O(1). |
+| Recent Counter (Q2) | At time 2000, `[1, 2000]` and `[1000, 2000]` both have two live calls. | Call `ping(3500)`. | The new window starts at 500. The answers are 2 and 3. Keep timestamps in arrival order so the oldest can expire first. |
+| State-graph BFS (Q5) | Two paths reach the same room. One picked up a key along the way. | Try the locked door. | Only the path with the key can go through. Mark `(room, hasKey)` visited so reaching the room without the key leaves the other route open. |
+
+### Scoring parentheses with a counter
+
+Score of Parentheses (S2) can use less state than a scoring frame per open group. Every literal `()` contributes 1, and every enclosing pair doubles its contribution. At the `)` of a literal `()`, the depth after decrementing counts those enclosing pairs. Add `1 << depth` to a running total. In `(()(()))`, the literal pairs close at depths 1 and 2, so the score is `2 + 4 = 6`. The scan needs only the depth, previous character, and total.
+
+Once you pick the state, check which entry the next event can act on. A closer acts on the newest opener. A growing window expires the oldest timestamp. The order of that operation determines which end you need to remove from.
 
 ## Recap — pattern map
 

@@ -1,0 +1,136 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 395" width="980" height="395" role="img" aria-labelledby="title desc" xml:space="preserve">
+  <title id="title">Live tier architecture for a 1M-viewer stream chat</title>
+  <desc id="desc">Five thousand incoming messages per second pass through write filters to a single in-memory origin for live:nova that keeps moderator messages and samples up to 20 messages per 100 ms frame. Ten regional relays forward frames to 100 edges serving 10K viewers each. Each viewer has an 8-frame queue that drops its oldest frame when full.</desc>
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #272b28; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #535b55; }
+  .okt { fill: #4f6046; }
+  .hlt { fill: #775645; }
+  .newt { fill: #495d6d; }
+  .band { font-size: 11.5px; font-weight: 700; letter-spacing: 0.75px; fill: #535b55; }
+  .panel { fill: #fafbf9; stroke: #d8dcd6; stroke-width: 1.25; }
+  .box { fill: #ffffff; stroke: #c9cec7; stroke-width: 1.35; }
+  .box-dash { fill: #ffffff; stroke: #9aa39b; stroke-width: 1.35; stroke-dasharray: 5 4; }
+  .box-ink { fill: #ffffff; stroke: #272b28; stroke-width: 1.65; }
+  .box-new { fill: #ffffff; stroke: #596d7d; stroke-width: 1.8; }
+  .box-hl { fill: #ffffff; stroke: #775645; stroke-width: 1.8; }
+  .box-ok { fill: #ffffff; stroke: #66765c; stroke-width: 1.8; }
+  .tint-new { fill: #eef1f2; stroke: #596d7d; stroke-width: 1.45; }
+  .tint-hl { fill: #f7f1ee; stroke: #775645; stroke-width: 1.45; }
+  .tint-ok { fill: #f1f4ef; stroke: #66765c; stroke-width: 1.45; }
+  .cell { fill: #f3f5f2; stroke: #c9cec7; stroke-width: 1.15; }
+  .cell-new { fill: #eef1f2; stroke: #8fa2b0; stroke-width: 1.2; }
+  .cell-hl { fill: #f7f1ee; stroke: #b89888; stroke-width: 1.2; }
+  .cell-ok { fill: #f1f4ef; stroke: #8fa185; stroke-width: 1.2; }
+  .pill { fill: #f1f3f0; stroke: #c9cec7; stroke-width: 1; }
+  .pill-new { fill: #eef1f2; stroke: #9fb0bc; stroke-width: 1.1; }
+  .pill-hl { fill: #f7f1ee; stroke: #c4a798; stroke-width: 1.1; }
+  .pill-ok { fill: #f1f4ef; stroke: #9fb095; stroke-width: 1.1; }
+  .ln { stroke: #272b28; stroke-width: 1.75; fill: none; }
+  .ln-grey { stroke: #667168; stroke-width: 1.5; fill: none; }
+  .ln-hl { stroke: #775645; stroke-width: 1.8; fill: none; }
+  .ln-new { stroke: #596d7d; stroke-width: 1.8; fill: none; }
+  .ln-ok { stroke: #66765c; stroke-width: 1.85; fill: none; }
+  .ln-dash { stroke: #9aa39b; stroke-width: 1.35; fill: none; stroke-dasharray: 5 4; }
+  .ln-dash-ok { stroke: #66765c; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .ln-dash-new { stroke: #596d7d; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .ln-dash-hl { stroke: #775645; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .div { stroke: #d8dcd6; stroke-width: 1.1; fill: none; }
+  .head { fill: #272b28; }
+  .head-mute { fill: #667168; }
+  .head-hl { fill: #775645; }
+  .head-new { fill: #596d7d; }
+  .head-ok { fill: #66765c; }
+  .dot { fill: #272b28; }
+  .dot-t { fill: #ffffff; font-size: 11.5px; font-weight: 700; }
+  .pt-on { fill: #66765c; }
+  .pt-off { fill: #c9cec7; }
+  .pt-new { fill: #596d7d; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-mute" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-hl" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-new" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-ok" d="M0,1 L9,5 L0,9 z"/></marker>
+  </defs>
+<rect width="980" height="395" fill="#ffffff"/>
+<text font-size="18" font-weight="700" x="24" y="30">Live tier: live:nova (1M viewers, 5,000 sends/s, drop-oldest queues)</text>
+<text class="muted" font-size="12.5" x="24" y="50">Drops durability and per-message delivery on the hot path so slow viewers never stall the stream.</text>
+<rect class="box" x="24" y="96" width="118" height="66" rx="6"/>
+<rect x="24.8" y="96.8" width="4" height="64.4" rx="2" fill="#9aa39b"/>
+<text font-size="13.5" font-weight="650" text-anchor="middle" x="83.0" y="115.5">Viewers write</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="83.0" y="133.5">5,000 msgs/s</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="83.0" y="151.5">hype spike</text>
+<path class="ln" d="M142,129 H168" marker-end="url(#h)"/>
+<polygon class="tint-hl" points="183.0,92.0 313.0,92.0 324.0,103.0 324.0,155.0 313.0,166.0 183.0,166.0 172.0,155.0 172.0,103.0"/>
+<text class="hlt" font-size="12.5" font-weight="700" text-anchor="middle" x="248.0" y="125.0">Write Filters</text>
+<text class="muted" font-size="11" text-anchor="middle" x="248.0" y="142.0">rate · slow · mod</text>
+<circle class="dot" cx="172" cy="92" r="10.5"/>
+<text class="dot-t" font-size="11.5" text-anchor="middle" x="172" y="96">1</text>
+<path class="ln-hl" d="M324,129 H354" marker-end="url(#ho)"/>
+<rect class="tint-new" x="358" y="86" width="174" height="86" rx="6"/>
+<rect x="358.8" y="86.8" width="4" height="84.4" rx="2" fill="#596d7d"/>
+<text font-size="13.5" font-weight="650" text-anchor="middle" x="445.0" y="115.5">Origin · live:nova</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="445.0" y="133.5">in-memory · no SQL</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="445.0" y="151.5">≤20 msgs / 100 ms frame</text>
+<circle class="dot" cx="358" cy="86" r="10.5"/>
+<text class="dot-t" font-size="11.5" text-anchor="middle" x="358" y="90">2</text>
+<path class="ln-dash" d="M445,172 V204" marker-end="url(#hm)"/>
+<rect class="box" x="358" y="208" width="174" height="46" rx="5"/>
+<rect x="492" y="214" width="7" height="34" rx="1.5" fill="#f1f3f0" stroke="#c9cec7" stroke-width="0.9"/>
+<rect x="501" y="214" width="7" height="34" rx="1.5" fill="#fafbf9" stroke="#c9cec7" stroke-width="0.9"/>
+<rect x="510" y="214" width="7" height="34" rx="1.5" fill="#f1f3f0" stroke="#c9cec7" stroke-width="0.9"/>
+<rect x="519" y="214" width="7" height="34" rx="1.5" fill="#fafbf9" stroke="#c9cec7" stroke-width="0.9"/>
+<text font-size="12.5" font-weight="650" x="372" y="230">Replay &amp; Mod Log</text>
+<text class="muted" font-size="11" x="372" y="247">async off hot path</text>
+<path class="ln-new" d="M532,129 H566" marker-end="url(#hb)"/>
+<rect class="panel" x="582" y="90" width="154" height="66" rx="6"/>
+<rect class="box" x="578" y="94" width="154" height="66" rx="6"/>
+<rect class="box" x="574" y="98" width="154" height="66" rx="6"/>
+<rect x="574.8" y="98.8" width="4" height="64.4" rx="2" fill="#596d7d"/>
+<text font-size="13.5" font-weight="650" text-anchor="middle" x="651.0" y="117.5">10 Regional Relays</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="651.0" y="135.5">last 50 msgs in RAM</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="651.0" y="153.5">10 frames/s each</text>
+<circle class="dot" cx="574" cy="98" r="10.5"/>
+<text class="dot-t" font-size="11.5" text-anchor="middle" x="574" y="102">3</text>
+<path class="ln-ok" d="M728,129 H766" marker-end="url(#hg)"/>
+<rect class="panel" x="782" y="90" width="174" height="66" rx="6"/>
+<rect class="box" x="778" y="94" width="174" height="66" rx="6"/>
+<rect class="tint-ok" x="774" y="98" width="174" height="66" rx="6"/>
+<rect x="774.8" y="98.8" width="4" height="64.4" rx="2" fill="#66765c"/>
+<text font-size="13.5" font-weight="650" text-anchor="middle" x="861.0" y="117.5">100 Edge Servers</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="861.0" y="135.5">serialize frame once</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="861.0" y="153.5">10K viewers · 2.4 Gbit/s</text>
+<rect class="panel" x="24" y="274" width="574" height="102" rx="8"/>
+<text class="band" font-size="13.5" x="40" y="296">ONE SLOW VIEWER'S SEND QUEUE ON EDGE (BOUNDED AT 8 FRAMES)</text>
+<circle class="dot" cx="578" cy="290" r="10.5"/>
+<text class="dot-t" font-size="11.5" text-anchor="middle" x="578" y="294">4</text>
+<rect class="cell-hl" x="40" y="308" width="48" height="36" rx="5"/>
+<text class="mono hlt" font-size="13" font-weight="650" text-anchor="middle" x="64.0" y="330.5">f1</text>
+<rect class="cell" x="96" y="308" width="48" height="36" rx="5"/>
+<text class="mono" font-size="13" font-weight="650" text-anchor="middle" x="120.0" y="330.5">f2</text>
+<rect class="cell" x="152" y="308" width="48" height="36" rx="5"/>
+<text class="mono" font-size="13" font-weight="650" text-anchor="middle" x="176.0" y="330.5">f3</text>
+<rect class="cell" x="208" y="308" width="48" height="36" rx="5"/>
+<text class="mono" font-size="13" font-weight="650" text-anchor="middle" x="232.0" y="330.5">f4</text>
+<rect class="cell" x="264" y="308" width="48" height="36" rx="5"/>
+<text class="mono" font-size="13" font-weight="650" text-anchor="middle" x="288.0" y="330.5">f5</text>
+<rect class="cell" x="320" y="308" width="48" height="36" rx="5"/>
+<text class="mono" font-size="13" font-weight="650" text-anchor="middle" x="344.0" y="330.5">f6</text>
+<rect class="cell" x="376" y="308" width="48" height="36" rx="5"/>
+<text class="mono" font-size="13" font-weight="650" text-anchor="middle" x="400.0" y="330.5">f7</text>
+<rect class="cell" x="432" y="308" width="48" height="36" rx="5"/>
+<text class="mono" font-size="13" font-weight="650" text-anchor="middle" x="456.0" y="330.5">f8</text>
+<path class="ln-ok" d="M534,326 H494" marker-end="url(#hg)"/>
+<text class="mono okt" font-size="13" font-weight="700" x="542" y="331">f9</text>
+<text class="hlt" font-size="11.5" font-weight="700" text-anchor="middle" x="64" y="363">× f1 dropped</text>
+<text class="muted" font-size="11.5" x="146" y="363">so f9 fits without blocking the relay or healthy viewers</text>
+<rect class="box" x="616" y="274" width="340" height="102" rx="6"/>
+<rect x="616.8" y="274.8" width="4" height="100.4" rx="2" fill="#596d7d"/>
+<text font-size="12.5" font-weight="700" x="632" y="296">Live-stream fan-out math</text>
+<text class="mono" font-size="11" x="632" y="317">origin: 10 frames/s × 10 relays = 100/s</text>
+<text class="mono okt" font-size="11" font-weight="650" x="632" y="336">edge:   10K × 10/s × 3 KB ≈ 2.4 Gbit/s</text>
+<text class="mono hlt" font-size="11" font-weight="650" x="632" y="355">stream: 100 edges ≈ 240 Gbit/s egress</text>
+</svg>

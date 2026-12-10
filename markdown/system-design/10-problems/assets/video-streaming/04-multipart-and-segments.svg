@@ -1,0 +1,135 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 368" width="980" height="368" role="img" aria-labelledby="title desc" xml:space="preserve">
+<title id="title">Single PUT, multipart upload parts, and keyframe-cut upload segments</title>
+<desc id="desc">A single PUT and a byte-cut multipart upload both assemble one object on completion; raw multipart parts can split frames and miss container metadata. Keyframe-cut upload segments carry their own metadata so workers can decode and encode early.</desc>
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #272b28; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #535b55; }
+  .okt { fill: #4f6046; }
+  .hlt { fill: #775645; }
+  .newt { fill: #495d6d; }
+  .band { font-size: 11.5px; font-weight: 700; letter-spacing: 0.75px; fill: #535b55; }
+  .panel { fill: #fafbf9; stroke: #d8dcd6; stroke-width: 1.25; }
+  .box { fill: #ffffff; stroke: #c9cec7; stroke-width: 1.35; }
+  .box-dash { fill: #ffffff; stroke: #9aa39b; stroke-width: 1.35; stroke-dasharray: 5 4; }
+  .box-ink { fill: #ffffff; stroke: #272b28; stroke-width: 1.65; }
+  .box-new { fill: #ffffff; stroke: #596d7d; stroke-width: 1.8; }
+  .box-hl { fill: #ffffff; stroke: #775645; stroke-width: 1.8; }
+  .box-ok { fill: #ffffff; stroke: #66765c; stroke-width: 1.8; }
+  .tint-new { fill: #eef1f2; stroke: #596d7d; stroke-width: 1.45; }
+  .tint-hl { fill: #f7f1ee; stroke: #775645; stroke-width: 1.45; }
+  .tint-ok { fill: #f1f4ef; stroke: #66765c; stroke-width: 1.45; }
+  .cell { fill: #f3f5f2; stroke: #c9cec7; stroke-width: 1.1; }
+  .cell-new { fill: #eef1f2; stroke: #8fa2b0; stroke-width: 1.15; }
+  .cell-hl { fill: #f7f1ee; stroke: #b89888; stroke-width: 1.15; }
+  .cell-ok { fill: #f1f4ef; stroke: #8fa185; stroke-width: 1.15; }
+  .pill { fill: #f1f3f0; stroke: #c9cec7; stroke-width: 1; }
+  .pill-new { fill: #eef1f2; stroke: #9fb0bc; stroke-width: 1.1; }
+  .pill-hl { fill: #f7f1ee; stroke: #c4a798; stroke-width: 1.1; }
+  .pill-ok { fill: #f1f4ef; stroke: #9fb095; stroke-width: 1.1; }
+  .bar { fill: #eef1f2; stroke: #596d7d; stroke-width: 1.35; }
+  .bar-hl { fill: #f7f1ee; stroke: #775645; stroke-width: 1.45; }
+  .bar-ok { fill: #f1f4ef; stroke: #66765c; stroke-width: 1.45; }
+  .ln { stroke: #272b28; stroke-width: 1.75; fill: none; }
+  .ln-grey { stroke: #667168; stroke-width: 1.5; fill: none; }
+  .ln-hl { stroke: #775645; stroke-width: 1.85; fill: none; }
+  .ln-new { stroke: #596d7d; stroke-width: 1.85; fill: none; }
+  .ln-ok { stroke: #66765c; stroke-width: 1.85; fill: none; }
+  .ln-dash { stroke: #9aa39b; stroke-width: 1.35; fill: none; stroke-dasharray: 5 4; }
+  .ln-dash-ok { stroke: #66765c; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .ln-dash-hl { stroke: #775645; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .ln-dash-new { stroke: #596d7d; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .axis { stroke: #c9cec7; stroke-width: 1.25; fill: none; }
+  .grid { stroke: #e3e6e1; stroke-width: 1; fill: none; }
+  .head { fill: #272b28; }
+  .head-mute { fill: #667168; }
+  .head-hl { fill: #775645; }
+  .head-new { fill: #596d7d; }
+  .head-ok { fill: #66765c; }
+  .dot { fill: #272b28; }
+  .dot-t { fill: #ffffff; font-size: 11.5px; font-weight: 700; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-mute" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-hl" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-new" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-ok" d="M0,1 L9,5 L0,9 z"/></marker>
+  </defs>
+<rect width="980" height="368" fill="#ffffff"/>
+<text class="band" font-size="11" text-anchor="middle" x="390" y="24">WHILE UPLOADING</text>
+<text class="band" font-size="11" text-anchor="middle" x="808" y="24">WHEN UPLOAD FINISHES</text>
+<rect class="panel" x="18" y="36" width="944" height="92" rx="8"/>
+<text font-size="14" font-weight="650" x="34" y="76">Single PUT</text>
+<text class="muted" font-size="12" x="34" y="94">one HTTP request</text>
+<rect class="panel" x="18" y="138" width="944" height="108" rx="8"/>
+<text font-size="14" font-weight="650" x="34" y="178">Multipart upload</text>
+<text class="muted" font-size="12" x="34" y="196">cut by byte size</text>
+<rect class="panel" x="18" y="256" width="944" height="102" rx="8"/>
+<text font-size="14" font-weight="650" x="34" y="296">Upload segments</text>
+<text class="muted" font-size="12" x="34" y="314">cut before keyframes</text>
+<rect class="cell" x="206" y="54" width="368" height="36" rx="5"/>
+<text font-size="13" font-weight="600" text-anchor="middle" x="390" y="77">surf.mov bytes streaming...</text>
+<text class="muted" font-size="12" text-anchor="middle" x="390" y="112">no readable object until transfer completes</text>
+<path class="ln-grey" d="M582,72 L666,72" marker-end="url(#hm)"/>
+<text class="muted" font-size="11.5" text-anchor="middle" x="624" y="63">PUT ends</text>
+<rect class="tint-ok" x="670" y="54" width="274" height="36" rx="5"/>
+<text class="okt" font-size="13" font-weight="600" text-anchor="middle" x="807" y="77">1 object: surf.mov</text>
+<text class="mono newt" font-size="11.5" font-weight="600" x="206" y="156">s3-upload-1 (15 × 100 MB parts)</text>
+<rect class="cell-new" x="206.0" y="164" width="22.5" height="34" rx="3"/>
+<text font-size="10.5" text-anchor="middle" x="217.2" y="185">1</text>
+<rect class="cell-new" x="230.5" y="164" width="22.5" height="34" rx="3"/>
+<text font-size="10.5" text-anchor="middle" x="241.7" y="185">2</text>
+<rect class="cell-new" x="255.0" y="164" width="22.5" height="34" rx="3"/>
+<text font-size="10.5" text-anchor="middle" x="266.2" y="185">3</text>
+<rect class="cell-new" x="279.5" y="164" width="22.5" height="34" rx="3"/>
+<text font-size="10.5" text-anchor="middle" x="290.7" y="185">4</text>
+<rect class="cell-new" x="304.0" y="164" width="22.5" height="34" rx="3"/>
+<text font-size="10.5" text-anchor="middle" x="315.2" y="185">5</text>
+<rect class="cell-new" x="328.5" y="164" width="22.5" height="34" rx="3"/>
+<text font-size="10.5" text-anchor="middle" x="339.7" y="185">6</text>
+<rect class="cell-new" x="353.0" y="164" width="22.5" height="34" rx="3"/>
+<text font-size="10.5" text-anchor="middle" x="364.2" y="185">7</text>
+<rect class="cell-new" x="377.5" y="164" width="22.5" height="34" rx="3"/>
+<text font-size="10.5" text-anchor="middle" x="388.7" y="185">8</text>
+<rect class="cell-new" x="402.0" y="164" width="22.5" height="34" rx="3"/>
+<text font-size="10.5" text-anchor="middle" x="413.2" y="185">9</text>
+<rect class="cell" x="426.5" y="164" width="22.5" height="34" rx="3"/>
+<text class="muted" font-size="10.5" text-anchor="middle" x="437.7" y="185">10</text>
+<rect class="cell" x="451.0" y="164" width="22.5" height="34" rx="3"/>
+<text class="muted" font-size="10.5" text-anchor="middle" x="462.2" y="185">11</text>
+<rect class="cell" x="475.5" y="164" width="22.5" height="34" rx="3"/>
+<text class="muted" font-size="10.5" text-anchor="middle" x="486.7" y="185">12</text>
+<rect class="cell" x="500.0" y="164" width="22.5" height="34" rx="3"/>
+<text class="muted" font-size="10.5" text-anchor="middle" x="511.2" y="185">13</text>
+<rect class="cell" x="524.5" y="164" width="22.5" height="34" rx="3"/>
+<text class="muted" font-size="10.5" text-anchor="middle" x="535.7" y="185">14</text>
+<rect class="cell" x="549.0" y="164" width="22.5" height="34" rx="3"/>
+<text class="muted" font-size="10.5" text-anchor="middle" x="560.2" y="185">15</text>
+<text class="hlt" font-size="11.5" font-weight="600" text-anchor="middle" x="390" y="217">GetObject blocked; GetPart reads bytes but parts may cut mid-frame</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="390" y="234">(Vireo waits for CompleteMultipartUpload)</text>
+<path class="ln-new" d="M582,181 L666,181" marker-end="url(#hb)"/>
+<text class="newt" font-size="11" font-weight="600" text-anchor="middle" x="624" y="166">Complete</text>
+<text class="newt" font-size="11" font-weight="600" text-anchor="middle" x="624" y="178">Multipart</text>
+<rect class="tint-ok" x="670" y="164" width="274" height="34" rx="5"/>
+<text class="okt" font-size="13" font-weight="600" text-anchor="middle" x="807" y="186">1 object: surf.mov</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="807" y="218">storage joins bytes into original</text>
+<rect class="cell-ok" x="206" y="274" width="56" height="34" rx="4"/>
+<text class="okt" font-size="12" font-weight="600" text-anchor="middle" x="234" y="295">K·1</text>
+<rect class="cell-ok" x="268" y="274" width="56" height="34" rx="4"/>
+<text class="okt" font-size="12" font-weight="600" text-anchor="middle" x="296" y="295">K·2</text>
+<rect class="cell-ok" x="330" y="274" width="56" height="34" rx="4"/>
+<text class="okt" font-size="12" font-weight="600" text-anchor="middle" x="358" y="295">K·3</text>
+<rect class="cell-ok" x="392" y="274" width="56" height="34" rx="4"/>
+<text class="okt" font-size="12" font-weight="600" text-anchor="middle" x="420" y="295">K·4</text>
+<rect class="cell" x="454" y="274" width="56" height="34" rx="4"/>
+<text class="muted" font-size="12" font-weight="600" text-anchor="middle" x="482" y="295">K·5</text>
+<rect class="cell" x="516" y="274" width="56" height="34" rx="4"/>
+<text class="muted" font-size="12" font-weight="600" text-anchor="middle" x="544" y="295">K·6</text>
+<text class="okt" font-size="11.5" font-weight="600" text-anchor="middle" x="390" y="329">workers can decode 1–4 while 5–6 upload (e.g. Facebook SVE)</text>
+<path class="ln-ok" d="M582,291 L666,291" marker-end="url(#hg)"/>
+<text class="okt" font-size="11.5" font-weight="600" text-anchor="middle" x="624" y="282">all arrive</text>
+<rect class="tint-ok" x="670" y="274" width="274" height="34" rx="5"/>
+<text class="okt" font-size="13" font-weight="600" text-anchor="middle" x="807" y="295">encoded outputs joined</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="807" y="329">video tool joins segments (not raw byte concat)</text>
+</svg>

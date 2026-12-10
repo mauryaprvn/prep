@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 928 458" role="img" aria-labelledby="title desc">
+<title id="title">Policy SQL tables and Redis slot layout</title>
+<desc id="desc">The head points to revision 43. The activation table stores the desired revision and cutover for Mumbai cohort p17. Its active rule and seller bucket share a Redis slot.</desc>
+<style>text{font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace}</style>
+<defs><marker id="grey" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#667168"/></marker><marker id="olive" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#66765c"/></marker><marker id="clay" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#775645"/></marker><marker id="slate" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#596d7d"/></marker></defs>
+<rect width="928" height="458" fill="#ffffff"/>
+<text x="24" y="28" text-anchor="start" fill="#272b28" font-size="17" font-weight="650">Policy SQL</text>
+<text x="24" y="57" text-anchor="start" fill="#272b28" font-size="16" font-weight="650" class="mono">rule_head</text>
+<rect x="24" y="67" width="340" height="68" rx="0" fill="#ffffff" stroke="#d8dcd6"/>
+<rect x="24" y="67" width="156" height="39" rx="0" fill="#eef1f2" stroke="#d8dcd6"/>
+<text x="33" y="85" text-anchor="start" fill="#272b28" font-size="13" font-weight="650" class="mono">rule_id</text>
+<text x="33" y="100" text-anchor="start" fill="#596d7d" font-size="11" font-weight="650">PK</text>
+<rect x="24" y="106" width="156" height="29" rx="0" fill="#ffffff" stroke="#d8dcd6"/>
+<text x="33" y="126" text-anchor="start" fill="#272b28" font-size="14" font-weight="400" class="mono">listing-update</text>
+<rect x="180" y="67" width="184" height="39" rx="0" fill="#f7f8f7" stroke="#d8dcd6"/>
+<text x="189" y="85" text-anchor="start" fill="#272b28" font-size="13" font-weight="650" class="mono">published_revision</text>
+<rect x="180" y="106" width="184" height="29" rx="0" fill="#eff3eb" stroke="#d8dcd6"/>
+<text x="189" y="126" text-anchor="start" fill="#66765c" font-size="14" font-weight="650" class="mono">43</text>
+<text x="388" y="57" text-anchor="start" fill="#272b28" font-size="16" font-weight="650" class="mono">rule_revision</text>
+<rect x="388" y="67" width="508" height="97" rx="0" fill="#ffffff" stroke="#d8dcd6"/>
+<rect x="388" y="67" width="152" height="39" rx="0" fill="#eef1f2" stroke="#d8dcd6"/>
+<text x="397" y="85" text-anchor="start" fill="#272b28" font-size="13" font-weight="650" class="mono">rule_id</text>
+<text x="397" y="100" text-anchor="start" fill="#596d7d" font-size="11" font-weight="650">PK · 1</text>
+<rect x="388" y="106" width="152" height="29" rx="0" fill="#ffffff" stroke="#d8dcd6"/>
+<text x="397" y="126" text-anchor="start" fill="#272b28" font-size="14" font-weight="400" class="mono">listing-update</text>
+<rect x="388" y="135" width="152" height="29" rx="0" fill="#ffffff" stroke="#d8dcd6"/>
+<text x="397" y="155" text-anchor="start" fill="#272b28" font-size="14" font-weight="400" class="mono">listing-update</text>
+<rect x="540" y="67" width="96" height="39" rx="0" fill="#eef1f2" stroke="#d8dcd6"/>
+<text x="549" y="85" text-anchor="start" fill="#272b28" font-size="13" font-weight="650" class="mono">revision</text>
+<text x="549" y="100" text-anchor="start" fill="#596d7d" font-size="11" font-weight="650">PK · 2</text>
+<rect x="540" y="106" width="96" height="29" rx="0" fill="#ffffff" stroke="#d8dcd6"/>
+<text x="549" y="126" text-anchor="start" fill="#272b28" font-size="14" font-weight="400" class="mono">42</text>
+<rect x="540" y="135" width="96" height="29" rx="0" fill="#eff3eb" stroke="#d8dcd6"/>
+<text x="549" y="155" text-anchor="start" fill="#66765c" font-size="14" font-weight="650" class="mono">43</text>
+<rect x="636" y="67" width="100" height="39" rx="0" fill="#f7f8f7" stroke="#d8dcd6"/>
+<text x="645" y="85" text-anchor="start" fill="#272b28" font-size="13" font-weight="650" class="mono">capacity</text>
+<rect x="636" y="106" width="100" height="29" rx="0" fill="#ffffff" stroke="#d8dcd6"/>
+<text x="645" y="126" text-anchor="start" fill="#272b28" font-size="14" font-weight="400" class="mono">10</text>
+<rect x="636" y="135" width="100" height="29" rx="0" fill="#eff3eb" stroke="#d8dcd6"/>
+<text x="645" y="155" text-anchor="start" fill="#66765c" font-size="14" font-weight="650" class="mono">4</text>
+<rect x="736" y="67" width="160" height="39" rx="0" fill="#f7f8f7" stroke="#d8dcd6"/>
+<text x="745" y="85" text-anchor="start" fill="#272b28" font-size="13" font-weight="650" class="mono">refill_period_s</text>
+<rect x="736" y="106" width="160" height="29" rx="0" fill="#ffffff" stroke="#d8dcd6"/>
+<text x="745" y="126" text-anchor="start" fill="#272b28" font-size="14" font-weight="400" class="mono">2</text>
+<rect x="736" y="135" width="160" height="29" rx="0" fill="#eff3eb" stroke="#d8dcd6"/>
+<text x="745" y="155" text-anchor="start" fill="#66765c" font-size="14" font-weight="650" class="mono">6</text>
+<text x="24" y="194" text-anchor="start" fill="#272b28" font-size="16" font-weight="650" class="mono">rule_activation</text>
+<rect x="24" y="204" width="872" height="68" rx="0" fill="#ffffff" stroke="#d8dcd6"/>
+<rect x="24" y="204" width="233" height="39" rx="0" fill="#eef1f2" stroke="#d8dcd6"/>
+<text x="33" y="222" text-anchor="start" fill="#272b28" font-size="13" font-weight="650" class="mono">rule_id</text>
+<text x="33" y="237" text-anchor="start" fill="#596d7d" font-size="11" font-weight="650">PK · 1</text>
+<rect x="24" y="243" width="233" height="29" rx="0" fill="#ffffff" stroke="#d8dcd6"/>
+<text x="33" y="263" text-anchor="start" fill="#272b28" font-size="14" font-weight="400" class="mono">listing-update</text>
+<rect x="257" y="204" width="116" height="39" rx="0" fill="#eef1f2" stroke="#d8dcd6"/>
+<text x="266" y="222" text-anchor="start" fill="#272b28" font-size="13" font-weight="650" class="mono">region</text>
+<text x="266" y="237" text-anchor="start" fill="#596d7d" font-size="11" font-weight="650">PK · 2</text>
+<rect x="257" y="243" width="116" height="29" rx="0" fill="#ffffff" stroke="#d8dcd6"/>
+<text x="266" y="263" text-anchor="start" fill="#272b28" font-size="14" font-weight="400" class="mono">mum</text>
+<rect x="373" y="204" width="116" height="39" rx="0" fill="#eef1f2" stroke="#d8dcd6"/>
+<text x="382" y="222" text-anchor="start" fill="#272b28" font-size="13" font-weight="650" class="mono">cohort</text>
+<text x="382" y="237" text-anchor="start" fill="#596d7d" font-size="11" font-weight="650">PK · 3</text>
+<rect x="373" y="243" width="116" height="29" rx="0" fill="#ffffff" stroke="#d8dcd6"/>
+<text x="382" y="263" text-anchor="start" fill="#272b28" font-size="14" font-weight="400" class="mono">p17</text>
+<rect x="489" y="204" width="176" height="39" rx="0" fill="#f7f8f7" stroke="#d8dcd6"/>
+<text x="498" y="222" text-anchor="start" fill="#272b28" font-size="13" font-weight="650" class="mono">desired_revision</text>
+<rect x="489" y="243" width="176" height="29" rx="0" fill="#eff3eb" stroke="#d8dcd6"/>
+<text x="498" y="263" text-anchor="start" fill="#66765c" font-size="14" font-weight="650" class="mono">43</text>
+<rect x="665" y="204" width="231" height="39" rx="0" fill="#f7f8f7" stroke="#d8dcd6"/>
+<text x="674" y="222" text-anchor="start" fill="#272b28" font-size="13" font-weight="650" class="mono">effective_at_utc</text>
+<rect x="665" y="243" width="231" height="29" rx="0" fill="#eff3eb" stroke="#d8dcd6"/>
+<text x="674" y="263" text-anchor="start" fill="#66765c" font-size="14" font-weight="650" class="mono">sale date 06:40Z</text>
+<text x="24" y="302" text-anchor="start" fill="#272b28" font-size="17" font-weight="650">Redis · one slot selected by {mum-p17}</text>
+<text x="24" y="334" text-anchor="start" fill="#272b28" font-size="16" font-weight="650" class="mono">Keys after the first debit under revision 43</text>
+<rect x="24" y="344" width="872" height="97" rx="0" fill="#ffffff" stroke="#d8dcd6"/>
+<rect x="24" y="344" width="386" height="39" rx="0" fill="#eef1f2" stroke="#d8dcd6"/>
+<text x="33" y="362" text-anchor="start" fill="#272b28" font-size="13" font-weight="650" class="mono">Redis key</text>
+<text x="33" y="377" text-anchor="start" fill="#596d7d" font-size="11" font-weight="650">Shared hash tag</text>
+<rect x="24" y="383" width="386" height="29" rx="0" fill="#eff3eb" stroke="#d8dcd6"/>
+<text x="33" y="403" text-anchor="start" fill="#66765c" font-size="14" font-weight="650" class="mono">rl:{mum-p17}:revision:listing-update</text>
+<rect x="24" y="412" width="386" height="29" rx="0" fill="#eff3eb" stroke="#d8dcd6"/>
+<text x="33" y="432" text-anchor="start" fill="#66765c" font-size="14" font-weight="650" class="mono">rl:{mum-p17}:listing-update:seller42</text>
+<rect x="410" y="344" width="486" height="39" rx="0" fill="#f7f8f7" stroke="#d8dcd6"/>
+<text x="419" y="362" text-anchor="start" fill="#272b28" font-size="13" font-weight="650" class="mono">Stored value</text>
+<rect x="410" y="383" width="486" height="29" rx="0" fill="#ffffff" stroke="#d8dcd6"/>
+<text x="419" y="403" text-anchor="start" fill="#272b28" font-size="14" font-weight="400" class="mono">active=43 · prev=42 · cutover=12:10 IST</text>
+<rect x="410" y="412" width="486" height="29" rx="0" fill="#ffffff" stroke="#d8dcd6"/>
+<text x="419" y="432" text-anchor="start" fill="#272b28" font-size="14" font-weight="400" class="mono">balance_units=18,000 · refill=12:10:00 · rev=43</text>
+</svg>

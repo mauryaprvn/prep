@@ -191,14 +191,13 @@
 [data-skin="marginalia"] body.study-reader .doc .table-wide tr > :first-child { box-shadow: none; }
 [data-skin="marginalia"] body.study-reader .doc .table-hint { font-family: var(--hand); font-size: 16px; border-top: 0; }
 
-/* Figures are pinned, and captioned in pen. */
-[data-skin="marginalia"] body.study-reader .doc .figure,
+/* Figures sit directly on the ruled page and are captioned in pen. */
 [data-skin="marginalia"] body.study-reader .doc .mermaid-figure {
   border: 1px solid var(--line-2); border-radius: 4px; background: var(--panel);
   box-shadow: 2px 2px 0 color-mix(in srgb, var(--line-2) 40%, transparent);
 }
 [data-skin="marginalia"] body.study-reader .doc .figure figcaption {
-  font-family: var(--hand); font-size: 17px; color: var(--ink-2); border-top: 1px dashed var(--line-2);
+  font-family: var(--hand); font-size: 17px; color: var(--ink-2);
 }
 [data-skin="marginalia"] body.study-reader .doc .figure figcaption::before { content: "\2192  "; color: var(--topic); }
 [data-skin="marginalia"] body.study-reader .doc .q-review {

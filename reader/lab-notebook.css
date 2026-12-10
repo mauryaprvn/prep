@@ -30,8 +30,8 @@ body.study-reader .doc-head h1 {
 body.study-reader .doc h2 {
   position:relative;font-family:var(--head);font-weight:var(--study-h-weight,600);line-height:1.35;
   font-size:calc(25px * var(--study-h-scale,1));letter-spacing:var(--study-h-tracking,-.025em);
-  text-transform:var(--study-h-case,none);margin-top:38px;padding-top:18px;
-  border-top:var(--study-rule,1px solid var(--line));
+  text-transform:var(--study-h-case,none);margin-top:42px;padding-top:20px;
+  border-top:var(--study-rule,1px solid color-mix(in srgb,var(--line) 75%,transparent));
 }
 body.study-reader .doc h2[data-n]::before,
 body.study-reader .doc h2 .h2-n {
@@ -47,21 +47,37 @@ body.study-reader .doc h3 {
 }
 body.study-reader .doc .study-review-heading {font-size:17px}
 body.study-reader .doc .h-anchor {left:-20px}
-body.study-reader .doc .callout {font-family:var(--casual);font-size:.92em;font-variation-settings:'MONO' 0,'CASL' var(--study-casual,.1);padding:16px 20px;border-radius:var(--study-callout-radius,3px)}
-body.study-reader .doc .callout-label {font:600 10px/1.5 var(--sans);letter-spacing:.09em}
+body.study-reader .doc .callout {font-family:var(--serif);font-size:.94em;padding:15px 20px;border-radius:var(--study-callout-radius,8px)}
+body.study-reader .doc .callout-label {font:600 11px/1.5 var(--sans);letter-spacing:.07em}
 /* Code retains its own scroll area and an always available toolbar. */
 body.study-reader .doc .slab {
   max-width:var(--col);border:var(--study-slab-border,1px solid var(--slab-line));
-  border-radius:var(--study-radius,7px);background:var(--study-slab-fill,var(--slab));
+  border-radius:var(--study-radius,8px);background:var(--study-slab-fill,var(--slab));
   margin-top:22px;margin-bottom:26px;overflow:hidden;
 }
-body.study-reader .doc .slab-tools {display:flex;align-items:center;gap:10px;min-height:43px;padding:8px 12px;border-bottom:var(--study-slab-rule,1px solid var(--slab-line));font:12px/1.5 var(--sans)}
-body.study-reader .doc .slab-tools .slab-label {margin-right:auto;color:var(--slab-chip)}
+body.study-reader .doc .slab-tools {display:flex;align-items:center;gap:8px;min-height:36px;padding:6px 12px;border-bottom:var(--study-slab-rule,1px solid var(--slab-line));background:color-mix(in srgb,var(--panel-2) 45%,var(--slab));font:12px/1.4 var(--sans)}
+body.study-reader .doc .slab-tools .slab-label {margin-right:auto;color:var(--slab-chip);font:500 11px/1 var(--mono);letter-spacing:.05em;text-transform:uppercase}
 body.study-reader .doc .slab .slab-tools .lang {position:static;opacity:1;font:inherit;letter-spacing:.04em}
-body.study-reader .doc .slab .slab-tools .copy {position:static;opacity:1;flex:none;width:28px;height:27px}
-body.study-reader .doc .slab-wrap {padding:4px 9px;background:var(--copy-bg);color:var(--copy-ink);border:1px solid var(--copy-line);border-radius:4px;font:12px/1.5 var(--sans);cursor:pointer}
-body.study-reader .doc .slab pre {display:flex;gap:20px;padding:18px 20px;font:13px/var(--study-code-leading,1.9) var(--mono);overflow-x:auto}
+body.study-reader .doc .slab .slab-tools .copy {position:static;opacity:1;flex:none;width:27px;height:26px}
+body.study-reader .doc .slab-wrap {padding:3px 9px;background:var(--copy-bg);color:var(--copy-ink);border:1px solid var(--copy-line);border-radius:4px;font:11.5px/1.4 var(--sans);cursor:pointer}
+body.study-reader .doc .slab pre {display:flex;gap:20px;padding:18px 20px;font:13px/var(--study-code-leading,1.85) var(--mono);overflow-x:auto}
 body.study-reader .doc .slab pre code {display:block;flex:1;white-space:pre}
+/* Plain text / conceptual blocks drop the heavy code chrome and float copy on hover. */
+body.study-reader .doc .slab.slab-text {
+  background:color-mix(in srgb,var(--panel-2) 42%,var(--bg));
+  border:1px solid var(--line);
+  border-left:3px solid var(--line-2);
+}
+body.study-reader .doc .slab.slab-text .slab-tools {
+  position:absolute;top:8px;right:8px;min-height:0;padding:0;border:0;background:none;
+  opacity:0;transition:opacity .15s ease;
+}
+body.study-reader .doc .slab.slab-text .slab-label,
+body.study-reader .doc .slab.slab-text .slab-wrap {display:none}
+body.study-reader .doc .slab.slab-text:hover .slab-tools,
+body.study-reader .doc .slab.slab-text:focus-within .slab-tools {opacity:1}
+body.study-reader .doc .slab.slab-text pre {padding:16px 20px;line-height:1.75}
+body.study-reader .doc .slab.slab-text pre code {white-space:pre-wrap}
 body.study-reader .doc .code-gutter {flex:none;min-width:2ch;text-align:right;user-select:none;pointer-events:none;color:var(--slab-chip);opacity:.65}
 body.study-reader .doc .slab.is-wrapped pre code {white-space:pre-wrap;overflow-wrap:anywhere;min-width:0}
 body.study-reader .doc .slab.is-wrapped .code-gutter {display:none}
@@ -80,11 +96,23 @@ body.study-reader .doc .table-wide tr>:first-child {position:sticky;left:0;z-ind
 body.study-reader .doc .table-wide thead tr>:first-child {background:var(--panel-2)}
 body.study-reader .doc .number-cell {text-align:right;white-space:nowrap}
 body.study-reader .doc .table-hint {padding:8px 14px;margin:0;border-top:1px solid var(--line);font:11px/1.5 var(--sans);color:var(--muted)}
-/* The drawing keeps its original paper, even when the surrounding reader is dark. */
-body.study-reader .doc .figure {position:relative;border:1px solid var(--line);border-radius:var(--study-radius,7px);overflow:hidden;margin-top:24px;margin-bottom:28px}
-body.study-reader .doc .figure img {width:100%;max-width:100%;height:auto;padding:12px;border:0;border-radius:0;background:#fff}
-body.study-reader .doc .figure figcaption {padding:12px 16px;margin:0;border-top:1px solid var(--line);font:12px/1.6 var(--sans);text-align:left;letter-spacing:0}
+/* Drawings blend into the page surface without an outer frame: multiply drops
+   white stock on light themes; invert + hue-rotate + screen adapts dark themes.
+   SVG figures size from their authored typography (--fig-w). */
+body.study-reader .doc .figure {position:relative;border:0;border-radius:0;background:none;box-shadow:none;overflow:visible;margin-top:26px;margin-bottom:30px;transition:width .18s ease,max-width .18s ease}
+body.study-reader .doc .figure[data-kind="svg"] {width:min(var(--col),var(--fig-w,var(--col)));max-width:var(--col);margin-left:auto;margin-right:auto}
+body.study-reader .doc .figure img {width:auto;max-width:100%;height:auto;padding:0;border:0;border-radius:0;background:transparent;margin:0 auto}
+body.study-reader .doc .figure[data-kind="svg"] img {width:100%}
+body.study-reader .doc .figure img:not([data-kind="svg"]) {border-radius:var(--study-radius,6px)}
+body.study-reader .doc .figure figcaption {padding:10px 0 0;margin:0;border-top:0;font:12px/1.6 var(--sans);text-align:left;letter-spacing:0;color:var(--muted)}
 body.study-reader .doc .mermaid-figure {max-width:var(--col)}
+body.study-reader .doc[data-topic] > :is(.figure, .mermaid-figure).fig-wide {
+  width: min(1440px, calc(100% - 40px));
+  max-width: calc(100% - 40px);
+  margin-inline: auto;
+  box-sizing: border-box;
+}
+body.study-reader .doc .figure.fig-wide img {width:100%}
 body.study-reader :is(.slab-wrap,.table-scroll,pre):focus-visible {outline:2px solid var(--topic);outline-offset:3px}
 @media(max-width:1100px) {
   body.study-reader .doc[data-topic] {--col:calc(100% - 104px)}
@@ -95,12 +123,12 @@ body.study-reader :is(.slab-wrap,.table-scroll,pre):focus-visible {outline:2px s
   body.study-reader .doc h2 {font-size:calc(23px * var(--study-h-scale,1))}
   body.study-reader .doc .slab pre {font-size:12px;padding:16px 14px;gap:14px}
   body.study-reader .doc :is(th,td) {padding:12px 14px}
-  body.study-reader .doc .figure img {padding:5px}
 }
 @media print {
   body.study-reader .doc[data-topic] {--col:100%;display:block}
   body.study-reader .doc :is(.slab-tools,.table-hint,.code-gutter) {display:none}
   body.study-reader .doc .table-wide table {min-width:0}
+  body.study-reader .doc img[data-kind="svg"] {filter:none !important;mix-blend-mode:normal !important}
 }
 
 body.study-reader .doc .notebook-notes {max-width:min(var(--prose),var(--col));margin-top:40px;padding-top:24px;border-top:1px solid var(--line)}

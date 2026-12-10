@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="205" viewBox="0 0 940 205" role="img" aria-labelledby="title desc" xml:space="preserve">
+<title id="title">Partition routing and in-partition order</title>
+<desc id="desc">Merchant 42 selects a group of three replicas. Each holds an ordered partition with p18, p17, then p16. Merchant 99 has a separate partition.</desc>
+<style>
+text { font: 15px ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; fill: #272b28; white-space: pre; }
+.heading { font-size: 17px; font-weight: 650; }
+.muted { fill: #535b55; }
+.mono { font-family: ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace; }
+.warn { fill: #775645; }
+.mark { fill: #fff; font-size: 12px; font-weight: 650; }
+</style>
+<defs>
+<marker id="main" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#66765c"/></marker>
+<marker id="other" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#596d7d"/></marker>
+<marker id="late" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#775645"/></marker>
+</defs>
+<rect width="940" height="205" fill="#fff"/>
+<circle cx="30" cy="29" r="10" fill="#272b28" stroke="none"/>
+<text x="30" y="33" class="mark" text-anchor="middle">1</text>
+<text x="48" y="34" class="heading" text-anchor="start">Partition key</text>
+<text x="48" y="107" class="mono" text-anchor="start">merchant 42</text>
+<path d="M162 101 H263" fill="none" stroke="#66765c" stroke-width="1.6" marker-end="url(#main)"/>
+<rect x="297" y="69" width="165" height="79" rx="6" fill="#fff" stroke="#596d7d"/>
+<rect x="288" y="78" width="165" height="79" rx="6" fill="#fff" stroke="#596d7d"/>
+<rect x="279" y="87" width="165" height="79" rx="6" fill="#fff" stroke="#66765c"/>
+<text x="362" y="116" class="mono" text-anchor="middle">3 replicas</text>
+<text x="362" y="144" class="mono" text-anchor="middle">partition 42</text>
+<path d="M450 126 H553" fill="none" stroke="#66765c" stroke-width="1.6" marker-end="url(#main)"/>
+<circle cx="557" cy="29" r="10" fill="#272b28" stroke="none"/>
+<text x="557" y="33" class="mark" text-anchor="middle">2</text>
+<text x="575" y="34" class="heading" text-anchor="start">One copy · clustering order</text>
+<text x="575" y="62" class="mono muted" text-anchor="start">paid_at  payment_id  amount</text>
+<rect x="562" y="73" width="325" height="32" rx="0" fill="#eef1ec" stroke="#66765c"/>
+<text x="575" y="94" class="mono" text-anchor="start">09:02    p18         40</text>
+<rect x="562" y="105" width="325" height="32" rx="0" fill="#eef1ec" stroke="#66765c"/>
+<text x="575" y="126" class="mono" text-anchor="start">09:02    p17          7</text>
+<rect x="562" y="137" width="325" height="32" rx="0" fill="#fff" stroke="#d8dcd6"/>
+<text x="575" y="158" class="mono" text-anchor="start">09:01    p16         12</text>
+<text x="575" y="187" class="muted" text-anchor="start">Partition 99 has a separate route</text>
+</svg>

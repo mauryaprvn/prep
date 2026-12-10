@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 275" width="960" height="275" role="img" aria-labelledby="title desc" xml:space="preserve">
+  <title id="title">Ephemeral drag previews and spatial viewport loading on large boards</title>
+  <desc id="desc">Left: dragging N5 sends 10 Hz ephemeral presence previews and writes one durable set(N5, pos) revision only on drop. Right: on a 100,000-object board, the room sends only objects inside Alice&#x27;s viewport plus off-screen dependency N8 referenced by a visible arrow.</desc>
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #272b28; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #535b55; }
+  .okt { fill: #4f6046; }
+  .hlt { fill: #775645; }
+  .newt { fill: #495d6d; }
+  .band { font-size: 11.5px; font-weight: 700; letter-spacing: 0.75px; fill: #535b55; }
+  .panel { fill: #fafbf9; stroke: #d8dcd6; stroke-width: 1.25; }
+  .box { fill: #ffffff; stroke: #c9cec7; stroke-width: 1.35; }
+  .box-dash { fill: #ffffff; stroke: #9aa39b; stroke-width: 1.35; stroke-dasharray: 5 4; }
+  .box-ink { fill: #ffffff; stroke: #272b28; stroke-width: 1.65; }
+  .box-new { fill: #ffffff; stroke: #596d7d; stroke-width: 1.8; }
+  .box-hl { fill: #ffffff; stroke: #775645; stroke-width: 1.8; }
+  .box-ok { fill: #ffffff; stroke: #66765c; stroke-width: 1.8; }
+  .tint-new { fill: #eef1f2; stroke: #596d7d; stroke-width: 1.45; }
+  .tint-hl { fill: #f7f1ee; stroke: #775645; stroke-width: 1.45; }
+  .tint-ok { fill: #f1f4ef; stroke: #66765c; stroke-width: 1.45; }
+  .cell { fill: #f3f5f2; stroke: #c9cec7; stroke-width: 1.15; }
+  .cell-dash { fill: #f7f8f6; stroke: #a8b0a9; stroke-width: 1.15; stroke-dasharray: 4 3; }
+  .cell-new { fill: #eef1f2; stroke: #8fa2b0; stroke-width: 1.2; }
+  .cell-hl { fill: #f7f1ee; stroke: #b89888; stroke-width: 1.2; }
+  .cell-ok { fill: #f1f4ef; stroke: #8fa185; stroke-width: 1.2; }
+  .pill { fill: #f1f3f0; stroke: #c9cec7; stroke-width: 1; }
+  .pill-new { fill: #eef1f2; stroke: #9fb0bc; stroke-width: 1.1; }
+  .pill-hl { fill: #f7f1ee; stroke: #c4a798; stroke-width: 1.1; }
+  .pill-ok { fill: #f1f4ef; stroke: #9fb095; stroke-width: 1.1; }
+  .ln { stroke: #272b28; stroke-width: 1.75; fill: none; }
+  .ln-grey { stroke: #667168; stroke-width: 1.55; fill: none; }
+  .ln-hl { stroke: #775645; stroke-width: 1.85; fill: none; }
+  .ln-new { stroke: #596d7d; stroke-width: 1.85; fill: none; }
+  .ln-ok { stroke: #66765c; stroke-width: 1.85; fill: none; }
+  .ln-dash { stroke: #9aa39b; stroke-width: 1.35; fill: none; stroke-dasharray: 5 4; }
+  .ln-dash-ok { stroke: #66765c; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .ln-dash-new { stroke: #596d7d; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .ln-dash-hl { stroke: #775645; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .div { stroke: #d8dcd6; stroke-width: 1.1; fill: none; }
+  .head { fill: #272b28; }
+  .head-mute { fill: #667168; }
+  .head-hl { fill: #775645; }
+  .head-new { fill: #596d7d; }
+  .head-ok { fill: #66765c; }
+  .dot { fill: #272b28; }
+  .dot-t { fill: #ffffff; font-size: 11.5px; font-weight: 700; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-mute" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-hl" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-new" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-ok" d="M0,1 L9,5 L0,9 z"/></marker>
+  </defs>
+<rect width="960" height="275" fill="#ffffff"/>
+<text font-size="18" font-weight="700" x="24" y="30">Large boards: ephemeral drag previews and viewport partial loading</text>
+<text class="muted" font-size="12.5" x="24" y="50">Keep 60 Hz drags out of the revision log, and stream only visible objects plus their visual dependencies.</text>
+<rect class="panel" x="24" y="68" width="444" height="188" rx="6"/>
+<text class="band" font-size="13.5" x="40" y="90">1) DRAG PREVIEW VS COMMITTED DROP</text>
+<rect class="box" x="40" y="106" width="122" height="54" rx="6"/>
+<text font-size="13.5" font-weight="650" text-anchor="middle" x="101.0" y="128.5">Drag start</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="101.0" y="146.5">N5 @ (100, 80)</text>
+<path class="ln-dash-new" d="M162,133 H204" marker-end="url(#hb)"/>
+<rect class="tint-new" x="206" y="106" width="114" height="54" rx="6"/>
+<text class="newt" font-size="13.5" font-weight="650" text-anchor="middle" x="263.0" y="128.5">Presence</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="263.0" y="146.5">≤10/s · lossy</text>
+<path class="ln-ok" d="M320,133 H356" marker-end="url(#hg)"/>
+<rect class="tint-ok" x="358" y="106" width="94" height="54" rx="6"/>
+<text class="okt" font-size="13.5" font-weight="650" text-anchor="middle" x="405.0" y="128.5">Drop</text>
+<text class="muted" font-size="11.5" text-anchor="middle" x="405.0" y="146.5">1 revision</text>
+<rect class="box" x="40" y="178" width="412" height="62" rx="6"/>
+<text class="mono newt" font-size="10.6" x="52" y="198">Drag: presence {preview: N5 → (260, 104)} (0 rows)</text>
+<text class="mono okt" font-size="10.6" font-weight="650" x="52" y="217">Drop: edit set(N5, pos=(400, 120))  → 1 rev saved</text>
+<text class="muted" font-size="10.6" x="52" y="233">Disconnect mid-drag → preview expires; N5 stays at (100, 80).</text>
+<rect class="panel" x="492" y="68" width="444" height="188" rx="6"/>
+<text class="band" font-size="13.5" x="508" y="90">2) VIEWPORT + DEPENDENCY GRAPH (100K OBJECTS)</text>
+<rect class="box" x="508" y="104" width="412" height="136" rx="6"/>
+<rect class="tint-ok" x="522" y="116" width="224" height="112" rx="6"/>
+<text class="okt" font-size="11" font-weight="700" x="532" y="132">Alice's viewport (subscribed)</text>
+<rect class="box" x="534" y="144" width="92" height="68" rx="6"/>
+<text class="muted" font-size="10.5" x="544" y="160">Frame F2</text>
+<rect class="cell-ok" x="546" y="168" width="66" height="34" rx="6"/>
+<text class="okt" font-size="12" font-weight="700" text-anchor="middle" x="579" y="189">N5</text>
+<path class="ln-new" d="M612,185 H784" marker-end="url(#hb)"/>
+<text class="newt" font-size="10.5" font-weight="650" text-anchor="middle" x="700" y="177">arrow link</text>
+<rect class="tint-new" x="786" y="164" width="118" height="42" rx="6"/>
+<text class="newt" font-size="11.5" font-weight="700" text-anchor="middle" x="845" y="182">N8 (loaded)</text>
+<text class="muted" font-size="10" text-anchor="middle" x="845" y="198">needed by arrow</text>
+<rect class="box-dash" x="786" y="114" width="118" height="36" rx="6"/>
+<text class="muted" font-size="11" text-anchor="middle" x="845" y="136">N41 (skipped)</text>
+</svg>

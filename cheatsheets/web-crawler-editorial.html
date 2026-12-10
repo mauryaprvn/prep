@@ -1,0 +1,1604 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Web Crawler · System Design</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #faf9f7;
+    --card: #ffffff;
+    --subtle: #f3f0ea;
+    --subtle-hover: #ebe7df;
+    --ink: #1c2028;
+    --ink-2: #383e4a;
+    --muted: #606673;
+    --border: #e7e3dc;
+    --border-strong: #d5cfc5;
+    --primary: #1c2028;
+    --primary-ink: #faf9f7;
+    --accent: #d97706;
+    --accent-soft: rgba(217, 119, 6, 0.11);
+    --accent-ink: #9a4d06;
+    --warn: #b45309;
+    --warn-bg: rgba(180, 83, 9, 0.07);
+    --shadow-float: 0 24px 64px -28px rgba(28, 32, 40, 0.14), 0 2px 8px -2px rgba(28, 32, 40, 0.05);
+    --shadow-card: 0 1px 2px rgba(28, 32, 40, 0.04);
+    --lamp: radial-gradient(ellipse 68% 58% at 50% 42%, rgba(245, 179, 86, 0.22), rgba(245, 179, 86, 0.06) 52%, transparent 76%);
+    --font-display: 'Newsreader', Georgia, 'Times New Roman', serif;
+    --font-sans: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    --font-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    --container: 76rem;
+    color-scheme: light;
+  }
+
+  html[data-theme="dark"] {
+    --bg: #161413;
+    --card: #1e1b19;
+    --subtle: #25211e;
+    --subtle-hover: #2f2a26;
+    --ink: #f3efe9;
+    --ink-2: #cfc9c0;
+    --muted: #9b948a;
+    --border: #2e2926;
+    --border-strong: #413a35;
+    --primary: #f3efe9;
+    --primary-ink: #161413;
+    --accent: #f59e0b;
+    --accent-soft: rgba(245, 158, 11, 0.14);
+    --accent-ink: #fbbf24;
+    --warn: #f59e0b;
+    --warn-bg: rgba(245, 158, 11, 0.09);
+    --shadow-float: 0 28px 72px -24px rgba(0, 0, 0, 0.72), 0 2px 10px rgba(0, 0, 0, 0.4);
+    --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.28);
+    --lamp: radial-gradient(ellipse 64% 56% at 50% 44%, rgba(245, 158, 11, 0.16), rgba(245, 158, 11, 0.04) 52%, transparent 76%);
+    color-scheme: dark;
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  a { color: inherit; text-decoration: none; }
+  button { font: inherit; color: inherit; }
+  code {
+    font-family: var(--font-mono);
+    font-size: 0.86em;
+    background: var(--subtle);
+    padding: 0.14em 0.42em;
+    border-radius: 5px;
+    color: var(--ink);
+  }
+
+  .wrap {
+    width: 100%;
+    max-width: var(--container);
+    margin: 0 auto;
+    padding-inline: clamp(1.25rem, 4vw, 2.5rem);
+  }
+
+  /* ── Topbar ─────────────────────────────────────────────────── */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    border-bottom: 1px solid var(--border);
+    background: color-mix(in srgb, var(--bg) 88%, transparent);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+  }
+  .topbar-inner {
+    height: 64px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.5rem;
+  }
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.65rem;
+    flex: none;
+  }
+  .brand-mark {
+    width: 28px;
+    height: 28px;
+    flex: none;
+  }
+  .brand-name {
+    font-family: var(--font-display);
+    font-size: 1.2rem;
+    font-weight: 500;
+    letter-spacing: -0.015em;
+    font-optical-sizing: auto;
+  }
+  .topnav {
+    display: flex;
+    align-items: center;
+    gap: 1.75rem;
+    font-size: 0.875rem;
+    color: var(--muted);
+  }
+  .topnav a {
+    transition: color 0.15s ease;
+    padding: 4px 0;
+  }
+  .topnav a:hover, .topnav a.active { color: var(--ink); }
+  .top-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex: none;
+  }
+
+  /* ── Buttons ────────────────────────────────────────────────── */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    height: 38px;
+    padding: 0 0.95rem;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    font-size: 0.875rem;
+    font-weight: 500;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  }
+  .btn-lg { height: 44px; padding: 0 1.4rem; }
+  .btn-primary {
+    background: var(--primary);
+    color: var(--primary-ink);
+  }
+  .btn-primary:hover { opacity: 0.9; }
+  .btn-ghost {
+    background: transparent;
+    color: var(--ink-2);
+  }
+  .btn-ghost:hover { background: var(--subtle); color: var(--ink); }
+  .btn-outline {
+    background: var(--card);
+    border-color: var(--border);
+    color: var(--ink-2);
+  }
+  .btn-outline:hover { border-color: var(--border-strong); color: var(--ink); }
+
+  /* ── Hero ───────────────────────────────────────────────────── */
+  .hero {
+    position: relative;
+    overflow-x: clip;
+    padding-top: clamp(3.5rem, 7vw, 6.25rem);
+    padding-bottom: clamp(3rem, 5vw, 4.5rem);
+  }
+  .hero-copy {
+    text-align: center;
+    max-width: 52rem;
+    margin: 0 auto;
+  }
+  .eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin: 0 0 1.25rem;
+  }
+  .eyebrow-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+  .hero h1 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: clamp(2.75rem, 6vw, 4.75rem);
+    font-weight: 500;
+    line-height: 1.03;
+    letter-spacing: -0.03em;
+    font-optical-sizing: auto;
+    text-wrap: balance;
+  }
+  .hero-lead {
+    margin: 1.5rem auto 0;
+    max-width: 40rem;
+    font-size: clamp(1.0625rem, 1.5vw, 1.225rem);
+    line-height: 1.72;
+    color: var(--muted);
+    text-wrap: pretty;
+  }
+  .hero-cta {
+    margin-top: 2rem;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.75rem;
+  }
+  .hero-note {
+    margin: 1.25rem 0 0;
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+
+  /* ── Hero Figure Showcase ───────────────────────────────────── */
+  .hero-stage {
+    position: relative;
+    margin-top: clamp(3rem, 5vw, 4.5rem);
+  }
+  .lamplight {
+    position: absolute;
+    inset: -14% -8% -8%;
+    background: var(--lamp);
+    pointer-events: none;
+    z-index: 0;
+  }
+  .stage-card {
+    position: relative;
+    z-index: 1;
+    border-radius: 16px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    box-shadow: var(--shadow-float);
+    overflow: hidden;
+  }
+  .stage-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.75rem 1.15rem;
+    border-bottom: 1px solid var(--border);
+    background: color-mix(in srgb, var(--subtle) 55%, var(--card));
+  }
+  .seg {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 3px;
+    border-radius: 8px;
+    background: var(--subtle);
+  }
+  .seg button {
+    border: 0;
+    background: transparent;
+    padding: 0.38rem 0.78rem;
+    border-radius: 6px;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--muted);
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+  .seg button:hover { color: var(--ink); }
+  .seg button[aria-selected="true"] {
+    background: var(--card);
+    color: var(--ink);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  }
+  .stage-canvas {
+    padding: clamp(1rem, 2.5vw, 2rem);
+    cursor: zoom-in;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background: var(--card);
+  }
+  .stage-canvas img {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-width: 100%;
+    mix-blend-mode: multiply;
+  }
+  html[data-theme="dark"] .stage-canvas img {
+    filter: invert(1) hue-rotate(180deg) contrast(1.04);
+    mix-blend-mode: screen;
+  }
+  .stage-caption {
+    margin: 1.15rem 0 0 auto;
+    max-width: 42rem;
+    text-align: right;
+    font-size: 0.875rem;
+    line-height: 1.6;
+    color: var(--muted);
+    text-wrap: pretty;
+  }
+  .zoom-hint {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: var(--muted);
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  /* ── 4-Column Spec Strip (Lifvara "At a Glance") ────────────── */
+  .spec-strip {
+    margin-top: clamp(3.5rem, 6vw, 5.5rem);
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    border-top: 1px solid var(--border);
+  }
+  .spec-cell {
+    padding: 1.75rem 1.5rem;
+    border-left: 1px solid var(--border);
+  }
+  .spec-cell:first-child { border-left: 0; padding-left: 0; }
+  .spec-cell:last-child { padding-right: 0; }
+  .spec-cell dt {
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--ink);
+    letter-spacing: -0.01em;
+    font-variant-numeric: tabular-nums;
+  }
+  .spec-cell dd {
+    margin: 0.45rem 0 0;
+    font-size: 0.875rem;
+    line-height: 1.6;
+    color: var(--muted);
+    text-wrap: pretty;
+  }
+
+  /* ── Section Rhythm ─────────────────────────────────────────── */
+  section.band {
+    padding-block: clamp(4.5rem, 8vw, 7.5rem);
+    border-top: 1px solid var(--border);
+    scroll-margin-top: 64px;
+  }
+  .band-head {
+    display: grid;
+    grid-template-columns: 7fr 5fr;
+    gap: 2rem;
+    align-items: end;
+    margin-bottom: clamp(3rem, 5vw, 4.5rem);
+  }
+  .band-head h2 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: clamp(2rem, 3.6vw, 2.75rem);
+    font-weight: 500;
+    line-height: 1.08;
+    letter-spacing: -0.024em;
+    font-optical-sizing: auto;
+    text-wrap: balance;
+  }
+  .band-head p {
+    margin: 1.15rem 0 0;
+    font-size: 1.0625rem;
+    line-height: 1.72;
+    color: var(--muted);
+    max-width: 38rem;
+    text-wrap: pretty;
+  }
+  .jump-pills {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.5rem 1.25rem;
+    list-style: none;
+    margin: 0;
+    padding: 0 0 0.35rem;
+    font-size: 0.875rem;
+    color: var(--muted);
+  }
+  .jump-pills a {
+    text-underline-offset: 4px;
+    transition: color 0.15s ease;
+  }
+  .jump-pills a:hover { color: var(--ink); text-decoration: underline; }
+
+  /* ── Alternating Sticky 12-Col Chapters ─────────────────────── */
+  .chapters {
+    display: flex;
+    flex-direction: column;
+    gap: clamp(5rem, 9vw, 8.5rem);
+  }
+  .chapter {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: clamp(2rem, 4.5vw, 4rem);
+    align-items: start;
+    scroll-margin-top: 96px;
+  }
+  .chapter-copy {
+    grid-column: span 5;
+    position: sticky;
+    top: 96px;
+  }
+  .chapter-visual {
+    grid-column: span 7;
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+  }
+  .chapter.flip .chapter-copy { order: 2; }
+  .chapter.flip .chapter-visual { order: 1; }
+
+  .chapter-kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: var(--muted);
+    margin: 0;
+  }
+  .chapter-kicker .num {
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    color: var(--accent-ink);
+    background: var(--accent-soft);
+    padding: 0.15rem 0.45rem;
+    border-radius: 5px;
+  }
+  .chapter-copy h3 {
+    margin: 1rem 0 0;
+    font-family: var(--font-display);
+    font-size: clamp(1.85rem, 3vw, 2.35rem);
+    font-weight: 500;
+    line-height: 1.12;
+    letter-spacing: -0.022em;
+    font-optical-sizing: auto;
+    text-wrap: balance;
+  }
+  .chapter-copy .prose {
+    margin: 1.25rem 0 0;
+    font-size: 0.98rem;
+    line-height: 1.74;
+    color: var(--muted);
+    text-wrap: pretty;
+  }
+  .chapter-copy .prose + .prose { margin-top: 0.9rem; }
+
+  /* Hairline-divided invariant list (Lifvara signature) */
+  .invariants {
+    list-style: none;
+    margin: 1.85rem 0 0;
+    padding: 0;
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+  }
+  .invariants li {
+    padding: 0.85rem 0;
+    font-size: 0.9rem;
+    line-height: 1.55;
+    color: var(--ink-2);
+    border-top: 1px solid var(--border);
+  }
+  .invariants li:first-child { border-top: 0; }
+  .invariants strong { color: var(--ink); font-weight: 600; }
+
+  /* Subtle editorial callout */
+  .note-box {
+    margin-top: 1.5rem;
+    padding: 1rem 1.15rem;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--subtle);
+    font-size: 0.875rem;
+    line-height: 1.62;
+    color: var(--ink-2);
+  }
+  .note-box.warn {
+    border-color: color-mix(in srgb, var(--warn) 32%, var(--border));
+    background: var(--warn-bg);
+  }
+  .note-box .note-tag {
+    display: block;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent-ink);
+    margin-bottom: 0.35rem;
+  }
+
+  /* Visual showcase cards inside chapters */
+  .vis-card {
+    border-radius: 14px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    box-shadow: var(--shadow-card);
+    overflow: hidden;
+  }
+  .vis-caption {
+    padding: 0.9rem 1.25rem;
+    border-top: 1px solid var(--border);
+    font-size: 0.84rem;
+    line-height: 1.58;
+    color: var(--muted);
+    background: color-mix(in srgb, var(--subtle) 40%, var(--card));
+  }
+
+  /* Clean tables & code blocks inside cards */
+  .data-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+    line-height: 1.55;
+    font-variant-numeric: tabular-nums;
+  }
+  .data-table th {
+    text-align: left;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted);
+    padding: 0.85rem 1.15rem;
+    border-bottom: 1px solid var(--border);
+    background: color-mix(in srgb, var(--subtle) 55%, var(--card));
+  }
+  .data-table td {
+    padding: 0.95rem 1.15rem;
+    border-bottom: 1px solid var(--border);
+    color: var(--ink-2);
+    vertical-align: top;
+  }
+  .data-table tr:last-child td { border-bottom: 0; }
+  .data-table td strong { color: var(--ink); font-weight: 600; }
+  .table-wrap { overflow-x: auto; }
+
+  .code-slab {
+    margin: 0;
+    padding: 1.35rem 1.5rem;
+    overflow-x: auto;
+    font-family: var(--font-mono);
+    font-size: 0.82rem;
+    line-height: 1.72;
+    color: var(--ink);
+    background: var(--card);
+  }
+
+  /* Cost bars */
+  .cost-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    padding: 1.5rem;
+  }
+  .cost-row {
+    display: grid;
+    grid-template-columns: 14rem 1fr 7.5rem;
+    align-items: center;
+    gap: 1rem;
+    font-size: 0.875rem;
+  }
+  .cost-label { color: var(--ink); font-weight: 500; }
+  .cost-sub { display: block; font-size: 0.78rem; color: var(--muted); font-weight: 400; }
+  .cost-track {
+    height: 8px;
+    border-radius: 99px;
+    background: var(--subtle);
+    overflow: hidden;
+  }
+  .cost-fill {
+    height: 100%;
+    border-radius: 99px;
+    background: var(--primary);
+  }
+  .cost-fill.accent { background: var(--accent); }
+  .cost-fill.struck { background: var(--border-strong); opacity: 0.45; }
+  .cost-val {
+    text-align: right;
+    font-family: var(--font-mono);
+    font-size: 0.84rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+  }
+  .cost-val.struck { text-decoration: line-through; color: var(--muted); }
+
+  /* ── Accordion (FAQ / Check Yourself) ───────────────────────── */
+  .accordion {
+    border-top: 1px solid var(--border);
+  }
+  .accordion details {
+    border-bottom: 1px solid var(--border);
+  }
+  .accordion summary {
+    list-style: none;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1.5rem;
+    padding: 1.35rem 0;
+    cursor: pointer;
+    font-size: 1.02rem;
+    font-weight: 500;
+    line-height: 1.5;
+    color: var(--ink);
+  }
+  .accordion summary::-webkit-details-marker { display: none; }
+  .accordion summary::after {
+    content: "+";
+    font-family: var(--font-mono);
+    font-size: 1.15rem;
+    color: var(--muted);
+    flex: none;
+    transition: transform 0.2s ease;
+  }
+  .accordion details[open] summary::after {
+    content: "−";
+    color: var(--accent-ink);
+  }
+  .accordion .ans {
+    padding: 0 2.5rem 1.5rem 0;
+    font-size: 0.95rem;
+    line-height: 1.72;
+    color: var(--muted);
+    max-width: 48rem;
+  }
+
+  /* ── Variants 4-card grid ───────────────────────────────────── */
+  .variant-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.25rem;
+    margin-top: 2.5rem;
+  }
+  .variant-card {
+    padding: 1.5rem 1.65rem;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--card);
+  }
+  .variant-card h4 {
+    margin: 0 0 0.6rem;
+    font-family: var(--font-display);
+    font-size: 1.3rem;
+    font-weight: 500;
+    letter-spacing: -0.015em;
+  }
+  .variant-card p {
+    margin: 0;
+    font-size: 0.9rem;
+    line-height: 1.65;
+    color: var(--muted);
+  }
+
+  /* ── Inline expandable worked example ───────────────────────── */
+  .mini-details {
+    margin-top: 1.25rem;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--card);
+    padding: 0 1.15rem;
+  }
+  .mini-details summary {
+    padding: 0.85rem 0;
+    cursor: pointer;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--ink);
+    list-style: none;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .mini-details summary::-webkit-details-marker { display: none; }
+  .mini-details summary::after { content: "↓"; font-family: var(--font-mono); color: var(--muted); }
+  .mini-details[open] summary::after { content: "↑"; }
+  .mini-details p {
+    margin: 0 0 1rem;
+    font-size: 0.86rem;
+    line-height: 1.65;
+    color: var(--muted);
+  }
+
+  /* ── Footer ─────────────────────────────────────────────────── */
+  footer {
+    border-top: 1px solid var(--border);
+    padding: 3rem 0 4rem;
+    font-size: 0.875rem;
+    color: var(--muted);
+  }
+  .foot-inner {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+  }
+
+  /* ── Lightbox ───────────────────────────────────────────────── */
+  .lightbox {
+    position: fixed;
+    inset: 0;
+    z-index: 80;
+    background: rgba(16, 15, 14, 0.82);
+    backdrop-filter: blur(8px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem;
+  }
+  .lightbox[hidden] { display: none; }
+  .lightbox-frame {
+    max-width: min(94vw, 1380px);
+    max-height: 84vh;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 1.5rem;
+    overflow: auto;
+    box-shadow: var(--shadow-float);
+  }
+  .lightbox-frame img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    mix-blend-mode: multiply;
+  }
+  html[data-theme="dark"] .lightbox-frame img {
+    filter: invert(1) hue-rotate(180deg) contrast(1.04);
+    mix-blend-mode: screen;
+  }
+  .lightbox-bar {
+    margin-top: 1rem;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    color: #f3efe9;
+    font-size: 0.875rem;
+  }
+  .lightbox-close {
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    background: rgba(255, 255, 255, 0.1);
+    color: #fff;
+    padding: 0.4rem 0.9rem;
+    border-radius: 7px;
+    cursor: pointer;
+  }
+
+  /* ── Tab panel visibility ───────────────────────────────────── */
+  [data-panel][hidden] { display: none; }
+
+  /* ── Responsive ─────────────────────────────────────────────── */
+  @media (max-width: 980px) {
+    .topnav { display: none; }
+    .spec-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .spec-cell { border-left: 0; border-bottom: 1px solid var(--border); padding: 1.25rem 0; }
+    .spec-cell:nth-child(even) { border-left: 1px solid var(--border); padding-left: 1.25rem; }
+    .spec-cell:nth-child(odd) { padding-right: 1.25rem; }
+    .band-head { grid-template-columns: 1fr; }
+    .jump-pills { justify-content: flex-start; }
+    .chapter { grid-template-columns: 1fr; }
+    .chapter-copy, .chapter-visual { grid-column: auto; position: static; }
+    .chapter.flip .chapter-copy, .chapter.flip .chapter-visual { order: initial; }
+    .variant-grid { grid-template-columns: 1fr; }
+    .cost-row { grid-template-columns: 1fr; gap: 0.35rem; }
+    .cost-val { text-align: left; }
+    .stage-caption { text-align: left; margin-left: 0; }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <a class="brand" href="#top">
+      <svg class="brand-mark" viewBox="0 0 28 28" aria-hidden="true">
+        <rect width="28" height="28" rx="7" fill="var(--primary)"></rect>
+        <rect x="7" y="6" width="6" height="3" rx="0.75" fill="var(--accent)"></rect>
+        <rect x="7" y="11" width="14" height="2.6" rx="0.75" fill="var(--primary-ink)"></rect>
+        <rect x="7" y="15.5" width="10" height="2.6" rx="0.75" fill="var(--primary-ink)"></rect>
+        <rect x="7" y="20" width="14" height="2.6" rx="0.75" fill="var(--primary-ink)"></rect>
+      </svg>
+      <span class="brand-name">Web Crawler</span>
+    </a>
+
+    <nav class="topnav" aria-label="Sections">
+      <a href="#scope">Scope &amp; Sizing</a>
+      <a href="#deep-dives">Deep Dives</a>
+      <a href="#architecture">Architecture</a>
+      <a href="#operations">Operations &amp; Cost</a>
+      <a href="#check">Check Yourself</a>
+    </nav>
+
+    <div class="top-actions">
+      <button type="button" class="btn btn-ghost" id="theme-toggle" aria-label="Toggle color theme">Dark mode</button>
+      <a class="btn btn-primary" href="../reader/#system-design/10-problems/18-web-crawler">Open in Reader</a>
+    </div>
+  </div>
+</header>
+
+<main id="top">
+
+  <!-- ── HERO ────────────────────────────────────────────────── -->
+  <section class="hero">
+    <div class="wrap">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="eyebrow-dot"></span>System Design · Distributed Crawling &amp; Archival</p>
+        <h1>Crawl 10 billion pages a month without flooding a single host.</h1>
+        <p class="hero-lead">
+          Follow links across 50 billion known URLs, archive 30 days of raw HTML for a developer search engine, and deliver priority blog updates within 15 minutes—all while enforcing strict per-host politeness.
+        </p>
+        <div class="hero-cta">
+          <a href="#deep-dives" class="btn btn-primary btn-lg">Walk through the 5 pressures →</a>
+          <a href="#architecture" class="btn btn-ghost btn-lg">Jump to full architecture</a>
+        </div>
+        <p class="hero-note">Click any diagram to inspect full-screen. Toggle tabs inside chapters to switch views without clutter.</p>
+      </div>
+
+      <div class="hero-stage" data-tabs>
+        <div class="lamplight" aria-hidden="true"></div>
+        <div class="stage-card">
+          <div class="stage-bar">
+            <div class="seg" role="tablist" aria-label="Hero diagram view">
+              <button type="button" role="tab" aria-selected="true" data-tab="overview">Mental Model</button>
+              <button type="button" role="tab" aria-selected="false" data-tab="baseline">5-Component Baseline</button>
+              <button type="button" role="tab" aria-selected="false" data-tab="evolved">Full Evolved System</button>
+            </div>
+            <span class="zoom-hint">Click figure to expand</span>
+          </div>
+
+          <div class="stage-canvas" data-panel="overview" data-zoom>
+            <img src="../markdown/system-design/10-problems/assets/web-crawler/00-crawl-overview.svg" alt="The crawler queues pages by host and allows one active request per host by default. It saves the raw page and reads that copy to extract text and discover more links.">
+          </div>
+          <div class="stage-canvas" data-panel="baseline" data-zoom hidden>
+            <img src="../markdown/system-design/10-problems/assets/web-crawler/03-baseline-architecture.svg" alt="Minimal five-component baseline crawler: Seed and Policy API feeds a Frontier that leases URLs to Fetch Workers, saves raw HTML to a Raw Page Store, and parses text for Search.">
+          </div>
+          <div class="stage-canvas" data-panel="evolved" data-zoom hidden>
+            <img src="../markdown/system-design/10-problems/assets/web-crawler/03-architecture.svg" alt="Full evolved web crawler architecture across Control Plane, Frontier Shards, Fetch/Browser pools behind an Egress Proxy, WARC Archive Packers, and async Kafka parsing.">
+          </div>
+        </div>
+        <p class="stage-caption" id="hero-caption">
+          One host scheduler controls when the next request goes to <code>blog.syseng.example</code> so workers never flood a small origin, while the rest of the fleet fetches other sites in parallel.
+        </p>
+      </div>
+
+      <!-- 4-Column At-a-Glance Strip -->
+      <dl class="spec-strip">
+        <div class="spec-cell">
+          <dt>4,000 attempts/s avg</dt>
+          <dd>10B monthly fetches (8,000/s at 2× peak) producing 200,000 candidate links/s and 200 MB/s ingress.</dd>
+        </div>
+        <div class="spec-cell">
+          <dt>50B known URLs</dt>
+          <dd>10 TB of logical URL metadata (30 TB with 3× Raft replication) across 16–32 NVMe Frontier shards.</dd>
+        </div>
+        <div class="spec-cell">
+          <dt>15-min freshness · 30d replay</dt>
+          <dd>Priority blogs reach search in 15 min; 250 TB of packed 1 GB WARC files stay replayable for 30 days.</dd>
+        </div>
+        <div class="spec-cell">
+          <dt>40× compute asymmetry</dt>
+          <dd>Plain HTML fetching takes ~35 vCPUs; rendering just 10% empty JS shells takes ~1,400 vCPUs.</dd>
+        </div>
+      </dl>
+    </div>
+  </section>
+
+  <!-- ── SCOPE & SIZING ──────────────────────────────────────── -->
+  <section id="scope" class="band">
+    <div class="wrap">
+      <div class="band-head">
+        <div>
+          <h2>Start from the physical numbers, not the cluster diagram.</h2>
+          <p>
+            Before picking a storage engine or queue topology, separate total metadata volume (driven by 50B known URLs) from active crawl throughput (10B attempts/month) and isolate what stays out of scope.
+          </p>
+        </div>
+        <ul class="jump-pills">
+          <li><a href="#ch-frontier">01 Frontier</a></li>
+          <li><a href="#ch-dedup">02 Dedup &amp; SimHash</a></li>
+          <li><a href="#ch-archive">03 WARC &amp; Outbox</a></li>
+          <li><a href="#ch-safety">04 Safety &amp; JS</a></li>
+          <li><a href="#ch-handoff">05 Multi-Region</a></li>
+        </ul>
+      </div>
+
+      <div class="chapter">
+        <div class="chapter-copy">
+          <p class="chapter-kicker"><span class="num">00</span>Requirements &amp; Boundaries</p>
+          <h3>Three things to keep outside the crawler.</h3>
+          <p class="prose">
+            This system delivers public HTML, extracted links, and deduplicated indexable text. Stopping cleanly at extracted text protects origin politeness from downstream churn.
+          </p>
+          <ul class="invariants">
+            <li><strong>No search ranking or serving:</strong> Ranking models deploy constantly; decoupling via Kafka lets search replay 30 days of raw pages without touching origins.</li>
+            <li><strong>No authenticated or private crawling:</strong> Shared fetch fleets must never hold login cookies or tenant tokens; intranet connectors belong in isolated services.</li>
+            <li><strong>No bulk binaries or media:</strong> Tarballs and video multiply ingress 100× for zero text signal; reject disallowed <code>Content-Type</code> headers early.</li>
+          </ul>
+          <div class="note-box">
+            <span class="note-tag">Revisit budget math</span>
+            One full pass across 50B URLs takes 5 months at 10B/mo. Revisiting 10M priority blogs daily costs only <strong>120 attempts/s (3% of capacity)</strong>, leaving 97% for discovery and slower docs.
+          </div>
+        </div>
+
+        <div class="chapter-visual" data-tabs>
+          <div class="vis-card">
+            <div class="stage-bar">
+              <div class="seg" role="tablist" aria-label="Sizing and scope views">
+                <button type="button" role="tab" aria-selected="true" data-tab="sz-fig">Sizing Derivation</button>
+                <button type="button" role="tab" aria-selected="false" data-tab="sz-work">Work / Attempt</button>
+                <button type="button" role="tab" aria-selected="false" data-tab="sz-qa">Clarifying Q&amp;A</button>
+                <button type="button" role="tab" aria-selected="false" data-tab="sz-api">Baseline API</button>
+              </div>
+            </div>
+
+            <div data-panel="sz-fig">
+              <div class="stage-canvas" data-zoom>
+                <img src="../markdown/system-design/10-problems/assets/web-crawler/02-sizing.svg" alt="Ten billion monthly attempts become ~4,000 attempts/s; 50 billion URLs at 200 bytes each occupy 10 TB before replication.">
+              </div>
+              <div class="vis-caption">
+                10B ÷ 2.6M s ≈ 4,000 attempts/s average (8,000/s peak). 50B × 200 B = 10 TB logical metadata, or 30 TB at 3× replication. 25 KB compressed × 10B = 250 TB of 30-day WARC storage.
+              </div>
+            </div>
+
+            <div data-panel="sz-work" hidden>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr><th>Resource</th><th>Per Attempt</th><th>At 4,000 attempts/s</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr><td><strong>Open HTTP sockets</strong></td><td>0.5 s in flight</td><td><code>2,000</code> open (<code>8,000</code> at 2× peak, 1 s fetch)</td></tr>
+                    <tr><td><strong>Plain HTML fetch CPU</strong></td><td>5 ms CPU</td><td><code>20</code> vCPUs saturated (<code>~35</code> at 60% target)</td></tr>
+                    <tr><td><strong>Browser render CPU</strong></td><td>10% need 2 CPU-s</td><td><code>800</code> vCPUs saturated (<code>~1,400</code> at 60% target)</td></tr>
+                    <tr><td><strong>Outbound links</strong></td><td>50 links / page</td><td><code>200,000</code> candidate links/s (~90% repeats)</td></tr>
+                    <tr><td><strong>Network ingress</strong></td><td>50 KB raw HTML</td><td><code>200 MB/s</code> average (<code>100 MB/s</code> compressed)</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div data-panel="sz-qa" hidden>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr><th>Question</th><th>Agreed Answer</th><th>Design Consequence</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr><td>Revisit all 50B URLs monthly?</td><td>Keep 50B records; revisit eligible active subset in 10B budget.</td><td>Separates storage (50B) from throughput (10B) and forces priority scheduling.</td></tr>
+                    <tr><td>Freshness SLA?</td><td>Priority blogs/status pages in 15 min; general docs hours/days.</td><td>Priority tiers + age-capped WARC flushing (30–60 s).</td></tr>
+                    <tr><td>Need JavaScript execution?</td><td>~10% return empty client-side JS shells.</td><td>Two-pass split: cheap HTTP workers vs bounded Chromium pool.</td></tr>
+                    <tr><td>Raw page replay window?</td><td>30 days readable by parsers.</td><td>Immutable 1 GB WARC packs with 30-day retention + byte pointers.</td></tr>
+                    <tr><td>Regional crawling?</td><td>Start <code>us-east</code>; add <code>eu-west</code> later.</td><td>Epoch-fenced partition ownership across regions.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div data-panel="sz-api" hidden>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr><th>Caller</th><th>Interface</th><th>Responsibility</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr><td>Operator / publisher</td><td><code>POST /v1/seeds</code>, <code>/v1/recrawl</code></td><td>Submit starting URLs or trigger immediate revisit.</td></tr>
+                    <tr><td>Operator</td><td><code>PUT /v1/hosts/{host}/policy</code></td><td>Override <code>blocked</code>, <code>max_active</code>, <code>delay_floor</code>.</td></tr>
+                    <tr><td>Fetch worker</td><td><code>Lease</code>, <code>FetchDone</code></td><td>Pull one eligible host URL; report status, latency, validators.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="vis-caption">
+                Baseline URL lifecycle: <code>queued → fetching → scheduled</code>. Clean up to ~500M URLs on one machine; at 50B URLs and hostile origins, five concrete pressures force it to evolve.
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── 5 DEEP-DIVE CHAPTERS (LIFVARA ALTERNATING STICKY FLOW) ─ -->
+  <section id="deep-dives" class="band">
+    <div class="wrap">
+      <div class="band-head">
+        <div>
+          <h2>Five pressures that turn a baseline crawler into a distributed system.</h2>
+          <p>
+            Each chapter isolates one physical bottleneck—politeness skew, 200K links/s deduplication, small-object PUT fees, open-web hazards, and cross-region split-brain—and adds only the mechanism required to solve it.
+          </p>
+        </div>
+      </div>
+
+      <div class="chapters">
+
+        <!-- CHAPTER 01: FRONTIER & MERCATOR -->
+        <article id="ch-frontier" class="chapter">
+          <div class="chapter-copy">
+            <p class="chapter-kicker"><span class="num">01</span>Scheduling &amp; Politeness</p>
+            <h3>One owner per host, split into priority front queues and host back pipes.</h3>
+            <p class="prose">
+              A shared FIFO queue fires 100 concurrent workers at <code>blog.syseng.example</code> the moment its archive page yields 100 links. Partitioning by hostname across 4,096 virtual partitions puts every URL and cooldown timer for a host on one Raft-replicated RocksDB shard (<code>Shard 14</code>) with zero cross-shard locks.
+            </p>
+            <p class="prose">
+              Inside Shard 14, no single queue can order by urgency and host readiness together. The two-stage <strong>Mercator frontier</strong> feeds weighted priority tiers (<code>F1–F3</code>) into per-host FIFO pipes (<code>B1–B3</code>), while an in-memory binary min-heap pops the next ready host in <code>O(log H)</code>.
+            </p>
+            <ul class="invariants">
+              <li><strong>Adaptive cooldown:</strong> <code>max(1 s, 10 × fetch_time, delay_floor, Retry-After)</code> automatically backs off against slow origins.</li>
+              <li><strong>Priority due key:</strong> <code>(priority, due_at, url_key)</code> prevents 500K normal links from starving one urgent post-mortem.</li>
+              <li><strong>Per-host SSD overflow:</strong> Noisy hosts like <code>git.forge.example</code> spill to <code>(host, priority, due_at, url_hash)</code> instead of clogging global scans.</li>
+            </ul>
+          </div>
+
+          <div class="chapter-visual" data-tabs>
+            <div class="vis-card">
+              <div class="stage-bar">
+                <div class="seg" role="tablist" aria-label="Frontier diagrams">
+                  <button type="button" role="tab" aria-selected="true" data-tab="f-mercator">Mercator Frontier</button>
+                  <button type="button" role="tab" aria-selected="false" data-tab="f-trap">Shared Queue Trap</button>
+                  <button type="button" role="tab" aria-selected="false" data-tab="f-state">RocksDB &amp; Control SQL</button>
+                </div>
+                <span class="zoom-hint">Click to zoom</span>
+              </div>
+
+              <div data-panel="f-mercator">
+                <div class="stage-canvas" data-zoom>
+                  <img src="../markdown/system-design/10-problems/assets/web-crawler/08-mercator-frontier.svg" alt="Mercator frontier inside Shard 14: front priority queues feed a 3:1 selector into per-host pipes with SSD overflow and a ready-host binary min-heap.">
+                </div>
+                <div class="vis-caption">
+                  At <code>10:00:01</code>, the min-heap pops eligible <code>docs.godb.example</code> (<code>10:00:01.0</code>) while higher-priority <code>blog.syseng.example</code> cools down until <code>10:00:05.5</code>.
+                </div>
+              </div>
+
+              <div data-panel="f-trap" hidden>
+                <div class="stage-canvas" data-zoom>
+                  <img src="../markdown/system-design/10-problems/assets/web-crawler/01-trap-vs-invariant.svg" alt="Shared URL queue floods blog.syseng.example with 100 concurrent requests; one host owner serializes syseng while keeping workers busy on peer hosts.">
+                </div>
+                <div class="vis-caption">
+                  Routing by canonical hostname serializes <code>blog.syseng.example</code> on Shard 14 (<code>W1 · L9</code>) while <code>W2</code> and <code>W3</code> stay busy on peer origins.
+                </div>
+              </div>
+
+              <div data-panel="f-state" hidden>
+                <div class="stage-canvas" data-zoom>
+                  <img src="../markdown/system-design/10-problems/assets/web-crawler/06-shard-state-layout.svg" alt="Control SQL ownership and policy tables paired with four RocksDB scheduling column families on Shard 14.">
+                </div>
+                <div class="vis-caption">
+                  Two independent clocks: the Host record (<code>10:00:05.5</code>) paces origin politeness, while the URL record (<code>16:00</code>) schedules article freshness.
+                </div>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- CHAPTER 02: DEDUP & SIMHASH (FLIPPED) -->
+        <article id="ch-dedup" class="chapter flip">
+          <div class="chapter-copy">
+            <p class="chapter-kicker"><span class="num">02</span>URL &amp; Content Deduplication</p>
+            <h3>Absorb 80% of repeated links in RAM before touching SSD.</h3>
+            <p class="prose">
+              Navigation bars and footers make ~90% of the 200,000 discovered links/s repeats. Bloom filters only skip SSD reads for <em>unseen</em> URLs—for repeats they return positive and still trigger disk I/O unless a hot-URL LRU cache absorbs Zipfian repeats in RAM first.
+            </p>
+            <p class="prose">
+              After fetching, syndicated reprints evade SHA-256 by adding a two-sentence intro. Stripping boilerplate and computing a 64-bit <strong>SimHash</strong> indexed across 6 blocks (<code>C(6,3) = 20</code> prefix tables) shrinks each lookup from 770,000 candidates down to ~12.
+            </p>
+            <ul class="invariants">
+              <li><strong>Conservative canonicalization:</strong> Lowercase host, drop <code>#fragments</code> and tracking params (<code>utm_*</code>), preserve path case and route by canonical host.</li>
+              <li><strong>Never drop on Bloom positive alone:</strong> False positives (~1%) would silently discard new pages; always confirm against exact <code>(host, url_hash)</code> in RocksDB.</li>
+              <li><strong>Extract links even from reprints:</strong> Group near-duplicates (Hamming distance <code>≤ 3</code>) for search, but still harvest their outbound links.</li>
+            </ul>
+            <details class="mini-details">
+              <summary>Worked 4-bit SimHash example</summary>
+              <p>
+                Hash each weighted shingle to an N-bit vector, adding weight for <code>1</code> and subtracting for <code>0</code>: <code>raft</code> (w=3, <code>1011</code>) → <code>+3, -3, +3, +3</code>; <code>lease</code> (w=3, <code>1101</code>) → <code>+3, +3, -3, +3</code>; <code>quorum</code> (w=2, <code>0011</code>) → <code>-2, -2, +2, +2</code>. Sums <code>+4, -2, +2, +8</code> give <code>1011</code>. Adding minor word <code>notes</code> (w=1, <code>0010</code>) shifts sums to <code>+3, -3, +3, +7</code>—leaving the fingerprint unchanged at <code>1011</code>.
+              </p>
+            </details>
+          </div>
+
+          <div class="chapter-visual" data-tabs>
+            <div class="vis-card">
+              <div class="stage-bar">
+                <div class="seg" role="tablist" aria-label="Deduplication diagrams">
+                  <button type="button" role="tab" aria-selected="true" data-tab="d-funnel">Dedup Funnel &amp; SimHash</button>
+                  <button type="button" role="tab" aria-selected="false" data-tab="d-canon">URL Canonicalization</button>
+                </div>
+                <span class="zoom-hint">Click to zoom</span>
+              </div>
+
+              <div data-panel="d-funnel">
+                <div class="stage-canvas" data-zoom>
+                  <img src="../markdown/system-design/10-problems/assets/web-crawler/09-dedup-and-simhash.svg" alt="Tapering URL deduplication funnel drops 160K/s repeats in an LRU cache before RocksDB Bloom filters; 6-block SimHash catches a syndicated Raft post.">
+                </div>
+                <div class="vis-caption">
+                  Hot-URL LRU drops ~160K/s repeats in RAM; RocksDB Bloom filters (~62.5 GB/copy at 10 bits/key) skip SSD for unseen URLs; 6-block SimHash catches syndicated reprints in ~12 candidates.
+                </div>
+              </div>
+
+              <div data-panel="d-canon" hidden>
+                <div class="stage-canvas" data-zoom>
+                  <img src="../markdown/system-design/10-problems/assets/web-crawler/05-url-canonicalization.svg" alt="Three variants of the Raft leases post collapse into one canonical URL, hash by hostname to p14 on Shard 14, and land in one contiguous RocksDB range.">
+                </div>
+                <div class="vis-caption">
+                  Canonicalization runs before any cache or shard lookup so deduplication and politeness always meet at the same host owner.
+                </div>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- CHAPTER 03: WARC ARCHIVE & ATOMIC OUTBOX -->
+        <article id="ch-archive" class="chapter">
+          <div class="chapter-copy">
+            <p class="chapter-kicker"><span class="num">03</span>Archival &amp; Decoupled Handoff</p>
+            <h3>Pack 40,000 pages per 1 GB WARC without stalling freshness or host leases.</h3>
+            <p class="prose">
+              Writing 10 billion individual S3 objects costs <strong>~$50,000/month</strong> in PUT fees alone. Packing ~40,000 independently gzipped pages into immutable 1 GB WARC files drops PUT volume to 250K/month (<strong>~$1.25/mo</strong>) while letting parsers read any single article via one 25 KB <code>HTTP Range</code> request.
+            </p>
+            <p class="prose">
+              To avoid holding a host lease for 30 seconds while a pack seals, completion splits into two fenced steps: <code>FetchDone</code> frees the host at 0.5 s, and <code>ArchiveReady</code> atomically commits the URL row, next due time, and a Kafka outbox entry in one Raft batch.
+            </p>
+            <ul class="invariants">
+              <li><strong>Age-capped sealing:</strong> Flush every pack at 1 GB or 30–60 s (10 s pool for urgent feeds) to protect the 15-minute freshness SLA.</li>
+              <li><strong>Atomic Raft outbox:</strong> Guarantees search never indexes an uncommitted attempt and isolates crawler politeness from parser outages or 30-day replays.</li>
+              <li><strong>DeleteRange cleanup:</strong> Outbox relays free acknowledged batches with RocksDB <code>DeleteRange</code> to avoid millions of LSM tombstones.</li>
+            </ul>
+          </div>
+
+          <div class="chapter-visual">
+            <div class="vis-card">
+              <div class="stage-bar">
+                <span class="chapter-kicker" style="font-size:0.8rem">WARC Byte-Range Storage &amp; Atomic Outbox</span>
+                <span class="zoom-hint">Click to zoom</span>
+              </div>
+              <div class="stage-canvas" data-zoom>
+                <img src="../markdown/system-design/10-problems/assets/web-crawler/07-archive-and-outbox.svg" alt="Packed 1 GB WARC object storage with byte-range reads paired with decoupled host release and Shard 14's atomic Raft outbox relay to Kafka.">
+              </div>
+              <div class="vis-caption">
+                Step A (<code>FetchDone</code> at 0.5 s) releases <code>blog.syseng.example</code> immediately; Step B (<code>ArchiveReady</code>) commits URL state + due index + <code>page.fetched</code> outbox row atomically.
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- CHAPTER 04: OPEN-WEB SAFETY, JS & RECRAWLS (FLIPPED) -->
+        <article id="ch-safety" class="chapter flip">
+          <div class="chapter-copy">
+            <p class="chapter-kicker"><span class="num">04</span>Open-Web Safety &amp; Two-Pass Rendering</p>
+            <h3>One hardened Egress Proxy boundary, plus cheap HTTP before Chromium.</h3>
+            <p class="prose">
+              Every outbound socket—from both HTTP workers and headless browsers—funnels through an isolated Egress Proxy that enforces <code>/robots.txt</code>, non-blocking local DNS, SSRF/private-IP blocks, and a cross-shard Redis semaphore for hosts sharing one small VPS IP.
+            </p>
+            <p class="prose">
+              For ongoing efficiency, conditional GETs (<code>If-None-Match</code>) turn unchanged revisits into cheap <code>304</code>s, and a two-pass pipeline runs all 4,000/s attempts through lightweight HTTP (~35 vCPUs) before routing only the ~10% empty SPA shells into a bounded Chromium queue.
+            </p>
+            <ul class="invariants">
+              <li><strong>Stream valves:</strong> 10 s wall-clock deadline, max 5 redirect hops (re-checking SSRF on each hop), and a 5 MB decoded-byte cap against gzip bombs.</li>
+              <li><strong>Spider-trap sieve:</strong> Budget discovered URLs per <code>(host, path_template)</code> so <code>/commits?page=*</code> stops while <code>/releases/*</code> keeps crawling.</li>
+              <li><strong>SPA freshness trap:</strong> A <code>304</code> on an SPA shell doesn't prove its JSON API didn't change—track freshness from rendered DOM text instead.</li>
+            </ul>
+            <div class="note-box warn">
+              <span class="note-tag">DNS rebinding defense</span>
+              Never validate DNS in one step and let an HTTP client resolve again. Resolve once in the Egress Proxy and connect straight to that validated IP with the original <code>Host</code> header and TLS SNI.
+            </div>
+          </div>
+
+          <div class="chapter-visual" data-tabs>
+            <div class="vis-card">
+              <div class="stage-bar">
+                <div class="seg" role="tablist" aria-label="Safety and rendering diagrams">
+                  <button type="button" role="tab" aria-selected="true" data-tab="s-egress">3 Safety Checkpoints</button>
+                  <button type="button" role="tab" aria-selected="false" data-tab="s-js">Conditional GET &amp; JS Split</button>
+                </div>
+                <span class="zoom-hint">Click to zoom</span>
+              </div>
+
+              <div data-panel="s-egress">
+                <div class="stage-canvas" data-zoom>
+                  <img src="../markdown/system-design/10-problems/assets/web-crawler/10-egress-safety-and-traps.svg" alt="Three defensive stages: Egress Proxy shield, vertical response stream valves, and parser spider-trap sieve.">
+                </div>
+                <div class="vis-caption">
+                  Before connecting (Egress Shield + async DNS + shared-IP cap), during response (deadlines + 5 MB decompression valve), and after parsing (path-template trap caps).
+                </div>
+              </div>
+
+              <div data-panel="s-js" hidden>
+                <div class="stage-canvas" data-zoom>
+                  <img src="../markdown/system-design/10-problems/assets/web-crawler/11-recrawl-and-js.svg" alt="Conditional GET with ETag branching into 304 interval extension or 200 text-change check; two-pass HTTP vs bounded browser render queue.">
+                </div>
+                <div class="vis-caption">
+                  Pass 1 handles 100% of URLs at ~35 vCPUs; only the ~10% empty SPA shells (<code>docs.graphql.example/explorer</code>) re-enqueue into the bounded Chromium render pool.
+                </div>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- CHAPTER 05: MULTI-REGION OWNERSHIP & FENCING -->
+        <article id="ch-handoff" class="chapter">
+          <div class="chapter-copy">
+            <p class="chapter-kicker"><span class="num">05</span>Multi-Region Ownership &amp; Fencing</p>
+            <h3>Move a host across regions with zero politeness overlap.</h3>
+            <p class="prose">
+              Moving partition <code>p14</code> from <code>us-east</code> (<code>epoch = 7</code>) to <code>eu-west</code> (<code>epoch = 8</code>) risks a GC-paused worker waking up late to fire a duplicate GET or overwrite newer state. Two independent fences close both windows.
+            </p>
+            <ul class="invariants">
+              <li><strong>Drain, transfer, CAS flip:</strong> <code>us-east</code> stops new leases, <code>eu-west</code> tails the Raft log, and Control SQL atomically flips <code>epoch 7 → 8</code> before waiting remaining cooldown + clock skew.</li>
+              <li><strong>Network fence (Egress Proxy):</strong> Blocks any late outbound GET whose embedded lease deadline expired during the drain.</li>
+              <li><strong>Write fence (<code>eu-west</code> shard):</strong> Rejects stale <code>ArchiveReady(epoch=7, a19)</code> because <code>7 &lt; 8</code>, while unreferenced WARC bytes expire in 30 days.</li>
+            </ul>
+          </div>
+
+          <div class="chapter-visual">
+            <div class="vis-card">
+              <div class="stage-bar">
+                <span class="chapter-kicker" style="font-size:0.8rem">Zero-Overlap Handoff &amp; Dual Fencing</span>
+                <span class="zoom-hint">Click to zoom</span>
+              </div>
+              <div class="stage-canvas" data-zoom>
+                <img src="../markdown/system-design/10-problems/assets/web-crawler/13-ownership-handoff.svg" alt="Zero-overlap handoff from us-east epoch 7 to eu-west epoch 8 with network fencing at Egress Proxy and write fencing at eu-west shard.">
+              </div>
+              <div class="vis-caption">
+                Inside a region, 3× Raft recovers node failures; across regions, Control SQL's monotonic <code>owner_epoch</code> + <code>valid_until</code> window prevents split-brain crawling.
+              </div>
+            </div>
+          </div>
+        </article>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- ── FULL ARCHITECTURE & LIFECYCLE ──────────────────────── -->
+  <section id="architecture" class="band">
+    <div class="wrap">
+      <div class="band-head">
+        <div>
+          <h2>Everything together: three clean layers and one traced request.</h2>
+          <p>
+            Control Plane, Crawl &amp; Archive Data Plane, and Async Parsing &amp; Feedback Loop—carrying <code>owner_epoch</code> and <code>attempt_id</code> on every internal hop so delayed retries never corrupt state.
+          </p>
+        </div>
+      </div>
+
+      <div class="stage-card" data-tabs>
+        <div class="stage-bar">
+          <div class="seg" role="tablist" aria-label="Architecture and lifecycle views">
+            <button type="button" role="tab" aria-selected="true" data-tab="a-full">Evolved Architecture</button>
+            <button type="button" role="tab" aria-selected="false" data-tab="a-trace">End-to-End Trace (a19)</button>
+            <button type="button" role="tab" aria-selected="false" data-tab="a-wire">Wire Contracts &amp; States</button>
+            <button type="button" role="tab" aria-selected="false" data-tab="a-views">Derived Caches &amp; Views</button>
+          </div>
+          <span class="zoom-hint">Click diagrams to zoom</span>
+        </div>
+
+        <div data-panel="a-full">
+          <div class="stage-canvas" data-zoom>
+            <img src="../markdown/system-design/10-problems/assets/web-crawler/03-architecture.svg" alt="Full evolved web crawler architecture.">
+          </div>
+          <div class="vis-caption">
+            Seed &amp; Policy API → Control SQL; Raft-replicated Frontier Shards → HTTP &amp; Browser pools behind Egress Proxy + async DNS → 1 GB WARC Packers → atomic Outbox → Kafka parsers, SimHash dedup, and link feedback.
+          </div>
+        </div>
+
+        <div data-panel="a-trace" hidden>
+          <div class="stage-canvas" data-zoom>
+            <img src="../markdown/system-design/10-problems/assets/web-crawler/04-crawl-lifecycle.svg" alt="Sequence of attempt a19 from lease L9 through Egress Proxy, FetchDone host release, and ArchiveReady atomic Raft commit.">
+          </div>
+          <div class="vis-caption">
+            <code>10:00:00</code> Lease <code>L9 / a19</code> → Egress validates public IP &amp; sends <code>If-None-Match: "v3"</code> → <code>10:00:00.5</code> <code>FetchDone</code> starts 5 s cooldown immediately → <code>ArchiveReady</code> commits URL row + <code>page.fetched</code> outbox atomically.
+          </div>
+        </div>
+
+        <div data-panel="a-wire" hidden>
+          <pre class="code-slab">Lease        { lease_id: "L9", attempt_id: "a19", owner_epoch: 7, url_key: "blog.syseng.example:h42",
+               etag: "v3", job_kind: "HTTP", deadline_ms: 10:00:10.0 }
+
+FetchDone    { lease_id: "L9", attempt_id: "a19", owner_epoch: 7, status: 200,
+               duration_ms: 500, etag: "v4", retry_after_s: 0 }
+
+ArchiveReady { attempt_id: "a19", owner_epoch: 7, url_key: "blog.syseng.example:h42",
+               archive: { object_key: "crawl-0042.warc.gz", offset: 100000000, length: 25000, expires_at: "+30d" } }
+
+page.fetched { event_id: "h42/a19", url_key: "blog.syseng.example:h42", attempt_id: "a19",
+               fetched_at: "10:00:00.5",
+               archive: { object_key: "crawl-0042.warc.gz", offset: 100000000, length: 25000, expires_at: "+30d" } }</pre>
+          <div class="table-wrap" style="border-top: 1px solid var(--border)">
+            <table class="data-table">
+              <thead><tr><th>Fetch Outcome</th><th>URL State Transitions</th></tr></thead>
+              <tbody>
+                <tr><td><strong>Changed HTML (<code>200</code>)</strong></td><td><code>queued → fetching → awaiting_archive → scheduled</code></td></tr>
+                <tr><td><strong>Unchanged conditional GET (<code>304</code>)</strong></td><td><code>queued → fetching → scheduled</code> (skips archive &amp; parser)</td></tr>
+                <tr><td><strong>Empty JavaScript shell</strong></td><td><code>queued → fetching → queued (job_kind = RENDER)</code></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div data-panel="a-views" hidden>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Derived Structure</th><th>Source</th><th>Role</th></tr></thead>
+              <tbody>
+                <tr><td><strong>Ready-host min-heap</strong></td><td>Host rows &amp; back pipes on Shard 14</td><td>Pops next eligible host in <code>O(log H)</code> RAM without SSD scans.</td></tr>
+                <tr><td><strong>Hot-URL LRU cache</strong></td><td>Observed links on Parser &amp; Frontier</td><td>Drops ~80% of repeated Zipfian links in RAM before RocksDB.</td></tr>
+                <tr><td><strong>RocksDB Bloom filters</strong></td><td>SSTable keys (~62.5 GB/copy)</td><td>Skips SSTables that cannot contain a new URL; positives verify exactly.</td></tr>
+                <tr><td><strong>6-block SimHash index</strong></td><td>Indexed article fingerprint log</td><td>Catches syndicated near-duplicates even after 30-day WARC packs expire.</td></tr>
+                <tr><td><strong>Local DNS &amp; robots</strong></td><td>Authoritative DNS &amp; origin <code>/robots.txt</code></td><td>Cuts external lookups at the Egress Proxy.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── OPERATIONS, EVOLUTION & COST ───────────────────────── -->
+  <section id="operations" class="band">
+    <div class="wrap">
+      <div class="band-head">
+        <div>
+          <h2>Scaling cliffs, failure recovery, and the two levers on the bill.</h2>
+          <p>
+            Adding stateless HTTP workers solves none of the four scaling bottlenecks at 10B attempts/month. Climb each growth stage only when measured workload triggers cross its threshold.
+          </p>
+        </div>
+      </div>
+
+      <div class="chapter">
+        <div class="chapter-copy">
+          <p class="chapter-kicker"><span class="num">06</span>Evolution &amp; Economics</p>
+          <h3>Two levers control almost the entire monthly bill.</h3>
+          <p class="prose">
+            Packing 40,000 pages per 1 GB WARC file removes <strong>~$50,000/month</strong> in S3 PUT fees. After that, headless browser rendering (<code>~$42,000/mo</code> at 10% JS) dominates—cutting the JS render rate from 10% to 5% saves <code>~$21,000/month</code>.
+          </p>
+          <ul class="invariants">
+            <li><strong>Stage 1 (&lt; 500M URLs):</strong> Single-node RocksDB + ready heap + plain HTTP.</li>
+            <li><strong>Stage 2 (&gt; 1 TB SSD):</strong> 4,096 virtual host partitions with epoch-fenced cutover.</li>
+            <li><strong>Stage 3 (&gt; 100M objects/mo):</strong> Dual-format parsers first, then 1% canary to 1 GB WARC.</li>
+            <li><strong>Stage 4 (&gt; 5% JS loss / geo):</strong> Bounded Chromium pool + multi-region handoffs.</li>
+          </ul>
+          <div class="note-box warn">
+            <span class="note-tag">Migration hazard</span>
+            Changing URL canonicalization rules alters <code>url_hash</code> and can trigger a billion-URL recrawl storm. Deploy dual-lookup first (check new + legacy hash) and migrate hits lazily.
+          </div>
+        </div>
+
+        <div class="chapter-visual" data-tabs>
+          <div class="vis-card">
+            <div class="stage-bar">
+              <div class="seg" role="tablist" aria-label="Operations and cost views">
+                <button type="button" role="tab" aria-selected="true" data-tab="o-cost">Monthly Cost Model</button>
+                <button type="button" role="tab" aria-selected="false" data-tab="o-cliffs">4 Scaling Cliffs</button>
+                <button type="button" role="tab" aria-selected="false" data-tab="o-stages">Growth Staircase</button>
+                <button type="button" role="tab" aria-selected="false" data-tab="o-fail">Failure Playbook</button>
+              </div>
+            </div>
+
+            <div data-panel="o-cost">
+              <div class="cost-grid">
+                <div class="cost-row">
+                  <div class="cost-label">Object PUTs (unpacked)<span class="cost-sub">10B PUTs × $0.005/1K — eliminated</span></div>
+                  <div class="cost-track"><div class="cost-fill struck" style="width:100%"></div></div>
+                  <div class="cost-val struck">~$50,000/mo</div>
+                </div>
+                <div class="cost-row">
+                  <div class="cost-label">Browser render compute<span class="cost-sub">~1,400 vCPUs (10% JS, 60% util)</span></div>
+                  <div class="cost-track"><div class="cost-fill accent" style="width:84%"></div></div>
+                  <div class="cost-val">~$42,000/mo</div>
+                </div>
+                <div class="cost-row">
+                  <div class="cost-label">Frontier NVMe + Raft (3×)<span class="cost-sub">30 TB replicated across ~36 nodes</span></div>
+                  <div class="cost-track"><div class="cost-fill" style="width:28%"></div></div>
+                  <div class="cost-val">~$14,000/mo</div>
+                </div>
+                <div class="cost-row">
+                  <div class="cost-label">WARC storage (30-day)<span class="cost-sub">250 TB × ~$23/TB-mo standard tier</span></div>
+                  <div class="cost-track"><div class="cost-fill" style="width:12%"></div></div>
+                  <div class="cost-val">~$5,800/mo</div>
+                </div>
+                <div class="cost-row">
+                  <div class="cost-label">HTTP fetch compute<span class="cost-sub">~35 vCPUs (20 sat, 60% util)</span></div>
+                  <div class="cost-track"><div class="cost-fill" style="width:3%"></div></div>
+                  <div class="cost-val">~$1,050/mo</div>
+                </div>
+                <div class="cost-row">
+                  <div class="cost-label">Object PUTs (1 GB WARC)<span class="cost-sub">250K PUTs × $0.005/1K</span></div>
+                  <div class="cost-track"><div class="cost-fill" style="width:1%"></div></div>
+                  <div class="cost-val">~$1.25/mo</div>
+                </div>
+              </div>
+              <div class="vis-caption">
+                Track both cost per million attempts and cost per million net-new indexed articles so spider traps and duplicates show up directly in spend.
+              </div>
+            </div>
+
+            <div data-panel="o-cliffs" hidden>
+              <div class="stage-canvas" data-zoom>
+                <img src="../markdown/system-design/10-problems/assets/web-crawler/12-scaling-bottlenecks.svg" alt="Four scaling bottlenecks at 10B attempts/month: 180K repeated links/s, host skew on Shard 14, browser CPU gap, and small-object PUT fees.">
+              </div>
+              <div class="vis-caption">
+                Four physical cliffs: 180K repeated links/s (LRU + Bloom), host skew (per-host overflow), 40× browser CPU gap (two-pass HTTP), and small-object PUT fees (1 GB WARC packing).
+              </div>
+            </div>
+
+            <div data-panel="o-stages" hidden>
+              <div class="stage-canvas" data-zoom>
+                <img src="../markdown/system-design/10-problems/assets/web-crawler/14-growth-stages.svg" alt="Ascending four-stage migration staircase with workload triggers.">
+              </div>
+              <div class="vis-caption">
+                Each architectural tier is unlocked by a concrete measured trigger—never added speculatively on day one.
+              </div>
+            </div>
+
+            <div data-panel="o-fail" hidden>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead><tr><th>Failure Mode</th><th>System Response &amp; Recovery</th></tr></thead>
+                  <tbody>
+                    <tr><td><strong>Worker crashes mid-request</strong></td><td>Egress Proxy enforces lease deadline; Shard 14 waits expiry + cooldown, retries as new <code>attempt_id</code>.</td></tr>
+                    <tr><td><strong>Crash after <code>FetchDone</code> before seal</strong></td><td>Host cooldown still holds; <code>a19</code> times out in <code>awaiting_archive</code> and retries as <code>a20</code>. Orphan WARC bytes expire in 30 d.</td></tr>
+                    <tr><td><strong>Outbox relay crashes after commit</strong></td><td>Restarted relay replays pending Outbox CF from RocksDB; parsers dedup by <code>event_id</code> (<code>h42/a19</code>).</td></tr>
+                    <tr><td><strong>Parser crashes mid-batch</strong></td><td>Kafka resumes from last offset, re-reads WARC range, upserts idempotently by <code>(doc_id, crawl_version)</code>.</td></tr>
+                    <tr><td><strong>Origin returns <code>429</code> / <code>503</code></strong></td><td>Exponential host backoff honoring longer <code>Retry-After</code>; pause host on sustained errors.</td></tr>
+                    <tr><td><strong>Spider trap floods links</strong></td><td>Parser path-template budget drops excess URLs; shard per-host overflow isolates peer hosts.</td></tr>
+                    <tr><td><strong>Dead authoritative DNS</strong></td><td>Local async DNS aborts at ~2 s, briefly caches SERVFAIL, backs off host without blocking workers.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── CHECK YOURSELF & INTERVIEW VARIANTS (LIFVARA FAQ) ──── -->
+  <section id="check" class="band">
+    <div class="wrap">
+      <div class="band-head">
+        <div>
+          <h2>Check your understanding.</h2>
+          <p>
+            Seven staff-level questions that test the invariants above. Try answering before opening each row.
+          </p>
+        </div>
+      </div>
+
+      <div class="accordion">
+        <details>
+          <summary>1. An urgent post-mortem on <code>blog.syseng.example</code> sits in <code>F1 Urgent</code>, while <code>docs.godb.example</code> sits in <code>F2 Normal</code>. Why can <code>docs.godb.example</code> run first?</summary>
+          <div class="ans">Priority queues only govern how URLs enter each host's back pipe; host eligibility governs when a worker may send traffic. At <code>10:00:01</code>, <code>blog.syseng.example</code> is cooling down until <code>10:00:05.5</code>, so <code>docs.godb.example</code> (<code>10:00:01.0</code>) sits at the root of the ready-host min-heap and leases immediately.</div>
+        </details>
+        <details>
+          <summary>2. You extract 200,000 links/s against 50B known URLs and 90% are repeats. Why do RocksDB Bloom filters fail to eliminate SSD reads for those 90%?</summary>
+          <div class="ans">A Bloom filter negative rules out an SSTable for <em>unseen</em> URLs, but for the ~180,000 repeated URLs/s the SSTable holding the key returns positive and still requires an exact lookup (potentially hitting SSD). Putting a hot-URL LRU cache in RAM on parsers and shards drops ~80% of repeats before they ever reach RocksDB.</div>
+        </details>
+        <details>
+          <summary>3. Why does keying the SSD due queue by <code>(due_at, url_key)</code> break under a noisy code host like <code>git.forge.example</code>?</summary>
+          <div class="ans">Two reasons: omitting <code>priority</code> from the prefix forces scans past 500,000 normal commit pages due at <code>10:00</code> before reaching an urgent post due at <code>10:00:01</code>, and once <code>git.forge.example</code>'s RAM pipe fills, every stager scan repeatedly walks and skips its entries. Prefixing with <code>(priority, due_at, url_key)</code> gives <code>O(1)</code> seek per tier, and spilling capped hosts to a dedicated <code>(host, priority, due_at, url_hash)</code> overflow CF isolates noisy sites completely.</div>
+        </details>
+        <details>
+          <summary>4. <code>us-east</code> (<code>epoch = 7</code>) hands <code>p14</code> to <code>eu-west</code> (<code>epoch = 8</code>), and a GC-paused worker wakes up holding <code>L9 / a19</code>. How are both double-fetch and stale-overwrite blocked?</summary>
+          <div class="ans">Two independent fences stop it. If the worker sends an outbound HTTP GET, the Egress Proxy blocks it because <code>L9</code>'s lease deadline expired during the drain. If it already downloaded HTML and sends a late <code>ArchiveReady(epoch=7, a19)</code>, <code>eu-west</code> rejects the write because <code>7 &lt; 8</code> (and <code>a19 != a20</code>), while orphaned WARC bytes expire in 30 days.</div>
+        </details>
+        <details>
+          <summary>5. An attacker publishes a <code>TTL = 0</code> DNS record returning a public IP first and <code>169.254.169.254</code> a millisecond later. How do you block this SSRF attack?</summary>
+          <div class="ans">Never resolve DNS twice. Resolve once inside the isolated Egress Proxy via local async DNS, reject loopback, RFC 1918, and cloud metadata IPs, and connect directly to that validated IP while passing the original <code>Host</code> header and TLS SNI. Repeat on every redirect hop and browser subrequest.</div>
+        </details>
+        <details>
+          <summary>6. Shard 14 commits the URL row with its WARC pointer, then crashes before Kafka receives <code>page.fetched</code>. Must the crawler fetch the article again?</summary>
+          <div class="ans">No. The URL update and the pending <code>page.fetched</code> outbox row committed inside the same Raft-replicated RocksDB batch, and the WARC bytes are already durable in object storage. When Shard 14 recovers (or a Raft follower takes over), the outbox relay publishes <code>page.fetched</code>, and parsers deduplicate by <code>event_id</code> (<code>h42/a19</code>).</div>
+        </details>
+        <details>
+          <summary>7. Packing 40,000 pages into 1 GB WARC files cuts PUT fees from $50K to $1.25. How do you prevent batching from breaking the 15-minute freshness target?</summary>
+          <div class="ans">At 200 pages/s per packer, filling 1 GB takes ~200 s (and much longer off-peak). Seal every pack on whichever arrives first: 1 GB size or a 30-to-60-second age cap (with an optional 10-second flush pool for urgent feeds), keeping independent per-record gzip framing so parsers immediately byte-range read new articles once sealed.</div>
+        </details>
+      </div>
+
+      <div class="variant-grid">
+        <div class="variant-card">
+          <h4>Developer search &amp; blog aggregator</h4>
+          <p>Seed with RSS/Atom feeds, sitemaps, and status pages; reserve urgent priority for engineering blogs; enforce a 10–30 s WARC flush cap; strip code-theme chrome before SimHash.</p>
+        </div>
+        <div class="variant-card">
+          <h4>Package registry &amp; release monitor</h4>
+          <p>Drop open-ended link discovery and SimHash; use a fixed package URL table, conditional GETs, tight JS-render budgets, and release-driven recrawl intervals.</p>
+        </div>
+        <div class="variant-card">
+          <h4>Public RFC &amp; research paper archive</h4>
+          <p>Extend WARC retention from 30 days to years (cold/glacier tiers), record cryptographic provenance hashes, allow PDF <code>Content-Type</code> with larger byte caps, and dedup at document level.</p>
+        </div>
+        <div class="variant-card">
+          <h4>Partner API ingestion pipeline</h4>
+          <p>Keep host-sharded rate budgets, retries, and Egress Proxy isolation; replace HTML parsing and link discovery with partner pagination cursors and schema validation.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap foot-inner">
+    <span>Source: <a href="../markdown/system-design/10-problems/18-web-crawler.md" style="text-decoration:underline;text-underline-offset:3px">18-web-crawler.md</a></span>
+    <span>Press <code>Esc</code> to close zoom · Editorial prototype</span>
+  </div>
+</footer>
+
+<div class="lightbox" id="lightbox" role="dialog" aria-label="Expanded diagram" hidden>
+  <div class="lightbox-frame">
+    <img id="lightbox-img" alt="">
+  </div>
+  <div class="lightbox-bar">
+    <span id="lightbox-alt"></span>
+    <button type="button" class="lightbox-close" id="lightbox-close">Close (Esc)</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  // Theme toggle
+  var root = document.documentElement;
+  var toggle = document.getElementById('theme-toggle');
+  function applyTheme(t) {
+    root.dataset.theme = t;
+    toggle.textContent = t === 'dark' ? 'Light mode' : 'Dark mode';
+    try { localStorage.setItem('prep.editorial.theme', t); } catch (e) {}
+  }
+  var saved = null;
+  try { saved = localStorage.getItem('prep.editorial.theme'); } catch (e) {}
+  if (saved === 'dark' || saved === 'light') applyTheme(saved);
+  toggle.addEventListener('click', function () {
+    applyTheme(root.dataset.theme === 'dark' ? 'light' : 'dark');
+  });
+
+  // Tabbed visual cards
+  var heroCaptions = {
+    overview: 'One host scheduler controls when the next request goes to <code>blog.syseng.example</code> so workers never flood a small origin, while the rest of the fleet fetches other sites in parallel.',
+    baseline: 'Minimal five-component baseline: clean up to a few hundred million URLs on one machine before 50B URLs, 200K links/s, and hostile origins force it to evolve.',
+    evolved: 'Full evolved system across Control Plane, Raft-replicated Frontier Shards, Fetch/Browser pools behind an Egress Proxy, 1 GB WARC Packers, and async Kafka parsing.'
+  };
+  document.querySelectorAll('[data-tabs]').forEach(function (group) {
+    var btns = group.querySelectorAll('[role="tab"]');
+    var panels = group.querySelectorAll('[data-panel]');
+    btns.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var target = btn.dataset.tab;
+        btns.forEach(function (b) { b.setAttribute('aria-selected', b === btn ? 'true' : 'false'); });
+        panels.forEach(function (p) { p.hidden = p.dataset.panel !== target; });
+        if (heroCaptions[target]) {
+          var cap = document.getElementById('hero-caption');
+          if (cap) cap.innerHTML = heroCaptions[target];
+        }
+      });
+    });
+  });
+
+  // Lightbox zoom on any diagram
+  var lb = document.getElementById('lightbox');
+  var lbImg = document.getElementById('lightbox-img');
+  var lbAlt = document.getElementById('lightbox-alt');
+  function closeLb() { lb.hidden = true; document.body.style.overflow = ''; }
+  document.querySelectorAll('[data-zoom]').forEach(function (box) {
+    box.addEventListener('click', function () {
+      var img = box.querySelector('img');
+      if (!img) return;
+      lbImg.src = img.src;
+      lbImg.alt = img.alt;
+      lbAlt.textContent = img.alt;
+      lb.hidden = false;
+      document.body.style.overflow = 'hidden';
+    });
+  });
+  document.getElementById('lightbox-close').addEventListener('click', closeLb);
+  lb.addEventListener('click', function (e) { if (e.target === lb) closeLb(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !lb.hidden) closeLb(); });
+})();
+</script>
+</body>
+</html>

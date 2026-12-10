@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="155" viewBox="0 0 940 155" role="img" aria-labelledby="title desc" xml:space="preserve">
+<title id="title">Logical blocks and an aligned write</title>
+<desc id="desc">An eight KiB page spans blocks 200 and 201 of a volume with four KiB logical blocks. A four KiB aligned write to block 201 changes only that logical block.</desc>
+<style>
+text { font: 15px ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; fill: #272b28; white-space: pre; }
+.heading { font-size: 17px; font-weight: 650; }
+.muted { fill: #535b55; }
+.mono { font-family: ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace; }
+.warn { fill: #775645; }
+.mark { fill: #fff; font-size: 12px; font-weight: 650; }
+</style>
+<defs>
+<marker id="main" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#66765c"/></marker>
+<marker id="other" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#596d7d"/></marker>
+<marker id="late" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#775645"/></marker>
+</defs>
+<rect width="940" height="155" fill="#fff"/>
+<circle cx="34" cy="28" r="10" fill="#272b28" stroke="none"/>
+<text x="34" y="32" class="mark" text-anchor="middle">1</text>
+<text x="52" y="33" class="heading" text-anchor="start">Volume · 4 KiB per logical block</text>
+<rect x="165" y="62" width="145" height="34" rx="0" fill="#fff" stroke="#d8dcd6"/>
+<text x="237.5" y="84.0" class="mono" text-anchor="middle">199</text>
+<rect x="310" y="62" width="145" height="34" rx="0" fill="#fff" stroke="#d8dcd6"/>
+<text x="382.5" y="84.0" class="mono" text-anchor="middle">200</text>
+<rect x="455" y="62" width="145" height="34" rx="0" fill="#eef1ec" stroke="#66765c"/>
+<text x="527.5" y="84.0" class="mono" text-anchor="middle">201</text>
+<rect x="600" y="62" width="145" height="34" rx="0" fill="#fff" stroke="#d8dcd6"/>
+<text x="672.5" y="84.0" class="mono" text-anchor="middle">202</text>
+<path d="M310 104 V113 H600 V104" fill="none" stroke="#596d7d" stroke-width="1.25"/>
+<text x="455" y="134" class="muted" text-anchor="middle">8 KiB database page spans two blocks</text>
+<circle cx="784" cy="61" r="10" fill="#272b28" stroke="none"/>
+<text x="784" y="65" class="mark" text-anchor="middle">2</text>
+<text x="802" y="66" class="" text-anchor="start">Write block 201</text>
+<path d="M776 76 H752 V48 H527 V61" fill="none" stroke="#66765c" stroke-width="1.6" marker-end="url(#main)"/>
+</svg>

@@ -59,7 +59,7 @@ Add “Find an order using only its ID.” The original query needs the customer
 
 ## 4. Use in this curriculum
 
-Give the learner the original prompt before they read the worked solution so they can try scoping and drawing it. Use the live sequence to deliver a timed answer. The 13 stages of the full design-problem note unpack decisions that may take only a sentence on the board. Scope and correctness draw on the dominant invariant and clarifying questions. Interface and baseline draw on access patterns, key design, authoritative state, and derived views. Deep dives draw on the scaling bottleneck, failure modes, and staff trade-offs. [Curriculum decision record](01-adr.md)
+Give the learner the original prompt before they read the worked solution so they can try scoping and drawing it. Use the live sequence to deliver a timed answer. The full design note unpacks decisions that may take only a sentence on the board. Start with a concrete example under **Understanding the problem** and follow it with requirements. Use a short callout when the opening needs a correctness rule or a common failure. Interface and baseline draw on access patterns, key design, authoritative state, and derived views. Deep dives draw on the scaling bottleneck, failure modes, and staff trade-offs. [Curriculum decision record](01-adr.md#bucket-writing-beats)
 
 Foundation notes teach the mechanism before the design drill asks the learner to select it. Use the [rubric](02-rubric.md) to check that the learner can draw and explain the mechanism in 90 seconds, justify a choice with an access pattern, name two failure modes, and identify a common mistake. Use the [prompt index](03-prompt-index.md) to find a full problem where the mechanism matters.
 

@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 870 272" role="img" aria-labelledby="title desc">
+<title id="title">Balance changes for one catalogue search</title>
+<desc id="desc">The region and merchant charge ten work points. A denied seller check leaves both debits in place.</desc>
+<style>text{font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace}</style>
+<defs><marker id="grey" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#667168"/></marker><marker id="olive" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#66765c"/></marker><marker id="clay" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#775645"/></marker><marker id="slate" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#596d7d"/></marker></defs>
+<rect width="870" height="272" fill="#ffffff"/>
+<text x="24" y="29" text-anchor="start" fill="#272b28" font-size="17" font-weight="650">One search by seller42</text>
+<text x="392" y="59" text-anchor="middle" fill="#535b55" font-size="15" font-weight="650">Before</text>
+<text x="482" y="59" text-anchor="middle" fill="#535b55" font-size="15" font-weight="650">Cost</text>
+<text x="570" y="59" text-anchor="middle" fill="#535b55" font-size="15" font-weight="650">After</text>
+<polyline points="24,123 728,123" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="26" y="90" text-anchor="start" fill="#272b28" font-size="16" font-weight="650">Region</text>
+<text x="26" y="109" text-anchor="start" fill="#535b55" font-size="13" font-weight="400" class="mono">rl:mum:search:region</text>
+<text x="392" y="98" text-anchor="middle" fill="#272b28" font-size="17" font-weight="400" class="mono">100</text>
+<text x="482" y="98" text-anchor="middle" fill="#272b28" font-size="17" font-weight="400" class="mono">10</text>
+<text x="570" y="98" text-anchor="middle" fill="#66765c" font-size="17" font-weight="650" class="mono">90</text>
+<text x="688" y="98" text-anchor="middle" fill="#66765c" font-size="17" font-weight="650" class="mono">ALLOW</text>
+<polyline points="24,171 728,171" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="26" y="138" text-anchor="start" fill="#272b28" font-size="16" font-weight="650">Merchant</text>
+<text x="26" y="157" text-anchor="start" fill="#535b55" font-size="13" font-weight="400" class="mono">rl:mum:search-merchant:aravali</text>
+<text x="392" y="146" text-anchor="middle" fill="#272b28" font-size="17" font-weight="400" class="mono">20</text>
+<text x="482" y="146" text-anchor="middle" fill="#272b28" font-size="17" font-weight="400" class="mono">10</text>
+<text x="570" y="146" text-anchor="middle" fill="#66765c" font-size="17" font-weight="650" class="mono">10</text>
+<text x="688" y="146" text-anchor="middle" fill="#66765c" font-size="17" font-weight="650" class="mono">ALLOW</text>
+<polyline points="24,219 728,219" fill="none" stroke="#d8dcd6" stroke-width="1"/>
+<text x="26" y="186" text-anchor="start" fill="#272b28" font-size="16" font-weight="650">Seller</text>
+<text x="26" y="205" text-anchor="start" fill="#535b55" font-size="13" font-weight="400" class="mono">rl:mum:search-seller:seller42</text>
+<text x="392" y="194" text-anchor="middle" fill="#272b28" font-size="17" font-weight="400" class="mono">0</text>
+<text x="482" y="194" text-anchor="middle" fill="#272b28" font-size="17" font-weight="400" class="mono">1</text>
+<text x="570" y="194" text-anchor="middle" fill="#775645" font-size="17" font-weight="650" class="mono">0</text>
+<text x="688" y="194" text-anchor="middle" fill="#775645" font-size="17" font-weight="650" class="mono">DENY</text>
+<circle cx="754" cy="122" r="12" fill="#272b28"/>
+<text x="754" y="127" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="650">1</text>
+<polyline points="772,94 772,150" fill="none" stroke="#66765c" stroke-width="2"/>
+<circle cx="754" cy="192" r="12" fill="#272b28"/>
+<text x="754" y="197" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="650">2</text>
+<polyline points="772,192 804,192 804,236 770,236" fill="none" stroke="#775645" stroke-width="1.6" marker-end="url(#clay)"/>
+<text x="758" y="242" text-anchor="end" fill="#775645" font-size="17" font-weight="650">429 returned</text>
+</svg>

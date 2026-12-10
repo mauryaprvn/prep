@@ -37,8 +37,9 @@ Markdown at runtime and never modifies a note.
 ./scripts/serve-reader.sh
 ```
 
-That builds the index if it is missing, serves the repo on port 8787, and opens
-the reader. Add a note to `markdown/` and rerun the index to pick it up:
+That refreshes the index, serves the repo on port 8787, and opens the reader.
+If the reader is already running when you add a note to `markdown/`, rebuild
+the index and reload the page:
 
 ```bash
 python3 scripts/build-reader.py

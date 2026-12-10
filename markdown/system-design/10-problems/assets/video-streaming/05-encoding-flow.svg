@@ -1,0 +1,187 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 545" width="980" height="545" role="img" aria-labelledby="title desc" xml:space="preserve">
+<title id="title">Parallel chunk encoding, segment alignment, assembly, and quality switch</title>
+<desc id="desc">Original video splits logically into chunks A and B. Workers A and B encode both high and low renditions in parallel with keyframes at every segment start. Assembly joins the halves into one file per rendition, letting the player switch from high segment 2 to low segment 3.</desc>
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #272b28; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #535b55; }
+  .okt { fill: #4f6046; }
+  .hlt { fill: #775645; }
+  .newt { fill: #495d6d; }
+  .band { font-size: 11.5px; font-weight: 700; letter-spacing: 0.75px; fill: #535b55; }
+  .panel { fill: #fafbf9; stroke: #d8dcd6; stroke-width: 1.25; }
+  .box { fill: #ffffff; stroke: #c9cec7; stroke-width: 1.35; }
+  .box-dash { fill: #ffffff; stroke: #9aa39b; stroke-width: 1.35; stroke-dasharray: 5 4; }
+  .box-ink { fill: #ffffff; stroke: #272b28; stroke-width: 1.65; }
+  .box-new { fill: #ffffff; stroke: #596d7d; stroke-width: 1.8; }
+  .box-hl { fill: #ffffff; stroke: #775645; stroke-width: 1.8; }
+  .box-ok { fill: #ffffff; stroke: #66765c; stroke-width: 1.8; }
+  .tint-new { fill: #eef1f2; stroke: #596d7d; stroke-width: 1.45; }
+  .tint-hl { fill: #f7f1ee; stroke: #775645; stroke-width: 1.45; }
+  .tint-ok { fill: #f1f4ef; stroke: #66765c; stroke-width: 1.45; }
+  .cell { fill: #f3f5f2; stroke: #c9cec7; stroke-width: 1.1; }
+  .cell-new { fill: #eef1f2; stroke: #8fa2b0; stroke-width: 1.15; }
+  .cell-hl { fill: #f7f1ee; stroke: #b89888; stroke-width: 1.15; }
+  .cell-ok { fill: #f1f4ef; stroke: #8fa185; stroke-width: 1.15; }
+  .pill { fill: #f1f3f0; stroke: #c9cec7; stroke-width: 1; }
+  .pill-new { fill: #eef1f2; stroke: #9fb0bc; stroke-width: 1.1; }
+  .pill-hl { fill: #f7f1ee; stroke: #c4a798; stroke-width: 1.1; }
+  .pill-ok { fill: #f1f4ef; stroke: #9fb095; stroke-width: 1.1; }
+  .bar { fill: #eef1f2; stroke: #596d7d; stroke-width: 1.35; }
+  .bar-hl { fill: #f7f1ee; stroke: #775645; stroke-width: 1.45; }
+  .bar-ok { fill: #f1f4ef; stroke: #66765c; stroke-width: 1.45; }
+  .ln { stroke: #272b28; stroke-width: 1.75; fill: none; }
+  .ln-grey { stroke: #667168; stroke-width: 1.5; fill: none; }
+  .ln-hl { stroke: #775645; stroke-width: 1.85; fill: none; }
+  .ln-new { stroke: #596d7d; stroke-width: 1.85; fill: none; }
+  .ln-ok { stroke: #66765c; stroke-width: 1.85; fill: none; }
+  .ln-dash { stroke: #9aa39b; stroke-width: 1.35; fill: none; stroke-dasharray: 5 4; }
+  .ln-dash-ok { stroke: #66765c; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .ln-dash-hl { stroke: #775645; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .ln-dash-new { stroke: #596d7d; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .axis { stroke: #c9cec7; stroke-width: 1.25; fill: none; }
+  .grid { stroke: #e3e6e1; stroke-width: 1; fill: none; }
+  .head { fill: #272b28; }
+  .head-mute { fill: #667168; }
+  .head-hl { fill: #775645; }
+  .head-new { fill: #596d7d; }
+  .head-ok { fill: #66765c; }
+  .dot { fill: #272b28; }
+  .dot-t { fill: #ffffff; font-size: 11.5px; font-weight: 700; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-mute" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-hl" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-new" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-ok" d="M0,1 L9,5 L0,9 z"/></marker>
+  </defs>
+<rect width="980" height="545" fill="#ffffff"/>
+<text font-size="13.5" font-weight="650" text-anchor="end" x="136" y="48">Original</text>
+<rect class="cell-new" x="158" y="24" width="399" height="36" rx="0"/>
+<rect class="cell-hl" x="557" y="24" width="399" height="36" rx="0"/>
+<text class="newt" font-size="13.5" font-weight="600" text-anchor="middle" x="353.0" y="47">chunk A (first half)</text>
+<text class="hlt" font-size="13.5" font-weight="600" text-anchor="middle" x="761.0" y="47">chunk B (second half)</text>
+<circle class="dot" cx="158" cy="22" r="10.5"/>
+<text class="dot-t" font-size="11.5" text-anchor="middle" x="158" y="26">1</text>
+<text font-size="13.5" font-weight="650" text-anchor="end" x="136" y="118">Workers</text>
+<path class="ln" d="M353.0,62 L353.0,90" marker-end="url(#h)"/>
+<rect class="box" x="253" y="92" width="200" height="42" rx="6"/>
+<rect x="253.6" y="92.6" width="4.2" height="40.8" rx="2" fill="#596d7d"/>
+<text font-size="13.5" font-weight="650" text-anchor="middle" x="353.0" y="117.5">Worker A</text>
+<path class="ln" d="M353.0,136 L353.0,164" marker-end="url(#h)"/>
+<path class="ln" d="M761.0,62 L761.0,90" marker-end="url(#h)"/>
+<rect class="box" x="661" y="92" width="200" height="42" rx="6"/>
+<rect x="661.6" y="92.6" width="4.2" height="40.8" rx="2" fill="#775645"/>
+<text font-size="13.5" font-weight="650" text-anchor="middle" x="761.0" y="117.5">Worker B</text>
+<path class="ln" d="M761.0,136 L761.0,164" marker-end="url(#h)"/>
+<circle class="dot" cx="253" cy="92" r="10.5"/>
+<text class="dot-t" font-size="11.5" text-anchor="middle" x="253" y="96">2</text>
+<text font-size="13.5" font-weight="650" text-anchor="end" x="136" y="190">High</text>
+<rect class="cell-new" x="158" y="166" width="192" height="38" rx="4"/>
+<rect class="tint-ok" x="163" y="172" width="22" height="26" rx="3"/>
+<text class="okt" font-size="11.5" font-weight="700" text-anchor="middle" x="174" y="189">K</text>
+<text font-size="13.5" font-weight="600" text-anchor="middle" x="266.0" y="190">seg 1</text>
+<rect class="cell-new" x="354" y="166" width="192" height="38" rx="4"/>
+<rect class="tint-ok" x="359" y="172" width="22" height="26" rx="3"/>
+<text class="okt" font-size="11.5" font-weight="700" text-anchor="middle" x="370" y="189">K</text>
+<text font-size="13.5" font-weight="600" text-anchor="middle" x="462.0" y="190">seg 2</text>
+<rect class="cell-hl" x="566" y="166" width="192" height="38" rx="4"/>
+<rect class="tint-ok" x="571" y="172" width="22" height="26" rx="3"/>
+<text class="okt" font-size="11.5" font-weight="700" text-anchor="middle" x="582" y="189">K</text>
+<text font-size="13.5" font-weight="600" text-anchor="middle" x="674.0" y="190">seg 3</text>
+<rect class="cell-hl" x="762" y="166" width="192" height="38" rx="4"/>
+<rect class="tint-ok" x="767" y="172" width="22" height="26" rx="3"/>
+<text class="okt" font-size="11.5" font-weight="700" text-anchor="middle" x="778" y="189">K</text>
+<text font-size="13.5" font-weight="600" text-anchor="middle" x="870.0" y="190">seg 4</text>
+<text font-size="13.5" font-weight="650" text-anchor="end" x="136" y="236">Low</text>
+<rect class="cell-new" x="158" y="212" width="192" height="38" rx="4"/>
+<rect class="tint-ok" x="163" y="218" width="22" height="26" rx="3"/>
+<text class="okt" font-size="11.5" font-weight="700" text-anchor="middle" x="174" y="235">K</text>
+<text font-size="13.5" font-weight="600" text-anchor="middle" x="266.0" y="236">seg 1</text>
+<rect class="cell-new" x="354" y="212" width="192" height="38" rx="4"/>
+<rect class="tint-ok" x="359" y="218" width="22" height="26" rx="3"/>
+<text class="okt" font-size="11.5" font-weight="700" text-anchor="middle" x="370" y="235">K</text>
+<text font-size="13.5" font-weight="600" text-anchor="middle" x="462.0" y="236">seg 2</text>
+<rect class="cell-hl" x="566" y="212" width="192" height="38" rx="4"/>
+<rect class="tint-ok" x="571" y="218" width="22" height="26" rx="3"/>
+<text class="okt" font-size="11.5" font-weight="700" text-anchor="middle" x="582" y="235">K</text>
+<text font-size="13.5" font-weight="600" text-anchor="middle" x="674.0" y="236">seg 3</text>
+<rect class="cell-hl" x="762" y="212" width="192" height="38" rx="4"/>
+<rect class="tint-ok" x="767" y="218" width="22" height="26" rx="3"/>
+<text class="okt" font-size="11.5" font-weight="700" text-anchor="middle" x="778" y="235">K</text>
+<text font-size="13.5" font-weight="600" text-anchor="middle" x="870.0" y="236">seg 4</text>
+<circle class="dot" cx="158" cy="165" r="10.5"/>
+<text class="dot-t" font-size="11.5" text-anchor="middle" x="158" y="169">3</text>
+<path class="ln" d="M353.0,252 V272 H557 V292"/>
+<path class="ln" d="M761.0,252 V272 H557 V292" marker-end="url(#h)"/>
+<text font-size="13.5" font-weight="650" text-anchor="end" x="136" y="317">Assemble</text>
+<rect class="box-ink" x="442" y="294" width="230" height="38" rx="6"/>
+<text font-size="13.5" font-weight="650" text-anchor="middle" x="557.0" y="317.5">Join into 1 file per rendition</text>
+<circle class="dot" cx="442" cy="294" r="10.5"/>
+<text class="dot-t" font-size="11.5" text-anchor="middle" x="442" y="298">4</text>
+<path class="ln" d="M557,334 L557,358" marker-end="url(#h)"/>
+<text font-size="13.5" font-weight="650" text-anchor="end" x="136" y="384">High file</text>
+<rect class="box-ok" x="158.0" y="360" width="195.5" height="38" rx="4"/>
+<rect class="tint-ok" x="163.0" y="366" width="22" height="26" rx="3"/>
+<text class="okt" font-size="11.5" font-weight="700" text-anchor="middle" x="174.0" y="383">K</text>
+<text font-size="13.5" font-weight="600" text-anchor="middle" x="267.75" y="384">seg 1</text>
+<rect class="box-ok" x="357.5" y="360" width="195.5" height="38" rx="4"/>
+<rect class="tint-ok" x="362.5" y="366" width="22" height="26" rx="3"/>
+<text class="okt" font-size="11.5" font-weight="700" text-anchor="middle" x="373.5" y="383">K</text>
+<text font-size="13.5" font-weight="600" text-anchor="middle" x="467.25" y="384">seg 2</text>
+<rect class="cell" x="557.0" y="360" width="195.5" height="38" rx="4"/>
+<rect class="tint-ok" x="562.0" y="366" width="22" height="26" rx="3"/>
+<text class="okt" font-size="11.5" font-weight="700" text-anchor="middle" x="573.0" y="383">K</text>
+<text font-size="13.5" font-weight="600" text-anchor="middle" x="666.75" y="384">seg 3</text>
+<rect class="cell" x="756.5" y="360" width="195.5" height="38" rx="4"/>
+<rect class="tint-ok" x="761.5" y="366" width="22" height="26" rx="3"/>
+<text class="okt" font-size="11.5" font-weight="700" text-anchor="middle" x="772.5" y="383">K</text>
+<text font-size="13.5" font-weight="600" text-anchor="middle" x="866.25" y="384">seg 4</text>
+<text font-size="13.5" font-weight="650" text-anchor="end" x="136" y="430">Low file</text>
+<rect class="cell" x="158.0" y="406" width="195.5" height="38" rx="4"/>
+<rect class="tint-ok" x="163.0" y="412" width="22" height="26" rx="3"/>
+<text class="okt" font-size="11.5" font-weight="700" text-anchor="middle" x="174.0" y="429">K</text>
+<text font-size="13.5" font-weight="600" text-anchor="middle" x="267.75" y="430">seg 1</text>
+<rect class="cell" x="357.5" y="406" width="195.5" height="38" rx="4"/>
+<rect class="tint-ok" x="362.5" y="412" width="22" height="26" rx="3"/>
+<text class="okt" font-size="11.5" font-weight="700" text-anchor="middle" x="373.5" y="429">K</text>
+<text font-size="13.5" font-weight="600" text-anchor="middle" x="467.25" y="430">seg 2</text>
+<rect class="box-ok" x="557.0" y="406" width="195.5" height="38" rx="4"/>
+<rect class="tint-ok" x="562.0" y="412" width="22" height="26" rx="3"/>
+<text class="okt" font-size="11.5" font-weight="700" text-anchor="middle" x="573.0" y="429">K</text>
+<text font-size="13.5" font-weight="600" text-anchor="middle" x="666.75" y="430">seg 3</text>
+<rect class="box-ok" x="756.5" y="406" width="195.5" height="38" rx="4"/>
+<rect class="tint-ok" x="761.5" y="412" width="22" height="26" rx="3"/>
+<text class="okt" font-size="11.5" font-weight="700" text-anchor="middle" x="772.5" y="429">K</text>
+<text font-size="13.5" font-weight="600" text-anchor="middle" x="866.25" y="430">seg 4</text>
+<path class="ln" d="M557,446 L557,468" marker-end="url(#h)"/>
+<text font-size="13.5" font-weight="650" text-anchor="end" x="136" y="495">Player</text>
+<rect class="tint-ok" x="158.0" y="470" width="195.5" height="38" rx="4"/>
+<rect class="tint-ok" x="163.0" y="476" width="22" height="26" rx="3"/>
+<text class="okt" font-size="11.5" font-weight="700" text-anchor="middle" x="174.0" y="493">K</text>
+<text font-size="13.5" font-weight="600" text-anchor="middle" x="267.75" y="494">high 1</text>
+<rect class="tint-ok" x="357.5" y="470" width="195.5" height="38" rx="4"/>
+<rect class="tint-ok" x="362.5" y="476" width="22" height="26" rx="3"/>
+<text class="okt" font-size="11.5" font-weight="700" text-anchor="middle" x="373.5" y="493">K</text>
+<text font-size="13.5" font-weight="600" text-anchor="middle" x="467.25" y="494">high 2</text>
+<rect class="tint-ok" x="557.0" y="470" width="195.5" height="38" rx="4"/>
+<rect class="tint-ok" x="562.0" y="476" width="22" height="26" rx="3"/>
+<text class="okt" font-size="11.5" font-weight="700" text-anchor="middle" x="573.0" y="493">K</text>
+<text font-size="13.5" font-weight="600" text-anchor="middle" x="666.75" y="494">low 3</text>
+<rect class="tint-ok" x="756.5" y="470" width="195.5" height="38" rx="4"/>
+<rect class="tint-ok" x="761.5" y="476" width="22" height="26" rx="3"/>
+<text class="okt" font-size="11.5" font-weight="700" text-anchor="middle" x="772.5" y="493">K</text>
+<text font-size="13.5" font-weight="600" text-anchor="middle" x="866.25" y="494">low 4</text>
+<circle class="dot" cx="158" cy="470" r="10.5"/>
+<text class="dot-t" font-size="11.5" text-anchor="middle" x="158" y="474">5</text>
+<path class="ln-hl" d="M555.0,470 V518"/>
+<text class="hlt" font-size="12" font-weight="700" text-anchor="middle" x="555.0" y="533">seamless switch at K</text>
+<rect class="cell-new" x="158" y="520" width="18" height="14" rx="3"/>
+<text class="muted" font-size="11.5" x="182" y="532">chunk A</text>
+<rect class="cell-hl" x="254" y="520" width="18" height="14" rx="3"/>
+<text class="muted" font-size="11.5" x="278" y="532">chunk B</text>
+<rect class="tint-ok" x="680" y="520" width="18" height="14" rx="3"/>
+<text class="okt" font-size="10.5" font-weight="700" text-anchor="middle" x="689" y="531">K</text>
+<text class="muted" font-size="11.5" x="704" y="532">keyframe at segment start</text>
+</svg>

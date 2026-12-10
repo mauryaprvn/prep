@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 890 357" role="img" aria-labelledby="title desc">
+<title id="title">A settlement export retry crosses the hour boundary</title>
+<desc id="desc">A Mumbai approval commits J-901. At 15:05 IST the Hyderabad gateway routes the original key to Mumbai and returns J-901 without spending a new right.</desc>
+<style>text{font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace}</style>
+<defs><marker id="grey" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#667168"/></marker><marker id="olive" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#66765c"/></marker><marker id="clay" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#775645"/></marker><marker id="slate" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#596d7d"/></marker></defs>
+<rect width="890" height="357" fill="#ffffff"/>
+<text x="233" y="30" text-anchor="middle" fill="#272b28" font-size="16" font-weight="650">Mumbai gateway</text>
+<polyline points="233,44 233,330" fill="none" stroke="#d8dcd6" stroke-width="1.6" stroke-dasharray="5 5"/>
+<text x="493" y="30" text-anchor="middle" fill="#272b28" font-size="16" font-weight="650">Mumbai admission store</text>
+<polyline points="493,44 493,330" fill="none" stroke="#d8dcd6" stroke-width="1.6" stroke-dasharray="5 5"/>
+<text x="786" y="30" text-anchor="middle" fill="#272b28" font-size="16" font-weight="650">Hyderabad gateway</text>
+<polyline points="786,44 786,330" fill="none" stroke="#d8dcd6" stroke-width="1.6" stroke-dasharray="5 5"/>
+<circle cx="34" cy="89" r="12" fill="#272b28"/>
+<text x="34" y="94" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="650">1</text>
+<text x="57" y="95" text-anchor="start" fill="#272b28" font-size="15" font-weight="400" class="mono">14:59 IST</text>
+<polyline points="235,90 489,90" fill="none" stroke="#596d7d" stroke-width="1.6" marker-end="url(#slate)"/>
+<text x="361" y="78" text-anchor="middle" fill="#272b28" font-size="15" font-weight="400" class="mono">mum:E42</text>
+<rect x="512" y="94" width="209" height="57" rx="5" fill="#eff3eb" stroke="#66765c"/>
+<text x="524" y="115" text-anchor="start" fill="#272b28" font-size="15" font-weight="650" class="mono">Commit J-901</text>
+<text x="524" y="139" text-anchor="start" fill="#272b28" font-size="14" font-weight="400">−1 right from 14:00 hour</text>
+<polyline points="489,130 289,130" fill="none" stroke="#775645" stroke-width="1.6" stroke-dasharray="5 5"/>
+<text x="279" y="136" text-anchor="middle" fill="#775645" font-size="19" font-weight="650">×</text>
+<text x="373" y="153" text-anchor="middle" fill="#775645" font-size="14" font-weight="400">202 response lost</text>
+<polyline points="22,177 866,177" fill="none" stroke="#596d7d" stroke-width="1" stroke-dasharray="5 5"/>
+<text x="56" y="169" text-anchor="start" fill="#596d7d" font-size="14" font-weight="400" class="mono">15:00 IST</text>
+<circle cx="34" cy="228" r="12" fill="#272b28"/>
+<text x="34" y="233" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="650">2</text>
+<text x="57" y="233" text-anchor="start" fill="#272b28" font-size="15" font-weight="400" class="mono">15:05 IST</text>
+<polyline points="783,226 497,226" fill="none" stroke="#596d7d" stroke-width="1.6" marker-end="url(#slate)"/>
+<text x="641" y="213" text-anchor="middle" fill="#272b28" font-size="15" font-weight="400" class="mono">Retry mum:E42</text>
+<rect x="280" y="229" width="194" height="57" rx="5" fill="#eef1f2" stroke="#596d7d"/>
+<text x="292" y="251" text-anchor="start" fill="#272b28" font-size="14" font-weight="650" class="mono">Read recorded J-901</text>
+<text x="292" y="274" text-anchor="start" fill="#272b28" font-size="14" font-weight="400">0 rights from 15:00 hour</text>
+<polyline points="496,296 782,296" fill="none" stroke="#66765c" stroke-width="1.6" marker-end="url(#olive)" stroke-dasharray="5 5"/>
+<text x="642" y="319" text-anchor="middle" fill="#66765c" font-size="15" font-weight="400" class="mono">202 Accepted · J-901</text>
+</svg>

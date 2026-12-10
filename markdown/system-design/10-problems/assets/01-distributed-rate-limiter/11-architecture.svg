@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 540" role="img" aria-labelledby="title desc">
+<title id="title">Regional catalogue admission and durable export approval</title>
+<desc id="desc">Regional requests stay on their local path. Both regions handle local exports, while an export owned by Mumbai routes there from Hyderabad. Policy snapshots reach gateways and regional limiters asynchronously, and the three-region quorum allocator sends grants separately from local approvals.</desc>
+<style>text{font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace}</style>
+<defs><marker id="grey" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#667168"/></marker><marker id="olive" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#66765c"/></marker><marker id="clay" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#775645"/></marker><marker id="slate" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#596d7d"/></marker></defs>
+<rect width="980" height="540" fill="#ffffff"/>
+<rect x="355" y="16" width="270" height="38" rx="5" fill="#eef1f2" stroke="#596d7d"/>
+<text x="490.0" y="41" text-anchor="middle" fill="#272b28" font-size="16" font-weight="650">Policy store &amp; snapshots</text>
+<rect x="355" y="16" width="4" height="38" rx="0" fill="#596d7d" stroke="#596d7d"/>
+<rect x="20" y="94" width="418" height="332" rx="5" fill="#ffffff" stroke="#d8dcd6"/>
+<text x="36" y="121" text-anchor="start" fill="#272b28" font-size="18" font-weight="650">Mumbai</text>
+<rect x="160" y="136" width="178" height="38" rx="5" fill="#ffffff" stroke="#d8dcd6"/>
+<text x="249.0" y="161" text-anchor="middle" fill="#272b28" font-size="16" font-weight="650">Gateway</text>
+<rect x="38" y="232" width="168" height="38" rx="5" fill="#ffffff" stroke="#d8dcd6"/>
+<text x="122.0" y="257" text-anchor="middle" fill="#272b28" font-size="16" font-weight="650">Regional limiter</text>
+<rect x="244" y="232" width="176" height="38" rx="5" fill="#ffffff" stroke="#d8dcd6"/>
+<text x="332.0" y="257" text-anchor="middle" fill="#272b28" font-size="16" font-weight="650">Catalogue service</text>
+<rect x="38" y="354" width="168" height="38" rx="5" fill="#ffffff" stroke="#667168"/>
+<text x="122.0" y="379" text-anchor="middle" fill="#272b28" font-size="16" font-weight="650">Redis primaries</text>
+<rect x="38" y="354" width="4" height="38" rx="0" fill="#66765c" stroke="#66765c"/>
+<rect x="244" y="354" width="176" height="38" rx="5" fill="#ffffff" stroke="#667168"/>
+<text x="332.0" y="379" text-anchor="middle" fill="#272b28" font-size="16" font-weight="650">Export admission DB</text>
+<rect x="244" y="354" width="4" height="38" rx="0" fill="#596d7d" stroke="#596d7d"/>
+<polyline points="198,174 198,200 122,200 122,226" fill="none" stroke="#66765c" stroke-width="2" marker-end="url(#olive)"/>
+<polyline points="286,174 286,200 332,200 332,226" fill="none" stroke="#66765c" stroke-width="2" marker-end="url(#olive)"/>
+<text x="332" y="193" text-anchor="middle" fill="#66765c" font-size="13" font-weight="400" class="mono">ALLOW</text>
+<polyline points="122,270 122,348" fill="none" stroke="#66765c" stroke-width="2" marker-end="url(#olive)"/>
+<text x="132" y="308" text-anchor="start" fill="#66765c" font-size="13" font-weight="400">Check</text>
+<text x="132" y="325" text-anchor="start" fill="#66765c" font-size="13" font-weight="400">balances</text>
+<polyline points="226,174 226,332 296,332 296,348" fill="none" stroke="#596d7d" stroke-width="1.8" marker-end="url(#slate)"/>
+<text x="304" y="328" text-anchor="start" fill="#596d7d" font-size="13" font-weight="400">Local exports</text>
+<polyline points="146,72 146,226" fill="none" stroke="#596d7d" stroke-width="1.6" marker-end="url(#slate)" stroke-dasharray="5 5"/>
+<polyline points="249,72 249,130" fill="none" stroke="#596d7d" stroke-width="1.6" marker-end="url(#slate)" stroke-dasharray="5 5"/>
+<rect x="542" y="94" width="418" height="332" rx="5" fill="#ffffff" stroke="#d8dcd6"/>
+<text x="558" y="121" text-anchor="start" fill="#272b28" font-size="18" font-weight="650">Hyderabad</text>
+<rect x="682" y="136" width="178" height="38" rx="5" fill="#ffffff" stroke="#d8dcd6"/>
+<text x="771.0" y="161" text-anchor="middle" fill="#272b28" font-size="16" font-weight="650">Gateway</text>
+<rect x="560" y="232" width="168" height="38" rx="5" fill="#ffffff" stroke="#d8dcd6"/>
+<text x="644.0" y="257" text-anchor="middle" fill="#272b28" font-size="16" font-weight="650">Regional limiter</text>
+<rect x="766" y="232" width="176" height="38" rx="5" fill="#ffffff" stroke="#d8dcd6"/>
+<text x="854.0" y="257" text-anchor="middle" fill="#272b28" font-size="16" font-weight="650">Catalogue service</text>
+<rect x="560" y="354" width="168" height="38" rx="5" fill="#ffffff" stroke="#667168"/>
+<text x="644.0" y="379" text-anchor="middle" fill="#272b28" font-size="16" font-weight="650">Redis primaries</text>
+<rect x="560" y="354" width="4" height="38" rx="0" fill="#66765c" stroke="#66765c"/>
+<rect x="766" y="354" width="176" height="38" rx="5" fill="#ffffff" stroke="#667168"/>
+<text x="854.0" y="379" text-anchor="middle" fill="#272b28" font-size="16" font-weight="650">Export admission DB</text>
+<rect x="766" y="354" width="4" height="38" rx="0" fill="#596d7d" stroke="#596d7d"/>
+<polyline points="720,174 720,200 644,200 644,226" fill="none" stroke="#66765c" stroke-width="2" marker-end="url(#olive)"/>
+<polyline points="808,174 808,200 854,200 854,226" fill="none" stroke="#66765c" stroke-width="2" marker-end="url(#olive)"/>
+<text x="854" y="193" text-anchor="middle" fill="#66765c" font-size="13" font-weight="400" class="mono">ALLOW</text>
+<polyline points="644,270 644,348" fill="none" stroke="#66765c" stroke-width="2" marker-end="url(#olive)"/>
+<text x="654" y="308" text-anchor="start" fill="#66765c" font-size="13" font-weight="400">Check</text>
+<text x="654" y="325" text-anchor="start" fill="#66765c" font-size="13" font-weight="400">balances</text>
+<polyline points="748,174 748,332 818,332 818,348" fill="none" stroke="#596d7d" stroke-width="1.8" marker-end="url(#slate)"/>
+<text x="826" y="328" text-anchor="start" fill="#596d7d" font-size="13" font-weight="400">Local exports</text>
+<polyline points="668,72 668,226" fill="none" stroke="#596d7d" stroke-width="1.6" marker-end="url(#slate)" stroke-dasharray="5 5"/>
+<polyline points="771,72 771,130" fill="none" stroke="#596d7d" stroke-width="1.6" marker-end="url(#slate)" stroke-dasharray="5 5"/>
+<polyline points="445,54 445,72 146,72" fill="none" stroke="#596d7d" stroke-width="1.6" stroke-dasharray="5 5"/>
+<polyline points="535,54 535,72 771,72" fill="none" stroke="#596d7d" stroke-width="1.6" stroke-dasharray="5 5"/>
+<circle cx="490" cy="72" r="12" fill="#272b28"/>
+<text x="490" y="77" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="650">3</text>
+<circle cx="102" cy="200" r="12" fill="#272b28"/>
+<text x="102" y="205" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="650">1</text>
+<polyline points="698,174 698,186 490,186 490,373 426,373" fill="none" stroke="#596d7d" stroke-width="2" marker-end="url(#slate)"/>
+<circle cx="490" cy="256" r="12" fill="#272b28"/>
+<text x="490" y="261" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="650">2</text>
+<rect x="453" y="276" width="74" height="22" rx="0" fill="#ffffff" stroke="#ffffff"/>
+<text x="490" y="292" text-anchor="middle" fill="#596d7d" font-size="14" font-weight="650" class="mono">mum:E42</text>
+<rect x="340" y="468" width="300" height="50" rx="5" fill="#eef1f2" stroke="#596d7d"/>
+<rect x="340" y="468" width="4" height="50" rx="0" fill="#596d7d" stroke="#596d7d"/>
+<text x="492" y="489" text-anchor="middle" fill="#272b28" font-size="16" font-weight="650">Global grant allocator</text>
+<text x="492" y="509" text-anchor="middle" fill="#535b55" font-size="12.5" font-weight="400">3-region quorum (Mumbai · Hyd · witness)</text>
+<polyline points="430,468 430,446 332,446 332,398" fill="none" stroke="#596d7d" stroke-width="1.6" marker-end="url(#slate)" stroke-dasharray="5 5"/>
+<polyline points="550,468 550,446 854,446 854,398" fill="none" stroke="#596d7d" stroke-width="1.6" marker-end="url(#slate)" stroke-dasharray="5 5"/>
+<text x="862" y="464" text-anchor="start" fill="#596d7d" font-size="14" font-weight="400">Grants</text>
+</svg>

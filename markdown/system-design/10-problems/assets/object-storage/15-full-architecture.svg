@@ -1,0 +1,169 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1060 578" width="1060" height="578" role="img" aria-labelledby="title desc" xml:space="preserve">
+  <title id="title">Full evolved object storage architecture across control, cell, background, and replication planes</title>
+  <desc id="desc">Region-wide front ends authenticate, encrypt, cache immutable blocks, and talk to the Raft-backed Bucket DB and 50,000-partition Object Index (which writes a transactional outbox to Kafka). Twenty independent storage cells each run a Raft Placement and Extent Map over 3-AZ HDD+NVMe storage nodes storing 5+4 fragments. Background workers encode, repair, scrub, compact, run lifecycle rules, and replicate asynchronously to Region B.</desc>
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #272b28; white-space: pre; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  .muted { fill: #535b55; }
+  .okt { fill: #4f6046; }
+  .hlt { fill: #775645; }
+  .newt { fill: #495d6d; }
+  .band { font-size: 11.5px; font-weight: 700; letter-spacing: 0.75px; fill: #535b55; }
+  .panel { fill: #fafbf9; stroke: #d8dcd6; stroke-width: 1.25; }
+  .box { fill: #ffffff; stroke: #c9cec7; stroke-width: 1.35; }
+  .box-dash { fill: #ffffff; stroke: #9aa39b; stroke-width: 1.35; stroke-dasharray: 5 4; }
+  .box-ink { fill: #ffffff; stroke: #272b28; stroke-width: 1.65; }
+  .box-new { fill: #ffffff; stroke: #596d7d; stroke-width: 1.8; }
+  .box-hl { fill: #ffffff; stroke: #775645; stroke-width: 1.8; }
+  .box-ok { fill: #ffffff; stroke: #66765c; stroke-width: 1.8; }
+  .tint-new { fill: #eef1f2; stroke: #596d7d; stroke-width: 1.45; }
+  .tint-hl { fill: #f7f1ee; stroke: #775645; stroke-width: 1.45; }
+  .tint-ok { fill: #f1f4ef; stroke: #66765c; stroke-width: 1.45; }
+  .cell { fill: #f3f5f2; stroke: #c9cec7; stroke-width: 1.15; }
+  .cell-dash { fill: #f7f8f6; stroke: #a8b0a9; stroke-width: 1.15; stroke-dasharray: 4 3; }
+  .cell-new { fill: #eef1f2; stroke: #8fa2b0; stroke-width: 1.2; }
+  .cell-hl { fill: #f7f1ee; stroke: #b89888; stroke-width: 1.2; }
+  .cell-ok { fill: #f1f4ef; stroke: #8fa185; stroke-width: 1.2; }
+  .pill { fill: #f1f3f0; stroke: #c9cec7; stroke-width: 1; }
+  .pill-new { fill: #eef1f2; stroke: #9fb0bc; stroke-width: 1.1; }
+  .pill-hl { fill: #f7f1ee; stroke: #c4a798; stroke-width: 1.1; }
+  .pill-ok { fill: #f1f4ef; stroke: #9fb095; stroke-width: 1.1; }
+  .ln { stroke: #272b28; stroke-width: 1.75; fill: none; }
+  .ln-grey { stroke: #667168; stroke-width: 1.55; fill: none; }
+  .ln-hl { stroke: #775645; stroke-width: 1.85; fill: none; }
+  .ln-new { stroke: #596d7d; stroke-width: 1.85; fill: none; }
+  .ln-ok { stroke: #66765c; stroke-width: 1.85; fill: none; }
+  .ln-dash { stroke: #9aa39b; stroke-width: 1.35; fill: none; stroke-dasharray: 5 4; }
+  .ln-dash-ok { stroke: #66765c; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .ln-dash-new { stroke: #596d7d; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .ln-dash-hl { stroke: #775645; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .div { stroke: #d8dcd6; stroke-width: 1.1; fill: none; }
+  .head { fill: #272b28; }
+  .head-mute { fill: #667168; }
+  .head-hl { fill: #775645; }
+  .head-new { fill: #596d7d; }
+  .head-ok { fill: #66765c; }
+  .dot { fill: #272b28; }
+  .dot-t { fill: #ffffff; font-size: 11.5px; font-weight: 700; }
+</style>
+  <defs>
+    <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-mute" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-hl" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-new" d="M0,1 L9,5 L0,9 z"/></marker>
+    <marker id="hg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto"><path class="head-ok" d="M0,1 L9,5 L0,9 z"/></marker>
+  </defs>
+<rect width="1060" height="578" fill="#ffffff"/>
+<text font-size="19" font-weight="700" x="24" y="32">Full evolved architecture: metadata plane, 20 storage cells, and async planes</text>
+<text class="muted" font-size="13" x="24" y="52">Cylinders = durable Raft/disk stores · stacked cards = stateless pools · segmented bar = Kafka change log</text>
+<rect class="panel" x="20" y="66" width="988" height="152" rx="8"/>
+<circle class="dot" cx="38" cy="84" r="10.5"/>
+<text class="dot-t" font-size="11.5" text-anchor="middle" x="38" y="88">1</text>
+<text class="band" font-size="13.5" x="56" y="88">REGION-WIDE FRONT ENDS &amp; METADATA PLANE (SHARED ACROSS ALL BUCKETS)</text>
+<rect class="box-ink" x="36" y="114" width="102" height="68" rx="6"/>
+<text font-size="12.5" font-weight="650" text-anchor="middle" x="87.0" y="143.5">Clients /</text>
+<text class="muted" font-size="12.5" text-anchor="middle" x="87.0" y="161.5">CDN</text>
+<path class="ln" d="M140,148 H170" marker-end="url(#h)"/>
+<rect class="panel" x="182" y="100" width="194" height="80" rx="6"/>
+<rect class="box" x="178" y="104" width="194" height="80" rx="6"/>
+<rect class="box-ok" x="174" y="108" width="194" height="80" rx="6"/>
+<text class="okt" font-size="13" font-weight="650" text-anchor="middle" x="271.0" y="134.5">Front Ends (165)</text>
+<text class="muted" font-size="10.5" text-anchor="middle" x="271.0" y="152.5">Auth · shuffle-sharded · KMS</text>
+<text class="muted" font-size="10.5" text-anchor="middle" x="271.0" y="170.5">NVMe block cache · x7→Cell 7</text>
+<path d="M416,104.0 V142.0 A75.0,8.0 0 0,0 566,142.0 V104.0 Z" fill="#ffffff" stroke="#596d7d" stroke-width="1.8"/>
+<ellipse cx="491.0" cy="104.0" rx="75.0" ry="8.0" fill="#ffffff" stroke="#596d7d" stroke-width="1.8"/>
+<text class="newt" font-size="12.5" font-weight="700" text-anchor="middle" x="491.0" y="126.0">Bucket DB</text>
+<text class="muted" font-size="10.5" text-anchor="middle" x="491.0" y="143.0">Raft · cached</text>
+<path d="M416,166.0 V202.0 A125.0,8.0 0 0,0 666,202.0 V166.0 Z" fill="#eef1f2" stroke="#596d7d" stroke-width="1.8"/>
+<ellipse cx="541.0" cy="166.0" rx="125.0" ry="8.0" fill="#eef1f2" stroke="#596d7d" stroke-width="1.8"/>
+<text class="newt" font-size="12.5" font-weight="700" text-anchor="middle" x="541.0" y="187.0">Object Index (300 NVMe)</text>
+<text class="muted" font-size="10.5" text-anchor="middle" x="541.0" y="204.0">50K LSM+Raft ranges · Outbox</text>
+<path class="ln-new" d="M376,132 H412" marker-end="url(#hb)"/>
+<path class="ln-new" d="M376,176 H412" marker-end="url(#hb)"/>
+<rect class="box" x="730" y="148" width="260" height="54" rx="5"/>
+<rect x="950" y="154" width="7" height="42" rx="1.5" fill="#f1f3f0" stroke="#c9cec7" stroke-width="0.9"/>
+<rect x="959" y="154" width="7" height="42" rx="1.5" fill="#fafbf9" stroke="#c9cec7" stroke-width="0.9"/>
+<rect x="968" y="154" width="7" height="42" rx="1.5" fill="#f1f3f0" stroke="#c9cec7" stroke-width="0.9"/>
+<rect x="977" y="154" width="7" height="42" rx="1.5" fill="#fafbf9" stroke="#c9cec7" stroke-width="0.9"/>
+<rect x="730.7" y="148.7" width="4" height="52.6" rx="2" fill="#66765c"/>
+<text font-size="12.5" font-weight="650" x="744" y="170">Kafka · change log</text>
+<text class="muted" font-size="11" x="744" y="187">transactional outbox events</text>
+<path class="ln-ok" d="M668,180 H726" marker-end="url(#hg)"/>
+<text class="okt" font-size="10.5" font-weight="650" text-anchor="middle" x="697" y="171">relay</text>
+<rect class="panel" x="20" y="240" width="960" height="164" rx="8"/>
+<circle class="dot" cx="38" cy="258" r="10.5"/>
+<text class="dot-t" font-size="11.5" text-anchor="middle" x="38" y="262">2</text>
+<text class="band" font-size="13.5" x="56" y="262">20 INDEPENDENT STORAGE CELLS (3 AZs · 5% BLAST RADIUS)</text>
+<rect class="box" x="36" y="274" width="118" height="114" rx="6"/>
+<text class="muted" font-size="13" font-weight="700" text-anchor="middle" x="95" y="302">Cell 1</text>
+<text class="mono muted" font-size="11.5" text-anchor="middle" x="95" y="324">x1xxx</text>
+<text class="muted" font-size="11" text-anchor="middle" x="95" y="348">own Extent Map</text>
+<text class="muted" font-size="11" text-anchor="middle" x="95" y="364">+ 3-AZ HDDs</text>
+<rect class="box-new" x="168" y="272" width="650" height="118" rx="8"/>
+<text class="newt" font-size="12.5" font-weight="700" x="184" y="291">Cell 7 (x7xxx · ~5,625 HDDs after 5+4)</text>
+<path d="M184,310.0 V368.0 A103.0,8.0 0 0,0 390,368.0 V310.0 Z" fill="#eef1f2" stroke="#596d7d" stroke-width="1.8"/>
+<ellipse cx="287.0" cy="310.0" rx="103.0" ry="8.0" fill="#eef1f2" stroke="#596d7d" stroke-width="1.8"/>
+<text class="newt" font-size="12" font-weight="700" text-anchor="middle" x="287.0" y="333.5">Placement + Extent Map</text>
+<text class="muted" font-size="10.5" text-anchor="middle" x="287.0" y="350.5">Raft · 15 GB/cell</text>
+<text class="muted" font-size="10.5" text-anchor="middle" x="287.0" y="367.5">epoch fencing + CAS</text>
+<path class="ln-ok" d="M392,339 H438" marker-end="url(#hg)"/>
+<rect class="panel" x="442" y="300" width="360" height="78" rx="6"/>
+<text class="band" font-size="13.5" x="456" y="317">STORAGE NODES (HDD + NVMe WAL · 5+4)</text>
+<rect class="box-ok" x="456" y="325" width="106" height="44" rx="6"/>
+<text class="okt" font-size="12" font-weight="650" text-anchor="middle" x="509.0" y="342.5">AZ a</text>
+<text class="muted" font-size="10.5" text-anchor="middle" x="509.0" y="360.5">D1 D4 P2</text>
+<rect class="box-ok" x="570" y="325" width="106" height="44" rx="6"/>
+<text class="okt" font-size="12" font-weight="650" text-anchor="middle" x="623.0" y="342.5">AZ b</text>
+<text class="muted" font-size="10.5" text-anchor="middle" x="623.0" y="360.5">D2 D5 P3</text>
+<rect class="box-ok" x="684" y="325" width="106" height="44" rx="6"/>
+<text class="okt" font-size="12" font-weight="650" text-anchor="middle" x="737.0" y="342.5">AZ c</text>
+<text class="muted" font-size="10.5" text-anchor="middle" x="737.0" y="360.5">D3 P1 P4</text>
+<rect class="box-dash" x="832" y="274" width="134" height="114" rx="6"/>
+<text class="okt" font-size="13" font-weight="700" text-anchor="middle" x="899" y="302">Cells 8..20</text>
+<text class="mono muted" font-size="11.5" text-anchor="middle" x="899" y="324">x8xxx ..</text>
+<text class="okt" font-size="11" font-weight="650" text-anchor="middle" x="899" y="348">take new PUTs</text>
+<text class="muted" font-size="11" text-anchor="middle" x="899" y="364">if Cell 7 degrades</text>
+<path class="ln-ok" d="M271,190 V228 H660 V268" marker-end="url(#hg)"/>
+<text class="okt" font-size="11" font-weight="650" text-anchor="middle" x="465" y="223">parse x7031 → route direct to Cell 7</text>
+<rect class="panel" x="20" y="426" width="988" height="138" rx="8"/>
+<circle class="dot" cx="38" cy="444" r="10.5"/>
+<text class="dot-t" font-size="11.5" text-anchor="middle" x="38" y="448">3</text>
+<text class="band" font-size="13.5" x="56" y="448">BACKGROUND DATA MAINTENANCE &amp; ASYNC CROSS-REGION REPLICATION</text>
+<rect class="panel" x="44" y="462" width="162" height="74" rx="6"/>
+<rect class="box" x="40" y="466" width="162" height="74" rx="6"/>
+<rect class="box" x="36" y="470" width="162" height="74" rx="6"/>
+<text font-size="12" font-weight="650" text-anchor="middle" x="117.0" y="493.5">Erasure Encoder</text>
+<text class="muted" font-size="10.5" text-anchor="middle" x="117.0" y="511.5">sealed 3× → 5+4</text>
+<text class="muted" font-size="10.5" text-anchor="middle" x="117.0" y="529.5">CAS epoch 4 → 5</text>
+<rect class="panel" x="228" y="462" width="162" height="74" rx="6"/>
+<rect class="box" x="224" y="466" width="162" height="74" rx="6"/>
+<rect class="box" x="220" y="470" width="162" height="74" rx="6"/>
+<text font-size="12" font-weight="650" text-anchor="middle" x="301.0" y="493.5">Repair &amp; Scrubber</text>
+<text class="muted" font-size="10.5" text-anchor="middle" x="301.0" y="511.5">32m parallel rebuild</text>
+<text class="muted" font-size="10.5" text-anchor="middle" x="301.0" y="529.5">30d scrub · auditor</text>
+<rect class="panel" x="412" y="462" width="162" height="74" rx="6"/>
+<rect class="box" x="408" y="466" width="162" height="74" rx="6"/>
+<rect class="box" x="404" y="470" width="162" height="74" rx="6"/>
+<text font-size="12" font-weight="650" text-anchor="middle" x="485.0" y="493.5">Compactor &amp; GC</text>
+<text class="muted" font-size="10.5" text-anchor="middle" x="485.0" y="511.5">24h floor · 30% dead</text>
+<text class="muted" font-size="10.5" text-anchor="middle" x="485.0" y="529.5">CAS index · 7d quar.</text>
+<rect class="panel" x="596" y="462" width="162" height="74" rx="6"/>
+<rect class="box" x="592" y="466" width="162" height="74" rx="6"/>
+<rect class="box" x="588" y="470" width="162" height="74" rx="6"/>
+<text font-size="12" font-weight="650" text-anchor="middle" x="669.0" y="493.5">Lifecycle &amp; Events</text>
+<text class="muted" font-size="10.5" text-anchor="middle" x="669.0" y="511.5">daily follower scan</text>
+<text class="muted" font-size="10.5" text-anchor="middle" x="669.0" y="529.5">tier / expire / abort</text>
+<path class="ln-dash-ok" d="M215,424 V406" marker-end="url(#hg)"/>
+<path class="ln-dash-new" d="M695,424 V406" marker-end="url(#hb)"/>
+<text class="muted" font-size="11" text-anchor="middle" x="455" y="419">background cell &amp; index maintenance (CAS updates)</text>
+<rect class="box" x="780" y="460" width="212" height="86" rx="6"/>
+<rect x="780.7" y="460.7" width="4" height="84.6" rx="2" fill="#596d7d"/>
+<text class="newt" font-size="12.5" font-weight="700" x="796" y="480">Cross-Region Replicator</text>
+<text class="muted" font-size="11" x="796" y="498">copies bytes → Region B</text>
+<text class="muted" font-size="10.5" x="796" y="514">separate acct · RPO = max lag</text>
+<rect class="pill-hl" x="796" y="521" width="180" height="19" rx="9.5"/>
+<text class="hlt" font-size="10" font-weight="650" text-anchor="middle" x="886.0" y="534.5">3-region write lease</text>
+<path class="ln-dash-ok" d="M992,175 H1006 V496 H996" marker-end="url(#hg)"/>
+<text class="okt" font-size="11" font-weight="650" x="1014" y="326">Kafka</text>
+<text class="okt" font-size="11" font-weight="650" x="1014" y="341">events</text>
+</svg>

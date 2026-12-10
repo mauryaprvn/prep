@@ -12,12 +12,13 @@ This repository is for personal preparation and leveling up as a software develo
 - Generated PDF files are ignored by Git by default.
 - Keep `markdown/` and `pdf/` as mirrored folder trees. If a note exists at `markdown/<topic>/<name>.md`, its generated PDF should belong at `pdf/<topic>/<name>.pdf`.
 - Use clear topic folders such as `lld/`, `system-design/`, `dsa/`, `golang/`, `ai/`, or another concise topic name when more appropriate.
-- Rules for writing notes live in `AGENTS.md` files, not in any one agent's private memory, so every agent and machine follows the same rules. This file holds the rules for all notes. A folder can add its own `AGENTS.md` with stricter or topic-specific rules, and those win inside that folder:
+- Keep note-writing rules in `AGENTS.md` files so every agent and machine follows the same guidance. This file holds shared rules and points to specialised instructions. Topic-specific rules take precedence inside their folders:
   - `markdown/lld/AGENTS.md`: LLD section order, diagrams, code, and the ASD-STE100 writing style.
   - `markdown/dsa/AGENTS.md`: the DSA tutorial playbook.
   - `markdown/system-design/AGENTS.md`: HLD study-note rules and the curriculum layout. It is the only `AGENTS.md` for `system-design/` and covers every subfolder.
   - `markdown/ai/ai-engineering-with-labs/AGENTS.md`: the AI engineering labs track.
 - Read the `AGENTS.md` of a folder before you create or edit a note in it.
+- Before creating or editing a diagram, read [Diagram Instructions](instructions/diagrams/AGENTS.md). It is the shared reference for diagram planning, compact visual encoding, layout, shapes, colour, and SVG verification.
 
 ## Default Note Workflow
 
@@ -43,9 +44,10 @@ When the user asks a preparation question, asks for study material, or asks to e
 
 - Markdown files should be written so they render cleanly in Typora.
 - Use standard Markdown, fenced code blocks with language tags, tables, and relative image links.
-- Do not add Mermaid diagrams to notes. Draw every diagram as a hand-authored SVG (see Diagrams And SVGs). About 30 older notes still contain Mermaid blocks; when you edit a section that holds one, replace the block with an SVG. Until then, the preview script renders those blocks to SVG with `mmdc`, so no preview or PDF shows raw Mermaid code.
+- The preview script renders legacy Mermaid blocks to SVG with `mmdc` until their sections are updated according to the [Diagram Instructions](instructions/diagrams/AGENTS.md).
 - If asked to open a note, open the Markdown file in Typora.
-- For polished visual notes, create a sibling HTML preview beside the Markdown source:
+- Generate or refresh a sibling HTML preview only when the user requests HTML or when the requested PDF export needs it. For routine note edits, check the Markdown in Typora or the reader when layout matters and render changed SVGs directly.
+- Use these paths for requested exports:
   - Source: `markdown/<topic>/<name>.md`
   - Preview: `markdown/<topic>/<name>-preview.html`
   - PDF: `pdf/<topic>/<name>.pdf`
@@ -74,16 +76,6 @@ When the user asks a preparation question, asks for study material, or asks to e
 - Typora export is acceptable for quick drafts, but the maintained rich-PDF path is HTML preview to Chrome print-to-PDF.
 - Do not make AI agents depend on Goodnotes or iCloud Drive as the sync mechanism.
 - Goodnotes and Apple Notes should be treated as published reading/annotation targets, not as the editable source of truth.
-
-## Diagrams And SVGs
-
-- Draw diagrams as SVG, written by hand or produced by a small Python helper under `scripts/` (for example `scripts/feed-figures.py`). Do not use Mermaid. Add a figure when it makes the mechanism clearer.
-- Keep the figure and its prose in sync. Place the figure directly above the prose that uses it, and refer only to elements visible in the figure.
-- In a detailed figure, mark the important points with numbered circles and explain them by the same numbers, such as **(1)**, in the paragraphs below. Keep explanatory sentences out of the figure, so it stays clean and has room for useful values. Start at 1, use each number for only one point, and explain every number. Make the circles look different from any numbers that are part of the example. A small key for colours or symbols is fine.
-- Use portable system font stacks: `ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif` for labels and `ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace` for values and code. Do not depend on web fonts.
-- Choose dimensions, layout, and colour roles that suit the diagram; 1200px is a useful default for a landscape teaching figure, not a fixed requirement.
-- When deliberate alignment needs preserved spaces, add `text { white-space: pre }` and `xml:space="preserve"` on the root element.
-- Render every SVG with `rsvg-convert` and inspect the PNG before you finish. Check for clipped text and overlapping labels.
 
 ## Typora Constraints
 
@@ -152,7 +144,6 @@ For interview-prep tutorials:
 - Avoid filler sections such as generic cheat sheets, recognition drills, scripts, or broad motivational text unless they directly improve recall.
 - Introduce implementation details only after the mental model is clear.
 - Keep examples memorable and reusable: each example should teach a reusable move, not just solve one instance.
-- For polished/tutorial-heavy notes, maintain both the Markdown source and an HTML preview when the visual layout matters.
 
 ## Suggested Structure
 

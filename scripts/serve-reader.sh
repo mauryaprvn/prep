@@ -8,10 +8,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PORT="${1:-8787}"
 
-if [ ! -f "$ROOT/reader/data/index.json" ]; then
-  echo "Building the index first..."
-  python3 "$ROOT/scripts/build-reader.py"
-fi
+echo "Refreshing the reader index..."
+python3 "$ROOT/scripts/build-reader.py"
 
 URL="http://localhost:$PORT/reader/"
 echo "Prep Reader → $URL"

@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="166" viewBox="0 0 940 166" role="img" aria-labelledby="title desc" xml:space="preserve">
+<title id="title">Parquet row groups and column ranges</title>
+<desc id="desc">A file footer gives column chunk locations and date statistics. October can be skipped. The engine fetches the amount chunk in the November row group.</desc>
+<style>
+text { font: 15px ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; fill: #272b28; white-space: pre; }
+.heading { font-size: 17px; font-weight: 650; }
+.muted { fill: #535b55; }
+.mono { font-family: ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace; }
+.warn { fill: #775645; }
+.mark { fill: #fff; font-size: 12px; font-weight: 650; }
+</style>
+<defs>
+<marker id="main" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#66765c"/></marker>
+<marker id="other" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#596d7d"/></marker>
+<marker id="late" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#775645"/></marker>
+</defs>
+<rect width="940" height="166" fill="#fff"/>
+<circle cx="28" cy="24" r="10" fill="#272b28" stroke="none"/>
+<text x="28" y="28" class="mark" text-anchor="middle">1</text>
+<text x="46" y="29" class="heading" text-anchor="start">Query · November amount total</text>
+<text x="46" y="61" class="muted" text-anchor="start">October row group · skipped</text>
+<text x="398" y="61" class="muted" text-anchor="start">November row group</text>
+<rect x="46" y="75" width="107" height="34" rx="0" fill="#fff" stroke="#d8dcd6"/>
+<text x="99.5" y="97.0" class="mono" text-anchor="middle">paid_at</text>
+<rect x="153" y="75" width="107" height="34" rx="0" fill="#fff" stroke="#d8dcd6"/>
+<text x="206.5" y="97.0" class="mono" text-anchor="middle">amount</text>
+<rect x="260" y="75" width="107" height="34" rx="0" fill="#fff" stroke="#d8dcd6"/>
+<text x="313.5" y="97.0" class="mono" text-anchor="middle">note</text>
+<rect x="398" y="75" width="107" height="34" rx="0" fill="#fff" stroke="#d8dcd6"/>
+<text x="451.5" y="97.0" class="mono" text-anchor="middle">paid_at</text>
+<rect x="505" y="75" width="107" height="34" rx="0" fill="#eef1ec" stroke="#66765c"/>
+<text x="558.5" y="97.0" class="mono" text-anchor="middle">amount</text>
+<rect x="612" y="75" width="107" height="34" rx="0" fill="#fff" stroke="#d8dcd6"/>
+<text x="665.5" y="97.0" class="mono" text-anchor="middle">note</text>
+<rect x="756" y="75" width="136" height="34" rx="0" fill="#fff" stroke="#d8dcd6"/>
+<text x="824.0" y="97.0" class="mono" text-anchor="middle">Footer</text>
+<path d="M825 114 V126 H558 V112" fill="none" stroke="#66765c" stroke-width="1.6" marker-end="url(#main)"/>
+<circle cx="48" cy="140" r="10" fill="#272b28" stroke="none"/>
+<text x="48" y="144" class="mark" text-anchor="middle">2</text>
+<text x="65" y="145" class="muted" text-anchor="start">Fetch the November amount byte range</text>
+</svg>
